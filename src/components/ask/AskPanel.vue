@@ -44,6 +44,11 @@ import { useSideDockOpen } from "@/composables/layout/useSideDockOpen";
 import { FREE_ASKS_PER_DAY, type AskReportDraft } from "@edge-shared/agent/askContract";
 import { useAskAdapters } from "@/ai/ask/useAskAdapters";
 import { useAskConversation, type AskNotice } from "@/composables/ask/useAskConversation";
+import type { RolledPress } from "@/composables/ask/askItems";
+import { useRumourRoller } from "@/ai/ask/rollers/useRumourRoller";
+import { useTrinketRoller } from "@/ai/ask/rollers/useTrinketRoller";
+import type { RollOnlyGenerator, RollOnlyId } from "@/lib/ask/askRoll";
+import { useEnableSource } from "@/composables/library/useEnabledSources";
 import { stopVoiceLines } from "@/composables/voices/useVoiceLineSpeech";
 import { primeAudioMeter } from "@/composables/voices/audioMeter";
 import { loadLastAskConversation } from "@/composables/ask/askHistory";
@@ -63,6 +68,8 @@ import { INTERVIEW_TURN_MESSAGE } from "@edge-shared/agent/askContract";
 import { stopChapterPath, type AskWalkView } from "@/lib/ask/askWalkCopy";
 import { stopKey, type WalkStopRef } from "@/lib/canon/canonWalk";
 import { useStatBlockBinder } from "@/composables/canon/useStatBlockBinding";
+import { useCanAskInWords } from "@/composables/ask/useFamiliarAccess";
+import { useAskPendingTable } from "@/composables/ask/useAskPendingTable";
 import AskResultNotice from "@/components/ask/AskResultNotice.vue";
 
 const ui = useAskUiStore();
@@ -90,7 +97,16 @@ const voice = useFamiliarVoice();
 const auth = useAuthStore();
 const rates = useTableVoiceRates();
 
+const words = useCanAskInWords();
+/** The DM asked for the shelf back over the conversation; any choice or new words returns to the thread. */
+const shelfAsked = ref(false);
+
+const enableSource = useEnableSource();
+
 const convo = useAskConversation({
+  // "Switch it on" on a rolled card whose book is not on for the campaign (Grimoire Tables): its roll runs again after.
+  enableBook: async (book) => { await enableSource.mutateAsync({ source_slug: book.slug, source_title: book.title }); },
+  canAskInWords: () => words.value,
   bind: useStatBlockBinder(),
   campaignId: () => campaign.activeCampaignId,
   context: () => askContextFor({ path: route.path, query: route.query }, route.meta.title),
@@ -116,8 +132,65 @@ const convo = useAskConversation({
   },
 });
 
+useAskPendingTable({
+  campaignId: () => campaign.activeCampaignId,
+  taken: () => { shelfAsked.value = false; },
+  names: (cultureId) => convo.addNames(cultureId),
+  rolled: (table, roll) => convo.addTableRoll(table, roll),
+  failed: (message) => convo.fail(message),
+});
+
+// A generator that is only rolled (Rumour, Trinket): its rolled card opens straight, free, with nothing to type. Built
+// here, in setup, but they read nothing until a roll asks (the panel is mounted on every page).
+const rollers: Record<RollOnlyId, RollOnlyGenerator> = { rumour: useRumourRoller(), trinket: useTrinketRoller() };
+watch(
+  () => ui.pendingRoller,
+  (pending) => {
+    const taken = pending ? ui.takePendingRoller() : null;
+    if (taken === null) return;
+    shelfAsked.value = false;
+    void convo.rollOnly(rollers[taken]);
+  },
+  { immediate: true },
+);
+
+// The shelf's Weather row: today's sky as a card in the thread, read from the calendar when drawn.
+watch(
+  () => ui.pendingWeather,
+  (pending) => {
+    if (!pending || !ui.takePendingWeather()) return;
+    shelfAsked.value = false;
+    convo.addWeather();
+  },
+  { immediate: true },
+);
+
+// The shelf's Advise rows, and a page's Advise button: an advisor card in the thread, free, with nothing to type.
+watch(
+  () => ui.pendingAdvisor,
+  (pending) => {
+    const taken = pending ? ui.takePendingAdvisor() : null;
+    if (taken === null) return;
+    shelfAsked.value = false;
+    convo.addAdvisor(taken.advisor, taken.target);
+  },
+  { immediate: true },
+);
+
+// The shelf's Names row asks for a Name card: it joins the thread, free, with nothing to type.
+watch(
+  () => ui.pendingNames,
+  (pending) => {
+    const taken = pending ? ui.takePendingNames() : null;
+    if (taken === null) return;
+    shelfAsked.value = false;
+    convo.addNames(taken.cultureId ?? undefined);
+  },
+  { immediate: true },
+);
+
 /** On a phone a card a button opened, still to be filled in, takes the whole sheet: its form is long and its price stays in view. */
-const fullSheet = computed(() => convo.items.value.some((i) => i.kind === "proposal" && i.origin === "button" && i.state === "quote"));
+const fullSheet = computed(() => convo.items.value.some((i) => (i.kind === "proposal" && i.origin === "button" && i.state === "quote") || i.kind === "advisor"));
 
 const freeLeft = computed(() => convo.freeLeft.value ?? usage.freeLeft.value);
 // The count stays until it runs out: switching to the cost sentence after the first question read as if the free
@@ -144,7 +217,8 @@ async function startOver(): Promise<boolean> {
 }
 
 /** What Ooru's voice costs a minute, when the server speaks with ElevenLabs at all; null hides the switch. */
-const voicePerMinute = computed(() => (rates.data.value?.on === true ? rates.data.value.perMinute.elevenlabs : null));
+// Ooru's voice is paid, so it goes with words.
+const voicePerMinute = computed(() => (words.value && rates.data.value?.on === true ? rates.data.value.perMinute.elevenlabs : null));
 const voiceNote = computed(() => {
   if (!voice.on.value) return null;
   if (voice.broke.value) return "Ooru went quiet: you are out of credits.";
@@ -179,6 +253,8 @@ watch(
 );
 
 const surfaceProps = computed(() => ({
+  words: words.value,
+  shelf: shelfAsked.value,
   items: convo.items.value,
   walk: walkView.value,
   interview: { active: convo.interview.active.value, told: convo.interview.told.value && !convo.running.value },
@@ -197,7 +273,14 @@ const surfaceProps = computed(() => ({
 }));
 
 const surfaceHandlers = {
-  new: () => void startOver(),
+  new: () => {
+    void startOver().then((started) => {
+      if (started) shelfAsked.value = false;
+    });
+  },
+  shelf: (shown: boolean) => { shelfAsked.value = shown; },
+  rolled: convo.rollAgain,
+  "names-again": convo.rerollNames,
   voice: (on: boolean) => voice.setOn(on),
   // Read a reply again: the server answers from the clip it kept, so one already read costs nothing.
   replay: (text: string) => {
@@ -209,6 +292,7 @@ const surfaceHandlers = {
   close: () => ui.closePanel(),
   // Sending is a press, so the audio context can start: Ooru's reply that follows may then be metered.
   send: (text: string) => {
+    shelfAsked.value = false;
     primeAudioMeter();
     // A send dropped at the AI-use notice puts the words back in the box rather than losing them.
     void convo.send(text).then((sent) => {
@@ -221,7 +305,9 @@ const surfaceHandlers = {
   cancel: convo.cancel,
   adjust: convo.adjust,
   concept: convo.setConcept,
-  quick: (id: number) => void convo.quick(id),
+  roll: (id: number) => void convo.roll(id),
+  "write-with-ai": (id: number) => void convo.writeWithAi(id),
+  "roll-press": (id: number, press: RolledPress) => void convo.pressRoll(id, press),
   create: (id: number) => void convo.createPreview(id),
   again: (id: number) => void convo.againPreview(id),
   act: (id: number, section: number, row: number) => void convo.actOnRow(id, section, row),
@@ -265,7 +351,9 @@ watch(
   (pending) => {
     if (pending === null) return;
     const text = ui.takePendingQuery();
-    if (text === null) return;
+    // Without words it is dropped before anything is started over: the thread on screen stays.
+    if (text === null || !words.value) return;
+    shelfAsked.value = false;
     // When a generation is in flight or awaiting a yes, the question joins the thread it is in.
     void startOver().then(() => convo.send(text));
   },
@@ -279,27 +367,39 @@ watch(
   (pending) => {
     if (pending === null) return;
     const taken = ui.takePendingGenerator();
-    if (taken !== null) convo.openGenerator(taken);
+    if (taken === null) return;
+    shelfAsked.value = false;
+    convo.openGenerator(taken);
   },
   { immediate: true },
 );
 
 // "Design it with me" asked for from the Canon: the Familiar asks how (the walk or the interview), nothing is charged.
-watch(() => ui.pendingWalk, (pending) => { if (pending && ui.takePendingWalk()) convo.offerWays(); }, { immediate: true });
+watch(() => ui.pendingWalk, (pending) => {
+  if (!pending || !ui.takePendingWalk()) return;
+  shelfAsked.value = false;
+  convo.offerWays();
+}, { immediate: true });
 
 // A request written into the box unsent (the Canon's Suggest) also starts a fresh conversation; the composer takes the text.
 watch(
   () => ui.prefill,
   (text) => {
-    if (text !== null) void startOver();
+    if (text === null) return;
+    // With no box to write it into, it is dropped, so it cannot turn up in the box of another campaign later.
+    if (!words.value) return void ui.takePrefill();
+    shelfAsked.value = false;
+    void startOver();
   },
   { immediate: true },
 );
 
-// The hotkey and the button both ask for the input; the surface is only there once the panel is open.
+// The hotkey and the button both ask for the input; the surface is only there once the panel is open. A panel first
+// mounted for a table roll was never asked. Without words the shelf's table search answers instead.
 watch(
   () => ui.focusRequest,
-  async () => {
+  async (request) => {
+    if (request === 0) return;
     await nextTick();
     surface.value?.focus();
   },
@@ -317,6 +417,7 @@ watch(
 
 // A conversation belongs to one campaign: the old one's answer must not carry on speaking in the new.
 watch(() => campaign.activeCampaignId, () => {
+  shelfAsked.value = false;
   voice.stop();
   stopVoiceLines();
 });

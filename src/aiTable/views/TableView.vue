@@ -1,7 +1,7 @@
 <template>
   <!-- h-full: the player layout hands this page its whole main area (meta.fillsMain), which is not a flex column. -->
   <div class="flex h-full min-h-0 flex-col" data-testid="table-view">
-    <SoloAiOff v-if="!campaign.isAiEnabled" class="m-4" />
+    <SoloAiOff v-if="!campaign.canGenerate" class="m-4" />
 
     <template v-else>
       <SoloBar

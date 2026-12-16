@@ -29,6 +29,7 @@
 import { computed } from "vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import { useRollTables } from "@/composables/dungeon-features/useRollTables";
+import { withoutCultures } from "@/lib/dungeon-features/cultureEditor";
 import { parseRollTableCardSettings } from "@/lib/dashboard/rollTableCard";
 
 const { modelValue } = defineProps<{
@@ -46,10 +47,10 @@ const options = computed(() => {
   // Empty because nothing has loaded, not because nothing exists — the
   // placeholder below is what tells the DM which of the two they are seeing.
   if (loaded === undefined) return [];
-  return loaded.map((table) => ({
+  return withoutCultures(loaded).map((table) => ({
     id: table.id,
     name: table.name,
-    detail: `${table.dice} · ${table.entries.length} ${table.entries.length === 1 ? "entry" : "entries"}`,
+    detail: `${table.dice ?? "weighted"} · ${table.entries.length} ${table.entries.length === 1 ? "entry" : "entries"}`,
   }));
 });
 

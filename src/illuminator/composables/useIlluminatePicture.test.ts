@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
   upload: vi.fn(),
   ack: vi.fn(),
-  campaign: { isAiEnabled: true, activeCampaignId: "campaign-1" as string | null },
+  campaign: { canGenerate: true, activeCampaignId: "campaign-1" as string | null },
   prepare: vi.fn(),
   prepareExtend: vi.fn(),
   restore: vi.fn(),
@@ -31,7 +31,7 @@ const run = { baseUrl: "https://cdn/o.webp", documentId: "doc-1", campaignId: "c
 describe("useIlluminatePicture", () => {
   beforeEach(() => {
     for (const m of [mocks.invoke, mocks.upload, mocks.ack, mocks.prepare, mocks.prepareExtend, mocks.restore]) m.mockReset();
-    mocks.campaign.isAiEnabled = true;
+    mocks.campaign.canGenerate = true;
     mocks.campaign.activeCampaignId = "campaign-1";
     mocks.ack.mockResolvedValue(true);
     mocks.prepare.mockResolvedValue({ image: new Blob(["png"]), size: "1024x1024" });
@@ -66,7 +66,7 @@ describe("useIlluminatePicture", () => {
 
   // Bug: AI-off campaigns could still reach the paid function through a stale panel.
   it("refuses, with no request, when AI is off for the campaign", async () => {
-    mocks.campaign.isAiEnabled = false;
+    mocks.campaign.canGenerate = false;
     await expect(useIlluminatePicture().run({ ...run, action: "cutout" })).rejects.toThrow(/disabled/);
     expect(mocks.invoke).not.toHaveBeenCalled();
   });

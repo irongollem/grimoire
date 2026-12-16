@@ -36,13 +36,13 @@ const token = signedIn.session.access_token;
 const userId = signedIn.session.user.id;
 
 // The fixture's own demo campaign: the query names the owner, it does not lean on RLS to do it.
-const { data: campaigns, error: campaignsError } = await client.from("campaigns").select("id, name, ai_enabled").eq("user_id", userId).ilike("name", "%sugarwell%").limit(1);
+const { data: campaigns, error: campaignsError } = await client.from("campaigns").select("id, name, ai_level").eq("user_id", userId).ilike("name", "%sugarwell%").limit(1);
 if (campaignsError) throw campaignsError;
 const campaign = campaigns?.[0];
 if (!campaign) throw new Error("The DM fixture has no Sugarwell campaign. Run `npm run dev:demo`.");
 const campaignId = campaign.id as string;
-if (campaign.ai_enabled !== true) {
-  const { error } = await admin.from("campaigns").update({ ai_enabled: true }).eq("id", campaignId).eq("user_id", userId);
+if (campaign.ai_level !== "everything") {
+  const { error } = await admin.from("campaigns").update({ ai_level: "everything" }).eq("id", campaignId).eq("user_id", userId);
   if (error) throw error;
 }
 const { data: members, error: membersError } = await client.from("party_members").select("id, name").eq("campaign_id", campaignId).order("name", { ascending: true }).limit(1);

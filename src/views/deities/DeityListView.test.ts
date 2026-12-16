@@ -56,7 +56,7 @@ vi.mock("@/stores/ui/deities", () => ({
 }));
 vi.mock("@/composables/ask/useOpenGenerator", () => ({ useOpenGenerator: () => ({ open: vi.fn() }) }));
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => reactive({ activeCampaign: ref({ id: "camp-1" }), isAiEnabled: computed(() => false) }),
+  useCampaignStore: () => reactive({ activeCampaign: ref({ id: "camp-1" }), canGenerate: computed(() => false) }),
 }));
 vi.mock("@/composables/billing/useCreateGate", () => ({
   useCreateGate: () => ({ showPaywall: ref(false), handleNew: vi.fn(), gateQuotaError: () => false }),

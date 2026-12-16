@@ -112,7 +112,7 @@ import { useTableFacts } from "@/composables/canon/useTableFacts";
 import { useCanonUiStore } from "@/stores/ui/canon";
 import { ARC_NARROWED_SECTIONS, isSectionId, sectionCounts, sectionFromWord, sectionOfPart, type CanonSectionId } from "@/lib/canon/canonParts";
 import { useCanonClues } from "@/composables/canon/useCanonClues";
-import { useCanAsk } from "@/composables/ask/useCanAsk";
+import { useCanAskInWords } from "@/composables/ask/useFamiliarAccess";
 import { useAskUiStore } from "@/stores/ui/ask";
 import { useCanonWalkSteps } from "@/composables/canon/useCanonWalkSteps";
 import { useCanonEntries, useTrashCanonEntry } from "@/composables/canon/useCanonEntries";
@@ -143,7 +143,7 @@ const { data: allClues } = useCanonClues();
 // Only once the canon, its clues and the skips have loaded, or a canon still on its way would read as new.
 const { steps: walkSteps, loaded: walkLoaded } = useCanonWalkSteps();
 // The walk is the Familiar's: a table without AI uses the chapters, so it is neither offered nor invited.
-const canAsk = useCanAsk();
+const canAsk = useCanAskInWords();
 const askUi = useAskUiStore();
 const showInvite = computed(() => {
   const id = campaign.value?.id;

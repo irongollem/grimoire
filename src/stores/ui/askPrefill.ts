@@ -3,7 +3,7 @@
  * dialog): what the DM said, waiting for that screen to take it. Not a filter and not persisted: it is a one-shot
  * hand-over, so a screen takes it once and it is gone.
  *
- * It expires. A screen that never mounts (AI switched off for the campaign hides the Quest Designer) would otherwise
+ * It expires. A screen that never mounts (a campaign whose AI is short of Everything hides the Quest Designer) would otherwise
  * keep the text until the next visit, long after the DM forgot asking, and fill a box they did not expect.
  */
 import { defineStore } from "pinia";

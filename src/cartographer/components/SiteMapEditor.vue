@@ -86,7 +86,7 @@
          site's Picture; the target is fixed to this site. -->
     <CartographerAiStyleModal
       v-model:atlasLocationId="styleAtlasLocationId"
-      :show-picker="showStylePicker && campaignAiEnabled"
+      :show-picker="showStylePicker && campaignCanGenerate"
       :show-result="showStyleResult"
       :presets="CARTOGRAPHER_STYLE_PRESETS"
       :selected-preset-id="selectedPresetId"
@@ -162,6 +162,7 @@ import { childrenOf, type AtlasIndex } from "@/lib/locations/tree";
 import type { DarknessLevel } from "@/types/dungeonMap.types";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAuthStore } from "@/stores/auth";
+import { levelAllows } from "@edge-shared/aiLevels.ts";
 import { useCampaignById } from "@/composables/campaign/useCampaigns";
 import type { Location, LocationSummary } from "@/types/location.types";
 
@@ -188,10 +189,10 @@ const otherCampaignId = computed(() =>
 );
 const { data: otherCampaign } = useCampaignById(() => otherCampaignId.value);
 const authStore = useAuthStore();
-const campaignAiEnabled = computed(() =>
+const campaignCanGenerate = computed(() =>
   otherCampaignId.value === null
-    ? campaignStore.isAiEnabled
-    : otherCampaign.value?.ai_enabled === true && !authStore.isChildAccount,
+    ? campaignStore.canGenerate
+    : levelAllows(otherCampaign.value?.ai_level, "everything") && !authStore.isChildAccount,
 );
 
 // A battle map of another type opens this editor too, and levels mean nothing there.
@@ -351,7 +352,7 @@ async function openPublish(): Promise<void> {
 }
 
 async function openStyle(): Promise<void> {
-  if (!campaignAiEnabled.value) return;
+  if (!campaignCanGenerate.value) return;
   await autosave.flush();
   showStylePicker.value = true;
 }
@@ -424,7 +425,7 @@ async function deleteDrawing(): Promise<void> {
 // works on that row.
 const menuActions = computed<MapMenuAction[]>(() =>
   location.source_map_id
-    ? [...(campaignAiEnabled.value ? (["style"] as const) : []), "review", "download", "export-vtt", "delete"]
+    ? [...(campaignCanGenerate.value ? (["style"] as const) : []), "review", "download", "export-vtt", "delete"]
     : [],
 );
 

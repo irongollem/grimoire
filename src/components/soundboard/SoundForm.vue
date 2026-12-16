@@ -77,7 +77,7 @@
           @click="activeSourceTab = 'spotify'"
         />
         <AppButton
-          v-if="isAiEnabled && campaignId"
+          v-if="canGenerate && campaignId"
           variant="subtle"
           tone="arcane"
           emphasis="strong"
@@ -221,10 +221,10 @@ import type { SoundCategory } from "@/types/sound.types";
 const spotifyStore = useSpotifyStore();
 const { isPro } = useSubscription();
 // Upload (own audio, not AI) stays Pro-only; Generate reads the campaign's
-// own AI Assistant toggle instead — the same gate generate-music enforces
+// own AI choice instead — the same gate generate-music enforces
 // server-side.
 const campaignStore = useCampaignStore();
-const isAiEnabled = computed(() => campaignStore.isAiEnabled);
+const canGenerate = computed(() => campaignStore.canGenerate);
 
 const { campaignId = null } = defineProps<{
   campaignId?: string | null;

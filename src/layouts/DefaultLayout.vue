@@ -65,7 +65,7 @@
     <QuickCreateSheet v-if="isDm && quickCreateWanted" />
 
     <!-- Ask Grimoire: mounted the first time it is opened, then kept, so a run started in it outlives the panel,
-         and its notice, even when the DM loses the right to ask meanwhile (the panel is then closed, not unmounted). -->
+         and its notice, even when the DM loses the Familiar meanwhile (the panel is then closed, not unmounted). -->
     <AskPanel v-if="ask.everOpened" />
 
     <!-- Asked once per load, and only of a DM: a session left running for days
@@ -158,7 +158,7 @@ import { safeQuestReturnTo } from "@/lib/quests/navigation";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { useBackgroundIndexing } from "@/composables/ai/useBackgroundIndexing";
 import { provideSecretDisclosures } from "@/composables/npcs/useCampaignSecrets";
-import { useCanAsk } from "@/composables/ask/useCanAsk";
+import { useCanOpenFamiliar } from "@/composables/ask/useFamiliarAccess";
 import { useSoundboardUiStore } from "@/stores/ui/soundboard";
 import { useLazyMount } from "@/composables/useLazyMount";
 import { useQuickCreate } from "@/quickCreate/public/useQuickCreate";
@@ -199,13 +199,13 @@ onScopeDispose(cancelBackground);
 const route = useRoute();
 const auth = useAuthStore();
 const isDm = computed(() => auth.currentRole === "dm");
-const canAsk = useCanAsk();
+const canOpenFamiliar = useCanOpenFamiliar();
 
 // Ask Grimoire (#1253). The panel is loaded the first time it is opened; the key that opens it is always there.
 const ask = useAskUiStore();
 const AskPanel = defineAsyncComponent(() => import("@/components/ask/AskPanel.vue"));
-// Losing the right to ask (a campaign with AI off, another role) shuts the panel; it stays mounted for a run in flight.
-watch(canAsk, (allowed) => {
+// Losing the Familiar (another role, no campaign) shuts the panel; it stays mounted for a run in flight.
+watch(canOpenFamiliar, (allowed) => {
   if (!allowed) ask.closePanel();
 });
 useHotkeys(
@@ -218,7 +218,7 @@ useHotkeys(
       handler: () => ask.openPanel(),
     },
   ],
-  { layer: "global", enabled: canAsk },
+  { layer: "global", enabled: canOpenFamiliar },
 );
 // Look up (#1437), from anywhere, a text field included: the shortcut's job is to pull focus to its box.
 const lookup = useLookupUiStore();

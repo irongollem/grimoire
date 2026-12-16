@@ -6,7 +6,7 @@
         <EntityMentionChip v-if="statBlockOf(f) !== null" entity-type="monster" :id="statBlockOf(f) as string" :editable="false" data-testid="form-stat-block" />
         <template v-else>
           <span class="text-caption italic text-muted-foreground">No stat block</span>
-          <AppButton variant="outline" size="xs" label="Make its stat block" data-testid="make-stat-block" @click="makeStatBlock(f)" />
+          <AppButton v-if="campaign.canGenerate" variant="outline" size="xs" label="Make its stat block" data-testid="make-stat-block" @click="makeStatBlock(f)" />
         </template>
         <span class="ml-auto flex items-center gap-2">
           <AppCheckbox :model-value="f.domesticated" label="Domesticated" label-role="caption" @update:model-value="(v: boolean) => updateForm(f.id, { domesticated: v })" />
@@ -48,6 +48,7 @@ import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import InlineEditText from "@/components/common/controls/InlineEditText.vue";
 import MentionTextarea from "@/components/common/controls/MentionTextarea.vue";
 import EntityMentionChip from "@/components/tiptap/EntityMentionChip.vue";
+import { useCampaignStore } from "@/stores/campaign";
 import { useSpeciesEditing } from "@/composables/canon/useCampaignSpecies";
 import { useMonsterIndex } from "@/composables/monsters/useMonsterIndex";
 import { useOpenGenerator } from "@/composables/ask/useOpenGenerator";
@@ -58,6 +59,7 @@ import { IconAdd, IconClose } from "@/lib/icons";
 
 const { species } = defineProps<{ species: Species }>();
 const { forms, addForm, updateForm, removeForm } = useSpeciesEditing();
+const campaign = useCampaignStore();
 
 const mine = computed(() => forms.value.filter((f) => f.speciesId === species.id).sort((a, b) => a.stageOrder - b.stageOrder));
 /** The form's stat block id (the DM's own or a book's), or null when it has none. */

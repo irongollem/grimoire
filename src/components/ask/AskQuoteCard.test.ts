@@ -9,6 +9,7 @@ import type { AskAdapters } from "@/ai/ask/useAskAdapters";
 import AskQuoteCard from "./AskQuoteCard.vue";
 
 const push = vi.fn();
+vi.mock("@/composables/names/useNameDie", () => ({ useNameDie: () => ({ off: { value: null }, roll: () => null }) }));
 vi.mock("@/ai/ask/askSceneMentions", () => ({ useAskSceneMentions: () => ({ mentionItems: { value: [] } }) }));
 vi.mock("vue-router", async () => ({ useRouter: () => ({ push }), RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub }));
 
@@ -23,16 +24,19 @@ function adapters(quote: AskQuote | null, screen = false): AskAdapters {
   };
 }
 
-function card(quote: AskQuote | null, over: { state?: "quote" | "running" | "cancelled"; screen?: boolean; button?: boolean; concept?: string; quick?: boolean } = {}) {
+function card(quote: AskQuote | null, over: { rollOnly?: boolean; state?: "quote" | "running" | "cancelled"; screen?: boolean; button?: boolean; concept?: string; roll?: boolean; aiOff?: boolean; inputs?: Record<string, unknown> } = {}) {
   const wrapped = adapters(quote, over.screen);
-  if (over.quick) {
+  // A roll-only adapter: no run, no preview, nothing to price (Tavern, Shop, Hoard, Wilderness encounter).
+  if (over.rollOnly && quote) wrapped.adapterFor = () => ({ id: "npc", quote: () => quote, roll: vi.fn() });
+  if (over.roll) {
     const base = wrapped.adapterFor("npc");
-    if (base) wrapped.adapterFor = () => ({ ...base, quick: vi.fn() });
+    if (base) wrapped.adapterFor = () => ({ ...base, roll: vi.fn() });
   }
   return mount(AskQuoteCard, {
     props: {
-      item: { kind: "proposal", id: 1, proposal: { ...proposal, concept: over.concept ?? proposal.concept }, state: over.state ?? "quote", choices: {}, ...(over.button ? { origin: "button" as const } : {}) },
+      item: { kind: "proposal", id: 1, proposal: { ...proposal, concept: over.concept ?? proposal.concept, inputs: over.inputs ?? proposal.inputs }, state: over.state ?? "quote", choices: {}, ...(over.button ? { origin: "button" as const } : {}) },
       adapters: wrapped,
+      ...(over.aiOff ? { aiOff: true } : {}),
     },
     global: { stubs: { RouterLink: true } },
   });
@@ -225,26 +229,170 @@ describe("AskQuoteCard", () => {
       expect(w.get('[data-testid="ask-block"]').text()).toContain("2 credits short");
     });
 
-    // Bug caught: Quick create pressed emitting nothing, or shown on a card whose generator has no such route.
-    it("offers Quick create only where the generator has one, and emits it", async () => {
-      expect(card(ready, { button: true }).find('[data-testid="ask-quick"]').exists()).toBe(false);
-      const w = card(ready, { button: true, quick: true });
-      await w.get('[data-testid="ask-quick"]').trigger("click");
-      expect(w.emitted("quick")).toHaveLength(1);
+    // Bug caught: Roll pressed emitting nothing, or shown on a card whose generator has no such route.
+    it("offers Roll only where the generator has a roll route, and emits it", async () => {
+      expect(card(ready, { button: true }).find('[data-testid="ask-roll"]').exists()).toBe(false);
+      const w = card(ready, { button: true, roll: true });
+      await w.get('[data-testid="ask-roll"]').trigger("click");
+      expect(w.emitted("roll")).toHaveLength(1);
     });
 
-    // Bug caught: Quick create pressed while the people and places the card names were still loading, which dropped them.
-    it("holds Quick create while the quote is still reading, but not for a credit block, and not for an empty concept", async () => {
-      const loading = card({ ...ready, block: { reason: "missing", message: "Still reading this campaign's people." }, reading: true }, { button: true, quick: true, concept: "a baker" });
-      expect(loading.get('[data-testid="ask-quick"]').attributes("disabled")).toBeDefined();
-      // Bug caught: an over-long concept, or a model-proposed card with an empty one, both "missing" blocks that are not
-      // loads, disabling the free Quick create for good.
-      const tooLong = card({ ...ready, block: { reason: "missing", message: "Shorten the description to 2000 characters." } }, { button: true, quick: true, concept: "a baker" });
-      expect(tooLong.get('[data-testid="ask-quick"]').attributes("disabled")).toBeUndefined();
-      const empty = card({ ...ready, block: { reason: "missing", message: "Say who it is." } }, { quick: true, concept: "" });
-      expect(empty.get('[data-testid="ask-quick"]').attributes("disabled")).toBeUndefined();
-      const broke = card({ ...ready, block: { reason: "credits", message: "Short." } }, { button: true, quick: true, concept: "a baker" });
-      expect(broke.get('[data-testid="ask-quick"]').attributes("disabled")).toBeUndefined();
+    // Bug caught: the gilt button still saying "Create NPC" beside a Roll, so two buttons read as the same thing; or a
+    // generator with no roll route losing its own label.
+    it("calls the AI button 'Write it with AI' only on a card that also rolls", () => {
+      expect(card(ready, { button: true, roll: true }).get('[data-testid="ask-confirm"]').text()).toBe("Write it with AI · 4 credits");
+      expect(card(ready, { button: true }).get('[data-testid="ask-confirm"]').text()).toBe("Create NPC · 4 credits");
     });
+
+    // Bug caught: Roll pressed while the people and places the card names were still loading, which dropped them.
+    it("holds Roll while the quote is still reading, but not for a credit block, and not for an empty concept", async () => {
+      const loading = card({ ...ready, block: { reason: "missing", message: "Still reading this campaign's people." }, reading: true }, { button: true, roll: true, concept: "a baker" });
+      expect(loading.get('[data-testid="ask-roll"]').attributes("disabled")).toBeDefined();
+      // Bug caught: an over-long concept, or a model-proposed card with an empty one, both "missing" blocks that are not
+      // loads, disabling the free Roll for good.
+      const tooLong = card({ ...ready, block: { reason: "missing", message: "Shorten the description to 2000 characters." } }, { button: true, roll: true, concept: "a baker" });
+      expect(tooLong.get('[data-testid="ask-roll"]').attributes("disabled")).toBeUndefined();
+      const empty = card({ ...ready, block: { reason: "missing", message: "Say who it is." } }, { roll: true, concept: "" });
+      expect(empty.get('[data-testid="ask-roll"]').attributes("disabled")).toBeUndefined();
+    });
+
+    // Bug caught: Roll hidden behind the credit gate, so a DM out of credits could not use the free route.
+    it("keeps Roll beside a credit block that replaces only the AI button", () => {
+      const w = card({ ...ready, block: { reason: "credits", message: "Short." } }, { button: true, roll: true, concept: "a baker" });
+      expect(w.get('[data-testid="ask-block"]').text()).toContain("Short.");
+      expect(w.find('[data-testid="ask-confirm"]').exists()).toBe(false);
+      expect(w.get('[data-testid="ask-roll"]').attributes("disabled")).toBeUndefined();
+    });
+  });
+});
+
+describe("AskQuoteCard for a roll-only adapter (#1449 round 4b)", () => {
+  const free: AskQuote = { lines: [], total: 0, block: null };
+
+  // Bug caught: the gilt AI button, "Total 0 credits" and a price line drawn on a card that can never ask a model.
+  it.each([false, true])("shows Roll and Cancel, with no AI button and no total, when aiOff is %s", (aiOff) => {
+    const w = card(free, { button: true, rollOnly: true, aiOff });
+    expect(w.find('[data-testid="ask-roll"]').exists()).toBe(true);
+    expect(w.find('[data-testid="ask-cancel"]').exists()).toBe(true);
+    expect(w.find('[data-testid="ask-confirm"]').exists()).toBe(false);
+    expect(w.find('[data-testid="ask-total"]').exists()).toBe(false);
+    expect(w.text()).not.toContain("credit");
+  });
+
+  // Bug caught: a roll-only card read as "nothing here can be rolled" (the AI-off notice) below Everything.
+  it("does not show the AI-off notice, since it can be rolled", () => {
+    expect(card(free, { button: true, rollOnly: true, aiOff: true }).text()).not.toContain("Generative AI is off");
+  });
+});
+
+describe("AskQuoteCard with AI off (#1449)", () => {
+  // Bug: a generator that works in its own screen is still opened from a card left in the thread.
+  it("offers no way into a generator's own screen, and says why", () => {
+    const w = card(null, { screen: true, aiOff: true });
+    expect(w.text()).toContain("This one works in its own screen.");
+    expect(w.findAll("button")).toHaveLength(0);
+    expect(w.text()).toContain("Generative AI is off for this campaign.");
+  });
+
+  // Bug: a DM who turned generative AI off meeting an AI control, a price or the box only the AI route reads on the one card they can use.
+  it("draws Roll and what Roll reads, and nothing that asks or prices a model", () => {
+    const lines = [
+      { label: "Name", value: "Mara", credits: null },
+      { label: "Who", value: "As the description says", credits: null, repeatsConcept: true as const },
+      { label: "Parent of", value: "Tam", credits: null, choice: { key: "related", on: true } },
+      { label: "Portrait", value: "None", credits: null, aiOnly: true as const },
+      { label: "NPC", value: "a baker", credits: 4 },
+    ];
+    const w = card({ ...ready, lines }, { button: true, roll: true, aiOff: true, concept: "a baker", inputs: { portrait: true, alter_ego: true } });
+    expect(w.find('[data-testid="ask-roll"]').exists()).toBe(true);
+    for (const id of ["ask-confirm", "ask-concept", "ask-total", "ask-block"]) expect(w.find(`[data-testid="${id}"]`).exists(), id).toBe(false);
+    expect(w.text()).not.toContain("credit");
+    expect(w.text()).not.toContain("Generative AI is off");
+    expect(w.text()).not.toContain("Portrait");
+    expect(w.text()).not.toContain("Alter ego");
+    // What Roll reads stays: the tie's yes or no, and the name line.
+    expect(w.findAll('input[data-testid="ask-line-choice"]')).toHaveLength(1);
+    expect(w.text()).toContain("Mara");
+  });
+
+  // Bug: the AI block (credits, plan) of the priced route shown short of Everything, where there is no priced route to unblock.
+  it("shows no credit block short of Everything", () => {
+    const w = card({ ...ready, block: { reason: "credits", message: "Short." } }, { button: true, roll: true, aiOff: true, concept: "a baker" });
+    expect(w.find('[data-testid="ask-block"]').exists()).toBe(false);
+    expect(w.find('[data-testid="ask-roll"]').exists()).toBe(true);
+  });
+
+  // Bug: a card with neither route (a stale AI-only card) offering a gilt button that does nothing.
+  it("draws the AI-off notice, and no buttons that ask, on a card that cannot roll", () => {
+    const w = card(ready, { button: true, aiOff: true, concept: "a baker" });
+    expect(w.find('[data-testid="ask-confirm"]').exists()).toBe(false);
+    expect(w.find('[data-testid="ask-roll"]').exists()).toBe(false);
+    expect(w.text()).toContain("Generative AI is off for this campaign.");
+  });
+});
+
+describe("AskQuoteCard second route, Write it with AI (#1449)", () => {
+  const free: AskQuote = { lines: [], total: 0, block: null };
+  const tavern: AskProposal = { proposalId: "t1", generator: "tavern", concept: "", inputs: { parent_id: "place-1" } };
+
+  function routed(over: { aiOff?: boolean; target?: AskQuote | undefined; route?: boolean } = {}) {
+    const loadTarget = vi.fn(async (_id: string) => undefined);
+    const quoteTarget = vi.fn((_p: AskProposal): AskQuote => over.target ?? { lines: [], total: 7, block: null });
+    const source = {
+      id: "tavern",
+      quote: () => free,
+      roll: vi.fn(),
+      ...(over.route === false ? {} : { aiRoute: { generator: "location", handOff: (p: AskProposal) => ({ inputs: { location_type: "tavern", parent_id: p.inputs.parent_id } }) } }),
+    };
+    const registry: AskAdapters = {
+      adapterFor: (id) => (id === "tavern" ? source : "target" in over && over.target === undefined ? undefined : { id: "location", quote: quoteTarget, run: vi.fn() }),
+      hasAdapter: () => true, loadAdapter: loadTarget, screenFor: () => undefined,
+    };
+    const w = mount(AskQuoteCard, {
+      props: { item: { kind: "proposal", id: 1, proposal: tavern, state: "quote", choices: {}, origin: "button" as const }, adapters: registry, ...(over.aiOff ? { aiOff: true } : {}) },
+      global: { stubs: { RouterLink: true } },
+    });
+    return { w, quoteTarget, loadTarget };
+  }
+
+  // Bug caught: the second route missing at Everything, or its price taken from the roll-only card's free quote.
+  it("draws Write it with AI at the target card's price, and asks the target about the handed-over inputs", async () => {
+    const { w, quoteTarget } = routed();
+    expect(w.get('[data-testid="ask-write-with-ai"]').text()).toBe("Write it with AI · 7 credits");
+    expect(quoteTarget.mock.calls[0]?.[0].generator).toBe("location");
+    expect(quoteTarget.mock.calls[0]?.[0].inputs).toEqual({ location_type: "tavern", parent_id: "place-1" });
+    await w.get('[data-testid="ask-write-with-ai"]').trigger("click");
+    expect(w.emitted("write-with-ai")).toHaveLength(1);
+  });
+
+  // Bug caught: a model-asking button on a card short of Everything.
+  it("is not drawn below Everything", () => {
+    expect(routed({ aiOff: true }).w.find('[data-testid="ask-write-with-ai"]').exists()).toBe(false);
+  });
+
+  // Bug caught: Hoard (no AI route) growing a button that leads nowhere.
+  it("is not drawn for an adapter with no aiRoute", () => {
+    expect(routed({ route: false }).w.find('[data-testid="ask-write-with-ai"]').exists()).toBe(false);
+  });
+
+  // Bug caught: a button the target's own gate would refuse (out of credits), or one priced before the target is known.
+  // Bug caught: the second route never drawn because nothing asked for the target card's adapter, so its price stayed unknown (seen in the app, 16 Dec 2026).
+  it("asks for the target card's adapter at Everything and not below it", () => {
+    const { loadTarget } = routed({ target: undefined });
+    expect(loadTarget).toHaveBeenCalledWith("location");
+    expect(routed({ aiOff: true, target: undefined }).loadTarget).not.toHaveBeenCalled();
+  });
+
+  // Bug caught: the second route hidden on the Tavern card at Everything because the Location card wants a concept first (the screenshot of 16 Dec 2026 showed Roll and Cancel only).
+  it("is drawn while the target misses its words or the balance is short, and says its price", () => {
+    const missing: AskQuote = { lines: [], total: 7, block: { reason: "missing", message: "Say what this place is like first." } };
+    expect(routed({ target: missing }).w.find('[data-testid="ask-write-with-ai"]').exists()).toBe(true);
+    const short: AskQuote = { lines: [], total: 7, block: { reason: "credits", message: "This costs 7 credits and your balance is short." } };
+    expect(routed({ target: short }).w.get('[data-testid="ask-write-with-ai"]').text()).toBe("Write it with AI · 7 credits");
+  });
+
+  it("is hidden while the target is not yet loaded, or not yet priced", () => {
+    expect(routed({ target: undefined }).w.find('[data-testid="ask-write-with-ai"]').exists()).toBe(false);
+    expect(routed({ target: { lines: [], total: null, block: null } }).w.find('[data-testid="ask-write-with-ai"]').exists()).toBe(false);
   });
 });

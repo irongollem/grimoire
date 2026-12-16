@@ -6,7 +6,7 @@ import type { RgbaPixels } from "@/illuminator/paint/brushes/tipFromImage";
 import type { NewTip } from "@/illuminator/paint/brushes/newTip";
 import NewBrushDialog from "@/illuminator/paint/components/NewBrushDialog.vue";
 
-const store = reactive({ activeCampaignId: "camp-1" as string | null, isAiEnabled: true });
+const store = reactive({ activeCampaignId: "camp-1" as string | null, canGenerate: true });
 // The AI-use notice (#1437 l5): `notice.answer` is what the DM chose; true is "already acknowledged".
 const notice = vi.hoisted(() => ({ answer: true }));
 vi.mock("@/composables/ai/useAiUseGate", () => ({ useAiUseGate: () => ({ ensureAiNotice: async () => notice.answer }) }));
@@ -60,16 +60,16 @@ function saved(w: ReturnType<typeof mountIt>): NewTip[] {
 
 beforeEach(() => {
   store.activeCampaignId = "camp-1";
-  store.isAiEnabled = true;
+  store.canGenerate = true;
 });
 
 describe("the ways", () => {
   it("offers Describe only when the book's campaign is the active one with AI on", () => {
     // Fails on: a paid way shown where AI is off, or for a book whose campaign is not the active one.
     expect(mountIt().find('[data-testid="way-describe"]').exists()).toBe(true);
-    store.isAiEnabled = false;
+    store.canGenerate = false;
     expect(mountIt().find('[data-testid="way-describe"]').exists()).toBe(false);
-    store.isAiEnabled = true;
+    store.canGenerate = true;
     expect(mountIt({ campaignId: "camp-2" }).find('[data-testid="way-describe"]').exists()).toBe(false);
     expect(mountIt({ campaignId: null }).find('[data-testid="way-describe"]').exists()).toBe(false);
   });

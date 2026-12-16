@@ -7,7 +7,7 @@ summary: "Design it: a back-and-forth conversation with the AI that proposes a w
 keywords: quest designer, design it, ai, conversation, beat tree, propose, exchange, credits, questions
 ---
 
-**Design it** is a conversational way to build a quest's whole story flow up front, instead of typing beats one at a time. You describe the quest in your own words; the model proposes a beat tree and, where your description leaves a fork genuinely ambiguous, asks back rather than guessing. Find it on the **New Quest** page (**World → Quests → New Quest**), as the third option on the segmented control alongside **Type it** and **Paste a page**. It only appears when AI is switched on for the campaign; it works the same on every plan, billed to credits.
+**Design it** is a conversational way to build a quest's whole story flow up front, instead of typing beats one at a time. You describe the quest in your own words; the model proposes a beat tree and, where your description leaves a fork genuinely ambiguous, asks back rather than guessing. Find it on the **New Quest** page (**World → Quests → New Quest**), as the third option on the segmented control alongside **Type it** and **Paste a page**. It only appears when the campaign is set to **Everything**; it works the same on every plan, billed to credits.
 
 ## Key ideas
 
@@ -51,7 +51,7 @@ The designer writes the spine and the rumor and reveal lines. The read-aloud tex
 
 ## Filling one beat with AI
 
-You do not have to use the designer to get help with a single scene. At the top of a beat's text form (click **Edit text** in the drawer) is **Fill with AI**. It is there only when AI is switched on for the campaign.
+You do not have to use the designer to get help with a single scene. At the top of a beat's text form (click **Edit text** in the drawer) is **Fill with AI**. It is there only when the campaign is set to **Everything**.
 
 1. Optionally type a steer, such as "a tense negotiation" or "a trap in the cellar", in the box. The box is optional; leave it empty and the model works from the quest alone.
 2. Check the credit cost shown below the box, then click **Fill**.

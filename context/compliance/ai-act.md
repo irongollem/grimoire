@@ -72,6 +72,27 @@ contact, or Grimoire's scale or feature set shifts the risk calculus.
 
 Verified against `supabase/functions/` and `src/ai/` on 5 Aug 2026.
 
+**Which stop allows which call (#1449, 15 Dec 2026).** Every function that
+reaches a model provider is listed in `AI_CALLS`
+(`supabase/functions/_shared/aiCalls.ts`) under one tier and gates on its own
+entry server-side; `aiCalls.test.ts` fails on a function that reaches a provider
+and is unlisted, or is listed and never gates. That registry is the complete
+list; the table below describes the systems.
+
+- **`search` (allowed at Smart search only and Everything)**: finds, ranks,
+  reads and checks text the DM wrote, and writes nothing new of its own.
+  `embed-content`, `embed-monsters`, `search-campaign` (including the rerank),
+  `search-manual`, `import-extract`, `import-match` and `encounter-command`'s
+  fight-note check.
+- **`everything` (Everything only)**: makes something. Every generator
+  (`suggest-connections` included, because a model writes the suggestions), Ask
+  in words, the AI table (which also still needs the `ai_table` grant), voices,
+  music, pictures, 3D and text enhancement.
+- **Outside the choice**: `poll-meshy-jobs` (finishes a job `forge-mini`
+  started, which was gated; sends no campaign text), `voice-studio` (the admin's
+  voice casting, no campaign), `list-provider-models` (lists model names for the
+  admin) and `create-bug-report` (calls no model).
+
 ### Server-side edge functions
 
 | Function | Modality | Providers (shared module) | Notes |
@@ -94,16 +115,16 @@ Verified against `supabase/functions/` and `src/ai/` on 5 Aug 2026.
 | `generate-npc-voice` | text | same | "NPC Voice Coach" — generates speakable-as-is lines only; ephemeral, nothing persisted |
 | `generate-chronicle-image` | image | OpenAI (gpt-image-2.6-flare since 16 Nov 2026; gpt-image-2.5-flare, gpt-image-2 and gpt-image-1.5 before it), Gemini (gemini-3.1-flash-image, "Nano Banana") via `_shared/imageGen.ts` | also the promotional-reuse surface (§2) |
 | `generate-entity-image` | image | same | |
-| `illuminate-picture` | image | OpenAI only, on platform keys (`_shared/imageGen.ts`) | #1176: the Scriptorium Illuminator's "Ask the Illuminator" actions on a picture in a book (cut out, ink sketch, watercolour, extend to the page edge, match the look), generator type `illuminate_<action>`. The client sends the picture as PNG bytes and the server never fetches a client URL; no client-written prompt text reaches the model. Refuses a caller who is not the campaign's DM, AI off for the campaign, and (ink, watercolour, match) a likeness notice not yet acknowledged. The result is marked like any generated image, stored under the DM's own prefix, and carries `ai_provenance`; the bake made from it re-embeds the mark with `edited: true` (`src/illuminator/public/lib/bakeUpload.ts`), so the players' copy is labelled too. The PDF re-encodes pictures and drops embedded XMP for every AI picture (not specific to this one) |
-| `paint-brush-tips` | image | OpenAI only, on platform keys, model from `provider_config.brush_tip_model` (`_shared/imageGen.ts`) | #1181: the Illuminator's brush "described in words"; one call returns one sheet of four brush marks, black on white, generator type `paint_brush_tips`. The server builds the prompt around the painter's 3 to 200 characters; no picture is sent. Refuses a caller who is not the campaign's DM and AI off for the campaign. The result is marked like any generated image, and the client cuts it into tips (no picture is stored by the function) |
+| `illuminate-picture` | image | OpenAI only, on platform keys (`_shared/imageGen.ts`) | #1176: the Scriptorium Illuminator's "Ask the Illuminator" actions on a picture in a book (cut out, ink sketch, watercolour, extend to the page edge, match the look), generator type `illuminate_<action>`. The client sends the picture as PNG bytes and the server never fetches a client URL; no client-written prompt text reaches the model. Refuses a caller who is not the campaign's DM, a campaign not at Everything, and (ink, watercolour, match) a likeness notice not yet acknowledged. The result is marked like any generated image, stored under the DM's own prefix, and carries `ai_provenance`; the bake made from it re-embeds the mark with `edited: true` (`src/illuminator/public/lib/bakeUpload.ts`), so the players' copy is labelled too. The PDF re-encodes pictures and drops embedded XMP for every AI picture (not specific to this one) |
+| `paint-brush-tips` | image | OpenAI only, on platform keys, model from `provider_config.brush_tip_model` (`_shared/imageGen.ts`) | #1181: the Illuminator's brush "described in words"; one call returns one sheet of four brush marks, black on white, generator type `paint_brush_tips`. The server builds the prompt around the painter's 3 to 200 characters; no picture is sent. Refuses a caller who is not the campaign's DM and a campaign not at Everything. The result is marked like any generated image, and the client cuts it into tips (no picture is stored by the function) |
 | `style-map` | image | same | |
 | `forge-mini` (stylize leg) | image | same | Simulacrum: portrait → stylized source image |
 | `forge-mini` (sculpt/resculpt leg) | 3D | Meshy image-to-3D | paid task *creation* only |
 | `poll-meshy-jobs` | 3D | Meshy | cron-driven job poller; finishes the Meshy task and downloads assets before Meshy's ~3-day auto-delete |
 | `generate-music` | audio | Google Lyria 3.5 (`lyria-3.5`, Interactions API) | Lyria 3 clip/pro retired 24 Sep 2026 |
 | `embed-content` | embedding | OpenAI text-embedding-3-small / Google gemini-embedding-001 (`_shared/embeddings.ts`) | npc/faction/location/note retrieval corpora (#600), plus both item corpora (#602) |
-| `import-match`, `search-campaign`, `search-manual`, the name repair in `generate-encounter` / `generate-loot` / `generate-quest` / `generate-roll-table` / `generate-complication`, and `generate-npc-voice`'s memory and disguise checks, and `encounter-command`'s `take_turn` (a creature's DM note checked against each turn on offer, #1203), and `agent-turn`'s narration check and canon check (#1021, #1226: whether a sentence repeats the characters' lines; whether an invention contradicts a truth, answers an open question or states a secret, in which case it is refused and not filed) | judgment | TypeSafe Jev (`_shared/typesafe.ts`), on a platform key only | #1061. Not generative: Jev returns a probability, a choice or a score and writes no content, so there is nothing for the Art. 50 marking to mark. Every result is shown as a suggestion the DM confirms ("suggested match", "Suggested pages", a caution beside a line, the turns a note ruled out listed in the reply), never as a fact. Runs only with the campaign's AI on and a `typesafe` row in `platform_api_keys`; child accounts are refused on every path. TypeSafe is named as a sub-processor in the privacy policy (grimoire-marketing#51). |
-| `agent-turn` | text, conversational | The campaign's text provider through `_shared/agent/` (OpenAI today) | #1205. **Built, with no screen yet: nothing in the app calls it.** A conversation between one account and a model that runs their table: the player's messages go to the provider, with what the tools read from that campaign. This is the first conversational AI system in the product, so **Art. 50(1) applies and is not yet met**: a standing disclosure at the table that the Dungeon Master is an AI must ship with the screen, and the function must not get a caller before it does. Only the campaign's DM may run one, with the campaign's AI on; child accounts are refused (fail closed). The player's message is screened as image prompts are (§6b). The conversation is stored (`agent_sessions`, `agent_turns`): personal data, read only by its owner, erased and exported with the account (`context/compliance/retention.md`). **Still to do before it has a caller:** the disclosure, a privacy-policy line for stored conversations, and screening made for chat instead of thresholds tuned for image prompts. |
+| `import-match`, `search-campaign`, `search-manual`, the name repair in `generate-encounter` / `generate-loot` / `generate-quest` / `generate-roll-table` / `generate-complication`, and `generate-npc-voice`'s memory and disguise checks, and `encounter-command`'s `take_turn` (a creature's DM note checked against each turn on offer, #1203), and `agent-turn`'s narration check and canon check (#1021, #1226: whether a sentence repeats the characters' lines; whether an invention contradicts a truth, answers an open question or states a secret, in which case it is refused and not filed) | judgment | TypeSafe Jev (`_shared/typesafe.ts`), on a platform key only | #1061. Not generative: Jev returns a probability, a choice or a score and writes no content, so there is nothing for the Art. 50 marking to mark. Every result is shown as a suggestion the DM confirms ("suggested match", "Suggested pages", a caution beside a line, the turns a note ruled out listed in the reply), never as a fact. Runs only where the calling function's stop allows it (`import-match`, `search-campaign`, `search-manual` and the fight note check at Smart search only and Everything; the rest at Everything) and with a `typesafe` row in `platform_api_keys`; child accounts are refused on every path. TypeSafe is named as a sub-processor in the privacy policy (grimoire-marketing#51). |
+| `agent-turn` | text, conversational | The campaign's text provider through `_shared/agent/` (OpenAI today) | #1205. The AI table (`/table`). A conversation between one account and a model that runs their table: the player's messages go to the provider, with what the tools read from that campaign. This is a conversational AI system, so **Art. 50(1) applies**: the table shows a first-visit disclosure and a standing "The Narrator is an AI" mark (`SoloAiMark.vue`). Only the campaign's DM may run one, with the campaign at Everything and the owner granted `ai_table`; child accounts are refused (fail closed). The player's message is screened as image prompts are (§6b). The conversation is stored (`agent_sessions`, `agent_turns`): personal data, read only by its owner, erased and exported with the account (`context/compliance/retention.md`). |
 | `agent-recap` | text | The campaign's text provider through `_shared/agent/` | #1021 row 19 (19 Nov 2026). A sitting at the AI table told as a story into the note it left; one call, charged once. The note carries the AI mark. |
 | `campaign-prep` | text | same | #1021 row 22. Reads the campaign and proposes content the story lacks; the DM approves the list before anything is made, and each thing made is marked as made by AI. |
 | `character-reply` | text, conversational | same | #1021 row 26. A character whose player is away answers a chat line that addresses it. Needs the player's consent (`party_members.ai_speaks`) and the DM's switch (`ai_stands_in`); the sender's line is screened (`_shared/moderation.ts`); a child account's character is never played. **Art. 50(1):** every reply carries `metadata.ai` and is drawn with an "AI" mark in chat. |
@@ -124,10 +145,13 @@ generation.
 
 `supabase/functions/mcp` — an OAuth 2.1 resource server ("traverse and edit
 your campaign from your own AI"). It serves campaign data to external MCP
-clients and, through `create`/`update`, lets them write it back. Neither
-direction calls a model: the server runs SQL under the DM's own RLS scope, and
-any text it stores was authored by whatever client the DM connected. So it
-generates no content and sits outside Art 50's scope — the client on the other
+clients and, through `create`/`update`, lets them write it back. The server
+writes no text with a model of ours: it runs SQL under the DM's own RLS scope, and
+any text it stores was authored by whatever client the DM connected. Its two
+routes to a model obey the campaign's choice like the app does: a write queues an
+embedding (skipped at No AI), and `voice_coach` calls the in-app generator
+(refused below Everything). So its own reads and writes
+generate no content and sit outside Art 50's scope — the client on the other
 end may be an AI system, but it is not one of ours, and its output is disclosed
 by whoever operates it. Listed here for completeness of the AI surface.
 
@@ -146,157 +170,101 @@ same item text and optional art pipelines as the Item Vault. The item name
 and inventory notes prefill an editable concept. Saving retains the generated
 item's provenance, then links the original inventory row to that item.
 
-## 4. Consent gateway decision (4 Aug 2026)
+## 4. Consent gateway decision (4 Aug 2026, three stops since 15 Dec 2026)
 
-Compliance couples to the campaign's existing `ai_enabled` toggle
-(`campaigns.ai_enabled`, added in migration `20260507000010`) rather than a
-new, separate consent flag. Full design in provenance-architecture.md §3;
-this entry records the decision and its current build status.
+Compliance couples to the campaign owner's AI choice rather than a new,
+separate consent flag. Full design in provenance-architecture.md §3; this entry
+records the decision and its current build status.
 
-- Enabling AI on a campaign (`AiTab.vue`) is the opt-in moment: it shows the
+**The choice (#1449).** `campaigns.ai_level` is `'none'` ("No AI"),
+`'search'` ("Smart search only"), `'everything'` ("Everything", the chooser's
+default) or `null` (not chosen yet; behaves as `'search'`). Only the owner may
+set it (`private.guard_campaign_owner_columns`). It replaced the boolean
+`campaigns.ai_enabled` in migration `20261216095327`, which dropped that column.
+
+| Stop | What runs | What is sent to a provider |
+|---|---|---|
+| No AI | Nothing that reaches a model for this campaign | Nothing of the campaign's: nothing is embedded, `search-campaign` answers `ai_off` and Look up matches words only |
+| Smart search only | Embeddings, campaign search with its rerank, manual search, import extraction and matching, the fight note check | The campaign's text, to index, rank, read and check it; nothing is written for the DM |
+| Everything | All of the above, plus every generator, Ask in words, the AI table (with its grant), voices, music, pictures, 3D, text enhancement and suggest-connections | As above, plus prompts and campaign context for what is being made |
+
+The tier of every call is declared once in `AI_CALLS`
+(`_shared/aiCalls.ts`, listed in §3) and enforced server-side; the client reads
+the same registry (`useCampaignStore().canGenerate` and `canSmartSearch`, both
+false for a child account).
+
+- **What the choice does not cover** is only what is not a request of the
+  campaign's own to a model of ours: an outside AI tool the DM connects over MCP
+  (the DM chooses it, and it reads and writes under the DM's own RLS scope), and
+  the functions in §3's "outside the choice" list. /about-ai
+  (grimoire-marketing) must state what each stop sends; keep the two in step.
+- **What a lower stop does not undo.** Vectors already stored are not deleted
+  when a campaign switches to No AI, and content generated earlier stays badged:
+  disclosure is provenance-driven, not choice-driven. No AI means no new
+  requests, never silently un-labelling history. Homebrew that belongs to no
+  campaign is held back from embedding only when every campaign its author owns
+  disallows it.
+- **Acknowledgements.** Choosing Everything is the opt-in moment: it shows the
   AI notice (interacting with AI; outputs may be inaccurate or resemble
-  third-party works; where data goes) and records a versioned `ai_use` row
-  in `ai_acknowledgements`. Existing AI-on campaigns get the same dialog once,
-  on next generator use. A version bump re-prompts everyone.
-- Portrait flows (Simulacrum stylize/sculpt, chronicle reference images,
-  group portrait, NPC disguise) additionally require a `likeness`
+  third-party works; where data goes) and records a versioned `ai_use` row in
+  `ai_acknowledgements`. The other two stops record none. A campaign already at
+  Everything asks once per account before the DM's first AI action
+  (`useAiUseGate().ensureAiNotice()`, awaited by the credit gate, the Familiar,
+  the AI table and the chat's Send when a played character may answer;
+  `src/ai/aiCallSites.test.ts` holds every client call to an AI function to a
+  gate or a written reason). A failed read of the acknowledgements asks rather
+  than proceeds. Until #1437 l5 (12 Dec 2026) it opened on page load. DM-only
+  since 9 Sep 2026: players get the marker on the content, not the deployer's
+  notice. A version bump re-prompts everyone.
+- **No notice for smart search.** Search finds rather than makes, and the
+  notice exists for people who object to generative AI (the maintainer, 12 Dec
+  2026).
+- **Likeness.** Portrait flows (Simulacrum stylize/sculpt, chronicle reference
+  images, group portrait, NPC disguise) additionally require a `likeness`
   acknowledgement, enforced **server-side** in `forge-mini` and
-  `generate-chronicle-image` — not only in the UI, because the UI gate is
-  trivially bypassable and the server call is the actual point where data
-  leaves Grimoire.
-- `ai_enabled === false` guarantee: AI UI hidden, every generator 403s. This
-  is a one-way trust boundary — disclosure is provenance-driven, not
-  toggle-driven, so content generated while AI was on stays badged even if
-  the campaign later switches AI off. "No AI" means no *new* AI and no AI
-  features; it never means silently un-labelling history.
-- **What the switch does not cover (decided 29 Sep 2026, #933).** The switch
-  governs *generators*. Three server paths run whatever it says, because none
-  of them generates content:
-  - **Embeddings** (`embed-content`, `embed-monsters`): saving an NPC, faction,
-    location, note, item or monster sends its text to the embedding provider
-    (table in §2) to index it for search and retrieval. Search indexing is not
-    generation, and gating it would make search degrade silently for a DM who
-    said no.
-  - **`import-match`**: matching imported names against existing entities
-    uses the same embeddings (`supabase/functions/import-match/index.ts:22-30`
-    records why it is deliberately ungated).
-  - **The `mcp` server's reads and writes**: the DM's own AI client reading
-    and writing their campaign. The DM chooses that client, and a write queues
-    the same embedding as an in-app save. Its one generating tool,
-    `voice_coach`, is *not* an exception: it calls the in-app generator, which
-    refuses when the NPC's campaign has AI off.
+  `generate-chronicle-image` (whenever the request carries portrait references,
+  so scenes, group portraits, disguise and trap-with-party references are all
+  covered; it fails closed on DB errors), because the server call is where data
+  leaves Grimoire. Client pre-flights
+  (`useLikenessGate.ensureLikenessAck()`) sit in the Simulacrum wizard,
+  chronicler scene dialog, group portrait, NPC alter-ego and trap generation.
+  Version constants are canonical in `_shared/provenance/consent.ts`,
+  re-exported to the client via `src/lib/legal.ts`.
 
-  /about-ai (grimoire-marketing) states the same exception and names the
-  content that is sent. Keep the two in step: if a fourth ungated path is ever
-  added, it goes in this list and on that page in the same change.
+**The chooser.** `AiUseNoticeGate.vue` shows the campaign **owner** (co-DMs and
+players get nothing) `AiNoticeDialog` in `mode="choose"` on first load of a
+never-chosen campaign: the same three-stop slider as Settings, "Bring AI to this
+campaign?", starting on Everything, with the Hide AI art row under it. "Use
+this" stores the stop shown. Closing it (the cross, Escape, the backdrop) counts
+as "Use this": AI is the default in the chooser (Jeffrey, 23 Nov 2026), and
+nothing is generated until the DM starts a generative action. After a failed
+save a close changes nothing. The choice is free on every plan.
 
-**Implementation status, 4 Aug 2026 (end of day) — built.** The
-`ai_acknowledgements` table (migration `20260804000003`), the `ai_use` dialog
-(`AiNoticeDialog.vue`, gated at the `AiTab.vue` toggle and, for a campaign that
-already has AI on, once per account before the DM's first AI action:
-`useAiUseGate().ensureAiNotice()`, awaited by the credit gate, the Familiar, the
-AI table and the chat's Send when a played character may answer, with
-`src/ai/aiCallSites.test.ts` holding every client call to an AI function to a gate
-or a written reason (search is exempt as functional, not generative); a failed
-read of the acknowledgements asks rather than proceeds; until #1437 l5 (12 Dec 2026) it opened
-on page load, straight after the Terms dialog. DM-only since 9 Sep 2026: players
-get the marker on the content, not the deployer's notice), and the `likeness` gate are
-all implemented. Likeness is enforced server-side (`forge-mini` stylize/sculpt;
-`generate-chronicle-image` whenever the request carries portrait references —
-request-shape, not purpose, so scenes/group portraits/disguise/trap-with-party
-references are all covered; it fails closed on DB errors) with client
-pre-flights (`useLikenessGate.ensureLikenessAck()`) in the Simulacrum wizard,
-chronicler scene dialog, group portrait, NPC alter-ego and trap generation.
-Version constants are canonical in `_shared/provenance/consent.ts`, re-exported
-to the client via `src/lib/legal.ts`. The acknowledgement flows go live when
-the migrations are pushed (auto-apply on push-to-main).
+**Campaigns that had switched AI off.** The migration mapped `true` to
+`'everything'`, `false` to `'search'` with `ai_level_reask = true`, and left
+`null` as it was. Maintainer ruling 15 Dec 2026: "they already picked, they just
+never had the option to pick no GENERATIVE ai". The owner of a `reask` campaign
+is shown the chooser once more, preselecting Smart search only; closing it keeps
+that, wherever the slider sits.
 
-**Explicit choice replaces default-on (Jeffrey, 4 Aug 2026).** `ai_enabled`
-was `boolean not null default true` since migration `20260507000010` — AI was
-on for every campaign unless the owner found the toggle and turned it off,
-and free users never even saw that toggle (`AiTab.vue` was Pro-gated whole).
-That is opt-out, not the opt-in Art 50 consent gateway this section already
-claimed to be. Fixed in migration `20260804000007`: `ai_enabled` is now
-tri-state (`boolean | null`, no default) — `true` = owner opted in, `false` =
-owner explicitly declined, `null` = never chosen. New campaigns start `null`.
-Existing rows keep whatever `true`/`false` they already had; no data was
-touched, only the constraint. Every consumer of the column reads it the same
-way now: `=== true` means on, anything else (`false` *or* `null`) means off —
-`useCampaignStore().isAiEnabled`, all 14 generator edge functions
-(`campaign.ai_enabled !== true`, tightened from `!== false` so an unchosen
-campaign 403s exactly like a declined one — this also caught `forge-mini`,
-which had no `ai_enabled` check at all on either its stylize or sculpt/resculpt
-leg and is now the 14th gated function), and `AiTab.vue`'s form default.
+**Free->Pro one-time re-offer (Jeffrey, 4 Aug 2026).** People pay for Pro
+expecting AI and may have forgotten an old choice, so a Pro owner of a
+`'search'` campaign (never `'none'`, never unchosen) is shown the chooser once,
+with Pro-aware lead copy, unless the `ai_pro_reoffer` kind is already recorded.
+It starts on the campaign's own stop, Smart search only, and closing it keeps
+that, wherever the slider sits: a close never raises the level.
+It is recorded per account, not per campaign, whichever stop is picked: the
+answer is read as a decision about AI in general. A Pro owner who has just
+chosen in a chooser, or saved Smart search only in Settings, is recorded as
+answered and not asked again.
 
-The `null` state is surfaced to the campaign **owner** (`campaigns.user_id`,
-not just any DM — co-DMs and players get nothing) via `AiUseNoticeGate.vue`:
-on first load of a never-chosen campaign it offers `AiNoticeDialog` in a new
-`mode="choose"`, an inviting-but-honest chooser instead of the plain
-pre-toggle notice. Copy: title "Bring AI to this campaign?"; lead pitches what
-AI can do (NPCs, monsters, encounters, quests, traps, recaps, art,
-soundscapes, grounded in the campaign's own content); an honest block states
-drafts can be wrong or resemble existing work, prompts/context go to the
-campaign's configured third-party provider, output carries an invisible AI
-marker, and the choice can change anytime in settings; primary button "Enable
-AI assistance" (focused), quiet secondary "Keep AI off", no guilt copy on
-decline. Confirm records the `ai_use` acknowledgement (same as the plain
-notice) **and** sets `ai_enabled = true`; "Keep AI off" sets `ai_enabled =
-false` directly with no acknowledgement and no re-prompt — one dialog, one
-decision, settings is the only way back in either way.
-
-**AI is the default in the chooser (Jeffrey, 23 Nov 2026).** Closing the
-chooser without a button (the cross, Escape, the backdrop) counts as "Enable AI
-assistance": the notice was shown, the acknowledgement is recorded and the
-campaign is switched on. Only "Keep AI off" turns it off. Until then the
-secondary button read "Not now" and every close saved `false`, so the off
-count mixed DMs who declined with DMs who closed a popup on their first visit.
-The switch is not a consent to processing. It is a layer for DMs who dislike
-AI enough not to want to see it: off hides every AI feature, while a DM with
-AI on can simply never use it, because nothing is generated until the DM
-starts a generative action, and every one of those waits for the `ai_use`
-notice first (#1437 l5). Functional AI does not wait for it: search by meaning
-(`search-campaign`, ⌘K) and the manual's suggestions (`search-manual`) send the
-query text to the embedding provider, and to Jev for the judged ranking, without
-the notice, because they find rather than make and the notice exists for people
-who object to generative AI (the maintainer, 12 Dec 2026). What Art 50 asks for is the notice and the marker, and both
-stand. Campaigns already saved as off stay off. Upgrade/downgrade
-paths were audited (`rg -n "ai_enabled" src/ supabase/functions/`, plus the
-Stripe webhook/checkout/portal functions specifically) and none of them write
-`ai_enabled` — a plan change never flips this choice.
-
-Free-tier accessibility: the master AI on/off toggle in `AiTab.vue` moved
-outside `ProFeatureGate` (it previously gated the entire tab, so free owners
-could not even see the switch to decline or accept). The image
-choice and the campaign setting-prompt textarea remain Pro-gated;
-only the toggle and its existing consent-dialog flow are free.
-
-**Free->Pro one-time re-offer (Jeffrey, 4 Aug 2026).** When a campaign owner
-upgrades to Pro, campaigns they previously and explicitly declined AI on
-(`ai_enabled === false`, not `null` — that's the chooser's case above) get
-ONE re-ask: people pay for Pro expecting AI and may have forgotten an old
-"Not now" (now "Keep AI off"). `AiUseNoticeGate.vue` gained a branch for it — `ai_enabled ===
-false` AND current user is the campaign owner AND the account is Pro AND the
-`ai_pro_reoffer` kind hasn't been recorded yet — that reuses the existing
-chooser (`mode="choose"`) with Pro-aware lead copy
-(`AiNoticeDialog.vue`'s `proReoffer` prop swaps only the title/intro; bullets
-and both buttons are identical to the standard chooser, no guilt phrasing on
-decline). This never auto-flips `ai_enabled` — confirm records `ai_use` (if
-not already recorded) and `ai_pro_reoffer`, then sets `ai_enabled = true`;
-"Keep AI off" records only `ai_pro_reoffer` and leaves `ai_enabled` false;
-closing it counts as confirm. The
-`ai_pro_reoffer` kind was added to `ai_acknowledgements.kind`'s check
-constraint (migration `20260804000008`).
-
-**Once-only semantics, and why it's user-level not campaign-level.** A single
-`ai_pro_reoffer` row means the re-ask was answered, whichever way — there is
-no version-bump-forever nuance here the way `ai_use`/`likeness` intentionally
-have; the decision (yes or no) is meant to be final. Recording is per-user
-(matching every other kind in this table), so the re-ask fires for whichever
-owned AI-off campaign the account opens first after upgrading, and answering
-it there silences it for every other AI-off campaign that account owns too —
-this is a "have you reconsidered" moment for the person, not a per-campaign
-setting, and re-declining on one campaign is read as a decision about AI in
-general, not about that campaign specifically.
+**History.** `ai_enabled` was `boolean not null default true` from migration
+`20260507000010`, which is opt-out. Migration `20260804000007` made it
+tri-state with no default (4 Aug 2026, built with `ai_acknowledgements`,
+migration `20260804000003`, and the `ai_pro_reoffer` kind, `20260804000008`).
+The switch governed generators only: until #1449, embeddings, `import-match`,
+campaign search and writes over MCP ran whatever it said (decided 29 Sep 2026,
+#933).
 
 ## 5. Exemptions relied on
 

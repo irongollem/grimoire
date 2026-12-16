@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   crop: vi.fn(),
   imageUpload: vi.fn(),
   stopQuotes: vi.fn(),
-  campaign: { isAiEnabled: true, activeCampaign: { id: "campaign-1" } as { id: string } | null },
+  campaign: { canGenerate: true, activeCampaign: { id: "campaign-1" } as { id: string } | null },
 }));
 
 vi.mock("@/lib/supabase", () => ({ supabase: { functions: { invoke: mocks.invoke } } }));
@@ -48,7 +48,7 @@ describe("useRefinePicture", () => {
     for (const m of [mocks.invoke, mocks.upload, mocks.log, mocks.ack, mocks.prepare, mocks.crop, mocks.imageUpload, mocks.stopQuotes]) {
       m.mockReset();
     }
-    mocks.campaign.isAiEnabled = true;
+    mocks.campaign.canGenerate = true;
     mocks.campaign.activeCampaign = { id: "campaign-1" };
     mocks.ack.mockResolvedValue(true);
     mocks.invoke.mockResolvedValue({ data: { image_b64: btoa("webp") }, error: null });
@@ -102,7 +102,7 @@ describe("useRefinePicture", () => {
   });
 
   it("refuses when AI is off for the campaign, before any request", async () => {
-    mocks.campaign.isAiEnabled = false;
+    mocks.campaign.canGenerate = false;
     const { refine, error } = useRefinePicture();
     expect(await refine(base)).toBeNull();
     expect(error.value).toBe("AI features are disabled for this campaign.");

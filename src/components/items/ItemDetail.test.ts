@@ -7,13 +7,23 @@ import type { Item } from "@/types/item.types";
 import ItemDetail from "./ItemDetail.vue";
 import ItemBasesBlock from "./ItemBasesBlock.vue";
 
-const h = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), push: vi.fn(), replace: vi.fn() }));
+const h = vi.hoisted(() => ({
+  create: vi.fn(), update: vi.fn(), push: vi.fn(), replace: vi.fn(),
+  offers: true, openAdvisor: vi.fn(), filler: null as null | { context: () => unknown; apply: (r: string) => void },
+}));
 
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: h.push, replace: h.replace }), useRoute: () => ({ query: {} }) }));
 vi.mock("@/composables/items/useItems", () => ({
   useCreateItem: () => ({ mutateAsync: h.create }),
   useUpdateItem: () => ({ mutateAsync: h.update }),
   useDeleteItem: () => ({ mutateAsync: vi.fn() }),
+}));
+vi.mock("@/composables/rules/useGameSystem", () => ({ useGameSystem: () => ({ offers: () => h.offers }) }));
+vi.mock("@/ai/ask/useAdvisorOpen", () => ({
+  useAdvisorOpen: (_id: string, filler: { context: () => unknown; apply: (r: string) => void }) => {
+    h.filler = filler;
+    return { open: h.openAdvisor };
+  },
 }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: vi.fn(), notify: vi.fn() }) }));
 vi.mock("@/composables/spells/useSpellIndex", () => ({ useSpellIndex: () => ({ data: ref([]), isLoading: ref(false) }) }));
@@ -54,6 +64,7 @@ const RING_EFFECT: PassiveEffect = { kind: "d20_bonus", test: { roll: "save" }, 
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.offers = true;
   h.update.mockResolvedValue(undefined);
   h.create.mockResolvedValue({ id: "new" });
 });
@@ -345,5 +356,39 @@ describe("ItemDetail charges as data (#1403)", () => {
     await api(w).save();
     await flushPromises();
     expect(h.update.mock.calls[0][0].update.mechanics).toEqual({ spells: [{ spell_id: "srd_fly", cost: 2 }] });
+  });
+});
+
+describe("ItemDetail Advise on price", () => {
+  const advise = (w: ReturnType<typeof open>) => w.find('[data-testid="item-advise-price"]');
+
+  // Bug caught: the button shown in a game system with no item vault feature, or missing where the vault exists.
+  it("shows the button only where the game system offers the item vault", () => {
+    expect(advise(open(base())).exists()).toBe(true);
+    h.offers = false;
+    expect(advise(open(base())).exists()).toBe(false);
+  });
+
+  // Bug caught: the card starting from defaults instead of this form's rarity, or a potion not read as used up.
+  it("hands the card the form's rarity and whether its type is used up, and opens it", async () => {
+    const w = open(base({ item_type: "potion", rarity: "uncommon" }));
+    await advise(w).trigger("click");
+    expect(h.openAdvisor).toHaveBeenCalled();
+    expect(h.filler?.context()).toEqual({ rarity: "uncommon", consumable: true, cost: "" });
+  });
+
+  // Bug caught: the card not knowing the Cost the editor already holds, so Apply overwrites it unannounced.
+  it("hands the card the Cost text the form holds now", async () => {
+    open(base({ cost: "50 gp" }));
+    expect(h.filler?.context()).toMatchObject({ cost: "50 gp" });
+  });
+
+  // Bug caught: Apply writing nowhere, or saving the item instead of filling the Cost field.
+  it("writes the applied price into the Cost field without saving", async () => {
+    const w = open(base());
+    h.filler?.apply("400 gp");
+    await flushPromises();
+    expect((w.find('input[placeholder^="e.g. 50"]').element as HTMLInputElement).value).toBe("400 gp");
+    expect(h.update).not.toHaveBeenCalled();
   });
 });

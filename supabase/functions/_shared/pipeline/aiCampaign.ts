@@ -2,22 +2,25 @@
 //
 // The generators read campaign content with the service-role client, so the function itself is the only thing deciding
 // who sees what reaches the prompt (see `campaignAccess.ts`). Each one used to hand-roll this read; most dropped the
-// read's `error`, so a database failure answered "Campaign not found", and they disagreed on whether the AI switch or
+// read's `error`, so a database failure answered "Campaign not found", and they disagreed on whether the AI setting or
 // the access check came first. One order now:
 //
-//   read (error -> 500) -> missing (404) -> access (403, or 404 when existence is hidden) -> AI switch (403)
+//   read (error -> 500) -> missing (404) -> access (403, or 404 when existence is hidden) -> AI choice (403)
 //
-// Access comes before the AI switch so a caller who may not use the campaign learns nothing about its settings.
+// Which stop of the campaign's AI choice a call needs is the function's entry in `aiCalls.ts` (#1449).
+//
+// Access comes before the AI choice so a caller who may not use the campaign learns nothing about its settings.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isCampaignDm } from "../campaignAccess.ts";
+import { allowsCall, type GatedCallName } from "../aiCalls.ts";
 import { tableAiEnabled } from "../featureAccess.ts";
 import { jsonError } from "./respond.ts";
 
 export interface BaseCampaign {
   id: string;
   user_id: string;
-  ai_enabled: boolean | null;
+  ai_level: string | null;
 }
 
 /**
@@ -31,14 +34,16 @@ export type CampaignAccess =
   | ((admin: SupabaseClient, campaign: BaseCampaign, userId: string) => Promise<boolean>);
 
 export interface AiCampaignOptions {
-  /** Columns beyond `id, user_id, ai_enabled`. */
+  /**
+   * The calling function's name in `AI_CALLS`: its tier is what the campaign's choice must allow. `null` skips the
+   * check, for a request that calls no model or that checks each call itself.
+   */
+  call: GatedCallName | null;
+  /** Columns beyond `id, user_id, ai_level`. */
   columns?: readonly string[];
   access?: CampaignAccess;
-  /**
-   * Which switch says AI is on: the campaign's own `ai_enabled` ("campaign"), or that plus the owner's grant of the AI
-   * table ("table", `tableAiEnabled`). `false` skips it, for a request that is free and not generative.
-   */
-  aiSwitch?: "campaign" | "table" | false;
+  /** Also require the campaign owner's grant of the AI table (`tableAiEnabled`). */
+  table?: boolean;
   /** Answer a caller without access as if the campaign did not exist (404), so an id cannot be probed. */
   hideFromOutsiders?: boolean;
   /** The sentence a refused caller reads, when the access rule is not "the DM". */
@@ -47,7 +52,7 @@ export interface AiCampaignOptions {
 
 export type CampaignLoad<C> = { ok: true; campaign: C } | { ok: false; response: Response };
 
-const BASE_COLUMNS = ["id", "user_id", "ai_enabled"] as const;
+const BASE_COLUMNS = ["id", "user_id", "ai_level"] as const;
 
 const notFound = () => jsonError(404, "campaign_not_found", "Campaign not found.");
 
@@ -73,12 +78,13 @@ export async function loadAiCampaign<C extends BaseCampaign = BaseCampaign>(
   campaignId: string,
   userId: string,
   {
+    call,
     columns = [],
     access = "dm",
-    aiSwitch = "campaign",
+    table = false,
     hideFromOutsiders = false,
     forbiddenMessage = "Only the campaign's DM can do this.",
-  }: AiCampaignOptions = {},
+  }: AiCampaignOptions,
 ): Promise<CampaignLoad<C>> {
   const select = [...new Set([...BASE_COLUMNS, ...columns])].join(", ");
   const { data, error } = await admin.from("campaigns").select(select).eq("id", campaignId).maybeSingle();
@@ -100,9 +106,9 @@ export async function loadAiCampaign<C extends BaseCampaign = BaseCampaign>(
     return { ok: false, response: hideFromOutsiders ? notFound() : jsonError(403, "forbidden", forbiddenMessage) };
   }
 
-  if (aiSwitch !== false) {
-    const on = aiSwitch === "table" ? await tableAiEnabled(admin, campaign) : campaign.ai_enabled;
-    if (on !== true) return { ok: false, response: jsonError(403, "ai_disabled", "AI is turned off for this campaign.") };
+  if (call !== null) {
+    const on = allowsCall(campaign.ai_level, call) && (!table || (await tableAiEnabled(admin, campaign)));
+    if (!on) return { ok: false, response: jsonError(403, "ai_disabled", "AI is turned off for this campaign.") };
   }
   return { ok: true, campaign };
 }

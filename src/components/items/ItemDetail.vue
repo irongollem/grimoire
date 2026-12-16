@@ -105,7 +105,18 @@
             <WeightInput v-model="weight" />
           </label>
           <label class="flex flex-col gap-1">
-            <span class="text-label-lg text-muted-foreground uppercase">Cost</span>
+            <span class="flex items-center justify-between gap-2">
+              <span class="text-label-lg text-muted-foreground uppercase">Cost</span>
+              <AppButton
+                v-if="offers('item-vault')"
+                type="button"
+                variant="link"
+                size="inline-xs"
+                label="Advise on price"
+                data-testid="item-advise-price"
+                @click="openPriceAdvisor()"
+              />
+            </span>
             <AppInput
               v-model="cost"
               :placeholder="`e.g. 50 ${defaultAbbr}`"
@@ -324,6 +335,7 @@ import { isQuotaExceeded } from "@/lib/quotaError";
 import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
 import { ref, computed, toRefs, watch } from "vue";
 import { useRouter, useRoute } from "vue-router";
+import AppButton from "@/components/common/controls/AppButton.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
@@ -372,7 +384,9 @@ import {
 import type { Item, ItemType, ItemRarity, WeaponMasteryProperty } from "@/types/item.types";
 import type { DamageRoll } from "@/systems/dnd5e/dice/damageExpression";
 import { useCurrency } from "@/composables/currency/useCurrency";
-import { rarityPriceHint as dmgRarityPriceHint } from "@/systems/dnd5e/currency/rarityPriceHints";
+import { isConsumableItemType, rarityPriceHint as dmgRarityPriceHint, type ItemPriceContext } from "@/systems/dnd5e/currency/rarityPriceHints";
+import { useAdvisorOpen } from "@/ai/ask/useAdvisorOpen";
+import { useGameSystem } from "@/composables/rules/useGameSystem";
 import { useSourceTitles } from "@/composables/library/useSourceTitles";
 import { sourceLinkHost } from "@/lib/library/sourceLabel";
 import { buildEntityContext, toPlainText } from "@/ai/utils";
@@ -579,6 +593,18 @@ const defaultAbbr = computed(
 );
 const rarityPriceHint = computed(() => dmgRarityPriceHint(rarity.value, currency.value));
 const isArtObject = computed(() => itemType.value === "art_object");
+// "Advise on price" opens the Item price card in the Familiar with this form's rarity and type; its Apply writes the Cost field (nothing is saved).
+const { offers } = useGameSystem();
+const { open: openPriceAdvisor } = useAdvisorOpen<string, ItemPriceContext>(
+  "item-price",
+  {
+    context: () => ({ rarity: rarity.value, consumable: isConsumableItemType(itemType.value), cost: cost.value }),
+    apply: (price) => {
+      cost.value = price;
+    },
+  },
+  { type: "item", name: () => name.value, record: () => props.item?.id ?? null },
+);
 const rarityColor = computed(() => RARITY_SURFACE_BG[rarity.value] ?? "#888888");
 
 // A doc with no text and no embedded images isn't a document — persist NULL

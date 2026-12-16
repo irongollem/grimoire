@@ -5,7 +5,7 @@
  * typed a whole question, `search-manual` asks a judgment model which pages the
  * question is about. A request goes out only when ALL hold: the substring
  * search has no results, the trimmed query is at least `MIN_QUERY_LENGTH`
- * characters, the campaign has AI on, and typing has paused for `PAUSE_MS`.
+ * characters, the campaign allows smart search, and typing has paused for `PAUSE_MS`.
  * One request per distinct query (the query is the cache key, so a newer query
  * supersedes an older one and its answer is never shown). A failure shows
  * nothing: the tab's own empty state stays.
@@ -64,7 +64,7 @@ export function useManualSuggestions(
   // Everything but the pause: with these false nothing is asked and nothing is waited for.
   const eligible = computed(
     () =>
-      campaign.isAiEnabled &&
+      campaign.canSmartSearch &&
       campaign.activeCampaignId !== null &&
       trimmed.value.length >= MIN_QUERY_LENGTH &&
       !toValue(hasResults),

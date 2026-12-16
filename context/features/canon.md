@@ -210,7 +210,7 @@ words `forces`, `questions`) and `?backstory=<member>` resolve to the chapter th
   - **The ways in**: the Canon header's **Design it with me**, and the invite (`CanonWalkInvite`) above the Premise chapter,
     never in place of it, while `invitesWalk`: the pitch is empty (however established the canon; a real campaign had
     themes, voice, truths and forces and no pitch), or the canon is small and has a stop to do. Both open the Familiar on
-    the walk (`openWalk`) and show only where the DM may ask (`useCanAsk`): a table without AI writes its canon in the
+    the walk (`openWalk`) and show only where the DM may ask (`useCanAskInWords`): a table without AI writes its canon in the
     chapters. "Not now" is kept per campaign in this browser (`walkInviteDismissed`, under the way in's old key, so a DM
     who skipped that is not invited again).
 - **Rumours are not a chapter.** A rumour is a stage-1 quest: the quest tree already holds it, and a quest there can be

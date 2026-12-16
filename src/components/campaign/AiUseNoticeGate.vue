@@ -5,53 +5,39 @@
     :kind="kind"
     mode="choose"
     :pro-reoffer="proReoffer"
+    :reask="reask"
     @confirm="handleConfirm"
-    @cancel="handleCancel"
   />
 </template>
 
 <script setup lang="ts">
 /**
- * The owner's AI choices, asked when a campaign opens, both keyed off its
- * tri-state `ai_enabled` (context/compliance/ai-act.md §4). The plain AI-use
- * notice for a campaign that already has AI on used to open here too; it is
- * asked before the DM's first AI action instead (`useAiUseGate`,
- * `AiUseFirstActionGate.vue`, #1437 l5), because on page load it landed
- * straight after the Terms dialog and came back on every reload.
+ * The owner's AI choice, asked when a campaign opens, both asks keyed off
+ * `ai_level` (context/compliance/ai-act.md §4). The plain AI-use notice for a
+ * campaign that already allows everything is asked before the DM's first AI
+ * action instead (`useAiUseGate`, `AiUseFirstActionGate.vue`, #1437 l5),
+ * because on page load it landed straight after the Terms dialog and came back
+ * on every reload.
  *
- *  - `ai_enabled === null` (never explicitly chosen) and the current user is
- *    the campaign's OWNER (`shouldOfferAiChoice`) → the inviting-but-honest
- *    chooser (mode "choose", kind "ai_use"). Confirm records the `ai_use`
- *    acknowledgement (inside `AiNoticeDialog`) and this gate then flips
- *    `ai_enabled` to `true`; closing the dialog (cross, Escape, backdrop)
- *    counts as confirm, because AI is the default and only an explicit
- *    "Keep AI off" turns it off (23 Nov 2026). "Keep AI off" flips it to
- *    `false` directly, with no acknowledgement and no re-prompt; settings is
- *    the way back in. Players
- *    and non-owners of a null campaign see nothing here: `isAiEnabled` stays
- *    `false` (only `=== true` counts), which already hides every AI
- *    affordance.
- *  - `ai_enabled === false` (explicitly declined) and the owner has since
- *    upgraded to Pro → the one-time free->Pro re-ask (mode "choose", kind
- *    "ai_pro_reoffer", `proReoffer: true` for Pro-aware copy). Owner decision
- *    4 Aug 2026: people pay for Pro expecting AI and may have forgotten an
- *    old "Keep AI off", so they get exactly one re-ask, never an auto-flip.
- *    Confirm records BOTH `ai_use` (if this account hadn't already recorded
- *    it — e.g. a decline before ever seeing the plain notice) AND
- *    `ai_pro_reoffer`, then flips `ai_enabled` to `true` (a close counts as
- *    confirm here too). "Keep AI off" records
- *    ONLY `ai_pro_reoffer` and leaves `ai_enabled` false — that reconsidered
- *    "no" is final, on every device, forever (the acknowledgement is
- *    user-level, not per-campaign — see `shouldOfferProReoffer`). These two
- *    branches are mutually exclusive by construction (`ai_enabled` can't be
- *    both `null` and `false`).
+ *  - `ai_level === null` (never chosen) and the current user is the
+ *    campaign's OWNER (`shouldOfferAiChoice`) → the chooser (mode "choose",
+ *    kind "ai_use"): the three-stop slider, starting on Everything. "Use this"
+ *    stores the stop shown, and closing the dialog counts as "Use this" (AI is
+ *    the default, 23 Nov 2026). Choosing Everything also records the `ai_use`
+ *    acknowledgement (inside `AiNoticeDialog`). Players and non-owners of an
+ *    unchosen campaign see nothing here and have smart search only.
+ *  - `ai_level_reask` and the current user is the owner (`shouldReaskAiChoice`)
+ *    → the same chooser starting on smart search, once, for a campaign whose
+ *    AI was switched off before that stop existed (15 Dec 2026). Answering or
+ *    closing it clears the flag.
+ *  - `ai_level === "search"` and the owner has since upgraded to Pro → the
+ *    one-time free->Pro re-ask (kind "ai_pro_reoffer", owner decision 4 Aug
+ *    2026: people pay for Pro expecting AI and may have forgotten an old
+ *    choice). It starts on smart search and closing keeps that. Any stop answers it for good: `ai_pro_reoffer` is recorded per
+ *    account, not per campaign, so it never asks again on any device. "No AI"
+ *    is never re-asked.
  *
- * Multi-campaign note: the re-ask fires for whichever owned AI-off campaign
- * this account opens first after upgrading. Because `ai_pro_reoffer` is
- * recorded per-user (not per-campaign), answering it there silences it for
- * every other AI-off campaign this account owns too — intended, not a bug:
- * this is a one-time "have you reconsidered" moment for the person, not a
- * per-campaign setting.
+ * A dialog closed after its save failed changes nothing and asks again later.
  *
  * Mounted once, in the DM shell (DefaultLayout). Every branch here is a DM's
  * or the owner's, so the player shell has nothing to mount. See
@@ -60,10 +46,11 @@
 import { ref, watch } from "vue";
 import AiNoticeDialog from "@/components/campaign/AiNoticeDialog.vue";
 import { useCampaignStore } from "@/stores/campaign";
+import type { AiLevel } from "@edge-shared/aiLevels.ts";
 import { useAuthStore } from "@/stores/auth";
 import { useSubscription } from "@/composables/billing/useSubscription";
 import { useAiAcknowledgements, type AiAcknowledgementKind } from "@/composables/ai/useAiAcknowledgements";
-import { shouldOfferAiChoice, shouldOfferProReoffer } from "@/composables/ai/aiNoticeRules";
+import { shouldOfferAiChoice, shouldOfferProReoffer, shouldReaskAiChoice } from "@/composables/ai/aiNoticeRules";
 import { useLazyMount } from "@/composables/useLazyMount";
 import { useTermsGate } from "@/composables/account/useTermsGate";
 import { useChildAccount } from "@/composables/account/useChildAccount";
@@ -87,6 +74,7 @@ const { mutateAsync: updateCampaign } = useUpdateCampaign();
 const open = ref(false);
 const kind = ref<AiAcknowledgementKind>("ai_use");
 const proReoffer = ref(false);
+const reask = ref(false);
 const mounted = useLazyMount(open);
 
 watch(
@@ -120,10 +108,21 @@ watch(
       open.value = false;
       return;
     }
-    if (c.ai_enabled === null) {
+    if (c.ai_level === null) {
       if (shouldOfferAiChoice(c, userId)) {
         kind.value = "ai_use";
         proReoffer.value = false;
+        reask.value = false;
+        open.value = true;
+      }
+      return;
+    }
+    if (c.ai_level_reask) {
+      // Comes before the Pro re-ask: it is this campaign's own question, and its answer settles that one too.
+      if (shouldReaskAiChoice(c, userId)) {
+        kind.value = "ai_use";
+        proReoffer.value = false;
+        reask.value = true;
         open.value = true;
       }
       return;
@@ -131,46 +130,30 @@ watch(
     if (shouldOfferProReoffer(c, userId, pro, hasAcknowledged("ai_pro_reoffer", AI_PRO_REOFFER_NOTICE_VERSION))) {
       kind.value = "ai_pro_reoffer";
       proReoffer.value = true;
+      reask.value = false;
       open.value = true;
     }
   },
   { immediate: true },
 );
 
-async function persistChoice(aiEnabled: boolean) {
+async function persistChoice(level: AiLevel) {
   if (!campaign.activeCampaignId) return;
-  const updated = await updateCampaign({ id: campaign.activeCampaignId, update: { ai_enabled: aiEnabled } });
+  const updated = await updateCampaign({ id: campaign.activeCampaignId, update: { ai_level: level, ai_level_reask: false } });
   campaign.switchToCampaign(updated);
 }
 
-async function handleProReofferConfirm() {
-  // The dialog's own confirm() already recorded 'ai_pro_reoffer' (its
-  // `kind`) — this only adds the sibling 'ai_use' acknowledgement, if this
-  // account somehow declined before ever recording it, then flips the
-  // campaign on, mirroring the null-chooser confirm path above.
-  if (!hasAcknowledged("ai_use", AI_USE_NOTICE_VERSION)) {
+async function handleConfirm(level: AiLevel) {
+  // The dialog recorded its own `kind`. A re-ask answered with Everything also
+  // needs the plain `ai_use` acknowledgement, if this account never gave it.
+  if (kind.value === "ai_pro_reoffer" && level === "everything" && !hasAcknowledged("ai_use", AI_USE_NOTICE_VERSION)) {
     await acknowledge("ai_use", AI_USE_NOTICE_VERSION);
   }
-  await persistChoice(true);
-}
-
-function handleConfirm() {
-  if (kind.value === "ai_pro_reoffer") {
-    void handleProReofferConfirm();
-    return;
+  // A Pro owner who has just chosen is not then asked whether Pro changes their mind (#1449). Recorded before the
+  // campaign is written, so the watcher never sees a smart-search campaign with the re-ask still open.
+  if (kind.value === "ai_use" && isPro.value && !hasAcknowledged("ai_pro_reoffer", AI_PRO_REOFFER_NOTICE_VERSION)) {
+    await acknowledge("ai_pro_reoffer", AI_PRO_REOFFER_NOTICE_VERSION);
   }
-  void persistChoice(true);
-}
-
-function handleCancel() {
-  if (kind.value === "ai_pro_reoffer") {
-    // "Keep AI off" on the re-ask: the dialog's cancel() never auto-records (only
-    // confirm does), so this gate records it explicitly. ai_enabled is
-    // already false — nothing to persist, and this row means no future
-    // re-prompt on any device (see the file-header note above).
-    void acknowledge("ai_pro_reoffer", AI_PRO_REOFFER_NOTICE_VERSION);
-    return;
-  }
-  void persistChoice(false);
+  await persistChoice(level);
 }
 </script>

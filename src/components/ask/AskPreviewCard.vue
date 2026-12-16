@@ -78,7 +78,7 @@
         @click="emit('create')"
       />
       <AppButton
-        v-if="again.price !== null && !acted"
+        v-if="!aiOff && again.price !== null && !acted"
         variant="subtle"
         size="sm"
         :class="{ 'min-h-11': isMobile }"
@@ -90,6 +90,8 @@
       />
       <AppButton variant="ghost" size="sm" :class="{ 'min-h-11': isMobile }" :disabled="busy" label="Discard" data-testid="ask-preview-discard" @click="emit('discard')" />
     </div>
+    <!-- What was generated is paid for, so it can still be saved; only another generation is closed. -->
+    <AiOffNotice v-if="aiOff" />
   </section>
 </template>
 
@@ -108,13 +110,14 @@ import { useIsMobile } from "@/composables/useBreakpoint";
 import { previewRowKey, type AskItem } from "@/composables/ask/useAskConversation";
 import { keptLine } from "@/composables/ask/askItems";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import AiOffNotice from "@/components/common/feedback/AiOffNotice.vue";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import NpcSpeechBubble from "@/components/npcs/NpcSpeechBubble.vue";
 import AskPreviewSpeak from "@/components/ask/AskPreviewSpeak.vue";
 import AskPreviewRowAction from "@/components/ask/AskPreviewRowAction.vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 
-const { item, action, again, noun = "record" } = defineProps<{
+const { item, action, again, noun = "record", aiOff = false } = defineProps<{
   item: Extract<AskItem, { kind: "preview" }>;
   /** The generator's own action ("Create encounter"): what the primary button says. */
   action: string;
@@ -122,6 +125,7 @@ const { item, action, again, noun = "record" } = defineProps<{
   noun?: string;
   /** What another generation would cost now (null while the provider is not known), and whether a gate says no. */
   again: { price: number | null; blocked: boolean };
+  aiOff?: boolean;
 }>();
 const emit = defineEmits<{ create: []; again: []; discard: []; pick: [key: string, value: string]; act: [section: number, row: number] }>();
 

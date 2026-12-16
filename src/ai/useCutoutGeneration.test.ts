@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
   upload: vi.fn(),
   logImageGeneration: vi.fn(),
-  campaign: { isAiEnabled: true, activeCampaign: { id: "campaign-1" } as { id: string } | null },
+  campaign: { canGenerate: true, activeCampaign: { id: "campaign-1" } as { id: string } | null },
 }));
 
 vi.mock("@/lib/supabase", () => ({
@@ -34,12 +34,12 @@ describe("useCutoutGeneration", () => {
     mocks.invoke.mockReset();
     mocks.upload.mockReset();
     mocks.logImageGeneration.mockReset();
-    mocks.campaign.isAiEnabled = true;
+    mocks.campaign.canGenerate = true;
     mocks.campaign.activeCampaign = { id: "campaign-1" };
   });
 
   it("refuses without calling the edge function when AI is disabled for the campaign", async () => {
-    mocks.campaign.isAiEnabled = false;
+    mocks.campaign.canGenerate = false;
     const { generate, error } = useCutoutGeneration();
 
     const url = await generate({ table: "monsters", id: "m1", bucket: "monster-images" });

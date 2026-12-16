@@ -13,6 +13,7 @@ import { withCreditHold } from "../_shared/pipeline/creditHold.ts";
 import { summariseSitting, SITTING_SUMMARY_REASON, type SittingSummaryDeps } from "./sittingSummary.ts";
 import { foldIfDue, npcLedger } from "../_shared/agent/memoryLedgerIo.ts";
 import { creditsForUsd, usableCalibration, usdForSteps } from "../_shared/agent/metering.ts";
+import { allowsCall } from "../_shared/aiCalls.ts";
 import { shownNpcName } from "../_shared/npcProfile.ts";
 import { foldKeptMemories } from "./foldKept.ts";
 import { npcFoldLine } from "../_shared/agent/npcPromptLayers.ts";
@@ -23,6 +24,16 @@ const admin = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+}
+
+/**
+ * Whether the campaign's AI choice still lets a model write (#1449). Leaving a sitting works whatever it says; only the
+ * summary and the folding of memories are model calls, and they are skipped when the owner has moved off Everything.
+ */
+async function mayWrite(campaignId: string): Promise<boolean> {
+  const { data, error } = await admin.from("campaigns").select("ai_level").eq("id", campaignId).maybeSingle();
+  if (error) throw error;
+  return data !== null && allowsCall(data.ai_level, "agent-leave");
 }
 
 serve(withCors(async (req: Request) => {
@@ -135,6 +146,7 @@ serve(withCors(async (req: Request) => {
     // Each character written to may now have enough memories to fold into its summary (#1021). The player pays, on the
     // sitting's own ledger reason; a refused hold or a missing price folds nothing, and the memories stay for next time.
     async foldKept(session, npcIds) {
+      if (!(await mayWrite(session.campaign_id))) return;
       const resolved = await resolveAgentProvider(admin);
       if (resolved === null || resolved.provider.callModel === null) return;
       const { callModel, provider: by, model } = resolved.provider;
@@ -167,6 +179,7 @@ serve(withCors(async (req: Request) => {
     // and a hold of one credit on the caller: a sitting's summary is a few cents at most, and the whole credits it
     // crosses are charged after the hold is released (`withCreditHold`). The caller's credits, never the platform's.
     async summariseSitting(session, turns, playerName) {
+      if (!(await mayWrite(session.campaign_id))) return null;
       const resolved = await resolveAgentProvider(admin);
       const withHold: SittingSummaryDeps["withHold"] = async (work) => {
         let ran = false;

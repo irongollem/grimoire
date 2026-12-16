@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { ref } from "vue";
 
 const canAsk = ref(true);
-vi.mock("@/composables/ask/useCanAsk", () => ({ useCanAsk: () => canAsk }));
+vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanAskInWords: () => canAsk }));
 
 import { useAskUiStore } from "@/stores/ui/ask";
 import CanonSuggest from "./CanonSuggest.vue";

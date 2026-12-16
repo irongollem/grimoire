@@ -38,7 +38,7 @@ function harness(over: Partial<RecapNote> = {}) {
     loadNote: async () => h.note,
     // The DM-only, AI-on rule is `loadAiCampaign`'s (its own test); here only that a refusal is passed through.
     loadCampaign: async (_id, userId) =>
-      userId === DM ? { ok: true, campaign: { id: CAMPAIGN, user_id: DM, ai_enabled: true } } : { ok: false, response: jsonError(404, "campaign_not_found") },
+      userId === DM ? { ok: true, campaign: { id: CAMPAIGN, user_id: DM, ai_level: "everything" } } : { ok: false, response: jsonError(404, "campaign_not_found") },
     loadSitting: async () => h.sitting,
     loadTurns: async () => turns,
     loadFacts: async () => [{ body: "The brass key is gone.", known_to_player: true }, { body: "THE-HIDDEN-FACT: the mayor took it.", known_to_player: false }],

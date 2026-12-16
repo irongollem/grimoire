@@ -7,7 +7,7 @@ import InventoryCatalogueCreate from "./InventoryCatalogueCreate.vue";
 const h = vi.hoisted(() => ({ create: vi.fn() }));
 
 vi.mock("@/composables/items/useItems", () => ({ useCreateItem: () => ({ mutateAsync: h.create }) }));
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c1", isAiEnabled: false }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c1", canGenerate: false }) }));
 vi.mock("@/composables/ai/useAiCredits", () => ({ useAiCredits: () => ({ costOf: () => 1 }) }));
 vi.mock("@/composables/ai/useOutOfCredits", () => ({ useOutOfCredits: () => ({ requireCredits: async () => true }) }));
 vi.mock("@/composables/ai/useCampaignProviders", () => ({ useCampaignProviders: () => ({ textCredits: () => 1 }) }));

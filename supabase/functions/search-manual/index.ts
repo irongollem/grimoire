@@ -5,8 +5,8 @@
  *
  * Gates, in order: a signed-in caller, a child account fails closed, a valid
  * body, the caller is the campaign's owner or a member (any role, the manual
- * is for players too), the campaign has `ai_enabled === true` (nothing a user
- * types goes to a model with AI off), and the `ai_generation` rate limit. No
+ * is for players too), the campaign allows smart search (nothing a user
+ * types goes to a model at No AI), and the `ai_generation` rate limit. No
  * `typesafe` platform key means the feature is off: `{ suggestions: [], judged:
  * false }`. Any Jev failure answers the same. The one judgment is platform-paid
  * and recorded as `entity_judgment` through `recordFreeGeneration`, so it costs
@@ -53,6 +53,7 @@ serve(serveUser(async ({ user, req }) => {
 
   // Any seat at the campaign: the manual is for players too.
   const load = await loadAiCampaign(admin, payload.campaignId, userId, {
+    call: "search-manual",
     access: "member",
     forbiddenMessage: "Only people at this campaign's table can search its manual.",
   });

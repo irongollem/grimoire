@@ -54,7 +54,7 @@ function setUp(userId: string) {
   useAuthStore().user = { id: userId } as User;
   const campaign = useCampaignStore();
   campaign.activeCampaignId = "c1";
-  campaign.activeCampaign = { id: "c1", user_id: userId, name: "Sugarwell", ai_enabled: true } as Campaign;
+  campaign.activeCampaign = { id: "c1", user_id: userId, name: "Sugarwell", ai_level: "everything" } as Campaign;
 }
 
 async function mountTable(path: string) {

@@ -210,7 +210,7 @@ const { start: startPainting, busy: paintingBusy, showPaywall: paintingPaywall }
 // ── Describe it ─────────────────────────────────────────────────────────────
 const campaign = useCampaignStore();
 /** AI is per campaign, so a book of another campaign, or one with AI off, has no Describe it. */
-const canDescribe = computed(() => !!props.campaignId && props.campaignId === campaign.activeCampaignId && campaign.isAiEnabled);
+const canDescribe = computed(() => !!props.campaignId && props.campaignId === campaign.activeCampaignId && campaign.canGenerate);
 /** The picture being described: kept from the click, so what the Familiar's card paints lands where the DM asked. */
 const describing = ref<PictureTarget | null>(null);
 const A4_ASPECT = 1 / 1.414;

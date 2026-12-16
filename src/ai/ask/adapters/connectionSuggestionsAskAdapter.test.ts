@@ -3,10 +3,10 @@ import { ref } from "vue";
 import type { AskProposal } from "@edge-shared/agent/askContract";
 
 const calls = vi.hoisted(() => ({ suggest: vi.fn(), subject: undefined as { kind: string; id: string } | undefined }));
-const state = vi.hoisted(() => ({ aiEnabled: true, affordable: true, error: "" as string, count: 4, generating: false }));
+const state = vi.hoisted(() => ({ canGenerate: true, affordable: true, error: "" as string, count: 4, generating: false }));
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ get isAiEnabled() { return state.aiEnabled; }, activeCampaign: { name: "Sugarwell" } }),
+  useCampaignStore: () => ({ get canGenerate() { return state.canGenerate; }, activeCampaign: { name: "Sugarwell" } }),
 }));
 vi.mock("@/composables/ai/useAiCredits", () => ({
   useAiCredits: () => ({ costOf: () => 1, affordable: () => state.affordable }),
@@ -42,7 +42,7 @@ describe("useConnectionSuggestionsAskAdapter", () => {
   beforeEach(() => {
     calls.suggest.mockReset().mockResolvedValue(true);
     calls.subject = undefined;
-    Object.assign(state, { aiEnabled: true, affordable: true, error: "", count: 4, generating: false });
+    Object.assign(state, { canGenerate: true, affordable: true, error: "", count: 4, generating: false });
   });
 
   // Bug caught: Ask and the Connections block quoted different prices for the same run.
@@ -56,9 +56,9 @@ describe("useConnectionSuggestionsAskAdapter", () => {
     expect(adapter.quote(proposal({ target: undefined })).block?.reason).toBe("missing");
     expect(adapter.quote(proposal({ target: { type: "quest", id: "q1", name: "Q" } })).block?.reason).toBe("missing");
     expect(adapter.quote(proposal({ concept: "x".repeat(5000) })).block?.reason).toBe("missing");
-    state.aiEnabled = false;
+    state.canGenerate = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("system");
-    state.aiEnabled = true;
+    state.canGenerate = true;
     state.affordable = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("credits");
   });

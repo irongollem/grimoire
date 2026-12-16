@@ -24,6 +24,8 @@ vi.mock("@/ai/ask/adapters/askLinkRecords", () => ({ useAskLinkRecords: () => ({
 
 vi.mock("@/ai/ask/askAsides", () => ({ ASK_ASIDES: { encounter_where: () => computed(() => "Uses Coast road encounters here") } }));
 
+vi.mock("@/composables/names/useNameDie", () => ({ useNameDie: () => ({ off: computed(() => null), roll: () => "Marren Holt" }) }));
+
 const usable = ref(false);
 vi.mock("@/ai/ask/askAvailable", () => ({ ASK_AVAILABLE: { group_portrait: () => computed(() => usable.value) } }));
 
@@ -37,6 +39,45 @@ describe("AskForm asides", () => {
     const w = mount(AskForm, { props: { generator: encounter, inputs: { location_id: FACTION } }, global: { stubs: { GeneratorLinksField: true } } });
     expect(w.get('[data-testid="ask-aside-location_id"]').text()).toBe("Uses Coast road encounters here");
     expect(w.find('[data-testid="ask-aside-difficulty"]').exists()).toBe(false);
+  });
+});
+
+describe("AskForm aiOff (#1449)", () => {
+  // Bug caught: Portrait and Alter ego still drawn on the NPC card of a DM with generative AI off; or hiding them dropping their values from the card's inputs.
+  it("draws no aiOnly field short of Everything, and does not touch the inputs", () => {
+    const inputs = { portrait: true, alter_ego: true, race: "Elf" };
+    const all = form(inputs);
+    expect(all.find('[data-testid="ask-field-portrait"]').exists()).toBe(true);
+    expect(all.find('[data-testid="ask-field-alter_ego"]').exists()).toBe(true);
+    const w = mount(AskForm, { props: { generator: npc, inputs, aiOff: true }, global: { stubs: { GeneratorLinksField: true } } });
+    expect(w.find('[data-testid="ask-field-portrait"]').exists()).toBe(false);
+    expect(w.find('[data-testid="ask-field-alter_ego"]').exists()).toBe(false);
+    expect(w.find('[data-testid="ask-field-race"]').exists()).toBe(true);
+    expect(w.emitted("update")).toBeUndefined();
+  });
+});
+
+describe("AskForm name die", () => {
+  // Bug caught: the die drawn beside the wrong field, or not at all, or its name not reaching the inputs the quote reads.
+  it("puts a die beside the NPC's Name that sets the name and keeps the other inputs", async () => {
+    const w = form({ race: "Elf" });
+    expect(w.find('[data-testid="ask-field-name"] [data-testid="ask-name-die"]').exists()).toBe(true);
+    expect(w.findAll('[data-testid="ask-name-die"]')).toHaveLength(1);
+    await w.get('[data-testid="ask-name-die"]').trigger("click");
+    expect(w.emitted("update")?.[0]?.[0]).toEqual({ race: "Elf", name: "Marren Holt" });
+  });
+
+  // Bug caught: the die appearing on every generator's name-like field, or on a generator that names nothing from cultures.
+  it("draws no die on another generator", () => {
+    const w = mount(AskForm, { props: { generator: encounter, inputs: {} }, global: { stubs: { GeneratorLinksField: true } } });
+    expect(w.find('[data-testid="ask-name-die"]').exists()).toBe(false);
+  });
+
+  // Bug caught: a name the DM typed being lost because the die's wrapper swallowed the field's own input.
+  it("still takes a typed name", async () => {
+    const w = form();
+    await w.get('[data-testid="ask-field-name"] input').setValue("Old Sal");
+    expect(w.emitted("update")?.[0]?.[0]).toEqual({ name: "Old Sal" });
   });
 });
 

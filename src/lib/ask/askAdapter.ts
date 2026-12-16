@@ -9,6 +9,7 @@
  * The model never runs anything: a proposal becomes a quote, and only the DM's press on the quote calls `run`.
  */
 import type { AskProposal, AskRecordType } from "@edge-shared/agent/askContract";
+import type { AskRoller } from "@/lib/ask/askRoll";
 
 /**
  * The DM's yes or no to each quote line that would change a record that already exists (a tie to a person, a place,
@@ -30,6 +31,8 @@ export interface AskQuoteLine {
   choice?: { key: string; on: boolean };
   /** A line that only restates the concept: the card drops it when its own concept box already shows it. */
   repeatsConcept?: true;
+  /** A line restating an AI-only input ("Portrait: None"): a card short of Everything drops it. */
+  aiOnly?: true;
 }
 
 /** Why the gilt button cannot run, said the way the generator's page says it. */
@@ -85,6 +88,8 @@ export interface AskRunResult {
   /** The picture the run made (an NPC's portrait), shown on the result card so the DM sees it without leaving. */
   picture?: string;
   parts: AskRunPart[];
+  /** Words for the result card's heading when "{name} is ready" would read wrong ("Hoard put in Saltmere"); used as given. */
+  heading?: string;
 }
 
 /** One line of a preview: what it is and the detail beside it ("4 x Goblin", "CR 1/4"). */
@@ -189,10 +194,10 @@ export interface AskAdapter {
    */
   run(proposal: AskProposal, choices?: AskChoices): Promise<AskRunResult>;
   /**
-   * The generator's route that asks no model (the NPC's "Quick create"): makes the record from the same inputs, spends
-   * no credits, and ends in the same result card. Offered on the card only when present.
+   * The generator's route that asks no model (Roll, #1449): same inputs, no price, ends in a rolled preview the DM picks at
+   * (`askRoll.ts`). Offered on the card only when present. Replaced the NPC's "Quick create".
    */
-  quick?(proposal: AskProposal, choices?: AskChoices): Promise<AskRunResult>;
+  roll?: AskRoller["roll"];
 }
 
 /**
@@ -206,12 +211,38 @@ export interface AskPreviewAdapter extends Omit<AskAdapter, "run"> {
   preview(proposal: AskProposal, choices?: AskChoices): Promise<AskPreviewOutcome>;
 }
 
-/** Either shape: what the registry holds and the card and the conversation read. */
-export type AnyAskAdapter = AskAdapter | AskPreviewAdapter;
+/**
+ * The roll-only adapter (#1449 round 4b), for a generator that never asks a model (Tavern, Shop, Hoard, Wilderness
+ * encounter): a quote with no price and a `roll`, and neither `run` nor `preview`. Its card shows Roll and Cancel and no gilt button.
+ */
+export interface AskRollAdapter extends Pick<AskAdapter, "id" | "quote"> {
+  roll: AskRoller["roll"];
+  /**
+   * The design's second route, "Write it with AI" (#1449): the generator that does ask a model, and the inputs the card
+   * hands it. Nothing was rolled, so only the card's own inputs travel. Offered at Everything only; absent where a
+   * thing has no AI route (Hoard).
+   */
+  aiRoute?: AskAiRoute;
+}
+
+export interface AskAiRoute {
+  /** The `ASK_GENERATORS` id whose card takes over. */
+  generator: string;
+  /** The target card's inputs, derived from this card's proposal (the place a page opened it on survives). */
+  handOff(proposal: AskProposal): { inputs: Record<string, unknown> };
+}
+
+/** Any shape: what the registry holds and the card and the conversation read. */
+export type AnyAskAdapter = AskAdapter | AskPreviewAdapter | AskRollAdapter;
 
 /** True for a two-phase adapter. */
 export function isPreviewAdapter(adapter: AnyAskAdapter): adapter is AskPreviewAdapter {
   return "preview" in adapter;
+}
+
+/** True for an adapter that can only be rolled: no `run`, no `preview`, so no press may spend credits on it. */
+export function isRollOnlyAdapter(adapter: AnyAskAdapter): adapter is AskRollAdapter {
+  return !("run" in adapter) && !("preview" in adapter);
 }
 
 /** A `screen` generator has no quote and no run: Ask opens its screen with the request filled in. */

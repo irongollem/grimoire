@@ -8,12 +8,12 @@
       class="absolute top-0 left-0 grid w-full"
       :style="{
         transform: `translateY(${vRow.start - scrollMargin}px)`,
-        gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+        gridTemplateColumns: `repeat(${shown}, minmax(0, 1fr))`,
         columnGap: `${gap}rem`,
       }"
     >
-      <template v-for="(item, i) in rowItems(items, columns, vRow.index)" :key="itemKey(item)">
-        <slot :item="item" :index="vRow.index * columns + i" />
+      <template v-for="(item, i) in rowItems(items, shown, vRow.index)" :key="itemKey(item)">
+        <slot :item="item" :index="vRow.index * shown + i" />
       </template>
     </div>
   </div>
@@ -51,7 +51,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { useVirtualizer } from "@tanstack/vue-virtual";
 import { scrollParentOf } from "@/lib/scrollParent";
-import { rowCount, rowItems } from "@/lib/gridLayout";
+import { fittingColumns, rowCount, rowItems } from "@/lib/gridLayout";
 
 const {
   items,
@@ -81,8 +81,11 @@ const rootRef = ref<HTMLElement | null>(null);
 const scrollEl = shallowRef<HTMLElement | null>(null);
 const scrollMargin = ref(0);
 const gapPx = ref(0);
+const remPx = ref(0);
+const width = ref(0);
 
-const rows = computed(() => rowCount(items.length, columns));
+const shown = computed(() => fittingColumns(columns, width.value, remPx.value, gapPx.value));
+const rows = computed(() => rowCount(items.length, shown.value));
 
 const virtualizer = useVirtualizer(
   computed(() => {
@@ -104,7 +107,7 @@ const virtualizer = useVirtualizer(
       // when rows are inserted above (a new page never reshuffles above, but a
       // filter change does).
       getItemKey: (index: number) => {
-        const first = items[index * columns];
+        const first = items[index * shown.value];
         return first === undefined ? `row-${index}` : itemKey(first);
       },
     };
@@ -119,7 +122,7 @@ function measureRow(el: unknown) {
 }
 
 // A different column count means different rows, whatever was measured is stale.
-watch(() => columns, () => virtualizer.value.measure());
+watch(shown, () => virtualizer.value.measure());
 
 // ── Where the list sits inside its scroller ──────────────────────────────────
 
@@ -133,7 +136,9 @@ function remeasure() {
   const root = rootRef.value;
   if (!root) return;
 
-  gapPx.value = gap * parseFloat(getComputedStyle(document.documentElement).fontSize);
+  remPx.value = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  gapPx.value = gap * remPx.value;
+  width.value = root.getBoundingClientRect().width;
 
   const scroller = resolveScroller(root);
   if (scroller !== scrollEl.value) {

@@ -2,10 +2,10 @@
   <div class="rounded-md border border-border bg-muted/40 p-3 flex flex-col gap-1.5">
     <div class="flex items-center justify-between">
       <span class="text-eyebrow font-semibold text-muted-foreground">Result</span>
-      <span class="text-title font-bold text-primary">{{ result.rolled }}</span>
+      <span v-if="result.rolled !== null" class="text-title font-bold text-primary">{{ result.rolled }}</span>
     </div>
     <template v-if="result.entry">
-      <div class="text-heading-sm text-foreground font-bold">{{ result.entry.label }}</div>
+      <div class="text-heading-sm text-foreground font-bold">{{ result.text }}</div>
       <AppButton
         v-if="result.entry.encounter_id"
         variant="link"
@@ -13,9 +13,11 @@
         label="Open encounter →"
         :to="`/encounters/${result.entry.encounter_id}`"
       />
+      <RollEntryRefLink v-if="result.entry.ref" :entry-ref="result.entry.ref" class="self-start" />
       <p v-if="result.entry.notes" class="text-caption text-muted-foreground italic mt-1">
         {{ result.entry.notes }}
       </p>
+      <RollTrace :root="result.root" />
     </template>
     <!-- Sparse coverage is legal and deliberate: a 1d6 table with entries only
          on 1–3 means "nothing happens" on 4–6. Saying so beats an empty box. -->
@@ -39,10 +41,9 @@
  * owns its trigger; this owns the answer.
  */
 import AppButton from "@/components/common/controls/AppButton.vue";
-import type { RollableEntry, RollTableRollResult } from "@/lib/dungeon-features/rollTableRoll";
+import RollEntryRefLink from "@/components/dungeon-features/RollEntryRefLink.vue";
+import RollTrace from "@/components/dungeon-features/RollTrace.vue";
+import type { RollTableRollResult } from "@/lib/rollTables/rollTableRoll";
 
-defineProps<{
-  /** A library entry has no `encounter_id`, so the jump is optional. */
-  result: RollTableRollResult<RollableEntry & { label: string; notes?: string | null; encounter_id?: string | null }>;
-}>();
+defineProps<{ result: RollTableRollResult }>();
 </script>

@@ -123,6 +123,12 @@
           <TagInput v-model="form.languages" placeholder="Common, Elvish…" />
         </div>
 
+        <!-- Names: the culture this species is named from (#1449); empty follows the biome and era. -->
+        <div>
+          <label for="species-names" class="block text-label-lg font-semibold text-muted-foreground mb-1.5">NAMES</label>
+          <NameCulturePicker id="species-names" v-model="form.name_culture_id" null-label="Automatic (by species, biome and era)" />
+        </div>
+
         <!-- Description -->
         <div>
           <label class="block text-label-lg font-semibold text-muted-foreground mb-1.5">DESCRIPTION</label>
@@ -183,6 +189,7 @@ import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
 import EntityImageBlock from "@/components/common/entity/EntityImageBlock.vue";
 import CampaignScopeField from "@/components/common/entity/CampaignScopeField.vue";
 import TagInput from "@/components/common/controls/TagInput.vue";
+import NameCulturePicker from "@/components/names/NameCulturePicker.vue";
 import SpeciesTraitSection from "@/components/species/SpeciesTraitSection.vue";
 import SpeciesSubraceFields, { type SubraceStatsForm } from "@/components/species/SpeciesSubraceFields.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
@@ -257,6 +264,7 @@ function makeForm(s?: Species | null) {
     traits: [] as SpeciesTraitDraft[],
     languages: [...(s?.languages ?? [])],
     tags: [...(s?.tags ?? [])],
+    name_culture_id: (s?.name_culture_id ?? null) as string | null,
     source: s?.source ?? "",
     subraces: (s?.subraces ?? []).map((sr) => ({
       name: sr.name,
@@ -407,6 +415,7 @@ async function save() {
       traits: traitDrafts(form.traits),
       languages: form.languages,
       tags: form.tags,
+      name_culture_id: form.name_culture_id,
       source: form.source.trim() || null,
       subraces: form.subraces.length
         ? form.subraces.map((sr) => ({

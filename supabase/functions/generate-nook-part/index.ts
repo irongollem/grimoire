@@ -64,7 +64,7 @@ serve(serveUser(async ({ user, req, report }) => {
   if (!validation.ok) return jsonError(400, validation.error, "That nook part request was not valid.");
   const { campaign_id: campaignId, nook_id: nookId, mode, subject, image_b64, mask_b64 } = validation.request;
 
-  const load = await loadAiCampaign(admin, campaignId, user.id);
+  const load = await loadAiCampaign(admin, campaignId, user.id, { call: "generate-nook-part" });
   if (!load.ok) return load.response;
 
   // Throttle before any work the caller can make the server do, the room's fetch included.

@@ -8,11 +8,11 @@ const { ODO, HAND, FERRY, LOOSE, ELSEWHERE } = vi.hoisted(() => ({
   LOOSE: "00000000-0000-4000-8000-0000000000c9", ELSEWHERE: "00000000-0000-4000-8000-0000000000ff",
 }));
 const mocks = vi.hoisted(() => ({ generate: vi.fn(), saveDraft: vi.fn() }));
-const state = vi.hoisted(() => ({ aiEnabled: true, canCreate: true, affordable: true, busy: false }));
+const state = vi.hoisted(() => ({ canGenerate: true, canCreate: true, affordable: true, busy: false }));
 
 vi.mock("@/stores/campaign", () => ({
   useCampaignStore: () => ({
-    get isAiEnabled() { return state.aiEnabled; },
+    get canGenerate() { return state.canGenerate; },
     activeCampaign: { name: "Sugarwell" },
     activeCampaignId: "c1",
   }),
@@ -51,7 +51,7 @@ describe("useScriptoriumDraftAskAdapter", () => {
   beforeEach(() => {
     mocks.generate.mockReset().mockResolvedValue(draft);
     mocks.saveDraft.mockReset().mockResolvedValue({ id: "d1", title: "Letter" });
-    Object.assign(state, { aiEnabled: true, canCreate: true, affordable: true, busy: false });
+    Object.assign(state, { canGenerate: true, canCreate: true, affordable: true, busy: false });
   });
 
   it("quotes the price the dialog shows", () => {
@@ -60,9 +60,9 @@ describe("useScriptoriumDraftAskAdapter", () => {
 
   it("blocks on AI off, quota, balance and local-key mode, each with its own reason", () => {
     const adapter = useScriptoriumDraftAskAdapter();
-    state.aiEnabled = false;
+    state.canGenerate = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("system");
-    state.aiEnabled = true;
+    state.canGenerate = true;
     state.canCreate = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("quota");
     state.canCreate = true;

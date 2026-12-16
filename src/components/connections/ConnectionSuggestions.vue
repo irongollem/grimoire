@@ -1,5 +1,5 @@
 <template>
-  <div v-if="isAiEnabled" class="flex flex-col gap-2">
+  <div v-if="canGenerate" class="flex flex-col gap-2">
     <div class="flex justify-end">
       <AppButton
         variant="outline"
@@ -99,7 +99,7 @@ const { subject, subjectName } = defineProps<{ subject: WorldRef; subjectName: s
 
 const campaign = useCampaignStore();
 const toast = useToast();
-const isAiEnabled = computed(() => campaign.isAiEnabled);
+const canGenerate = computed(() => campaign.canGenerate);
 
 const { forSubject } = useConnectionSuggestions();
 const { open } = useOpenGenerator();

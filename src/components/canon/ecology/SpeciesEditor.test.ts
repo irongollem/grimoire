@@ -12,7 +12,7 @@ vi.mock("@/composables/canon/useCampaignSpecies", () => ({
 vi.mock("@/composables/canon/useCanonEntries", () => ({ useCanonEntries: () => ({ data: ref(state.entries) }) }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: mocks.confirm }) }));
 vi.mock("@/composables/notes/useEntityMentionItems", () => ({ useEntityMentionItems: () => ({ mentionItems: computed(() => []) }) }));
-vi.mock("@/composables/ask/useCanAsk", () => ({ useCanAsk: () => ref(true) }));
+vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanAskInWords: () => ref(true) }));
 vi.mock("@/components/common/richtext/RichTextEditor.vue", () => ({ default: { template: "<div />" } }));
 import SpeciesEditor from "./SpeciesEditor.vue";
 

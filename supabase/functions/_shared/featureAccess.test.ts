@@ -26,19 +26,19 @@ function adminWith(grants: string[], fails = false) {
 describe("tableAiEnabled", () => {
   it("reports AI off for a campaign whose owner has not been granted the table, whatever the campaign says", async () => {
     const { client } = adminWith(["owner-granted"]);
-    expect(await tableAiEnabled(client, { user_id: "owner-granted", ai_enabled: true })).toBe(true); // positive control
-    expect(await tableAiEnabled(client, { user_id: "owner-other", ai_enabled: true })).toBe(false);
+    expect(await tableAiEnabled(client, { user_id: "owner-granted", ai_level: "everything" })).toBe(true); // positive control
+    expect(await tableAiEnabled(client, { user_id: "owner-other", ai_level: "everything" })).toBe(false);
   });
 
-  it("keeps a campaign's own choice when the owner is granted: off stays off, undecided stays undecided", async () => {
+  // #1449: the table writes, so only Everything opens it; Smart search only and an unchosen campaign do not.
+  it.each(["none", "search", null])("is closed for a granted owner whose campaign is at %s", async (level) => {
     const { client, asked } = adminWith(["owner"]);
-    expect(await tableAiEnabled(client, { user_id: "owner", ai_enabled: false })).toBe(false);
-    expect(asked).toEqual([]); // a campaign with AI off is not looked up
-    expect(await tableAiEnabled(client, { user_id: "owner", ai_enabled: null })).toBeNull();
+    expect(await tableAiEnabled(client, { user_id: "owner", ai_level: level })).toBe(false);
+    expect(asked).toEqual([]); // a campaign short of Everything is not looked up
   });
 
   it("is closed when the grant cannot be read", async () => {
     const { client } = adminWith(["owner"], true);
-    expect(await tableAiEnabled(client, { user_id: "owner", ai_enabled: true })).toBe(false);
+    expect(await tableAiEnabled(client, { user_id: "owner", ai_level: "everything" })).toBe(false);
   });
 });

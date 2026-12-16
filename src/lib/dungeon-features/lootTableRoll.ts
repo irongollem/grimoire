@@ -21,6 +21,7 @@
  */
 
 import { rollDie } from "@/lib/dice/dice";
+import { drawByRarity } from "@/lib/dungeon-features/drawByRarity";
 import { rollParsed } from "@/lib/dice/roller";
 import { parseExpression } from "@/lib/dice/dice";
 import { hasCoins, type Coins, type CurrencyConfig } from "@/lib/currency/currency";
@@ -159,19 +160,12 @@ export function rollLootTable(
         notes: entry.notes ?? null,
       });
     } else if (type === "random") {
-      // Build a pool of matching vault items then pick one at random.
-      // Entries only: a composed item (`entry@base`) in the map is the same entry again.
-      const pool = [...itemsById.values()].filter(
-        (it) =>
-          splitItemRef(it.id).baseId === null &&
-          it.rarity === entry.rarity &&
-          (!entry.item_type_filter || it.item_type === entry.item_type_filter),
-      );
-      if (pool.length === 0) {
+      // One matching vault item at random (entries only; see `drawByRarity`).
+      const item = drawByRarity(itemsById.values(), entry.rarity, rng, entry.item_type_filter);
+      if (!item) {
         results.push(unresolved(entry, "no_matching_items", randomWantedLabel(entry)));
         continue;
       }
-      const item = pool[Math.floor(rng() * pool.length)];
       const qty = rollQuantity(entry);
       if (qty <= 0) {
         results.push(unresolved(entry, "non_positive_quantity", item.name));

@@ -119,7 +119,7 @@ const pending = shallowRef<ItemInsert | null>(null);
 const error = ref<string | null>(null);
 const ready = computed(() => pending.value !== null || (props.mode === "manual"
   ? itemName.value.trim().length > 0
-  : concept.value.trim().length > 0 && campaign.isAiEnabled && textCost.value !== null));
+  : concept.value.trim().length > 0 && campaign.canGenerate && textCost.value !== null));
 const buttonLabel = computed(() => {
   if (busy.value) return "Working…";
   if (pending.value) return "Retry save";

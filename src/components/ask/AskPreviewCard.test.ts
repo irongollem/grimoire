@@ -209,3 +209,13 @@ describe("AskPreviewCard", () => {
     expect(card({ shown: spokenShown(undefined) }).find('[data-testid="ask-preview-speak"]').exists()).toBe(false);
   });
 });
+
+describe("AskPreviewCard with AI off (#1449)", () => {
+  // Bug: "Again" still pressable, or what was paid for no longer savable.
+  it("offers Create and Discard, not another generation, and says why", () => {
+    const w = mount(AskPreviewCard, { props: { item: item(), action: "Create encounter", again, aiOff: true }, global: { stubs: { RouterLink: { props: ["to"], template: "<a><slot /></a>" } } } });
+    expect(w.find('[data-testid="ask-preview-again"]').exists()).toBe(false);
+    expect(w.find('[data-testid="ask-preview-create"]').exists()).toBe(true);
+    expect(w.text()).toContain("Generative AI is off for this campaign.");
+  });
+});

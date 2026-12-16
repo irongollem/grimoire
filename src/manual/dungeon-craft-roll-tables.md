@@ -98,7 +98,7 @@ Once a question is closed, players can change nothing.
 
 ## AI roll table generator
 
-Click **Generate** to open the Familiar on the right with a roll table card. This needs your campaign's AI generation switched on (Campaign Settings → AI Assistant) and enough credits to cover the cost. If AI is off, the card points you at the toggle.
+Click **Generate** to open the Familiar on the right with a roll table card. The button appears when your campaign is set to **Everything** in **Campaign Settings → AI**, and each generation needs enough credits to cover the cost.
 
 1. Write what to make: a one-line prompt (e.g. "forest road at night, bandits active in the region, levels 3–5").
 2. Pick a **Die**: d6, d8, d10, d12, or d20 (the manual editor above also offers d4 and d100, but the generator's choices are limited to these five).

@@ -5,7 +5,7 @@ import { computed, ref } from "vue";
 
 const mocks = vi.hoisted(() => ({ mutateAsync: vi.fn() }));
 
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ isAiEnabled: true }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ canSmartSearch: true }) }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: vi.fn() }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ fromError: (_e: unknown, f: string) => f, info: vi.fn() }) }));
 vi.mock("@/composables/billing/useSubscription", () => ({ useSubscription: () => ({ isPro: ref(true) }) }));

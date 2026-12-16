@@ -50,23 +50,28 @@ vitest: `_shared/credit-math.ts`; the vitest include glob already covers
   `(user_id, kind 'ai_use' | 'likeness', version, created_at)`. Standard RLS
   four-policy set + `updated_at` trigger per CLAUDE.md.
 
-### 3. Consent gateway = the existing `ai_enabled` toggle
+### 3. Consent gateway = the campaign's AI choice
 
-Decision (Jeffrey, 4 Aug 2026): compliance couples to the "no AI" button.
+Decision (Jeffrey, 4 Aug 2026): compliance couples to the "no AI" control
+rather than a separate consent flag. That control is `campaigns.ai_level`, three
+stops since #1449 (15 Dec 2026): No AI, Smart search only, Everything
+(`ai-act.md` §4).
 
-- **Enabling AI** on a campaign (`AiTab.vue`) is the opt-in moment: shows the
-  AI notice (interacting with AI; outputs may be inaccurate/resemble third-party
-  works; where data goes) and records an `ai_use` acknowledgement. Existing
-  AI-on campaigns get the same dialog once, on next generator use. Version bump
-  → re-prompt.
+- **Choosing Everything** (`AiTab.vue` or the first-open chooser) is the opt-in
+  moment: it shows the AI notice (interacting with AI; outputs may be
+  inaccurate/resemble third-party works; where data goes) and records an
+  `ai_use` acknowledgement. A campaign already at Everything asks once per
+  account, before the DM's first AI action. Version bump → re-prompt.
 - **Portrait flows** (Simulacrum stylize/sculpt, chronicle reference images,
   group portrait, NPC disguise) additionally require a `likeness`
-  acknowledgement — enforced **server-side** in `forge-mini` and
+  acknowledgement, enforced **server-side** in `forge-mini` and
   `generate-chronicle-image`, not just UI.
-- **`ai_enabled === false` guarantee**: AI UI hidden (exists), every generator
-  403s (exists). Disclosure is provenance-driven, so content generated while AI
-  was on stays badged even if the toggle is later switched off — "no AI" means
-  no *new* AI and no AI features, never silent unlabelling of history.
+- **Gating guarantee**: every model call is classified under one stop in
+  `AI_CALLS` (`supabase/functions/_shared/aiCalls.ts`) and each edge function
+  gates on its own entry server-side; `aiCalls.test.ts` fails on an
+  unclassified call. Disclosure is provenance-driven, so content generated at
+  Everything stays badged if the campaign later chooses a lower stop: a lower
+  stop means no *new* AI output, never silent unlabelling of history.
 
 ### 4. Write point A — server uploads
 

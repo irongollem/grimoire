@@ -35,7 +35,7 @@ A faction opens as a read-only sheet. Press **Edit** to change it. Below the she
 
 ## Generating a faction with AI
 
-Click **Generate** on the Factions list page to open the Familiar on the right with a faction card. Describe the organisation in **What to make**, then create it; see [AI Generation & Credits](#ai-generation-credits) for how costs are shown, and for what happens if the campaign's AI Assistant is off or your credit balance is short.
+Click **Generate** on the Factions list page to open the Familiar on the right with a faction card. Describe the organisation in **What to make**, then create it; see [AI Generation & Credits](#ai-generation-credits) for how costs are shown, and for what happens if your credit balance is short. The button appears when the campaign is set to **Everything**.
 
 ## Bulk moving or copying factions
 
@@ -67,7 +67,7 @@ The **Connections** section lists every tie this faction has, grouped by what is
 
 Press **Add connection**, search for the other thing, and pick what the two are to each other. For two factions the types are Allied, Friendly, Neutral, Suspicious, Rival, Hostile, Secret Ally and Secret Enemy, read in the faction's own words ("allied with", "seen as a rival by"). Each faction holds its own stance, so set both sides if you want the politics to read the same from either page. For places a faction can control, be based in or operate in a place; for deities it can worship, serve or oppose one; for items it can hold or seek them. The `...` menu on a row edits its note and the line players are told, or removes it.
 
-**In the web** opens the [World Web](#world-web) already focused on this faction. If the campaign has AI on, **Suggest** proposes connections for you to accept or dismiss one at a time.
+**In the web** opens the [World Web](#world-web) already focused on this faction. If the campaign is set to **Everything**, **Suggest** proposes connections for you to accept or dismiss one at a time.
 
 Worship is recorded here too: add the deity as a connection and choose Worships. It then also shows on the deity's own page. See [Pantheon: Gods & Deities](#pantheon-gods-deities).
 

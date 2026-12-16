@@ -28,7 +28,7 @@
               @click="lookup.openPanel()"
             />
             <AppButton
-              v-if="canAsk"
+              v-if="canOpenFamiliar"
               role="tab"
               variant="ghost"
               size="sm"
@@ -78,7 +78,7 @@
 import { computed, onScopeDispose, watch } from "vue";
 import { useMediaQuery } from "@vueuse/core";
 import { useAbove } from "@/composables/useBreakpoint";
-import { useCanAsk } from "@/composables/ask/useCanAsk";
+import { useCanOpenFamiliar } from "@/composables/ask/useFamiliarAccess";
 import { useCanLookUp } from "@/composables/layout/useCanLookUp";
 import { useSideDockOpen } from "@/composables/layout/useSideDockOpen";
 import { railTransition } from "@/lib/motion";
@@ -99,7 +99,7 @@ const { contained = false, lookupDocked = false } = defineProps<{ contained?: bo
 const appUi = useAppUiStore();
 const ask = useAskUiStore();
 const lookup = useLookupUiStore();
-const canAsk = useCanAsk();
+const canOpenFamiliar = useCanOpenFamiliar();
 const canLookUp = useCanLookUp();
 const isDesktop = useAbove("md");
 const roomToPush = useMediaQuery("(min-width: 110rem)");

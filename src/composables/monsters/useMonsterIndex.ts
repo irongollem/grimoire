@@ -15,7 +15,7 @@ import type { RulesetKey } from "@/types/ruleset.types";
 const LIBRARY_INDEX_KEY = "library-monster-index";
 /** Shape segment of the persisted library half: an entry written by an older build
  *  lacks the fields added since (#972), so a new shape starts a new key. */
-const INDEX_SHAPE = "v2";
+const INDEX_SHAPE = "v3";
 /** Under the "monsters" root so every `invalidateQueries({ queryKey: ["monsters"] })`
  *  after a create, edit or delete reaches the index too. */
 const CUSTOM_INDEX_KEY = ["monsters", "index"] as const;
@@ -23,12 +23,13 @@ const CUSTOM_INDEX_KEY = ["monsters", "index"] as const;
 /** What a picker or a name lookup shows: no stat block, no description. The
  *  challenge rating is lifted out of the stat block server-side, so the 2 MB
  *  bestiary does not travel to read one field of each row. */
+// `conceptual_key` names the same creature across rulesets and books (a link in a table book resolves through it).
 // `speed` decides wild shape eligibility (fly and swim limits) and
 // `source_title` labels a version in the encounter generator; the cutout and
 // focal point are the own side's token art (Token Forge). A library row has no
 // cutout of its own (its art lives in the art tables).
 const SHARED_INDEX_COLUMNS =
-  "id, name, monster_type, size, source, source_title, image_url, portrait_focal_point, challenge_rating:stat_block->>challenge_rating, speed:stat_block->>speed";
+  "id, name, conceptual_key, monster_type, size, source, source_title, image_url, portrait_focal_point, challenge_rating:stat_block->>challenge_rating, speed:stat_block->>speed";
 const CUSTOM_INDEX_COLUMNS = `${SHARED_INDEX_COLUMNS}, campaign_id, cutout_url, user_id`;
 
 type LibraryIndexRow = Omit<MonsterIndexEntry, "is_shared" | "campaign_id" | "cutout_url" | "user_id">;

@@ -650,6 +650,17 @@ describe("resolveUnenabledSources — unenabled library sources", () => {
     expect(notice).toBeNull();
   });
 
+  // Bug caught (#1449): a table naming a switched-off book's table copied with no word, then reading "missing table".
+  it("names a book's roll table that an entry rolls on, by its book's title", async () => {
+    mocks.selectResponses.set("library_roll_tables", [{ data: [{ id: "lib_rumours", name: "Rumours", source: "toh" }], error: null }]);
+    mocks.selectResponses.set("content_sources", [{ data: [{ key: "toh", title: "Tome of Heroes" }], error: null }]);
+    mocks.eqResponses.set("campaign_enabled_sources", [{ data: [], error: null }]);
+
+    const notice = await resolveUnenabledSources([], "camp-target", [{ id: "r1", entries: [{ label: "Heard: {{table:lib_rumours}}" }] }]);
+
+    expect(notice).toEqual({ names: ["Rumours"], sources: ["Tome of Heroes"] });
+  });
+
   it("does not consult enabled sources at all when copying to all campaigns", async () => {
     queueSelect("species", [LIBRARY_SPECIES]);
     queueSelect("class_features", [TRAIT_ROW]);
@@ -698,5 +709,28 @@ describe("copying a species copies its trait rows", () => {
     expect(copy.features["1"]).toEqual([t1Copy, "official"]);
     expect(copy.subraces[0]!.features["1"]).toEqual([t2Copy]);
     expect(t1Copy).not.toBe("t1");
+  });
+});
+
+describe("planCopyFor, roll tables that name each other (#1449)", () => {
+  // Bug caught: a batch planned without the minted ids, so the copy of one table still rolls on the original.
+  it("points a copied table's token at the copy made in the same batch", () => {
+    const first = "aaaaaaaa-0000-4000-8000-000000000001";
+    const second = "aaaaaaaa-0000-4000-8000-000000000002";
+    const { payloads } = planCopyFor(
+      {
+        table: "roll_tables",
+        sourceRows: [
+          { id: first, entries: [] },
+          { id: second, entries: [{ label: `{{table:${first}}}` }] },
+        ],
+        joinRows: [],
+        traitRows: [],
+        referenced: new Map(),
+        userId: "me",
+      },
+      "camp-target",
+    );
+    expect((payloads[1].entries as { label: string }[])[0].label).toBe(`{{table:${payloads[0].id}}}`);
   });
 });

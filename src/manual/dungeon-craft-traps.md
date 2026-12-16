@@ -79,7 +79,7 @@ The advisor shows a **Suggested CR** with the contributing factors and reference
 
 ## AI trap generator
 
-Click **Generate** to open the Familiar on the right with a trap card. This needs your campaign's AI generation switched on (Campaign Settings → AI Assistant) and enough credits to cover the cost. If AI is off, the card points you at the toggle. Click **New Blank Trap** to skip AI entirely.
+Click **Generate** to open the Familiar on the right with a trap card. The button appears when your campaign is set to **Everything** in **Campaign Settings → AI**, and each generation needs enough credits to cover the cost. Click **New Blank Trap** to skip AI entirely.
 
 1. Write what to make: what the trap is and does, in plain language (e.g. "a pressure plate in a dungeon corridor that triggers a volley of poisoned darts from hidden alcoves in the walls…").
 2. Optionally narrow **Type** and **CR**.

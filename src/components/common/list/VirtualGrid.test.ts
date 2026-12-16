@@ -77,6 +77,18 @@ describe("VirtualGrid", () => {
     expect(wrapper.find("[data-index='0']").element).toBe(rowWithItemTwo);
   });
 
+  // Bug: a docked panel narrows the list and four cards of 99px are still drawn.
+  it("draws fewer columns than asked when the list is too narrow for them", async () => {
+    const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 320, 800));
+    const wrapper = mountGrid(4);
+    await flushPromises();
+    const row = wrapper.find("[data-index='1']");
+    expect((row.element as HTMLElement).style.gridTemplateColumns).toBe("repeat(2, minmax(0, 1fr))");
+    expect(row.findAll(".cell").map((c) => c.attributes("data-i"))).toEqual(["2", "3"]);
+    wrapper.unmount();
+    rect.mockRestore();
+  });
+
   it("stops listening for window resizes when it goes away", async () => {
     const remove = vi.spyOn(window, "removeEventListener");
     const wrapper = mountGrid(2);

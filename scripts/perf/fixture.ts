@@ -109,10 +109,10 @@ async function main() {
   const dm = quote(dmId);
   const campaignId = sql(
     db,
-    // ai_enabled is decided (off): null means "undecided", which opens the
+    // ai_level is decided (smart search only): null means "undecided", which opens the
     // "Bring AI to this campaign?" dialog over every page and blocks the clicks.
-    `insert into public.campaigns (user_id, name, ai_enabled)
-     values (${dm}, ${quote(CAMPAIGN_NAME)}, false)
+    `insert into public.campaigns (user_id, name, ai_level)
+     values (${dm}, ${quote(CAMPAIGN_NAME)}, 'search')
      returning id;`,
   ).split("\n")[0];
   const campaign = quote(campaignId);

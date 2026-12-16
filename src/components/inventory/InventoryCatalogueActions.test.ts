@@ -16,7 +16,7 @@ it("retries attaching an already generated item without creating it twice", asyn
   const linked = { ...item, item_id: "new-item" };
   updateLink.mockReset().mockRejectedValueOnce(new Error("Could not link")).mockResolvedValueOnce(linked);
   const wrapper = mount(InventoryCatalogueActions, {
-    props: { item, catalogue: [], aiEnabled: true },
+    props: { item, catalogue: [], canGenerate: true },
     global: { stubs: { InventoryCatalogueCreate: {
       emits: ["created"],
       template: '<button @click="$emit(\'created\', { id: \'new-item\', name: \'Frost Lantern\' })">Complete generation</button>',

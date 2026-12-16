@@ -72,7 +72,7 @@ export function useIlluminatePicture() {
   async function run(opts: IlluminateRun): Promise<string | null> {
     if (isGenerating.value) throw new Error("A picture action is already running.");
     if (opts.campaignId !== campaign.activeCampaignId) throw failed("Switch to this book's campaign to use AI picture actions.");
-    if (!campaign.isAiEnabled) throw failed("AI features are disabled for this campaign.");
+    if (!campaign.canGenerate) throw failed("AI features are disabled for this campaign.");
     if (NEEDS_LIKENESS.includes(opts.action) && !(await likeness.ensureLikenessAck())) return null;
 
     isGenerating.value = true;

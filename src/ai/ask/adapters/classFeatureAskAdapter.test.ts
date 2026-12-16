@@ -3,11 +3,11 @@ import { ref } from "vue";
 import type { AskProposal } from "@edge-shared/agent/askContract";
 
 const mocks = vi.hoisted(() => ({ gen: vi.fn() }));
-const state = vi.hoisted(() => ({ aiEnabled: true, canCreate: true, affordable: true, offers: true, lookups: undefined as unknown }));
+const state = vi.hoisted(() => ({ canGenerate: true, canCreate: true, affordable: true, offers: true, lookups: undefined as unknown }));
 
 vi.mock("@/stores/campaign", () => ({
   useCampaignStore: () => ({
-    get isAiEnabled() { return state.aiEnabled; },
+    get canGenerate() { return state.canGenerate; },
     activeCampaign: { name: "Sugarwell" },
   }),
 }));
@@ -37,7 +37,7 @@ const saved = (over: Record<string, unknown> = {}) => ({ id: "f1", name: "Cover 
 describe("useClassFeatureAskAdapter", () => {
   beforeEach(() => {
     mocks.gen.mockReset();
-    Object.assign(state, { aiEnabled: true, canCreate: true, affordable: true, offers: true });
+    Object.assign(state, { canGenerate: true, canCreate: true, affordable: true, offers: true });
     mocks.gen.mockResolvedValue(saved());
   });
 
@@ -49,9 +49,9 @@ describe("useClassFeatureAskAdapter", () => {
 
   it("blocks once per gate: AI off, short balance, and an empty description", () => {
     const adapter = useClassFeatureAskAdapter();
-    state.aiEnabled = false;
+    state.canGenerate = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("system");
-    state.aiEnabled = true;
+    state.canGenerate = true;
     state.affordable = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("credits");
     state.affordable = true;

@@ -48,7 +48,8 @@ function targetsOf(spell: AdvisorSpellFields): TargetingMode {
   return "single";
 }
 
-function saveOf(spell: AdvisorSpellFields): SaveType {
+/** How the spell lands, or undefined when the form states nothing (a blank new spell): the advisor's own start (half on a save) then applies, not "automatic", which would raise a damage spell's weight. */
+function saveOf(spell: AdvisorSpellFields): SaveType | undefined {
   const applies = spell.condition_effect?.applies;
   const type = spell.attack_type;
   if (type === "ranged_spell" || type === "melee_spell") return "attack_roll";
@@ -57,7 +58,7 @@ function saveOf(spell: AdvisorSpellFields): SaveType {
   // No attack or save stated: go by how the condition lands, if the spell imposes one.
   if (applies === "failed_save") return "save_negates";
   if (applies === "hit") return "attack_roll";
-  return "automatic";
+  return undefined;
 }
 
 function durationOf(spell: AdvisorSpellFields): DurationTier {
@@ -92,10 +93,11 @@ export function controlIntensityOf(effect: SpellConditionEffect): EffectIntensit
 export function advisorFieldsFromSpell(spell: AdvisorSpellFields): Partial<AdvisorInputs> {
   const effect = spell.condition_effect ?? null;
   const control = effect === null ? null : controlIntensityOf(effect);
+  const save = saveOf(spell);
   const damage = (spell.damage_rolls ?? []).filter((r) => r.dice.trim() !== "");
   const base: Partial<AdvisorInputs> = {
     targetingMode: targetsOf(spell),
-    saveType: saveOf(spell),
+    ...(save === undefined ? {} : { saveType: save }),
     durationTier: durationOf(spell),
     requiresConcentration: spell.concentration,
     isRitual: spell.ritual,
@@ -117,5 +119,5 @@ export function advisorFieldsFromSpell(spell: AdvisorSpellFields): Partial<Advis
 export function advisorInputsFromSpell(spell: AdvisorSpellFields): AdvisorInputs | null {
   const read = advisorFieldsFromSpell(spell);
   if (read.effectType === undefined) return null;
-  return { effectIntensity: "moderate", damageDice: "", hasSecondaryEffect: false, ...read } as AdvisorInputs;
+  return { effectIntensity: "moderate", damageDice: "", hasSecondaryEffect: false, saveType: "save_for_half", ...read } as AdvisorInputs;
 }

@@ -1,3 +1,4 @@
+import type { AiLevel } from "@edge-shared/aiLevels.ts";
 import { flushPromises, mount } from "@vue/test-utils";
 import { computed, defineComponent, h, ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,9 +21,9 @@ const mocks = vi.hoisted(() => {
   deleteMap: vi.fn(),
   updateLocation: vi.fn(),
   publishOpen: { value: false },
-  aiEnabled: { value: false },
+  canGenerate: { value: false },
   /** The place's own campaign, read when it is not the active one ("c"). */
-  otherCampaign: ref<{ ai_enabled: boolean } | null>(null),
+  otherCampaign: ref<{ ai_level: AiLevel } | null>(null),
   campaignByIdCalls: [] as (string | null)[],
   showStylePicker: { value: false },
   setPicture: vi.fn(),
@@ -43,7 +44,7 @@ vi.mock("vue-router", async (importOriginal) => ({
 }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: mocks.confirm }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ info: vi.fn(), error: vi.fn(), fromError: String }) }));
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c", get isAiEnabled() { return mocks.aiEnabled.value; } }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c", get canGenerate() { return mocks.canGenerate.value; } }) }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ isChildAccount: false }) }));
 vi.mock("@/composables/campaign/useCampaigns", () => ({
   useCampaignById: (id: () => string | null) => {
@@ -189,7 +190,7 @@ beforeEach(() => {
   mocks.publishOpen.value = false;
   mocks.canvas.current = null;
   mocks.sourceMap.value = null;
-  mocks.aiEnabled.value = false;
+  mocks.canGenerate.value = false;
   mocks.otherCampaign.value = null;
   mocks.campaignByIdCalls.length = 0;
   mocks.showStylePicker.value = false;
@@ -227,14 +228,14 @@ describe("SiteMapEditor", () => {
   });
 
   it("offers Style with AI only when the campaign has AI on", () => {
-    mocks.aiEnabled.value = true;
+    mocks.canGenerate.value = true;
     expect(menuOf(mountEditor(place({ id: "ash", source_map_id: "m1" })))).toContain("style");
   });
 
   it("takes AI from the place's own campaign when it is not the active one", () => {
     // The active campaign has AI on; the place's campaign has it off. Style must follow the place.
-    mocks.aiEnabled.value = true;
-    mocks.otherCampaign.value = { ai_enabled: false };
+    mocks.canGenerate.value = true;
+    mocks.otherCampaign.value = { ai_level: "search" };
     const w = mountEditor(place({ id: "ash", source_map_id: "m1", campaign_id: "other" }));
     expect(mocks.campaignByIdCalls).toContain("other");
     expect(menuOf(w)).not.toContain("style");

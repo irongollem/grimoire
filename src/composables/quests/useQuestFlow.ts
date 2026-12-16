@@ -257,6 +257,30 @@ export function useCreateLootPlacement() {
   });
 }
 
+/**
+ * Every row in one request, so a set of rows (a hoard: its coins and each item) is saved whole or not at all. Row by
+ * row, a failure half way left the earlier rows saved and a retry wrote them twice. Exported for its test.
+ */
+export async function insertLootPlacements(entries: readonly LootPlacementInsert[]) {
+  if (entries.length === 0) return [];
+  const { data, error } = await supabase.from("loot_placements").insert([...entries]).select();
+  if (error) throw error;
+  return data ?? [];
+}
+
+export function useCreateLootPlacements() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: insertLootPlacements,
+    onSuccess: (_data, inputs) => {
+      for (const campaignId of new Set(inputs.map((input) => input.campaign_id))) {
+        void queryClient.invalidateQueries({ queryKey: [LOOT_KEY, campaignId] });
+        void queryClient.invalidateQueries({ queryKey: [QUEST_BOARD_KEY, campaignId] });
+      }
+    },
+  });
+}
+
 export function useDeleteLootPlacement() {
   const queryClient = useQueryClient();
   return useMutation({

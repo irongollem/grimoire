@@ -46,9 +46,11 @@
          its height on search and filters while the DM draws a site map far
          below them. It stays while anything inside it has focus, so typing
          in the search never hides the box being typed in. -->
+    <!-- `@container/header`: an action can give way by the header's own width (AppButton collapseBelow "header", or a
+         page folding rare actions into a menu), so a laptop with the side dock open behaves like the narrow page it is. -->
     <div
       ref="headerEl"
-      class="sticky top-0 z-20 bg-background px-4 pt-3 md:px-6 md:pt-6 transition-transform duration-200 motion-reduce:transition-none"
+      class="@container/header sticky top-0 z-20 bg-background px-4 pt-3 md:px-6 md:pt-6 transition-transform duration-200 motion-reduce:transition-none"
       :class="headerHidden ? '-translate-y-full' : ''"
       @focusin="headerHidden = false"
     >

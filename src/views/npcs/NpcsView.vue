@@ -21,9 +21,17 @@
         @click="handlePopulate"
       />
       <ListActionButton
-        v-if="isAiEnabled"
+        v-if="canGenerate"
         :icon="IconGenerate"
         label="Generate"
+        @click="open('npc')"
+      />
+      <ListActionButton
+        v-else
+        :icon="IconDiceRoll"
+        label="Roll"
+        tooltip="Roll an NPC from tables"
+        data-testid="npc-roll"
         @click="open('npc')"
       />
       <ListActionButton
@@ -291,11 +299,22 @@
           variant="menu"
           size="body"
           block
-          v-if="isAiEnabled"
+          v-if="canGenerate"
           label="Generate"
           @click="overflowOpen = false; open('npc')"
         >
           <template #icon><IconGenerate class="size-5 shrink-0 text-muted-foreground" /></template>
+        </AppButton>
+        <AppButton
+          v-else
+          variant="menu"
+          size="body"
+          block
+          label="Roll"
+          data-testid="npc-roll-menu"
+          @click="overflowOpen = false; open('npc')"
+        >
+          <template #icon><IconDiceRoll class="size-5 shrink-0 text-muted-foreground" /></template>
         </AppButton>
         <AppButton
           v-if="hasSetting"
@@ -347,6 +366,7 @@ import type { NpcStatus, NpcRelationship } from "@/types/npc.types";
 import {
   IconCheck,
   IconClose,
+  IconDiceRoll,
   IconGenerate,
   IconLayers,
   IconNetwork,
@@ -408,7 +428,7 @@ watch(
   { immediate: true },
 );
 const campaign = useCampaignStore();
-const isAiEnabled = computed(() => campaign.isAiEnabled);
+const canGenerate = computed(() => campaign.canGenerate);
 const { showPaywall, handleNew, gateQuotaError } = useCreateGate("npcs", "/npcs/new");
 const isMobile = useIsMobile();
 const layout = useNpcListLayout();

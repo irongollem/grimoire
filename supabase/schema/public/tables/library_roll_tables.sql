@@ -8,14 +8,16 @@ CREATE TABLE public.library_roll_tables (
     id text NOT NULL,
     name text NOT NULL,
     description text,
-    dice text NOT NULL,
+    dice text,
     entries jsonb DEFAULT '[]'::jsonb NOT NULL,
     tags text[] DEFAULT '{}'::text[] NOT NULL,
     notes text,
     source text DEFAULT 'grimoire-dungeon-craft'::text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT library_roll_tables_dice_check CHECK ((dice = ANY (ARRAY['1d4'::text, '1d6'::text, '1d8'::text, '1d10'::text, '1d12'::text, '1d20'::text, '1d100'::text])))
+    name_patterns text[],
+    CONSTRAINT library_roll_tables_dice_check CHECK ((dice = ANY (ARRAY['1d4'::text, '1d6'::text, '1d8'::text, '1d10'::text, '1d12'::text, '1d20'::text, '1d100'::text]))),
+    CONSTRAINT library_roll_tables_name_patterns_check CHECK (((name_patterns IS NULL) OR ((cardinality(name_patterns) >= 1) AND (name_patterns <@ ARRAY['family'::text, 'given_short'::text, 'given_compound'::text, 'given_family'::text, 'compound_given_family'::text, 'compound_given_house'::text]) AND (dice IS NULL))))
 );
 
 --
@@ -69,6 +71,16 @@ CREATE POLICY library_roll_tables_select ON public.library_roll_tables FOR SELEC
 -- Name: library_roll_tables library_roll_tables_update; Type: POLICY; Schema: public; Owner: -
 --
 CREATE POLICY library_roll_tables_update ON public.library_roll_tables FOR UPDATE USING (private.is_app_admin());
+
+--
+-- Name: COLUMN library_roll_tables.dice; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.library_roll_tables.dice IS 'The die a ranged table is rolled on. Null: rolled by the entries'' weights (entries[].weight), with no die.';
+
+--
+-- Name: COLUMN library_roll_tables.name_patterns; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.library_roll_tables.name_patterns IS 'Null: an ordinary table. Non-null: a name culture, listing the name shapes it builds (family, given_short, given_compound, given_family, compound_given_family, compound_given_house). A culture has no die; its entries carry slot (start or end) and concept beside label and weight, and a part in both lists is two entries.';
 
 --
 -- Name: TABLE library_roll_tables; Type: ACL; Schema: public; Owner: -

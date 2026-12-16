@@ -3,34 +3,46 @@ title: AI Generation & Credits
 section: Getting Started
 section_order: 0
 order: 4
-summary: How AI generation is switched on, paid for, and configured per campaign.
-keywords: ai, ai assistant, credits, out of credits, not enough credits, buy credits, top up, generation, generate, cost, price, billing, quick, detailed, images, free, pro, turn off ai
+summary: How you choose how much AI a campaign uses, what it costs, and how images are made.
+keywords: ai, ai settings, no ai, smart search only, everything, hide ai art, credits, out of credits, not enough credits, buy credits, top up, generation, generate, cost, price, billing, quick, detailed, images, free, pro, turn off ai
 ---
 
-This page explains what AI generation costs, how to switch it on or off, and what to do when your credits run low. Grimoire can generate NPCs, monsters, items, spells, quests, puzzles, and more with AI, plus narrative and scene art for the Chronicler. **Every plan can use it.** Turn the campaign's AI Assistant on and every **Generate with AI** button you'll find around the app runs for real, billed to credits (Free the same as Pro). Each one shows its credit cost before you confirm, and offers a **Buy credits** link if your balance is short instead of failing outright. Where AI is switched on, and where the Pro extra (the image choice) lives, is **Campaign Settings → AI Assistant**. What the AI writes and paints follows your campaign's Premise and tone, set in the **Canon**.
+This page explains how much AI a campaign uses, what generating costs, and what to do when your credits run low. Grimoire can generate NPCs, monsters, items, spells, quests, puzzles, and more with AI, plus narrative and scene art for the Chronicler. **Every plan can use it**, paid in credits (Free the same as Pro). Each **Generate** button shows its credit cost before you confirm, and offers a **Buy credits** link if your balance is short instead of failing outright. How much AI a campaign uses is set in **Campaign Settings → AI**. What the AI writes and paints follows your campaign's Premise and tone, set in the **Canon**.
 
 ## Key ideas
 
 | Term | What it means |
 | --- | --- |
-| **AI Assistant toggle** | A per-campaign on/off switch, available on every plan. Turning it off hides every AI generation button across the campaign: useful if your table wants a fully hand-crafted experience. |
-| **Credits** | Grimoire's built-in currency for AI generation. Every AI request is paid for in credits. Buy packs on any plan (they never expire) and Pro also gets a monthly allowance on top. |
+| **No AI** | Nothing of the campaign is sent to an AI provider. Look up matches words only, and there are no Generate buttons. |
+| **Smart search only** | Grimoire finds things by meaning and checks your imports. Your campaign's text is sent to an AI provider for that, and nothing is written for you. |
+| **Everything** | Smart search, and Grimoire also writes, paints, composes and speaks for you: NPCs, monsters, pictures, music, voices and the AI table. Everything it makes is marked as AI. |
+| **Credits** | Grimoire's built-in currency for AI generation. Buy packs on any plan (they never expire) and Pro also gets a monthly allowance on top. |
 
 A complimentary beta-tester account (occasionally handed out by the maintainer) counts as Pro everywhere in this page.
 
-## Turning AI on
+## Choosing how much AI
 
-1. Open **Campaign Settings → AI Assistant**.
-2. Flip the **AI Assistant** toggle on. The first time any account does this, a consent notice (required under the EU AI Act) appears: read and confirm it. After that, toggling on/off for any campaign is immediate.
-3. The image choice, usage stats, and the Chronicler promotion opt-in are Pro only, and only appear once the toggle is on. On Free, that part of the tab shows a message that those extras are Pro; generation itself still works from the toggle above.
+The first time you open a campaign that has not chosen yet, Grimoire asks **Bring AI to this campaign?** with a slider of the three stops, starting on **Everything**. Move it, then press **Use this**. Closing the question keeps the stop shown. Until the campaign has chosen, it behaves as **Smart search only**.
 
-The toggle itself is visible on every plan, and controls generation on every plan: it's only the section beneath it that stays Pro-only.
+To change it later:
+
+1. Open **Campaign Settings → AI**.
+2. Move the **AI in this campaign** slider to **No AI**, **Smart search only** or **Everything**.
+3. Click **Save**.
+
+The first time your account chooses **Everything**, a notice required under the EU AI Act explains what that means before it takes effect. Only the campaign's owner can change the choice, on every plan.
+
+If you had switched AI off before there were three stops, Grimoire asks you once more, starting on **Smart search only**. Closing the question keeps that.
+
+Moving to a lower stop removes nothing: what was made with AI stays, and stays marked.
+
+**Hide AI art on my screen** sits under the slider and in the question. It hides AI-made pictures for you only, whatever the campaign has chosen.
 
 ## Credits
 
 Credits are Grimoire's built-in currency for AI generation.
 
-- **Every plan** generates with AI on credits, once the AI Assistant toggle is on: buy packs from the Billing page as you need them (see [Billing & Subscription](#billing-subscription)).
+- **Every plan** generates with AI on credits, in a campaign set to **Everything**: buy packs from the Billing page as you need them (see [Billing & Subscription](#billing-subscription)).
 - **Pro plan** accounts also get a monthly credit allowance on top of any purchased packs.
 
 Your balance and the credit packs available to purchase are on the **Billing** page: open your account menu (click your name at the bottom of the sidebar) and choose **Billing**. Every generate button shows its own cost (a credits badge next to it) before you confirm, so this manual won't quote a number that could drift out of date; costs come from a live pricing table, not a hardcoded constant.
@@ -48,20 +60,20 @@ Or close it with **Maybe later**. If you've reached a Free-plan limit (say, you 
 
 ## Choosing how images are made
 
-On the **AI Assistant** tab, Pro campaigns get a **Generation** section once AI is on. It asks only what is yours to decide:
+On the **AI** tab, Pro campaigns set to **Everything** get a **Generation** section. It asks only what is yours to decide:
 
 - **Images**: choose **Quick** or **Detailed** for portraits and artwork. The approximate credit cost per image is shown beneath.
 
 Grimoire picks the model that writes NPCs, monsters, items, spells and the rest. You don't need to choose or enter anything for text.
 
-Free plans generate with AI too. On Free, the tab shows a Pro-upgrade message in place of this section, whatever the toggle is set to.
+Free plans generate with AI too. On Free, a campaign set to **Everything** shows a Pro-upgrade message in place of this section.
 
-## Other things on the AI Assistant tab
+## Other things on the AI tab
 
-Pro only, and only once the **AI Assistant** toggle is on:
+For Pro accounts:
 
-- **Your AI Usage**: your total generations and credits spent, shown for the campaign.
-- **Chronicler Promotion**: an opt-in checkbox letting Grimoire feature your campaign's AI-generated Chronicler scene illustrations in its own gallery or marketing. Off by default; your campaign name, notes, and player data are never shared either way.
+- **Your AI Usage** (at **Everything**): your total generations and credits spent, shown for the campaign.
+- **Chronicler Promotion** (at every stop): an opt-in checkbox letting Grimoire feature your campaign's AI-generated Chronicler scene illustrations in its own gallery or marketing. Off by default; your campaign name, notes, and player data are never shared either way.
 
 ## Other places that spend credits
 
@@ -70,13 +82,13 @@ Pro only, and only once the **AI Assistant** toggle is on:
 
 ## What your players see
 
-Nothing here: AI configuration is entirely DM-only. AI features are not available at all on a young player's account, even at a table where you have switched AI on: see [Young Players' Accounts](#young-players-accounts). Players see the *results* (an NPC's portrait, a generated item) exactly like any other campaign content, with no indication of how it was paid for.
+Nothing here: AI configuration is entirely DM-only. AI features are not available at all on a young player's account, even at a table you have set to **Everything**: see [Young Players' Accounts](#young-players-accounts). Players see the *results* (an NPC's portrait, a generated item) exactly like any other campaign content, with no indication of how it was paid for.
 
 ## Tips
 
 > If the **Images** line reads "Image generation isn't available right now," no image option is currently offered. Try again later.
 
-- Turning the **AI Assistant** toggle off is the fastest way to run a fully hand-authored campaign without generation buttons cluttering every screen, on any plan. Turn it back on and every **Generate with AI** button works again, billed to credits.
+- **No AI** or **Smart search only** is the fastest way to run a fully hand-authored campaign without generation buttons on every screen, on any plan. Set it back to **Everything** and they return, billed to credits.
 
 ## Related
 

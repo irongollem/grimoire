@@ -4,7 +4,7 @@ import type { AskProposal } from "@edge-shared/agent/askContract";
 
 const mocks = vi.hoisted(() => ({ generateAndCreateLocation: vi.fn() }));
 const state = vi.hoisted(() => ({
-  aiEnabled: true, canCreate: true, affordable: true,
+  canGenerate: true, canCreate: true, affordable: true,
   places: undefined as { id: string; name: string }[] | undefined,
   npcs: undefined as { id: string; name: string }[] | undefined,
   /** `kind:id` to name for the records the ties name; undefined while "reading". */
@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ get isAiEnabled() { return state.aiEnabled; }, activeCampaign: { name: "Sugarwell" } }),
+  useCampaignStore: () => ({ get canGenerate() { return state.canGenerate; }, activeCampaign: { name: "Sugarwell" } }),
 }));
 vi.mock("@/composables/ai/useAiCredits", () => ({
   useAiCredits: () => ({ costOf: () => 1, affordable: () => state.affordable }),
@@ -51,7 +51,7 @@ const saved = (over: Record<string, unknown> = {}) => ({ id: "l1", name: "Forgeh
 describe("useLocationAskAdapter", () => {
   beforeEach(() => {
     mocks.generateAndCreateLocation.mockReset().mockResolvedValue(saved());
-    Object.assign(state, { aiEnabled: true, canCreate: true, affordable: true, places: [{ id: "00000000-0000-4000-8000-000000000021", name: "Thornkeep" }], npcs: [{ id: "00000000-0000-4000-8000-000000000001", name: "Brenna" }], linkNames: new Map() });
+    Object.assign(state, { canGenerate: true, canCreate: true, affordable: true, places: [{ id: "00000000-0000-4000-8000-000000000021", name: "Thornkeep" }], npcs: [{ id: "00000000-0000-4000-8000-000000000001", name: "Brenna" }], linkNames: new Map() });
   });
 
   describe("links", () => {
@@ -124,9 +124,9 @@ describe("useLocationAskAdapter", () => {
   });
 
   it("blocks once per gate: AI off, the plan's place limit, a short balance, a missing description", () => {
-    state.aiEnabled = false;
+    state.canGenerate = false;
     expect(useLocationAskAdapter().quote(proposal()).block?.reason).toBe("system");
-    state.aiEnabled = true;
+    state.canGenerate = true;
     state.canCreate = false;
     expect(useLocationAskAdapter().quote(proposal()).block?.reason).toBe("quota");
     state.canCreate = true;

@@ -36,7 +36,7 @@ export function useCutoutGeneration() {
 
   async function generate(options: GenerateCutoutOptions): Promise<string | null> {
     if (isGenerating.value) return null;
-    if (!campaign.isAiEnabled) {
+    if (!campaign.canGenerate) {
       error.value = "AI features are disabled for this campaign.";
       return null;
     }

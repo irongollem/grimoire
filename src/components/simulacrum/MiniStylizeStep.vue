@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-4">
-    <AiOffNotice v-if="!campaign.isAiEnabled" />
+    <AiOffNotice v-if="!campaign.canGenerate" />
 
     <template v-else>
       <!-- Stylized result, or the source portrait before the first roll -->

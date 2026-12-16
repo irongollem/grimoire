@@ -35,7 +35,7 @@
         @click="toggleSelecting"
       />
       <ListActionButton
-        v-if="isAiEnabled"
+        v-if="canGenerate"
         :icon="IconGenerate"
         label="Generate"
         @click="openGenerator('spell')"
@@ -187,7 +187,7 @@ const {
   pruneTo,
 } = useBulkSelection();
 const campaignStore = useCampaignStore();
-const isAiEnabled = computed(() => campaignStore.isAiEnabled);
+const canGenerate = computed(() => campaignStore.canGenerate);
 const spellListRef = ref<InstanceType<typeof SpellList> | null>(null);
 
 function toggleSelecting() {

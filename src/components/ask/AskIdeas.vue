@@ -25,7 +25,7 @@
         </li>
       </ul>
       <AppButton
-        v-if="idea.handoff"
+        v-if="idea.handoff && !aiOff"
         variant="outline"
         size="sm"
         class="self-start"
@@ -34,6 +34,7 @@
         @click="emit('hand-off', i)"
       />
     </article>
+    <AiOffNotice v-if="aiOff && ideas.some((idea) => idea.handoff)" />
   </div>
 </template>
 
@@ -43,8 +44,9 @@ import { RouterLink } from "vue-router";
 import { askGenerator, type AskIdea, type AskRecordRef } from "@edge-shared/agent/askContract";
 import { askRecordRoute, RECORD_KIND_LABEL } from "@/composables/ask/askRecordRoute";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import AiOffNotice from "@/components/common/feedback/AiOffNotice.vue";
 
-defineProps<{ ideas: AskIdea[]; handedOff: number[] }>();
+const { aiOff = false } = defineProps<{ ideas: AskIdea[]; handedOff: number[]; aiOff?: boolean }>();
 const emit = defineEmits<{ "hand-off": [index: number] }>();
 
 /** Each ref with its route, resolved once: a kind with no page of its own (a beat, a room) is shown as plain text. */

@@ -28,7 +28,7 @@
       :encounter-id="encounterId"
       :heroes="heroes"
       :test-run="testRun"
-      :can-generate="campaign.isAiEnabled"
+      :can-generate="campaign.canGenerate"
       :turn-timer-seconds="turnTimerSeconds"
       :turn-reset-key="turnResetKey"
       :party-members="partyMembers ?? []"
@@ -41,7 +41,7 @@
       @reroll-initiative="handleRerollInitiative"
     />
 
-    <ComplicationGeneratorDialog v-if="campaign.isAiEnabled" v-model="generatorOpen" :mode="generatorMode" :steer-seed="generatorSeed" />
+    <ComplicationGeneratorDialog v-if="campaign.canGenerate" v-model="generatorOpen" :mode="generatorMode" :steer-seed="generatorSeed" />
   </div>
 </template>
 

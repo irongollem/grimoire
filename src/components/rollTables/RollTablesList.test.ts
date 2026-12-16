@@ -5,6 +5,7 @@ import { ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushMicrotasks, useVirtualGridViewport } from "@/components/common/list/virtualGridTestViewport";
 import { sourceLabel } from "@/lib/library/sourceLabel";
+import { useListLayout } from "@/composables/useListLayout";
 import { useRollTablesUiStore } from "@/stores/ui/rollTables";
 import RollTablesList from "./RollTablesList.vue";
 import type { LibraryRollTable, RollTable } from "@/types/rollTable.types";
@@ -30,7 +31,12 @@ const mocks = vi.hoisted(() => ({
   tables: [] as ReturnType<typeof table>[],
   library: [] as LibraryRollTable[] | undefined,
   libraryLoading: false,
+  openTable: vi.fn(),
 }));
+
+const familiar = vi.hoisted(() => ({ open: true }));
+vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanOpenFamiliar: () => ref(familiar.open) }));
+vi.mock("@/stores/ui/ask", () => ({ useAskUiStore: () => ({ openTable: mocks.openTable }) }));
 
 // The empty-state copy asks whether the library has books on offer (#1060).
 vi.mock("@/composables/library/useSourceTitles", () => ({
@@ -136,6 +142,47 @@ describe("RollTablesList — library tables (#1060)", () => {
     const wrapper = mountTab();
     await flushMicrotasks();
     expect(wrapper.text()).not.toContain("Grimoire Dungeon Craft");
+  });
+});
+
+describe("RollTablesList — rolling from the list (#1449)", () => {
+  beforeEach(() => {
+    mocks.tables = [table()];
+    mocks.library = [];
+    mocks.openTable.mockClear();
+    localStorage.clear();
+  });
+  const roll = (wrapper: ReturnType<typeof mountTab>) => wrapper.find('button[aria-label="Roll: Forest Encounters"]');
+
+  it.each(["grid", "rows"] as const)("rolls the table in the Familiar without opening its page (%s)", async (layout) => {
+    useListLayout("roll-tables", "grid").value = layout;
+    const wrapper = mountTab();
+    await flushMicrotasks();
+    // A sibling of the card's link, never inside it: a click on Roll must not also follow the link.
+    expect(roll(wrapper).element.parentElement?.closest("a, button")).toBeNull();
+    await roll(wrapper).trigger("click");
+    expect(mocks.openTable).toHaveBeenCalledWith(mocks.tables[0].id);
+  });
+
+  // Bug caught: a name culture's button said Roll, though pressing it builds names (the dashboard card says Build names).
+  it.each(["grid", "rows"] as const)("says Build names on a name culture, and opens it the same way (%s)", async (layout) => {
+    useListLayout("roll-tables", "grid").value = layout;
+    mocks.tables = [table({ name: "Harbour Names", name_patterns: ["given family"] })];
+    const wrapper = mountTab();
+    await flushMicrotasks();
+    const build = wrapper.find('button[aria-label="Build names: Harbour Names"]');
+    expect(build.exists()).toBe(true);
+    expect(wrapper.find('button[aria-label="Roll: Harbour Names"]').exists()).toBe(false);
+    await build.trigger("click");
+    expect(mocks.openTable).toHaveBeenCalledWith(mocks.tables[0].id);
+  });
+
+  it.each(["grid", "rows"] as const)("puts no Roll on a table that a click is selecting (%s)", async (layout) => {
+    useListLayout("roll-tables", "grid").value = layout;
+    const wrapper = mountTab();
+    await flushMicrotasks();
+    await findExact(wrapper, "Select")!.trigger("click");
+    expect(roll(wrapper).exists()).toBe(false);
   });
 });
 

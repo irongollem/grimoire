@@ -3,10 +3,10 @@ import { ref } from "vue";
 import type { AskProposal } from "@edge-shared/agent/askContract";
 
 const mocks = vi.hoisted(() => ({ draft: vi.fn(), save: vi.fn() }));
-const state = vi.hoisted(() => ({ aiEnabled: true, canCreate: true, affordable: true, offersStatBlocks: true }));
+const state = vi.hoisted(() => ({ canGenerate: true, canCreate: true, affordable: true, offersStatBlocks: true }));
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ get isAiEnabled() { return state.aiEnabled; }, activeCampaign: { name: "Sugarwell" } }),
+  useCampaignStore: () => ({ get canGenerate() { return state.canGenerate; }, activeCampaign: { name: "Sugarwell" } }),
 }));
 vi.mock("@/composables/ai/useAiCredits", () => ({
   useAiCredits: () => ({ costOf: () => 1, affordable: () => state.affordable }),
@@ -45,7 +45,7 @@ describe("useRollTableAskAdapter", () => {
   beforeEach(() => {
     mocks.draft.mockReset().mockResolvedValue({ draft: table, error: null });
     mocks.save.mockReset().mockResolvedValue({ id: "r1" });
-    Object.assign(state, { aiEnabled: true, canCreate: true, affordable: true, offersStatBlocks: true });
+    Object.assign(state, { canGenerate: true, canCreate: true, affordable: true, offersStatBlocks: true });
   });
 
   it("quotes the same price the page shows", () => {
@@ -54,9 +54,9 @@ describe("useRollTableAskAdapter", () => {
 
   it("blocks with AI off, on a short balance, and on an empty or overlong concept, and generates nothing", async () => {
     const adapter = useRollTableAskAdapter();
-    state.aiEnabled = false;
+    state.canGenerate = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("system");
-    state.aiEnabled = true;
+    state.canGenerate = true;
     state.affordable = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("credits");
     state.affordable = true;

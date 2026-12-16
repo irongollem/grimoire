@@ -9,7 +9,7 @@ keywords: campaign settings, members, invites, rules, classes, species, ai, rule
 
 Campaign Settings is where every setting that applies to the whole campaign (rather than to one NPC, quest, or location) lives, organized into tabs. Open it with the gear beside the campaign name (at the top of the sidebar, and in the **All sections** sheet on a phone or tablet), or go straight to `/campaign/settings`. It's DM-only: players are blocked from this route entirely.
 
-This page covers the tabs you'll use most: **Details**, **Members & Invites**, **Rules**, **Travel**, **Classes**, **Species**, and **AI Assistant**. The more occasional, administrative tabs (**Spotify**, **Backup**, **World Bundle**, and **Danger Zone**) are covered on [Campaign Settings: Backup, Sharing & Danger Zone](#campaign-settings-backup-sharing-danger-zone). Connecting an external AI assistant (Claude, etc.) to *read* your campaign by conversation is a different tab, **AI Connections**, covered on its own page: [Connecting an AI Assistant](#connecting-an-ai-assistant).
+This page covers the tabs you'll use most: **Details**, **Members & Invites**, **Rules**, **Travel**, **Classes**, **Species**, and **AI**. The more occasional, administrative tabs (**Spotify**, **Backup**, **World Bundle**, and **Danger Zone**) are covered on [Campaign Settings: Backup, Sharing & Danger Zone](#campaign-settings-backup-sharing-danger-zone). Connecting an external AI assistant (Claude, etc.) to *read* your campaign by conversation is a different tab, **AI Connections**, covered on its own page: [Connecting an AI Assistant](#connecting-an-ai-assistant).
 
 ## Key ideas
 
@@ -125,17 +125,22 @@ Payments make change: paying 1 gp with only a platinum piece takes the platinum 
 
 The **Classes** and **Species** tabs each list every reference class/species with a checkbox, plus any campaign-exclusive custom ones (shown separately, always available, and not toggleable). Uncheck an entry to hide it from the party-member class/species picker; click **Enable all** to clear every hidden entry at once. Custom classes and campaign-only species you've created are always available regardless of these toggles.
 
-## AI Assistant setup
+## AI setup
 
-The **AI Assistant** tab configures in-app AI generation for this campaign, separate from the **AI Connections** tab, which is about letting an *external* AI client read your data (see [Connecting an AI Assistant](#connecting-an-ai-assistant)).
+The **AI** tab sets how much AI this campaign uses. It is separate from the **AI Connections** tab, which is about letting an *external* AI client read your data (see [Connecting an AI Assistant](#connecting-an-ai-assistant)).
 
-1. Flip the **AI Assistant** toggle on. The first time any account turns it on, a one-time notice explains what enabling AI generation means before it takes effect; declining leaves the toggle off. Turning it off hides every AI-generation button across the campaign.
-2. On a **free** plan, that's the whole tab: generation runs on Grimoire-managed credits (see [Billing & Subscription](#billing-subscription)).
+1. Move the **AI in this campaign** slider:
+   - **No AI**: nothing of the campaign is sent to an AI provider.
+   - **Smart search only**: finds things by meaning and checks your imports. Nothing is written for you.
+   - **Everything**: Grimoire also writes, paints, composes and speaks for you. The first time your account chooses it, a notice explains what that means before it takes effect.
+2. **Hide AI art on my screen**, under the slider, hides AI-made pictures for you only. It takes effect at once.
 3. On **Pro**, more options appear:
-   - **Generation**: choose **Quick** or **Detailed** images, with the estimated credit cost per image. Which model writes and draws is Grimoire's choice and isn't shown.
-   - **Your AI Usage**: your total generations and credits spent.
+   - **Generation** (at **Everything**): choose **Quick** or **Detailed** images, with the estimated credit cost per image. Which model writes and draws is Grimoire's choice and isn't shown.
+   - **Your AI Usage** (at **Everything**): your total generations and credits spent.
    - **Chronicler Promotion**: an opt-in checkbox allowing Grimoire to feature your campaign's AI-generated Chronicler scene images in its gallery or marketing. Off by default; your campaign name, notes, and player data are never shared either way.
 4. Click **Save**.
+
+A campaign that has not chosen yet is asked when you open it, and behaves as **Smart search only** until then. If you had switched AI off before there were three stops, you are asked once more, starting on **Smart search only**. See [AI Generation & Credits](#ai-generation-credits).
 
 ## Showing presentations on the Table screen
 
@@ -147,7 +152,7 @@ Players never see Campaign Settings: the route is DM-only. They do see the *effe
 
 ## Tips
 
-> Choosing how images are made is Pro-only. Free campaigns still generate with AI once the **AI Assistant** toggle is on, paid in credits.
+> Choosing how images are made is Pro-only. Free campaigns still generate with AI at **Everything**, paid in credits.
 
 > What the AI writes and paints follows your campaign's Premise and tone, which you set in the **Canon**, on every plan.
 

@@ -39,7 +39,7 @@
             :loading="revealingDoorIds.has(row.target)"
             @click="reveal(row)"
           />
-          <AppButton v-else size="xs" variant="tinted" tone="info" :icon="IconDice" label="Roll" @click="roll(row)" />
+          <AppButton v-else size="xs" variant="tinted" tone="info" :icon="IconDice" label="Roll" :disabled="resolverLoading" @click="roll(row)" />
         </template>
         <p class="text-caption text-muted-foreground">{{ row.subtitle }}</p>
         <RollTableResult v-if="row.kind === 'roll_table' && lastRoll[row.id]" :result="lastRoll[row.id]!" />
@@ -93,7 +93,9 @@ import { useEncounters } from "@/composables/encounters/useEncounters";
 import { useRollTables } from "@/composables/dungeon-features/useRollTables";
 import { useAssertDoorState } from "@/composables/locations/useLocationState";
 import { useToast } from "@/composables/useToast";
-import { rollOnTable, type RollTableRollResult } from "@/lib/dungeon-features/rollTableRoll";
+import { useTableResolver } from "@/composables/dungeon-features/useTableResolver";
+import { referencesTables } from "@/lib/rollTables/refs";
+import { rollOnTable, type RollTableRollResult } from "@/lib/rollTables/rollTableRoll";
 import { buildRoomStack } from "@/lib/locations/roomStack";
 import type { RoomStackRow } from "@/lib/locations/roomStack";
 import { doorsOfSpace } from "@/lib/locations/doors";
@@ -215,10 +217,17 @@ function reveal(row: RoomStackRow): void {
 // ── Roll — client-side, same `rollOnTable` the roll-table widget uses; the
 //    result is local UI state, not persisted, same reasoning as that
 //    widget's own docstring. ────────────────────────────────────────────────
+const { resolve, isLoading: resolverLoading } = useTableResolver(() =>
+  rows.value.some((row) => {
+    if (row.kind !== "roll_table") return false;
+    const table = (rollTables.value ?? []).find((t) => t.id === row.target);
+    return !!table && referencesTables(table.entries);
+  }),
+);
 const lastRoll = reactive<Record<string, RollTableRollResult | undefined>>({});
 function roll(row: RoomStackRow): void {
   const table = (rollTables.value ?? []).find((t) => t.id === row.target);
   if (!table) return;
-  lastRoll[row.id] = rollOnTable(table);
+  lastRoll[row.id] = rollOnTable(table, resolve);
 }
 </script>

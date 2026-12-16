@@ -89,7 +89,7 @@ With the **Experience Points** rule on instead, there is no Levels card: when yo
 
 ## Group Portrait
 
-Below the roster, the **Group Portrait** card lets you **Upload** a photo, or **Generate**/**Regenerate** an AI-illustrated shot of the whole party, billed in credits like any other AI generation, on every plan, once the campaign's AI Assistant is on. Reference it with `@Party` inside Chronicler scenes (Scriptorium) instead of dropping in every individual portrait: it saves both tokens and effort when illustrating group scenes.
+Below the roster, the **Group Portrait** card lets you **Upload** a photo, or **Generate**/**Regenerate** an AI-illustrated shot of the whole party, billed in credits like any other AI generation, on every plan, in a campaign set to **Everything**. Reference it with `@Party` inside Chronicler scenes (Scriptorium) instead of dropping in every individual portrait: it saves both tokens and effort when illustrating group scenes.
 
 ## What your players see
 

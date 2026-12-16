@@ -29,10 +29,12 @@ export type { ExploreParty };
  * - `battle_map_show_tokens`: when false, the VTT token layer is hidden from players entirely (the DM still sees
  *   their own view). Useful for in-person sessions where the VTT is used for map + fog only.
  * - `image_provider` is the active image provider selection (text is picked by the platform).
- * - `ai_enabled` is the tri-state EU AI Act consent (context/compliance/ai-act.md section 4): true = owner opted
- *   in, false = owner explicitly declined, null = not chosen yet. New campaigns start null; only the owner may
- *   choose. A create leaves it out so the campaign starts unchosen (see the column comment on
- *   `campaigns.ai_enabled`).
+ * - `ai_level` is how much AI the owner chose (#1449; context/compliance/ai-act.md section 4): "none", "search"
+ *   (smart search only) or "everything", and null = not chosen yet, which behaves as "search". New campaigns start
+ *   null; only the owner may choose. A create leaves it out so the campaign starts unchosen (see the column comment on
+ *   `campaigns.ai_level`).
+ * - `ai_level_reask` is true where AI was switched off before there was a middle stop (#1449): the owner is shown
+ *   the chooser once more, and answering it (or saving the AI settings) sets it false.
  * - `ical_token` is a UUID used as the shared secret for the iCal subscription URL.
  * - `open_land_terrain` is the terrain between places with no road, which a journey across a map goes over (#1222;
  *   `rules/travelSpeed.ts`).

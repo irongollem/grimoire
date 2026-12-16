@@ -135,6 +135,19 @@ describe("LocationRoadsPanel", () => {
     expect(fake.rows("location_roads").filter((r) => r.roll_table_id === "t1")).toHaveLength(2);
   });
 
+  // Bug caught: a name culture offered as a road's encounter table, so a road would "roll" a syllable.
+  it("offers a road no name culture as its table", async () => {
+    useCampaignStore().activeCampaign = { id: "c1", user_id: "dm" } as never;
+    fake.seed("roll_tables", [
+      { id: "t1", user_id: "dm", campaign_id: "c1", name: "The coast road", dice: "1d6", entries: [], tags: [], name_patterns: null },
+      { id: "t2", user_id: "dm", campaign_id: "c1", name: "Coastal", dice: null, entries: [], tags: [], name_patterns: ["family"] },
+    ]);
+    const wrapper = await mountPanel();
+    await wrapper.get('[data-testid="location-road-add"]').trigger("click");
+    const picker = form(wrapper).findAllComponents(EntityCombobox)[1];
+    expect((picker.props("options") as { id: string }[]).map((o) => o.id)).toEqual(["t1"]);
+  });
+
   // Bug caught: the ground picked and the road still saved as plain road, or left unsaved with no pick.
   it("saves the ground the DM picked, and a road by default", async () => {
     const wrapper = await mountPanel();

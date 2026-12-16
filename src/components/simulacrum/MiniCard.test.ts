@@ -4,12 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import MiniCard from "./MiniCard.vue";
 import type { Mini } from "@/types/mini.types";
 
-const isAiEnabled = ref(true);
+const canGenerate = ref(true);
 
 vi.mock("@/stores/campaign", () => ({
   useCampaignStore: () => ({
-    get isAiEnabled() {
-      return isAiEnabled.value;
+    get canGenerate() {
+      return canGenerate.value;
     },
   }),
 }));
@@ -42,7 +42,7 @@ function mountCard() {
 
 describe("MiniCard resume", () => {
   beforeEach(() => {
-    isAiEnabled.value = true;
+    canGenerate.value = true;
   });
 
   it("offers Resume for an unfinished mini when AI is on", () => {
@@ -50,7 +50,7 @@ describe("MiniCard resume", () => {
   });
 
   it("hides Resume, not disables it, when the campaign's AI is off", () => {
-    isAiEnabled.value = false;
+    canGenerate.value = false;
     expect(mountCard().findComponent(RouterLinkStub).exists()).toBe(false);
   });
 });

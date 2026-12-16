@@ -4,7 +4,7 @@
       Stuck for a reply? Describe what's happening and get a few in-character lines you can read straight off the screen. Only the lines you mark as said are remembered.
     </p>
     <AppButton
-      v-if="isAiEnabled"
+      v-if="canGenerate"
       variant="primary"
       size="md"
       block
@@ -34,7 +34,7 @@ import type { Npc } from "@/types/npc.types";
 const { npc } = defineProps<{ npc: Npc }>();
 
 const campaign = useCampaignStore();
-const isAiEnabled = computed(() => campaign.isAiEnabled);
+const canGenerate = computed(() => campaign.canGenerate);
 const { open } = useOpenGenerator();
 
 function suggest() {

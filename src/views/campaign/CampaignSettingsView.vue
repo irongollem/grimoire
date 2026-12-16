@@ -156,7 +156,7 @@ const ALL_TABS: { id: SettingsTab; label: string }[] = [
   { id: "travel", label: "Travel" },
   { id: "classes", label: "Classes" },
   { id: "species", label: "Species" },
-  { id: "ai", label: "AI Assistant" },
+  { id: "ai", label: "AI" },
   { id: "connections", label: "AI Connections" },
   { id: "spotify", label: "Spotify" },
   { id: "backup", label: "Backup" },
@@ -174,7 +174,7 @@ const campaignStore = useCampaignStore();
 const pendingReviews = useCampaignPendingContentReviews();
 const waitingCount = computed(() => pendingReviews.data.value?.length ?? 0);
 
-// Tabs that write owner-only `campaigns` columns (provider keys, AI switch,
+// Tabs that write owner-only `campaigns` columns (provider keys, the AI choice,
 // ownership, deletion) or act on them. A co-DM (#590) does not see them; the
 // database refuses the writes regardless. AI Connections is per-user (the
 // signed-in account's own OAuth grants) so every DM keeps it.

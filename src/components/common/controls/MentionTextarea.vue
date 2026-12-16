@@ -46,6 +46,7 @@
 </template>
 
 <script setup lang="ts">
+import { useEventListener } from "@vueuse/core";
 import { ref, computed } from "vue";
 import { mentionToken } from "@/lib/mentionToken";
 import type { EntityMentionItem } from "@/lib/tiptap/EntityMention";
@@ -130,12 +131,21 @@ function positionDropdown() {
   const ta = textareaRef.value;
   if (!ta) return;
   const rect = ta.getBoundingClientRect();
-  const spaceBelow = window.innerHeight - rect.bottom;
+  // The visual viewport: a phone's keyboard covers the bottom of the layout one.
+  const spaceBelow = (window.visualViewport?.height ?? window.innerHeight) - rect.bottom;
   const openUp = spaceBelow < 260 && rect.top > spaceBelow;
   dropdownStyle.value = openUp
     ? { position: "fixed", left: `${rect.left}px`, bottom: `${window.innerHeight - rect.top + 4}px` }
     : { position: "fixed", left: `${rect.left}px`, top: `${rect.bottom + 4}px` };
 }
+
+// The list is fixed to the screen, so it follows the field when the page moves
+// under it, as it does when a phone's keyboard opens.
+function follow() {
+  if (mentionQuery.value !== null) positionDropdown();
+}
+useEventListener(window, "scroll", follow, { capture: true, passive: true });
+useEventListener(window.visualViewport, "resize", follow);
 
 function onInput(e: Event) {
   const ta = e.target as HTMLTextAreaElement;

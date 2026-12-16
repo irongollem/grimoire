@@ -73,11 +73,12 @@ serve(serveUser(async ({ user, req, report }) => {
       };
     },
 
-    // Whoever typed the line sits at the campaign; the owner pays, whoever asked. The AI switch is the handler's
-    // (`aiOn`), because AI off is a quiet "nobody answered" rather than a refusal.
+    // Whoever typed the line sits at the campaign; the owner pays, whoever asked. The AI setting is the handler's
+    // (`aiOn`), because a refused setting is a quiet "nobody answered" rather than a refusal.
     async loadCampaign(campaignId, userId) {
       const load = await loadAiCampaign<ReplyCampaign>(admin, campaignId, userId, {
-        access: "member", aiSwitch: false, forbiddenMessage: "Only someone at this campaign can ask its characters to answer.",
+        call: null,
+        access: "member", forbiddenMessage: "Only someone at this campaign can ask its characters to answer.",
       });
       if (load.ok) campaignRow = load.campaign;
       return load;

@@ -15,7 +15,7 @@
 /**
  * Bring in a book (#1226, frame 10): the document import, moved out of Campaign settings onto its own page under the
  * Canon, since a book's lore, truths and secrets land in the canon first. The importer itself is unchanged; this page
- * only hosts it. It stays reachable with AI off, because a wiki export is read without AI (#932).
+ * only hosts it. It stays reachable at No AI, because a wiki export is read without AI (#932).
  */
 import AppButton from "@/components/common/controls/AppButton.vue";
 import PageHeader from "@/components/common/list/PageHeader.vue";

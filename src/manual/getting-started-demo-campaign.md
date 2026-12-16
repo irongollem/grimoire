@@ -39,7 +39,7 @@ Nothing, unless you invite them. The demo arrives with a pre-made party rather t
 
 ## Tips
 
-- The demo asks whether to turn on AI assistance, just like a campaign you create yourself. That choice is always yours; loading the demo never turns AI on.
+- The demo asks how much AI you want, just like a campaign you create yourself. That choice is always yours; loading the demo never makes it for you.
 - Want to keep something you built in the demo? Copy it to one of your own campaigns with **Copy to campaign…** before you reset or remove it.
 
 ## Related

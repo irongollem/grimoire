@@ -4,9 +4,9 @@ import { createPinia, setActivePinia } from "pinia";
 import { computed, ref } from "vue";
 import type { DocumentImport } from "@/types/documentImport.types";
 
-const mocks = vi.hoisted(() => ({ active: { value: null as unknown }, aiEnabled: true }));
+const mocks = vi.hoisted(() => ({ active: { value: null as unknown }, canSmartSearch: true }));
 
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ get isAiEnabled() { return mocks.aiEnabled; } }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ get canSmartSearch() { return mocks.canSmartSearch; } }) }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: vi.fn() }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ fromError: (_e: unknown, f: string) => f, info: vi.fn() }) }));
 vi.mock("@/composables/billing/useSubscription", () => ({ useSubscription: () => ({ isPro: ref(false) }) }));
@@ -55,7 +55,7 @@ describe("DocumentImportTab and the Familiar's told story", () => {
   // Bug caught: the DM pressing Turn this into my canon and landing on Upload, where nothing shows what they told.
   it("opens on the paste step when the Familiar has left a story for it, and not otherwise", () => {
     mocks.active.value = null;
-    mocks.aiEnabled = true;
+    mocks.canSmartSearch = true;
     expect(mount(DocumentImportTab).find(".paste").exists()).toBe(false);
     useAskPrefillStore().offer("document_import", "I said: hi");
     expect(mount(DocumentImportTab).find(".paste").exists()).toBe(true);
@@ -66,7 +66,7 @@ describe("DocumentImportTab and the Familiar's told story", () => {
   // Bug caught: landing on an old import in review with the new story gone and nothing said about it. A wiki export's
   // review counts too: it sits on the same screen as the paste step, which would otherwise take the story.
   it.each(["text", "archive"] as const)("says the story is waiting while a %s import is in review", (source_kind) => {
-    mocks.aiEnabled = true;
+    mocks.canSmartSearch = true;
     mocks.active.value = row({ source_kind });
     expect(mount(DocumentImportTab).find("[data-testid=held-story]").exists()).toBe(false);
     useAskPrefillStore().offer("document_import", "The light is out.");
@@ -86,12 +86,12 @@ describe("DocumentImportTab and a wiki export", () => {
 
   it("offers only the wiki export, and says why, when the campaign has AI off", () => {
     mocks.active.value = null;
-    mocks.aiEnabled = false;
+    mocks.canSmartSearch = false;
     const wrapper = mount(DocumentImportTab);
     expect(wrapper.findComponent({ name: "ArchiveImportPanel" }).exists()).toBe(true);
     expect(wrapper.text()).not.toContain("Paste text");
     expect(wrapper.text()).toContain("uses AI, which is off for this campaign");
-    mocks.aiEnabled = true;
+    mocks.canSmartSearch = true;
   });
 
   it("never hands an archive row in review to the AI wizard: it goes to the archive panel", () => {

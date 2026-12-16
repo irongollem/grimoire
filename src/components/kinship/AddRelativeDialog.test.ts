@@ -37,7 +37,7 @@ vi.mock("@/composables/useToast", () => ({
   useToast: () => ({ success: vi.fn(), error: mocks.toastError, fromError: String }),
 }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: mocks.push }) }));
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ todayYear: 1495, get isAiEnabled() { return mocks.ai; } }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ todayYear: 1495, get canGenerate() { return mocks.ai; } }) }));
 vi.mock("@/composables/kinship/useKinClock", async () => {
   const { computed } = await import("vue");
   const { testClock } = await import("./testGraph");

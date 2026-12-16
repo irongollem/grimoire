@@ -3,11 +3,11 @@ import { ref } from "vue";
 import type { AskProposal } from "@edge-shared/agent/askContract";
 
 const mocks = vi.hoisted(() => ({ generateAndCreateMonster: vi.fn(), paint: vi.fn() }));
-const state = vi.hoisted(() => ({ aiEnabled: true, canCreate: true, affordable: true, offersStatBlocks: true }));
+const state = vi.hoisted(() => ({ canGenerate: true, canCreate: true, affordable: true, offersStatBlocks: true }));
 
 vi.mock("@/stores/campaign", () => ({
   useCampaignStore: () => ({
-    get isAiEnabled() { return state.aiEnabled; },
+    get canGenerate() { return state.canGenerate; },
     activeCampaign: { name: "Sugarwell" },
   }),
 }));
@@ -41,7 +41,7 @@ describe("useMonsterAskAdapter", () => {
   beforeEach(() => {
     mocks.generateAndCreateMonster.mockReset();
     mocks.paint.mockReset();
-    Object.assign(state, { aiEnabled: true, canCreate: true, affordable: true, offersStatBlocks: true });
+    Object.assign(state, { canGenerate: true, canCreate: true, affordable: true, offersStatBlocks: true });
     mocks.generateAndCreateMonster.mockResolvedValue(saved());
   });
 

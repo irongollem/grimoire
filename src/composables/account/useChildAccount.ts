@@ -10,7 +10,7 @@ export type { ChildAccountLink } from "@/types/childAccount.types";
  * A thin reader over `useAuthStore().childLink` / `.isChildAccount`, not its
  * own `useQuery` any more: those refs are loaded on the store alongside
  * membership/username (sign-in, session restore, every auth state change),
- * because `useCampaignStore().isAiEnabled` needed this fact from a plain
+ * because `useCampaignStore().canGenerate` needed this fact from a plain
  * Pinia computed, which cannot open a TanStack query (no injection context
  * outside a mounted app — see the store's own docblock on `isChildAccount`).
  *

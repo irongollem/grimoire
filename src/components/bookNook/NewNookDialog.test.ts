@@ -31,7 +31,7 @@ vi.mock("@/composables/locations/useLocations", async () => {
   ]);
   return { useAllLocations: () => ({ data: m.places }) };
 });
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ get isAiEnabled() { return m.ai; } }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ get canGenerate() { return m.ai; } }) }));
 
 import NewNookDialog from "./NewNookDialog.vue";
 

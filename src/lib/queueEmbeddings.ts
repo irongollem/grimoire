@@ -30,7 +30,7 @@ export type EmbedManyEntity = "npc" | "faction" | "location" | "note" | "item" |
 export interface QueueEmbeddingsResult {
   /** Ids the server embedded. */
   embedded: number;
-  /** Ids the server answered for: embedded, or already current. */
+  /** Ids the server answered for: embedded, already current, or in a campaign with no AI. */
   processed: number;
   /**
    * Ids that did not get a vector: their chunk failed outright (network,
@@ -47,6 +47,8 @@ interface ManyResponse {
   unchanged?: string[];
   forbidden?: string[];
   notFound?: string[];
+  /** Rows of a campaign with no AI (#1449): left unindexed on purpose. */
+  off?: string[];
   /** A child account is answered `{ skipped }` with nothing embedded. */
   skipped?: string;
 }
@@ -86,7 +88,7 @@ export async function queueEmbeddings(
         result.failed += chunk.length;
       } else {
         const embedded = reply.embedded?.length ?? 0;
-        const handledHere = embedded + (reply.unchanged?.length ?? 0);
+        const handledHere = embedded + (reply.unchanged?.length ?? 0) + (reply.off?.length ?? 0);
         result.embedded += embedded;
         result.processed += handledHere;
         result.failed += chunk.length - handledHere;

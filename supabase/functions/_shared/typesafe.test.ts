@@ -145,7 +145,7 @@ describe("choiceOf", () => {
 });
 
 describe("judgingKey", () => {
-  it("is null when AI is off, however the flag is spelled (no Jev call without ai_enabled === true)", () => {
+  it("is null when AI is off, however the flag is spelled (no Jev call unless allowed is exactly true)", () => {
     expect(judgingKey(false, "key")).toBeNull();
     expect(judgingKey(null, "key")).toBeNull();
     expect(judgingKey(undefined, "key")).toBeNull();

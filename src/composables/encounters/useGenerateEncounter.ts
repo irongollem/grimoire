@@ -68,38 +68,61 @@ export function useGenerateEncounter() {
   const wanted = ref(false);
   const { data: monsters } = useMonsterIndex(() => ({ enabled: wanted.value }));
 
-  /** Saves an encounter with `combatants`; `unmatched` names go to the description. Throws when the save fails. */
-  async function saveGeneratedEncounter(
-    result: EncounterAiResult,
-    combatants: CombatantDef[],
-    unmatched: EncounterCombatantAiResult[],
-    /** The place of this campaign the fight happens in (the Atlas lists it there). The page's place picker and Ask both name one. */
-    locationId: string | null = null,
-  ): Promise<Encounter> {
+  /**
+   * Saves an encounter the way every generated one starts: the whole active party and the companions who fight, the
+   * default factions, nothing else. Throws when the save fails. The wilderness roll (#1449) saves through this too,
+   * with no model behind it (`ai_provenance` null).
+   */
+  async function saveStartedEncounter(fields: {
+    name: string;
+    /** Tiptap JSON, as `toTiptapJson` writes it. */
+    description: string;
+    combatants: CombatantDef[];
+    /** The place of this campaign the fight happens in (the Atlas lists it there). */
+    locationId: string | null;
+    provenance: Encounter["ai_provenance"];
+  }): Promise<Encounter> {
     // Never build an encounter against a party that has not arrived: it would start without them.
     if (party.value === undefined || companions.value === undefined) {
       throw new Error("The party has not loaded yet. Try again in a moment.");
     }
     return createEncounter({
-      name: result.name,
-      description: buildEncounterDescription(result, unmatched),
+      name: fields.name,
+      description: fields.description,
       party_member_ids: party.value.map((m) => m.id),
       // Companions come along too, matching what EncounterDetail does for a hand-built new encounter ("start with
       // the whole party, bench whoever shouldn't join"). They also count as allies in the difficulty calculation:
       // leaving them out would make the generated encounter read as harder than the identical one built by hand.
       companion_ids: companions.value.filter(takesPartInCombat).map((c) => c.id),
       party_member_factions: {},
-      combatants,
+      combatants: fields.combatants,
       factions: [...DEFAULT_FACTIONS],
       item_ids: [],
       trap_ids: [],
       reward_currency_pools: [],
       events: [],
-      location_id: locationId,
+      location_id: fields.locationId,
       is_finished: false,
       lair_enabled: false,
       lair_owner_def_id: null,
-      ai_provenance: result.ai_provenance ?? null,
+      ai_provenance: fields.provenance,
+    });
+  }
+
+  /** Saves an encounter with `combatants`; `unmatched` names go to the description. Throws when the save fails. */
+  function saveGeneratedEncounter(
+    result: EncounterAiResult,
+    combatants: CombatantDef[],
+    unmatched: EncounterCombatantAiResult[],
+    /** The place of this campaign the fight happens in (the Atlas lists it there). The page's place picker and Ask both name one. */
+    locationId: string | null = null,
+  ): Promise<Encounter> {
+    return saveStartedEncounter({
+      name: result.name,
+      description: buildEncounterDescription(result, unmatched),
+      combatants,
+      locationId,
+      provenance: result.ai_provenance ?? null,
     });
   }
 
@@ -124,5 +147,5 @@ export function useGenerateEncounter() {
     return saveGeneratedEncounter(draft.result, draft.matched.map((m) => m.def), draft.unmatched, locationId);
   }
 
-  return { saveGeneratedEncounter, generateEncounterDraft, saveEncounterDraft };
+  return { saveGeneratedEncounter, saveStartedEncounter, generateEncounterDraft, saveEncounterDraft };
 }

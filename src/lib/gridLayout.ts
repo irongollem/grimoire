@@ -15,6 +15,23 @@ export function autoFillColumns(widthPx: number, minPx: number, gapPx: number): 
   return Math.max(1, Math.floor((widthPx + gapPx) / (minPx + gapPx)));
 }
 
+/**
+ * The narrowest a `VirtualGrid` card may be drawn (rem). Its `columns` follow the
+ * window, but a docked side panel takes the list's room without changing the
+ * window, and four cards of 99px hold neither a name nor the chips over the
+ * picture. 8rem fits the widest of those chips.
+ */
+export const MIN_CARD_REM = 8;
+
+/**
+ * `columns`, or fewer where a list `widthPx` wide cannot hold that many cards of
+ * `MIN_CARD_REM`. Before the list is measured (`widthPx` 0) it is `columns`.
+ */
+export function fittingColumns(columns: number, widthPx: number, remPx: number, gapPx: number): number {
+  if (!(widthPx > 0)) return columns;
+  return Math.min(columns, autoFillColumns(widthPx, MIN_CARD_REM * remPx, gapPx));
+}
+
 /** Number of rows needed to hold `itemCount` items, `columns` to a row. */
 export function rowCount(itemCount: number, columns: number): number {
   if (itemCount <= 0) return 0;

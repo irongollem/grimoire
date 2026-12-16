@@ -162,7 +162,7 @@ const kindLabel = computed(() => (beat.value ? questBeatKindLabel(beat.value.kin
 // Absent when AI is off for the campaign, which hides the fill bar in `QuestBeatFields`.
 const fillContext = computed<BeatFillContext | undefined>(() => {
   const row = beat.value;
-  if (!campaign.isAiEnabled || !quest || !row) return undefined;
+  if (!campaign.canGenerate || !quest || !row) return undefined;
   return buildBeatFillContext({
     quest,
     beat: row,

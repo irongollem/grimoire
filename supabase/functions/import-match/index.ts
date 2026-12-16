@@ -37,16 +37,14 @@
  * `match_import_entity_names` and the vector-search RPCs are service-role
  * only. This function does not spend the DM's credits — the embedding call is
  * platform-paid and recorded via `recordFreeGeneration`, the same shape
- * generate-quest's own retrieval step uses — and it does not require
- * `ai_enabled` for tiers 1 and 2: dedupe is not generation, it is "does this
- * already exist," and gating it behind the AI toggle would strand a DM who has
- * AI disabled with nothing but duplicate rows on every import. Tier 3 does
- * respect it: a Jev verdict is a model judgment of the DM's campaign text sent
- * to a third party, so it runs only when `ai_enabled` is true, a `typesafe`
- * platform key exists and tier 2 ran. With AI off the importer behaves exactly
- * as before (every verdict null, `judged: false`). Like the embedding call it
- * is platform-paid and recorded through `recordFreeGeneration`
- * ("entity_judgment").
+ * generate-quest's own retrieval step uses. The campaign's AI choice never
+ * refuses the request: tier 1 is the name match, plain SQL, so a DM at No AI
+ * is still told what already exists. Tiers 2 and 3 call a model, so they run
+ * only when the campaign allows smart search (#1449). Tier 3 sends the DM's
+ * campaign text to a third party for a Jev verdict, and runs only when a
+ * `typesafe` platform key exists and tier 2 ran; otherwise every verdict is
+ * null and `judged: false`. Like the embedding call it is platform-paid and
+ * recorded through `recordFreeGeneration` ("entity_judgment").
  */
 import { gameSystemEdition } from "../_shared/gameSystem.ts";
 import { serve } from "std/http/server.ts";
@@ -57,6 +55,7 @@ import { loadAiCampaign, type BaseCampaign } from "../_shared/pipeline/aiCampaig
 import { generationRefusal } from "../_shared/accountGate.ts";
 import { checkRateLimit } from "../_shared/rate-limit.ts";
 import { fetchPlatformKeys } from "../_shared/platform-keys.ts";
+import { allowsCall } from "../_shared/aiCalls.ts";
 import { judge, JEV_MODEL, judgingKey, scoreOf } from "../_shared/typesafe.ts";
 import { recordFreeGeneration } from "../_shared/credits.ts";
 import {
@@ -346,12 +345,12 @@ serve(serveUser(async ({ user, req }) => {
 
   // DM specifically, not any member -- an import writes into every content
   // table, so producing candidates for one is DM-scoped work, same gate
-  // import-extract itself uses. `ai_enabled` does not gate this request (name
-  // and meaning tiers are dedupe, not generation), so the AI switch is off here
-  // and read below, where it gates only the judging tier.
+  // import-extract itself uses. The campaign's AI choice does not refuse this
+  // request: the name tier is plain SQL, and only the tiers below that call a
+  // model are skipped at No AI (`allowsCall` there).
   const load = await loadAiCampaign<MatchCampaign>(admin, importRow.campaign_id, userId, {
+    call: null,
     columns: ["game_system"],
-    aiSwitch: false,
   });
   if (!load.ok) return load.response;
   const campaign = load.campaign;
@@ -397,9 +396,11 @@ serve(serveUser(async ({ user, req }) => {
   // because it decides whether the meaning tier keeps its distance cut-off. A
   // failed key read means no judging, never a failed import.
   let jevKey: string | null = null;
-  if (campaign.ai_enabled === true) {
+  // No AI sends nothing: neither the meaning tier's embeddings nor the judging, leaving the name tier.
+  const searchOn = allowsCall(campaign.ai_level, "import-match");
+  if (searchOn) {
     try {
-      jevKey = judgingKey(campaign.ai_enabled, (await fetchPlatformKeys(admin, ["typesafe"])).typesafe);
+      jevKey = judgingKey(searchOn, (await fetchPlatformKeys(admin, ["typesafe"])).typesafe);
     } catch (e) {
       console.error(`import-match could not read the typesafe key for import ${payload.documentImportId}:`, e);
     }
@@ -415,7 +416,7 @@ serve(serveUser(async ({ user, req }) => {
       }
     }
 
-    if (semanticEntities.length > 0) {
+    if (searchOn && semanticEntities.length > 0) {
       const platformKeys = await fetchPlatformKeys(admin, ["openai", "gemini"]);
       const embedProvider = await resolveEmbeddingProvider(admin, {
         openai: platformKeys.openai ?? null,

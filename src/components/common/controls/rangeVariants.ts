@@ -20,6 +20,8 @@ export const rangeVariants = cva(
         sm: "h-1 [--range-thumb:0.75rem]",
         /** Default: panels and toolbars. */
         md: "h-1.5 [--range-thumb:0.875rem]",
+        /** A choice made with the slider itself (StopSlider): a thumb big enough to be the subject. */
+        lg: "h-1 [--range-thumb:1.375rem]",
       },
       /**
        * `success` is a meaning, not a colour: in the soundboard it marks a recorded layer against a generated
@@ -41,7 +43,7 @@ export type RangeAccent = NonNullable<RangeVariants["accent"]>;
 /* Enumerations for the catalogue at /dev/components, guarded like BUTTON_VARIANTS (see appButtonVariants.ts). */
 type Assert<T extends true> = T;
 
-export const RANGE_SIZES = ["sm", "md"] as const satisfies readonly RangeSize[];
+export const RANGE_SIZES = ["sm", "md", "lg"] as const satisfies readonly RangeSize[];
 export const RANGE_ACCENTS = ["primary", "success"] as const satisfies readonly RangeAccent[];
 
 export type AssertRangeSizesListed = Assert<[Exclude<RangeSize, (typeof RANGE_SIZES)[number]>] extends [never] ? true : false>;

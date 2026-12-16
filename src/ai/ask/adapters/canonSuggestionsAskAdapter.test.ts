@@ -6,11 +6,11 @@ import { canonEntry } from "@/test/canonEntry";
 const calls = vi.hoisted(() => ({ made: [] as { mode: string; scope: string | undefined }[], suggest: vi.fn() }));
 const canon = vi.hoisted(() => ({ entries: undefined as unknown, party: undefined as unknown }));
 const state = vi.hoisted(() => ({
-  aiEnabled: true, affordable: true, error: "" as string, count: 3, generating: false,
+  canGenerate: true, affordable: true, error: "" as string, count: 3, generating: false,
 }));
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ get isAiEnabled() { return state.aiEnabled; }, activeCampaign: { name: "Sugarwell" } }),
+  useCampaignStore: () => ({ get canGenerate() { return state.canGenerate; }, activeCampaign: { name: "Sugarwell" } }),
 }));
 vi.mock("@/composables/ai/useAiCredits", () => ({
   useAiCredits: () => ({ costOf: () => 3, affordable: () => state.affordable }),
@@ -92,7 +92,7 @@ describe("useCanonSuggestionsAskAdapter", () => {
   beforeEach(() => {
     calls.made.length = 0;
     calls.suggest.mockReset().mockResolvedValue(true);
-    Object.assign(state, { aiEnabled: true, affordable: true, error: "", count: 3, generating: false });
+    Object.assign(state, { canGenerate: true, affordable: true, error: "", count: 3, generating: false });
     canon.entries = [secret, lore, force];
     canon.party = [{ id: "pm1", name: "Tilda" }];
   });
@@ -110,9 +110,9 @@ describe("useCanonSuggestionsAskAdapter", () => {
 
   it("blocks on AI off, a short balance, and an empty or over-long description", () => {
     const adapter = useCanonSuggestionsAskAdapter();
-    state.aiEnabled = false;
+    state.canGenerate = false;
     expect(adapter.quote(proposal("a truth")).block?.reason).toBe("system");
-    state.aiEnabled = true;
+    state.canGenerate = true;
     state.affordable = false;
     expect(adapter.quote(proposal("a truth")).block?.reason).toBe("credits");
     state.affordable = true;
@@ -222,7 +222,7 @@ describe("useCanonSuggestionsAskAdapter", () => {
     state.generating = true;
     expect((await useCanonSuggestionsAskAdapter().run(proposal("a truth"))).parts[0]!.ok).toBe(false);
     state.generating = false;
-    state.aiEnabled = false;
+    state.canGenerate = false;
     await useCanonSuggestionsAskAdapter().run(proposal("a truth"));
     expect(calls.suggest).not.toHaveBeenCalled();
   });

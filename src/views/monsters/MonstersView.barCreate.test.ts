@@ -23,7 +23,7 @@ vi.mock("@/composables/library/useEnabledSources", () => ({
   useEnabledSources: () => ({ data: ref([]) }),
   useAvailableLibrarySources: () => ({ data: ref([]), isLoading: ref(false) }),
 }));
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ isAiEnabled: false, activeCampaignId: "c1" }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ canGenerate: false, activeCampaignId: "c1" }) }));
 
 let wrapper: ReturnType<typeof shallowMount> | null = null;
 

@@ -121,10 +121,10 @@ export function setupIlluminator(): void {
   writeFileSync(SNAPSHOT, JSON.stringify(before));
   takeStarted = sql(localDb(), "select now()::text");
   // A campaign whose AI question was never answered opens the "Bring AI to this campaign?" chooser over the first
-  // click, and so does the one-time Pro notice. Both are answered as "off" / "Not now", which is what unanswered
+  // click, and so does the one-time Pro notice. Both are answered as "smart search only" / "Not now", which is what unanswered
   // already shows; the campaign's own answer goes back to unanswered in the teardown.
   const campaign = kindCountryCampaignId();
-  aiWasUnanswered = sql(localDb(), `select ai_enabled is null from public.campaigns where id = ${quote(campaign)}`) === "t";
+  aiWasUnanswered = sql(localDb(), `select ai_level is null from public.campaigns where id = ${quote(campaign)}`) === "t";
   settleAiChoice(campaign);
   runSqlFile(
     localDb(),
@@ -141,7 +141,7 @@ export async function teardownIlluminator(): Promise<void> {
     rmSync(SNAPSHOT, { force: true });
   }
   if (aiWasUnanswered) {
-    sql(localDb(), `update public.campaigns set ai_enabled = null where id = ${quote(kindCountryCampaignId())}`);
+    sql(localDb(), `update public.campaigns set ai_level = null where id = ${quote(kindCountryCampaignId())}`);
     aiWasUnanswered = false;
   }
   if (takeStarted === null) return;

@@ -23,7 +23,7 @@
         to="/pantheons"
       />
       <ListActionButton
-        v-if="campaign.isAiEnabled"
+        v-if="campaign.canGenerate"
         :icon="IconGenerate"
         label="Generate"
         @click="openGenerator('deity')"

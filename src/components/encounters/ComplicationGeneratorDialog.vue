@@ -197,12 +197,12 @@
           <!-- Form: generate -->
           <template v-else>
             <GenerationCostBadge
-              v-if="isAiEnabled"
+              v-if="canGenerate"
               :credits="textCreditCost"
               class="self-center"
             />
             <AppButton
-              v-if="isAiEnabled"
+              v-if="canGenerate"
               variant="primary"
               size="md"
               block
@@ -275,7 +275,7 @@ const {
   clearResult,
 } = useComplicationGeneration();
 
-const isAiEnabled = computed(() => campaign.isAiEnabled);
+const canGenerate = computed(() => campaign.canGenerate);
 
 const dialogTitle = computed(() => (mode === "complication" ? "Generate Complication" : "Generate Reinforcements"));
 const previewLabel = computed(() => (mode === "complication" ? "PROPOSED COMPLICATION" : "PROPOSED REINFORCEMENTS"));

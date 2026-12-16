@@ -4,7 +4,7 @@ import type { AskProposal } from "@edge-shared/agent/askContract";
 
 const mocks = vi.hoisted(() => ({ generateAndCreateFaction: vi.fn() }));
 const state = vi.hoisted(() => ({
-  aiEnabled: true, canCreate: true, affordable: true,
+  canGenerate: true, canCreate: true, affordable: true,
   npcs: undefined as { id: string; name: string; occupation: string | null }[] | undefined,
   places: undefined as { id: string; name: string }[] | undefined,
   /** `kind:id` to name for the records the ties name; undefined while "reading". */
@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ get isAiEnabled() { return state.aiEnabled; }, activeCampaign: { name: "Sugarwell" } }),
+  useCampaignStore: () => ({ get canGenerate() { return state.canGenerate; }, activeCampaign: { name: "Sugarwell" } }),
 }));
 vi.mock("@/composables/ai/useAiCredits", () => ({
   useAiCredits: () => ({ costOf: () => 1, affordable: () => state.affordable }),
@@ -54,7 +54,7 @@ describe("useFactionAskAdapter", () => {
   beforeEach(() => {
     mocks.generateAndCreateFaction.mockReset().mockResolvedValue(saved());
     Object.assign(state, {
-      aiEnabled: true, canCreate: true, affordable: true,
+      canGenerate: true, canCreate: true, affordable: true,
       npcs: [{ id: "00000000-0000-4000-8000-000000000001", name: "Mara", occupation: "Smith" }, { id: "00000000-0000-4000-8000-000000000002", name: "Odo", occupation: null }, { id: "00000000-0000-4000-8000-000000000003", name: "Odo", occupation: null }],
       places: [{ id: "00000000-0000-4000-8000-000000000011", name: "Thornkeep" }],
       linkNames: new Map(),
@@ -124,9 +124,9 @@ describe("useFactionAskAdapter", () => {
   });
 
   it("blocks once per gate: AI off, the plan's faction limit, a short balance, a missing description", () => {
-    state.aiEnabled = false;
+    state.canGenerate = false;
     expect(useFactionAskAdapter().quote(proposal()).block?.reason).toBe("system");
-    state.aiEnabled = true;
+    state.canGenerate = true;
     state.canCreate = false;
     expect(useFactionAskAdapter().quote(proposal()).block?.reason).toBe("quota");
     state.canCreate = true;

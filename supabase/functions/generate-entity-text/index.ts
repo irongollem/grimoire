@@ -148,6 +148,7 @@ serve(serveUser(async ({ user, req, report }) => {
   // DMs only: the request runs on the campaign's setting prompt and credits. No player surface calls
   // this (see _shared/campaignAccess.ts).
   const load = await loadAiCampaign<EntityCampaign>(admin, campaign_id, user.id, {
+    call: "generate-entity-text",
     columns: ["game_system"],
   });
   if (!load.ok) return load.response;

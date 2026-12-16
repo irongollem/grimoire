@@ -14,7 +14,7 @@ import RefinePictureDialog from "./RefinePictureDialog.vue";
 
 const routerPush = vi.fn();
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: routerPush }) }));
-const campaignMock = { isAiEnabled: false, activeCampaignId: "c1" };
+const campaignMock = { canGenerate: false, activeCampaignId: "c1" };
 vi.mock("@/stores/campaign", () => ({
   useCampaignStore: () => campaignMock,
 }));
@@ -170,7 +170,7 @@ describe('EntityImageBlock — "Cut out from picture" (#917 story 5)', () => {
   }
 
   beforeEach(() => {
-    campaignMock.isAiEnabled = true;
+    campaignMock.canGenerate = true;
     cutoutGenerateMock.mockReset();
   });
 
@@ -180,7 +180,7 @@ describe('EntityImageBlock — "Cut out from picture" (#917 story 5)', () => {
   });
 
   it("is absent when the campaign has AI disabled, even with cutoutFrom set", () => {
-    campaignMock.isAiEnabled = false;
+    campaignMock.canGenerate = false;
     const wrapper = mountBlock({ cutoutFrom: { table: "monsters", id: "m1", hasPicture: true } });
     expect(cutoutButton(wrapper)).toBeUndefined();
   });
@@ -232,12 +232,12 @@ describe("EntityImageBlock — Mini entry point", () => {
   });
 
   it("shows when AI is on", () => {
-    campaignMock.isAiEnabled = true;
+    campaignMock.canGenerate = true;
     expect(miniButton(mountBlock(miniProps))).toBeDefined();
   });
 
   it("is hidden when the campaign has AI disabled", () => {
-    campaignMock.isAiEnabled = false;
+    campaignMock.canGenerate = false;
     expect(miniButton(mountBlock(miniProps))).toBeUndefined();
   });
 });
@@ -247,7 +247,7 @@ describe("EntityImageBlock — AI picture button", () => {
   const aiButton = (wrapper: ReturnType<typeof mountBlock>) => wrapper.findComponent(AppButton);
 
   beforeEach(() => {
-    campaignMock.isAiEnabled = true;
+    campaignMock.canGenerate = true;
     simulacrumVisible.value = false;
     imageGenerateMock.mockReset();
     requireCreditsMock.mockReset().mockResolvedValue(true);
@@ -260,7 +260,7 @@ describe("EntityImageBlock — AI picture button", () => {
     ["the block disabled", { ...aiProps, disabled: true }, true],
     ["AI switched off for the campaign", aiProps, false],
   ])("offers no button with %s", (_why, props, aiOn) => {
-    campaignMock.isAiEnabled = aiOn;
+    campaignMock.canGenerate = aiOn;
     expect(mountBlock(props).findAllComponents(AppButton)).toHaveLength(0);
   });
 
@@ -328,7 +328,7 @@ describe("EntityImageBlock — Refine (#278)", () => {
     wrapper.findAllComponents(AppButton).find((b) => b.props("label") === "Refine");
 
   beforeEach(() => {
-    campaignMock.isAiEnabled = true;
+    campaignMock.canGenerate = true;
     simulacrumVisible.value = false;
   });
 
@@ -343,7 +343,7 @@ describe("EntityImageBlock — Refine (#278)", () => {
   });
 
   it("is hidden when the campaign has AI switched off", () => {
-    campaignMock.isAiEnabled = false;
+    campaignMock.canGenerate = false;
     expect(refineButton(mountBlock(refineProps))).toBeUndefined();
   });
 

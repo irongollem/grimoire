@@ -67,7 +67,7 @@
           @copy="npcDetail.openCopy()"
         />
         <PageHeaderAction
-          v-if="npcDetail.isAiEnabled"
+          v-if="npcDetail.canGenerate"
           label="Generate"
           :icon="IconGenerate"
           @click="npcDetail.generateSheet()"

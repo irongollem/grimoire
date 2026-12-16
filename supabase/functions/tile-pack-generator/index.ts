@@ -101,7 +101,7 @@ async function requireGenerationRun(runId: string, user: User) {
  * same as every other generator). Not-found, forbidden and AI-off are told apart, so a DM sees why a run is refused.
  */
 function campaignForGeneration(campaignId: string, userId: string) {
-  return loadAiCampaign<BaseCampaign>(admin, campaignId, userId);
+  return loadAiCampaign<BaseCampaign>(admin, campaignId, userId, { call: "tile-pack-generator" });
 }
 
 function artBible(name: string, description: string): PackArtBible {
@@ -752,7 +752,7 @@ async function generateSlot(user: User, body: Record<string, unknown>, report: (
   if (run.lane === "user") {
     // tile_pack_generation_runs_campaign_matches_lane guarantees campaign_id
     // is set whenever tile_pack_id (user lane) is. campaignForGeneration is
-    // the ai_enabled gate for this lane — every plan may generate once it's
+    // the campaign AI-choice gate for this lane — every plan may generate once it's
     // on, same as every other generator.
     const gate = await campaignForGeneration(run.campaign_id!, userId);
     if (!gate.ok) return gate.response;

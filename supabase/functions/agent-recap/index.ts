@@ -41,7 +41,7 @@ serve(serveUser(async ({ user, req, report }) => {
 
     // The DM only, and a caller who is not is told the note does not exist: a 403 would say it does.
     loadCampaign: (campaignId, userId) =>
-      loadAiCampaign<RecapCampaign>(admin, campaignId, userId, { aiSwitch: "table", hideFromOutsiders: true }),
+      loadAiCampaign<RecapCampaign>(admin, campaignId, userId, { call: "agent-recap", table: true, hideFromOutsiders: true }),
 
     async loadSitting(noteId, userId) {
       const { data, error } = await admin

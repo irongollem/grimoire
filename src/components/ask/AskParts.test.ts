@@ -251,3 +251,13 @@ describe("AskIdeas", () => {
     expect(w.findAll("button").find((b) => b.text() === "Make this an NPC")?.attributes("disabled")).toBeDefined();
   });
 });
+
+describe("AskIdeas with AI off (#1449)", () => {
+  // Bug: an idea from before the AI was turned off still offers to make it.
+  it("offers no handoff, and says why", () => {
+    const ideas = [{ title: "The baker", lines: [], handoff: { generator: "npc", concept: "c", inputs: {} } }];
+    const w = mount(AskIdeas, { props: { ideas, handedOff: [], aiOff: true }, global: { stubs } });
+    expect(w.text()).not.toContain("Make this an NPC");
+    expect(w.text()).toContain("Generative AI is off for this campaign.");
+  });
+});

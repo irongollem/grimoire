@@ -27,7 +27,7 @@ It creates, with fixed names and no randomness or clock-dependent content:
 Accounts go through the GoTrue admin API; everything else is plain inserts, so
 the app's own triggers do the implicit work (DM membership, default content
 sources, the quest's Main thread, the character claim). The campaign's
-`ai_enabled` is set to `false` on purpose: left `null` the app opens the "Bring
+`ai_level` is set to `search` on purpose: left `null` the app opens the "Bring
 AI to this campaign?" dialog over every page and the navigation journey cannot
 click through it. Running it twice leaves the same state: it deletes the two
 fixture accounts (matched by email, which clears what they own) and recreates

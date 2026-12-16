@@ -1,8 +1,9 @@
 import { flushPromises } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ref } from "vue";
+import { nextTick, ref } from "vue";
 import { ASK_OFF_TOPIC_MESSAGE, type AskEvent, type AskProposal } from "@edge-shared/agent/askContract";
-import type { AskAdapter, AskPreview, AskPreviewAdapter, AskQuote, AskRunResult } from "@/lib/ask/askAdapter";
+import type { AnyAskAdapter, AskAdapter, AskPreview, AskPreviewAdapter, AskQuote, AskRunResult } from "@/lib/ask/askAdapter";
+import type { RolledDraft, RolledPart, RollOutcome } from "@/lib/ask/askRoll";
 import { fakeWalkPorts } from "@/test/askWalkPorts";
 import { refusalMessage, SPEAKING_MAX_MS, SPEAKING_MS_PER_CHAR, SPEAKING_TAIL_MS, speakingUntil, useAskConversation, type AskConversationDeps, type AskItem } from "./useAskConversation";
 
@@ -28,18 +29,22 @@ const okResult: AskRunResult = {
   parts: [{ label: "NPC", ok: true, credits: 4 }],
 };
 
-function setup(over: { responses?: Response[]; quote?: AskQuote; run?: AskAdapter["run"]; quick?: AskAdapter["quick"]; campaignId?: () => string | null; onReplied?: AskConversationDeps["onReplied"]; restore?: AskConversationDeps["restore"]; lazy?: boolean } = {}) {
+function setup(over: { responses?: Response[]; quote?: AskQuote; run?: AskAdapter["run"]; roll?: AskAdapter["roll"]; campaignId?: () => string | null; onReplied?: AskConversationDeps["onReplied"]; restore?: AskConversationDeps["restore"]; lazy?: boolean; words?: () => boolean; rollOnly?: boolean; aiRoute?: boolean } = {}) {
   const responses = [...(over.responses ?? [])];
   const transport = vi.fn(async () => responses.shift() ?? sse([done]));
   const run = vi.fn(over.run ?? (async () => okResult));
-  const quick = over.quick ? vi.fn(over.quick) : undefined;
-  const adapter: AskAdapter = { id: "npc", quote: () => over.quote ?? readyQuote, run, ...(quick ? { quick } : {}) };
+  const roll = over.roll ? vi.fn(over.roll) : undefined;
+  // A roll-only adapter (Tavern, Hoard...) has no `run` at all: the conversation must never reach for one.
+  const adapter: AnyAskAdapter = over.rollOnly && roll
+    ? { id: "npc", quote: () => over.quote ?? readyQuote, roll, ...(over.aiRoute ? { aiRoute: { generator: "location", handOff: (p: AskProposal) => ({ inputs: { location_type: "tavern", parent_id: p.inputs.parent_id } }) } } : {}) }
+    : { id: "npc", quote: () => over.quote ?? readyQuote, run, ...(roll ? { roll } : {}) };
   const onFinished = vi.fn();
   const deps: AskConversationDeps = {
     campaignId: over.campaignId ?? (() => "c1"),
+    canAskInWords: over.words ?? (() => true),
     campaignName: () => "Kind Country",
     context: () => ({ route: "/dashboard" }),
-    adapters: { adapterFor: (id) => (id === "npc" && !over.lazy ? adapter : undefined), hasAdapter: () => false, loadAdapter: async (id) => (id === "npc" ? adapter : undefined), screenFor: () => undefined },
+    adapters: { adapterFor: (id) => (id === "npc" && !over.lazy ? adapter : undefined), hasAdapter: () => false, loadAdapter: async (id) => (id === "npc" ? adapter : id === "location" ? { id: "location", quote: () => readyQuote, run } : undefined), screenFor: () => undefined },
     routePath: () => "/dashboard",
     walk: fakeWalkPorts().ports,
     transport,
@@ -47,7 +52,7 @@ function setup(over: { responses?: Response[]; quote?: AskQuote; run?: AskAdapte
     ...(over.onReplied ? { onReplied: over.onReplied } : {}),
     ...(over.restore ? { restore: over.restore } : {}),
   };
-  return { convo: useAskConversation(deps), transport, run, quick, onFinished };
+  return { convo: useAskConversation(deps), transport, run, roll, onFinished };
 }
 
 async function withProposal(over: Parameters<typeof setup>[0] = {}) {
@@ -486,7 +491,7 @@ describe("useAskConversation: campaign, allowance and withheld proposals", () =>
     const outcomes = [async () => ({ ok: true as const, preview: first }), () => new Promise<{ ok: true; preview: AskPreview }>((r) => (release = r))];
     const adapter: AskPreviewAdapter = { id: "npc", quote: () => readyQuote, preview: () => (outcomes.shift() ?? outcomes[0])() };
     const convo = useAskConversation({
-      campaignId: () => campaign.value, campaignName: () => "K", context: () => ({ route: "/" }),
+      campaignId: () => campaign.value, canAskInWords: () => true, campaignName: () => "K", context: () => ({ route: "/" }),
       adapters: { adapterFor: () => adapter, hasAdapter: () => false, loadAdapter: async () => undefined, screenFor: () => undefined }, routePath: () => "/", walk: fakeWalkPorts().ports,
       transport: vi.fn(async () => sse([{ type: "propose", proposal }, done])),
     });
@@ -652,55 +657,151 @@ describe("useAskConversation: a card a button opened", () => {
     expect(s.run).toHaveBeenCalledWith(expect.objectContaining({ concept: "A baker with a secret" }), {});
   });
 
-  describe("quick create", () => {
-    // Bug caught: Quick create going through the priced run, or through nothing when the AI route is blocked on credits.
-    it("runs the adapter's quick route and never its priced run, even when the AI route is blocked", async () => {
-      const s = setup({ quick: async () => okResult, quote: { lines: [], total: 4, block: { reason: "credits", message: "Short." } } });
+  describe("the roll route", () => {
+    const part = (key: string, value: string): RolledPart => ({ key, label: key, value, source: `Grimoire Tables · ${key}`, rollable: true });
+    const draft = (over: Partial<RolledDraft> = {}): RolledDraft => ({
+      action: "Create NPC", noun: "NPC", titleKey: "name", parts: [part("name", "Mirela Voss"), part("quirk", "Counts bells")],
+      reroll: (key, seed) => part(key, `${key}-${seed}`),
+      create: async () => okResult,
+      ...over,
+    });
+    const rolls = (d: RolledDraft = draft()): AskAdapter["roll"] => async () => ({ ok: true, draft: d });
+    const rolledCard = (s: ReturnType<typeof setup>) => {
+      const card = s.convo.items.value.find((i) => i.kind === "rolled");
+      if (card?.kind !== "rolled") throw new Error("no rolled card");
+      return card;
+    };
+
+    // Bug caught: Roll going through the priced run, or through nothing when the AI route is blocked on credits.
+    it("rolls through the adapter's roll route and never its priced run, even when the AI route is blocked", async () => {
+      const s = setup({ roll: rolls(), quote: { lines: [], total: 4, block: { reason: "credits", message: "Short." } } });
       const card = buttonCard(s);
-      await s.convo.quick(card.id);
-      expect(s.quick).toHaveBeenCalledTimes(1);
+      await s.convo.roll(card.id);
+      expect(s.roll).toHaveBeenCalledTimes(1);
       expect(s.run).not.toHaveBeenCalled();
-      expect(card.state).toBe("done");
-      expect(s.convo.items.value.at(-1)).toMatchObject({ kind: "result", route: "/npcs/n1" });
+      expect(rolledCard(s)).toMatchObject({ phase: "ready", parts: [{ key: "name", pinned: false }, { key: "quirk" }] });
+      expect(s.convo.items.value.find((i) => i.kind === "confirmed")).toMatchObject({ text: "You chose: Roll, no AI" });
+      // Nothing is saved by a roll.
+      expect(s.convo.items.value.some((i) => i.kind === "result")).toBe(false);
     });
 
-    // Bug caught: Quick create on "Add relative" before the people loaded: the related person and relation were dropped.
-    it("waits while the quote is still reading what the inputs name, then runs with them", async () => {
+    // Bug caught: Roll blocked behind the AI-use notice (the roll route asks no model).
+    it("does not ask for the notice, even when it would be declined", async () => {
+      notice.answer = false;
+      const s = setup({ roll: rolls() });
+      await s.convo.roll(buttonCard(s).id);
+      expect(rolledCard(s).phase).toBe("ready");
+    });
+
+    // Bug caught: Roll on "Add relative" before the people loaded: the related person and relation were dropped.
+    it("waits while the quote is still reading what the inputs name, then rolls with them", async () => {
       let loading = true;
       // An empty concept holds the block while the people load, as the NPC quote does: only `reading` says so.
       const quote = (): AskQuote => ({ lines: [], total: 4, block: { reason: "missing", message: "Say who this is." }, ...(loading ? { reading: true as const } : {}) });
-      const run = vi.fn(async () => okResult);
-      const quick = vi.fn(async () => okResult);
-      const adapter: AskAdapter = { id: "npc", quote, run, quick };
+      const rolled = vi.fn(rolls());
+      const adapter: AskAdapter = { id: "npc", quote, run: vi.fn(async () => okResult), roll: rolled };
       const convo = useAskConversation({
-        campaignId: () => "c1", campaignName: () => "K", context: () => ({ route: "/" }),
+        campaignId: () => "c1", canAskInWords: () => true, campaignName: () => "K", context: () => ({ route: "/" }),
         adapters: { adapterFor: () => adapter, hasAdapter: () => false, loadAdapter: async () => undefined, screenFor: () => undefined }, routePath: () => "/", walk: fakeWalkPorts().ports, transport: vi.fn(async () => sse([done])),
       });
       convo.openGenerator({ generatorId: "npc", inputs: { related_npc_id: "n9", relation: "child" } });
       const card = convo.items.value.find((i) => i.kind === "proposal");
       if (card?.kind !== "proposal") throw new Error("no card");
-      await convo.quick(card.id);
-      expect(quick).not.toHaveBeenCalled();
+      await convo.roll(card.id);
+      expect(rolled).not.toHaveBeenCalled();
       expect(card.state).toBe("quote");
       loading = false;
-      await convo.quick(card.id);
-      expect(quick).toHaveBeenCalledWith(expect.objectContaining({ inputs: expect.objectContaining({ related_npc_id: "n9", relation: "child" }) }), {});
+      await convo.roll(card.id);
+      expect(rolled).toHaveBeenCalledWith(expect.objectContaining({ inputs: expect.objectContaining({ related_npc_id: "n9", relation: "child" }) }), {}, expect.any(Number));
     });
 
-    // Bug caught: a double press (or Quick create after Create) making two NPCs from one card.
-    it("makes one record per card, whichever button is pressed first", async () => {
-      const s = setup({ quick: async () => okResult });
+    // Bug caught: two presses of Roll (or Roll beside Create) stacking two rolled cards, or both routes running for one card.
+    it("makes one rolled card per quote, whichever button is pressed first", async () => {
+      const s = setup({ roll: rolls() });
       const card = buttonCard(s);
-      await Promise.all([s.convo.quick(card.id), s.convo.confirm(card.id), s.convo.quick(card.id)]);
-      expect((s.quick?.mock.calls.length ?? 0) + s.run.mock.calls.length).toBe(1);
+      await Promise.all([s.convo.roll(card.id), s.convo.confirm(card.id), s.convo.roll(card.id)]);
+      expect(s.convo.items.value.filter((i) => i.kind === "rolled")).toHaveLength(1);
+      expect(s.run).not.toHaveBeenCalled();
     });
 
-    // Bug caught: Quick create on a generator with no such route making a confirmed line and an empty run.
-    it("does nothing for a generator without a quick route", async () => {
+    // Bug caught: a press on the (hidden) confirm of a roll-only card pushing "You confirmed", marking the card running and
+    // then failing on a `run` that is not there, which leaves a dead card instead of the quote.
+    it("refuses a confirm for a roll-only adapter, leaving the quote as it was", async () => {
+      const s = setup({ roll: rolls(), rollOnly: true, quote: { lines: [], total: 0, block: null } });
+      const card = buttonCard(s);
+      await s.convo.confirm(card.id);
+      expect(card.state).toBe("quote");
+      expect(s.convo.items.value.some((i) => i.kind === "confirmed" || i.kind === "error")).toBe(false);
+      expect(s.run).not.toHaveBeenCalled();
+    });
+
+    // Bug caught: Roll on a generator with no such route making a confirmed line and an empty card.
+    it("does nothing for a generator without a roll route", async () => {
       const s = setup();
       const card = buttonCard(s);
-      await s.convo.quick(card.id);
+      await s.convo.roll(card.id);
       expect(card.state).toBe("quote");
+      expect(s.convo.items.value.some((i) => i.kind === "rolled" || i.kind === "confirmed")).toBe(false);
+    });
+
+    // Bug caught: Create on a rolled card ending somewhere other than the AI route's result card, or never closing the quote's fold.
+    it("ends on the same result card as the AI route, with nothing charged", async () => {
+      const s = setup({ roll: rolls() });
+      const card = buttonCard(s);
+      await s.convo.roll(card.id);
+      await s.convo.pressRoll(rolledCard(s).id, { type: "create" });
+      expect(card.state).toBe("done");
+      expect(s.convo.items.value.at(-1)).toMatchObject({ kind: "result", name: "Mara", route: "/npcs/n1" });
+      expect(s.onFinished).toHaveBeenCalledWith(expect.objectContaining({ name: "Mara", credits: 0 }));
+      expect(s.run).not.toHaveBeenCalled();
+    });
+
+    // Bug caught: a roll that throws leaving a card that cannot be rolled again, or an NPC that was never saved looking saved.
+    it("puts the quote back and says so when the roll throws", async () => {
+      const s = setup({ roll: async () => { throw new Error("tables unreadable"); } });
+      const card = buttonCard(s);
+      await s.convo.roll(card.id);
+      expect(card.state).toBe("quote");
+      expect(s.convo.items.value.some((i) => i.kind === "rolled")).toBe(false);
+      expect(s.convo.items.value.at(-1)).toMatchObject({ kind: "error" });
+    });
+
+    // Bug caught: a roll that ended in a failed result leaving an empty rolled card above the failure.
+    it("lands a roll that came back as a failed result, with no rolled card left over", async () => {
+      const failed: RollOutcome = { ok: false, result: { record: null, route: null, parts: [{ label: "NPC", ok: false, credits: 0, error: "No tables." }] } };
+      const s = setup({ roll: async () => failed });
+      const card = buttonCard(s);
+      await s.convo.roll(card.id);
+      expect(s.convo.items.value.some((i) => i.kind === "rolled")).toBe(false);
+      expect(s.convo.items.value.at(-1)).toMatchObject({ kind: "result", record: null });
+      expect(card.state).toBe("done");
+    });
+
+    // Bug caught: a rumour (no Create) saving nothing but being looked up as a proposal; a roll-only card needing a quote to exist.
+    it("opens a roll-only generator straight on a rolled card, and saves it under its own noun", async () => {
+      const s = setup();
+      const only = { id: "trinket" as const, roll: async (): Promise<RollOutcome> => ({ ok: true, draft: draft({ noun: "trinket", action: "Add as item", titleKey: null }) }) };
+      await s.convo.rollOnly(only);
+      expect(rolledCard(s)).toMatchObject({ source: { kind: "only", generator: "trinket" }, phase: "ready" });
+      await s.convo.pressRoll(rolledCard(s).id, { type: "create" });
+      expect(s.convo.items.value.at(-1)).toMatchObject({ kind: "result", name: "Mara", noun: "trinket" });
+    });
+
+    // Bug caught: a campaign switch losing a rolled card's draft (Create then does nothing) or letting the other campaign's press reach it.
+    it("parks a rolled card with its thread, draft and all", async () => {
+      const id = ref("c1");
+      const s = setup({ roll: rolls(), campaignId: () => id.value });
+      await s.convo.roll(buttonCard(s).id);
+      const rolledId = rolledCard(s).id;
+      id.value = "c2";
+      await nextTick();
+      expect(s.convo.items.value).toEqual([]);
+      await s.convo.pressRoll(rolledId, { type: "create" });
+      expect(s.onFinished).not.toHaveBeenCalled();
+      id.value = "c1";
+      await nextTick();
+      await s.convo.pressRoll(rolledId, { type: "create" });
+      expect(s.onFinished).toHaveBeenCalledTimes(1);
     });
   });
 });
@@ -718,13 +819,14 @@ describe("useAskConversation: a held generation", () => {
   async function held(over: { preview?: AskPreviewAdapter["preview"]; quote?: AskQuote } = {}) {
     const first = made();
     const preview = vi.fn(over.preview ?? (async () => ({ ok: true as const, preview: first })));
-    const price = { quote: over.quote ?? readyQuote };
+    const price = { quote: over.quote ?? readyQuote, words: true };
     const adapter: AskPreviewAdapter = { id: "npc", quote: () => price.quote, preview };
     const onFinished = vi.fn();
     const responses = [sse([{ type: "propose", proposal }, done])];
     const transport = vi.fn(async () => responses.shift() ?? sse([done]));
     const convo = useAskConversation({
       campaignId: () => "c1",
+      canAskInWords: () => price.words,
       campaignName: () => "Kind Country",
       context: () => ({ route: "/dashboard" }),
       adapters: { adapterFor: () => adapter, hasAdapter: () => false, loadAdapter: async () => undefined, screenFor: () => undefined },
@@ -760,6 +862,16 @@ describe("useAskConversation: a held generation", () => {
     expect(onFinished).toHaveBeenCalledTimes(1);
     expect(onFinished.mock.calls[0][0]).toMatchObject({ credits: 4, route: "/npcs/n1" });
     expect(previewItem()).toMatchObject({ phase: "saved" });
+  });
+
+  // Bug: a generation held from before the AI was turned down buys another one.
+  it("Again does nothing once AI is off, and Create still saves what was paid for", async () => {
+    const { convo, preview, first, previewItem, price } = await held();
+    price.words = false;
+    await convo.againPreview(previewItem()?.id ?? -1);
+    expect(preview).toHaveBeenCalledTimes(1);
+    await convo.createPreview(previewItem()?.id ?? -1);
+    expect(first.create).toHaveBeenCalledTimes(1);
   });
 
   // Bug caught: a double press on Create making two records.
@@ -938,7 +1050,7 @@ describe("useAskConversation: a held generation", () => {
     void s;
     const adapter: AskPreviewAdapter = { id: "npc", quote: () => readyQuote, preview: () => pending };
     const convo = useAskConversation({
-      campaignId: () => "c1", campaignName: () => "K", context: () => ({ route: "/" }),
+      campaignId: () => "c1", canAskInWords: () => true, campaignName: () => "K", context: () => ({ route: "/" }),
       adapters: { adapterFor: () => adapter, hasAdapter: () => false, loadAdapter: async () => undefined, screenFor: () => undefined }, routePath: () => "/", walk: fakeWalkPorts().ports,
       transport: vi.fn(async () => sse([{ type: "propose", proposal }, done])),
     });
@@ -1005,6 +1117,13 @@ describe("the last conversation after a reload", () => {
     expect(transport).toHaveBeenCalledWith(expect.objectContaining({ sessionId: "s-old" }), expect.anything());
   });
 
+  // Bug caught (#1449): a campaign with AI off opening on an old AI conversation instead of the shelf.
+  it("brings nothing back where words may not be asked", async () => {
+    const { convo } = setup({ restore: async () => stored, words: () => false });
+    await flushPromises();
+    expect(convo.items.value).toEqual([]);
+  });
+
   // Bug caught: a slow reload landing over what the DM had already typed and sent.
   it("never lands over a conversation the DM already started", async () => {
     let answer!: (v: typeof stored) => void;
@@ -1013,6 +1132,47 @@ describe("the last conversation after a reload", () => {
     answer(stored);
     await flushPromises();
     expect(convo.items.value.some((i) => i.kind === "user" && i.text === "Who runs the inn?")).toBe(false);
+  });
+
+  const lines = (items: AskItem[]) => items.map((i) => (i.kind === "user" || i.kind === "reply" ? i.text : i.kind));
+
+  // Bug caught: a table rolled as the first thing after a reload costing the DM the whole saved conversation.
+  it("lands above a table rolled before it arrived", async () => {
+    let answer!: (v: typeof stored) => void;
+    const { convo } = setup({ restore: () => new Promise((r) => (answer = r)) });
+    convo.addTableRoll({ id: "t1", name: "Rumours", dice: "1d6" }, { seed: 1, rolled: 1, entry: null, text: "" } as never);
+    answer(stored);
+    await flushPromises();
+    expect(lines(convo.items.value)).toEqual(["Who runs the inn?", "Harl runs it.", "table"]);
+    expect(convo.sessionId()).toBe("s-old");
+  });
+
+  // Bug caught: the conversation arriving while the campaign's row was still loading, thrown away for good.
+  it("comes back when words are allowed only after it arrived", async () => {
+    const words = ref(false);
+    const { convo } = setup({ restore: async () => stored, words: () => words.value });
+    await flushPromises();
+    words.value = true;
+    await flushPromises();
+    expect(lines(convo.items.value)).toEqual(["Who runs the inn?", "Harl runs it."]);
+  });
+
+  // Bug caught: AI turned off and on again bringing back what "New conversation" had cleared, or doubling it.
+  it("is not brought back again after New conversation or once already there", async () => {
+    const words = ref(true);
+    const { convo } = setup({ restore: async () => stored, words: () => words.value });
+    await flushPromises();
+    const toggle = async () => {
+      words.value = false;
+      await nextTick();
+      words.value = true;
+      await flushPromises();
+    };
+    await toggle();
+    expect(convo.items.value).toHaveLength(2);
+    convo.newConversation();
+    await toggle();
+    expect(convo.items.value).toEqual([]);
   });
 });
 
@@ -1131,11 +1291,197 @@ describe("useAskConversation: the AI-use notice (#1437 l5)", () => {
     expect(convo.items.value).toHaveLength(before);
   });
 
-  // Bug caught: Quick create (no AI, no spend) blocked behind a notice about AI.
-  it("does not ask for the notice on a quick create", async () => {
-    const { convo, quick, card } = await withProposal({ quick: async () => okResult });
-    notice.answer = false;
-    await convo.quick(card.id);
-    expect(quick).toHaveBeenCalledTimes(1);
+});
+
+describe("useAskConversation without words (#1449)", () => {
+  // Bug caught: a restored chip, a carried query or a prefill reaching `ask-turn` in a campaign that may not ask a
+  // model; a chip going quiet although nothing was sent.
+  it("starts no turn and leaves an ask chip open", async () => {
+    const words = ref(true);
+    const ask: AskEvent = { type: "ask", question: "Which?", choices: [{ label: "A", reply: "a" }] };
+    const { convo, transport } = setup({ words: () => words.value, responses: [sse([ask, done])] });
+    await convo.send("make me something");
+    words.value = false;
+    await nextTick();
+    transport.mockClear();
+
+    await convo.send("who is Mara");
+    const chips = convo.items.value.find((i) => i.kind === "ask");
+    convo.choose(chips!.id, { label: "A", reply: "a" });
+    convo.offerWays();
+
+    expect(transport).not.toHaveBeenCalled();
+    expect(chips).toMatchObject({ answered: false });
+    expect(convo.items.value.map((i) => i.kind)).toEqual(["user", "ask"]);
+  });
+
+  // Bug caught: the campaign's AI turned down while a turn streams, and the turn carrying on to the end.
+  it("aborts the running turn when words are lost", async () => {
+    const words = ref(true);
+    let signal: AbortSignal | undefined;
+    const { convo, transport } = setup({ words: () => words.value });
+    transport.mockImplementationOnce(((_body: unknown, s: AbortSignal) => {
+      signal = s;
+      return new Promise<Response>(() => undefined);
+    }) as never);
+    void convo.send("who is Mara");
+    await flushPromises();
+    expect(convo.running.value).toBe(true);
+
+    words.value = false;
+    await nextTick();
+
+    expect(signal?.aborted).toBe(true);
+    expect(convo.running.value).toBe(false);
+  });
+});
+
+describe("useAskConversation and the AI-use notice without words (#1449)", () => {
+  // Bug caught: a campaign that may not ask a model being shown the AI-use notice by a send it will drop.
+  it("asks no notice for words it will not send", async () => {
+    const ask = vi.fn(async () => true);
+    notice.ask = ask;
+    const { convo, transport } = setup({ words: () => false });
+    await convo.send("who is Mara");
+    expect(ask).not.toHaveBeenCalled();
+    expect(transport).not.toHaveBeenCalled();
+    notice.ask = null;
+  });
+
+  // Bug caught: the campaign's AI turned down while the notice was up, and the yes sending the words anyway.
+  it("sends nothing when words are lost while the notice is up", async () => {
+    const words = ref(true);
+    notice.ask = async () => {
+      words.value = false;
+      return true;
+    };
+    const { convo, transport } = setup({ words: () => words.value });
+    await convo.send("who is Mara");
+    expect(transport).not.toHaveBeenCalled();
+    expect(convo.items.value).toEqual([]);
+    notice.ask = null;
+  });
+});
+
+describe("useAskConversation: the door to a generator's card (#1449)", () => {
+  // Bug: a page button nobody gated puts an AI card in front of a DM whose campaign has AI off.
+  it.each(["spell", "npc"])("refuses the AI-only %s card short of Everything, and says why", async (generatorId) => {
+    const { convo } = setup({ words: () => false });
+    convo.openGenerator({ generatorId });
+    await flushPromises();
+    expect(convo.items.value).toMatchObject([{ kind: "error", message: "Generative AI is off for this campaign." }]);
+  });
+
+  it("still opens a card that has a route asking no model", async () => {
+    const { convo } = setup({ words: () => false, roll: async () => ({ ok: false, needsBook: { slug: "b", title: "B" } }) });
+    convo.openGenerator({ generatorId: "npc" });
+    await flushPromises();
+    expect(convo.items.value).toMatchObject([{ kind: "proposal", origin: "button" }]);
+  });
+});
+
+describe("useAskConversation table rolls (#1449)", () => {
+  const table = { id: "t1", name: "Rumours", dice: "1d6" };
+  const roll = (text: string) => ({ seed: 1, rolled: 1, entry: null, text, root: { tableId: "t1", tableName: "Rumours", sides: 6, rolled: 1, entry: null, text, children: [] } });
+
+  // Bug caught: every roll of the same table stacking a new card, so "Earlier" never fills; or a roll of a table
+  // rolled further up the thread landing in that old card, out of sight.
+  it("adds to the table's card only while it is the last thing in the thread", async () => {
+    const { convo } = setup();
+    convo.addTableRoll(table, roll("first"));
+    convo.addTableRoll(table, roll("second"));
+    expect(convo.items.value).toHaveLength(1);
+    expect(convo.items.value[0]).toMatchObject({ kind: "table", rolls: [{ text: "second" }, { text: "first" }] });
+
+    convo.fail("something else");
+    convo.addTableRoll(table, roll("third"));
+    expect(convo.items.value.map((i) => i.kind)).toEqual(["table", "error", "table"]);
+  });
+});
+
+describe("useAskConversation: cards already there once AI is turned down (#1449)", () => {
+  // Bug: a priced quote left in the thread still reaches the model.
+  it("does not run a quote", async () => {
+    let words = true;
+    const { convo, run, card } = await withProposal({ words: () => words });
+    words = false;
+    await convo.confirm(card.id);
+    expect(run).not.toHaveBeenCalled();
+    expect(card).toMatchObject({ state: "quote" });
+  });
+
+  // Bug: a failed picture is painted again, and charged, with AI off; or a paid draft can no longer be saved.
+  it.each([
+    [3, 0],
+    [null, 0],
+    [0, 1],
+  ])("retries a part priced %s this many times: %i", async (credits, times) => {
+    let words = true;
+    const retry = vi.fn(async () => ({ label: "Draft", ok: true, credits: 0 }));
+    const { convo, card } = await withProposal({ words: () => words, run: async () => ({ record: null, route: null, parts: [{ label: "Draft", ok: false, credits: 0, retry: { credits, run: retry } }] }) });
+    await convo.confirm(card.id);
+    words = false;
+    await convo.retryPart(convo.items.value.find((i) => i.kind === "result")?.id ?? -1, 0);
+    expect(retry).toHaveBeenCalledTimes(times);
+  });
+
+  // Bug: an idea's handoff opens a generator with AI off.
+  it("does not turn an idea into a card", async () => {
+    let words = true;
+    const idea = { title: "The baker", lines: [], handoff: { generator: "npc", concept: "a baker", inputs: {} } };
+    const { convo } = setup({ words: () => words, responses: [sse([{ type: "ideas", ideas: [idea] }, done])] });
+    await convo.send("ideas");
+    words = false;
+    convo.handOff(convo.items.value.find((i) => i.kind === "ideas")?.id ?? -1, 0);
+    expect(convo.items.value.some((i) => i.kind === "proposal")).toBe(false);
+  });
+});
+
+describe("useAskConversation: Write it with AI, the second route of a roll-only card (#1449)", () => {
+  async function tavern(over: Parameters<typeof setup>[0] = {}) {
+    const withPlace: AskProposal = { ...proposal, inputs: { parent_id: "place-1" } };
+    const s = setup({ rollOnly: true, aiRoute: true, roll: async () => ({ ok: false, needsBook: "x" } as unknown as RollOutcome), ...over, responses: [sse([{ type: "propose", proposal: withPlace }, done])] });
+    await s.convo.send("a tavern");
+    const card = s.convo.items.value.find((i) => i.kind === "proposal");
+    if (card?.kind !== "proposal") throw new Error("no proposal card");
+    return { ...s, card };
+  }
+
+  // Bug caught: the press saving or charging something, or the hand-off dropping the place the card was opened on.
+  it("turns the proposal into the AI card's quote in place, keeps the place, and runs nothing", async () => {
+    const { convo, card, run, roll } = await tavern();
+    await convo.writeWithAi(card.id);
+    expect(card.proposal.generator).toBe("location");
+    expect(card.proposal.inputs).toEqual({ location_type: "tavern", parent_id: "place-1" });
+    expect(card.state).toBe("quote");
+    expect(run).not.toHaveBeenCalled();
+    expect(roll).not.toHaveBeenCalled();
+    expect(convo.items.value.some((i) => i.kind === "confirmed" && i.text === "You chose: Write it with AI")).toBe(true);
+  });
+
+  // Bug caught: the model route offered below Everything, by a press that raced a setting change.
+  it("does nothing short of Everything", async () => {
+    let everything = true;
+    const { convo, card } = await tavern({ words: () => everything });
+    everything = false;
+    await convo.writeWithAi(card.id);
+    expect(card.proposal.generator).toBe("npc");
+  });
+
+  // Bug caught: a Hoard-like card (no aiRoute) being switched to some other generator.
+  it("does nothing for an adapter with no AI route", async () => {
+    const { convo, card } = await tavern({ aiRoute: false });
+    await convo.writeWithAi(card.id);
+    expect(card.proposal.generator).toBe("npc");
+  });
+});
+
+describe("useAskConversation: a result's own heading", () => {
+  // Bug caught: the Hoard result reading "Hoard put in Saltmere is ready" because the heading was rebuilt from the record name.
+  it("carries an adapter's heading onto the result", async () => {
+    const { convo, card } = await withProposal({ run: async () => ({ ...okResult, heading: "Hoard put in Saltmere" }) });
+    await convo.confirm(card.id);
+    const result = convo.items.value.find((i) => i.kind === "result");
+    expect(result?.kind === "result" && result.heading).toBe("Hoard put in Saltmere");
   });
 });

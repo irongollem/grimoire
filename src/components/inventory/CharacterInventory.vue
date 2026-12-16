@@ -177,7 +177,7 @@
           :key="catalogueTarget.id"
           :item="catalogueTarget"
           :catalogue="catalogue ?? []"
-          :ai-enabled="campaign.isAiEnabled"
+          :can-generate="campaign.canGenerate"
           @busy="catalogueBusy = $event"
           @linked="onCatalogueLinked"
         />
@@ -390,7 +390,7 @@ const dollCost = useCharacterDollCost();
 // draws it from theirs. A DM may draw any character's doll unasked.
 const dollControl = computed(() => {
   const m = member.value;
-  if (!m || !campaign.isAiEnabled) return dollAction({ isOwner: false, isDm: false, affordable: true, asked: false, hasDoll: false });
+  if (!m || !campaign.canGenerate) return dollAction({ isOwner: false, isDm: false, affordable: true, asked: false, hasDoll: false });
   return dollAction({
     isOwner: m.owner_user_id !== null && m.owner_user_id === auth.user?.id,
     isDm: auth.isDM,

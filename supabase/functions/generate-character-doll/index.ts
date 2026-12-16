@@ -335,6 +335,7 @@ serve(serveUser(async ({ user, req, userClient: supabase, report }) => {
   // (they ask, the DM grants: party_members.doll_requested_at). Whoever calls
   // pays, so a DM-made doll is always charged to the DM.
   const load = await loadAiCampaign<BaseCampaign>(admin, member.campaign_id, user.id, {
+    call: "generate-character-doll",
     access: async (a, c, uid) => member.owner_user_id === uid || await isCampaignDm(a, c, uid),
     forbiddenMessage: "Only the character's player or the campaign's DM can make its doll.",
   });

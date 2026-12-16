@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => ({
   createBeat: vi.fn(),
   push: vi.fn(),
   ui: { dmMode: "play" as "prep" | "play" },
-  campaign: { isAiEnabled: true },
+  campaign: { canGenerate: true, canSmartSearch: true },
 }));
 
 vi.mock("@/composables/quests/useQuests", () => ({
@@ -46,7 +46,8 @@ describe("QuestFlowStarter", () => {
     mocks.createBeat.mockReset().mockResolvedValue({ id: "beat-new" });
     mocks.push.mockReset();
     mocks.ui.dmMode = "play";
-    campaignState.isAiEnabled = true;
+    campaignState.canGenerate = true;
+    campaignState.canSmartSearch = true;
   });
 
   // Bug caught: Ask's "Open quest" landed on the typed form with the description lost, so the DM described it twice.
@@ -62,7 +63,7 @@ describe("QuestFlowStarter", () => {
 
   // Bug caught: with AI off the Designer's mode has no button, so a request switched the page into a mode the DM cannot leave.
   it("ignores the request when the campaign's AI is off", () => {
-    campaignState.isAiEnabled = false;
+    campaignState.canGenerate = false;
     useAskPrefillStore().offer("quest_designer", "A heist in the mint");
     const wrapper = mount(QuestFlowStarter, { global: { stubs: { RouterLink: RouterLinkStub, PaywallModal: true } } });
     expect(wrapper.find("[data-testid=designer]").exists()).toBe(false);
@@ -199,16 +200,18 @@ describe("QuestFlowStarter", () => {
     expect(designer.props("parentId")).toBe("parent-1");
   });
 
-  it("offers Paste a page and Design it only while the campaign's AI is on", () => {
-    const on = mount(QuestFlowStarter, { global: { stubs: { RouterLink: RouterLinkStub, PaywallModal: true } } });
-    expect(on.text()).toContain("Paste a page");
-    expect(on.text()).toContain("Design it");
-
-    campaignState.isAiEnabled = false;
-    const off = mount(QuestFlowStarter, { global: { stubs: { RouterLink: RouterLinkStub, PaywallModal: true } } });
-    expect(off.text()).toContain("Type it");
-    expect(off.text()).not.toContain("Paste a page");
-    expect(off.text()).not.toContain("Design it");
+  // Bugs (#1449): smart search losing "Paste a page" (extraction), or gaining "Design it" (writing).
+  it.each([
+    { name: "everything", canSmartSearch: true, canGenerate: true, paste: true, design: true },
+    { name: "smart search only", canSmartSearch: true, canGenerate: false, paste: true, design: false },
+    { name: "no AI", canSmartSearch: false, canGenerate: false, paste: false, design: false },
+  ])("with $name, offers paste $paste and design $design", ({ canSmartSearch, canGenerate, paste, design }) => {
+    campaignState.canSmartSearch = canSmartSearch;
+    campaignState.canGenerate = canGenerate;
+    const wrapper = mount(QuestFlowStarter, { global: { stubs: { RouterLink: RouterLinkStub, PaywallModal: true } } });
+    expect(wrapper.text()).toContain("Type it");
+    expect(wrapper.text().includes("Paste a page")).toBe(paste);
+    expect(wrapper.text().includes("Design it")).toBe(design);
   });
 
   const stubs = { RouterLink: RouterLinkStub, PaywallModal: true };
@@ -284,7 +287,7 @@ describe("QuestFlowStarter", () => {
     const wrapper = mount(QuestFlowStarter, { global: { stubs } });
     await wrapper.get('button[aria-label="Design it"]').trigger("click");
     expect(wrapper.findComponent({ name: "QuestDesignerPanel" }).exists()).toBe(true);
-    campaignState.isAiEnabled = false;
+    campaignState.canGenerate = false;
     await flushPromises();
     expect(wrapper.findComponent({ name: "QuestDesignerPanel" }).exists()).toBe(false);
     expect(wrapper.find('button[aria-label="Create quest"]').exists()).toBe(true);

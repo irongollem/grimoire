@@ -71,7 +71,8 @@ begin
     null::jsonb,                                                              -- map_motion (#1125): a moving map plays only on the DM's own device
     l.book_nook_id,                                                            -- book_nook_id (#1142): the picture a visible place shows
     l.audience,                                           -- audience (#1292 6b): nobody, the party or members; a later joiner is in 'party' without a write
-    '{}'::uuid[]                                          -- audience_members: the other characters' ids are not the reader's to see
+    '{}'::uuid[],                                         -- audience_members: the other characters' ids are not the reader's to see
+    null::text                                            -- name_culture_id (#1449): a DM setting for naming people
   from locations l
   where l.campaign_id is not null
     and (p_campaign_id is null or l.campaign_id = p_campaign_id)

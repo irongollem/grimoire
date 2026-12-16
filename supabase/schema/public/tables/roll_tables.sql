@@ -10,14 +10,16 @@ CREATE TABLE public.roll_tables (
     campaign_id uuid,
     name text NOT NULL,
     description text,
-    dice text NOT NULL,
+    dice text,
     entries jsonb DEFAULT '[]'::jsonb NOT NULL,
     tags text[] DEFAULT '{}'::text[] NOT NULL,
     notes text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     ai_provenance jsonb,
-    CONSTRAINT roll_tables_dice_check CHECK ((dice = ANY (ARRAY['1d4'::text, '1d6'::text, '1d8'::text, '1d10'::text, '1d12'::text, '1d20'::text, '1d100'::text])))
+    name_patterns text[],
+    CONSTRAINT roll_tables_dice_check CHECK ((dice = ANY (ARRAY['1d4'::text, '1d6'::text, '1d8'::text, '1d10'::text, '1d12'::text, '1d20'::text, '1d100'::text]))),
+    CONSTRAINT roll_tables_name_patterns_check CHECK (((name_patterns IS NULL) OR ((cardinality(name_patterns) >= 1) AND (name_patterns <@ ARRAY['family'::text, 'given_short'::text, 'given_compound'::text, 'given_family'::text, 'compound_given_family'::text, 'compound_given_house'::text]) AND (dice IS NULL))))
 );
 
 --
@@ -107,6 +109,16 @@ CREATE POLICY roll_tables_update ON public.roll_tables FOR UPDATE USING (((( SEL
 -- Name: COLUMN roll_tables.ai_provenance; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.roll_tables.ai_provenance IS '{ generatorType, provider, model, generatedAt, edited } when this row (or its image) came from an AI generator. Null = no known AI involvement -- not backfilled for pre-existing rows (unknowable; see #606).';
+
+--
+-- Name: COLUMN roll_tables.dice; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.roll_tables.dice IS 'The die a ranged table is rolled on. Null: rolled by the entries'' weights (entries[].weight), with no die.';
+
+--
+-- Name: COLUMN roll_tables.name_patterns; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.roll_tables.name_patterns IS 'Null: an ordinary table. Non-null: a name culture, listing the name shapes it builds (family, given_short, given_compound, given_family, compound_given_family, compound_given_house). A culture has no die; its entries carry slot (start or end) and concept beside label and weight, and a part in both lists is two entries.';
 
 --
 -- Name: TABLE roll_tables; Type: ACL; Schema: public; Owner: -

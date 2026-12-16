@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from "pinia";
 /**
  * The child-account link (#919): loading it, resetting it, and the
  * `isChildAccount` computed built on top of it. This is the identity fact
- * `useCampaignStore().isAiEnabled` reads directly (a Pinia computed cannot
+ * `useCampaignStore().canGenerate` reads directly (a Pinia computed cannot
  * open the `useQuery`-backed `useChildAccount()` composable), so a wrong
  * answer here re-enables AI UI for a child DM.
  */

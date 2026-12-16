@@ -17,6 +17,7 @@ import { NOTES_GENERATORS } from "./askGenerators/notes.ts";
 import { FILLS_GENERATORS } from "./askGenerators/fills.ts";
 import { EDITORS_GENERATORS } from "./askGenerators/editors.ts";
 import { SCREENS_GENERATORS } from "./askGenerators/screens.ts";
+import { ANALOG_GENERATORS } from "./askGenerators/analog.ts";
 
 /** Plain questions and brainstorms free per account per UTC day (maintainer, 23 Nov 2026); `charge_ask_answer` holds it. */
 export const FREE_ASKS_PER_DAY = 5;
@@ -57,6 +58,8 @@ export interface AskInputMeta {
    * clears its value. The model never sees it.
    */
   available?: string;
+  /** Only the AI route reads it (a portrait, an alter ego): a card short of Everything does not draw it. The model never sees it. */
+  aiOnly?: true;
   /** A fold row's name: inputs sharing a group fold into one row that says what it holds. */
   group?: string;
   /** Shown only while another input is set (or set to one of `is`); with several keys, while any is. Cleared when the condition stops holding. */
@@ -135,6 +138,7 @@ export const ASK_GENERATORS: readonly AskGenerator[] = [
   ...FILLS_GENERATORS,
   ...EDITORS_GENERATORS,
   ...SCREENS_GENERATORS,
+  ...ANALOG_GENERATORS,
 ];
 
 export function askGenerator(id: string): AskGenerator | undefined {

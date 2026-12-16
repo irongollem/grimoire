@@ -3,7 +3,7 @@ import { ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import TilePackManagerView from "./TilePackManagerView.vue";
 
-const isAiEnabled = ref(true);
+const canGenerate = ref(true);
 const mocks = vi.hoisted(() => ({
   confirm: vi.fn(),
   requireCredits: vi.fn(),
@@ -18,8 +18,8 @@ vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/stores/campaign", () => ({
   useCampaignStore: () => ({
     activeCampaignId: "campaign-1",
-    get isAiEnabled() {
-      return isAiEnabled.value;
+    get canGenerate() {
+      return canGenerate.value;
     },
   }),
 }));
@@ -53,7 +53,7 @@ function mountView() {
 
 describe("TilePackManagerView with AI off", () => {
   beforeEach(() => {
-    isAiEnabled.value = true;
+    canGenerate.value = true;
   });
 
   it("offers generation when AI is on", () => {
@@ -61,7 +61,7 @@ describe("TilePackManagerView with AI off", () => {
   });
 
   it("hides generation entirely, with no notice, and keeps manual upload", () => {
-    isAiEnabled.value = false;
+    canGenerate.value = false;
     const text = mountView().text();
     expect(text).not.toContain("Generate a complete pack");
     expect(text).not.toContain("Generation runs");
@@ -75,7 +75,7 @@ describe("TilePackManagerView paid generation and packs", () => {
   const button = (w: ReturnType<typeof mountView>, label: string) => w.findAll("button").find((b) => b.text() === label)!;
 
   beforeEach(() => {
-    isAiEnabled.value = true;
+    canGenerate.value = true;
     Object.values(mocks).forEach((m) => m.mockReset());
     mocks.requireCredits.mockResolvedValue(true);
     mocks.createRun.mockResolvedValue({ run_id: "run-1" });

@@ -43,7 +43,7 @@ begin
   join private.account_retention() r on r.user_id = u.id
   cross join lateral (
     select count(*)::integer                                    as owned,
-           (count(*) filter (where c.ai_enabled is true))::integer as ai_on
+           (count(*) filter (where c.ai_level = 'everything'))::integer as ai_on
       from campaigns c
      where c.user_id = u.id and c.demo_source is null and not coalesce(c.demo_template, false)
   ) own

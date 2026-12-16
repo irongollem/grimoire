@@ -1,11 +1,11 @@
 import type { RollTable } from "@/types/rollTable.types";
-import type { TableQuestionInsert, TableQuestionMode, TableQuestionOption } from "@/types/tableQuestion.types";
+import type { TableQuestion, TableQuestionInsert, TableQuestionMode, TableQuestionOption } from "@/types/tableQuestion.types";
 import type { CampaignMember } from "@/types/campaign.types";
 import type { TableQuestionAnswer } from "@/types/tableQuestion.types";
 
 export interface SendChoices {
   campaignId: string;
-  table: Pick<RollTable, "id" | "dice">;
+  table: Pick<RollTable, "id"> & { dice: TableQuestion["dice"] };
   prompt: string;
   mode: TableQuestionMode;
   /** The pick switch: only one of each at this table. */

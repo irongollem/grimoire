@@ -26,7 +26,7 @@ vi.mock("@/composables/party/useGroupPortrait", () => ({
     generateGroupPortrait: vi.fn(),
   }),
 }));
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ isAiEnabled: true }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ canGenerate: true }) }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ isDM: false }) }));
 vi.mock("@/composables/rules/useOptionalRules", () => ({ useIsRuleEnabled: () => computed(() => false) }));
 

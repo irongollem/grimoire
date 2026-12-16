@@ -36,7 +36,7 @@
           data-testid="rail-lookup"
           @click="lookup.openPanel()"
         />
-        <AskButton v-if="canAsk" />
+        <AskButton v-if="canOpenFamiliar" />
         <DiceRoller />
         <DmScratchpadToggle v-if="isDm" size="icon-sm" />
       </div>
@@ -63,7 +63,7 @@ import RailNav from "@/components/layout/RailNav.vue";
 import RailSession from "@/components/layout/RailSession.vue";
 import RailTip from "@/components/layout/RailTip.vue";
 import DmScratchpadToggle from "@/components/notes/DmScratchpadToggle.vue";
-import { useCanAsk } from "@/composables/ask/useCanAsk";
+import { useCanOpenFamiliar } from "@/composables/ask/useFamiliarAccess";
 import { useCanLookUp } from "@/composables/layout/useCanLookUp";
 import { useDmSidebarFold } from "@/composables/layout/useSidebarFold";
 import { useDmNavPrefs } from "@/composables/nav/useDmNavPrefs";
@@ -73,7 +73,8 @@ import { useAuthStore } from "@/stores/auth";
 import { useLookupUiStore } from "@/stores/ui/lookup";
 
 const auth = useAuthStore();
-const canAsk = useCanAsk();
+// The Familiar opens for every DM, AI or not (#1449).
+const canOpenFamiliar = useCanOpenFamiliar();
 const canLookUp = useCanLookUp();
 const lookup = useLookupUiStore();
 const { toggle } = useDmSidebarFold();

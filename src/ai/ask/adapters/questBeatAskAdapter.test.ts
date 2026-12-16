@@ -3,10 +3,10 @@ import { ref } from "vue";
 import type { AskProposal } from "@edge-shared/agent/askContract";
 
 const mocks = vi.hoisted(() => ({ fillBeat: vi.fn() }));
-const state = vi.hoisted(() => ({ aiEnabled: true, affordable: true, busy: false, source: undefined as unknown, sourceError: null as unknown }));
+const state = vi.hoisted(() => ({ canGenerate: true, affordable: true, busy: false, source: undefined as unknown, sourceError: null as unknown }));
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ get isAiEnabled() { return state.aiEnabled; }, activeCampaign: { name: "Sugarwell" }, activeCampaignId: "c1" }),
+  useCampaignStore: () => ({ get canGenerate() { return state.canGenerate; }, activeCampaign: { name: "Sugarwell" }, activeCampaignId: "c1" }),
 }));
 vi.mock("@/composables/ai/useAiCredits", () => ({
   useAiCredits: () => ({ costOf: () => 2, affordable: () => state.affordable }),
@@ -40,7 +40,7 @@ const found = (beat: Record<string, unknown> = {}) => ({
 describe("useQuestBeatAskAdapter", () => {
   beforeEach(() => {
     mocks.fillBeat.mockReset().mockResolvedValue({ id: "b1", quest_id: "q1", title: "Filled" });
-    Object.assign(state, { aiEnabled: true, affordable: true, busy: false, source: found(), sourceError: null });
+    Object.assign(state, { canGenerate: true, affordable: true, busy: false, source: found(), sourceError: null });
   });
 
   it("quotes the fill bar's price", () => {
@@ -65,9 +65,9 @@ describe("useQuestBeatAskAdapter", () => {
     state.source = null;
     expect(adapter.quote(proposal()).block?.reason).toBe("missing");
     state.source = found();
-    state.aiEnabled = false;
+    state.canGenerate = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("system");
-    state.aiEnabled = true;
+    state.canGenerate = true;
     state.affordable = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("credits");
   });

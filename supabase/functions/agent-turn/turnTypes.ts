@@ -111,7 +111,7 @@ export interface CampaignRow {
   user_id: string;
   name: string;
   game_system: string | null;
-  ai_enabled: boolean | null;
+  ai_on: boolean;
   /** Where the party stands: `campaigns.current_location_id`, the one place the whole app reads (#1419). Null until it is set. */
   current_location_id: string | null;
   /** How hard the narrator tells violence and horror (the DM's setting); the sexual-content rules have no setting. */

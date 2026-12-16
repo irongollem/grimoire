@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   invoke: vi.fn(),
-  campaign: { isAiEnabled: true, activeCampaign: { id: "campaign-1" } as { id: string } | null },
+  campaign: { canGenerate: true, activeCampaign: { id: "campaign-1" } as { id: string } | null },
   costOf: vi.fn(),
   multiplier: vi.fn(),
 }));
@@ -21,7 +21,7 @@ const textOf = (blob: Blob) => blob.text();
 describe("useNookPartGeneration", () => {
   beforeEach(() => {
     mocks.invoke.mockReset();
-    mocks.campaign.isAiEnabled = true;
+    mocks.campaign.canGenerate = true;
     mocks.campaign.activeCampaign = { id: "campaign-1" };
   });
 
@@ -66,11 +66,11 @@ describe("useNookPartGeneration", () => {
 
   it("refuses without calling the edge function when AI is off or there is no campaign", async () => {
     const { paint, error } = useNookPartGeneration();
-    mocks.campaign.isAiEnabled = false;
+    mocks.campaign.canGenerate = false;
     await expect(paint("n", "a kettle")).rejects.toThrow("AI features are disabled for this campaign.");
     expect(error.value).toBe("AI features are disabled for this campaign.");
 
-    mocks.campaign.isAiEnabled = true;
+    mocks.campaign.canGenerate = true;
     mocks.campaign.activeCampaign = null;
     await expect(paint("n", "a kettle")).rejects.toThrow("No active campaign selected.");
     expect(mocks.invoke).not.toHaveBeenCalled();

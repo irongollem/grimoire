@@ -14,7 +14,7 @@
            content entirely — a RichTextEditor cannot live inside a <button>,
            so this branch is never wrapped in one. -->
       <div v-if="fillingId === room.id" class="flex min-w-0 flex-1 flex-col gap-2">
-        <div v-if="isAiEnabled" class="flex flex-col gap-1.5">
+        <div v-if="canGenerate" class="flex flex-col gap-1.5">
           <div class="flex flex-wrap items-center gap-2">
             <AppInput
               v-model="steer"
@@ -241,7 +241,7 @@ function saveFill(room: Location): void {
 
 // ── Roll it with AI (#910) — grounded in the site, its level and the doors ──
 const campaign = useCampaignStore();
-const isAiEnabled = computed(() => campaign.isAiEnabled);
+const canGenerate = computed(() => campaign.canGenerate);
 const steer = ref("");
 const aiDraft = ref<string | null>(null);
 const aiProvenance = ref<AiProvenance | null>(null);
@@ -252,7 +252,7 @@ const roomQuote = useRoomQuote();
 const fillCreditCost = computed(() => roomQuote().total);
 
 // Only fetched once a fill is open: nothing else on this list needs them.
-const fillOpen = () => fillingId.value !== null && isAiEnabled.value;
+const fillOpen = () => fillingId.value !== null && canGenerate.value;
 const { data: allLocations } = useAllLocations(fillOpen);
 const fetchLocation = useFetchLocation();
 const roomIds = computed(() => (fillOpen() ? rooms.map((r) => r.id) : []));

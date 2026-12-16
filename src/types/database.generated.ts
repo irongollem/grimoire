@@ -2404,7 +2404,8 @@ export type Database = {
       }
       campaigns: {
         Row: {
-          ai_enabled: boolean | null
+          ai_level: string | null
+          ai_level_reask: boolean
           allow_chronicle_promotion: boolean
           allows_mixed_rulesets: boolean
           battle_map_show_tokens: boolean
@@ -2455,7 +2456,8 @@ export type Database = {
           weather_pins: Json
         }
         Insert: {
-          ai_enabled?: boolean | null
+          ai_level?: string | null
+          ai_level_reask?: boolean
           allow_chronicle_promotion?: boolean
           allows_mixed_rulesets?: boolean
           battle_map_show_tokens?: boolean
@@ -2506,7 +2508,8 @@ export type Database = {
           weather_pins?: Json
         }
         Update: {
-          ai_enabled?: boolean | null
+          ai_level?: string | null
+          ai_level_reask?: boolean
           allow_chronicle_promotion?: boolean
           allows_mixed_rulesets?: boolean
           battle_map_show_tokens?: boolean
@@ -6178,6 +6181,7 @@ export type Database = {
           faction_type: string | null
           id: string
           name: string
+          name_culture_id: string | null
           party_standing: Database["public"]["Enums"]["npc_relationship"]
           seat_location_id: string | null
           setting_source: string | null
@@ -6200,6 +6204,7 @@ export type Database = {
           faction_type?: string | null
           id?: string
           name: string
+          name_culture_id?: string | null
           party_standing?: Database["public"]["Enums"]["npc_relationship"]
           seat_location_id?: string | null
           setting_source?: string | null
@@ -6222,6 +6227,7 @@ export type Database = {
           faction_type?: string | null
           id?: string
           name?: string
+          name_culture_id?: string | null
           party_standing?: Database["public"]["Enums"]["npc_relationship"]
           seat_location_id?: string | null
           setting_source?: string | null
@@ -7700,10 +7706,11 @@ export type Database = {
         Row: {
           created_at: string
           description: string | null
-          dice: string
+          dice: string | null
           entries: Json
           id: string
           name: string
+          name_patterns: string[] | null
           notes: string | null
           source: string
           tags: string[]
@@ -7712,10 +7719,11 @@ export type Database = {
         Insert: {
           created_at?: string
           description?: string | null
-          dice: string
+          dice?: string | null
           entries?: Json
           id: string
           name: string
+          name_patterns?: string[] | null
           notes?: string | null
           source?: string
           tags?: string[]
@@ -7724,10 +7732,11 @@ export type Database = {
         Update: {
           created_at?: string
           description?: string | null
-          dice?: string
+          dice?: string | null
           entries?: Json
           id?: string
           name?: string
+          name_patterns?: string[] | null
           notes?: string | null
           source?: string
           tags?: string[]
@@ -7813,6 +7822,7 @@ export type Database = {
           image_url: string | null
           languages: string[] | null
           name: string
+          name_culture_id: string | null
           provenance: Json
           ruleset: string
           size: string | null
@@ -7842,6 +7852,7 @@ export type Database = {
           image_url?: string | null
           languages?: string[] | null
           name: string
+          name_culture_id?: string | null
           provenance?: Json
           ruleset: string
           size?: string | null
@@ -7871,6 +7882,7 @@ export type Database = {
           image_url?: string | null
           languages?: string[] | null
           name?: string
+          name_culture_id?: string | null
           provenance?: Json
           ruleset?: string
           size?: string | null
@@ -8670,6 +8682,7 @@ export type Database = {
           map_scale: Json | null
           map_url: string | null
           name: string
+          name_culture_id: string | null
           notes: string | null
           npc_owner_id: string | null
           parent_id: string | null
@@ -8718,6 +8731,7 @@ export type Database = {
           map_scale?: Json | null
           map_url?: string | null
           name?: string
+          name_culture_id?: string | null
           notes?: string | null
           npc_owner_id?: string | null
           parent_id?: string | null
@@ -8766,6 +8780,7 @@ export type Database = {
           map_scale?: Json | null
           map_url?: string | null
           name?: string
+          name_culture_id?: string | null
           notes?: string | null
           npc_owner_id?: string | null
           parent_id?: string | null
@@ -13193,10 +13208,11 @@ export type Database = {
           campaign_id: string | null
           created_at: string
           description: string | null
-          dice: string
+          dice: string | null
           entries: Json
           id: string
           name: string
+          name_patterns: string[] | null
           notes: string | null
           tags: string[]
           updated_at: string
@@ -13207,10 +13223,11 @@ export type Database = {
           campaign_id?: string | null
           created_at?: string
           description?: string | null
-          dice: string
+          dice?: string | null
           entries?: Json
           id?: string
           name: string
+          name_patterns?: string[] | null
           notes?: string | null
           tags?: string[]
           updated_at?: string
@@ -13221,10 +13238,11 @@ export type Database = {
           campaign_id?: string | null
           created_at?: string
           description?: string | null
-          dice?: string
+          dice?: string | null
           entries?: Json
           id?: string
           name?: string
+          name_patterns?: string[] | null
           notes?: string | null
           tags?: string[]
           updated_at?: string
@@ -14298,6 +14316,7 @@ export type Database = {
           image_url: string | null
           languages: string[] | null
           name: string
+          name_culture_id: string | null
           provenance: Json
           ruleset: string | null
           size: string | null
@@ -14327,6 +14346,7 @@ export type Database = {
           image_url?: string | null
           languages?: string[] | null
           name: string
+          name_culture_id?: string | null
           provenance?: Json
           ruleset?: string | null
           size?: string | null
@@ -14356,6 +14376,7 @@ export type Database = {
           image_url?: string | null
           languages?: string[] | null
           name?: string
+          name_culture_id?: string | null
           provenance?: Json
           ruleset?: string | null
           size?: string | null
@@ -17296,6 +17317,7 @@ export type Database = {
           faction_type: string | null
           id: string
           name: string
+          name_culture_id: string | null
           party_standing: Database["public"]["Enums"]["npc_relationship"]
           seat_location_id: string | null
           setting_source: string | null
@@ -17415,6 +17437,7 @@ export type Database = {
           map_scale: Json | null
           map_url: string | null
           name: string
+          name_culture_id: string | null
           notes: string | null
           npc_owner_id: string | null
           parent_id: string | null

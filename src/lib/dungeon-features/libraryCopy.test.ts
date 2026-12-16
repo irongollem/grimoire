@@ -153,6 +153,7 @@ const rollTable: LibraryRollTable = {
   notes: null,
   created_at: "",
   updated_at: "",
+  name_patterns: null,
 };
 
 describe("libraryRollTableToInsert", () => {
@@ -169,5 +170,53 @@ describe("libraryRollTableToInsert", () => {
     expect(new Set(ids).size).toBe(2);
     for (const id of ids) expect(id).toMatch(/^[0-9a-f-]{36}$/);
     for (const key of ["id", "source", "created_at", "updated_at"]) expect(insert).not.toHaveProperty(key);
+  });
+});
+
+describe("libraryRollTableToInsert, weighted and roll-twice entries (#1449)", () => {
+  // Bug caught: the copy mapping entries field by field, so a weighted library table arrived with every share equal
+  // and "roll twice" as an ordinary line of words.
+  it("keeps weight and roll_twice, and writes neither where the library entry has none", () => {
+    const insert = libraryRollTableToInsert(
+      {
+        ...rollTable,
+        dice: null,
+        entries: [
+          { min: 1, max: 1, label: "Common", notes: null, weight: 9 },
+          { min: 2, max: 2, label: "Roll twice", notes: null, roll_twice: true },
+        ],
+      },
+      "camp-3",
+    );
+    const [common, twice] = insert.entries ?? [];
+    expect(insert.dice).toBeNull();
+    expect(common.weight).toBe(9);
+    expect(common).not.toHaveProperty("roll_twice");
+    expect(twice.roll_twice).toBe(true);
+    expect(twice).not.toHaveProperty("weight");
+  });
+});
+
+describe("libraryRollTableToInsert, a name culture (#1449)", () => {
+  // Bug caught: the copy keeping `name_patterns` (it rides in the spread) but rebuilding entries without `slot` and
+  // `concept`, so a copied culture had no start/end lists and its names could not be built or glossed.
+  it("keeps the patterns, and each part's slot and concept", () => {
+    const insert = libraryRollTableToInsert(
+      {
+        ...rollTable,
+        dice: null,
+        name_patterns: ["family", "given_short"],
+        entries: [
+          { min: 1, max: 1, label: "gull", notes: null, weight: 1, slot: "start", concept: "bird" },
+          { min: 1, max: 1, label: "wick", notes: null, weight: 1, slot: "end", concept: "late, kept" },
+        ],
+      },
+      "camp-3",
+    );
+    expect(insert.name_patterns).toEqual(["family", "given_short"]);
+    expect((insert.entries ?? []).map((e) => [e.label, e.slot, e.concept])).toEqual([
+      ["gull", "start", "bird"],
+      ["wick", "end", "late, kept"],
+    ]);
   });
 });

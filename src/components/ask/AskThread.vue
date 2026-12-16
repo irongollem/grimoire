@@ -1,6 +1,5 @@
 <template>
   <div ref="scroller" class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-3" data-testid="ask-thread">
-    <AskGreeting v-if="items.length === 0" />
     <div v-for="item in items" :key="item.id" :data-ask-item="item.id" class="flex flex-col">
       <!-- The DM's words, right-aligned and in the hand. -->
       <div v-if="item.kind === 'user'" class="flex justify-end">
@@ -22,7 +21,7 @@
         @choose="emit('choose', item.id, $event)"
       />
       <AskRead v-else-if="item.kind === 'read'" :records="item.records" />
-      <AskIdeas v-else-if="item.kind === 'ideas'" :ideas="item.ideas" :handed-off="item.handedOff" @hand-off="emit('hand-off', item.id, $event)" />
+      <AskIdeas v-else-if="item.kind === 'ideas'" :ai-off="aiOff" :ideas="item.ideas" :handed-off="item.handedOff" @hand-off="emit('hand-off', item.id, $event)" />
       <AskPending
         v-else-if="item.kind === 'proposal' && item.state !== 'quote' && item.state !== 'cancelled' && generatorAction(item)"
         :state="item.state"
@@ -60,11 +59,13 @@
         v-else-if="item.kind === 'proposal'"
         :item="item"
         :adapters="adapters"
+        :ai-off="aiOff"
         @confirm="emit('confirm', item.id)"
         @cancel="emit('cancel', item.id)"
         @adjust="emit('adjust', item.id, $event)"
         @concept="emit('concept', item.id, $event)"
-        @quick="emit('quick', item.id)"
+        @roll="emit('roll', item.id)"
+        @write-with-ai="emit('write-with-ai', item.id)"
         @decide="(key, on) => emit('decide', item.id, key, on)"
         @credits="emit('credits', $event)"
         @upgrade="emit('upgrade')"
@@ -75,17 +76,30 @@
         :action="proposalAction(item.proposalItemId)"
         :noun="proposalNoun(item.proposalItemId)"
         :again="againFor(item.proposalItemId)"
+        :ai-off="aiOff"
         @create="emit('create', item.id)"
         @again="emit('again', item.id)"
         @act="(section, row) => emit('act', item.id, section, row)"
         @discard="emit('discard', item.id)"
         @pick="(key, value) => emit('pick', item.id, key, value)"
       />
+      <AskRolledCard
+        v-else-if="item.kind === 'rolled'"
+        :item="item"
+        :flesh-credits="fleshCredits(item)"
+        :ai-off="aiOff"
+        @press="emit('roll-press', item.id, $event)"
+      />
+      <AskTableCard v-else-if="item.kind === 'table'" :item="item" @rolled="(table, roll) => emit('rolled', item.id, table, roll)" />
+      <AskNameCard v-else-if="item.kind === 'names'" :item="item" @again="emit('names-again', item.id)" />
+      <AskWeatherCard v-else-if="item.kind === 'weather'" />
+      <component :is="advisorCard(item.advisor)" v-else-if="item.kind === 'advisor'" :item="item" />
       <AskReportCard v-else-if="item.kind === 'report'" :report="item.report" @review="emit('review', item.report)" />
       <p v-else-if="item.kind === 'confirmed'" class="text-caption text-muted-foreground">{{ item.text }}</p>
       <AskResultCard
         v-else-if="item.kind === 'result'"
         :item="item"
+        :ai-off="aiOff"
         @retry="emit('retry', item.id, $event)"
         @leave="emit('leave', item.id, $event)"
       />
@@ -104,6 +118,7 @@
         :item="item"
         :pitch-written="walk?.pitchWritten ?? false"
         :species-kept="walk?.speciesKept ?? false"
+        :ai-off="aiOff"
         @write="emit('walk-write', item.id, $event)"
         @enhance="emit('walk-enhance', item.id, $event)"
         @again="emit('walk-again', item.id)"
@@ -121,13 +136,12 @@
 
 <script setup lang="ts">
 /** The conversation: one block per thing said, drawn by kind. It holds no state; the conversation does. */
-import { nextTick, ref, watch } from "vue";
+import { defineAsyncComponent, nextTick, ref, watch, type Component } from "vue";
 import type { AskChoice, AskReportDraft } from "@edge-shared/agent/askContract";
 import { isPreviewAdapter } from "@/lib/ask/askAdapter";
 import type { AskAdapters } from "@/ai/ask/useAskAdapters";
 import type { AskItem } from "@/composables/ask/useAskConversation";
 import BannerLoader from "@/components/brand/BannerLoader.vue";
-import AskGreeting from "@/components/ask/AskGreeting.vue";
 import AskReply from "@/components/ask/AskReply.vue";
 import AskRead from "@/components/ask/AskRead.vue";
 import AskIdeas from "@/components/ask/AskIdeas.vue";
@@ -136,6 +150,8 @@ import AskPending from "@/components/ask/AskPending.vue";
 import AskPreviewCard from "@/components/ask/AskPreviewCard.vue";
 import AskConceptBox from "@/components/ask/AskConceptBox.vue";
 import AskForm from "@/components/ask/AskForm.vue";
+import AskRolledCard from "@/components/ask/AskRolledCard.vue";
+import type { RolledItem, RolledPress } from "@/composables/ask/askItems";
 import { askGenerator } from "@edge-shared/agent/askContract";
 import { canAnimate } from "@/lib/motion";
 import AskResultCard from "@/components/ask/AskResultCard.vue";
@@ -145,9 +161,32 @@ import AskUpsell from "@/components/ask/AskUpsell.vue";
 import AskWalkQuestion from "@/components/ask/AskWalkQuestion.vue";
 import AskWalkBlock from "@/components/ask/AskWalkBlock.vue";
 import type { AskWalkView } from "@/lib/ask/askWalkCopy";
+import type { AdvisorId } from "@/lib/ask/askAdvisor";
+import type { RollTableRollResult } from "@/lib/rollTables/rollTableRoll";
 import type { WalkStopRef } from "@/lib/canon/canonWalk";
 
-const { items, adapters, running = false, replayable = false, playingText = null, walk = undefined } = defineProps<{
+// A rolled table brings the reads of what its entries name, so its card loads when there is one.
+const AskTableCard = defineAsyncComponent(() => import("@/components/ask/AskTableCard.vue"));
+// The Weather card brings the calendar and the weather engine, so it loads when there is one.
+const AskWeatherCard = defineAsyncComponent(() => import("@/components/ask/AskWeatherCard.vue"));
+// An advisor card brings its own maths (the spell advisor's rules, the CR method, the encounter difficulty), so each loads when there is one.
+const ADVISOR_CARDS = import.meta.glob("./advisors/Advisor*Card.vue");
+const advisorComponents = new Map<AdvisorId, Component>();
+function advisorCard(id: AdvisorId): Component {
+  let card = advisorComponents.get(id);
+  if (!card) {
+    const file = `./advisors/Advisor${id.replace(/(^|-)(\w)/g, (_m, _dash, letter: string) => letter.toUpperCase())}Card.vue`;
+    const load = ADVISOR_CARDS[file];
+    if (!load) throw new Error(`No card for advisor ${id}`);
+    card = defineAsyncComponent(load as () => Promise<Component>);
+    advisorComponents.set(id, card);
+  }
+  return card;
+}
+// The Name card brings the name engine and the reads of cultures, places and people, so it loads when there is one.
+const AskNameCard = defineAsyncComponent(() => import("@/components/ask/AskNameCard.vue"));
+
+const { items, adapters, running = false, replayable = false, playingText = null, walk = undefined, aiOff = false } = defineProps<{
   items: AskItem[];
   adapters: AskAdapters;
   running?: boolean;
@@ -157,6 +196,8 @@ const { items, adapters, running = false, replayable = false, playingText = null
   playingText?: string | null;
   /** "Design it with me" (#1282), while it has something to show. */
   walk?: AskWalkView;
+  /** The campaign is short of Everything: cards already here keep what was made and offer nothing that asks a model. */
+  aiOff?: boolean;
 }>();
 const emit = defineEmits<{
   choose: [itemId: number, choice: AskChoice];
@@ -166,7 +207,9 @@ const emit = defineEmits<{
   cancel: [itemId: number];
   adjust: [itemId: number, inputs: Record<string, unknown>];
   concept: [itemId: number, text: string];
-  quick: [itemId: number];
+  roll: [itemId: number];
+  "write-with-ai": [itemId: number];
+  "roll-press": [itemId: number, press: RolledPress];
   create: [previewId: number];
   again: [previewId: number];
   act: [previewId: number, section: number, row: number];
@@ -178,6 +221,8 @@ const emit = defineEmits<{
   credits: [needed: number];
   upgrade: [];
   review: [report: AskReportDraft];
+  rolled: [itemId: number, table: { name: string; dice: string | null }, roll: RollTableRollResult];
+  "names-again": [itemId: number];
   "walk-way": [itemId: number, way: "sections" | "story"];
   "walk-decide": [];
   "walk-ideas": [];
@@ -226,6 +271,14 @@ function againFor(id: number): { price: number | null; blocked: boolean } {
   return { price: quote?.total ?? null, blocked: quote?.block != null };
 }
 
+/** What handing a rolled card to the AI card would cost: the owning proposal's quote total, or null (no proposal, no price yet). */
+function fleshCredits(item: RolledItem): number | null {
+  if (item.source.kind !== "proposal") return null;
+  const proposalItemId = item.source.proposalItemId;
+  const proposal = proposalOf(proposalItemId);
+  return (proposal ? adapters.adapterFor(proposal.proposal.generator)?.quote(proposal.proposal, proposal.choices).total : null) ?? null;
+}
+
 /** The name a run landed under, for the link it leaves behind. */
 function landedName(id: number | undefined): string | null {
   if (id === undefined) return null;
@@ -235,11 +288,13 @@ function landedName(id: number | undefined): string | null {
 
 /**
  * A card a button opened takes focus: its concept box, or its first field when it has none, so a keyboard user who
- * pressed Suggest (from inside a sheet, or anywhere) is in the card without hunting for the dock.
+ * pressed Suggest (from inside a sheet, or anywhere) is in the card without hunting for the dock. A record picker is
+ * skipped: it opens its list when focused, which would cover the card's own buttons (the Wilderness card's Where).
  */
 function focusCard(id: number) {
   const card = scroller.value?.querySelector<HTMLElement>(`[data-ask-item="${id}"]`);
-  card?.querySelector<HTMLElement>("textarea, input, select, [role=combobox], button:not([disabled])")?.focus({ preventScroll: true });
+  const fields = card?.querySelectorAll<HTMLElement>("textarea, input, select, [role=combobox], button:not([disabled])") ?? [];
+  Array.from(fields).find((field) => field.closest('[data-field="combobox"]') === null)?.focus({ preventScroll: true });
 }
 
 /** Down to where a run landed. */

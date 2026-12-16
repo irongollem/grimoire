@@ -10,6 +10,8 @@ import { checkRateLimit } from "../_shared/rate-limit.ts";
 import { buildMonsterEmbedText, monsterEmbedHash, type EmbeddableMonster } from "../_shared/monsterEmbedText.ts";
 import { upsertEmbeddingsInChunks } from "../_shared/embeddingUpsert.ts";
 import { authorizeRows, parseManyIds, type OwnedRow } from "../_shared/embedMany.ts";
+import { allowsCall } from "../_shared/aiCalls.ts";
+import { embeddable } from "../_shared/embeddingGate.ts";
 import { isCampaignDm } from "../_shared/campaignAccess.ts";
 import { classifyEmbeddings } from "../_shared/embeddingAudit.ts";
 import {
@@ -108,6 +110,8 @@ function clampBatchLimit(raw: unknown): number {
 // Both tables carry `description` (library_monsters since 20261004213715), so
 // one select serves both and their embed text is built from the same fields.
 const SOURCE_SELECT = "id, name, monster_type, size, habitat, tags, description, stat_block";
+// A DM's own monsters also carry whose campaign they are, which says whether they may be embedded at all.
+const OWN_SELECT = `${SOURCE_SELECT}, campaign_id, user_id`;
 
 interface MonsterSourceRow {
   id: string;
@@ -118,6 +122,8 @@ interface MonsterSourceRow {
   tags: string[] | null;
   description: string | null;
   stat_block: { challenge_rating?: string | null };
+  campaign_id?: string | null;
+  user_id?: string | null;
 }
 
 function toMonsterSourceRow(row: Record<string, unknown>): MonsterSourceRow {
@@ -130,6 +136,8 @@ function toMonsterSourceRow(row: Record<string, unknown>): MonsterSourceRow {
     tags: (row.tags as string[] | null) ?? null,
     description: (row.description as string | null) ?? null,
     stat_block: row.stat_block as MonsterSourceRow["stat_block"],
+    campaign_id: (row.campaign_id as string | null) ?? null,
+    user_id: (row.user_id as string | null) ?? null,
   };
 }
 
@@ -157,7 +165,7 @@ async function fetchAllSourceRows(target: BatchTarget): Promise<MonsterSourceRow
   for (;;) {
     const { data, error } = target === "library"
       ? await admin.from(config.mainTable).select(SOURCE_SELECT).order("id").range(offset, offset + PAGE_SIZE - 1)
-      : await admin.from(config.mainTable).select(SOURCE_SELECT).eq("open5e_import", false).order("id")
+      : await admin.from(config.mainTable).select(OWN_SELECT).eq("open5e_import", false).order("id")
         .range(offset, offset + PAGE_SIZE - 1);
     if (error) throw new Error(`Failed to read ${config.mainTable}: ${error.message}`);
     const page = (data ?? []) as Record<string, unknown>[];
@@ -208,7 +216,10 @@ async function findStaleCandidates(
   target: BatchTarget,
   provider: EmbeddingProvider,
 ): Promise<{ stale: Candidate[]; scanned: number }> {
-  const [rows, storedById] = await Promise.all([fetchAllSourceRows(target), fetchAllStoredMeta(target)]);
+  const [allRows, storedById] = await Promise.all([fetchAllSourceRows(target), fetchAllStoredMeta(target)]);
+  // Rows whose campaign chose No AI are never embedded; library rows have no campaign and pass.
+  const may = await embeddable(admin, "embed-monsters", allRows);
+  const rows = allRows.filter(may);
 
   const stale: Candidate[] = [];
   for (const row of rows) {
@@ -353,7 +364,7 @@ async function handleSingle(user: User, body: { monster_id?: unknown }): Promise
 
   const { data: monsterData, error: monsterError } = await admin
     .from("monsters")
-    .select("id, user_id, name, monster_type, size, habitat, tags, description, stat_block")
+    .select("id, user_id, campaign_id, name, monster_type, size, habitat, tags, description, stat_block")
     .eq("id", monsterId)
     .maybeSingle();
   if (monsterError) {
@@ -368,6 +379,11 @@ async function handleSingle(user: User, body: { monster_id?: unknown }): Promise
   // service-role client above bypasses RLS. Never trust a caller-supplied
   // user id -- identity comes only from the verified bearer token.
   if (monster.user_id !== user.id) return jsonError(403, "forbidden", "That monster is not yours.");
+
+  // The campaign chose No AI: nothing of it is sent to a provider.
+  if (!(await embeddable(admin, "embed-monsters", [monster]))(monster)) {
+    return json({ embedded: false, monster_id: monsterId, reason: "ai_off" });
+  }
 
   const provider = await resolvePlatformProvider();
   if (provider instanceof Response) return provider;
@@ -444,7 +460,7 @@ async function handleMany(user: User, body: { monster_ids?: unknown }): Promise<
 
   const { data: rowData, error: rowError } = await admin
     .from("monsters")
-    .select("id, user_id, name, monster_type, size, habitat, tags, description, stat_block")
+    .select("id, user_id, campaign_id, name, monster_type, size, habitat, tags, description, stat_block")
     .in("id", ids);
   if (rowError) {
     console.error("embed-monsters many lookup failed:", rowError.message);
@@ -458,8 +474,13 @@ async function handleMany(user: User, body: { monster_ids?: unknown }): Promise<
   // Per row, as handleSingle does: a DM may only embed their own monsters, and
   // monsters carry no campaign rule (null), so one foreign id is reported in
   // `forbidden` without sinking the rest of a bulk copy's batch.
-  const { allowed, forbidden, notFound } = authorizeRows<MonsterSourceRow & OwnedRow>(ids, rows, user.id, null);
-  const result = { embedded: [] as string[], unchanged: [] as string[], forbidden, notFound };
+  const authorised = authorizeRows<MonsterSourceRow & OwnedRow>(ids, rows, user.id, null);
+  const { forbidden, notFound } = authorised;
+  const may = await embeddable(admin, "embed-monsters", authorised.allowed);
+  const allowed = authorised.allowed.filter(may);
+  // `off`: rows left alone because their campaign chose No AI. Handled, not failed.
+  const off = authorised.allowed.filter((r) => !may(r)).map((r) => r.id);
+  const result = { embedded: [] as string[], unchanged: [] as string[], off, forbidden, notFound };
   if (allowed.length === 0) return json(result);
 
   const provider = await resolvePlatformProvider();
@@ -555,7 +576,7 @@ async function handleAudit(user: User, body: { campaign_id?: unknown }): Promise
 
   const { data: campaign, error: campaignError } = await admin
     .from("campaigns")
-    .select("id, user_id")
+    .select("id, user_id, ai_level")
     .eq("id", campaignId)
     .maybeSingle();
   if (campaignError) {
@@ -565,6 +586,9 @@ async function handleAudit(user: User, body: { campaign_id?: unknown }): Promise
   if (!campaign || !(await isCampaignDm(admin, campaign, user.id))) {
     return jsonError(403, "forbidden", "Only the campaign's DM can do this.");
   }
+
+  // At No AI nothing is missing from the index, because nothing belongs in it.
+  if (!allowsCall(campaign.ai_level, "embed-monsters")) return json({ kinds: [{ kind: "monster", missing: [], outdated: [] }] });
 
   const provider = await resolvePlatformProvider();
   if (provider instanceof Response) return provider;

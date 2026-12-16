@@ -45,9 +45,9 @@ vi.mock("@/composables/locations/useLocations", () => ({
 vi.mock("./HabitatEditor.vue", () => ({
   default: { props: ["habitat"], emits: ["close", "delete"], template: "<div data-testid='editor'>{{ habitat.name }}<button data-testid='editor-close' @click=\"$emit('close')\" /></div>" },
 }));
-vi.mock("@/composables/ask/useCanAsk", async () => {
+vi.mock("@/composables/ask/useFamiliarAccess", async () => {
   const { ref: r } = await import("vue");
-  return { useCanAsk: () => r(true) };
+  return { useCanAskInWords: () => r(true) };
 });
 
 import LifeChapter from "./LifeChapter.vue";

@@ -3,10 +3,10 @@ import { effectScope, type EffectScope } from "vue";
 import type { AskProposal } from "@edge-shared/agent/askContract";
 
 const mocks = vi.hoisted(() => ({ start: vi.fn() }));
-const state = vi.hoisted(() => ({ aiEnabled: true, affordable: true, loading: false }));
+const state = vi.hoisted(() => ({ canGenerate: true, affordable: true, loading: false }));
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ get isAiEnabled() { return state.aiEnabled; }, activeCampaign: { name: "Sugarwell" } }),
+  useCampaignStore: () => ({ get canGenerate() { return state.canGenerate; }, activeCampaign: { name: "Sugarwell" } }),
 }));
 vi.mock("@/composables/ai/useAiCredits", () => ({
   // Landscape is one and a half times square, as the server prices it.
@@ -38,7 +38,7 @@ describe("useSceneIllustrationAskAdapter", () => {
   beforeEach(() => {
     mocks.start.mockReset().mockResolvedValue({ jobId: "j1" });
     insertScene.mockReset();
-    Object.assign(state, { aiEnabled: true, affordable: true, loading: false });
+    Object.assign(state, { canGenerate: true, affordable: true, loading: false });
     openNote();
   });
   afterEach(() => { scope?.stop(); scope = null; });
@@ -53,9 +53,9 @@ describe("useSceneIllustrationAskAdapter", () => {
 
   it("blocks with AI off, a short balance, and an empty or overlong scene", async () => {
     const adapter = useSceneIllustrationAskAdapter();
-    state.aiEnabled = false;
+    state.canGenerate = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("system");
-    state.aiEnabled = true;
+    state.canGenerate = true;
     state.affordable = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("credits");
     state.affordable = true;

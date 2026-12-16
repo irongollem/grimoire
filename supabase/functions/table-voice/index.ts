@@ -66,8 +66,8 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
       return { id: data.id as string, user_id: data.user_id as string, campaign_id: data.campaign_id as string, narrator_voice: data.narrator_voice, kind: data.kind as string };
     },
 
-    // The DM only. The table's voices follow the table switch; Ooru, in Ask, follows the campaign's AI switch alone.
-    loadCampaign: (campaignId, userId, aiSwitch) => loadAiCampaign(admin, campaignId, userId, { aiSwitch, forbiddenMessage: VOICE_MESSAGES.forbidden }),
+    // The DM only. The table's voices need the table grant as well as Everything; Ooru, in Ask, needs Everything alone.
+    loadCampaign: (campaignId, userId, aiSwitch) => loadAiCampaign(admin, campaignId, userId, { call: "table-voice", table: aiSwitch === "table", forbiddenMessage: VOICE_MESSAGES.forbidden }),
     rateLimit: (userId) => checkRateLimit(admin, userId, "table_voice"),
 
     keyFits: (sessionId, line, key) => lineKeyFits(Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", sessionId, line, key),

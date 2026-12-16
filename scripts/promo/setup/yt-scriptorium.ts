@@ -58,8 +58,8 @@ export async function setupYtScriptorium(): Promise<void> {
   if (!existsSync(HOUND_FILE)) throw new Error(`The glass hound watercolour is missing: ${HOUND_FILE}`);
   runSqlFile(localDb(), `begin; ${sweepBooksSql()} commit;`);
   await setupHandouts();
-  // The demo copy has AI off and the fixture is Pro, so the one-time "Your Pro plan includes AI credits" chooser
-  // would open over the first click of a take. The fixture has answered it (as "Not now"), which leaves AI off.
+  // The demo copy has smart search only (`settleAiChoice`) and the fixture is Pro, so the one-time "Your Pro plan includes AI credits" chooser
+  // would open over the first click of a take. The fixture has answered it already, which leaves the campaign at smart search only.
   const owner = sql(localDb(), `select id from auth.users where email = ${quote(FIXTURE_EMAIL)}`);
   runSqlFile(
     localDb(),

@@ -285,7 +285,7 @@ async function handleStylize(userId: string, body: Record<string, unknown>, repo
   // whether the source table itself carries a campaign_id (monsters don't).
   // DMs only: no player surface calls this, and it spends the campaign's
   // credits (see _shared/campaignAccess.ts).
-  const load = await loadAiCampaign(admin, campaignId, userId);
+  const load = await loadAiCampaign(admin, campaignId, userId, { call: "forge-mini" });
   if (!load.ok) return load.response;
 
   const cfg = SOURCE_CONFIG[sourceTable];
@@ -482,11 +482,11 @@ async function handleSculptAction(
   if (!existing) return jsonError(404, "not_found", "That mini could not be found.");
   const mini = existing as Pick<MiniRow, "id" | "user_id" | "campaign_id" | "format" | "status" | "stylized_image_url" | "sculpt_count">;
   if (mini.user_id !== userId) return jsonError(403, "forbidden", "That mini is not yours.");
-  // Sculpt/resculpt call Meshy (AI) regardless of `paid`, so both need the campaign's AI switch (null blocks, same as
-  // false) and the caller must still be a DM of that campaign: owning the mini is not enough once they have left the
+  // Sculpt/resculpt call Meshy (AI) regardless of `paid`, so both need the campaign at Everything (unchosen
+  // blocks too) and the caller must still be a DM of that campaign: owning the mini is not enough once they have left the
   // table. The mini's own campaign_id (set at stylize time) is the source of truth here, not a request-supplied one.
   if (!mini.campaign_id) return jsonError(403, "ai_disabled", "AI is turned off for this campaign.");
-  const load = await loadAiCampaign(admin, mini.campaign_id, userId);
+  const load = await loadAiCampaign(admin, mini.campaign_id, userId, { call: "forge-mini" });
   if (!load.ok) return load.response;
 
   const gate = paid ? canSculpt : canResculpt;

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RgbaPixels } from "@/illuminator/paint/brushes/tipFromImage";
 import { checkDescription, readableRefusal, tipsFromSheet, useDescribedTips, type DescribedTipsDeps } from "@/illuminator/paint/useDescribedTips";
 
-const store = reactive({ activeCampaignId: "camp-1" as string | null, isAiEnabled: true });
+const store = reactive({ activeCampaignId: "camp-1" as string | null, canGenerate: true });
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => store }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ isDM: true }) }));
 vi.mock("@/composables/ai/useAiCredits", () => ({ useAiCredits: () => ({ costOf: () => 50 }) }));
@@ -34,7 +34,7 @@ const fakeDeps = (pixels: RgbaPixels = sheet()) => ({
 
 beforeEach(() => {
   store.activeCampaignId = "camp-1";
-  store.isAiEnabled = true;
+  store.canGenerate = true;
 });
 
 describe("the description's length", () => {
@@ -81,7 +81,7 @@ describe("who may ask", () => {
     const deps = fakeDeps();
     const d = useDescribedTips(deps);
     expect(await d.describe("a dab", "camp-2")).toBeNull();
-    store.isAiEnabled = false;
+    store.canGenerate = false;
     expect(await d.describe("a dab", "camp-1")).toBeNull();
     expect(deps.fetchSheet).not.toHaveBeenCalled();
     expect(d.error.value).toContain("switched off");

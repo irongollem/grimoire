@@ -256,7 +256,7 @@ const imageCost = computed(
 );
 
 const showAiButton = computed(
-  () => !!aiKind && !!aiContext?.trim() && !disabled && campaign.isAiEnabled,
+  () => !!aiKind && !!aiContext?.trim() && !disabled && campaign.canGenerate,
 );
 
 const illuminateOpen = ref(false);
@@ -275,13 +275,13 @@ function onIlluminated(url: string) {
 
 const refineOpen = ref(false);
 const showRefineButton = computed(
-  () => !!aiKind && !!modelValue && !disabled && campaign.isAiEnabled && !expectTransparency && !cutoutFrom,
+  () => !!aiKind && !!modelValue && !disabled && campaign.canGenerate && !expectTransparency && !cutoutFrom,
 );
 
 const router = useRouter();
 const { isVisible: simulacrumVisible } = useSimulacrumConfig();
 const showMiniButton = computed(
-  () => !!miniSource && !!modelValue && simulacrumVisible.value && !disabled && campaign.isAiEnabled,
+  () => !!miniSource && !!modelValue && simulacrumVisible.value && !disabled && campaign.canGenerate,
 );
 
 function goToMiniForge() {
@@ -296,7 +296,7 @@ const { isGenerating: isCutoutGenerating, error: cutoutError, generate: generate
 const cutoutCost = computed(
   () => wholeCredits(costOf("entity_cutout", { size: "1024x1536" }) * imageMultiplierFor("openai")),
 );
-const showCutoutButton = computed(() => !!cutoutFrom && !disabled && campaign.isAiEnabled);
+const showCutoutButton = computed(() => !!cutoutFrom && !disabled && campaign.canGenerate);
 const cutoutDisabled = computed(() => isCutoutGenerating.value || disabled || !cutoutFrom?.hasPicture);
 
 async function runCutoutGenerate() {

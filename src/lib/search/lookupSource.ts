@@ -11,6 +11,8 @@ export interface LookupSource {
   placeholder: string;
   /** The box's accessible name. */
   boxLabel: string;
+  /** A line under the box saying how the search reads, or null (#1449: a DM's campaign with no AI matches words only). */
+  boxNote: string | null;
   /** Each row names its kind, under `groupsHeading`; false where each group carries its own heading instead. */
   kindLabels: boolean;
   /** The one heading over `groups`; null where the groups name themselves. */
@@ -31,7 +33,10 @@ export interface LookupSource {
   failedMessage: Readonly<Ref<string | null>>;
   showProUpsell: Readonly<Ref<boolean>>;
   dismissProUpsell: () => void;
+  /** Words typed here may be put to the Familiar as a question. */
   canAsk: Readonly<Ref<boolean>>;
+  /** The Familiar opens from here (#1449: for every DM, AI or not), so its row ends the list even where nothing can be asked. */
+  canOpenFamiliar: Readonly<Ref<boolean>>;
   /** What is being read in place of the results, or null; the surface's `detail` slot draws it. */
   reading: Readonly<Ref<object | null>>;
   /** Opens one result of `ruleGroups` or `groups` to read. */
