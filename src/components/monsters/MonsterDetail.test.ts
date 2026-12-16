@@ -5,6 +5,8 @@ import { ref, defineComponent, h } from "vue";
 import MonsterDetail from "./MonsterDetail.vue";
 import type { Monster } from "@/types/monster.types";
 import { createPinia, setActivePinia } from "pinia";
+import { useAskUiStore } from "@/stores/ui/ask";
+import { useAskFormFillStore } from "@/stores/ui/askFormFill";
 
 /**
  * Covers the Copy to campaign wiring (#598, wave 2) only. MonsterDetail's own
@@ -60,6 +62,7 @@ vi.mock("@/composables/library/useSourceTitles", () => ({
   }),
 }));
 const viewport = vi.hoisted(() => ({ mobile: false }));
+const gameSystem = vi.hoisted(() => ({ key: "dnd5e-2024" }));
 vi.mock("@vueuse/core", async (importOriginal) => {
   const { ref: vueRef } = await import("vue");
   return {
@@ -84,7 +87,7 @@ vi.mock("@/stores/auth", () => ({
 }));
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ canGenerate: false, activeCampaignId: ref("campaign-1") }),
+  useCampaignStore: () => ({ canGenerate: false, activeCampaignId: ref("campaign-1"), get activeGameSystem() { return gameSystem.key; } }),
 }));
 
 vi.mock("@/composables/locations/useLocations", () => ({
@@ -431,5 +434,54 @@ describe("MonsterDetail — AI provenance only follows real content edits (#606)
     actionBar(w).vm.$emit("save");
     await settle();
     expect(updateMonster.mock.calls[0]![0].update).toEqual({ tags: ["swamp"] });
+  });
+});
+
+describe("MonsterDetail: Advise on CR (#1449)", () => {
+  afterEach(() => {
+    gameSystem.key = "dnd5e-2024";
+    document.body.innerHTML = "";
+  });
+
+  // Bug: the button drawn for a system with no bestiary, or on a library monster it cannot write into.
+  it.each([
+    { label: "an owned monster in a 5e campaign", system: "dnd5e-2024", shared: false, shown: true },
+    { label: "a system with no bestiary", system: "generic", shared: false, shown: false },
+    { label: "a read-only library monster", system: "dnd5e-2024", shared: true, shown: false },
+  ])("button for $label: $shown", ({ system, shared, shown }) => {
+    gameSystem.key = system;
+    const w = mountDetail(monster({ is_shared: shared }));
+    expect(findButton(w, "Advise on CR") !== undefined).toBe(shown);
+  });
+
+  // Bug: the phone layout offered Advise on CR for a read-only library monster (the desktop bar is not drawn for one, so only the phone prop shows it).
+  it.each([
+    { shared: false, flag: true },
+    { shared: true, flag: false },
+  ])("tells the phone layout canAdvise=$flag when shared=$shared", ({ shared, flag }) => {
+    viewport.mobile = true;
+    try {
+      const w = mountDetail(monster({ is_shared: shared }));
+      expect(w.findComponent({ name: "MonsterEditMobile" }).props("canAdvise")).toBe(flag);
+    } finally {
+      viewport.mobile = false;
+    }
+  });
+
+  // Bug: the card opened unbound, so Apply never reaches this form; or starting from the wrong fields.
+  it("opens the card bound to this form: it starts from AC and hit points and Apply writes the CR field", async () => {
+    const w = mountDetail(monster());
+    await findButton(w, "Advise on CR")!.trigger("click");
+    const pending = useAskUiStore().pendingAdvisor;
+    expect(pending?.advisor).toBe("monster-cr");
+    const filler = useAskFormFillStore().fillerFor<string, { hp: number | null; ac: number | null }>("advisor_monster_cr", pending!.target);
+    // 7d10+21 averages 59 (7 x 5.5 + 21 = 59.5, floored).
+    expect(filler!.context()).toEqual({ hp: 59, ac: 13 });
+    filler!.apply("5");
+    await w.vm.$nextTick();
+    const bar = w.findComponent({ name: "EntityEditorActionBar" });
+    bar.vm.$emit("save");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(updateMonster.mock.calls.at(-1)![0].update.stat_block.challenge_rating).toBe("5");
   });
 });

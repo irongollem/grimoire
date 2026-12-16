@@ -45,6 +45,8 @@ Open a shared (SRD or sourcebook) monster and click **Customize** to get your ow
 - **Initiative**: leave blank to use the creature's DEX modifier; set a number here only to override it with a fixed 2024-style initiative bonus.
 - **Speed**: walk, fly, swim, burrow, and climb, each independently.
 
+**Advise on CR** (a button in the editor, near the top on a computer and beside the Stat Block heading on a phone) opens the Monster CR card in the Familiar. It starts from this monster's armor class and hit points; you add the damage it deals in a round (every attack of its turn landing) and either its attack bonus or its save DC. The card shows a challenge rating with its working, the XP and the proficiency bonus that rating carries, and **Apply to monster** puts the rating in the Challenge Rating field. It is an estimate, not a ruling: traits such as resistances, regeneration or legendary actions are not counted, so real monsters often land a rating higher. It costs nothing and does not use AI. The same card is in the Familiar's Advise shelf for a creature you have not built yet.
+
 ## Ability scores
 
 Enter STR, DEX, CON, INT, WIS, and CHA. Modifiers are computed automatically.

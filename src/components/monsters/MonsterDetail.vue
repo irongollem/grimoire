@@ -13,6 +13,7 @@
     :is-duplicating="duplicating"
     :is-sending-to-scriptorium="sendingToScriptorium"
     :can-generate="canGenerate"
+    :can-advise="canAdvise"
     @save="save"
     @cancel="onCancel"
     @delete="remove"
@@ -21,6 +22,7 @@
     @customize="customize"
     @scriptorium="sendToScriptorium"
     @generate="generateSheet()"
+    @advise="openCrAdvisor()"
     @update:image-url="onPortraitUrlUpdate($event)"
     @update:focal-point="onPortraitFocalUpdate($event)"
     @update:cutout-url="onCutoutUrlUpdate($event)"
@@ -64,6 +66,14 @@
           :icon="IconGenerate"
           label="Generate"
           @click="generateSheet()"
+        />
+        <AppButton
+          v-if="canAdvise"
+          variant="subtle"
+          size="md"
+          label="Advise on CR"
+          data-testid="monster-advise-cr"
+          @click="openCrAdvisor()"
         />
         <!-- Send to Scriptorium + Copy to campaign… fold into one "Send to…"
              menu (#895) — the same shared control the NPC editor already
@@ -275,6 +285,9 @@ import EntitySendMenu from "@/components/common/entity/EntitySendMenu.vue";
 import MonsterEditMobile from "@/components/monsters/MonsterEditMobile.vue";
 import { useOpenGenerator } from "@/composables/ask/useOpenGenerator";
 import { useAskFormFill } from "@/ai/ask/useAskFormFill";
+import { useAdvisorOpen } from "@/ai/ask/useAdvisorOpen";
+import { useGameSystem } from "@/composables/rules/useGameSystem";
+import { crStartFields, type MonsterCrContext } from "@/systems/dnd5e/monsterCr/startFields";
 import { toTiptapJson } from "@/ai/useNpcGeneration";
 import { markEdited } from "@/ai/provenance";
 import { deepEqual } from "@/lib/utils";
@@ -499,6 +512,21 @@ const { bind: bindSheet } = useAskFormFill<MonsterAiGenerated>("monster_sheet", 
 function generateSheet() {
   openGenerator("monster_sheet", { target: bindSheet("monster", form.name.trim() || "New monster") });
 }
+
+// "Advise on CR" opens the Monster CR card in the Familiar with this stat block's AC and hit points; its Apply writes the CR field (nothing is saved).
+// Not on a read-only library monster: there is no field to write into.
+const { offers } = useGameSystem();
+const canAdvise = computed(() => offers("bestiary") && !isShared.value);
+const { open: openCrAdvisor } = useAdvisorOpen<string, MonsterCrContext>(
+  "monster-cr",
+  {
+    context: () => crStartFields(form.sb),
+    apply: (cr) => {
+      form.sb.challenge_rating = cr;
+    },
+  },
+  { type: "monster", name: () => form.name.trim() || "New monster", record: () => props.monster?.id ?? null },
+);
 
 function onAiGenerated(result: MonsterAiGenerated) {
   form.name = result.name;
