@@ -5,6 +5,7 @@ import {
   nearestOnPolyline,
   polylineBounds,
   resample,
+  subdivide,
 } from "@/mapwright/lib/polyline";
 import type { Point } from "@/mapwright/public/types";
 
@@ -46,6 +47,28 @@ describe("resample", () => {
     expect(resample(bent, 0)).toEqual([
       [0, 0],
       [3, 10],
+    ]);
+  });
+});
+
+describe("subdivide", () => {
+  it("cuts each segment on its own, keeping every drawn point", () => {
+    // Bug: cuts spread by the length of the whole line, which move when the line grows.
+    const short: Point[] = [
+      [0, 0],
+      [7, 0],
+    ];
+    expect(subdivide(short, 4)).toEqual([
+      [0, 0],
+      [3.5, 0],
+      [7, 0],
+    ]);
+    expect(subdivide([...short, [7, 5]], 4)).toEqual([
+      [0, 0],
+      [3.5, 0],
+      [7, 0],
+      [7, 2.5],
+      [7, 5],
     ]);
   });
 });

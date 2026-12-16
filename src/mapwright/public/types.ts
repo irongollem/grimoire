@@ -40,12 +40,16 @@ export type TownStrokeKind = (typeof TOWN_STROKES)[number];
 export type LandStrokeKind = (typeof LAND_STROKES)[number];
 export type StrokeKind = TownStrokeKind | LandStrokeKind;
 
-/** One pen-down path of the brush. A later stroke outranks an earlier one. */
+/** One shape painted with the brush. A later stroke outranks an earlier one. */
 export interface Stroke<K extends StrokeKind = StrokeKind> {
   id: string;
   kind: K;
-  /** At least one point. For "river": in flow order, source first. */
-  points: Point[];
+  /**
+   * The pen-down paths: one, plus one for each time the shape was extended. An area kind covers their union
+   * (they are not joined up; a path of one point is a dab). For "river" each runs on from the one before,
+   * source first.
+   */
+  paths: Point[][];
   /** Brush radius in metres. For "river": the half-width at the mouth. */
   radius: number;
 }

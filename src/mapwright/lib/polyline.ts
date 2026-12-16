@@ -42,6 +42,19 @@ export function resample(points: readonly Point[], spacing: number): Point[] {
   return out;
 }
 
+/**
+ * Each segment cut into equal parts no longer than `spacing`, every drawn point kept. A segment's cuts depend
+ * on its own two ends only, so adding to a line never moves what was already there.
+ */
+export function subdivide(points: readonly Point[], spacing: number): Point[] {
+  const out = points.slice(0, 1).map(([x, y]): Point => [x, y]);
+  for (let i = 1; i < points.length; i++) {
+    const cut = resample([points[i - 1], points[i]], spacing);
+    for (let k = 1; k < cut.length; k++) out.push(cut[k]);
+  }
+  return out;
+}
+
 /** Chaikin corner cutting, with both ends pinned so a line starts and stops where it was drawn. */
 export function chaikin(points: readonly Point[], times: number): Point[] {
   let current = points.map(([x, y]): Point => [x, y]);

@@ -23,7 +23,7 @@ export interface PathJob {
   from: Point;
   to: Point;
   lod: number;
-  within?: Rect;
+  within: Rect;
   maxNodes?: number;
 }
 

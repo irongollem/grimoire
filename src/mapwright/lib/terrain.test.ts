@@ -21,10 +21,10 @@ const spec = (over: Partial<TerrainSpec> = {}, profile: Partial<TerrainProfile> 
   ...over,
 });
 
-const stroke = (kind: Stroke["kind"], points: Stroke["points"], radius = 60): Stroke => ({
+const stroke = (kind: Stroke["kind"], points: Stroke["paths"][number], radius = 60): Stroke => ({
   id: `${kind}-1`,
   kind,
-  points,
+  paths: [points],
   radius,
 });
 
@@ -143,5 +143,43 @@ describe("compileTerrain", () => {
     expect(() => compileTerrain(spec()).window({ rect: { x0: 0, y0: 0, x1: 100_000, y1: 100_000 }, lod: 2 })).toThrow(
       /too large/,
     );
+  });
+
+  it("ranks a generator's proposal below the pins and the brush", () => {
+    // Bug: the town's proposed river passed off as a brush stroke, flooding a pinned temple.
+    const river = stroke("river", [[-200, 0], [200, 0]], 20);
+    const pins = [{ x: 0, y: 0, radius: 60 }];
+    const flooded = compileTerrain(spec({ proposed: [river] }, { bias: 60 }));
+    const pinned = compileTerrain(spec({ proposed: [river], pins }, { bias: 60 }));
+    expect(flooded.height(0, 0, 2)).toBeLessThan(0);
+    expect(pinned.height(0, 0, 2)).toBeGreaterThan(0);
+    // The river is not drawn through the temple either, and still is on both sides of it.
+    expect(pinned.courses.length).toBe(2);
+    expect(pinned.courses.flatMap((c) => c.points).some(([x]) => Math.abs(x) < 10)).toBe(false);
+    expect(pinned.waterLines.length).toBe(2);
+  });
+
+  it("applies the proposal to the seed's ground, under the brush", () => {
+    // Bug: a proposal added after the strokes, so a continent's outline drowns brushed land.
+    const sink = compileTerrain(spec({ strokes: [stroke("land", [[0, 0]])] }), (point) => {
+      point.height -= 500;
+    });
+    expect(sink.height(0, 0, 2)).toBeGreaterThan(0);
+    expect(sink.height(900, 900, 2)).toBeLessThan(-400);
+  });
+
+  it("never lowers ground under a pin", () => {
+    // Bug: a pin that flattens a hill down to its footing.
+    const high = spec({}, { bias: 200 });
+    const pinned = compileTerrain({ ...high, pins: [{ x: 0, y: 0, radius: 80 }] });
+    for (const x of [0, 20, 50]) expect(pinned.height(x, 0, 2)).toBe(compileTerrain(high).height(x, 0, 2));
+  });
+
+  it.each([
+    ["inside out", { x0: 100, y0: 0, x1: -100, y1: 10 }],
+    ["not a number", { x0: Number.NaN, y0: 0, x1: 10, y1: 10 }],
+  ])("refuses a rect that is %s", (_name, rect) => {
+    // Bug: a negative size slipping under the node cap and coming back as zeros.
+    expect(() => compileTerrain(spec()).window({ rect, lod: 2 })).toThrow(/inside out/);
   });
 });

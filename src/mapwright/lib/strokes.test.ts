@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { nearestOnPolyline } from "@/mapwright/lib/polyline";
-import { compileStrokes, type TerrainPoint } from "@/mapwright/lib/strokes";
+import { clipCourses, clipLines, compileStrokes, type TerrainPoint } from "@/mapwright/lib/strokes";
 import { LAND_STROKES, TOWN_STROKES, type Point, type Stroke, type StrokeKind } from "@/mapwright/public/types";
 
 const depths = { waterDepth: 8, rise: 100 };
@@ -14,10 +14,13 @@ const line: Point[] = [
   [100, 0],
 ];
 
-const stroke = (kind: StrokeKind, points: Point[] = line, radius = 10): Stroke => ({
+const stroke = (kind: StrokeKind, points: Point[] = line, radius = 10): Stroke => extended(kind, [points], radius);
+
+/** A shape of several pen paths. */
+const extended = (kind: StrokeKind, paths: Point[][], radius = 10): Stroke => ({
   id: `${kind}-${radius}`,
   kind,
-  points,
+  paths,
   radius,
 });
 
@@ -97,6 +100,38 @@ describe("area strokes", () => {
     expect(sample(dab, 5, -5).height).toBe(70);
   });
 
+  it("keeps the soft edge beyond the radius, beside the line and off both ends", () => {
+    // Bug: boxes padded by the radius alone, so the outer half of the feather is cut off square.
+    for (const [x, y] of [
+      [50, 11],
+      [50, -11],
+      [111, 0],
+      [-11, 0],
+    ]) {
+      expect(sample([stroke("water")], x, y).height).toBeLessThan(20);
+    }
+  });
+
+  it("covers the union of an extended shape's paths without joining them up", () => {
+    // Bug: only the first path painted, or the paths strung into one line across the gap between them.
+    const shape = [
+      extended("high", [
+        [
+          [0, 0],
+          [100, 0],
+        ],
+        [],
+        [
+          [200, 0],
+          [300, 0],
+        ],
+        [[400, 0]],
+      ]),
+    ];
+    for (const x of [50, 250, 400]) expect(sample(shape, x, 0).height).toBe(120);
+    for (const x of [150, 350]) expect(sample(shape, x, 0).height).toBe(20);
+  });
+
   it.each<[string, Stroke]>([
     ["no points", stroke("high", [])],
     ["radius 0", stroke("high", line, 0)],
@@ -169,16 +204,38 @@ describe("river courses", () => {
     expect(sample(river, 95, 8).height).toBeLessThan(0);
   });
 
-  it("holds a long river to 256 segments", () => {
-    // Bug: spacing from the radius alone, a thousand-kilometre river of millions of points.
-    const course = courseFor(
-      [
-        [0, 0],
-        [1_000_000, 0],
-      ],
-      10,
-    );
-    expect(course.points.length).toBeLessThanOrEqual(257);
+  it("does not move the upper course of a long river when it is drawn further", () => {
+    // Bug: a spacing or a second resample over the whole length, so one more point at the mouth shifted the
+    // far upper course by tens of metres.
+    const long: Point[] = Array.from({ length: 41 }, (_, i): Point => [i * 2500, (i % 2) * 730]);
+    const before = courseFor(long, 200).points;
+    // A reach as long again as the river, so anything measured over the whole length changes.
+    const after = courseFor([...long, [200_000, 1234]], 200).points;
+    expect(before.length).toBeGreaterThan(1000);
+    expect(after.slice(0, before.length - 4)).toEqual(before.slice(0, -4));
+  });
+
+  it("runs a river's paths on from one another as one course", () => {
+    // Bug: a course per path, a gap left dry, or the shared join point doubled into a segment of no length.
+    const whole = courseFor(zigzag);
+    const parts = compileStrokes(
+      [extended("river", [zigzag.slice(0, 3), [], zigzag.slice(2)])],
+      depths,
+    ).courses;
+    expect(parts).toEqual([whole]);
+    const gapped = [
+      extended("river", [
+        [
+          [0, 0],
+          [50, 0],
+        ],
+        [
+          [150, 0],
+          [200, 0],
+        ],
+      ]),
+    ];
+    expect(sample(gapped, 100, 0).height).toBe(-8);
   });
 
   it.each<[string, Point[]]>([
@@ -221,5 +278,94 @@ describe("river courses", () => {
         if (hit.distance >= 1.25 * w) expect(point).toEqual(base());
       }
     }
+  });
+});
+
+describe("clipping", () => {
+  const row: Point[] = [0, 1, 2, 3, 4].map((x): Point => [x, 0]);
+
+  it.each<[string, number, number[][]]>([
+    ["a dry point is removed and splits the line", 2, [[0, 1], [3, 4]]],
+    ["a dry midpoint breaks the segment and keeps both its ends", 2.5, [[0, 1, 2], [3, 4]]],
+    ["a piece of one point is dropped", 1, [[2, 3, 4]]],
+    ["a piece of one point is dropped at the far end too", 3, [[0, 1, 2]]],
+  ])("%s", (_name, at, pieces) => {
+    // Bug: a line drawn across dry ground, or a stray single point left behind.
+    const out = clipLines([row], (x) => x === at);
+    expect(out.map((piece) => piece.map(([x]) => x))).toEqual(pieces);
+  });
+
+  it("slices a course's half-widths with its points", () => {
+    // Bug: every piece taking the widths from the source end.
+    const course = { strokeId: "r", points: row, halfWidth: [10, 11, 12, 13, 14] };
+    const out = clipCourses([course], (x) => x === 2);
+    expect(out.map((piece) => [piece.strokeId, piece.halfWidth])).toEqual([
+      ["r", [10, 11]],
+      ["r", [13, 14]],
+    ]);
+  });
+});
+
+describe("a later mark over water", () => {
+  const long: Point[] = [
+    [0, 0],
+    [400, 0],
+  ];
+  const across: Point[] = [
+    [200, -50],
+    [200, 50],
+  ];
+  const river = stroke("river", long);
+  const over = (kind: StrokeKind) => stroke(kind, across, 30);
+
+  it.each<StrokeKind>(["land", "high", "range"])("%s painted over a river takes the course away there", (kind) => {
+    // Bug: a renderer drawing a river the DM painted over.
+    const { courses, waterLines } = compileStrokes([river, over(kind)], depths);
+    expect(courses.map((course) => course.strokeId)).toEqual([river.id, river.id]);
+    expect(courses.flatMap((course) => course.points).filter(([x]) => Math.abs(x - 200) < 20)).toEqual([]);
+    expect(waterLines).toEqual(courses.map((course) => course.points));
+  });
+
+  it.each<StrokeKind>(["forest", "clear", "water", "sea", "river"])("%s leaves the course whole", (kind) => {
+    // Bug: any later stroke counted as erasing, or the probe starting dry.
+    const whole = compileStrokes([river], depths).courses[0];
+    expect(compileStrokes([river, over(kind)], depths).courses[0]).toEqual(whole);
+  });
+
+  it("does not let an earlier mark erase", () => {
+    // Bug: the probe run through every stroke, not only the later ones.
+    expect(compileStrokes([over("high"), river], depths).courses).toEqual(compileStrokes([river], depths).courses);
+  });
+
+  it("keeps a course where the water has no depth at all", () => {
+    // Bug: height 0 read as dry although nothing lifted it.
+    expect(compileStrokes([river], { waterDepth: 0, rise: 100 }).courses).toHaveLength(1);
+  });
+
+  it.each<StrokeKind>(["water", "sea"])("gives the drawn lines of %s, cut finer and clipped", (kind) => {
+    // Bug: water missing from the lines, corners cut off by the resampling, a dab listed, or land over it ignored.
+    const bend: Point[] = [
+      [0, 0],
+      [15, 0],
+      [15, 15],
+    ];
+    const painted = extended(kind, [bend, [[90, 90]]]);
+    const [first] = compileStrokes([painted], depths).waterLines;
+    expect(compileStrokes([painted], depths).waterLines).toHaveLength(1);
+    expect(first).toEqual([
+      [0, 0],
+      [7.5, 0],
+      [15, 0],
+      [15, 7.5],
+      [15, 15],
+    ]);
+    const crossed = compileStrokes([stroke(kind, long), over("land")], depths).waterLines;
+    expect(crossed).toHaveLength(2);
+    expect(compileStrokes([over("land"), stroke(kind, long)], depths).waterLines).toHaveLength(1);
+  });
+
+  it("gives no water line for a mark that is not water", () => {
+    // Bug: every painted path reported as something to cross.
+    expect(compileStrokes([stroke("forest"), stroke("high")], depths).waterLines).toEqual([]);
   });
 });

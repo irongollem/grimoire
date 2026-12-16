@@ -5,7 +5,7 @@ import { compileTerrain, type TerrainSpec } from "@/mapwright/lib/terrain";
 const terrain: TerrainSpec = {
   seed: 3,
   profile: { top: 8, bottom: 2, relief: 20, gain: 0.5, bias: 30, waterDepth: 6, rise: 10, greenery: 0.5 },
-  strokes: [{ id: "r", kind: "river", points: [[0, -200], [0, 200]], radius: 12 }],
+  strokes: [{ id: "r", kind: "river", paths: [[[0, -200], [0, 200]]], radius: 12 }],
   pins: [],
 };
 

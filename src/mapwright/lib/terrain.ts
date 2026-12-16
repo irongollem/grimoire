@@ -1,7 +1,8 @@
 /*
  * The ground of a Mapwright sheet, sampled at world coordinates with a level of detail (#1456). Precedence is
- * brush > pins > sliders > seed, so the pass at a point runs the other way round: the seed's noise (shaped by
- * the sliders, which arrive as the profile), then the pins, then the strokes in the order drawn.
+ * brush > pins > sliders > seed, so the pass at a point runs the other way round: the seed's proposal (noise
+ * shaped by the sliders, which arrive as the profile, then whatever the generator proposes on top), then the
+ * pins, then the DM's strokes in the order drawn.
  *
  * Everything is a pointwise function of position: nothing reads a neighbouring sample or a view. That is what
  * lets a window refine the ground without moving what a coarser level drew.
@@ -9,8 +10,8 @@
 import { stage } from "@/mapwright/lib/hash";
 import { nodeCeil, nodeFloor, stepOf } from "@/mapwright/lib/lattice";
 import { fbm, fbmResidual, type FbmSpec } from "@/mapwright/lib/noise";
-import { compileStrokes, type Course, type TerrainPoint } from "@/mapwright/lib/strokes";
-import type { Rect, Seed, Stroke } from "@/mapwright/public/types";
+import { clipCourses, clipLines, compileStrokes, type Course, type TerrainPoint } from "@/mapwright/lib/strokes";
+import type { Point, Rect, Seed, Stroke } from "@/mapwright/public/types";
 
 /** What the sliders come to. Each generator has its own table from sliders to this. */
 export interface TerrainProfile {
@@ -42,9 +43,19 @@ export interface GroundPin {
 export interface TerrainSpec {
   seed: Seed;
   profile: TerrainProfile;
+  /** Features the generator proposes (a town's river when none was brushed). Pins and the brush outrank them. */
+  proposed?: readonly Stroke[];
+  /** The DM's brush. */
   strokes: readonly Stroke[];
   pins: readonly GroundPin[];
 }
+
+/**
+ * What a generator adds to the seed's noise before any mark of the DM's: a continent's outline, a climate's
+ * forests, a valley. It changes `point` in place. To keep the level-of-detail guarantee it reads only the point,
+ * its position and its lod (never a neighbour), and never sets height from cover, which is not always worked out.
+ */
+export type Proposal = (point: TerrainPoint, x: number, y: number, lod: number) => void;
 
 export type Channel = keyof TerrainPoint;
 
@@ -73,9 +84,15 @@ export interface Terrain {
   at(x: number, y: number, lod: number): TerrainPoint;
   /** Every node from the rect, snapped outward. */
   window(request: WindowRequest): TerrainWindow;
-  /** Metres: the most the height at this lod can differ from the height at full detail. */
+  /**
+   * Metres: the most the height at this lod can differ from the height at full detail. It counts the kernel's
+   * noise only: a proposal that adds detail by lod, or steepens the height it is given, adds to it.
+   */
   residual(lod: number): number;
+  /** Rivers, proposed then brushed, without the stretches a higher-ranking mark painted over. */
   readonly courses: readonly Course[];
+  /** The courses and the brushed lines of water, for seeing a crossing narrower than a step. */
+  readonly waterLines: readonly (readonly Point[])[];
 }
 
 /** 2048 x 2048: more is a mistake in the lod, and would take the worker down with it. */
@@ -88,12 +105,33 @@ const COVER = stage("terrain.cover");
 /** How wide, in noise units, the edge of a wood is between open ground and closed canopy. */
 const COVER_EDGE = 0.15;
 
-export function compileTerrain(spec: TerrainSpec): Terrain {
+export function compileTerrain(spec: TerrainSpec, propose?: Proposal): Terrain {
   const { seed, profile } = spec;
   const octaves: FbmSpec = { top: profile.top, bottom: profile.bottom, gain: profile.gain };
-  const strokes = compileStrokes(spec.strokes, { waterDepth: profile.waterDepth, rise: profile.rise });
+  const depths = { waterDepth: profile.waterDepth, rise: profile.rise };
+  const proposed = compileStrokes(spec.proposed ?? [], depths);
+  const strokes = compileStrokes(spec.strokes, depths);
   const pins = spec.pins.filter((pin) => pin.radius > 0);
   const footing = 0.25 * profile.waterDepth;
+
+  /** The DM's marks: pins, then the brush over them. */
+  function mark(point: TerrainPoint, x: number, y: number): void {
+    for (const pin of pins) {
+      const dx = x - pin.x;
+      const dy = y - pin.y;
+      const t = Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy) / pin.radius);
+      const m = t * t * (3 - 2 * t);
+      point.height += m * (Math.max(point.height, footing) - point.height);
+    }
+    strokes.apply(point, x, y);
+  }
+
+  /** Whether the DM's marks turn water here into land. */
+  function dry(x: number, y: number): boolean {
+    const probe: TerrainPoint = { height: -profile.waterDepth, cover: 0, clear: 0, arid: 0, frozen: 0 };
+    mark(probe, x, y);
+    return probe.height >= 0 && probe.height > -profile.waterDepth;
+  }
 
   /** `wantCover` skips the second noise field where only the height is read, as a path search does. */
   function sample(x: number, y: number, lod: number, wantCover: boolean): TerrainPoint {
@@ -109,19 +147,16 @@ export function compileTerrain(spec: TerrainSpec): Terrain {
       const wood = 0.5 + (fbm(seed, COVER, x, y, octaves, lod) + lean) / COVER_EDGE;
       point.cover = Math.max(0, Math.min(1, wood));
     }
-    for (const pin of pins) {
-      const dx = x - pin.x;
-      const dy = y - pin.y;
-      const t = Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy) / pin.radius);
-      const m = t * t * (3 - 2 * t);
-      point.height += m * (Math.max(point.height, footing) - point.height);
-    }
-    strokes.apply(point, x, y);
+    propose?.(point, x, y, lod);
+    proposed.apply(point, x, y);
+    mark(point, x, y);
     if (point.height < 0) point.cover = 0;
     return point;
   }
 
   function window({ rect, lod, channels = ["height"] }: WindowRequest): TerrainWindow {
+    // Written this way round so that NaN fails too.
+    if (!(rect.x1 >= rect.x0 && rect.y1 >= rect.y0)) throw new Error("A window's rect is inside out or not a number.");
     const ix0 = nodeFloor(rect.x0, lod);
     const iy0 = nodeFloor(rect.y0, lod);
     const cols = nodeCeil(rect.x1, lod) - ix0 + 1;
@@ -147,6 +182,7 @@ export function compileTerrain(spec: TerrainSpec): Terrain {
     at: (x, y, lod) => sample(x, y, lod, true),
     window,
     residual: (lod) => profile.relief * fbmResidual(octaves, lod),
-    courses: strokes.courses,
+    courses: [...clipCourses(proposed.courses, dry), ...strokes.courses],
+    waterLines: [...clipLines(proposed.waterLines, dry), ...strokes.waterLines],
   };
 }
