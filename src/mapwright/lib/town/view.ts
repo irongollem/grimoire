@@ -1,0 +1,142 @@
+/*
+ * A moment of a fully grown town. The model holds the whole history; these cut it at a time `t` on the born
+ * clock without touching it, so one generated model serves every position of the population slider.
+ */
+import { SOULS_PER_DWELLING, bandOf, clamp, lerp } from "@/mapwright/lib/town/params";
+import type { Road, RoadClass, TownBand, TownModel } from "@/mapwright/public/town";
+import { ROAD_CLASSES } from "@/mapwright/public/town";
+import type { Dated, Point, View } from "@/mapwright/public/types";
+
+/** Metres: the narrowest sheet, and how the sheet widens with the town. */
+const MIN_WIDTH = 420;
+const WIDTH_PER_EXTENT = 2.4;
+const MARGIN = 160;
+/** How far the sheet leans from the centre to the crossing. */
+const CROSSING_LEAN = 0.35;
+
+const DEFAULT_ORDER: Record<TownBand, number> = { hamlet: 0.2, village: 0.3, town: 0.4, city: 0.55 };
+
+export function defaultOrderFor(souls: number): number {
+  return DEFAULT_ORDER[bandOf(souls)];
+}
+
+export function populationAt(model: TownModel, t: number): number {
+  let low = 0;
+  let high = model.dwellingBorn.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (model.dwellingBorn[mid] <= t) low = mid + 1;
+    else high = mid;
+  }
+  return Math.round((low * SOULS_PER_DWELLING) / 10) * 10;
+}
+
+/** The entry in force at `t`, as a list of one, or an empty list before the first. */
+function latest<T extends Dated>(entries: readonly T[], t: number): T[] {
+  return entries.filter((entry) => entry.born <= t).slice(-1);
+}
+
+/** The stretches of the road that exist at `t`. The first keeps the road's id, so what refers to it still does. */
+function roadPiecesAt(road: Road, t: number): Road[] {
+  const spans: [from: number, to: number][] = [];
+  let from = 0;
+  for (let i = 0; i <= road.points.length; i++) {
+    if (i < road.points.length && road.since[0][i] <= t) continue;
+    if (i - from >= 2) spans.push([from, i]);
+    from = i + 1;
+  }
+  return spans.map(([start, end], n) => {
+    const [trail, lane, street, avenue] = road.since;
+    return {
+      ...road,
+      id: n === 0 ? road.id : `${road.id}:${n}`,
+      points: road.points.slice(start, end),
+      since: [trail.slice(start, end), lane.slice(start, end), street.slice(start, end), avenue.slice(start, end)],
+    };
+  });
+}
+
+export function townAt(model: TownModel, t: number): TownModel {
+  const born = (entry: Dated) => entry.born <= t;
+  const standing = (entry: Dated & { gone: number }) => entry.born <= t && t < entry.gone;
+  const { trees } = model.outskirts;
+  const grown: number[] = [];
+  for (let i = 0; i < trees.length; i += 5) {
+    if (standing({ born: trees[i + 3], gone: trees[i + 4] })) grown.push(...trees.slice(i, i + 5));
+  }
+  return {
+    ...model,
+    dwellingBorn: model.dwellingBorn.filter((when) => when <= t),
+    roads: model.roads.flatMap((road) => roadPiecesAt(road, t)),
+    bridges: model.bridges
+      .map((bridge) => ({ ...bridge, stages: latest(bridge.stages, t) }))
+      .filter((bridge) => bridge.stages.length > 0),
+    blocks: model.blocks.filter(standing),
+    lots: model.lots
+      .filter(born)
+      .map((lot) => ({ ...lot, garden: lot.garden && born(lot.garden) ? lot.garden : null })),
+    buildings: model.buildings.filter(born).map((building) => ({ ...building, parts: building.parts.filter(born) })),
+    landmarks: model.landmarks
+      .map((landmark) => ({ ...landmark, stages: latest(landmark.stages, t) }))
+      .filter((landmark) => landmark.stages.length > 0),
+    squares: model.squares
+      .map((square) => ({ ...square, stages: latest(square.stages, t) }))
+      .filter((square) => square.stages.length > 0),
+    walls: model.walls.filter(born),
+    wards: model.wards.filter(born),
+    outskirts: {
+      ...model.outskirts,
+      fields: model.outskirts.fields.filter(standing),
+      hedges: model.outskirts.hedges.filter(standing),
+      trees: grown,
+    },
+    labels: model.labels
+      .map((label) => ({ ...label, texts: latest(label.texts, t) }))
+      .filter((label) => label.texts.length > 0),
+  };
+}
+
+/** The road at `t` cut into stretches of one class each, neighbours sharing their joint. */
+export function roadRunsAt(road: Road, t: number): { points: Point[]; roadClass: RoadClass }[] {
+  const runs: { points: Point[]; roadClass: RoadClass }[] = [];
+  let open: { points: Point[]; roadClass: RoadClass } | null = null;
+  for (let i = 0; i + 1 < road.points.length; i++) {
+    let top = -1;
+    for (let c = 0; c < ROAD_CLASSES.length; c++) {
+      if (road.since[c][i] <= t && road.since[c][i + 1] <= t) top = c;
+    }
+    if (top < 0) {
+      open = null;
+    } else if (open && open.roadClass === ROAD_CLASSES[top]) {
+      open.points.push(road.points[i + 1]);
+    } else {
+      open = { points: [road.points[i], road.points[i + 1]], roadClass: ROAD_CLASSES[top] };
+      runs.push(open);
+    }
+  }
+  return runs;
+}
+
+/** The sheet framing the town at `t`, inside the model's bounds. `aspect` is width over height. */
+export function sheetFor(model: TownModel, t: number, aspect: number): View {
+  const [x, y] = model.centre;
+  let extent = 0;
+  // A farm far down a road is in the country: framing it would show every hamlet from a city's height.
+  const farms = new Set(model.buildings.filter((b) => b.use === "farm").map((b) => b.lot));
+  for (const lot of model.lots) {
+    if (lot.born > t || farms.has(lot.id)) continue;
+    for (const [px, py] of lot.frontage) {
+      extent = Math.max(extent, Math.sqrt((px - x) * (px - x) + (py - y) * (py - y)));
+    }
+  }
+  const { x0, y0, x1, y1 } = model.bounds;
+  const width = Math.min(Math.max(MIN_WIDTH, WIDTH_PER_EXTENT * extent + MARGIN), x1 - x0, (y1 - y0) * aspect);
+  const height = width / aspect;
+  const cx = model.crossing ? lerp(x, model.crossing[0], CROSSING_LEAN) : x;
+  const cy = model.crossing ? lerp(y, model.crossing[1], CROSSING_LEAN) : y;
+  return {
+    cx: clamp(cx, x0 + width / 2, x1 - width / 2),
+    cy: clamp(cy, y0 + height / 2, y1 - height / 2),
+    width,
+  };
+}

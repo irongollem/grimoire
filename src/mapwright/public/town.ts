@@ -1,0 +1,256 @@
+/*
+ * The town recipe and the town model (#1456, story 3). The recipe is what a place stores; the model is derived
+ * from it and never stored. The model holds the whole history of the town: a population only chooses the
+ * moment `t` that is drawn (`born <= t < gone`). Metres from the sheet's centre, x east, y south, so one
+ * model unit is one metre.
+ */
+import type { Dated, Point, Rect, RecipeCore, TownStrokeKind } from "@/mapwright/public/types";
+
+export const ROAD_CLASSES = ["trail", "lane", "street", "avenue"] as const;
+export type RoadClass = (typeof ROAD_CLASSES)[number];
+/** Metres, indexed like ROAD_CLASSES. */
+export const ROAD_WIDTHS = [1.3, 4.2, 5.6, 8.2] as const;
+
+export const TOWN_BANDS = ["hamlet", "village", "town", "city"] as const;
+export type TownBand = (typeof TOWN_BANDS)[number];
+
+/** A `born` or `gone` above 1 never happens. JSON has no Infinity. */
+export const NEVER = 2;
+
+export const TOWN_PIN_KINDS = [
+  "market",
+  "temple",
+  "keep",
+  "hall",
+  "guildhall",
+  "mill",
+  "docks",
+  "well",
+  "gate",
+  "place",
+] as const;
+export type TownPinKind = (typeof TOWN_PIN_KINDS)[number];
+
+/** What a town takes over from the land it stands on (decision 12), in the town's own metres. */
+export interface TownSite {
+  /** Flow order. An empty list means no river; absent means the seed proposes one. */
+  rivers?: { enter: Point; leave: Point; width: number; name?: string }[];
+  /** Roads in from the land, as a bearing from the centre: radians, 0 is east, y south. */
+  roads?: { bearing: number; name?: string }[];
+  /** The shoreline; the sea is on the left of the direction of travel. */
+  coast?: { points: Point[] };
+  name?: string;
+}
+
+/** A frozen block: its geometry, so it holds whatever the sliders and the seed do. */
+export interface TownLock {
+  id: string;
+  ring: Point[];
+  roads: { id: string; kind: Road["kind"]; points: Point[]; since: Road["since"] }[];
+  lots: Lot[];
+  buildings: Building[];
+}
+
+/** What the generator reads. Hand and paint are not here, so they cannot reach the model. */
+export interface TownRecipe extends RecipeCore<TownStrokeKind, TownPinKind> {
+  /** Chooses the moment shown. `generateTown` never reads it. */
+  population: number;
+  /** 0 crooked to 1 ruled; null is the default, which straightens as the town grows outward. */
+  order: number | null;
+  /** 0..1, 0.5 is neutral, like the two below. */
+  sprawl: number;
+  fortification: number;
+  greenery: number;
+  locks: TownLock[];
+  site?: TownSite;
+  /** The DM's own names, by label id. */
+  names?: Record<string, string>;
+}
+
+export interface Road {
+  id: string;
+  /** Roads of one name share a way id. */
+  way: string;
+  kind: "arterial" | "street" | "spur" | "bridge";
+  points: Point[];
+  /** since[c][i]: when vertex i became at least class c. Non-decreasing in c. NEVER is not ever. */
+  since: [trail: number[], lane: number[], street: number[], avenue: number[]];
+}
+
+export interface Block extends Dated {
+  id: string;
+  ring: Point[];
+  /** When a later street split it and its children took over; NEVER for a block that lasts. */
+  gone: number;
+  parent: string | null;
+  ward: string | null;
+  locked: boolean;
+}
+
+export interface Lot extends Dated {
+  id: string;
+  ring: Point[];
+  frontage: [Point, Point];
+  road: string;
+  block: string | null;
+  ward: string | null;
+  garden: { ring: Point[]; born: number } | null;
+}
+
+export interface BuildingPart extends Dated {
+  ring: Point[];
+  ridge: [Point, Point];
+  /** "house" or "wing" on a house; a landmark plan names its own parts. */
+  role: string;
+}
+
+export interface Building extends Dated {
+  id: string;
+  lot: string;
+  use: "house" | "farm";
+  zone: "core" | "mid" | "outer" | "farm";
+  /** parts[0] is the house; wings follow. */
+  parts: BuildingPart[];
+  /** 0..1, keyed by position, for the roof wash. */
+  shade: number;
+}
+
+export type LandmarkKind = "temple" | "keep" | "hall" | "guildhall" | "mill" | "docks" | "well";
+
+export interface LandmarkStage extends Dated {
+  /** "shrine", "temple", "motte", "keep" and so on. A later stage replaces the earlier one. */
+  form: string;
+  parts: BuildingPart[];
+  enclosure?: { ring: Point[]; kind: "palisade" | "curtain"; towers: Point[] };
+  /** Radius of a hachured motte. */
+  mound?: number;
+}
+
+export interface Landmark {
+  id: string;
+  kind: LandmarkKind;
+  at: Point;
+  angle: number;
+  radius: number;
+  pin: string | null;
+  stages: LandmarkStage[];
+}
+
+export interface Square {
+  id: string;
+  stages: (Dated & { kind: "green" | "market"; ring: Point[] })[];
+}
+
+export interface Bridge {
+  id: string;
+  road: string;
+  a: Point;
+  b: Point;
+  stages: (Dated & { kind: "ford" | "bridge" })[];
+}
+
+export interface Gate {
+  at: Point;
+  /** The wall's direction at the gate, radians. */
+  angle: number;
+  road: string;
+  pin: string | null;
+}
+
+export interface Wall extends Dated {
+  id: string;
+  /** 0 is innermost. */
+  ring: number;
+  runs: Point[][];
+  gates: Gate[];
+  towers: Point[];
+}
+
+export type WardKind = "market" | "temple" | "castle" | "docks" | "crafts" | "slums" | "residential" | "suburb";
+
+export interface Ward extends Dated {
+  id: string;
+  kind: WardKind;
+  seed: Point;
+}
+
+export interface WaterBody {
+  id: string;
+  kind: "river" | "lake" | "sea" | "pond";
+  source: "seed" | "site" | "brush";
+  /** A river's centreline, source to mouth, with a half-width at each point. */
+  course: { points: Point[]; halfWidth: number[] } | null;
+  /** Shore lines; closed ones repeat their first point. */
+  banks: Point[][];
+}
+
+export interface Field extends Dated {
+  ring: Point[];
+  strips: Point[][];
+  shade: number;
+  gone: number;
+}
+
+export interface Hedge extends Dated {
+  points: Point[];
+  gone: number;
+}
+
+/** Row-major, cols * rows; node (c, r) is at (x0 + c * step, y0 + r * step). */
+export interface Grid {
+  x0: number;
+  y0: number;
+  step: number;
+  cols: number;
+  rows: number;
+  values: number[];
+}
+
+export interface Label {
+  id: string;
+  kind: "town" | "water" | "street" | "landmark" | "district" | "square";
+  /** The last entry with born <= t is the text. */
+  texts: (Dated & { text: string })[];
+  at: Point | null;
+  along: Point[] | null;
+  /** The higher one survives a collision. */
+  priority: number;
+}
+
+export interface TownNote {
+  kind: "pin-unreachable" | "pin-in-water" | "road-dropped" | "below-capacity";
+  ref: string;
+}
+
+export interface TownModel {
+  metresPerUnit: 1;
+  bounds: Rect;
+  centre: Point;
+  crossing: Point | null;
+  /** The births of the dwellings, ascending: the souls at t are 6.6 times the count with born <= t. */
+  dwellingBorn: number[];
+  /** Souls when fully grown. */
+  capacity: number;
+  roads: Road[];
+  bridges: Bridge[];
+  blocks: Block[];
+  lots: Lot[];
+  buildings: Building[];
+  landmarks: Landmark[];
+  squares: Square[];
+  walls: Wall[];
+  wards: Ward[];
+  water: WaterBody[];
+  outskirts: {
+    fields: Field[];
+    hedges: Hedge[];
+    /** Five numbers a tree: x, y, radius, born, gone. */
+    trees: number[];
+    /** Four numbers a hachure: x, y, x of its foot, y of its foot. */
+    relief: number[];
+  };
+  /** For the paint: when the town reached each cell (NEVER is not), height in metres, woodland 0..1. */
+  ground: { reach: Grid; height: Grid; cover: Grid };
+  labels: Label[];
+  notes: TownNote[];
+}
