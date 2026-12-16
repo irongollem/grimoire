@@ -9,22 +9,38 @@
 
     <template #actions>
       <template v-if="activeTab === 'places'">
-        <ListActionButton
-          :icon="IconFaction"
-          :loading="planarMutation.isPending.value"
-          :label="planarMutation.isPending.value ? 'Populating…' : 'Populate Planes'"
-          tooltip="Add the planes of existence as places"
-          :disabled="planarMutation.isPending.value"
-          @click="handlePopulatePlanes"
-        />
-        <ListActionButton
-          :icon="IconPopulate"
-          :loading="populateMutation.isPending.value"
-          :label="populateMutation.isPending.value ? 'Populating…' : 'Populate Setting'"
-          tooltip="Add the well-known places of your campaign's setting"
-          :disabled="populateMutation.isPending.value"
-          @click="handlePopulate"
-        />
+        <!-- Setting up the Atlas is rare, so on a narrow header (a phone, or a laptop with the side dock open) the two
+             Populate actions fold into one menu rather than wrapping the row. -->
+        <div class="hidden items-center gap-2 @3xl/header:flex">
+          <ListActionButton
+            :icon="IconFaction"
+            :loading="planarMutation.isPending.value"
+            :label="planarMutation.isPending.value ? 'Populating…' : 'Populate Planes'"
+            tooltip="Add the planes of existence as places"
+            :disabled="planarMutation.isPending.value"
+            @click="handlePopulatePlanes"
+          />
+          <ListActionButton
+            :icon="IconPopulate"
+            :loading="populateMutation.isPending.value"
+            :label="populateMutation.isPending.value ? 'Populating…' : 'Populate Setting'"
+            tooltip="Add the well-known places of your campaign's setting"
+            :disabled="populateMutation.isPending.value"
+            @click="handlePopulate"
+          />
+        </div>
+        <div class="@3xl/header:hidden">
+          <OverflowMenu
+            label="Populate the Atlas"
+            :text="populating ? 'Populating…' : 'Populate'"
+            variant="outline"
+            size="md"
+            :disabled="populating"
+            :items="POPULATE_ITEMS"
+            data-testid="populate-menu"
+            @select="onPopulate"
+          />
+        </div>
         <ListActionButton
           v-if="canGenerate"
           :icon="IconGenerate"
@@ -95,6 +111,7 @@ import { pluralizeCount } from "@/lib/utils";
 import { IconCoins, IconFaction, IconGenerate, IconNavHearth, IconPopulate } from '@/lib/icons';
 import ListPageLayout from "@/components/common/list/ListPageLayout.vue";
 import ListActionButton from "@/components/common/list/ListActionButton.vue";
+import OverflowMenu from "@/components/common/overlays/OverflowMenu.vue";
 import ListCreateButton from "@/components/common/list/ListCreateButton.vue";
 import ManualHelpLink from "@/components/common/ManualHelpLink.vue";
 import ListLayoutToggle from "@/components/common/list/ListLayoutToggle.vue";
@@ -161,6 +178,16 @@ const TYPE_OPTIONS = [
 const toast = useToast();
 
 const populateMutation = usePopulateLocations();
+
+const populating = computed(() => populateMutation.isPending.value || planarMutation.isPending.value);
+const POPULATE_ITEMS = [
+  { key: "planes", label: "Populate Planes" },
+  { key: "setting", label: "Populate Setting" },
+] as const;
+function onPopulate(key: string) {
+  if (key === "planes") void handlePopulatePlanes();
+  else if (key === "setting") void handlePopulate();
+}
 
 async function handlePopulate() {
   try {

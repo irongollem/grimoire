@@ -1,7 +1,9 @@
 <template>
   <div class="flex flex-col gap-6">
     <!-- Top action bar -->
-    <div class="flex flex-wrap items-center gap-2">
+    <!-- @container/header: "narrow" is this bar's own width (a phone, or a laptop with the side dock open), not the screen's.
+         On a narrow bar the rare actions fold into one menu instead of wrapping the row. -->
+    <div class="@container/header flex flex-wrap items-center gap-2">
       <AppButton
         to="/encounters"
         variant="ghost"
@@ -22,6 +24,7 @@
           :style="{ backgroundColor: difficultyColor }"
         >{{ difficulty.label }}</span>
 
+        <div class="hidden items-center gap-2 @3xl/header:contents">
         <AppButton
           v-if="offers('encounters')"
           size="md"
@@ -51,16 +54,21 @@
           @click="handleDelete"
         />
 
+        </div>
+
         <AppButton
           variant="primary"
           size="md"
           :icon="IconEdit"
           label="Edit"
+          collapse-label-on-mobile
+          collapse-below="header"
           @click="router.push({ query: { ...route.query, edit: 'true' } })"
         />
 
         <!-- A fight under way -->
         <template v-if="thisIsUnderway">
+          <div class="hidden @3xl/header:contents">
           <AppButton
             size="md"
             variant="outline"
@@ -68,11 +76,14 @@
             label="Restart"
             @click="handleRestart"
           />
+          </div>
           <AppButton
             size="md"
             variant="destructive"
             :icon="IconStop"
             label="Stop"
+            collapse-label-on-mobile
+            collapse-below="header"
             @click="handleStop"
           />
           <AppButton
@@ -90,6 +101,15 @@
           :encounter-name="encounter.name"
           size="md"
         />
+
+        <div class="@3xl/header:hidden">
+          <OverflowMenu
+            label="More encounter actions"
+            :items="menuItems"
+            data-testid="encounter-sheet-menu"
+            @select="onMenu"
+          />
+        </div>
       </div>
     </div>
 
@@ -279,6 +299,7 @@ import { encounterAdviceContext, type EncounterAdviceContext } from "@/lib/ask/e
 import { DIFFICULTY_COLORS } from "@/types/encounter.types";
 import type { Encounter } from "@/types/encounter.types";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import OverflowMenu, { type OverflowMenuEntry } from "@/components/common/overlays/OverflowMenu.vue";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import EncounterDifficulty from "@/components/encounters/EncounterDifficulty.vue";
 import StartFightButton from "@/components/encounters/StartFightButton.vue";
@@ -456,6 +477,21 @@ const hasDescription = computed(() => {
 });
 
 // ── Action handlers (mirrored from EncounterDetail) ─────────────────────────
+/** The narrow header's menu: the actions the wide header shows as buttons, in the same states, Delete last. */
+const menuItems = computed<OverflowMenuEntry[]>(() => [
+  ...(offers("encounters") ? [{ key: "advise", label: "Advise on difficulty" }] : []),
+  { key: "finished", label: props.encounter.is_finished ? "Reopen" : "Mark Done" },
+  ...(thisIsUnderway.value ? [{ key: "restart", label: "Restart" }] : []),
+  { key: "delete", label: "Delete", danger: true, disabled: deleteEncounter.isPending.value },
+]);
+
+function onMenu(key: string) {
+  if (key === "advise") openAdvisor();
+  else if (key === "finished") void toggleFinished();
+  else if (key === "restart") void handleRestart();
+  else if (key === "delete") void handleDelete();
+}
+
 async function toggleFinished() {
   await updateEncounter.mutateAsync({
     id: props.encounter.id,

@@ -2,6 +2,7 @@ import { flushPromises, shallowMount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { ref } from "vue";
+import OverflowMenu from "@/components/common/overlays/OverflowMenu.vue";
 import EncounterDetail from "./EncounterDetail.vue";
 import EncounterCombatants from "./EncounterCombatants.vue";
 import StartFightButton from "./StartFightButton.vue";
@@ -201,5 +202,48 @@ describe("EncounterDetail: Advise on difficulty", () => {
     expect(mocks.advisor?.advisor).toBe("encounter-difficulty");
     expect(mocks.advisor?.filler.apply).toBeUndefined();
     expect(mocks.advisor?.filler.context()).toEqual({ creatures: [{ id: "hob", name: "Unknown creature", cr: null, count: 3 }] });
+  });
+});
+
+// Maintainer, 16 Dec 2026: a row that is known to wrap is handled, not left to wrap. jsdom cannot run the container
+// query that picks which menu is on screen, so this tests the wiring: what the narrow menu offers and what it runs.
+describe("EncounterDetail: the narrow header's one menu", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.clearAllMocks();
+    mocks.offersEncounters = true;
+    mocks.unshared = false;
+  });
+  const mountPage = () => shallowMount(EncounterDetail, { props: { encounter: stored }, global: { renderStubDefaultSlot: true } });
+  const menuById = (w: ReturnType<typeof mountPage>, id: string) => w.findAllComponents(OverflowMenu).find((m) => m.attributes("data-testid") === id)!;
+  const narrow = (w: ReturnType<typeof mountPage>) => menuById(w, "encounter-menu-narrow");
+  const keys = (w: ReturnType<typeof mountPage>) => (narrow(w).props("items")).map((i) => i.key);
+
+  // Bug caught: a folded action dropped from the menu (nothing may be lost on a narrow header), or the wide menu bloated.
+  it("adds Advise, Done and Restart ahead of Mark Done and Delete, and the wide menu keeps only the last two", () => {
+    mocks.unshared = true;
+    const w = mountPage();
+    expect(keys(w)).toEqual(["advise", "done", "restart", "finished", "delete"]);
+    expect((menuById(w, "encounter-menu").props("items")).map((i) => i.key)).toEqual(["finished", "delete"]);
+  });
+
+  // Bug caught: an action offered in the menu in a state where the wide header would not show its button.
+  it("offers Restart only while a fight is under way and Advise only where the system offers encounters", () => {
+    mocks.offersEncounters = false;
+    expect(keys(mountPage())).toEqual(["done", "finished", "delete"]);
+  });
+
+  // Bug caught: the menu entry wired to the wrong handler.
+  it("runs the advisor from its Advise entry", () => {
+    const w = mountPage();
+    narrow(w).vm.$emit("select", "advise");
+    expect(mocks.openAdvisor).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the editor from its Done entry", async () => {
+    const w = mountPage();
+    narrow(w).vm.$emit("select", "done");
+    await flushPromises();
+    expect(mocks.push).toHaveBeenCalledWith({ query: {} });
   });
 });

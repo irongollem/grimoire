@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   open: vi.fn(),
   campaign: { canGenerate: true },
+  populate: vi.fn(() => Promise.resolve(1)),
+  planar: vi.fn(() => Promise.resolve(1)),
 }));
 const openFirstMatch = mocks.openFirstMatch;
 const open = mocks.open;
@@ -35,8 +37,8 @@ vi.mock("@/components/locations/atlas/AtlasExplorer.vue", async () => {
 });
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => mocks.campaign }));
 vi.mock("@/composables/locations/useLocations", () => ({
-  usePopulateLocations: () => ({ isPending: ref(false), mutateAsync: vi.fn() }),
-  usePopulatePlanarLocations: () => ({ isPending: ref(false), mutateAsync: vi.fn() }),
+  usePopulateLocations: () => ({ isPending: ref(false), mutateAsync: mocks.populate }),
+  usePopulatePlanarLocations: () => ({ isPending: ref(false), mutateAsync: mocks.planar }),
 }));
 vi.mock("@/composables/billing/useCreateGate", () => ({
   useCreateGate: () => ({ showPaywall: ref(false), handleNew: vi.fn(), gateQuotaError: vi.fn() }),
@@ -94,6 +96,29 @@ describe("LocationsView Generate / Tavern / Shop", () => {
     const w = shallowMount(LocationsView, { global: { stubs } });
     await w.get('[data-testid="roll-shop"]').trigger("click");
     expect(open).toHaveBeenLastCalledWith("shop", {});
+  });
+});
+
+describe("LocationsView Populate menu", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    mocks.query = {};
+    mocks.populate.mockClear();
+    mocks.planar.mockClear();
+  });
+  const menuStubs = { ...stubs, OverflowMenu: { name: "OverflowMenu", props: ["items"], emits: ["select"], template: "<div />" } };
+
+  // Bug caught: the folded menu (a narrow header: a phone, or the side dock open) offering an entry that does nothing,
+  // or one entry running the other's populate.
+  it("runs the same populate as each button from the narrow header's menu", async () => {
+    const w = shallowMount(LocationsView, { global: { stubs: menuStubs } });
+    const menu = w.getComponent({ name: "OverflowMenu" });
+    expect((menu.props("items") as { key: string; label: string }[]).map((i) => i.label)).toEqual(["Populate Planes", "Populate Setting"]);
+    menu.vm.$emit("select", "planes");
+    expect(mocks.planar).toHaveBeenCalledTimes(1);
+    expect(mocks.populate).not.toHaveBeenCalled();
+    menu.vm.$emit("select", "setting");
+    expect(mocks.populate).toHaveBeenCalledTimes(1);
   });
 });
 
