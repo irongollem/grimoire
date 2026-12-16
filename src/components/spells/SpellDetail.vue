@@ -432,18 +432,18 @@ const { open: openAdvisor } = useAdvisorOpen<SpellLevelResult, SpellLevelContext
 );
 
 function applyAdvisor(r: SpellLevelResult) {
-  const w = advisorFormWrites(r.inputs, { aoeShape: aoeShape.value, aoeSize: aoeSize.value });
+  const w = advisorFormWrites(r.inputs, { aoeShape: aoeShape.value, aoeSize: aoeSize.value }, r.changed);
   level.value = r.level;
-  school.value = r.school;
+  if (r.changed.includes("school")) school.value = r.school;
   if (w.damageRolls !== undefined) damageRolls.value = w.damageRolls;
   if (w.healingDice !== undefined) healingDice.value = w.healingDice;
-  aoeShape.value = w.aoeShape;
-  aoeSize.value = w.aoeSize;
-  attackType.value = w.attackType;
+  if (w.aoeShape !== undefined) aoeShape.value = w.aoeShape;
+  if (w.aoeSize !== undefined) aoeSize.value = w.aoeSize;
+  if (w.attackType !== undefined) attackType.value = w.attackType;
   if (w.saveAttribute !== undefined) saveAttribute.value = w.saveAttribute;
-  saveEffect.value = w.saveEffect;
-  concentration.value = w.concentration;
-  ritual.value = w.ritual;
+  if (w.saveEffect !== undefined) saveEffect.value = w.saveEffect;
+  if (w.concentration !== undefined) concentration.value = w.concentration;
+  if (w.ritual !== undefined) ritual.value = w.ritual;
 }
 
 // A new spell opens the card by itself, as the wizard modal did; "Skip" on the card closes the Familiar.

@@ -78,7 +78,7 @@
       </label>
       <label class="flex min-w-0 flex-col gap-1">
         <span class="text-eyebrow text-muted-foreground">Targeting / Save</span>
-        <AppSelect v-model="adv.saveType" tone="muted" size="body" weight="normal" block>
+        <AppSelect v-model="adv.saveType" data-testid="advisor-spell-save" tone="muted" size="body" weight="normal" block>
           <option value="save_for_half">Saving throw: half on save</option>
           <option value="save_negates">Saving throw: negates on save</option>
           <option value="attack_roll">Attack roll (can miss)</option>

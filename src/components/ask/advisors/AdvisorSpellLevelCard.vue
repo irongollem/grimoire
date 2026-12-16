@@ -4,7 +4,7 @@
     title="Spell level"
     :headline="headline"
     :working="result.factors"
-    :apply-label="bound ? `Apply to spell (level ${level})` : null"
+    :apply-label="bound ? (result.estimated ? `Apply to spell (level ${level})` : 'Apply to spell') : null"
     :apply-disabled="!result.estimated"
     @apply="applyToSpell"
   >
@@ -32,7 +32,7 @@
  * from what the open spell says (`advisorFieldsFromSpell`, read once when the card opens); Apply writes the level, the
  * school and the mechanics it asked about back into the open form (`advisorFormWrites`), nothing is saved.
  */
-import { computed, reactive, ref } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AskAdvisorShell from "@/components/ask/AskAdvisorShell.vue";
 import AdvisorSpellLevelFields from "./AdvisorSpellLevelFields.vue";
@@ -50,9 +50,8 @@ const props = defineProps<{ item: Extract<AskItem, { kind: "advisor" }> }>();
 const ui = useAskUiStore();
 const { bound, start, apply } = useAdvisorTarget<SpellLevelResult, SpellLevelContext>(advisorMeta("spell-level").fillerId, () => props.item.target);
 
-const started = start();
-const school = ref<SpellSchool>(started?.school ?? "evocation");
-const adv = reactive<Required<AdvisorInputs>>({
+// What a spell form that says nothing starts the card on (the card's own start, not the form's).
+const DEFAULTS: Required<AdvisorInputs> = {
   effectType: "damage",
   effectIntensity: "moderate",
   damageDice: "",
@@ -66,7 +65,28 @@ const adv = reactive<Required<AdvisorInputs>>({
   endsWhenHarmed: false,
   limitedKinds: false,
   canBreakFree: false,
-  ...started?.fields,
+};
+type Read = { school: SpellSchool; inputs: Required<AdvisorInputs> };
+const readForm = (): Read | null => {
+  const form = start();
+  return form === undefined ? null : { school: form.school, inputs: { ...DEFAULTS, ...form.fields } };
+};
+
+const started = readForm();
+const school = ref<SpellSchool>(started?.school ?? "evocation");
+const adv = reactive<Required<AdvisorInputs>>({ ...(started?.inputs ?? DEFAULTS) });
+// What the card last read from the form, per field. Apply writes only what the card has moved off this, and a re-read
+// replaces only the fields the form itself changed, so neither a stale card nor a card edit is written over the other.
+let lastRead: Read = { school: school.value, inputs: { ...adv } };
+
+// The card mirrors the form: when the DM edits it, or the AI fills it, while the card is open, the card follows.
+watch(readForm, (read) => {
+  if (read === null) return;
+  if (read.school !== lastRead.school) school.value = read.school;
+  for (const key of Object.keys(DEFAULTS) as Array<keyof AdvisorInputs>) {
+    if (read.inputs[key] !== lastRead.inputs[key]) (adv as Record<string, unknown>)[key] = read.inputs[key];
+  }
+  lastRead = read;
 });
 
 const result = computed(() => adviseLevelRange(adv));
@@ -84,6 +104,12 @@ const headline = computed(() => {
 function applyToSpell() {
   // Nothing weighed yet (no dice): applying would set a level on the strength of nothing.
   if (!result.value.estimated) return;
-  apply({ level: level.value, school: school.value, inputs: { ...adv } });
+  const changed: SpellLevelResult["changed"] = [
+    ...(school.value !== lastRead.school ? (["school"] as const) : []),
+    ...(Object.keys(DEFAULTS) as Array<keyof AdvisorInputs>).filter((k) => adv[k] !== lastRead.inputs[k]),
+  ];
+  apply({ level: level.value, school: school.value, inputs: { ...adv }, changed });
+  // The form now holds what Apply wrote: that is what the card has "read", so the form's change is not mistaken for an edit.
+  lastRead = readForm() ?? lastRead;
 }
 </script>

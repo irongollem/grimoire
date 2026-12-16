@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
+import { nextTick, reactive } from "vue";
 import { createPinia, setActivePinia } from "pinia";
 import type { AskItem } from "@/composables/ask/askItems";
 import { useAskFormFillStore } from "@/stores/ui/askFormFill";
@@ -17,9 +18,12 @@ const SAVE_HALF_FIREBALL: SpellLevelContext = {
 
 function mountCard(context: SpellLevelContext | null) {
   const store = useAskFormFillStore();
-  const target = context ? store.register<SpellLevelResult, SpellLevelContext>("advisor_spell_level", { context: () => context, apply }) : null;
+  // A reactive context, as the real form's refs are: tests move `form` to play the DM or the AI editing the open form.
+  const form = reactive<SpellLevelContext>(context ?? { school: "evocation", fields: {} });
+  const target = context ? store.register<SpellLevelResult, SpellLevelContext>("advisor_spell_level", { context: () => ({ school: form.school, fields: { ...form.fields } }), apply }) : null;
   const item: Item = { kind: "advisor", id: 1, advisor: "spell-level", target };
-  return mount(AdvisorSpellLevelCard, { props: { item } });
+  const w = mount(AdvisorSpellLevelCard, { props: { item } });
+  return Object.assign(w, { form });
 }
 const headline = (w: ReturnType<typeof mountCard>) => w.get('[data-testid="ask-advisor-headline"]').text();
 
@@ -123,5 +127,73 @@ describe("AdvisorSpellLevelCard", () => {
     expect(w.find('[data-testid="advisor-spell-table"]').exists()).toBe(false);
     await w.get('[data-testid="advisor-spell-table-toggle"]').trigger("click");
     expect(w.get('[data-testid="advisor-spell-table"]').text()).toContain("Cantrip");
+  });
+
+  // Bug caught: a blank new spell's card starting on "automatic" (x1.25), over-levelling a damage spell: 8d6 must measure 28.
+  it("starts a blank form on Saving throw: half, and Apply leaves the blank attack type alone", async () => {
+    const w = mountCard({ school: "evocation", fields: { effectType: "damage", damageDice: "8d6" } });
+    expect(w.text()).toContain("Avg: 28");
+    await w.get('[data-testid="ask-advisor-apply"]').trigger("click");
+    expect(apply.mock.calls[0][0].changed).not.toContain("saveType");
+  });
+
+  // Bug caught: Apply writing an attack type for a save the DM changed on the card being dropped (the change must reach the form).
+  it("Apply names the save as changed once the DM moved it on the card", async () => {
+    const w = mountCard({ school: "evocation", fields: { effectType: "damage", damageDice: "8d6" } });
+    await w.get('select[data-testid="advisor-spell-save"]').setValue("save_negates");
+    await w.get('[data-testid="ask-advisor-apply"]').trigger("click");
+    expect(apply.mock.calls[0][0].changed).toEqual(["saveType"]);
+  });
+
+  // Bug caught: the card following only its start, so School changed on the form was written back as the card's old one.
+  it("follows School, Concentration and Ritual edited in the form, and Apply does not write them back", async () => {
+    const w = mountCard(SAVE_HALF_FIREBALL);
+    w.form.school = "necromancy";
+    w.form.fields.requiresConcentration = true;
+    w.form.fields.isRitual = true;
+    await nextTick();
+    expect(w.get('[data-testid="advisor-spell-school-tips"]').text()).toContain("Necromancy design notes");
+    await w.get('[data-testid="ask-advisor-apply"]').trigger("click");
+    const r = apply.mock.calls[0][0];
+    expect(r.school).toBe("necromancy");
+    expect(r.inputs).toMatchObject({ requiresConcentration: true, isRitual: true });
+    expect(r.changed).toEqual([]);
+  });
+
+  // Bug caught: the AI filling the form under an open card leaving the card on its old dice and save, so Apply wrote them back.
+  it("re-reads every input when the form is filled, and replaces only the fields the form changed", async () => {
+    const w = mountCard(SAVE_HALF_FIREBALL);
+    await w.get('input[placeholder^="e.g. 8d6"]').setValue("9d6"); // the DM's un-applied edit
+    await w.get('select[data-testid="advisor-spell-save"]').setValue("save_negates"); // another un-applied edit
+    w.form.fields = { ...w.form.fields, saveType: "attack_roll", targetingMode: "single" }; // the AI fills save and targeting only
+    await nextTick();
+    expect((w.get('select[data-testid="advisor-spell-save"]').element as HTMLSelectElement).value).toBe("attack_roll");
+    expect((w.get('input[placeholder^="e.g. 8d6"]').element as HTMLInputElement).value).toBe("9d6"); // dice untouched by the form: kept
+    w.form.fields = { ...w.form.fields, damageDice: "2d6" };
+    await nextTick();
+    expect((w.get('input[placeholder^="e.g. 8d6"]').element as HTMLInputElement).value).toBe("2d6");
+    await w.get('[data-testid="ask-advisor-apply"]').trigger("click");
+    expect(apply.mock.calls[0][0].changed).toEqual([]);
+  });
+
+  // Bug caught: the button promising "(level 0)" before any estimate exists.
+  it("reads Apply to spell, with no level, until there is an estimate", async () => {
+    const w = mountCard({ school: "evocation", fields: { effectType: "damage", damageDice: "" } });
+    expect(w.get('[data-testid="ask-advisor-apply"]').text()).toBe("Apply to spell");
+    w.form.fields = { ...w.form.fields, damageDice: "8d6" };
+    await nextTick();
+    expect(w.get('[data-testid="ask-advisor-apply"]').text()).toMatch(/^Apply to spell \(level \d\)$/);
+  });
+
+  // Bug caught: after Apply the form's own reading of what was written (a small area reads back as medium) taken for an edit
+  // and thrown over the card's choice, so the card jumped under the DM's finger.
+  it("keeps the card's own choice after Apply, though the form reads it back differently", async () => {
+    const w = mountCard(SAVE_HALF_FIREBALL);
+    apply.mockImplementationOnce(() => { w.form.fields = { ...w.form.fields, targetingMode: "aoe_medium" }; });
+    const targeting = () => w.findAll("select").find((s) => s.find('option[value="aoe_small"]').exists())!;
+    await targeting().setValue("aoe_small");
+    await w.get('[data-testid="ask-advisor-apply"]').trigger("click");
+    await nextTick();
+    expect((targeting().element as HTMLSelectElement).value).toBe("aoe_small");
   });
 });

@@ -262,8 +262,27 @@ describe("SpellDetail level advisor", () => {
       level: 3,
       school: "necromancy",
       inputs: { effectType: "damage", effectIntensity: "moderate", damageDice: "8d6", targetingMode: "aoe_medium", saveType: "save_negates", durationTier: "instantaneous", hasSecondaryEffect: false, requiresConcentration: true, isRitual: false },
+      changed: ["school", "effectType", "damageDice", "targetingMode", "saveType", "requiresConcentration"],
     });
     expect(wrapper.vm).toMatchObject({ level: 3, school: "necromancy", attackType: "save", saveEffect: "negates", concentration: true, aoeShape: "sphere", aoeSize: "20-foot radius" });
+  });
+
+  // Bug caught: Apply writing the card's stale copy over what was edited in the form while the card was open (school, concentration, ritual, dice, a blank attack type).
+  it("Apply keeps every form field the card did not change", () => {
+    const store = useAskFormFillStore();
+    const wrapper = mountWith(null);
+    const vm = wrapper.vm as unknown as Vm;
+    vm.school = "necromancy";
+    vm.concentration = true;
+    vm.ritual = true;
+    vm.damageRolls = [{ dice: "2d8", type: "necrotic" }];
+    store.fillerFor("advisor_spell_level", advisorInstance(store))!.apply({
+      level: 2,
+      school: "evocation",
+      inputs: { effectType: "damage", effectIntensity: "moderate", damageDice: "8d6", targetingMode: "single", saveType: "save_for_half", durationTier: "instantaneous", hasSecondaryEffect: false, requiresConcentration: false, isRitual: false },
+      changed: [],
+    });
+    expect(wrapper.vm).toMatchObject({ level: 2, school: "necromancy", concentration: true, ritual: true, attackType: "", damageRolls: [{ dice: "2d8", type: "necrotic" }] });
   });
 
   // Bug caught: the button missing on an editable spell, or the panel's slot left empty.
