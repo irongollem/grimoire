@@ -79,6 +79,8 @@ export type AskItem =
       kind: "result";
       id: number;
       name: string;
+      /** Heading words given by the adapter, used as they are instead of "{name} is ready". */
+      heading?: string;
       noun: string;
       review: boolean;
       record: AskRunResult["record"];

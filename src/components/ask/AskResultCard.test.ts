@@ -72,3 +72,11 @@ describe("AskResultCard with AI off (#1449)", () => {
     expect(off(0).find('[data-testid="ask-retry"]').exists()).toBe(true);
   });
 });
+
+describe("AskResultCard: the heading", () => {
+  // Bug caught: "Hoard put in Saltmere is ready", the record's name stretched into a sentence it does not fit.
+  it("uses an adapter's heading as given, and says '{name} is ready' otherwise", () => {
+    expect(mountIt({ heading: "Hoard put in Saltmere" }).get("h3").text()).toBe("Hoard put in Saltmere");
+    expect(mountIt().get("h3").text()).toBe("Rime cub is ready");
+  });
+});

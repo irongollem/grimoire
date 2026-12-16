@@ -612,6 +612,28 @@ export function useAskConversation(deps: AskConversationDeps) {
     await rolls.start({ source: { kind: "proposal", proposalItemId: item.id }, fallbackTitle: generator.noun, run: (seed) => rolling(proposal, choices, seed) });
   }
 
+  /**
+   * The card's "Write it with AI" (#1449): a roll-only card's second route. The proposal becomes the AI generator's quote in
+   * place (its inputs the card's own, nothing rolled), exactly as a rolled card's Flesh this out does; nothing is saved or
+   * charged, and the DM confirms with that card's own gilt button. Only where a model may be asked.
+   */
+  async function writeWithAi(itemId: number) {
+    const first = find(itemId, "proposal");
+    if (first?.state !== "quote" || !deps.canAskInWords()) return;
+    let adapter = deps.adapters.adapterFor(first.proposal.generator);
+    if (!adapter) adapter = await deps.adapters.loadAdapter(first.proposal.generator);
+    const item = find(itemId, "proposal");
+    if (item?.state !== "quote" || !deps.canAskInWords() || !adapter || !isRollOnlyAdapter(adapter) || !adapter.aiRoute) return;
+    const { aiRoute } = adapter;
+    if (!askGenerator(aiRoute.generator)) return;
+    const target = await deps.adapters.loadAdapter(aiRoute.generator);
+    // Look again after the wait: a second press, a cancel or a new conversation may have got in first.
+    if (!target || find(itemId, "proposal")?.state !== "quote") return;
+    item.proposal = { ...item.proposal, generator: aiRoute.generator, inputs: aiRoute.handOff(item.proposal).inputs };
+    item.choices = {};
+    push({ kind: "confirmed", text: "You chose: Write it with AI" });
+  }
+
   /** A generator that is only rolled (Trinket, Rumour) opens straight on its rolled card: no quote, no proposal. */
   async function rollOnly(generator: RollOnlyGenerator) {
     await rolls.start({ source: { kind: "only", generator: generator.id }, fallbackTitle: generator.id.charAt(0).toUpperCase() + generator.id.slice(1), run: (seed) => generator.roll(seed) });
@@ -698,7 +720,7 @@ export function useAskConversation(deps: AskConversationDeps) {
     const name = result.record?.name ?? generator.action;
     const review = generator.ending === "review";
     if (alive(thread)) {
-      item.landedAt = push({ kind: "result", name, noun: generator.noun, review, record: result.record, route: result.route, ...(result.links ? { links: result.links } : {}), ...(result.open ? { open: result.open } : {}), ...(result.picture ? { picture: result.picture } : {}), parts: result.parts.map((p) => ({ ...p })) }, thread).id;
+      item.landedAt = push({ kind: "result", name, ...(result.heading ? { heading: result.heading } : {}), noun: generator.noun, review, record: result.record, route: result.route, ...(result.links ? { links: result.links } : {}), ...(result.open ? { open: result.open } : {}), ...(result.picture ? { picture: result.picture } : {}), parts: result.parts.map((p) => ({ ...p })) }, thread).id;
     }
     void tie(thread, item, result);
     deps.onFinished?.({ name, noun: generator.noun, review, route: result.route, ...(result.open ? { open: result.open } : {}), credits: from.credits, campaign: from.campaignName, startedAt: from.startedAt });
@@ -715,7 +737,7 @@ export function useAskConversation(deps: AskConversationDeps) {
       if (owner) return land(thread, owner, result, { ...from, credits: 0 });
     }
     const name = result.record?.name ?? noun;
-    if (alive(thread)) pushTo({ kind: "result", name, noun, review: false, record: result.record, route: result.route, ...(result.links ? { links: result.links } : {}), ...(result.open ? { open: result.open } : {}), ...(result.picture ? { picture: result.picture } : {}), parts: result.parts.map((p) => ({ ...p })) }, thread);
+    if (alive(thread)) pushTo({ kind: "result", name, ...(result.heading ? { heading: result.heading } : {}), noun, review: false, record: result.record, route: result.route, ...(result.links ? { links: result.links } : {}), ...(result.open ? { open: result.open } : {}), ...(result.picture ? { picture: result.picture } : {}), parts: result.parts.map((p) => ({ ...p })) }, thread);
     deps.onFinished?.({ name, noun, review: false, route: result.route, ...(result.open ? { open: result.open } : {}), credits: 0, campaign: from.campaignName, startedAt: from.startedAt });
   }
 
@@ -765,7 +787,7 @@ export function useAskConversation(deps: AskConversationDeps) {
   /** The conversation's id on the server once its first turn has begun (what Ooru's clips are kept under), read when asked. */
   const sessionId = (): string | null => current.sessionId ?? null;
 
-  return { items, addNames, addWeather, rerollNames, addTableRoll, rollAgain, fail, running, sessionId, walk, interview, offerWays, chooseWay, generating, holding, speaking, freeLeft, send, choose, newConversation, handOff, openGenerator, setConcept, adjust, decide, cancel, confirm, roll, rollOnly, pressRoll: rolls.press, createPreview: previews.createPreview, actOnRow: previews.actOnRow, againPreview: previews.againPreview, discardPreview: previews.discardPreview, choosePreview: previews.choosePreview, retryPart, leavePart };
+  return { items, addNames, addWeather, rerollNames, addTableRoll, rollAgain, fail, running, sessionId, walk, interview, offerWays, chooseWay, generating, holding, speaking, freeLeft, send, choose, newConversation, handOff, openGenerator, setConcept, adjust, decide, cancel, confirm, roll, writeWithAi, rollOnly, pressRoll: rolls.press, createPreview: previews.createPreview, actOnRow: previews.actOnRow, againPreview: previews.againPreview, discardPreview: previews.discardPreview, choosePreview: previews.choosePreview, retryPart, leavePart };
 }
 
 /** A whole number to seed one batch of names; the only place a Name card asks for chance. */

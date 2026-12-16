@@ -65,6 +65,7 @@
         @adjust="emit('adjust', item.id, $event)"
         @concept="emit('concept', item.id, $event)"
         @roll="emit('roll', item.id)"
+        @write-with-ai="emit('write-with-ai', item.id)"
         @decide="(key, on) => emit('decide', item.id, key, on)"
         @credits="emit('credits', $event)"
         @upgrade="emit('upgrade')"
@@ -191,6 +192,7 @@ const emit = defineEmits<{
   adjust: [itemId: number, inputs: Record<string, unknown>];
   concept: [itemId: number, text: string];
   roll: [itemId: number];
+  "write-with-ai": [itemId: number];
   "roll-press": [itemId: number, press: RolledPress];
   create: [previewId: number];
   again: [previewId: number];

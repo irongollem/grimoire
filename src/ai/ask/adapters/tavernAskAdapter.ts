@@ -11,7 +11,7 @@
  */
 import { computed, ref } from "vue";
 import type { AskProposal } from "@edge-shared/agent/askContract";
-import type { AskChoices, AskQuote, AskQuoteLine, AskRollAdapter, AskRunPart, AskRunResult } from "@/lib/ask/askAdapter";
+import type { AskChoices, AskQuote, AskQuoteLine, AskAiRoute, AskRollAdapter, AskRunPart, AskRunResult } from "@/lib/ask/askAdapter";
 import type { RollOutcome, RolledPart } from "@/lib/ask/askRoll";
 import { askChoice, failedRun } from "@/ai/ask/adapters/askAdapterKit";
 import { askString, readAskInputs } from "@/ai/ask/askInputs";
@@ -229,7 +229,18 @@ export function usePlaceRollAdapter(kind: PlaceRollKind): AskRollAdapter {
     return { record: { type: "location", id: place.id, name: plan.name }, route: placeRoute(place.id), parts };
   }
 
-  return { id: kind, quote, roll };
+  // The second route: the Location card, with this card's own inputs (nothing was rolled).
+  const aiRoute: AskAiRoute = {
+    generator: "location",
+    handOff: (proposal) => {
+      const inputs = readAskInputs(kind, proposal.inputs);
+      const parentId = askString(inputs, "parent_id");
+      const keeperId = askString(inputs, "keeper_npc_id");
+      return { inputs: { location_type: KINDS[kind].type, ...(parentId === null ? {} : { parent_id: parentId }), ...(keeperId === null ? {} : { keeper_npc_id: keeperId }) } };
+    },
+  };
+
+  return { id: kind, quote, roll, aiRoute };
 }
 
 export default function useTavernAskAdapter(): AskRollAdapter {

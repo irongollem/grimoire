@@ -29,14 +29,14 @@ const okResult: AskRunResult = {
   parts: [{ label: "NPC", ok: true, credits: 4 }],
 };
 
-function setup(over: { responses?: Response[]; quote?: AskQuote; run?: AskAdapter["run"]; roll?: AskAdapter["roll"]; campaignId?: () => string | null; onReplied?: AskConversationDeps["onReplied"]; restore?: AskConversationDeps["restore"]; lazy?: boolean; words?: () => boolean; rollOnly?: boolean } = {}) {
+function setup(over: { responses?: Response[]; quote?: AskQuote; run?: AskAdapter["run"]; roll?: AskAdapter["roll"]; campaignId?: () => string | null; onReplied?: AskConversationDeps["onReplied"]; restore?: AskConversationDeps["restore"]; lazy?: boolean; words?: () => boolean; rollOnly?: boolean; aiRoute?: boolean } = {}) {
   const responses = [...(over.responses ?? [])];
   const transport = vi.fn(async () => responses.shift() ?? sse([done]));
   const run = vi.fn(over.run ?? (async () => okResult));
   const roll = over.roll ? vi.fn(over.roll) : undefined;
   // A roll-only adapter (Tavern, Hoard...) has no `run` at all: the conversation must never reach for one.
   const adapter: AnyAskAdapter = over.rollOnly && roll
-    ? { id: "npc", quote: () => over.quote ?? readyQuote, roll }
+    ? { id: "npc", quote: () => over.quote ?? readyQuote, roll, ...(over.aiRoute ? { aiRoute: { generator: "location", handOff: (p: AskProposal) => ({ inputs: { location_type: "tavern", parent_id: p.inputs.parent_id } }) } } : {}) }
     : { id: "npc", quote: () => over.quote ?? readyQuote, run, ...(roll ? { roll } : {}) };
   const onFinished = vi.fn();
   const deps: AskConversationDeps = {
@@ -44,7 +44,7 @@ function setup(over: { responses?: Response[]; quote?: AskQuote; run?: AskAdapte
     canAskInWords: over.words ?? (() => true),
     campaignName: () => "Kind Country",
     context: () => ({ route: "/dashboard" }),
-    adapters: { adapterFor: (id) => (id === "npc" && !over.lazy ? adapter : undefined), hasAdapter: () => false, loadAdapter: async (id) => (id === "npc" ? adapter : undefined), screenFor: () => undefined },
+    adapters: { adapterFor: (id) => (id === "npc" && !over.lazy ? adapter : undefined), hasAdapter: () => false, loadAdapter: async (id) => (id === "npc" ? adapter : id === "location" ? { id: "location", quote: () => readyQuote, run } : undefined), screenFor: () => undefined },
     routePath: () => "/dashboard",
     walk: fakeWalkPorts().ports,
     transport,
@@ -1434,5 +1434,54 @@ describe("useAskConversation: cards already there once AI is turned down (#1449)
     words = false;
     convo.handOff(convo.items.value.find((i) => i.kind === "ideas")?.id ?? -1, 0);
     expect(convo.items.value.some((i) => i.kind === "proposal")).toBe(false);
+  });
+});
+
+describe("useAskConversation: Write it with AI, the second route of a roll-only card (#1449)", () => {
+  async function tavern(over: Parameters<typeof setup>[0] = {}) {
+    const withPlace: AskProposal = { ...proposal, inputs: { parent_id: "place-1" } };
+    const s = setup({ rollOnly: true, aiRoute: true, roll: async () => ({ ok: false, needsBook: "x" } as unknown as RollOutcome), ...over, responses: [sse([{ type: "propose", proposal: withPlace }, done])] });
+    await s.convo.send("a tavern");
+    const card = s.convo.items.value.find((i) => i.kind === "proposal");
+    if (card?.kind !== "proposal") throw new Error("no proposal card");
+    return { ...s, card };
+  }
+
+  // Bug caught: the press saving or charging something, or the hand-off dropping the place the card was opened on.
+  it("turns the proposal into the AI card's quote in place, keeps the place, and runs nothing", async () => {
+    const { convo, card, run, roll } = await tavern();
+    await convo.writeWithAi(card.id);
+    expect(card.proposal.generator).toBe("location");
+    expect(card.proposal.inputs).toEqual({ location_type: "tavern", parent_id: "place-1" });
+    expect(card.state).toBe("quote");
+    expect(run).not.toHaveBeenCalled();
+    expect(roll).not.toHaveBeenCalled();
+    expect(convo.items.value.some((i) => i.kind === "confirmed" && i.text === "You chose: Write it with AI")).toBe(true);
+  });
+
+  // Bug caught: the model route offered below Everything, by a press that raced a setting change.
+  it("does nothing short of Everything", async () => {
+    let everything = true;
+    const { convo, card } = await tavern({ words: () => everything });
+    everything = false;
+    await convo.writeWithAi(card.id);
+    expect(card.proposal.generator).toBe("npc");
+  });
+
+  // Bug caught: a Hoard-like card (no aiRoute) being switched to some other generator.
+  it("does nothing for an adapter with no AI route", async () => {
+    const { convo, card } = await tavern({ aiRoute: false });
+    await convo.writeWithAi(card.id);
+    expect(card.proposal.generator).toBe("npc");
+  });
+});
+
+describe("useAskConversation: a result's own heading", () => {
+  // Bug caught: the Hoard result reading "Hoard put in Saltmere is ready" because the heading was rebuilt from the record name.
+  it("carries an adapter's heading onto the result", async () => {
+    const { convo, card } = await withProposal({ run: async () => ({ ...okResult, heading: "Hoard put in Saltmere" }) });
+    await convo.confirm(card.id);
+    const result = convo.items.value.find((i) => i.kind === "result");
+    expect(result?.kind === "result" && result.heading).toBe("Hoard put in Saltmere");
   });
 });

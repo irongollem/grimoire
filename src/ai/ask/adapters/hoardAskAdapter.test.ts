@@ -137,7 +137,7 @@ describe("Put in <place>", () => {
     const draft = await rolled({ tier: "2", location_id: PLACE });
     const items = draft.parts.filter((p) => p.ref !== undefined);
     const result = await draft.create?.(draft.parts);
-    expect(result).toMatchObject({ record: { type: "location", id: PLACE }, route: null, links: [{ label: "Open The Sunken Vault", route: `/locations?at=${PLACE}` }], parts: [{ label: "Hoard put in The Sunken Vault", ok: true }] });
+    expect(result).toMatchObject({ record: { type: "location", id: PLACE }, route: null, heading: "Hoard put in The Sunken Vault", links: [{ label: "Open The Sunken Vault", route: `/locations?at=${PLACE}` }], parts: [{ label: "Hoard put in The Sunken Vault", ok: true }] });
     expect(mocks.createLoot).toHaveBeenCalledTimes(1);
     const rows = mocks.createLoot.mock.calls[0][0];
     expect(rows).toHaveLength(1 + items.length);

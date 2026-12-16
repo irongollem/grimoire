@@ -330,3 +330,55 @@ describe("AskQuoteCard with AI off (#1449)", () => {
     expect(w.text()).toContain("Generative AI is off for this campaign.");
   });
 });
+
+describe("AskQuoteCard second route, Write it with AI (#1449)", () => {
+  const free: AskQuote = { lines: [], total: 0, block: null };
+  const tavern: AskProposal = { proposalId: "t1", generator: "tavern", concept: "", inputs: { parent_id: "place-1" } };
+
+  function routed(over: { aiOff?: boolean; target?: AskQuote | undefined; route?: boolean } = {}) {
+    const quoteTarget = vi.fn((_p: AskProposal): AskQuote => over.target ?? { lines: [], total: 7, block: null });
+    const source = {
+      id: "tavern",
+      quote: () => free,
+      roll: vi.fn(),
+      ...(over.route === false ? {} : { aiRoute: { generator: "location", handOff: (p: AskProposal) => ({ inputs: { location_type: "tavern", parent_id: p.inputs.parent_id } }) } }),
+    };
+    const registry: AskAdapters = {
+      adapterFor: (id) => (id === "tavern" ? source : "target" in over && over.target === undefined ? undefined : { id: "location", quote: quoteTarget, run: vi.fn() }),
+      hasAdapter: () => true, loadAdapter: async () => undefined, screenFor: () => undefined,
+    };
+    const w = mount(AskQuoteCard, {
+      props: { item: { kind: "proposal", id: 1, proposal: tavern, state: "quote", choices: {}, origin: "button" as const }, adapters: registry, ...(over.aiOff ? { aiOff: true } : {}) },
+      global: { stubs: { RouterLink: true } },
+    });
+    return { w, quoteTarget };
+  }
+
+  // Bug caught: the second route missing at Everything, or its price taken from the roll-only card's free quote.
+  it("draws Write it with AI at the target card's price, and asks the target about the handed-over inputs", async () => {
+    const { w, quoteTarget } = routed();
+    expect(w.get('[data-testid="ask-write-with-ai"]').text()).toBe("Write it with AI · 7 credits");
+    expect(quoteTarget.mock.calls[0]?.[0].generator).toBe("location");
+    expect(quoteTarget.mock.calls[0]?.[0].inputs).toEqual({ location_type: "tavern", parent_id: "place-1" });
+    await w.get('[data-testid="ask-write-with-ai"]').trigger("click");
+    expect(w.emitted("write-with-ai")).toHaveLength(1);
+  });
+
+  // Bug caught: a model-asking button on a card short of Everything.
+  it("is not drawn below Everything", () => {
+    expect(routed({ aiOff: true }).w.find('[data-testid="ask-write-with-ai"]').exists()).toBe(false);
+  });
+
+  // Bug caught: Hoard (no AI route) growing a button that leads nowhere.
+  it("is not drawn for an adapter with no aiRoute", () => {
+    expect(routed({ route: false }).w.find('[data-testid="ask-write-with-ai"]').exists()).toBe(false);
+  });
+
+  // Bug caught: a button the target's own gate would refuse (out of credits), or one priced before the target is known.
+  it("is hidden while the target is blocked, not yet loaded, or not yet priced", () => {
+    const blocked: AskQuote = { lines: [], total: 7, block: { reason: "credits", message: "Out of credits" } };
+    expect(routed({ target: blocked }).w.find('[data-testid="ask-write-with-ai"]').exists()).toBe(false);
+    expect(routed({ target: undefined }).w.find('[data-testid="ask-write-with-ai"]').exists()).toBe(false);
+    expect(routed({ target: { lines: [], total: null, block: null } }).w.find('[data-testid="ask-write-with-ai"]').exists()).toBe(false);
+  });
+});

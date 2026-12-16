@@ -88,6 +88,8 @@ export interface AskRunResult {
   /** The picture the run made (an NPC's portrait), shown on the result card so the DM sees it without leaving. */
   picture?: string;
   parts: AskRunPart[];
+  /** Words for the result card's heading when "{name} is ready" would read wrong ("Hoard put in Saltmere"); used as given. */
+  heading?: string;
 }
 
 /** One line of a preview: what it is and the detail beside it ("4 x Goblin", "CR 1/4"). */
@@ -215,6 +217,19 @@ export interface AskPreviewAdapter extends Omit<AskAdapter, "run"> {
  */
 export interface AskRollAdapter extends Pick<AskAdapter, "id" | "quote"> {
   roll: AskRoller["roll"];
+  /**
+   * The design's second route, "Write it with AI" (#1449): the generator that does ask a model, and the inputs the card
+   * hands it. Nothing was rolled, so only the card's own inputs travel. Offered at Everything only; absent where a
+   * thing has no AI route (Hoard).
+   */
+  aiRoute?: AskAiRoute;
+}
+
+export interface AskAiRoute {
+  /** The `ASK_GENERATORS` id whose card takes over. */
+  generator: string;
+  /** The target card's inputs, derived from this card's proposal (the place a page opened it on survives). */
+  handOff(proposal: AskProposal): { inputs: Record<string, unknown> };
 }
 
 /** Any shape: what the registry holds and the card and the conversation read. */

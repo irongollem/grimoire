@@ -100,6 +100,16 @@
             data-testid="ask-roll"
             @click="emit('roll')"
           />
+          <!-- The second route of a roll-only card: the generator that asks a model, at the price of its own card. Hidden, never greyed. -->
+          <AppButton
+            v-if="writeWithAiText !== null && !working"
+            variant="outline"
+            size="sm"
+            :class="{ 'min-h-11': pinned }"
+            :label="writeWithAiText"
+            data-testid="ask-write-with-ai"
+            @click="emit('write-with-ai')"
+          />
           <AppButton
             v-if="canAsk && !aiOff && !blocked"
             :variant="canRoll ? 'outline' : 'primary'"
@@ -156,6 +166,7 @@ const emit = defineEmits<{
   adjust: [inputs: Record<string, unknown>];
   concept: [text: string];
   roll: [];
+  "write-with-ai": [];
   decide: [key: string, on: boolean];
   credits: [needed: number];
   upgrade: [];
@@ -192,6 +203,23 @@ const ledgerLines = computed(() =>
     return !aiOff || (l.credits === null && l.repeatsConcept !== true && l.aiOnly !== true);
   }),
 );
+/** The AI route's card, as it would stand if pressed: its generator and the inputs this card hands it. */
+const aiHandOff = computed(() => {
+  const found = adapter.value;
+  const route = found !== undefined && isRollOnlyAdapter(found) ? found.aiRoute : undefined;
+  if (route === undefined) return null;
+  return { route, proposal: { ...item.proposal, generator: route.generator, inputs: route.handOff(item.proposal).inputs } };
+});
+/** "Write it with AI · N credits": drawn only at Everything, once the target's own quote is known and not blocked. */
+const writeWithAiText = computed(() => {
+  const handed = aiHandOff.value;
+  if (aiOff || handed === null) return null;
+  const target = adapters.adapterFor(handed.route.generator);
+  if (target === undefined) return null;
+  const priced = target.quote(handed.proposal, item.choices);
+  if (priced.block !== null || priced.total === null) return null;
+  return `Write it with AI · ${creditsText(priced.total)}`;
+});
 /** On a phone the total and the button stay at the foot of the sheet while the form scrolls. */
 const pinned = computed(() => isMobile.value && item.origin === "button");
 

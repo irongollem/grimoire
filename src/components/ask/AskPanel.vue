@@ -294,6 +294,7 @@ const surfaceHandlers = {
   adjust: convo.adjust,
   concept: convo.setConcept,
   roll: (id: number) => void convo.roll(id),
+  "write-with-ai": (id: number) => void convo.writeWithAi(id),
   "roll-press": (id: number, press: RolledPress) => void convo.pressRoll(id, press),
   create: (id: number) => void convo.createPreview(id),
   again: (id: number) => void convo.againPreview(id),

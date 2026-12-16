@@ -64,6 +64,14 @@ describe("useWildernessAskAdapter", () => {
     state.save.mockReset().mockResolvedValue({ id: "enc-1", name: "Wolves shadow a hunter" });
   });
 
+  // Bug caught: the second route handing the Encounter card no place, or inventing a habitat input the contract lacks.
+  it("hands the Encounter card the place and nothing else", () => {
+    const route = useWildernessAskAdapter().aiRoute;
+    expect(route?.generator).toBe("encounter");
+    expect(route?.handOff(proposal({ location_id: "3f2c1a9e-5b7d-4c1e-8a41-0d6b9e2f7a10", terrain: "forest" })).inputs).toEqual({ location_id: "3f2c1a9e-5b7d-4c1e-8a41-0d6b9e2f7a10" });
+    expect(route?.handOff(proposal({})).inputs).toEqual({});
+  });
+
   it("is roll-only", () => {
     expect(isRollOnlyAdapter(useWildernessAskAdapter())).toBe(true);
   });

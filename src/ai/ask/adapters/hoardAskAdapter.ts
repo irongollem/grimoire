@@ -128,6 +128,7 @@ export default function useHoardAskAdapter(): AskRollAdapter {
         return {
           record: { type: "location" as const, id: place.id, name: `Hoard put in ${place.name}` },
           route: null,
+          heading: `Hoard put in ${place.name}`,
           // The result card's button reads "Open <place>" from this link; the Loot panel is on the place's own pane, which has no address of its own.
           links: [{ label: `Open ${place.name}`, route: placeRoute(place.id) }],
           parts: [{ label: `Hoard put in ${place.name}`, ok: true, credits: 0 }],

@@ -94,6 +94,16 @@ describe("the Tavern and Shop roll adapter", () => {
     expect(isRollOnlyAdapter(useShopAskAdapter())).toBe(true);
   });
 
+  describe("the AI route", () => {
+    // Bug caught: the Location card opened without the place or keeper the card named, or as the wrong kind of place.
+    it.each([["tavern", "tavern"], ["shop", "store"]] as const)("%s hands the Location card its kind, place and keeper", (kind, type) => {
+      const route = usePlaceRollAdapter(kind).aiRoute;
+      expect(route?.generator).toBe("location");
+      expect(route?.handOff(proposal(kind, { parent_id: PARENT, keeper_npc_id: KEEPER })).inputs).toEqual({ location_type: type, parent_id: PARENT, keeper_npc_id: KEEPER });
+      expect(route?.handOff(proposal(kind, {})).inputs).toEqual({ location_type: type });
+    });
+  });
+
   describe("quote", () => {
     // Bug caught: the quote pricing a free roll, or asking to read places the proposal does not name.
     it("is free and names the kind of place, where it sits and who keeps it, each tie a yes or no", () => {

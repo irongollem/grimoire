@@ -10,7 +10,7 @@
  */
 import { computed, ref } from "vue";
 import type { AskProposal } from "@edge-shared/agent/askContract";
-import type { AskChoices, AskQuote, AskQuoteLine, AskRollAdapter, AskRunResult } from "@/lib/ask/askAdapter";
+import type { AskChoices, AskQuote, AskQuoteLine, AskAiRoute, AskRollAdapter, AskRunResult } from "@/lib/ask/askAdapter";
 import type { RollOutcome, RolledPart } from "@/lib/ask/askRoll";
 import { askChoice, failedRun, saveFailure } from "@/ai/ask/adapters/askAdapterKit";
 import { askString, readAskInputs } from "@/ai/ask/askInputs";
@@ -127,5 +127,14 @@ export default function useWildernessAskAdapter(): AskRollAdapter {
     };
   }
 
-  return { id: "wilderness", quote, roll };
+  // The second route: the Encounter card, on the same place (nothing was rolled).
+  const aiRoute: AskAiRoute = {
+    generator: "encounter",
+    handOff: (proposal) => {
+      const locationId = askString(readAskInputs("wilderness", proposal.inputs), "location_id");
+      return { inputs: locationId === null ? {} : { location_id: locationId } };
+    },
+  };
+
+  return { id: "wilderness", quote, roll, aiRoute };
 }
