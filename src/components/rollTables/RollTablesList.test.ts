@@ -152,7 +152,7 @@ describe("RollTablesList — rolling from the list (#1449)", () => {
     mocks.openTable.mockClear();
     localStorage.clear();
   });
-  const roll = (wrapper: ReturnType<typeof mountTab>) => wrapper.find('button[aria-label="Roll Forest Encounters"]');
+  const roll = (wrapper: ReturnType<typeof mountTab>) => wrapper.find('button[aria-label="Roll: Forest Encounters"]');
 
   it.each(["grid", "rows"] as const)("rolls the table in the Familiar without opening its page (%s)", async (layout) => {
     useListLayout("roll-tables", "grid").value = layout;
@@ -161,6 +161,19 @@ describe("RollTablesList — rolling from the list (#1449)", () => {
     // A sibling of the card's link, never inside it: a click on Roll must not also follow the link.
     expect(roll(wrapper).element.parentElement?.closest("a, button")).toBeNull();
     await roll(wrapper).trigger("click");
+    expect(mocks.openTable).toHaveBeenCalledWith(mocks.tables[0].id);
+  });
+
+  // Bug caught: a name culture's button said Roll, though pressing it builds names (the dashboard card says Build names).
+  it.each(["grid", "rows"] as const)("says Build names on a name culture, and opens it the same way (%s)", async (layout) => {
+    useListLayout("roll-tables", "grid").value = layout;
+    mocks.tables = [table({ name: "Harbour Names", name_patterns: ["given family"] })];
+    const wrapper = mountTab();
+    await flushMicrotasks();
+    const build = wrapper.find('button[aria-label="Build names: Harbour Names"]');
+    expect(build.exists()).toBe(true);
+    expect(wrapper.find('button[aria-label="Roll: Harbour Names"]').exists()).toBe(false);
+    await build.trigger("click");
     expect(mocks.openTable).toHaveBeenCalledWith(mocks.tables[0].id);
   });
 

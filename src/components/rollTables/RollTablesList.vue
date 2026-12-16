@@ -54,13 +54,13 @@
           <!-- The badges drop below the name on a narrow card rather than squeeze it to a word a line. -->
           <div class="flex flex-wrap items-start justify-between gap-x-2 gap-y-1 mb-1 w-full">
             <h3 class="min-w-20 flex-1 text-heading-sm font-bold text-foreground leading-tight">{{ t.name }}</h3>
-            <div class="flex shrink-0 items-center gap-1">
+            <div class="flex min-w-0 flex-wrap items-center gap-1">
               <SourceBadge :source="isLibraryTable(t) ? t.source : undefined" class="max-w-22 truncate" />
               <span class="text-label px-1.5 py-0.5 rounded bg-primary/10 text-primary font-semibold">{{ badgeLabel(t) }}</span>
             </div>
           </div>
           <p v-if="t.description" class="text-caption text-muted-foreground italic line-clamp-2">{{ t.description }}</p>
-          <p class="text-caption-sm text-muted-foreground mt-2 pr-16">{{ t.entries.length }} {{ t.entries.length === 1 ? "entry" : "entries" }}</p>
+          <p class="text-caption-sm text-muted-foreground mt-2" :class="isCultureTable(t) ? 'pr-24' : 'pr-16'">{{ t.entries.length }} {{ t.entries.length === 1 ? "entry" : "entries" }}</p>
         </AppButton>
         <!-- A sibling of the card button, never inside it: rolling is not opening (#1449). -->
         <AppButton
@@ -68,8 +68,9 @@
           variant="subtle"
           size="sm"
           :icon="IconDiceRoll"
-          label="Roll"
-          :aria-label="`Roll ${t.name}`"
+          :label="isCultureTable(t) ? 'Names' : 'Roll'"
+          :tooltip="rollLabel(t)"
+          :aria-label="`${rollLabel(t)}: ${t.name}`"
           class="absolute bottom-2 right-2"
           @click="ask.openTable(t.id)"
         />
@@ -107,8 +108,9 @@
           variant="subtle"
           size="sm"
           :icon="IconDiceRoll"
-          label="Roll"
-          :aria-label="`Roll ${t.name}`"
+          :label="isCultureTable(t) ? 'Names' : 'Roll'"
+          :tooltip="rollLabel(t)"
+          :aria-label="`${rollLabel(t)}: ${t.name}`"
           class="absolute right-3 top-1/2 -translate-y-1/2"
           @click="ask.openTable(t.id)"
         />
@@ -123,6 +125,7 @@ import { useDungeonCraftBooksOffered } from "@/composables/library/useEnabledSou
 import { useSourceTitles } from "@/composables/library/useSourceTitles";
 import SourceBadge from "@/components/common/entity/SourceBadge.vue";
 import { computed } from "vue";
+import { isCultureTable } from "@/lib/dungeon-features/cultureEditor";
 import { storeToRefs } from "pinia";
 import { useRouter } from "vue-router";
 import { useRollTablesUiStore } from "@/stores/ui/rollTables";
@@ -140,6 +143,9 @@ import DungeonCraftEntityGrid from "@/components/dungeon-features/DungeonCraftEn
 
 const router = useRouter();
 const ask = useAskUiStore();
+/** A name culture's parts build names rather than roll one by one, so its button says so (the dashboard's table card does too); on the card it reads "Names" to leave room for the entry count. */
+const rollLabel = (t: { name_patterns?: readonly string[] | null }) => (isCultureTable(t) ? "Build names" : "Roll");
+
 /** The Familiar needs an active campaign: without one a roll there would never land. */
 const canRoll = useCanOpenFamiliar();
 
