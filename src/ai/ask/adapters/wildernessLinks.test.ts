@@ -24,6 +24,12 @@ describe("resolveLinkedMonster", () => {
     expect(resolveLinkedMonster(ref, [row("srd_srd_wolf", "srd-2014", null)], keys, "2014")).toBeNull();
   });
 
+  // Bug caught: a link with no key matching a visible row that has no key either (a DM's own monster: conceptual_key undefined).
+  it("is null for a keyless link, even when a visible row has no key", () => {
+    const own = { id: "own_wolf", name: "Wolf", source: "homebrew" };
+    expect(resolveLinkedMonster(ref, [own], new Map(), "2014")).toBeNull();
+  });
+
   // Bug caught: another book's version chosen over the campaign ruleset's own SRD book.
   it("prefers the ruleset's own SRD book, then any enabled book", () => {
     const visible = [row("srd_wolf_a5e", "menagerie"), row("srd_srd_wolf", "srd-2014"), row("srd_wolf_bf", "bfrd")];

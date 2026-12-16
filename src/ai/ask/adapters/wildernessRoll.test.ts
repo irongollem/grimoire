@@ -98,6 +98,12 @@ describe("rollWilderness", () => {
     expect(values.size).toBeGreaterThan(3);
   });
 
+  // Bug caught: the creature named in the small print but not linked, or linked when the campaign cannot see it.
+  it("links the visible creature's page, and no link when it is hidden", () => {
+    expect(rolled(env(), seedWhere(true)).parts[0]!.link).toEqual({ label: "Open Wolf", to: "/monsters/srd_wolf" });
+    expect(rolled(env({ monsterFor: () => null }), seedWhere(true)).parts[0]!.link).toBeUndefined();
+  });
+
   // Bug caught: the situation's source small print forgetting the creature, or naming one the campaign cannot see.
   it("names the linked monster in the small print only when the campaign has it", () => {
     const linked = rolled(env(), seedWhere(true));

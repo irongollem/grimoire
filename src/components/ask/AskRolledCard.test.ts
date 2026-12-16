@@ -52,6 +52,13 @@ for (const width of ["desktop", "phone"] as const) {
       expect(w.get('[data-testid="ask-rolled-row-species"]').find('[data-testid="ask-rolled-source"]').exists()).toBe(false);
     });
 
+    // Bug caught: a row's creature named in small print but not reachable, or a link drawn on rows that have none.
+    it("draws a row's link under its source, and only where the row has one", () => {
+      const w = card(base({ parts: [row("name", "Mirela Voss", { link: { label: "Open Yeti", to: "/monsters/yeti" } }), row("quirk", "Counts bells")] }));
+      expect(w.get('[data-testid="ask-rolled-row-name"] [data-testid="ask-rolled-link"]').html()).toContain("/monsters/yeti");
+      expect(w.get('[data-testid="ask-rolled-row-quirk"]').find('[data-testid="ask-rolled-link"]').exists()).toBe(false);
+    });
+
     // Bug caught: a die on every row, so pressing the species one rolled something the DM picked; or the die not naming its row.
     it("draws a die on a rollable row only, and says which row it rerolls", async () => {
       const w = card(base());

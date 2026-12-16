@@ -67,6 +67,7 @@
               @click="edit(part.key)"
             >{{ part.value.trim() === "" ? (part.rollable ? "Empty" : "Not set") : part.value }}</button>
             <p v-if="part.source" class="text-caption text-muted-foreground" data-testid="ask-rolled-source">{{ part.source }}</p>
+            <AppButton v-if="part.link" variant="link" size="inline" class="self-start" :label="part.link.label" :to="part.link.to" data-testid="ask-rolled-link" />
           </div>
           <div class="flex shrink-0 items-center gap-1">
             <AppButton

@@ -189,6 +189,7 @@ export function useAskRolls(deps: AskRollsDeps) {
     if (!held) return;
     held.part.value = value;
     held.part.source = null;
+    held.part.link = undefined;
     held.part.pinned = true;
     held.card.error = undefined;
     refollow(held.card, held.draft, key);

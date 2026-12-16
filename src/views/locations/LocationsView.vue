@@ -34,6 +34,7 @@
         <ListActionButton
           :icon="IconNavHearth"
           label="Tavern"
+          mobile-label="Tavern"
           tooltip="Roll a tavern from tables"
           data-testid="roll-tavern"
           @click="rollPlace('tavern')"
@@ -41,6 +42,7 @@
         <ListActionButton
           :icon="IconCoins"
           label="Shop"
+          mobile-label="Shop"
           tooltip="Roll a shop from tables"
           data-testid="roll-shop"
           @click="rollPlace('shop')"

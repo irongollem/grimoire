@@ -98,6 +98,15 @@ describe("useAskRolls: rolling and rerolling", () => {
     expect(h.rerolls[1].seen[0]).toBe("name@102");
   });
 
+  // Bug caught: a typed-over row still linking the creature it no longer names.
+  it("drops a row's link when the DM types over it", async () => {
+    const h = harness();
+    await h.start();
+    h.card().parts.find((p) => p.key === "quirk")!.link = { label: "Open Yeti", to: "/monsters/yeti" };
+    h.rolls.edit(h.id(), "quirk", "Bites coins");
+    expect(h.card().parts.find((p) => p.key === "quirk")!.link).toBeUndefined();
+  });
+
   // Bug caught: typing over a row not counting as keeping it, so the next Roll again threw the DM's words away.
   it("pins a typed-over row, and Create saves exactly what was typed", async () => {
     const h = harness();

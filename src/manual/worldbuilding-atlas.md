@@ -54,6 +54,8 @@ Beside the name, each button does one job:
 
 Click **Generate** on the Atlas list page to open the Familiar on the right with a place card. Describe the place in **What to make**, optionally constrain it with a **Location Type** and **Parent Location**, and switch on the location art or map sketch if you want the AI to produce art alongside the write-up. Generation runs in the background: you can close the Familiar and keep working. See [AI Generation & Credits](#ai-generation-credits) for how costs are shown and charged.
 
+Below **Everything**, the Atlas toolbar shows **Tavern** and **Shop** instead. They open the cards that roll one for free, set in the place you have selected.
+
 ## Interactive maps and pins
 
 Open the **Map** tab. A place that is not a site edits its map right there, with four icon-only buttons at the top right of the map. Only one tool is on at a time; press its button again, or Esc, to leave it.

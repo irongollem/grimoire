@@ -96,7 +96,8 @@ export function rollWilderness(env: WildernessRollEnv, habitat: Habitat, seed: n
     landed.set(rolled.text, monster);
     // The small print names the table, and the creature the entry links when the campaign has it.
     const source = `${TABLES_BOOK.title} · ${rolled.tableName}${monster === null ? "" : ` · ${monster.name}`}`;
-    return { key: "situation", label: "Situation", value: rolled.text, source, rollable: true };
+    const link = monster === null ? undefined : { label: `Open ${monster.name}`, to: `/monsters/${monster.id}` };
+    return { key: "situation", label: "Situation", value: rolled.text, source, rollable: true, ...(link === undefined ? {} : { link }) };
   }
 
   const first = situation(partSeed(seed, "situation"));

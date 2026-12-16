@@ -27,6 +27,8 @@ export interface RolledPart {
   value: string;
   /** The table it came from, as small print under the row ("Grimoire Tables · Quirks"); null for a row with no table (typed by the DM). */
   source: string | null;
+  /** A link under the row's small print to the record it names (a wilderness situation's creature); cleared when the DM types over the row. */
+  link?: { label: string; to: string };
   /** Whether a die is drawn on the row: false for a part nothing can reroll (a species the DM picked on the card). */
   rollable: boolean;
   /**

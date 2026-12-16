@@ -43,6 +43,9 @@ describe("LocationsView Generate / Tavern / Shop", () => {
     expect(off.find('[data-testid="roll-tavern"]').exists()).toBe(true);
     expect(off.find('[data-testid="roll-shop"]').exists()).toBe(true);
     expect(off.html()).not.toContain('label="Generate"');
+    // Bug caught: the icon-only phone buttons having no name to show.
+    expect(off.get('[data-testid="roll-tavern"]').attributes("mobile-label")).toBe("Tavern");
+    expect(off.get('[data-testid="roll-shop"]').attributes("mobile-label")).toBe("Shop");
   });
 
   // Bug caught: Where dropped, so the rolled tavern is not set in the place the DM has open.
