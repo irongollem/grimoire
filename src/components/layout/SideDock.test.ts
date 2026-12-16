@@ -153,12 +153,27 @@ describe("SideDock", () => {
     w.unmount();
   });
 
-  // Bug caught: the player's column (no room check, no Familiar) floating over the page like the DM's on a narrow screen.
-  it("stays in the flow when contained, and offers no Familiar tab to someone who cannot ask", () => {
+  // Bug caught: the player's dock always in the flow, leaving the sheet a third of a laptop screen beside the sidebar
+  // and the fight panel (#1437); or floating over the whole window instead of inside the player's content row.
+  it("slides over the player's content row when there is no room and joins the flow when there is", async () => {
+    useAppUiStore().chatOpen = true;
+    const w = mountDock({ contained: true });
+    const dock = () => w.get('[data-testid="side-dock"]');
+    expect(dock().attributes("data-mode")).toBe("overlay");
+    expect(dock().classes()).toContain("absolute");
+    expect(dock().classes()).not.toContain("fixed");
+    wide.value = true;
+    await nextTick();
+    expect(dock().attributes("data-mode")).toBe("push");
+    expect(dock().classes()).not.toContain("absolute");
+    w.unmount();
+  });
+
+  // Bug caught: a player who cannot ask offered a Familiar tab.
+  it("offers no Familiar tab to someone who cannot ask", () => {
     canAsk.value = false;
     useAppUiStore().chatOpen = true;
     const w = mountDock({ contained: true });
-    expect(w.get('[data-testid="side-dock"]').attributes("data-mode")).toBe("push");
     expect(w.find('[data-testid="side-dock-tab-familiar"]').exists()).toBe(false);
     w.unmount();
   });

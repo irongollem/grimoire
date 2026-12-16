@@ -49,7 +49,7 @@
            extending into the home-indicator safe area so the nav and gesture bar
            don't both land on top of the last row of content on notched phones. -->
       <div
-        class="flex-1 min-h-0 flex overflow-hidden"
+        class="relative flex-1 min-h-0 flex overflow-hidden"
         :class="barShown ? 'pb-[calc(4rem+env(safe-area-inset-bottom))]' : ''"
         :data-bar-space="barShown || undefined"
       >
@@ -310,7 +310,13 @@ function startEncounterResizeTouch(e: TouchEvent) {
 // On the initial page load (oldVals undefined/falsy) just open the panel silently.
 // Mid-session transitions also show the toast so the player is notified.
 watch([runningLoaded, anyRunning], ([loaded, isRunning], oldVals) => {
-  if (!loaded || !isRunning) return;
+  if (!loaded) return;
+  // When the fight ends the panel goes with it: left open it showed "No encounter in progress" in a column the sheet
+  // needs, with no Live button to shut it from (#1437).
+  if (!isRunning) {
+    if (oldVals?.[1]) playerUi.encounterPanelOpen = false;
+    return;
+  }
   playerUi.encounterPanelOpen = true;
   if (oldVals?.[0]) {
     encounterLiveToast.value = true;

@@ -125,6 +125,18 @@ describe("PlayerLayout when a fight reaches the player", () => {
     expect(toastShown(w)).toBe(true);
   });
 
+  // Bug caught: the panel left open after the fight, an empty "No encounter in progress" column beside the sheet (#1437).
+  it("shuts the panel when the fight ends", async () => {
+    fight.current!.loaded.value = true;
+    fight.current!.state.value = { is_running: true };
+    shell();
+    await nextTick();
+    expect(usePlayerUiStore().encounterPanelOpen).toBe(true);
+    fight.current!.state.value = null;
+    await nextTick();
+    expect(usePlayerUiStore().encounterPanelOpen).toBe(false);
+  });
+
   it("shuts the panel on leaving the portal, so the store cannot reopen it on a later visit", () => {
     fight.current!.loaded.value = true;
     fight.current!.state.value = { is_running: true };

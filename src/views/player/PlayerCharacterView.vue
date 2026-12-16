@@ -1,6 +1,6 @@
 <template>
   <!-- Most players hold a tablet: every button on the sheet is 44px under a finger (#1437 y3). -->
-  <div class="space-y-4 pb-8 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_input[inputmode]]:min-h-11 pointer-coarse:[&_input[type=number]]:min-h-11">
+  <div class="@container space-y-4 pb-8 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_input[inputmode]]:min-h-11 pointer-coarse:[&_input[type=number]]:min-h-11">
     <!-- Hit points follow the player down the page once the header's own row is gone. -->
     <PlayerHpStrip
       v-if="member"
@@ -20,11 +20,13 @@
       <AppButton to="/play/character/create" variant="primary" size="md" label="Create Character" />
     </div>
 
-    <!-- On a wide screen (a landscape tablet) a player's sheet puts the card in a left column with the tabs beside
-         it (#1437). The DOM keeps the phone's reading order, and the DM's party page stays one column. -->
+    <!-- With room for both (a landscape tablet) a player's sheet puts the card in a left column with the tabs beside
+         it (#1437). The room is the sheet's own width, not the window's: beside the player's sidebar and the fight
+         panel a laptop leaves the sheet about 40rem, and two columns there clipped the right one. The DOM keeps the
+         phone's reading order, and the DM's party page stays one column. -->
     <div
       v-else
-      class="space-y-4 lg:data-columns:grid lg:data-columns:grid-cols-[22rem_minmax(0,1fr)] lg:data-columns:items-start lg:data-columns:gap-4 lg:data-columns:space-y-0"
+      class="space-y-4 @4xl:data-columns:grid @4xl:data-columns:grid-cols-[22rem_minmax(0,1fr)] @4xl:data-columns:items-start @4xl:data-columns:gap-4 @4xl:data-columns:space-y-0"
       :data-columns="props.memberId ? undefined : ''"
     >
       <div class="min-w-0 space-y-4" data-testid="sheet-side">

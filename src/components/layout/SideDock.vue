@@ -89,7 +89,9 @@ import { useLookupUiStore } from "@/stores/ui/lookup";
 import AppButton from "@/components/common/controls/AppButton.vue";
 
 /**
- * `contained`: the player layout lays the dock inside its own column and never over the page. `lookupDocked`: there,
+ * `contained`: the player layout lays the dock inside its own content row, under its top bar; like the DM's it pushes the
+ * page only where there is room (110rem) and slides over it elsewhere, since a player with a sidebar and the fight panel
+ * open had a third of the screen left for the sheet (#1437). `lookupDocked`: there,
  * Search is a tab of the dock (a player with a sidebar); without it Search is a sheet of its own.
  */
 const { contained = false, lookupDocked = false } = defineProps<{ contained?: boolean; lookupDocked?: boolean }>();
@@ -106,9 +108,10 @@ const open = useSideDockOpen();
 const hasLookupTab = computed(() => canLookUp.value && (!contained || lookupDocked));
 // With only a sheet's Search open the column is hidden, not removed: the chat and the Familiar teleport into it.
 const showsTab = computed(() => appUi.chatOpen || ask.open || (lookup.open && hasLookupTab.value));
-const overlay = computed(() => !contained && !roomToPush.value);
+const overlay = computed(() => !roomToPush.value);
 const asideClass = computed(() => {
-  if (overlay.value) return "fixed right-0 top-0 z-40 h-dvh shadow-[-12px_0_24px_rgb(43_32_25/0.18)]";
+  const shadow = "shadow-[-12px_0_24px_rgb(43_32_25/0.18)]";
+  if (overlay.value) return contained ? `absolute right-0 top-0 z-40 h-full min-h-0 ${shadow}` : `fixed right-0 top-0 z-40 h-dvh ${shadow}`;
   return contained ? "h-full min-h-0" : "sticky top-0 h-dvh";
 });
 
