@@ -35,7 +35,7 @@ Choose the edition first (the 2014 or the 2024 rules). The edition decides which
 
 ### Basics and species
 
-Add a portrait if you like, then fill in **Character Name** (required) and **Player Name**. Below that, the **SPECIES** pickers show a card for each species with its traits, size and walking speed. Click one to choose it. A species that has variants shows **CHOOSE A VARIANT**: pick one, because it sets your size and speed.
+Add a portrait if you like, then fill in **Character Name** (required) and **Player Name**. Stuck for a name? The die beside it, there once the character has a campaign, opens [the player's Familiar](#player-portal-overview) on names. Below that, the **SPECIES** pickers show a card for each species with its traits, size and walking speed. Click one to choose it. A species that has variants shows **CHOOSE A VARIANT**: pick one, because it sets your size and speed.
 
 ### Abilities
 
