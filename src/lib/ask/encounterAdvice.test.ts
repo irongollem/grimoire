@@ -44,7 +44,7 @@ describe("adviseEncounter", () => {
 
 describe("encounterAdviceContext", () => {
   const monsters = [{ id: "m1", name: "Goblin", stat_block: { challenge_rating: "1/4" } }];
-  const factions = [{ id: "rivals", name: "Rivals", hostile_to: ["players"] }] as Parameters<typeof encounterAdviceContext>[1];
+  const factions: Parameters<typeof encounterAdviceContext>[1] = [{ id: "rivals", hostile_to: ["players"] }];
 
   // Bug caught: an ally, or an NPC with no monster, counted as an enemy creature in the difficulty.
   it("keeps only monsters on a side against the party", () => {
