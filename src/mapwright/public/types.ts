@@ -6,15 +6,14 @@
 /** A uint32. */
 export type Seed = number;
 
-/** An in-world year, on the axis of locations.era_start / era_end and campaigns.current_year. */
-export type Year = number;
-
 /**
  * Everything generated carries the time it came to be, so a slider only chooses how much of the history is
- * drawn. Terrain is not dated: coast, rivers and mountains never move.
+ * drawn. `born` is on the sheet's own growth axis, 0 at the founding and 1 fully grown: each generator says
+ * what population or in-world year a moment of it is. Terrain is not dated: coast, rivers and mountains never
+ * move.
  */
 export interface Dated {
-  born: Year;
+  born: number;
 }
 
 /** A tuple, structurally the GridPoint of src/lib/map, so its ring and vertex maths works on a stroke. */
