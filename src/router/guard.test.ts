@@ -42,7 +42,7 @@ vi.mock("@/lib/themeRuntime", () => ({ setTheme: () => {}, setPlayerSeat: () => 
 vi.mock("@/layouts/layoutLoader", () => ({ preloadLayout: async () => undefined }));
 
 import { setupRouterGuard } from "./index";
-import { lensRefusal, lensUnresolved } from "./lens";
+import { lensReadFailed, lensRefusal, lensUnresolved } from "./lens";
 import { useAuthStore } from "@/stores/auth";
 import { useAppUiStore } from "@/stores/ui/app";
 import { useTableUiStore } from "@/aiTable/public/table";
@@ -137,6 +137,7 @@ beforeEach(() => {
   setActivePinia(createPinia());
   lensRefusal.value = null;
   lensUnresolved.value = false;
+  lensReadFailed.value = false;
 });
 
 /** A `child_accounts` row for u1, who turns 16 (leaves the fence) on `adultOn`. */
@@ -522,19 +523,80 @@ describe("who may be where", () => {
     expect(fetchQuery).toHaveBeenCalledWith(expect.objectContaining({ staleTime: 0 }));
   });
 
-  // Unknown is not "never chose": a failed read must neither send the account to /welcome nor
-  // guess a lens. The loading screen stays up (with its Reload) instead.
-  it("holds the loading screen, and picks no lens, when the memberships cannot be read", async () => {
-    const { router } = makeRouter(new Error("network down"));
+  // A read fails for reasons that pass by themselves: a token refresh not through yet, a cache reset
+  // cancelling it. Aborting the navigation for it left the loading screen up for good (#1448).
+  it("goes where it was asked once a failed membership read succeeds, without another navigation", async () => {
+    const { router, fetchQuery } = makeRouter([{ campaign_id: "c1", role: "player" }]);
+    fetchQuery.mockRejectedValueOnce(new Error("refused during a token refresh"));
+    const auth = useAuthStore();
+    await auth.initialize();
+    auth.user = { id: "u1" } as User;
+    let heldAtResolve: boolean | undefined;
+    router.beforeResolve(() => void (heldAtResolve = lensUnresolved.value));
+
+    vi.useFakeTimers();
+    const landing = router.push("/npcs");
+    await vi.advanceTimersByTimeAsync(500);
+    await landing;
+    vi.useRealTimers();
+
+    expect(router.currentRoute.value.name).toBe("play-home");
+    // Still up until the route lands: lifted on the read itself, a player sees the start location's DM shell.
+    expect(heldAtResolve).toBe(true);
+    expect(lensUnresolved.value).toBe(false);
+    expect(lensReadFailed.value).toBe(false);
+  });
+
+  // Unknown is not "never chose": a failing read must neither send the account to /welcome nor guess a
+  // lens. It keeps asking, until there is nobody left to ask for.
+  it("holds the screen and keeps asking while the read fails, and stops once signed out", async () => {
+    const { router, fetchQuery } = makeRouter(new Error("network down"));
     const auth = useAuthStore();
     await auth.initialize();
     auth.user = { id: "u1" } as User;
 
-    await router.push("/npcs");
-
+    vi.useFakeTimers();
+    const landing = router.push("/npcs");
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(fetchQuery.mock.calls.length).toBeGreaterThan(5);
     expect(router.currentRoute.value.name).toBeUndefined();
     expect(useAppUiStore().userMode).toBe("");
     expect(lensUnresolved.value).toBe(true);
+    expect(lensReadFailed.value).toBe(true);
+
+    auth.user = null;
+    await vi.advanceTimersByTimeAsync(5_000);
+    await landing;
+    const asked = fetchQuery.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(30_000);
+    vi.useRealTimers();
+
+    expect(router.currentRoute.value.name).toBe("login");
+    expect(fetchQuery.mock.calls.length).toBe(asked);
+    expect(lensUnresolved.value).toBe(false);
+    expect(lensReadFailed.value).toBe(false);
+  });
+
+  // Two loops left running would have the older one write its lens over whatever came after it.
+  it("stops asking for a navigation that a newer one has replaced", async () => {
+    const { router, fetchQuery } = makeRouter(new Error("network down"));
+    const auth = useAuthStore();
+    await auth.initialize();
+    auth.user = { id: "u1" } as User;
+
+    vi.useFakeTimers();
+    void router.push("/npcs");
+    await vi.advanceTimersByTimeAsync(0);
+    void router.push("/dashboard");
+    await vi.advanceTimersByTimeAsync(0);
+    const asked = fetchQuery.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(500);
+    const after = fetchQuery.mock.calls.length;
+    auth.user = null;
+    await vi.advanceTimersByTimeAsync(5_000);
+    vi.useRealTimers();
+
+    expect(after - asked).toBe(1);
   });
 
   // The loading screen covers the DM shell of the start location while the first read is out; left up
@@ -572,22 +634,6 @@ describe("who may be where", () => {
     release();
     await later;
     expect(router.currentRoute.value.name).toBe("account");
-  });
-
-  // A screen left up by a failed read would otherwise cover /login after a sign-out or an expired session.
-  it("lifts the loading screen once the account is signed out", async () => {
-    const { router } = makeRouter(new Error("network down"));
-    const auth = useAuthStore();
-    await auth.initialize();
-    auth.user = { id: "u1" } as User;
-    await router.push("/npcs");
-    expect(lensUnresolved.value).toBe(true);
-
-    auth.user = null;
-    await router.push("/login");
-
-    expect(router.currentRoute.value.name).toBe("login");
-    expect(lensUnresolved.value).toBe(false);
   });
 
   it("lets a signed-in account with no mode and no memberships choose one", async () => {

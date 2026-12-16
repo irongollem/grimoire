@@ -24,6 +24,7 @@ import type { FeatureMechanics } from "../../../src/rules/features/mechanics.typ
 import type { CharacterClass } from "../../../src/types/multiclass.types";
 import type { AllySpellRow } from "../../../src/rules/fight/playerSheet";
 import { broadcastEvent, combatant, GOBLIN, pc } from "../../../src/rules/fight/fightTestKit";
+import { passivePerceptionOf } from "./takeTurn";
 import type { FightXpAward } from "../../../src/rules/fight/fightXp";
 import type { JudgeRequest, JudgeResult } from "../_shared/typesafe";
 import {
@@ -6023,6 +6024,25 @@ describe("a Reaction: Counterspell", () => {
 });
 
 // ── hiding and finding (#1021 row 13) ────────────────────────────────────────────
+
+// #1439: a watching character's passive Perception left out what an active Perception roll adds. PHB 2014 ch. 7 "Passive Perception": 10 plus
+// everything added to the check. Nessa has Wisdom 10 and no proficiency, so 10 before the rule or the fight's event.
+describe("passivePerceptionOf", () => {
+  const plus = (value: number) => ({ kind: "d20_bonus" as const, test: { roll: "check" as const, skills: ["perception" as const] }, add: [{ kind: "flat" as const, value }] });
+  const keen = { rule_id: "r1", label: "Keen", value: null, effects: [plus(5)], source: "rule" as const, reason: null, once_for: null };
+  const players: PlayerSheets = { ...NESSA_IN_PLATE, members: NESSA_IN_PLATE.members.map((m) => ({ ...m, rule_effects: [keen] as unknown as typeof m.rule_effects })) };
+
+  it("adds a custom rule's and a fight event's bonus to a character's passive Perception", () => {
+    const watched: RunCombatant["fight_effects"] = [{ id: "ev", label: "On watch", shown: true, effects: [plus(2)] }];
+    expect(passivePerceptionOf(pc("nessa"), { players, sources: SOURCES })).toBe(15);
+    expect(passivePerceptionOf(pc("nessa", { fight_effects: watched }), { players, sources: SOURCES })).toBe(17);
+  });
+
+  // PHB 2014 "Passive Checks" and "Poisoned": disadvantage on ability checks takes 5 off the watcher's score.
+  it("takes 5 off a poisoned watcher's", () => {
+    expect(passivePerceptionOf(pc("nessa", { conditions: [{ name: "Poisoned" }] }), { players, sources: SOURCES })).toBe(10);
+  });
+});
 
 describe("take_turn: hide, search, and what a hidden creature cannot be aimed at", () => {
   /** A wolf of Intelligence 12 (a tactical creature is offered Hide) with Stealth +4 and Perception +5 listed. */

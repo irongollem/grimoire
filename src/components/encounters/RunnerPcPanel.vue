@@ -1,11 +1,11 @@
 <template>
   <div class="detail-scroll">
     <AbilityScoreTable
-      :scores="scores"
+      :scores="sheet.scores"
       :saves="playerSaves"
-      :check-bonus="abilityCheckBonus"
+      :check-extras="abilityExtras"
       @roll-ability="(key, label, mod) => emit('roll-d20', abilityCheckAsk(key, label, mod, { proficient: false }))"
-      @roll-save="(key, label) => emit('roll-d20', abilitySaveAsk(key, label, saveBonus(key as SaveKey)))"
+      @roll-save="(key, label) => emit('roll-d20', abilitySaveAsk(key, label, saveBase(key as SaveKey)))"
     />
     <!-- Skills -->
     <p class="detail-section-label">Skills</p>
@@ -99,8 +99,7 @@ import { creatureDefenses } from "@/rules/fight/creatureDefenses";
 import { defenseBlockOf } from "@/rules/fight/targeting";
 import FeatureActionsCard from "@/components/features/FeatureActionsCard.vue";
 import type { RollResult } from "@/lib/dice/dice";
-import { savingThrowShown, type SaveEntry } from "@/rules/characterChecks";
-import { saveRollMode } from "@/rules/combat/savingThrow";
+import { abilityCheckExtras, savesShown, savingThrowEntries } from "@/rules/characterChecks";
 import RunnerPcAttacks from "@/components/encounters/RunnerPcAttacks.vue";
 import RunnerPcConditions from "@/components/encounters/RunnerPcConditions.vue";
 import RunnerPcWildshape from "@/components/encounters/RunnerPcWildshape.vue";
@@ -114,9 +113,10 @@ import { useEncounterRunStore } from "@/stores/encounterRun";
 import { useSpeciesByIds } from "@/composables/rules/useSpecies";
 import { useCharacterSpellsWithDetails } from "@/composables/party/useCharacterSpells";
 import { useClassDefinitionsByIds } from "@/composables/rules/useClassDefinitionsByIds";
-import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
-import { jackOfAllTradesBonus, skillCheckBonus } from "@/rules/skillCheck";
-import { abilityCheckAsk, abilitySaveAsk, characterSkillAsk, memberD20Extras, wornForm, type RunnerD20Ask } from "@/composables/encounters/runnerD20";
+import { engineFeaturesOf } from "@/rules/features/classEngine";
+import { sheetInForm } from "@/rules/wildshapeSheet";
+import { useMemberSkills } from "@/composables/party/useSkillNumbers";
+import { abilityCheckAsk, abilitySaveAsk, characterSkillAsk, memberD20Extras, type RunnerD20Ask } from "@/composables/encounters/runnerD20";
 import { useMemberGrants } from "@/composables/features/useGrantedClassFeatures";
 import { useWornGear } from "@/composables/party/useWornGear";
 import { useCarryBurden } from "@/composables/party/useCarryBurden";
@@ -164,13 +164,15 @@ const memberId = computed(() => member.id);
 
 const { data: playerSpells } = useCharacterSpellsWithDetails(memberId);
 const { data: characterClasses } = useCharacterClasses(memberId);
-const { jack } = useJackOfAllTrades(() => member);
 // The character's own definitions by id, not an edition-filtered list.
 const { definitions: classDefinitions } = useClassDefinitionsByIds(characterClasses);
 
 // The scores in effect (worn gear and held features over the stored ones): saves, skills, the spell DC and the attack all read these.
 const { scoresOf } = useMemberScores();
 const scores = computed(() => scoresOf(member));
+// The fight's own word on the form, which the sheet's row follows.
+const inFight = computed(() => ({ ...member, wildshape_state: combatant.wildshape ?? null }));
+const memberSkills = useMemberSkills(inFight);
 
 const spellcastingByClass = computed(() => computeSpellcastingByClass(
   { ...scores.value, proficiency_bonus: member.proficiency_bonus },
@@ -186,35 +188,28 @@ const casterType = computed(() => primaryCasting.value ? primaryCasting.value.ca
 
 // ── Proficiency bonus ─────────────────────────────────────────────────────────
 
-const ABILITY_KEYS = [
-  { key: "str" as const, label: "STR" },
-  { key: "dex" as const, label: "DEX" },
-  { key: "con" as const, label: "CON" },
-  { key: "int" as const, label: "INT" },
-  { key: "wis" as const, label: "WIS" },
-  { key: "cha" as const, label: "CHA" },
-];
-
-function saveBonus(key: SaveKey): number {
-  const base = abilityMod(scores.value[key]);
-  return member.saving_throw_proficiencies.includes(key) ? base + profBonus.value : base;
+// The character as it stands (`sheetInForm`): in a Wild Shape form, the form's scores with the character's proficiencies and the
+// beast's. The checks, saves and skills here read it; the weapon attacks and spells above read the character's own scores.
+const grants = useMemberGrants(() => member);
+const { wornGearFor, isReady: gearReady } = useWornGear();
+const { burdenOfGranted } = useCarryBurden();
+const sheet = computed(() =>
+  sheetInForm(inFight.value, monsters.find((m) => m.id === combatant.wildshape?.monster_id)?.stat_block, {
+    worn: wornGearFor(member.id),
+    features: engineFeaturesOf(grants.granted.value ?? []),
+  }),
+);
+// The sheet's own entry, which a roll is handed: the engine adds the rest once.
+function saveBase(key: SaveKey): number {
+  return savingThrowEntries(sheet.value.member, sheet.value.scores)?.[key]?.bonus ?? 0;
 }
 
 // What the rules know of the character besides its conditions, as the runner's rolls get it (`memberD20Extras`): the gear's
 // effects are in it once, so the save shown here (entry + the engine's flat bonus) is the one `useRunnerRolls` rolls.
-const grants = useMemberGrants(() => member);
-const { wornGearFor, isReady: gearReady } = useWornGear();
-const { burdenOfGranted } = useCarryBurden();
-const extras = computed(() => memberD20Extras(member, grants.granted.value, wornForm(combatant, monsters), { worn: wornGearFor(member.id), ready: gearReady.value, burden: burdenOfGranted(member, grants.granted.value) }));
-const playerSaves = computed<Record<string, SaveEntry>>(() => {
-  const creature = { conditions: member.conditions, ...extras.value };
-  return Object.fromEntries(
-    ABILITY_KEYS.map((s) => {
-      const entry = { bonus: saveBonus(s.key as SaveKey), proficient: member.saving_throw_proficiencies.includes(s.key as SaveKey) };
-      return [s.key, { ...entry, bonus: savingThrowShown(entry, saveRollMode({ creature, ability: s.key, ruleset: ruleset.value })) }];
-    }),
-  );
-});
+const extras = computed(() => memberD20Extras(member, grants.granted.value, sheet.value.form, { worn: wornGearFor(member.id), ready: gearReady.value, burden: burdenOfGranted(member, grants.granted.value) }));
+const creature = computed(() => ({ conditions: member.conditions, ...extras.value }));
+const playerSaves = computed(() => savesShown(sheet.value.member, sheet.value.scores, ruleset.value, creature.value));
+const abilityExtras = computed(() => abilityCheckExtras(ruleset.value, creature.value));
 
 // What the character resists and is immune to, as a damage roll asks it (`creatureDefenses`): its features, gear and conditions, and the
 // Wild Shape form's own while shaped. The same creature the saves above are judged by.
@@ -228,24 +223,19 @@ const defenseGrants = computed(() =>
 );
 
 function skillProf(key: string) {
-  return member.skill_proficiencies?.[key as keyof typeof member.skill_proficiencies] ?? "none";
+  return sheet.value.member.skill_proficiencies?.[key as keyof SkillProficiencies] ?? "none";
 }
 
 const skillSource = computed(() => ({
-  ...scores.value,
+  ...sheet.value.scores,
   proficiency_bonus: profBonus.value,
-  skill_proficiencies: member.skill_proficiencies,
+  skill_proficiencies: sheet.value.member.skill_proficiencies,
+  form_floors: sheet.value.member.form_floors,
 }));
 
 function skillBonus(key: keyof SkillProficiencies): number {
-  return skillCheckBonus(skillSource.value, key, jack.value);
+  return memberSkills.bonus(key);
 }
-
-// Jack of All Trades on a plain check, shown on the ability table's buttons.
-const abilityCheckBonus = computed(() => {
-  const amount = jackOfAllTradesBonus(jack.value, profBonus.value, "ability", scores.value);
-  return amount === 0 ? null : { amount, source: "Jack of All Trades" };
-});
 
 // The roll waits for the character's grants (Jack of All Trades among them) in `useRunnerRolls`, and the engine adds them there:
 // the ask carries the sheet's own number, so Jack of All Trades is counted once.

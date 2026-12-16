@@ -30,18 +30,18 @@
     <div class="flex items-center gap-1 flex-wrap">
       <TagChip class="inline-flex items-center gap-1" :title="acTitle">AC {{ ac }}</TagChip>
       <TagChip class="inline-flex items-center gap-1" title="Passive Perception">
-        <IconReveal class="h-2.5 w-2.5" />{{ passiveScore(member, "perception", jack, scoresOf(member)) }}
+        <IconReveal class="h-2.5 w-2.5" />{{ passiveOf(member, "perception") }}
       </TagChip>
       <AwarenessRollButton
         v-if="awarenessOn"
         :member="member"
-        :jack="jack"
+        :creature="creature"
         :roll="awarenessRolls?.get(member.id)"
         :pending="spend.isPending.value"
         @use="spend.mutate([member.id])"
       />
       <TagChip class="inline-flex items-center gap-1" title="Passive Insight">
-        <IconMind class="h-2.5 w-2.5" />{{ passiveScore(member, "insight", jack, scoresOf(member)) }}
+        <IconMind class="h-2.5 w-2.5" />{{ passiveOf(member, "insight") }}
       </TagChip>
       <span v-if="member.inspiration" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-primary/20 border border-primary/40 text-label text-primary">★ Insp.</span>
     </div>
@@ -75,14 +75,12 @@ import PartyConditionsPanel from "@/components/party/PartyConditionsPanel.vue";
 import DmTrackerButtons from "@/components/rules/DmTrackerButtons.vue";
 import { useAwarenessRolls, useUseAwarenessRolls } from "@/composables/party/useAwarenessRolls";
 import { useHeroAc } from "@/composables/party/useHeroAc";
-import { useCampaignJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
-import { useMemberScores } from "@/composables/party/useMemberScores";
+import { useCampaignSkills } from "@/composables/party/useSkillNumbers";
 import { provideCharacterRuleset } from "@/composables/rules/useRuleset";
 import { useLowArt } from "@/composables/useLowArt";
 import { IconMind, IconReveal } from "@/lib/icons";
 import type { LookupSubject } from "@/lib/search/lookupSubject";
 import { activeEffectsOf } from "@/rules/activeEffects";
-import { passiveScore } from "@/rules/skillCheck";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
 import type { PartyMember } from "@/types/party.types";
@@ -103,10 +101,8 @@ const auth = useAuthStore();
 const campaign = useCampaignStore();
 const { lowArt } = useLowArt();
 const { ac, acTitle } = useHeroAc(() => member);
-const { jackFor } = useCampaignJackOfAllTrades();
-const jack = computed(() => jackFor(member));
-// The scores in effect (gear and features over the stored ones): a passive score reads these.
-const { scoresOf } = useMemberScores();
+const { passiveOf, creatureOf } = useCampaignSkills();
+const creature = computed(() => creatureOf(member));
 const { enabled: awarenessOn, rolls: awarenessRolls } = useAwarenessRolls();
 const spend = useUseAwarenessRolls();
 const subject = computed<LookupSubject>(() => ({ kind: "party_member", id: member.id, name: member.name }));

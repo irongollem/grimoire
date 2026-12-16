@@ -19,7 +19,8 @@ vi.mock("@/composables/party/useAwarenessRolls", () => ({
 }));
 vi.mock("@/composables/party/useJackOfAllTrades", () => ({ useCampaignJackOfAllTrades: () => ({ jackFor: () => jackByMode("none"), settled: () => Promise.resolve() }) }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock("@/composables/party/useParty", () => ({ useUpdatePartyMember: () => ({ mutateAsync: vi.fn() }) }));
+vi.mock("@/composables/monsters/usePlayerMonstersByIds", async () => { const { ref } = await import("vue"); return { usePlayerMonstersByIds: () => ({ data: { value: new Map() }, isLoading: ref(false) }) }; });
+vi.mock("@/composables/party/useParty", () => ({ useParty: () => ({ data: { value: [] } }), useUpdatePartyMember: () => ({ mutateAsync: vi.fn() }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ info: vi.fn(), success: vi.fn(), error: vi.fn(), fromError: (_e: unknown, f: string) => f }) }));
 vi.mock("@/composables/party/useArmorClass", () => ({ useArmorClass: () => ({ acFor: () => 10, acBreakdownFor: () => ({ total: 10, parts: [{ label: "Base", value: 10 }], notes: [] }) }) }));
 vi.mock("@/composables/player/useReadItems", () => ({

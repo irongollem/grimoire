@@ -20,6 +20,10 @@ vi.mock("@/composables/party/useWornGear", async () => {
   return { useWornGear: () => ({ wornGearFor: () => g.gear, isReady: computed(() => g.gearReady) }) };
 });
 
+// The wolf's block, which a shaped character's roll reads.
+vi.mock("@/composables/monsters/usePlayerMonstersByIds", async () => { const { ref } = await import("vue"); return {
+  usePlayerMonstersByIds: () => ({ data: { value: new Map([["wolf", { stat_block: { str: 12, dex: 15, con: 12, int: 3, wis: 12, cha: 6 } }]]) }, isLoading: ref(false) }),
+}; });
 vi.mock("@/composables/rules/useRuleset", () => ({ useTableRuleset: () => ({ ruleset: { value: "2014" } }) }));
 vi.mock("@/composables/party/useJackOfAllTrades", async () => {
   const { computed, onScopeDispose } = await import("vue");

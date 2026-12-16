@@ -17,6 +17,7 @@ import {
   isPlayerArea,
   lensContradicts,
   lensFromMemberships,
+  lensReadFailed,
   lensUnresolved,
   lensRefusal,
   resolveRoleInCampaign,
@@ -39,42 +40,76 @@ function isChildBlockedRoute(to: Pick<RouteLocationNormalized, "name">): boolean
 }
 
 /**
+ * How long after each failed lens read the next one goes out; the last delay repeats. Not a poll for
+ * live data: it runs only while a navigation is held for want of this one account-level answer.
+ */
+const LENS_RETRY_DELAYS_MS = [500, 1_000, 2_000, 4_000, 5_000];
+
+/**
  * The lens of a signed-in account with none stored here: from its memberships, `null` for an account
- * in no campaign, `undefined` when they cannot be read. Read fresh, never from the cache: the cache is
- * not keyed by account, so a sign-out and sign-in in one tab would otherwise read the last account's.
+ * in no campaign. `undefined` when the question no longer stands: a newer navigation has taken over,
+ * or the account signed out or changed. Read with `staleTime: 0`: the cache is not keyed by account,
+ * so a sign-out and sign-in in one tab would otherwise read the last account's.
+ *
+ * A failed read is retried until it answers, and the navigation waits (#1448). Aborting it instead
+ * left the app on the loading screen for good: nothing ever ran the navigation again, though a read
+ * fails for reasons that pass by themselves (a token refresh not through yet, a cancel from a cache
+ * reset, a network still waking). The delays need no event to wake them: whenever the session does
+ * arrive, the next attempt finds it.
  *
  * The loading screen goes up only for the app's first navigation, when the shell on screen is the start
  * location's (the DM's); later navigations already have the right shell and keep it while this reads.
- * A failed read puts it up whenever it happens, since it is the screen with Reload on it.
+ * A failed read puts it up whenever it happens, since it is the screen with the way out on it.
  */
-async function lensForNewDevice(queryClient: QueryClient, firstNavigation: boolean): Promise<CampaignRole | null | undefined> {
+async function lensForNewDevice(
+  queryClient: QueryClient,
+  { firstNavigation, superseded }: { firstNavigation: boolean; superseded: () => boolean },
+): Promise<CampaignRole | null | undefined> {
+  const auth = useAuthStore();
+  const userId = auth.user?.id;
+  const moot = () => superseded() || auth.user?.id !== userId;
   if (firstNavigation) lensUnresolved.value = true;
-  try {
-    const memberships = await queryClient.fetchQuery({
-      queryKey: MY_MEMBERSHIPS_KEY,
-      queryFn: fetchMyMemberships,
-      staleTime: 0,
-      retry: 2,
-    });
-    lensUnresolved.value = false;
-    return lensFromMemberships(memberships);
-  } catch (error) {
-    reportHandledError(error, "router.lensForNewDevice");
-    lensUnresolved.value = true;
-    return undefined;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const memberships = await queryClient.fetchQuery({
+        queryKey: MY_MEMBERSHIPS_KEY,
+        queryFn: fetchMyMemberships,
+        staleTime: 0,
+        retry: false,
+      });
+      // Signed out mid-read, `fetchMyMemberships` answers `[]`, which is nobody's lens.
+      if (moot()) return undefined;
+      lensReadFailed.value = false;
+      return lensFromMemberships(memberships);
+    } catch (error) {
+      if (moot()) return undefined;
+      if (attempt === 0) reportHandledError(error, "router.lensForNewDevice");
+      lensUnresolved.value = true;
+      lensReadFailed.value = true;
+    }
+    const delay = LENS_RETRY_DELAYS_MS[Math.min(attempt, LENS_RETRY_DELAYS_MS.length - 1)];
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    if (moot()) return undefined;
   }
 }
 
 export function setupRouterGuard(router: Router, queryClient: QueryClient) {
+  // Which navigation is the current one, so a lens read held for an older one stops retrying.
+  let navigation = 0;
+
   router.beforeEach(async (to, from) => {
     if (import.meta.env.SSR) return;
+    const thisNavigation = ++navigation;
 
     const auth = useAuthStore();
     await auth.initialize();
 
     // Signed out (or the session expired): there is no account whose lens could be unresolved, and a
     // screen left up from a failed read would otherwise cover /login.
-    if (!auth.isAuthenticated) lensUnresolved.value = false;
+    if (!auth.isAuthenticated) {
+      lensUnresolved.value = false;
+      lensReadFailed.value = false;
+    }
 
     if (to.meta.requiresAuth && !auth.isAuthenticated) {
       return { name: "login", query: { redirect: to.fullPath } };
@@ -84,6 +119,8 @@ export function setupRouterGuard(router: Router, queryClient: QueryClient) {
     // visitor, a DM and a player, and none of the redirects below may move any of them off it. Auth is still
     // initialised above because the app shell waits on it, but nothing here depends on who is looking.
     if (to.meta.public === true) {
+      lensUnresolved.value = false;
+      lensReadFailed.value = false;
       void preloadLayout(to);
       return;
     }
@@ -97,13 +134,15 @@ export function setupRouterGuard(router: Router, queryClient: QueryClient) {
     const appUi = useAppUiStore();
     const tableUi = useTableUiStore();
     if (auth.isAuthenticated && !appUi.userMode) {
-      const lens = await lensForNewDevice(queryClient, from === START_LOCATION);
+      const userId = auth.user?.id;
+      const superseded = () => thisNavigation !== navigation;
+      const lens = await lensForNewDevice(queryClient, { firstNavigation: from === START_LOCATION, superseded });
       // An account in no campaign reads again on each navigation (it can only reach /welcome and its
       // account pages until it chooses), so that joining one by invite gives it that lens at once.
-      // Unknown is not "never chose": a failed read keeps the loading screen up
-      // (`lensUnresolved`) rather than sending the account to /welcome or
-      // guessing a lens. The next navigation, or Reload, asks again.
-      if (lens === undefined) return false;
+      // Unknown is not "never chose": nothing below runs on a guess. A superseded navigation is
+      // dropped; one whose account signed out or changed under it is run again from the top.
+      if (superseded()) return false;
+      if (auth.user?.id !== userId) return to.fullPath;
       appUi.userMode = lens ?? "";
     }
     const mode = appUi.userMode;
@@ -236,7 +275,9 @@ export function setupRouterGuard(router: Router, queryClient: QueryClient) {
   // the page already open. So the fence is asked again whenever the system or
   // the campaign changes, and a page the new system does not offer is left.
   let watchingSystem = false;
-  router.afterEach(() => {
+  router.afterEach((_to, _from, failure) => {
+    // Only now is the right shell on screen for the lens the guard just read.
+    if (!failure) lensUnresolved.value = false;
     if (watchingSystem) return;
     watchingSystem = true;
     const campaignStore = useCampaignStore();

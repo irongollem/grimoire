@@ -614,8 +614,9 @@ export const useAuthStore = defineStore("auth", () => {
     }
   }
 
-  async function signOut() {
-    await supabase.auth.signOut();
+  /** `local` ends only this device's session, and does so without needing the network. */
+  async function signOut(options?: { scope: "local" }) {
+    await supabase.auth.signOut(options);
     user.value = null;
     session.value = null;
     membership.value = null;

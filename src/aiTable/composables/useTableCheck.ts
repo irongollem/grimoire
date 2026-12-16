@@ -8,7 +8,7 @@ import { useWildshapeForm } from "@/composables/party/useWildshapeForm";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { checkBonus, DEATH_SAVE, type CheckBonus } from "@/aiTable/lib/checkBonus";
 import type { RollAsk } from "@/aiTable/lib/soloTypes";
-import { characterScores } from "@/rules/armorClass";
+import { sheetInForm } from "@/rules/wildshapeSheet";
 import { levelsSpent } from "@/lib/party/classLabel";
 import type { PartyMember } from "@/types/party.types";
 
@@ -29,9 +29,8 @@ export function useTableCheck(member: MaybeRefOrGetter<PartyMember | null | unde
     const m = toValue(member);
     const asked = toValue(ask);
     if (!m || asked === null || asked === undefined || classes.data.value === undefined || !gearReady.value) return null;
-    // What the worn gear and held features set or raise, then a Wild Shape form's Str, Dex and Con over them.
-    const form = activeWildshape.value !== null ? (beastMonster.value?.stat_block ?? null) : null;
-    const scores = characterScores(m, { worn: wornGearFor(m.id), features: jack.value.features, form });
-    return checkBonus(asked, { member: m, scores, jack: jack.value, level: levelsSpent(classes.data.value), ruleset: ruleset.value, gear: d20GearOf(wornGearFor(m.id), { ready: true, shaped: activeWildshape.value !== null, burden: burdenFor(m, jack.value.features) }) });
+    // The character as it stands (`sheetInForm`): gear and features in its scores, and a Wild Shape form's scores, proficiencies and numbers.
+    const shaped = sheetInForm(m, activeWildshape.value !== null ? beastMonster.value?.stat_block : null, { worn: wornGearFor(m.id), features: jack.value.features });
+    return checkBonus(asked, { member: shaped.member, scores: shaped.scores, jack: jack.value, level: levelsSpent(classes.data.value), ruleset: ruleset.value, gear: d20GearOf(wornGearFor(m.id), { ready: true, shaped: activeWildshape.value !== null, burden: burdenFor(m, jack.value.features) }) });
   });
 }

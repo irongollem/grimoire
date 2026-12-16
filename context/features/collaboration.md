@@ -78,9 +78,16 @@ account with no lens stored on this device takes it from its memberships, read
 fresh (`lensFromMemberships` in `src/router/lens.ts`: any DM seat opens DM, only
 player seats open Player); a stored choice is never second-guessed. While that
 read is in flight on the app's first navigation the loading screen stays up
-(`lensUnresolved`), because the start route draws the DM shell; later navigations
-keep the shell they have. If the read fails the screen goes up and stays (with its
-Reload) rather than guessing, until the account signs out. An account in no
+(`lensUnresolved`), until that navigation lands, because the start route draws
+the DM shell; later navigations keep the shell they have. A failing read is
+retried (backing off to every 5s) and the navigation waits for it, rather than
+guessing a lens or being aborted: an aborted first navigation is never run
+again, which left the app on the loading screen through every reload (#1448).
+While it fails, `mountWhenReady` mounts the app anyway and `LoadingScreen` adds
+a Sign out button (this device only, so it works offline) beside Reload. That
+read had been cancelled on every reload by the identity gate
+(`src/lib/auth/authIdentityChange.ts`), which now starts from the stored
+session's account. An account in no
 campaign reads again on each navigation, so joining one by invite gives it a lens at once. A fresh account with no mode and no membership goes to
 `/welcome`, the first-run
 "What are you?" choice (`WelcomeView.vue`), which also arms the skippable

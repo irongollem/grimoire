@@ -3,7 +3,7 @@ import { defineComponent, h, ref } from "vue";
 import { mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JACK_OF_ALL_TRADES_EFFECT } from "@/rules/features/catalogue/passives";
-import { jackOfAllTradesBonus } from "@/rules/skillCheck";
+import { checkAnswer, type JackOfAllTrades } from "@/rules/skillCheck";
 import type { GrantedFeature } from "@/rules/features/characterFeatures";
 
 // What the member's and the campaign's classes grant, held still so a test decides when it "lands".
@@ -23,7 +23,9 @@ const joat = {
   scalingValue: null,
 } as unknown as GrantedFeature;
 
-const bonusOf = (jack: Parameters<typeof jackOfAllTradesBonus>[0]) => jackOfAllTradesBonus(jack, 4, "ability", { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 });
+/** What the feature adds to a plain check by a character with all tens and a +4 proficiency bonus. */
+const bonusOf = (jack: JackOfAllTrades) =>
+  checkAnswer({ source: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, proficiency_bonus: 4 }, jack, ability: "str" }).bonus;
 
 /** Grants that arrive when `land` is called; `settled` resolves then. */
 function pendingGrants(granted: GrantedFeature[]) {

@@ -55,6 +55,7 @@ vi.mock("@/composables/features/useCharacterFeatures", () => ({
 }));
 // What the hero wears (an item that unlocks the disguise counts, #911 wave 10); nothing unless a test dresses it.
 vi.mock("@/composables/party/useWornGear", () => ({ useWornGear: () => ({ wornGearFor: () => wornGear.value }) }));
+vi.mock("@/composables/party/useSkillNumbers", () => ({ useMemberSkills: () => ({ passive: () => 10 }) }));
 vi.mock("@/composables/party/useCharacterPool", () => ({ useDetachCharacter: () => ({ mutateAsync: vi.fn() }) }));
 vi.mock("@/composables/party/useArmorClass", () => ({
   useArmorClass: () => ({ acBreakdownFor: () => ({ total: 10, parts: [{ label: "Base", value: 10 }], notes: [] }) }),

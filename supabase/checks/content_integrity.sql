@@ -227,6 +227,10 @@ select check_name, cnt from (
        cross join lateral jsonb_array_elements(
          case when jsonb_typeof(f.mechanics #> '{grants,spells}') = 'array' then f.mechanics #> '{grants,spells}' else '[]'::jsonb end) as g
        where g->>'spell_id' is not null and g->>'spell_id' !~ '^[0-9a-f]{8}-'
+         -- Migrations alone create the official rows (20261214230015, #1438) before any SRD spell is imported, as with
+         -- the backgrounds below: check an official row's grants once the SRD spells are installed. Own rows always.
+         and (f.user_id is not null
+              or exists (select 1 from library_spells where source_document_key in ('srd-2014', 'srd-2024')))
          and not exists (select 1 from library_spells s where s.id = g->>'spell_id'))
   union all select 'custom_subclasses.granted_spells[].spell_id -> library_spells',
     (select count(*) from custom_subclasses cs
