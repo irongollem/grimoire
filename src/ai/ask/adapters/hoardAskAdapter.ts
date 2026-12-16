@@ -129,6 +129,7 @@ export default function useHoardAskAdapter(): AskRollAdapter {
           action: place === null ? "" : `Put in ${place.name}`,
           noun: "hoard",
           titleKey: null,
+          titleTemplate: "A hoard to find",
           parts,
           reroll: (key, newSeed, current) => rerollHoardPart(frozen, tier, key, newSeed, current),
           ...(place === null ? {} : { create }),

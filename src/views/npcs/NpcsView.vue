@@ -27,6 +27,14 @@
         @click="open('npc')"
       />
       <ListActionButton
+        v-else
+        :icon="IconDiceRoll"
+        label="Roll"
+        tooltip="Roll an NPC from tables"
+        data-testid="npc-roll"
+        @click="open('npc')"
+      />
+      <ListActionButton
         :active="npcListRef?.selecting ?? false"
         :icon="IconCheck"
         label="Select"
@@ -297,6 +305,17 @@
           <template #icon><IconGenerate class="size-5 shrink-0 text-muted-foreground" /></template>
         </AppButton>
         <AppButton
+          v-else
+          variant="menu"
+          size="body"
+          block
+          label="Roll"
+          data-testid="npc-roll-menu"
+          @click="overflowOpen = false; open('npc')"
+        >
+          <template #icon><IconDiceRoll class="size-5 shrink-0 text-muted-foreground" /></template>
+        </AppButton>
+        <AppButton
           v-if="hasSetting"
           variant="menu"
           size="body"
@@ -346,6 +365,7 @@ import type { NpcStatus, NpcRelationship } from "@/types/npc.types";
 import {
   IconCheck,
   IconClose,
+  IconDiceRoll,
   IconGenerate,
   IconLayers,
   IconNetwork,

@@ -104,6 +104,7 @@ export default function useWildernessAskAdapter(): AskRollAdapter {
         action: "Start this as an encounter",
         noun: "encounter",
         titleKey: null,
+        titleTemplate: "On the road",
         parts: rolledParts,
         reroll,
         create,

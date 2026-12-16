@@ -134,6 +134,20 @@ describe("AskThread", () => {
     w.unmount();
   });
 
+  // Bug caught: focus landing on a record picker, which opens its list over the card's Roll button (the Wilderness card's Where).
+  it("does not focus a record picker, which would open its list", async () => {
+    const w = mount(AskThread, {
+      props: { items: [] as AskItem[], adapters },
+      global: { stubs: { AskQuoteCard: { template: '<section><div data-field="combobox"><input data-testid="picker" role="combobox" /></div><button data-testid="roll">Roll</button></section>' }, AskResultCard: true } },
+      attachTo: document.body,
+    });
+    Element.prototype.scrollIntoView = () => undefined;
+    await w.setProps({ items: [{ kind: "proposal", id: 1, proposal, state: "quote", choices: {}, origin: "button" }] });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(document.activeElement?.getAttribute("data-testid")).toBe("roll");
+    w.unmount();
+  });
+
   // Bug caught: the report card's press not reaching the panel with the draft, so the form opens empty.
   it("draws a report as its card and passes the draft up on review", async () => {
     const report = { kind: "bug", where: "Atlas", action: "a", expected: "b", actual: "c" } as const;

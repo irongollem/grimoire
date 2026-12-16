@@ -270,11 +270,13 @@ function landedName(id: number | undefined): string | null {
 
 /**
  * A card a button opened takes focus: its concept box, or its first field when it has none, so a keyboard user who
- * pressed Suggest (from inside a sheet, or anywhere) is in the card without hunting for the dock.
+ * pressed Suggest (from inside a sheet, or anywhere) is in the card without hunting for the dock. A record picker is
+ * skipped: it opens its list when focused, which would cover the card's own buttons (the Wilderness card's Where).
  */
 function focusCard(id: number) {
   const card = scroller.value?.querySelector<HTMLElement>(`[data-ask-item="${id}"]`);
-  card?.querySelector<HTMLElement>("textarea, input, select, [role=combobox], button:not([disabled])")?.focus({ preventScroll: true });
+  const fields = card?.querySelectorAll<HTMLElement>("textarea, input, select, [role=combobox], button:not([disabled])") ?? [];
+  Array.from(fields).find((field) => field.closest('[data-field="combobox"]') === null)?.focus({ preventScroll: true });
 }
 
 /** Down to where a run landed. */

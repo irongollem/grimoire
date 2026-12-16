@@ -11,6 +11,14 @@
         label="Generate"
         @click="generate"
       />
+      <ListActionButton
+        v-else
+        :icon="IconDiceRoll"
+        label="Roll"
+        tooltip="Roll a wilderness encounter from tables"
+        data-testid="wilderness-roll"
+        @click="rollWilderness"
+      />
       <ListCreateButton
         label="New Encounter"
         mobile-label="Encounter"
@@ -59,7 +67,7 @@
 <script setup lang="ts">
 import { ref, computed } from "vue";
 import { useRouter } from "vue-router";
-import { IconCheckDouble, IconGenerate } from '@/lib/icons';
+import { IconCheckDouble, IconDiceRoll, IconGenerate } from '@/lib/icons';
 import ListPageLayout from "@/components/common/list/ListPageLayout.vue";
 import ListActionButton from "@/components/common/list/ListActionButton.vue";
 import ListCreateButton from "@/components/common/list/ListCreateButton.vue";
@@ -92,6 +100,12 @@ const showPaywall = ref(false);
 function generate() {
   const place = campaignStore.activeCampaign?.current_location_id ?? null;
   openGenerator("encounter", place === null ? {} : { inputs: { location_id: place } });
+}
+
+/** Below Everything: the wilderness roll, from the same place the party is. */
+function rollWilderness() {
+  const place = campaignStore.activeCampaign?.current_location_id ?? null;
+  openGenerator("wilderness", place === null ? {} : { inputs: { location_id: place } });
 }
 
 function handleNew() {

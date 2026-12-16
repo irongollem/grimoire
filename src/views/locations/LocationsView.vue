@@ -30,6 +30,22 @@
         label="Generate"
         @click="openGenerator('location')"
       />
+      <template v-else>
+        <ListActionButton
+          :icon="IconNavHearth"
+          label="Tavern"
+          tooltip="Roll a tavern from tables"
+          data-testid="roll-tavern"
+          @click="rollPlace('tavern')"
+        />
+        <ListActionButton
+          :icon="IconCoins"
+          label="Shop"
+          tooltip="Roll a shop from tables"
+          data-testid="roll-shop"
+          @click="rollPlace('shop')"
+        />
+      </template>
       <ListCreateButton
         label="New Location"
         mobile-label="Location"
@@ -59,7 +75,7 @@
 import { computed } from "vue";
 import { useToast } from "@/composables/useToast";
 import { pluralizeCount } from "@/lib/utils";
-import { IconFaction, IconGenerate, IconPopulate } from '@/lib/icons';
+import { IconCoins, IconFaction, IconGenerate, IconNavHearth, IconPopulate } from '@/lib/icons';
 import ListPageLayout from "@/components/common/list/ListPageLayout.vue";
 import ListActionButton from "@/components/common/list/ListActionButton.vue";
 import ListCreateButton from "@/components/common/list/ListCreateButton.vue";
@@ -80,6 +96,12 @@ const { open: openGenerator } = useOpenGenerator();
 const locationsUi = useLocationsUiStore();
 const campaignStore = useCampaignStore();
 const canGenerate = computed(() => campaignStore.canGenerate);
+
+/** Below Everything: a tavern or shop rolled from tables, placed where the Atlas has a place selected. */
+function rollPlace(kind: "tavern" | "shop") {
+  const at = locationsUi.locationsSelectedId;
+  openGenerator(kind, at ? { inputs: { parent_id: at } } : {});
+}
 const { showPaywall, handleNew, gateQuotaError } = useCreateGate("locations", "/locations/new");
 
 const TYPE_OPTIONS = [
