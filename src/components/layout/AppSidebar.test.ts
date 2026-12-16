@@ -64,7 +64,18 @@ vi.mock("@/components/layout/ModeToggle.vue", () => stub("mode-toggle"));
 vi.mock("@/components/common/dice/DiceRoller.vue", () => stub("dice"));
 vi.mock("@/components/notes/DmScratchpadToggle.vue", () => stub("scratchpad"));
 vi.mock("@/components/ask/AskButton.vue", () => stub("ask"));
-vi.mock("@/components/lookup/LookUpButton.vue", () => stub("lookup"));
+vi.mock("@/components/lookup/LookUpButton.vue", async () => {
+  const { h } = await import("vue");
+  // Renders the one prop the sidebar must pass: the Familiar's unread dot rides on Look up.
+  return {
+    default: {
+      props: { showAskUnread: Boolean },
+      render(this: { showAskUnread: boolean }) {
+        return h("span", { "data-testid": "lookup", "data-ask-dot": String(this.showAskUnread) });
+      },
+    },
+  };
+});
 vi.mock("@/components/campaign/DemoCampaignOffer.vue", () => stub("demo-offer"));
 vi.mock("@/components/common/overlays/BugReportModal.vue", () => stub("bug-report"));
 // The real one is an AppModal, teleported out of whatever opened it; here it stays in place and only its presence is read.
@@ -194,9 +205,11 @@ describe("the full sidebar", () => {
   });
 
   // Bug caught: Dice, Ask, DM notes or Look up dropped from the full sidebar when the brand row was cleared.
-  it("keeps Look up, Ask, the dice and DM notes within reach", async () => {
+  // Bug caught: the Familiar folded into Look up (#1437) but its unread answer no longer shown anywhere in the sidebar.
+  it("keeps Look up, the dice and DM notes within reach, with the Familiar's dot on Look up", async () => {
     await mountAt(FULL);
-    for (const id of ["lookup", "ask", "dice", "scratchpad", "session-rail"]) expect(q(`[data-testid="${id}"]`)).not.toBeNull();
+    for (const id of ["lookup", "dice", "scratchpad", "session-rail"]) expect(q(`[data-testid="${id}"]`)).not.toBeNull();
+    expect(q('[data-testid="lookup"]')?.getAttribute("data-ask-dot")).toBe("true");
   });
 
   // Bug caught: Admin lost for app admins, or shown to everyone else.

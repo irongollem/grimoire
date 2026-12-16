@@ -36,11 +36,11 @@
 
       <SidebarEditBanner v-if="editing" />
 
-      <!-- Look up (#1437), with the other tools the DM reaches for. -->
+      <!-- Look up (#1437), with the other tools the DM reaches for. The Familiar folds into it, as on the phone: Look
+           up opens the dock whose Familiar tab is one click on, mod+j opens it directly, and an unread answer rides
+           on this button as a dot. Four buttons did not fit 240px. -->
       <div class="flex items-center gap-1 border-b border-border px-2.5 py-2">
-        <LookUpButton label-always testid="sidebar-lookup" class="min-w-0 flex-1 justify-start gap-1.5 px-2 whitespace-nowrap" />
-        <!-- Ask Grimoire (DM only): mod+j opens it the way mod+k opens Look up. -->
-        <AskButton v-if="canAsk" />
+        <LookUpButton label-always fill show-ask-unread testid="sidebar-lookup" class="min-w-0 flex-1" />
         <DiceRoller />
         <DmScratchpadToggle v-if="isDm" size="icon-sm" />
       </div>
@@ -67,7 +67,6 @@
 
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount } from "vue";
-import AskButton from "@/components/ask/AskButton.vue";
 import BrandLogo from "@/components/brand/BrandLogo.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import KeyCap from "@/components/common/controls/KeyCap.vue";
@@ -79,7 +78,6 @@ import SessionRail from "@/components/layout/SessionRail.vue";
 import SidebarNav from "@/components/layout/SidebarNav.vue";
 import LookUpButton from "@/components/lookup/LookUpButton.vue";
 import DmScratchpadToggle from "@/components/notes/DmScratchpadToggle.vue";
-import { useCanAsk } from "@/composables/ask/useCanAsk";
 import { useDmSidebarFold } from "@/composables/layout/useSidebarFold";
 import { useDmNavPrefs } from "@/composables/nav/useDmNavPrefs";
 import { formatCombo, isMacPlatform } from "@/lib/hotkeys";
@@ -90,7 +88,6 @@ import { useAuthStore } from "@/stores/auth";
 const SidebarEditBanner = defineAsyncComponent(() => import("@/components/layout/SidebarEditBanner.vue"));
 
 const auth = useAuthStore();
-const canAsk = useCanAsk();
 const { folded, toggle } = useDmSidebarFold();
 const { editing } = useDmNavPrefs();
 

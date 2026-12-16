@@ -1,15 +1,16 @@
 <template>
-  <span v-if="canLookUp" class="relative inline-flex shrink-0">
+  <span v-if="canLookUp" class="relative" :class="fill ? 'flex min-w-0' : 'inline-flex shrink-0'">
     <AppButton
       variant="subtle"
       size="sm"
       :icon="IconSearch"
       :aria-label="unread ? 'Look up, an answer from your Familiar is ready' : 'Look up'"
       :data-testid="testid"
+      :class="fill ? 'w-full min-w-0 justify-start gap-1.5 px-2' : ''"
       @click="lookup.openPanel()"
     >
-      <span :class="labelAlways ? '' : 'max-md:hidden'">Look up</span>
-      <KeyCap :class="labelAlways ? '' : 'max-md:hidden'">{{ combo }}</KeyCap>
+      <span :class="[labelAlways ? '' : 'max-md:hidden', fill ? 'truncate' : '']">Look up</span>
+      <KeyCap :class="[labelAlways ? '' : 'max-md:hidden', fill ? 'ml-auto' : '']">{{ combo }}</KeyCap>
     </AppButton>
     <!-- Ask folds into search: a Familiar result the DM has not seen rides on this button. -->
     <span
@@ -34,8 +35,10 @@ import { useLookupUiStore } from "@/stores/ui/lookup";
  * Look up, shown where the DM is (#1437): the same panel the mod+k hotkey opens, with the key printed for this machine.
  * Icon only below md unless `labelAlways`. Players have no Look up, so it is absent for them.
  */
-const { labelAlways = false, testid = "lookup-button", showAskUnread = false } = defineProps<{
+const { labelAlways = false, fill = false, testid = "lookup-button", showAskUnread = false } = defineProps<{
   labelAlways?: boolean;
+  /** Take the row's width, the key cap at the far end (the sidebar). */
+  fill?: boolean;
   /** Draw the Familiar's "result is ready" dot, the one AskButton carries elsewhere. */
   showAskUnread?: boolean;
   testid?: string;
