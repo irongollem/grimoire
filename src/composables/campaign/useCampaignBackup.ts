@@ -21,6 +21,12 @@ import {
 } from "@/lib/campaign/campaignSerialization";
 import { legacyTiesToLinks, remapLinkEnds } from "@/lib/campaign/worldLinkTransfer";
 import { restoreSessions } from "@/lib/campaign/backupSessions";
+import {
+  PLACEMENT_LIBRARY_TARGETS,
+  restoredPlacements,
+  restoredRoads,
+  uncarriedIds,
+} from "@/lib/campaign/atlasTransfer";
 import { localDateString } from "@/composables/calendar/useLocalToday";
 import { remapMentionIds as rMention } from "@/lib/campaign/mentionRemap";
 import { remapBooksForImport } from "@/scriptorium/public/lib/bookTransfer";
@@ -88,6 +94,15 @@ export interface GrimoireBackup {
   faction_relations?: Row[];
   locations: Row[];
   store_items: Row[];
+  /** What is placed on the places, and the roads between them (#1450). Absent from a backup taken before they were carried. */
+  location_placements?: Row[];
+  location_roads?: Row[];
+  /** The campaign's own traps, dungeon features and notice boards, which placements point at (#1450). A trap or
+   *  feature in no campaign is the account's library and is not carried. Absent from an older backup. */
+  traps?: Row[];
+  dungeon_features?: Row[];
+  notice_boards?: Row[];
+  notice_board_pins?: Row[];
   quests: Row[];
   quest_objectives: Row[];
   quest_refs: Row[];
@@ -254,6 +269,11 @@ async function buildExport(campaignId: string): Promise<GrimoireBackup> {
     npcMemories,
     kinLinks,
     sessionCadences,
+    locationRoads,
+    traps,
+    dungeonFeatures,
+    noticeBoards,
+    noticeBoardPins,
   ] = await Promise.all([
     supabase.from("campaigns").select("*").eq("id", campaignId).single().then(({ data, error }) => {
       if (error) throw error;
@@ -288,6 +308,11 @@ async function buildExport(campaignId: string): Promise<GrimoireBackup> {
     qByCampaign("npc_memories", campaignId),
     qByCampaign("kin_links", campaignId),
     qByCampaign("session_cadences", campaignId),
+    qByCampaign("location_roads", campaignId),
+    qByCampaign("traps", campaignId),
+    qByCampaign("dungeon_features", campaignId),
+    qByCampaign("notice_boards", campaignId),
+    qByCampaign("notice_board_pins", campaignId),
   ]);
 
   // Phase 2: child entities keyed by parent IDs (parallel)
@@ -314,6 +339,7 @@ async function buildExport(campaignId: string): Promise<GrimoireBackup> {
     recipeOutputs,
     sessionAvailability,
     storeItems,
+    locationPlacements,
   ] = await Promise.all([
     qByIds("character_classes", "party_member_id", pmIds),
     qByIds("party_member_backstories", "party_member_id", pmIds),
@@ -330,6 +356,7 @@ async function buildExport(campaignId: string): Promise<GrimoireBackup> {
     qByIds("crafting_recipe_outputs", "recipe_id", recipeIds),
     qByIds("session_availability", "session_id", sessionIds),
     qByIds("store_items", "location_id", locationIds),
+    qByIds("location_placements", "location_id", locationIds),
   ]);
 
   const [customClasses, customSubclasses] = await Promise.all([
@@ -385,6 +412,11 @@ async function buildExport(campaignId: string): Promise<GrimoireBackup> {
     party_inventory: partyInventory.length,
     custom_classes: customClasses.length,
     custom_subclasses: customSubclasses.length,
+    location_roads: locationRoads.length,
+    location_placements: locationPlacements.length,
+    traps: traps.length,
+    dungeon_features: dungeonFeatures.length,
+    notice_boards: noticeBoards.length,
   };
 
   return {
@@ -411,6 +443,12 @@ async function buildExport(campaignId: string): Promise<GrimoireBackup> {
     world_links: worldLinks,
     locations,
     store_items: storeItems,
+    location_placements: locationPlacements,
+    location_roads: locationRoads,
+    traps,
+    dungeon_features: dungeonFeatures,
+    notice_boards: noticeBoards,
+    notice_board_pins: noticeBoardPins,
     quests,
     quest_objectives: questObjectives,
     quest_refs: questRefs,
@@ -508,6 +546,12 @@ function buildIdMap(backup: GrimoireBackup): IdMap {
     backup.npc_memories ?? [],
     backup.kin_links ?? [],
     backup.world_links ?? [],
+    backup.location_placements ?? [],
+    backup.location_roads ?? [],
+    backup.traps ?? [],
+    backup.dungeon_features ?? [],
+    backup.notice_boards ?? [],
+    backup.notice_board_pins ?? [],
   ];
 
   return buildIdMapFromArrays(entityArrays);
@@ -605,6 +649,38 @@ async function generalIds(table: "items" | "deities", links: Row[], kind: "item"
   return new Set(data.map((row) => row.id));
 }
 
+/** Of these ids, the ones that are the restorer's own entries in no campaign, so usable in the restored one. */
+async function ownLibraryIds(
+  table: (typeof PLACEMENT_LIBRARY_TARGETS)[keyof typeof PLACEMENT_LIBRARY_TARGETS],
+  ids: string[],
+  userId: string,
+): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const { data, error } = await supabase.from(table).select("id").is("campaign_id", null).eq("user_id", userId).in("id", ids);
+  if (error) throw error;
+  return data.map((row) => row.id);
+}
+
+/** Rich text held in a jsonb column: the mentions are remapped and the value keeps the shape it had. */
+function remapJsonMentions(value: unknown, idMap: IdMap): unknown {
+  if (value === null || value === undefined) return value;
+  if (typeof value === "string") return rMention(value, idMap);
+  return JSON.parse(rMention(JSON.stringify(value), idMap) as string);
+}
+
+/** Placements and roads, after every row they can point at is in. */
+async function restoreAtlasLinks(backup: GrimoireBackup, idMap: IdMap, campaignId: string, userId: string): Promise<void> {
+  const placements = backup.location_placements ?? [];
+  const roads = backup.location_roads ?? [];
+  const own = new Set<string>();
+  for (const [column, table] of Object.entries(PLACEMENT_LIBRARY_TARGETS)) {
+    const named = column === "roll_table_id" ? [...placements, ...roads] : placements;
+    for (const id of await ownLibraryIds(table, uncarriedIds(named, column, idMap), userId)) own.add(id);
+  }
+  await batchInsert("location_placements", restoredPlacements(placements, idMap, own, userId));
+  await batchInsert("location_roads", restoredRoads(roads, idMap, own, campaignId, userId));
+}
+
 export async function executeImport(
   backup: GrimoireBackup,
   newName: string,
@@ -632,6 +708,15 @@ export async function executeImport(
     opening_quest_id: r(backup.campaign.opening_quest_id as string | null | undefined, idMap),
     ical_token: crypto.randomUUID(),
     spotify_client_id: null,
+    // These name rows of the old campaign, which the insert cannot take. Where the party is is set once the
+    // places are restored; what was on the table's screen, and where each hero stood on a site, is not restored.
+    current_location_id: null,
+    presented_npc_id: null,
+    presented_location_id: null,
+    presented_document_id: null,
+    presented_notice_board_id: null,
+    presented_at: null,
+    explore_party: null,
   };
   const [campaignRow] = await onlyExistingColumns("campaigns", [campaignInsert]);
   const { data: createdCampaign, error: campErr } = await fromDynamicTable("campaigns")
@@ -709,6 +794,35 @@ export async function executeImport(
         npc_owner_id: r(loc.npc_owner_id, idMap),
         map_pins: remapMapPins(loc.map_pins, idMap),
         description: rMention(loc.description, idMap),
+      })),
+    );
+    const partyAt = idMap.get(backup.campaign.current_location_id as string);
+    if (partyAt) {
+      const { error } = await supabase.from("campaigns").update({ current_location_id: partyAt }).eq("id", newCampaignId);
+      if (error) throw new Error(`Setting where the party is failed: ${error.message}`);
+    }
+
+    // 3b. The campaign's own traps and dungeon features, before the puzzles and placements that name them.
+    await batchInsert(
+      "traps",
+      (backup.traps ?? []).map((trap) => ({
+        ...trap,
+        id: r(trap.id, idMap),
+        campaign_id: newCampaignId,
+        user_id: userId,
+        description: remapJsonMentions(trap.description, idMap),
+        notes: remapJsonMentions(trap.notes, idMap),
+      })),
+    );
+    await batchInsert(
+      "dungeon_features",
+      (backup.dungeon_features ?? []).map((feature) => ({
+        ...feature,
+        id: r(feature.id, idMap),
+        campaign_id: newCampaignId,
+        user_id: userId,
+        description: rMention(feature.description, idMap),
+        notes: rMention(feature.notes, idMap),
       })),
     );
 
@@ -811,8 +925,9 @@ export async function executeImport(
         user_id: userId,
         location_id: r(enc.location_id, idMap),
         party_member_ids: rArr(enc.party_member_ids, idMap),
+        trap_ids: rArr(enc.trap_ids, idMap),
         companion_ids: rArr(enc.companion_ids, idMap),
-        // item_ids (text[]: own uuid or library text id), trap_ids,
+        // item_ids (text[]: own uuid or library text id),
         // library_trap_ids (slugs) and combatants are kept as-is: a library
         // id is global and must not be remapped.
         description: rMention(enc.description, idMap),
@@ -952,7 +1067,8 @@ export async function executeImport(
         campaign_id: newCampaignId,
         user_id: userId,
         // library_dungeon_feature_id rides along from the spread: a slug is
-        // global, so it is never remapped.
+        // global, so it is never remapped. An account-wide feature keeps its id.
+        dungeon_feature_id: r(pz.dungeon_feature_id, idMap),
         description: rMention(pz.description, idMap),
         solution: rMention(pz.solution, idMap),
         success_outcome: rMention(pz.success_outcome, idMap),
@@ -1268,6 +1384,34 @@ export async function executeImport(
         user_id: userId,
       })),
     );
+
+    // 25b. Notice boards and their pins (the quests, handouts and heroes a pin names are in), then what is placed
+    // on the places and the roads between them.
+    await batchInsert(
+      "notice_boards",
+      (backup.notice_boards ?? []).map((board) => ({
+        ...board,
+        id: r(board.id, idMap),
+        campaign_id: newCampaignId,
+        user_id: userId,
+      })),
+    );
+    await batchInsert(
+      "notice_board_pins",
+      (backup.notice_board_pins ?? []).map((pin) => ({
+        ...pin,
+        id: r(pin.id, idMap),
+        campaign_id: newCampaignId,
+        user_id: userId,
+        board_id: r(pin.board_id, idMap),
+        // A pin may only offer this campaign's rows, so one the backup did not carry is dropped from it.
+        quest_id: remapOrNull(pin.quest_id, idMap),
+        handout_id: remapOrNull(pin.handout_id, idMap),
+        taken_by: remapOrNull(pin.taken_by, idMap),
+        body: rMention(pin.body, idMap),
+      })),
+    );
+    await restoreAtlasLinks(backup, idMap, newCampaignId, userId);
 
     // 26. Entity notes — entity_id holds UUIDs of campaign entities, remap them
     await batchInsert(

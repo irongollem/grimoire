@@ -1013,6 +1013,26 @@ describe("exporting a campaign", () => {
     expect(backup.level_grants).toEqual([{ party_member_id: "pm1", source: "dm", taken_back_at: null, level: null, record: null, created_at: "t" }]);
   });
 
+  // Bug caught (#1450): the file had neither what is placed on the Atlas's places nor the roads between them.
+  it("carries what is placed on this campaign's places, its roads, and the records placements point at", async () => {
+    fake.seed("campaigns", [campaignRow("c1", "The Mere")]);
+    fake.seed("locations", [{ id: "l1", campaign_id: "c1" }, { id: "l9", campaign_id: "c2" }]);
+    fake.seed("location_placements", [{ id: "p1", location_id: "l1", roll_table_id: "t1" }, { id: "p9", location_id: "l9" }]);
+    fake.seed("location_roads", [{ id: "w1", campaign_id: "c1" }, { id: "w9", campaign_id: "c2" }]);
+    fake.seed("traps", [{ id: "tr1", campaign_id: "c1" }]);
+    fake.seed("dungeon_features", [{ id: "f1", campaign_id: "c1" }]);
+    fake.seed("notice_boards", [{ id: "b1", campaign_id: "c1" }]);
+    fake.seed("notice_board_pins", [{ id: "n1", campaign_id: "c1", board_id: "b1" }]);
+    const backup = await exportBackup("c1");
+    const ids = (rows?: Record<string, unknown>[]) => rows?.map((row) => row.id);
+    expect(ids(backup.location_placements)).toEqual(["p1"]);
+    expect(ids(backup.location_roads)).toEqual(["w1"]);
+    expect(ids(backup.traps)).toEqual(["tr1"]);
+    expect(ids(backup.dungeon_features)).toEqual(["f1"]);
+    expect(ids(backup.notice_boards)).toEqual(["b1"]);
+    expect(ids(backup.notice_board_pins)).toEqual(["n1"]);
+  });
+
   it("carries this campaign's custom rules", async () => {
     fake.seed("campaigns", [campaignRow("c1", "The Mere")]);
     fake.seed("rules", [{ id: "r1", campaign_id: "c1", title: "Cold" }, { id: "r2", campaign_id: "c2", title: "Other" }]);
@@ -1244,5 +1264,109 @@ describe("executeImport upgrades the audience of a backup taken before #1292 6c"
     });
     await executeImport(backup, "Restored");
     expect(rowsOf("scriptorium_documents")[0]).toMatchObject({ drawn_for: "dm", audience: "party", audience_members: [] });
+  });
+});
+
+describe("restoring what is placed on the Atlas (#1450)", () => {
+  beforeEach(() => {
+    inserted.length = 0;
+    fake.reset();
+  });
+
+  const rows = (table: string) => inserted.filter((i) => i.table === table).flatMap((i) => i.rows);
+  const only = (table: string) => {
+    const [row, ...more] = rows(table);
+    expect(more).toEqual([]);
+    return row!;
+  };
+
+  const places = [{ id: "harbour", name: "Harbour" }, { id: "keep", name: "Keep" }];
+
+  // Bug caught: the restored campaign had its places and its tables, but nothing on them and no roads.
+  it("puts a placed table and a road back on the restored places", async () => {
+    await executeImport(
+      backupWith({
+        campaign: { id: "old-camp", name: "Old", game_system: "dnd5e-2024", current_location_id: "keep" },
+        locations: places,
+        roll_tables: [{ id: "table-1", name: "Rumours" }],
+        location_placements: [{ id: "p1", location_id: "harbour", roll_table_id: "table-1", user_id: "old-dm" }],
+        location_roads: [{ id: "w1", campaign_id: "old-camp", from_location_id: "harbour", to_location_id: "keep", roll_table_id: "table-1" }],
+      }),
+      "Restored",
+    );
+    const [harbour, keep] = ["Harbour", "Keep"].map((name) => rows("locations").find((l) => l.name === name)!.id);
+    const table = only("roll_tables").id;
+    const campaign = only("campaigns").id;
+    expect(harbour).not.toBe("harbour");
+    expect(only("location_placements")).toMatchObject({ location_id: harbour, roll_table_id: table, user_id: "restorer" });
+    expect(only("location_placements").id).not.toBe("p1");
+    expect(only("location_roads")).toMatchObject({ campaign_id: campaign, from_location_id: harbour, to_location_id: keep, roll_table_id: table });
+    expect(only("location_roads").id).not.toBe("w1");
+    // The campaign row cannot name the old campaign's place; the party's place is set once the restored one exists.
+    expect(only("campaigns").current_location_id).toBeNull();
+    expect(fake.rows("campaigns")[0]?.current_location_id).toBe(keep);
+  });
+
+  // Bug caught: a placed trap, feature or board still named the old campaign's row, which the database refuses.
+  it("moves placements, fights and puzzles onto the restored traps, features and boards", async () => {
+    await executeImport(
+      backupWith({
+        locations: places,
+        traps: [{ id: "trap-1", name: "Pit" }],
+        dungeon_features: [{ id: "feat-1", name: "Lever" }],
+        notice_boards: [{ id: "board-1", name: "Square" }],
+        notice_board_pins: [{ id: "pin-1", board_id: "board-1", quest_id: "quest-not-carried" }],
+        encounters: [{ id: "enc-1", trap_ids: ["trap-1"] }],
+        puzzle_rooms: [{ id: "pz-1", dungeon_feature_id: "feat-1" }],
+        location_placements: [
+          { id: "p1", location_id: "harbour", trap_id: "trap-1" },
+          { id: "p2", location_id: "harbour", dungeon_feature_id: "feat-1" },
+          { id: "p3", location_id: "keep", notice_board_id: "board-1" },
+          { id: "p4", location_id: "keep", library_trap_id: "grimoire_dart" },
+        ],
+      }),
+      "Restored",
+    );
+    const trap = only("traps").id;
+    const feature = only("dungeon_features").id;
+    const board = only("notice_boards").id;
+    expect(trap).not.toBe("trap-1");
+    expect(rows("location_placements")).toEqual([
+      expect.objectContaining({ trap_id: trap }),
+      expect.objectContaining({ dungeon_feature_id: feature }),
+      expect.objectContaining({ notice_board_id: board }),
+      expect.objectContaining({ library_trap_id: "grimoire_dart" }),
+    ]);
+    expect(only("encounters").trap_ids).toEqual([trap]);
+    expect(only("puzzle_rooms").dungeon_feature_id).toBe(feature);
+    expect(only("notice_board_pins")).toMatchObject({ board_id: board, quest_id: null });
+  });
+
+  // Bug caught: one target the file does not carry and the restorer cannot use (deleted, or another account's)
+  // was inserted as it stood, and the refusal undid the whole restore.
+  it("keeps a placement on the restorer's own library entry and leaves out one it cannot use", async () => {
+    fake.seed("traps", [
+      { id: "mine", user_id: "restorer", campaign_id: null },
+      { id: "theirs", user_id: "someone-else", campaign_id: null },
+      { id: "elsewhere", user_id: "restorer", campaign_id: "another" },
+    ]);
+    await executeImport(
+      backupWith({
+        locations: places,
+        location_placements: [
+          { id: "p1", location_id: "harbour", trap_id: "mine" },
+          { id: "p2", location_id: "harbour", trap_id: "theirs" },
+          { id: "p3", location_id: "keep", trap_id: "elsewhere" },
+          { id: "p4", location_id: "gone", library_trap_id: "grimoire_dart" },
+        ],
+        location_roads: [
+          { id: "w1", from_location_id: "harbour", to_location_id: "keep", roll_table_id: "deleted-table" },
+          { id: "w2", from_location_id: "harbour", to_location_id: "gone" },
+        ],
+      }),
+      "Restored",
+    );
+    expect(only("location_placements")).toMatchObject({ trap_id: "mine" });
+    expect(only("location_roads").roll_table_id).toBeNull();
   });
 });
