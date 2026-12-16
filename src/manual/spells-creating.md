@@ -4,7 +4,7 @@ section: Spells
 section_order: 6
 order: 1
 summary: Build homebrew spells in the Spell Editor and assign them to classes.
-keywords: spell, new spell, create, custom, homebrew, level, school, components, damage, ritual, concentration, class, target, condition, area of effect, healing, advisor, generate, upcast, scope
+keywords: spell, new spell, create, custom, homebrew, level, school, components, damage, ritual, concentration, class, target, condition, area of effect, healing, advisor, advise on level, generate, upcast, scope
 ---
 
 Use the Spell Editor to write a homebrew spell. Open the **Spellbook** (**Compendium → Spellbook**) and click **New Spell** to open the Spell Editor, or **Edit** on any spell you own. The editor has three columns on wide screens.
@@ -55,9 +55,13 @@ Check each class that can cast this spell. This drives:
 - Which spells appear in a character's "All (class) Spells" browse tab in the Player Portal.
 - Automatic class filtering in the monster builder's spellcasting section.
 
-## The Spell Level Advisor
+## Advise on level
 
-The **Spell Level Advisor** (shown automatically as a wizard for new spells, or reopenable from the editor) to answer a few questions (primary effect type, damage dice, number of targets, save type, whether it scales) and get a suggested spell level plus pre-filled mechanics fields.
+Under the class list is an **Advise on level** button. It opens the Familiar on a **Spell level** card, which suggests a balanced level for the spell from the Dungeon Master's Guide's spell damage table and the published spells. It costs nothing and sends nothing to an AI, so it is there whatever your campaign's AI setting is.
+
+The card starts from what the form already says (the damage dice, the save, the area, the duration, concentration, ritual and what the spell does besides damage), so you only answer what the form cannot know, such as how strong a buff or a piece of utility is. The answer sits at the top, for example "Level 0 to 1 · cantrip fits", with the working underneath, and it changes as you change a field. The card asks for the school (with that school's design notes), the main effect and its intensity, the damage or healing dice, targeting, save, duration, concentration, a rider effect, and ritual. For control effects, or a spell with a rider, it also asks whether the target saves again each turn, whether it ends when the target is harmed, whether it can break free, and whether only some kinds of creature are affected. For effects other than damage it lists spells from your books at that level, and **Show the spell damage table** opens the table the estimate uses.
+
+**Apply to spell** writes the level and the mechanics you chose back into the open form. Nothing is saved until you save the spell. On a new spell the card opens by itself; **Skip, I'll fill it in manually** closes the Familiar and leaves you with the form. The button is not shown on library spells, or for a game system that has no spellbook.
 
 ## Generating a spell with AI
 

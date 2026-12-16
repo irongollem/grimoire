@@ -40,7 +40,7 @@ The panel also links to **Licenses & attribution** (Reliquary → Licenses tab),
 
 ## Creating a spell
 
-See **[Creating Custom Spells](#creating-custom-spells)** for the full editor walkthrough: fields, the Spell Level Advisor, and the AI generator.
+See **[Creating Custom Spells](#creating-custom-spells)** for the full editor walkthrough: fields, the Advise on level card, and the AI generator.
 
 ## Bulk actions
 

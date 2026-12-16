@@ -1,17 +1,4 @@
 <template>
-  <!-- ── Advisor Modal (new spells wizard) ──────────────────────────────────── -->
-  <SpellLevelAdvisorModal
-    :open="advisorModalOpen"
-    :adv="adv"
-    :school="school"
-    :adv-result="advResult"
-    :school-tip="schoolTip"
-    :ref-spells="refSpells"
-    @skip="skipAdvisorModal"
-    @apply="applyAdvisorFromModal"
-    @update:school="school = $event as SpellSchool"
-  />
-
   <div class="flex flex-col gap-6">
     <!-- ── Header actions ─────────────────────────────────────────────────── -->
     <SpellDetailHeader
@@ -199,20 +186,8 @@
           @update:classes="classes = $event"
         />
 
-        <!-- Spell Level Advisor -->
-        <SpellLevelAdvisorPanel
-          :open="advisorOpen"
-          :highlighted="advisorPanelHighlighted"
-          :is-new="isNew"
-          :adv="adv"
-          :adv-result="advResult"
-          :school-tip="schoolTip"
-          :ref-spells="refSpells"
-          :show-table="showTable"
-          @toggle="advisorOpen = !advisorOpen"
-          @apply="applyAdvisor"
-          @toggle-table="showTable = !showTable"
-        />
+        <!-- Spell level advisor: a card in the Familiar, started from this form (#1449 round 5) -->
+        <AppButton v-if="offers('spellbook')" variant="outline" size="md" class="w-full" label="Advise on level" data-testid="spell-advise-level" @click="openAdvisor()" />
       </div>
     </div>
   </div>
@@ -237,15 +212,17 @@ const { confirm } = useConfirm();
 import { useToast } from "@/composables/useToast";
 import { isQuotaExceeded } from "@/lib/quotaError";
 import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
-import { ref, computed, defineAsyncComponent, reactive, watch, toRefs } from "vue";
+import { ref, computed, defineAsyncComponent, onMounted, toRefs } from "vue";
 import { useAuthStore } from "@/stores/auth";
 import { storeToRefs } from "pinia";
 import { buildEntityContext, toPlainText } from "@/ai/utils";
 import { useRouter } from "vue-router";
 import { useOpenGenerator } from "@/composables/ask/useOpenGenerator";
 import { useAskFormFill } from "@/ai/ask/useAskFormFill";
-import SpellLevelAdvisorModal from "./SpellLevelAdvisorModal.vue";
-import SpellLevelAdvisorPanel from "./SpellLevelAdvisorPanel.vue";
+import { useAdvisorOpen } from "@/ai/ask/useAdvisorOpen";
+import { useGameSystem } from "@/composables/rules/useGameSystem";
+import AppButton from "@/components/common/controls/AppButton.vue";
+import { advisorFormWrites, type SpellLevelContext, type SpellLevelResult } from "@/lib/spells/advisorApply";
 import SpellComponentsSection from "./SpellComponentsSection.vue";
 import SpellMechanicsSection from "./SpellMechanicsSection.vue";
 import { whileActiveError } from "@/rules/activeEffects";
@@ -277,20 +254,8 @@ import { useUpsertLibraryArtOverride } from "@/composables/library/useLibraryArt
 import { useCreateScriptoriumBook } from "@/scriptorium/public/composables/useScriptorium";
 import { bookInsertFromImport, formatSpellForScriptorium } from "@/scriptorium/public/lib/scriptoriumImport";
 import { buildEntityEmbedDocumentJson } from "@/scriptorium/public/lib/entityEmbeds";
-import {
-  adviseLevelRange,
-  REFERENCE_SPELLS,
-  SCHOOL_DESIGN_TIPS,
-} from "@/lib/spells/spellAdvisor";
 import { advisorFieldsFromSpell } from "@/lib/spells/advisorInputsFromSpell";
-import type {
-  EffectType,
-  EffectIntensity,
-  TargetingMode,
-  SaveType,
-  DurationTier,
-} from "@/lib/spells/spellAdvisor";
-import { parseDamageExpression, type DamageRoll } from "@/systems/dnd5e/dice/damageExpression";
+import type { DamageRoll } from "@/systems/dnd5e/dice/damageExpression";
 // Loaded with the editor's section that uses it: what a spell does while it lasts is worded by the feature editor, which a page that only
 // shows spells (an NPC's) loads for nothing else.
 const SpellWhileActiveSection = defineAsyncComponent(() => import("./SpellWhileActiveSection.vue"));
@@ -438,140 +403,52 @@ function onImageFocalUpdate(pt: { x: number; y: number } | null) {
   else imageFocalPoint.value = pt;
 }
 
-// ── Advisor state ─────────────────────────────────────────────────────────────
+// ── Level advisor ─────────────────────────────────────────────────────────────
+// A card in the Familiar (#1449 round 5). It starts from this form's fields, and its Apply writes the level, the school
+// and the mechanics it asked about back here; nothing is saved.
 const isNew = !props.spell;
-const advisorModalOpen = ref(isNew); // modal wizard for new spells
-const advisorOpen = ref(false); // sidebar panel (collapsed by default)
-const advisorPanelHighlighted = ref(false);
-const showTable = ref(false);
+const { offers } = useGameSystem();
+const { open: openAdvisor } = useAdvisorOpen<SpellLevelResult, SpellLevelContext>(
+  "spell-level",
+  {
+    context: () => ({
+      school: school.value,
+      fields: advisorFieldsFromSpell({
+        damage_rolls: damageRolls.value,
+        healing_dice: healingDice.value || null,
+        attack_type: attackType.value || null,
+        save_effect: saveEffect.value || null,
+        aoe_shape: aoeShape.value || null,
+        aoe_size: aoeSize.value || null,
+        duration: duration.value,
+        concentration: concentration.value,
+        ritual: ritual.value,
+        condition_effect: conditionEffect.value,
+      }),
+    }),
+    apply: applyAdvisor,
+  },
+  { type: "spell", name: () => name.value.trim() || "New spell", active: () => !isShared.value, record: () => props.spell?.id ?? null },
+);
 
-const adv = reactive({
-  effectType: "damage" as EffectType,
-  effectIntensity: "moderate" as EffectIntensity,
-  damageDice: "",
-  targetingMode: "single" as TargetingMode,
-  saveType: "save_for_half" as SaveType,
-  durationTier: "instantaneous" as DurationTier,
-  requiresConcentration: false,
-  hasSecondaryEffect: false,
-  isRitual: false,
-  repeatSave: false,
-  endsWhenHarmed: false,
-  limitedKinds: false,
-  canBreakFree: false,
-});
-
-const schoolTip = computed(() => SCHOOL_DESIGN_TIPS[school.value] ?? null);
-const refSpells = computed(() => {
-  const level =
-    advResult.value.suggestedMin +
-    Math.floor((advResult.value.suggestedMax - advResult.value.suggestedMin) / 2);
-  return REFERENCE_SPELLS[Math.max(0, Math.min(9, level))] ?? null;
-});
-
-const advResult = computed(() => adviseLevelRange(adv));
-
-function applyAdvisor() {
-  // Nothing weighed yet (no dice): applying would set a level on the strength of nothing.
-  if (!advResult.value.estimated) return;
-
-  // Level
-  const mid =
-    advResult.value.suggestedMin +
-    Math.floor((advResult.value.suggestedMax - advResult.value.suggestedMin) / 2);
-  level.value = Math.max(0, Math.min(9, mid));
-
-  // Dice → mechanics fields
-  if (adv.effectType === "damage") {
-    if (adv.damageDice) damageRolls.value = parseDamageExpression(adv.damageDice);
-    healingDice.value = "";
-  } else if (adv.effectType === "healing") {
-    healingDice.value = adv.damageDice;
-    damageRolls.value = [];
-  } else {
-    damageRolls.value = [];
-    healingDice.value = "";
-  }
-
-  // Targeting → AoE shape + size hints (only for AoE modes)
-  if (adv.targetingMode === "aoe_small") {
-    if (!aoeShape.value) aoeShape.value = "cone";
-  } else if (adv.targetingMode === "aoe_medium") {
-    if (!aoeShape.value) aoeShape.value = "sphere";
-    if (!aoeSize.value) aoeSize.value = "20-foot radius";
-  } else if (adv.targetingMode === "aoe_large") {
-    if (!aoeShape.value) aoeShape.value = "sphere";
-    if (!aoeSize.value) aoeSize.value = "30-foot radius";
-  } else {
-    // Non-AoE targeting — clear AoE fields
-    aoeShape.value = "";
-    aoeSize.value = "";
-  }
-
-  // IconSave/attack type
-  if (adv.saveType === "automatic") {
-    attackType.value = "automatic";
-    saveAttribute.value = "";
-    saveEffect.value = "";
-  } else if (adv.saveType === "attack_roll") {
-    attackType.value = "ranged_spell";
-    saveAttribute.value = "";
-    saveEffect.value = "";
-  } else if (adv.saveType === "save_negates") {
-    attackType.value = "save";
-    saveEffect.value = "negates";
-  } else if (adv.saveType === "save_for_half") {
-    attackType.value = "save";
-    saveEffect.value = "half";
-  }
-
-  // Concentration + ritual
-  concentration.value = adv.requiresConcentration;
-  ritual.value = adv.isRitual;
+function applyAdvisor(r: SpellLevelResult) {
+  const w = advisorFormWrites(r.inputs, { aoeShape: aoeShape.value, aoeSize: aoeSize.value });
+  level.value = r.level;
+  school.value = r.school;
+  if (w.damageRolls !== undefined) damageRolls.value = w.damageRolls;
+  if (w.healingDice !== undefined) healingDice.value = w.healingDice;
+  aoeShape.value = w.aoeShape;
+  aoeSize.value = w.aoeSize;
+  attackType.value = w.attackType;
+  if (w.saveAttribute !== undefined) saveAttribute.value = w.saveAttribute;
+  saveEffect.value = w.saveEffect;
+  concentration.value = w.concentration;
+  ritual.value = w.ritual;
 }
 
-function skipAdvisorModal() {
-  advisorModalOpen.value = false;
-}
-
-function applyAdvisorFromModal() {
-  applyAdvisor();
-  advisorModalOpen.value = false;
-  // Briefly highlight the sidebar panel so the user knows where the advisor went
-  setTimeout(() => {
-    advisorPanelHighlighted.value = true;
-    setTimeout(() => {
-      advisorPanelHighlighted.value = false;
-    }, 1200);
-  }, 250);
-}
-
-// Sync concentration checkbox → advisor
-watch(concentration, (val) => {
-  adv.requiresConcentration = val;
-});
-watch(ritual, (val) => {
-  adv.isRitual = val;
-});
-
-// Pre-fill the advisor from the spell's own fields when it opens, so it asks only what the form does not say
-// (`advisorInputsFromSpell`): the dice, the save, the area, the duration, and what the spell does besides damage.
-// What kind of effect a buff or utility spell is, and how strong, stays the DM's answer.
-watch(advisorOpen, (open) => {
-  if (!open) return;
-  const read = advisorFieldsFromSpell({
-    damage_rolls: damageRolls.value,
-    healing_dice: healingDice.value || null,
-    attack_type: attackType.value || null,
-    save_effect: saveEffect.value || null,
-    aoe_shape: aoeShape.value || null,
-    aoe_size: aoeSize.value || null,
-    duration: duration.value,
-    concentration: concentration.value,
-    ritual: ritual.value,
-    condition_effect: conditionEffect.value,
-  });
-  Object.assign(adv, read);
+// A new spell opens the card by itself, as the wizard modal did; "Skip" on the card closes the Familiar.
+onMounted(() => {
+  if (isNew && !isShared.value && offers("spellbook")) openAdvisor();
 });
 
 // ── Save / Delete ─────────────────────────────────────────────────────────────
@@ -760,8 +637,6 @@ function onAiGenerated(result: SpellAiGenerated) {
     imageFocalPoint.value = null;
   }
   aiProvenance.value = ins.ai_provenance ?? null;
-  // Skip the level advisor wizard when AI populated us — DM can re-open it.
-  advisorModalOpen.value = false;
 }
 
 // ── Send to Scriptorium ───────────────────────────────────────────────────────

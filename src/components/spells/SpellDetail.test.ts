@@ -5,6 +5,8 @@ import SpellDetail from "./SpellDetail.vue";
 import SpellDetailHeader from "./SpellDetailHeader.vue";
 import type { Spell } from "@/types/spell.types";
 import { createPinia, setActivePinia } from "pinia";
+import { useAskFormFillStore } from "@/stores/ui/askFormFill";
+import { useAskUiStore } from "@/stores/ui/ask";
 
 /**
  * #596: a brand-new spell used to default to `campaign_id: null` ("every
@@ -47,6 +49,8 @@ vi.mock("vue-router", async () => ({
   // actions" suite below mounts the real header, which does.
   RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub,
 }));
+const spellbookOffered = vi.hoisted(() => ({ value: true }));
+vi.mock("@/composables/rules/useGameSystem", () => ({ useGameSystem: () => ({ offers: () => spellbookOffered.value }) }));
 const isMobile = vi.hoisted(() => ({ value: false }));
 vi.mock("@/composables/useBreakpoint", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/composables/useBreakpoint")>()),
@@ -79,8 +83,6 @@ vi.mock("@/composables/useToast", () => ({
 }));
 
 const stubs = {
-  SpellLevelAdvisorModal: true,
-  SpellLevelAdvisorPanel: true,
   SpellComponentsSection: true,
   SpellMechanicsSection: true,
   SpellClassesSection: true,
@@ -93,6 +95,7 @@ const stubs = {
   TagInput: true,
   AppInput: true,
   AppSelect: true,
+  AppButton: { props: ["label"], template: "<button>{{ label }}</button>" },
 };
 
 function mountDetail(spell: Spell | null = null) {
@@ -227,33 +230,86 @@ describe("SpellDetail: what the spell does while it lasts (#911 wave 10)", () =>
   });
 });
 
-describe("SpellDetail level advisor pre-fill", () => {
-  type Vm = Record<string, unknown> & { adv: Record<string, unknown>; advisorOpen: boolean };
-  const open = async (set: (vm: Vm) => void) => {
-    const wrapper = mountDetail(null);
-    const vm = wrapper.vm as unknown as Vm;
-    set(vm);
-    vm.advisorOpen = true;
-    await wrapper.vm.$nextTick();
-    return vm.adv;
-  };
+const advisorInstance = (store: ReturnType<typeof useAskFormFillStore>) => Object.keys(store.forms).find((k) => store.forms[k].generatorId === "advisor_spell_level") ?? "";
 
-  // The reading itself is `advisorFieldsFromSpell`'s, tested beside it; here only that the open panel gets it.
-  // Bug caught: the advisor opening on its defaults, asking again what the form already says.
-  it("starts from the spell's own fields when it opens", async () => {
-    const adv = await open((vm) => {
-      vm.damageRolls = [{ dice: "8d6", type: "fire" }];
-      vm.attackType = "save";
-      vm.saveEffect = "half";
-      vm.aoeShape = "sphere";
-      vm.aoeSize = "20 feet";
-    });
-    expect(adv).toMatchObject({ effectType: "damage", damageDice: "8d6", saveType: "save_for_half", targetingMode: "aoe_medium" });
+describe("SpellDetail level advisor", () => {
+  type Vm = Record<string, unknown>;
+  const mountWith = (spell: Spell | null, shared = false) => shallowMount(SpellDetail, { props: { spell, isShared: shared }, global: { stubs } });
+  const button = (w: ReturnType<typeof mountWith>) => w.find('[data-testid="spell-advise-level"]');
+  beforeEach(() => { spellbookOffered.value = true; });
+
+  // Bug caught: the open form not reaching the card, so it opens on its defaults and asks again what the form already says.
+  it("hands the card the spell's own fields as its starting point", () => {
+    const store = useAskFormFillStore();
+    const wrapper = mountWith(null);
+    const vm = wrapper.vm as unknown as Vm;
+    vm.damageRolls = [{ dice: "8d6", type: "fire" }];
+    vm.attackType = "save";
+    vm.saveEffect = "half";
+    vm.aoeShape = "sphere";
+    vm.aoeSize = "20 feet";
+    const instance = advisorInstance(store);
+    const start = store.fillerFor<unknown, { school: string; fields: Record<string, unknown> }>("advisor_spell_level", instance)!.context();
+    expect(start.school).toBe("evocation");
+    expect(start.fields).toMatchObject({ effectType: "damage", damageDice: "8d6", saveType: "save_for_half", targetingMode: "aoe_medium" });
   });
 
-  // Bug caught: a spell with no damage yet losing what its form does say (the save), because the effect is unknown.
-  it("fills in how it lands even before the form says what kind of effect it is", async () => {
-    expect((await open((vm) => { vm.attackType = "ranged_spell"; })).saveType).toBe("attack_roll");
+  // Bug caught: Apply landing in the card but never in the form (the level, the school or the mechanics left as they were).
+  it("Apply writes the level, school, dice and save into the form", () => {
+    const store = useAskFormFillStore();
+    const wrapper = mountWith(null);
+    store.fillerFor("advisor_spell_level", advisorInstance(store))!.apply({
+      level: 3,
+      school: "necromancy",
+      inputs: { effectType: "damage", effectIntensity: "moderate", damageDice: "8d6", targetingMode: "aoe_medium", saveType: "save_negates", durationTier: "instantaneous", hasSecondaryEffect: false, requiresConcentration: true, isRitual: false },
+    });
+    expect(wrapper.vm).toMatchObject({ level: 3, school: "necromancy", attackType: "save", saveEffect: "negates", concentration: true, aoeShape: "sphere", aoeSize: "20-foot radius" });
+  });
+
+  // Bug caught: the button missing on an editable spell, or the panel's slot left empty.
+  it("shows Advise on level on an editable spell", () => {
+    expect(button(mountWith(null)).exists()).toBe(true);
+  });
+
+  // Bug caught: a library spell (read-only) offering to rewrite its level.
+  it("shows no button on a library spell", () => {
+    expect(button(mountWith({ id: "lib1", campaign_id: null, name: "Fireball", level: 3, classes: [], components: [], tags: [] } as unknown as Spell, true)).exists()).toBe(false);
+  });
+
+  // Bug caught: a read-only library spell registering as a form the card's Apply could write into.
+  it("registers no form for a library spell", () => {
+    const store = useAskFormFillStore();
+    mountWith({ id: "lib1", campaign_id: null, name: "Fireball", level: 3, classes: [], components: [], tags: [] } as unknown as Spell, true);
+    expect(Object.values(store.forms).filter((f) => f.generatorId === "advisor_spell_level")).toHaveLength(0);
+  });
+
+  // Bug caught: a system without a spellbook being offered a 5e level advisor.
+  it("shows no button where the game system has no spellbook", () => {
+    spellbookOffered.value = false;
+    expect(button(mountWith(null)).exists()).toBe(false);
+  });
+
+  // Bug caught: the wizard no longer opening for a new spell (the card must come up by itself), or opening on every re-render.
+  it("opens the Familiar on the card by itself for a new spell, once", () => {
+    const ui = useAskUiStore();
+    mountWith(null);
+    expect(ui.pendingAdvisor?.advisor).toBe("spell-level");
+    expect(ui.pendingAdvisor?.target).toMatch(/^form:/);
+  });
+
+  // Bug caught: an existing spell hijacking the panel every time it is opened.
+  it("does not open the card by itself for an existing spell", () => {
+    const ui = useAskUiStore();
+    mountWith({ id: "sp9", campaign_id: "campaign-1", name: "Spark", level: 1, classes: [], components: [], tags: [] } as unknown as Spell);
+    expect(ui.pendingAdvisor).toBeNull();
+  });
+
+  // Bug caught: the auto-open ignoring the game system (a card for a feature the campaign does not have).
+  it("does not open by itself where the spellbook is not offered", () => {
+    spellbookOffered.value = false;
+    const ui = useAskUiStore();
+    mountWith(null);
+    expect(ui.pendingAdvisor).toBeNull();
   });
 });
 
