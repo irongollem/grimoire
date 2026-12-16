@@ -3,6 +3,7 @@
  * `useAskConversation` so the conversation and its preview step (`useAskPreviews`) share them without importing each other.
  */
 import { askGenerator, type AskChoice, type AskIdea, type AskProposal, type AskRecordRef, type AskReportDraft } from "@edge-shared/agent/askContract";
+import type { AdvisorId } from "@/lib/ask/askAdvisor";
 import type { AskBind } from "@/lib/ask/askBind";
 import type { WalkStopRef } from "@/lib/canon/canonWalk";
 import type { RollTableRollResult } from "@/lib/rollTables/rollTableRoll";
@@ -139,6 +140,12 @@ export type AskItem =
    * stored on the item and nothing is saved: the sky is the #1086 system's, so there is no weather roller.
    */
   | { kind: "weather"; id: number }
+  /**
+   * An advisor card (#1449 round 5, frame 05): a form with a live answer, free, no model. Nothing about it is stored on the
+   * item: the card holds its own fields, and when a page opened it `target` is the token of that page's form (`useAskFormFill`),
+   * which the card reads its starting fields from and Apply writes into.
+   */
+  | { kind: "advisor"; id: number; advisor: AdvisorId; target: string | null }
   /**
    * A roll held for the DM's yes (#1449 round 4a, frame 03): "Rolled · not saved yet", a row per part, free. The draft itself
    * and its seeds are in the thread's `rolls` map (like a preview's `held`); what the card draws is here.

@@ -19,9 +19,18 @@ import FamiliarShelf from "./FamiliarShelf.vue";
 
 const shelf = (words: boolean) => mount(FamiliarShelf, { props: { words }, global: { stubs: { RouterLink: { template: "<a><slot /></a>" } } } });
 const tableNames = (w: ReturnType<typeof shelf>) => w.findAll('[data-testid="shelf-table"]').map((r) => r.text());
-const makeIds = (w: ReturnType<typeof shelf>) => w.findAll('[data-testid^="shelf-row-"]').map((r) => r.attributes("data-testid")!.replace("shelf-row-", ""));
+const makeIds = (w: ReturnType<typeof shelf>) => w.findAll('[data-testid^="shelf-row-"]').map((r) => r.attributes("data-testid")!.replace("shelf-row-", "")).filter((id) => !id.startsWith("advise-"));
+const adviseIds = (w: ReturnType<typeof shelf>) => w.findAll('[data-testid^="shelf-row-advise-"]').map((r) => r.attributes("data-testid")!.replace("shelf-row-advise-", ""));
 
 describe("FamiliarShelf", () => {
+  // Bug caught: the Advise group missing at No AI, or a row asking the panel for the wrong advisor.
+  it("draws the Advise group at every stop, and a row asks for its advisor", async () => {
+    for (const words of [false, true]) expect(adviseIds(shelf(words))).toEqual(["spell-level", "monster-cr", "encounter-difficulty", "item-price", "treasure-budget"]);
+    const w = shelf(false);
+    await w.get('[data-testid="shelf-row-advise-monster-cr"]').trigger("click");
+    expect(useAskUiStore().pendingAdvisor).toEqual({ advisor: "monster-cr", target: null });
+  });
+
   beforeEach(() => {
     setActivePinia(createPinia());
     stats.value = true;

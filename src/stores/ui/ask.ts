@@ -7,6 +7,7 @@ import { useStorage } from "@vueuse/core";
 import type { AskRecordRef } from "@edge-shared/agent/askContract";
 import type { AskBind } from "@/lib/ask/askBind";
 import { DEFAULT_ERA, ERAS, type Era } from "@/lib/names/biome";
+import type { AdvisorId } from "@/lib/ask/askAdvisor";
 import type { RollOnlyId } from "@/lib/ask/askRoll";
 import type { NameKind } from "@/lib/names/types";
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
@@ -16,6 +17,12 @@ export type NameEngine = "meaningful" | "invented";
 const NAME_KINDS: readonly NameKind[] = ["given", "family", "both"];
 
 /** A Name card that was asked for, and the culture it was asked to start on (the editor's Build names, a culture found on the shelf), if any. */
+/** An advisor card asked for: which, and the token of the open form a page wants its Apply to fill (null from the shelf). */
+export interface PendingAdvisor {
+  advisor: AdvisorId;
+  target: string | null;
+}
+
 export interface PendingNames {
   cultureId: string | null;
 }
@@ -51,6 +58,8 @@ export const useAskUiStore = defineStore("ask-ui", () => {
   const pendingRoller = ref<RollOnlyId | null>(null);
   /** The Weather card asked for from the shelf (#1449): the panel takes it once and opens the card. */
   const pendingWeather = ref(false);
+  /** An advisor card asked for (the shelf's Advise group, a page's Advise button; #1449 round 5): the panel takes it once. `target` is the open form's token, when a page opened it. */
+  const pendingAdvisor = ref<PendingAdvisor | null>(null);
   /**
    * What the Name card remembers across cards and sessions (#1449). The era is the table's own setting of time, picked
    * here and never stored on the campaign; the kind and the engine are the DM's last choice. A stored value that is no
@@ -154,6 +163,21 @@ export const useAskUiStore = defineStore("ask-ui", () => {
     return pending;
   }
 
+  /** Opens the Familiar on an advisor card. Free; asks for no text box. A page passes the `target` of the form its Apply fills. */
+  function openAdvisor(advisor: AdvisorId, target?: string) {
+    open.value = true;
+    everOpened.value = true;
+    hasUnread.value = false;
+    pendingAdvisor.value = { advisor, target: target ?? null };
+  }
+
+  /** Takes the waiting advisor request once: a second call, or a remount, gets null. */
+  function takePendingAdvisor(): PendingAdvisor | null {
+    const pending = pendingAdvisor.value;
+    pendingAdvisor.value = null;
+    return pending;
+  }
+
   /** Opens the Familiar on the walk through the canon: the first question is asked, nothing is charged. */
   function openWalk() {
     openPanel();
@@ -201,5 +225,5 @@ export const useAskUiStore = defineStore("ask-ui", () => {
     return pending;
   }
 
-  return { pendingRoller, openRoller, takePendingRoller, pendingWeather, openWeather, takePendingWeather, pendingNames, openNames, takePendingNames, nameEra, nameKind, nameEngine, pendingTable, openTable, takePendingTable, pendingWalk, takePendingWalk, openWalk, open, everOpened, hasUnread, pendingQuery, prefill, takePrefill, pendingGenerator, takePendingGenerator, openGenerator, focusRequest, openPanel, closePanel, togglePanel, markUnread, takePendingQuery };
+  return { pendingRoller, openRoller, takePendingRoller, pendingWeather, openWeather, takePendingWeather, pendingAdvisor, openAdvisor, takePendingAdvisor, pendingNames, openNames, takePendingNames, nameEra, nameKind, nameEngine, pendingTable, openTable, takePendingTable, pendingWalk, takePendingWalk, openWalk, open, everOpened, hasUnread, pendingQuery, prefill, takePrefill, pendingGenerator, takePendingGenerator, openGenerator, focusRequest, openPanel, closePanel, togglePanel, markUnread, takePendingQuery };
 });

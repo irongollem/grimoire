@@ -28,6 +28,7 @@ import { BIND_RECORD_TYPE, type AskBinder } from "@/lib/ask/askBind";
 import type { PendingGenerator } from "@/stores/ui/ask";
 import type { RollTableRollResult } from "@/lib/rollTables/rollTableRoll";
 import { sendToAskTurn, type AskTransport } from "./askTransport";
+import type { AdvisorId } from "@/lib/ask/askAdvisor";
 import { AI_OFF_MESSAGE, findItem, partsCredits, rollWaitsOnLoad, type AskItem, type AskThreadState, type NewItem, type ReplyItem, type RolledSource } from "./askItems";
 import { useAskInterview } from "./useAskInterview";
 import { useAskPreviews } from "./useAskPreviews";
@@ -492,6 +493,16 @@ export function useAskConversation(deps: AskConversationDeps) {
     push({ kind: "weather" });
   }
 
+  /**
+   * An advisor card (#1449 round 5): a form with a live answer, drawn from `target`'s form when a page opened it. Opening
+   * the same advisor again replaces the old card, so a page's Advise button never stacks a second copy of one form.
+   */
+  function addAdvisor(advisor: AdvisorId, target: string | null) {
+    const open = current.items.findIndex((i) => i.kind === "advisor" && i.advisor === advisor);
+    if (open !== -1) current.items.splice(open, 1);
+    push({ kind: "advisor", advisor, target });
+  }
+
   /** "Roll 6 more" on a Name card: a fresh seed, so the six names are replaced. */
   function rerollNames(itemId: number) {
     const item = find(itemId, "names");
@@ -787,7 +798,7 @@ export function useAskConversation(deps: AskConversationDeps) {
   /** The conversation's id on the server once its first turn has begun (what Ooru's clips are kept under), read when asked. */
   const sessionId = (): string | null => current.sessionId ?? null;
 
-  return { items, addNames, addWeather, rerollNames, addTableRoll, rollAgain, fail, running, sessionId, walk, interview, offerWays, chooseWay, generating, holding, speaking, freeLeft, send, choose, newConversation, handOff, openGenerator, setConcept, adjust, decide, cancel, confirm, roll, writeWithAi, rollOnly, pressRoll: rolls.press, createPreview: previews.createPreview, actOnRow: previews.actOnRow, againPreview: previews.againPreview, discardPreview: previews.discardPreview, choosePreview: previews.choosePreview, retryPart, leavePart };
+  return { items, addNames, addWeather, addAdvisor, rerollNames, addTableRoll, rollAgain, fail, running, sessionId, walk, interview, offerWays, chooseWay, generating, holding, speaking, freeLeft, send, choose, newConversation, handOff, openGenerator, setConcept, adjust, decide, cancel, confirm, roll, writeWithAi, rollOnly, pressRoll: rolls.press, createPreview: previews.createPreview, actOnRow: previews.actOnRow, againPreview: previews.againPreview, discardPreview: previews.discardPreview, choosePreview: previews.choosePreview, retryPart, leavePart };
 }
 
 /** A whole number to seed one batch of names; the only place a Name card asks for chance. */

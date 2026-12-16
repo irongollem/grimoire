@@ -8,6 +8,8 @@ import type { GameFeature } from "@/systems/registry";
 import type { RollOnlyId } from "@/lib/ask/askRoll";
 import { analogRows } from "@/lib/familiarShelf/analogRows";
 import { generatorRows } from "@/lib/familiarShelf/generatorRows";
+import { advisorRows } from "@/lib/familiarShelf/advisorRows";
+import type { AdvisorId } from "@/lib/ask/askAdvisor";
 import { nameRow } from "@/lib/familiarShelf/nameRow";
 
 export type ShelfGroup = "make" | "advise" | "roll";
@@ -35,15 +37,17 @@ export interface ShelfContext {
   openRoller: (id: RollOnlyId) => void;
   /** Opens the Weather card: today's sky for the party's place. */
   openWeather: () => void;
+  /** Opens an advisor card (the Advise group): a form with a live answer, nothing filled in from a page. */
+  openAdvisor: (id: AdvisorId) => void;
 }
 
 export type ShelfSource = (context: ShelfContext) => ShelfRow[];
 
 /**
  * Order is the shelf's order within a group (design frame 01): Name, then the analog rows (NPC, Tavern, Shop, Hoard, Rumour, Trinket, Weather, Wilderness encounter),
- * which every stop of the AI slider shows, then the AI-marked generators that have no analog twin, which only Everything shows.
+ * which every stop of the AI slider shows, then the AI-marked generators that have no analog twin, which only Everything shows, then the Advise group's cards (every stop).
  */
-const SOURCES: readonly ShelfSource[] = [nameRow, analogRows, generatorRows];
+const SOURCES: readonly ShelfSource[] = [nameRow, analogRows, generatorRows, advisorRows];
 
 export const SHELF_GROUP_LABEL: Record<ShelfGroup, string> = { make: "Make", advise: "Advise", roll: "Roll a table" };
 

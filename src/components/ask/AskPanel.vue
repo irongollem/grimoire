@@ -165,6 +165,18 @@ watch(
   { immediate: true },
 );
 
+// The shelf's Advise rows, and a page's Advise button: an advisor card in the thread, free, with nothing to type.
+watch(
+  () => ui.pendingAdvisor,
+  (pending) => {
+    const taken = pending ? ui.takePendingAdvisor() : null;
+    if (taken === null) return;
+    shelfAsked.value = false;
+    convo.addAdvisor(taken.advisor, taken.target);
+  },
+  { immediate: true },
+);
+
 // The shelf's Names row asks for a Name card: it joins the thread, free, with nothing to type.
 watch(
   () => ui.pendingNames,
@@ -178,7 +190,7 @@ watch(
 );
 
 /** On a phone a card a button opened, still to be filled in, takes the whole sheet: its form is long and its price stays in view. */
-const fullSheet = computed(() => convo.items.value.some((i) => i.kind === "proposal" && i.origin === "button" && i.state === "quote"));
+const fullSheet = computed(() => convo.items.value.some((i) => (i.kind === "proposal" && i.origin === "button" && i.state === "quote") || i.kind === "advisor"));
 
 const freeLeft = computed(() => convo.freeLeft.value ?? usage.freeLeft.value);
 // The count stays until it runs out: switching to the cost sentence after the first question read as if the free

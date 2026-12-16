@@ -8,6 +8,7 @@ const context = (canAskInWords: boolean, over: Partial<ShelfContext> = {}): Shel
   openNames: vi.fn(),
   openRoller: vi.fn(),
   openWeather: vi.fn(),
+  openAdvisor: vi.fn(),
   ...over,
 });
 const make = (c: ShelfContext) => shelfRows(c).filter((r) => r.group === "make");

@@ -93,6 +93,7 @@
       <AskTableCard v-else-if="item.kind === 'table'" :item="item" @rolled="(table, roll) => emit('rolled', item.id, table, roll)" />
       <AskNameCard v-else-if="item.kind === 'names'" :item="item" @again="emit('names-again', item.id)" />
       <AskWeatherCard v-else-if="item.kind === 'weather'" />
+      <component :is="advisorCard(item.advisor)" v-else-if="item.kind === 'advisor'" :item="item" />
       <AskReportCard v-else-if="item.kind === 'report'" :report="item.report" @review="emit('review', item.report)" />
       <p v-else-if="item.kind === 'confirmed'" class="text-caption text-muted-foreground">{{ item.text }}</p>
       <AskResultCard
@@ -135,7 +136,7 @@
 
 <script setup lang="ts">
 /** The conversation: one block per thing said, drawn by kind. It holds no state; the conversation does. */
-import { defineAsyncComponent, nextTick, ref, watch } from "vue";
+import { defineAsyncComponent, nextTick, ref, watch, type Component } from "vue";
 import type { AskChoice, AskReportDraft } from "@edge-shared/agent/askContract";
 import { isPreviewAdapter } from "@/lib/ask/askAdapter";
 import type { AskAdapters } from "@/ai/ask/useAskAdapters";
@@ -160,6 +161,7 @@ import AskUpsell from "@/components/ask/AskUpsell.vue";
 import AskWalkQuestion from "@/components/ask/AskWalkQuestion.vue";
 import AskWalkBlock from "@/components/ask/AskWalkBlock.vue";
 import type { AskWalkView } from "@/lib/ask/askWalkCopy";
+import type { AdvisorId } from "@/lib/ask/askAdvisor";
 import type { RollTableRollResult } from "@/lib/rollTables/rollTableRoll";
 import type { WalkStopRef } from "@/lib/canon/canonWalk";
 
@@ -167,6 +169,20 @@ import type { WalkStopRef } from "@/lib/canon/canonWalk";
 const AskTableCard = defineAsyncComponent(() => import("@/components/ask/AskTableCard.vue"));
 // The Weather card brings the calendar and the weather engine, so it loads when there is one.
 const AskWeatherCard = defineAsyncComponent(() => import("@/components/ask/AskWeatherCard.vue"));
+// An advisor card brings its own maths (the spell advisor's rules, the CR method, the encounter difficulty), so each loads when there is one.
+const ADVISOR_CARDS = import.meta.glob("./advisors/Advisor*Card.vue");
+const advisorComponents = new Map<AdvisorId, Component>();
+function advisorCard(id: AdvisorId): Component {
+  let card = advisorComponents.get(id);
+  if (!card) {
+    const file = `./advisors/Advisor${id.replace(/(^|-)(\w)/g, (_m, _dash, letter: string) => letter.toUpperCase())}Card.vue`;
+    const load = ADVISOR_CARDS[file];
+    if (!load) throw new Error(`No card for advisor ${id}`);
+    card = defineAsyncComponent(load as () => Promise<Component>);
+    advisorComponents.set(id, card);
+  }
+  return card;
+}
 // The Name card brings the name engine and the reads of cultures, places and people, so it loads when there is one.
 const AskNameCard = defineAsyncComponent(() => import("@/components/ask/AskNameCard.vue"));
 
