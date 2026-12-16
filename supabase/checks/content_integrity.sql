@@ -290,6 +290,10 @@ select check_name, cnt from (
        cross join lateral jsonb_array_elements(
          case when jsonb_typeof(lt.entries) = 'array' then lt.entries else '[]'::jsonb end) as e
        where e->'ref'->>'kind' = 'monster'
+         -- Migrations alone create the Grimoire Tables (20261216095333) before any book of monsters is imported, as with the
+         -- official spell grants above: a migrations-only database (CI) would count every link as dangling. Check them once
+         -- the SRD 2024 monsters, which most links name, are installed; production always has them.
+         and exists (select 1 from library_monsters where source_document_key = 'srd-2024')
          and not exists (select 1 from library_monsters s where s.id = e->'ref'->>'id'))
   -- A shop kind's entry stocks real items by `stock` (#1449 round 4b): the `library_items.conceptual_key`s its draft marked. The
   -- key is a concept every edition and book shares, so it resolves in any enabled book; a key that stops existing leaves a
@@ -300,7 +304,10 @@ select check_name, cnt from (
          case when jsonb_typeof(lt.entries) = 'array' then lt.entries else '[]'::jsonb end) as e
        cross join lateral jsonb_array_elements_text(
          case when jsonb_typeof(e->'stock') = 'array' then e->'stock' else '[]'::jsonb end) as k(key)
-       where not exists (select 1 from library_items i where i.conceptual_key = k.key))
+       -- Most stock keys are Grimoire's own bundled goods, which no migration installs: checked once that book is there,
+       -- for the same reason as the creature links above.
+       where exists (select 1 from library_items where source_document_key = 'grimoire-bundled')
+         and not exists (select 1 from library_items i where i.conceptual_key = k.key))
   -- ---- name cultures (#1449) ----------------------------------------------
   -- A place, faction or species pins a culture by `name_culture_id`: a uuid is a campaign roll table, anything else a
   -- library table's text id. No FK can hold the mixed kinds, so a pin that stops resolving falls to the default
