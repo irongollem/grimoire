@@ -17,6 +17,7 @@
  * It is an ESTIMATE. Traits the four numbers cannot carry (resistances, regeneration, legendary actions, auras) are not
  * counted, so real monsters often come out one rating higher than this says.
  */
+import { crToXp } from "@/types/encounter.types";
 import { CR_TABLE, type CrRow } from "./crTable";
 
 const LAST_ROW = CR_TABLE.length - 1;
@@ -99,8 +100,10 @@ export function estimateCr(input: CrInput): CrEstimate {
     throw new RangeError("estimateCr needs finite numbers");
   }
   const damage = Math.floor(damagePerRound);
+  // Hit points between two whole numbers (6.5) are floored like damage, or they fall in the gap between two rows.
+  const hpWhole = Math.floor(hp);
 
-  const hpRow = bandRow(hp, (r) => r.hpMin, (r) => r.hpMax);
+  const hpRow = bandRow(hpWhole, (r) => r.hpMin, (r) => r.hpMax);
   const acDiff = ac - CR_TABLE[hpRow].armorClass;
   const defSteps = stepsFor(acDiff);
   const defRow = hpRow + defSteps;
@@ -134,12 +137,12 @@ export function estimateCr(input: CrInput): CrEstimate {
   });
   const row = CR_TABLE[best];
   // A creature with no attacks at all is worth nothing at CR 0.
-  const xp = best === 0 && damage < 1 ? 0 : row.xp;
+  const xp = best === 0 && damage < 1 ? 0 : crToXp(row.cr);
 
   return {
     defensive,
     offensive,
     final: { ...step(best), average, tie, proficiencyBonus: row.proficiencyBonus, xp },
-    offTable: hp > CR_TABLE[LAST_ROW].hpMax || damage > CR_TABLE[LAST_ROW].damageMax || defRow > LAST_ROW || offRow > LAST_ROW,
+    offTable: hpWhole > CR_TABLE[LAST_ROW].hpMax || damage > CR_TABLE[LAST_ROW].damageMax || defRow > LAST_ROW || offRow > LAST_ROW,
   };
 }

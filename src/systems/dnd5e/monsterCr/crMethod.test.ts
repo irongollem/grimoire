@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { crText, crToNumber } from "@/lib/monsterDisplay";
+import { crToXp } from "@/types/encounter.types";
 import { estimateCr } from "./crMethod";
 import { CR_TABLE } from "./crTable";
 import { averageHitPoints, crStartFields } from "./startFields";
@@ -186,5 +188,41 @@ describe("starting fields from a stat block", () => {
   it("leaves damage and attack out, and a missing AC null", () => {
     expect(crStartFields({ armor_class: 15, hit_points: "2d8+2" })).toEqual({ hp: 11, ac: 15 });
     expect(crStartFields({ armor_class: Number.NaN, hit_points: "" })).toEqual({ hp: null, ac: null });
+  });
+});
+
+describe("one copy of a rating's XP and its stored form", () => {
+  // Bug: a second XP table in crTable.ts with a typo, so the card quotes a different XP than the encounter builder.
+  it.each(CR_TABLE.map((r, i) => [r.cr, i] as const))("CR %s: the XP the estimate reports is crToXp", (cr) => {
+    // HP and damage chosen so the average lands on this row: both bands are this row's own.
+    const r = CR_TABLE.find((x) => x.cr === cr)!;
+    const e = estimateCr({ hp: r.hpMin, ac: r.armorClass, damagePerRound: Math.max(r.damageMin, 1), attackBonus: r.attackBonus });
+    expect(e.final.cr).toBe(cr);
+    expect(e.final.xp).toBe(crToXp(cr));
+  });
+
+  // Bug: a creature with no attacks worth 10 XP at CR 0.
+  it("CR 0 with no damage is worth nothing, with damage 10", () => {
+    expect(estimateCr({ hp: 3, ac: 10, damagePerRound: 0 }).final.xp).toBe(0);
+    expect(estimateCr({ hp: 3, ac: 10, damagePerRound: 1 }).final.xp).toBe(10);
+  });
+
+  // Bug: Apply writing "0.25" where the editor's own field ("1/4" placeholder and default) and the book write "1/4", so one
+  // creature reads two ways. The editor's CR field is a plain text box; the form it writes is the book's (crText), and it
+  // reads back to the table's value.
+  it.each(CR_TABLE.map((r) => [r.cr, r.value] as const))("CR %s is written in the editor's form and reads back", (cr, value) => {
+    expect(crText(cr)).toBe(cr);
+    expect(crToNumber(cr)).toBe(value);
+  });
+});
+
+describe("hit points between two whole numbers", () => {
+  // Bug: 6.5 sat in the gap between the CR 0 row (to 6) and the 1/8 row (from 7), so the band lookup failed and gave CR 30 off-table.
+  it("floor to the row below, as damage does", () => {
+    const a = estimateCr({ hp: 6.5, ac: 13, damagePerRound: 1, attackBonus: 3 });
+    expect(a.defensive.hpBand.cr).toBe("0");
+    expect(a.offTable).toBe(false);
+    expect(estimateCr({ hp: 7.9, ac: 13, damagePerRound: 1, attackBonus: 3 }).defensive.hpBand.cr).toBe("1/8");
+    expect(estimateCr({ hp: 850.5, ac: 19, damagePerRound: 1, attackBonus: 3 }).offTable).toBe(false);
   });
 });
