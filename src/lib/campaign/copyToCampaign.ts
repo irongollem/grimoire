@@ -623,6 +623,8 @@ export function buildCopyPlan(
       break;
     }
     case "roll_tables": {
+      // Sharing is a choice about the players at one table; the copy starts unshared.
+      payload.players_can_roll = false;
       const encounterNames: string[] = [];
       const tableNames: string[] = [];
       const thingNames: string[] = [];

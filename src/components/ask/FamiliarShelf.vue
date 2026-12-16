@@ -25,10 +25,11 @@
 
     <section class="flex flex-col gap-1.5" :aria-label="SHELF_GROUP_LABEL.roll">
       <h3 class="text-eyebrow font-semibold text-gold-500">{{ SHELF_GROUP_LABEL.roll }}</h3>
-      <p v-if="tables.failed.value" role="alert" class="text-caption text-destructive">Your roll tables could not be read.</p>
+      <p v-if="tables.failed.value" role="alert" class="text-caption text-destructive">{{ player ? "The roll tables could not be read." : "Your roll tables could not be read." }}</p>
       <ListSkeleton v-else-if="!tables.loaded.value" variant="rows" :count="4" :columns="1" />
       <template v-else>
-        <p v-if="listed.length === 0 && search.trim() === ''" class="text-caption text-muted-foreground" data-testid="shelf-no-tables">
+        <p v-if="player && listed.length === 0 && search.trim() === ''" class="text-caption text-muted-foreground" data-testid="shelf-no-tables">Your DM hasn't shared any tables with you yet.</p>
+        <p v-else-if="listed.length === 0 && search.trim() === ''" class="text-caption text-muted-foreground" data-testid="shelf-no-tables">
           No roll tables yet.
           <AppButton variant="link" size="inline-caption" label="Make one in Dungeon Craft" to="/dungeon-craft?tab=roll-tables" />
         </p>
@@ -74,6 +75,7 @@
         </AppButton>
         <p v-if="search.trim() !== '' && matching.length === 0 && cultureRows.length === 0" class="text-caption text-muted-foreground">No table matches "{{ search.trim() }}".</p>
         <AppButton v-if="hiddenTables > 0" variant="link" size="inline" class="self-start" :label="`Show all (${hiddenTables} more)`" data-testid="shelf-more-tables" @click="allTables = true" />
+        <p v-if="player && listed.length > 0" class="text-caption italic text-muted-foreground" data-testid="shelf-dm-chooses">Your DM chooses which tables you can roll.</p>
       </template>
     </section>
   </div>
@@ -84,6 +86,9 @@
  * The Familiar's shelf (#1449, design "Grimoire works without AI" frames 01 and 09): what can be made, and every roll
  * table, before a word is said. Without words it is the whole Familiar. The rows come from `lib/familiarShelf`; the
  * tables are the campaign's ("yours") and then the switched-on books', each under its book's name.
+ *
+ * A player's shelf (`audience="player"`, round 6, frame 10) makes a name, a trinket or a backstory hook and rolls only
+ * the tables the DM shares: no book's table is listed, and nothing on it leads to a model.
  */
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
@@ -98,6 +103,7 @@ import { useIsMobile } from "@/composables/useBreakpoint";
 import { isCultureTable } from "@/lib/dungeon-features/cultureEditor";
 import { isLibraryId, shadowByName } from "@/lib/dungeon-features/library";
 import { SHELF_GROUP_LABEL, shelfRows, type ShelfGroup } from "@/lib/familiarShelf/shelf";
+import { playerShelfRows } from "@/lib/familiarShelf/playerRows";
 import { IconDice, IconPen, IconSearch } from "@/lib/icons";
 import { useAskUiStore } from "@/stores/ui/ask";
 
@@ -105,10 +111,12 @@ import { useAskUiStore } from "@/stores/ui/ask";
 const AI_ROWS_SHOWN = 5;
 const TABLES_SHOWN = 8;
 
-const { words } = defineProps<{
+const { words, audience = "dm" } = defineProps<{
   /** A model may be asked here: the AI rows are offered, and the composer (not the table search) takes the keyboard. */
   words: boolean;
+  audience?: "dm" | "player";
 }>();
+const player = computed(() => audience === "player");
 
 const ui = useAskUiStore();
 const isMobile = useIsMobile();
@@ -122,7 +130,9 @@ const allTables = ref(false);
 // A search over candidates, not a filter of a list on the page: it lives and dies with the shelf.
 const search = ref("");
 
-const rows = computed(() => shelfRows({ canAskInWords: words, offers, openGenerator: (id) => generator.open(id), openNames: () => ui.openNames(), openRoller: (id) => ui.openRoller(id), openWeather: () => ui.openWeather(), openAdvisor: (id) => ui.openAdvisor(id) }));
+const rows = computed(() => player.value
+  ? playerShelfRows({ openNames: () => ui.openNames(), openPlayerRoller: (id) => ui.openPlayerRoller(id) })
+  : shelfRows({ canAskInWords: words, offers, openGenerator: (id) => generator.open(id), openNames: () => ui.openNames(), openRoller: (id) => ui.openRoller(id), openWeather: () => ui.openWeather(), openAdvisor: (id) => ui.openAdvisor(id) }));
 const groups = computed(() =>
   (["make", "advise", "roll"] as ShelfGroup[]).flatMap((id) => {
     const all = rows.value.filter((r) => r.group === id);
@@ -135,6 +145,8 @@ const groups = computed(() =>
 
 /** The DM's own first, then the books'; an own table of the same name hides the book's. */
 const everything = computed(() => {
+  // `own` is what the DM shares when a player reads it; the books are there to resolve a nested roll, not to be offered.
+  if (player.value) return tables.own.value.map((t) => ({ id: t.id, name: t.name, from: "shared by your DM", culture: isCultureTable(t) }));
   const all = shadowByName(tables.library.value, tables.own.value);
   return [...all.filter((t) => !isLibraryId(t.id)), ...all.filter((t) => isLibraryId(t.id))].map((t) => ({
     id: t.id,

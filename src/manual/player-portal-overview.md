@@ -4,7 +4,7 @@ section: Player Portal
 section_order: 15
 order: 0
 summary: What the player portal is, how players join it, how it's laid out, and what stays hidden from them by default.
-keywords: player, portal, overview, hearth, bottom bar, sidebar, search, tabs, more sheet, where is, players can't see, what players see, hall of the fallen, world web, visibility, share, real time, sync, navigation, invite, join, preview
+keywords: player, portal, overview, familiar, trinket, backstory hook, name generator, roll a table, cmd+j, ctrl+j, hearth, bottom bar, sidebar, search, tabs, more sheet, where is, players can't see, what players see, hall of the fallen, world web, visibility, share, real time, sync, navigation, invite, join, preview
 ---
 
 The Player Portal is a completely separate interface from the app you use as DM: not a stripped-down copy of your screens, but its own mobile-first client built around what a player needs at the table. Players are taken there automatically the moment they sign in, and they can never reach your DM screens: typing the address of one just sends them back to their own.
@@ -61,6 +61,26 @@ The full set of tabs. A tab is hidden entirely if you've switched off its option
 On the bar and the rail, **More** opens a sheet with every tab that doesn't fit, a button for the current campaign that opens the list of campaigns (each with the character played there; switch, join with an invite link, or create), and **Reload to update** when a new version is waiting. A **hamburger menu** (top right) holds a light/dark mode toggle, **Settings**, **Join our Discord** (when your instance has one), **Report a bug**, and **Sign Out**. A **chat bubble** icon opens Campaign Chat over the current page; a **dice** icon is a built-in roller always in reach.
 
 A few surfaces aren't tabs at all. They're reached from inside another page: **Champions** ("My Characters" on the character sheet), **Character Sheet export** ("Export Sheet" on the character sheet), and the **Level-Up wizard** (from Champions or the character sheet). See [Character, Inventory & Spells](#character-inventory-spells).
+
+## The player's Familiar
+
+The Familiar is a small shelf of things to roll for a character. It is there in any campaign, whatever the DM's AI setting. It asks no AI, costs no credits and saves nothing on its own.
+
+Open it:
+
+- on a phone, from **More**, with the **Familiar** button above the tabs;
+- on a tablet held upright, with the **Familiar** button beside Search in the top bar;
+- on a tablet held sideways, with **Familiar** above Search on the rail;
+- on a laptop, with **Familiar** under Search in the sidebar. Where Chat is open in the panel on the right, **Familiar** is a tab of that panel too;
+- with a keyboard, with **⌘J** / **Ctrl+J**;
+- while making or editing a character, with the die beside **Character Name**, which goes straight to names.
+
+It holds:
+
+- **Name**: names built from your campaign's cultures. Copy one, or press **Use this name** while a character form is open.
+- **Trinket**: something from your pocket.
+- **Backstory hook**: a past, a debt, a secret. Copy it, or press **Add to backstory** while a character form is open.
+- **Roll a table**: only the tables your DM shares. Your DM chooses which tables you can roll.
 
 ## Hearth: the player's home
 

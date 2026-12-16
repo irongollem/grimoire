@@ -244,7 +244,7 @@
     <!-- Notes -->
     <div>
       <p class="text-label-lg font-semibold text-muted-foreground mb-2">BACKSTORY &amp; NOTES</p>
-      <RichTextEditor v-model="f.notes" placeholder="Background, goals, secrets…" size="sm" />
+      <RichTextEditor :key="notesRevision" v-model="f.notes" placeholder="Background, goals, secrets…" size="sm" />
     </div>
   </div>
 </template>
@@ -257,6 +257,7 @@ import { backgroundSourceKey, useBackgroundFeatures } from "@/composables/rules/
 import type { Background } from "@/types/background.types";
 import CalendarDateInput from "@/components/common/controls/CalendarDateInput.vue";
 import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
+import { useCharacterBackstoryField } from "@/composables/party/useCharacterFamiliarFields";
 import FocalImage from "@/components/common/media/FocalImage.vue";
 import { useLowArt } from "@/composables/useLowArt";
 import AppButton from "@/components/common/controls/AppButton.vue";
@@ -286,6 +287,7 @@ const LOADOUT_OPTIONS: SegmentedOption<"a" | "b">[] = [
   { value: "b", label: "Choice B" },
 ];
 const { is2024 } = useRuleset();
+const { notesRevision } = useCharacterBackstoryField(f);
 // A background's feature and its origin feat are rows it points at: one read for the whole list.
 const { featureOf, originFeatOf } = useBackgroundFeatures(() => allBackgrounds.value ?? []);
 const { labelFor } = useSourceTitles();

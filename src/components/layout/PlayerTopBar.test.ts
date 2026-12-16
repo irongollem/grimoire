@@ -5,6 +5,7 @@ import { ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { usePlayerUiStore } from "@/stores/ui/player";
+import { useAskUiStore } from "@/stores/ui/ask";
 import PlayerTopBar from "./PlayerTopBar.vue";
 
 const route = vi.hoisted(() => ({ name: "play-journal", meta: {} as { title?: string; back?: string; backToOrigin?: boolean } }));
@@ -15,6 +16,11 @@ vi.mock("vue-router", () => ({ useRoute: () => route, useRouter: () => ({ option
 vi.mock("@/composables/layout/useSidebarFold", async () => {
   const { computed } = await import("vue");
   return { useSidebarFold: () => ({ folded: computed(() => fold.folded), toggle: vi.fn() }) };
+});
+const playerFamiliar = vi.hoisted(() => ({ open: true }));
+vi.mock("@/composables/ask/useFamiliarAccess", async () => {
+  const { computed } = await import("vue");
+  return { useCanOpenPlayerFamiliar: () => computed(() => playerFamiliar.open) };
 });
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c1" }) }));
 vi.mock("@/stores/calendar", () => ({ useCalendarStore: () => ({ adapter: null }) }));
@@ -140,5 +146,23 @@ describe("PlayerTopBar by nav (#1437 y5)", () => {
     const wrapper = render("bar");
     await button(wrapper, "Search")?.trigger("click");
     expect(wrapper.emitted("open-search")).toHaveLength(1);
+  });
+});
+
+describe("PlayerTopBar's Familiar button (#1449)", () => {
+  // Bugs caught: no way to the Familiar on a phone or with the dock shut; a DM playing a character offered a button with
+  // no panel behind it.
+  it("opens and shuts the Familiar, and is not drawn outside the player rule", async () => {
+    const familiar = button(render("bar"), "Familiar")!;
+    await familiar.trigger("click");
+    expect(useAskUiStore().open).toBe(true);
+    await familiar.trigger("click");
+    expect(useAskUiStore().open).toBe(false);
+    playerFamiliar.open = false;
+    expect(button(render("bar"), "Familiar")).toBeUndefined();
+    playerFamiliar.open = true;
+    // The rail and the sidebar have their own, beside Search; a second here ran the page's title into the name.
+    expect(button(render("rail"), "Familiar")).toBeUndefined();
+    playerFamiliar.open = true;
   });
 });

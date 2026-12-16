@@ -2,6 +2,7 @@ import { computed, toValue, type MaybeRefOrGetter, type Ref } from "vue";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import { useCampaignStore } from "@/stores/campaign";
+import { useAuthStore } from "@/stores/auth";
 import { useLibrarySourceSlugs } from "@/composables/library/useEnabledSources";
 import { campaignScopeFilter, ownerKnownFor } from "@/composables/campaign/campaignLibraryScope";
 import type { LibraryRollTable, RollTable, RollTableInsert, RollTableUpdate } from "@/types/rollTable.types";
@@ -105,6 +106,52 @@ export function useDeleteRollTable() {
     mutationFn: deleteRollTable,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [QUERY_KEY] }),
   });
+}
+
+// ── Shared with players (#1449) ─────────────────────────────────────────────
+
+/** The DM's tables a member may roll, through the RPC: players cannot read `roll_tables`. Only what a roll needs comes back. */
+async function fetchSharedRollTables(campaignId: string): Promise<RollTable[]> {
+  const { data, error } = await supabase.rpc("get_player_roll_tables", { p_campaign_id: campaignId });
+  if (error) throw error;
+  return data.map((row) => ({
+    id: row.id,
+    user_id: "",
+    campaign_id: campaignId,
+    name: row.name,
+    description: null,
+    dice: row.dice as RollTable["dice"],
+    entries: row.entries as unknown as RollTable["entries"],
+    tags: [],
+    notes: null,
+    name_patterns: row.name_patterns,
+    players_can_roll: true,
+    created_at: "",
+    updated_at: "",
+  }));
+}
+
+/**
+ * "The campaign's own tables" for whoever is looking: the DM's rows, or for a player the ones shared with them. The
+ * cache key starts with `roll_tables`, so the campaign doorbell refreshes both when a table is edited or shared.
+ */
+export function useCampaignRollTables(wanted: () => boolean = () => true) {
+  const campaign = useCampaignStore();
+  const auth = useAuthStore();
+  const own = useRollTables(() => wanted() && !auth.isPlayer);
+  const shared = useQuery({
+    queryKey: computed(() => [QUERY_KEY, "shared", campaign.activeCampaignId] as const),
+    queryFn: ({ queryKey: [, , cid] }) => fetchSharedRollTables(cid!),
+    enabled: () => wanted() && auth.isPlayer && campaign.activeCampaignId !== null,
+    staleTime: 30_000,
+  });
+  const current = computed(() => (auth.isPlayer ? shared : own));
+  return {
+    data: computed(() => current.value.data.value),
+    isLoading: computed(() => current.value.isLoading.value),
+    isFetching: computed(() => current.value.isFetching.value),
+    isError: computed(() => current.value.isError.value),
+  };
 }
 
 /**

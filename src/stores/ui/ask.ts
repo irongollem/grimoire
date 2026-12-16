@@ -12,6 +12,9 @@ import type { RollOnlyId } from "@/lib/ask/askRoll";
 import type { NameKind } from "@/lib/names/types";
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
 
+/** What the player's Familiar rolls from its shelf: copied or used, never made into a record. */
+export type PlayerRollId = "trinket" | "backstory";
+
 /** How a Name card builds its names: from a culture's meaningful parts, or invented by a chain that only sounds right. */
 export type NameEngine = "meaningful" | "invented";
 const NAME_KINDS: readonly NameKind[] = ["given", "family", "both"];
@@ -56,6 +59,8 @@ export const useAskUiStore = defineStore("ask-ui", () => {
   const pendingNames = ref<PendingNames | null>(null);
   /** A generator that is only rolled (Rumour, Trinket) asked for from the shelf (#1449): the panel takes it once and opens its rolled card. */
   const pendingRoller = ref<RollOnlyId | null>(null);
+  /** A roll asked for from the player's shelf (#1449): the player's panel takes it once. */
+  const pendingPlayerRoller = ref<PlayerRollId | null>(null);
   /** The Weather card asked for from the shelf (#1449): the panel takes it once and opens the card. */
   const pendingWeather = ref(false);
   /** An advisor card asked for (the shelf's Advise group, a page's Advise button; #1449 round 5): the panel takes it once. `target` is the open form's token, when a page opened it. */
@@ -148,6 +153,21 @@ export const useAskUiStore = defineStore("ask-ui", () => {
     return id;
   }
 
+  /** Opens the player's Familiar on a rolled Trinket or Backstory hook. Asks for no text box, like a table roll. */
+  function openPlayerRoller(id: PlayerRollId) {
+    open.value = true;
+    everOpened.value = true;
+    hasUnread.value = false;
+    pendingPlayerRoller.value = id;
+  }
+
+  /** Takes the waiting request once, so the card is never opened twice. */
+  function takePendingPlayerRoller(): PlayerRollId | null {
+    const id = pendingPlayerRoller.value;
+    pendingPlayerRoller.value = null;
+    return id;
+  }
+
   /** Opens the Familiar on the Weather card. Free; asks for no text box. */
   function openWeather() {
     open.value = true;
@@ -225,5 +245,5 @@ export const useAskUiStore = defineStore("ask-ui", () => {
     return pending;
   }
 
-  return { pendingRoller, openRoller, takePendingRoller, pendingWeather, openWeather, takePendingWeather, pendingAdvisor, openAdvisor, takePendingAdvisor, pendingNames, openNames, takePendingNames, nameEra, nameKind, nameEngine, pendingTable, openTable, takePendingTable, pendingWalk, takePendingWalk, openWalk, open, everOpened, hasUnread, pendingQuery, prefill, takePrefill, pendingGenerator, takePendingGenerator, openGenerator, focusRequest, openPanel, closePanel, togglePanel, markUnread, takePendingQuery };
+  return { pendingPlayerRoller, openPlayerRoller, takePendingPlayerRoller, pendingRoller, openRoller, takePendingRoller, pendingWeather, openWeather, takePendingWeather, pendingAdvisor, openAdvisor, takePendingAdvisor, pendingNames, openNames, takePendingNames, nameEra, nameKind, nameEngine, pendingTable, openTable, takePendingTable, pendingWalk, takePendingWalk, openWalk, open, everOpened, hasUnread, pendingQuery, prefill, takePrefill, pendingGenerator, takePendingGenerator, openGenerator, focusRequest, openPanel, closePanel, togglePanel, markUnread, takePendingQuery };
 });

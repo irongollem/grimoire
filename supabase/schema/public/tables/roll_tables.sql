@@ -18,8 +18,10 @@ CREATE TABLE public.roll_tables (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     ai_provenance jsonb,
     name_patterns text[],
+    players_can_roll boolean DEFAULT false NOT NULL,
     CONSTRAINT roll_tables_dice_check CHECK ((dice = ANY (ARRAY['1d4'::text, '1d6'::text, '1d8'::text, '1d10'::text, '1d12'::text, '1d20'::text, '1d100'::text]))),
-    CONSTRAINT roll_tables_name_patterns_check CHECK (((name_patterns IS NULL) OR ((cardinality(name_patterns) >= 1) AND (name_patterns <@ ARRAY['family'::text, 'given_short'::text, 'given_compound'::text, 'given_family'::text, 'compound_given_family'::text, 'compound_given_house'::text]) AND (dice IS NULL))))
+    CONSTRAINT roll_tables_name_patterns_check CHECK (((name_patterns IS NULL) OR ((cardinality(name_patterns) >= 1) AND (name_patterns <@ ARRAY['family'::text, 'given_short'::text, 'given_compound'::text, 'given_family'::text, 'compound_given_family'::text, 'compound_given_house'::text]) AND (dice IS NULL)))),
+    CONSTRAINT roll_tables_shared_needs_campaign CHECK (((players_can_roll = false) OR (campaign_id IS NOT NULL)))
 );
 
 --
@@ -76,6 +78,11 @@ CREATE TRIGGER roll_tables_signal_insert AFTER INSERT ON public.roll_tables REFE
 CREATE TRIGGER roll_tables_signal_update AFTER UPDATE ON public.roll_tables REFERENCING OLD TABLE AS left_rows NEW TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_campaign_change();
 
 --
+-- Name: roll_tables roll_tables_unshare_general; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER roll_tables_unshare_general BEFORE UPDATE OF campaign_id ON public.roll_tables FOR EACH ROW WHEN (((old.campaign_id IS NOT NULL) AND (new.campaign_id IS NULL))) EXECUTE FUNCTION private.unshare_general_roll_table();
+
+--
 -- Name: roll_tables roll_tables_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER roll_tables_updated_at BEFORE UPDATE ON public.roll_tables FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();
@@ -119,6 +126,11 @@ COMMENT ON COLUMN public.roll_tables.dice IS 'The die a ranged table is rolled o
 -- Name: COLUMN roll_tables.name_patterns; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.roll_tables.name_patterns IS 'Null: an ordinary table. Non-null: a name culture, listing the name shapes it builds (family, given_short, given_compound, given_family, compound_given_family, compound_given_house). A culture has no die; its entries carry slot (start or end) and concept beside label and weight, and a part in both lists is two entries.';
+
+--
+-- Name: COLUMN roll_tables.players_can_roll; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.roll_tables.players_can_roll IS 'The DM shares this table: members of its campaign may roll it, read through get_player_roll_tables. Never true on a General table.';
 
 --
 -- Name: TABLE roll_tables; Type: ACL; Schema: public; Owner: -

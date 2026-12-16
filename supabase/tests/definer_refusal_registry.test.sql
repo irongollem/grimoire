@@ -141,6 +141,7 @@ insert into definer_registry (name, kind, reason) values
   ('get_prompt_screening_hints', 'refuses', null),
   ('get_quest_runtime_context', 'refuses', null),
   ('get_usage_counters', 'refuses', null),
+  ('get_player_roll_tables', 'refuses', null),
   ('get_user_ledger', 'refuses', null),
   ('give_coins', 'refuses', null),
   ('give_inventory_item', 'refuses', null),

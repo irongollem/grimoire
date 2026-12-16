@@ -11,7 +11,8 @@ const wide = ref(false);
 const canAsk = ref(true);
 vi.mock("@vueuse/core", async (importOriginal) => ({ ...(await importOriginal<object>()), useMediaQuery: () => wide }));
 vi.mock("@/composables/useBreakpoint", async (importOriginal) => ({ ...(await importOriginal<object>()), useAbove: () => ref(true) }));
-vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanOpenFamiliar: () => canAsk }));
+const playerCanAsk = ref(true);
+vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanOpenFamiliar: () => canAsk, useCanOpenPlayerFamiliar: () => playerCanAsk }));
 vi.mock("@/lib/motion", () => ({ railTransition: () => ({}) }));
 vi.mock("vue-router", () => ({ useRoute: () => ({ meta: {} }) }));
 
@@ -24,6 +25,7 @@ describe("SideDock", () => {
     setActivePinia(createPinia());
     wide.value = false;
     canAsk.value = true;
+    playerCanAsk.value = true;
   });
 
   // Bug caught: chat and the Familiar open together again, as two columns.
@@ -169,12 +171,19 @@ describe("SideDock", () => {
     w.unmount();
   });
 
-  // Bug caught: a player who cannot ask offered a Familiar tab.
-  it("offers no Familiar tab to someone who cannot ask", () => {
-    canAsk.value = false;
+  // Bugs caught: the player layout's dock following the DM rule (no tab for a player, or one for a DM playing a character,
+  // with no panel behind it), or the DM's following the player rule.
+  it.each([
+    { layout: "player", contained: true, dm: true, player: false, tab: false },
+    { layout: "player", contained: true, dm: false, player: true, tab: true },
+    { layout: "DM", contained: false, dm: false, player: true, tab: false },
+    { layout: "DM", contained: false, dm: true, player: false, tab: true },
+  ])("the $layout dock with DM $dm, player $player: Familiar tab $tab", ({ contained, dm, player, tab }) => {
+    canAsk.value = dm;
+    playerCanAsk.value = player;
     useAppUiStore().chatOpen = true;
-    const w = mountDock({ contained: true });
-    expect(w.find('[data-testid="side-dock-tab-familiar"]').exists()).toBe(false);
+    const w = mountDock({ contained });
+    expect(w.find('[data-testid="side-dock-tab-familiar"]').exists()).toBe(tab);
     w.unmount();
   });
 

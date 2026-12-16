@@ -7,7 +7,7 @@ import type { RolledItem } from "@/composables/ask/askItems";
 const phone = ref(false);
 vi.mock("@/composables/useBreakpoint", () => ({ useIsMobile: () => phone, useIsTouch: () => ref(false) }));
 const isDm = ref(true);
-vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ get isDM() { return isDm.value; } }) }));
+vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ get isDM() { return isDm.value; }, get isPlayer() { return !isDm.value; } }) }));
 vi.mock("vue-router", async () => ({ RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub }));
 
 import AskRolledCard from "./AskRolledCard.vue";
@@ -218,5 +218,23 @@ describe("AskRolledCard on a phone (20rem)", () => {
     expect(w.get('[data-testid="ask-rolled-row-name"]').classes().join(" ")).toContain("grid-cols-[minmax(0,1fr)_auto]");
     // A long value may break rather than push the row past the sheet.
     expect(w.get('[data-testid="ask-rolled-row-quirk"] [data-testid="ask-rolled-value"]').classes()).toContain("break-words");
+  });
+});
+
+describe("AskRolledCard for a player", () => {
+  beforeEach(() => { phone.value = false; isDm.value = false; });
+
+  // Bugs caught: a player offered a switch only the DM may press, or told nothing about who can.
+  it("says the DM has not switched the book on, with no switch", () => {
+    const w = card(base({ phase: "needs-book", needsBook: { slug: "grimoire-tables", title: "Grimoire Tables" } }));
+    expect(w.text()).toContain("Your DM hasn't switched on Grimoire Tables.");
+    expect(w.find('[data-testid="ask-rolled-switch-on"]').exists()).toBe(false);
+  });
+
+  // Bug caught: a player told their copy-only roll is "not saved yet", as if something of theirs would be lost.
+  it("does not speak of saving", () => {
+    const w = card(base({ createLabel: null }));
+    expect(w.text()).not.toContain("saved");
+    expect(w.find('[data-testid="ask-rolled-create"]').exists()).toBe(false);
   });
 });

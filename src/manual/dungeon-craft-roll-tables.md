@@ -4,7 +4,7 @@ section: Dungeon Craft
 section_order: 9
 order: 3
 summary: Create random encounter and event tables, generate one with AI, and roll on them in real time.
-keywords: roll table, random table, library, use in campaign, d20, d100, encounter link, roll, result, generate, ai
+keywords: roll table, random table, players can roll, share with players, library, use in campaign, d20, d100, encounter link, roll, result, generate, ai
 ---
 
 Roll tables let you codify random events (wandering monster tables, wild magic surges, random NPC quirks, weather tables) and roll on them directly in Grimoire. Find them under **Library → Roll Tables** in the sidebar (between **Item Vault** and **Character Codex**), at `/roll-tables`. Roll tables used to be a tab of Dungeon Craft; old `/dungeon-craft?tab=roll-tables` links come here.
@@ -58,6 +58,15 @@ A sticky panel on the right of the detail view has a **Roll** button. Clicking i
 ## Editing inline
 
 An existing table opens to read; click **Edit** to change it. In edit mode the entries are rows you change in place, without a separate form.
+
+## Players can roll this
+
+You can let your players roll one of your tables from their own Familiar. Click **Edit**, tick **Players can roll this** under **Scope** (on a name culture the box reads **Players can build names from this**) and save.
+
+- Only a campaign's table can be shared. To share a General table, copy it into a campaign first with **Copy to campaign…**. A copy always starts unshared.
+- Players get the table's name, its die and what each result says. Your notes, the description, the tags and anything an entry links to stay with you.
+- A table that is rolled inside a shared one must be shared too, or players see "(ask your DM)" in its place. The editor names those tables under the box.
+- A library table is not shared as it stands: click **Use in campaign** and share your copy.
 
 ## Asking the table: send a roll table to your players
 

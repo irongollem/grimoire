@@ -92,6 +92,8 @@
         </main>
         <SideDock contained :lookup-docked="nav === 'sidebar'" />
         <PlayerLookupPanel v-if="lookupWanted && nav !== null" :docked="nav === 'sidebar'" />
+        <!-- The player's Familiar: rolls only, never a model. Mounted when first opened, then kept. -->
+        <PlayerFamiliarPanel v-if="familiarMounted" />
         <CampaignChat :hide-tab="true" />
       </div>
 
@@ -185,6 +187,7 @@ import PlayerSidebar from "@/components/layout/PlayerSidebar.vue";
 import { useSidebarFold } from "@/composables/layout/useSidebarFold";
 import { useSideDockOpen } from "@/composables/layout/useSideDockOpen";
 import { useHotkeys } from "@/composables/useHotkeys";
+import { usePlayerFamiliarEntry } from "@/composables/ask/usePlayerFamiliarEntry";
 import { usePlayerNavMode } from "@/composables/player/usePlayerNavMode";
 import { useLookupUiStore } from "@/stores/ui/lookup";
 import { usePlayerUnread } from "@/composables/player/usePlayerUnread";
@@ -227,6 +230,10 @@ const PlayerEncounterPanel = defineAsyncComponent(
 // A player's Search loads when first asked for: its reads are no part of opening the portal.
 const PlayerLookupPanel = defineAsyncComponent(
   () => import("@/components/lookup/PlayerLookupPanel.vue"),
+);
+
+const PlayerFamiliarPanel = defineAsyncComponent(
+  () => import("@/components/player/PlayerFamiliarPanel.vue"),
 );
 
 const bugReportOpen = ref(false);
@@ -372,6 +379,8 @@ useHotkeys([{ combo: "mod+\\", description: "Collapse navigation", handler: togg
   layer: "global",
   enabled: () => nav.value === "sidebar",
 });
+
+const { mounted: familiarMounted } = usePlayerFamiliarEntry();
 
 const showMenu = ref(false);
 const campaignSheetMounted = useLazyMount(toRef(appUi, "playerCampaignsOpen"));

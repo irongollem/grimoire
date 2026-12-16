@@ -20,6 +20,7 @@ function table(overrides: Partial<RollTable> = {}): RollTable {
     dice: "1d20",
     entries: [],
     tags: [],
+    players_can_roll: false,
     notes: null,
     created_at: "",
     updated_at: "",

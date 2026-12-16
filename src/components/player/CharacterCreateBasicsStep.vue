@@ -10,10 +10,13 @@
           @update:focal-point="focalPoint = $event" />
       </div>
       <div class="flex-1 flex flex-col gap-2">
-        <label class="block">
-          <span class="field-label">Character Name *</span>
-          <AppInput v-model="f.name" tone="filled" size="body" placeholder="Aric Stormblade" autofocus />
-        </label>
+        <div class="flex items-end gap-2">
+          <label class="block min-w-0 flex-1">
+            <span class="field-label">Character Name *</span>
+            <AppInput v-model="f.name" tone="filled" size="body" placeholder="Aric Stormblade" autofocus />
+          </label>
+          <CharacterNameDie />
+        </div>
         <label class="block">
           <span class="field-label">Player Name</span>
           <AppInput v-model="f.player_name" tone="filled" size="body"
@@ -96,6 +99,8 @@ import FocalImage from "@/components/common/media/FocalImage.vue";
 import { useLowArt } from "@/composables/useLowArt";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
+import CharacterNameDie from "@/components/player/CharacterNameDie.vue";
+import { useCharacterNameField } from "@/composables/party/useCharacterFamiliarFields";
 import type { Species } from "@/types/species.types";
 import { effectiveSize, effectiveSpeed, walkSpeedFromSubrace } from "@/rules/speciesStats";
 import { featureMapOf, traitIdsOf } from "@/rules/speciesTraits";
@@ -104,6 +109,7 @@ import type { CharacterCreationForm } from "@/composables/party/useCharacterCrea
 
 const { form } = defineProps<{ form: CharacterCreationForm }>();
 const { lowArt } = useLowArt();
+useCharacterNameField(form.f);
 
 const { f, auth, portraitUrl, focalPoint, speciesChoices, selectedSpecies, subraceOptions, onSpeciesSelect, onSubraceSelect } = form;
 

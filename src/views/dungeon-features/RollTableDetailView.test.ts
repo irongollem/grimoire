@@ -63,7 +63,7 @@ function table(over: Partial<RollTable> = {}): RollTable {
   return {
     id: ID, user_id: "u", campaign_id: null, name: "Street scene", description: null,
     dice: "1d6", entries: [entry(1, { max: 3 }), entry(4)], tags: [], notes: null,
-    ai_provenance: null, created_at: "", updated_at: "", ...over,
+    ai_provenance: null, players_can_roll: false, created_at: "", updated_at: "", ...over,
   };
 }
 
@@ -329,6 +329,35 @@ describe("RollTableDetailView: a name culture (#1449)", () => {
     const w = await mountView();
     await press(w, "Edit");
     expect(button(w, "Name culture")).toBeUndefined();
+  });
+});
+
+describe("RollTableDetailView: sharing with players (#1449)", () => {
+  const offered = (w: View) => w.find('[data-testid="roll-table-share"]').exists();
+
+  // Bug caught: the checkbox offered under General, where the database refuses the flag.
+  it("offers sharing on a campaign table and only explains on a General one", async () => {
+    mocks.table = table({ campaign_id: "c1" });
+    const inCampaign = await mountView();
+    await press(inCampaign, "Edit");
+    expect(offered(inCampaign)).toBe(true);
+
+    mocks.table = table();
+    const general = await mountView();
+    await press(general, "Edit");
+    expect(offered(general)).toBe(false);
+    expect(general.text()).toContain("copy it into a campaign");
+  });
+
+  // Bug caught: a table moved to General saved with the flag still on, which the check constraint refuses.
+  it("saves a table moved to General as unshared", async () => {
+    mocks.table = table({ campaign_id: "c1", players_can_roll: true });
+    const w = await mountView();
+    await press(w, "Edit");
+    w.findComponent({ name: "CampaignScopeField" }).vm.$emit("update:modelValue", null);
+    await flushPromises();
+    await press(w, "Save");
+    expect(mocks.update.mock.calls[0][0]).toMatchObject({ update: { campaign_id: null, players_can_roll: false } });
   });
 });
 

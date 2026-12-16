@@ -60,7 +60,7 @@ Type at least two characters. You get:
 - **In this campaign**: your NPCs, notes, locations, quests, factions and the rest.
 - **Roll tables** (DM only): type a roll table's name and pick it to roll it once right in Look up, with **Roll again** and **Open page**.
 - **Pages** and **Actions** (DM only for actions): "tokens" finds The Mint, "loot tables" opens the Loot tables page and "notice boards" opens the Atlas's Notice boards tab, and "new npc", "start session" or "roll initiative" do the thing.
-- **Ask the Familiar**, always the last row (on a phone or tablet it shows even before you type, and it is the way in to the Familiar, since the top bar has no Ask button), which switches to the Familiar and takes your words with it (only where AI is available).
+- **Ask the Familiar**, always the last row (on a phone or tablet it shows even before you type, and it is the way in to the Familiar, since the top bar has no Ask button), which switches to the Familiar. With AI on **Everything** it takes your words with it; otherwise it opens the Familiar's shelf.
 
 Move with the arrow keys and pick with Enter; **⌘Enter** / **Ctrl+Enter** asks the Familiar. A spell, monster, NPC, item or condition is read right there, with **Open page** if you want the full page. **Back** returns to your results.
 

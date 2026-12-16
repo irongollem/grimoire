@@ -1,16 +1,16 @@
 <template>
-  <p v-if="item.phase === 'discarded'" class="text-caption text-muted-foreground" data-testid="ask-rolled-discarded">{{ item.handedOff ? "Handed to the AI card. Nothing was saved." : "Discarded. Nothing was saved." }}</p>
+  <p v-if="item.phase === 'discarded'" class="text-caption text-muted-foreground" data-testid="ask-rolled-discarded">{{ item.handedOff ? "Handed to the AI card. Nothing was saved." : auth.isPlayer ? "Discarded." : "Discarded. Nothing was saved." }}</p>
 
   <section
     v-else-if="item.phase !== 'saved'"
     class="flex flex-col gap-2.5 border border-border bg-card px-3 py-2.5"
-    :aria-label="`${title}, rolled, not saved yet`"
+    :aria-label="auth.isPlayer ? `${title}, rolled` : `${title}, rolled, not saved yet`"
     data-testid="ask-rolled"
   >
     <!-- The tables the roll needs are not on for this campaign: say so, and the way to switch them on. -->
     <template v-if="item.phase === 'needs-book' && item.needsBook">
       <div class="flex flex-col items-start gap-2" data-testid="ask-rolled-needs-book">
-        <p class="text-body text-foreground">{{ item.needsBook.title }} isn't switched on for this campaign.</p>
+        <p class="text-body text-foreground">{{ auth.isPlayer ? `Your DM hasn't switched on ${item.needsBook.title}.` : `${item.needsBook.title} isn't switched on for this campaign.` }}</p>
         <p v-if="item.switchFailed" role="alert" class="text-caption text-destructive" data-testid="ask-rolled-switch-failed">It could not be switched on. Try again.</p>
         <div class="flex flex-wrap items-center gap-2">
           <AppButton
@@ -31,7 +31,7 @@
     <ListSkeleton v-else-if="item.phase === 'rolling'" variant="rows" :count="4" :columns="1" />
 
     <template v-else>
-      <p class="text-eyebrow uppercase text-muted-foreground">Rolled · not saved yet</p>
+      <p class="text-eyebrow uppercase text-muted-foreground">{{ auth.isPlayer ? "Rolled" : "Rolled · not saved yet" }}</p>
       <h3 class="min-w-0 break-words text-heading-sm font-bold leading-tight text-foreground" data-testid="ask-rolled-title">{{ title }}</h3>
 
       <ul ref="rows" class="flex flex-col" data-testid="ask-rolled-rows">
@@ -148,6 +148,9 @@
           />
           <p v-if="item.actionErrors[index]" class="text-caption text-destructive" role="alert" data-testid="ask-rolled-action-error">{{ item.actionErrors[index] }}</p>
         </div>
+
+        <!-- What the panel holding the card adds: the player's "Add to backstory", only while such a form is open. -->
+        <slot name="actions" />
 
         <!-- A rumour with several notice boards asks which one (the roller's own Pin is for exactly one board). -->
         <AskRumourPin v-if="item.source.kind === 'only' && item.source.generator === 'rumour'" :text="rumourText" :disabled="busy" />

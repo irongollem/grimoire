@@ -1,5 +1,5 @@
 import { computed } from "vue";
-import { useLibraryRollTables, useRollTables } from "@/composables/dungeon-features/useRollTables";
+import { useCampaignRollTables, useLibraryRollTables } from "@/composables/dungeon-features/useRollTables";
 import type { LibraryRollTable, RollTable } from "@/types/rollTable.types";
 
 /**
@@ -8,7 +8,7 @@ import type { LibraryRollTable, RollTable } from "@/types/rollTable.types";
  * another (`referencesTables`).
  */
 export function useTableResolver(wanted: () => boolean = () => true) {
-  const own = useRollTables(wanted);
+  const own = useCampaignRollTables(wanted);
   const library = useLibraryRollTables(wanted);
 
   const tables = computed<(RollTable | LibraryRollTable)[]>(() => [

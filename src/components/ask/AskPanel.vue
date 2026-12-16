@@ -1,26 +1,7 @@
 <template>
-  <!-- Desktop and tablet: the body of the right-hand dock (SideDock). Kept alive while another tab has the dock, so a half-written question survives a tab switch. -->
-  <Teleport v-if="docked" to="#side-dock-body" defer>
-    <div v-show="ui.open" class="flex min-h-0 flex-1 flex-col" aria-label="Familiar" data-testid="ask-panel">
-      <AskSurface ref="surface" docked v-bind="surfaceProps" v-on="surfaceHandlers" />
-    </div>
-  </Teleport>
-
-  <!-- Phones: a sheet above the bottom nav; while the on-screen keyboard is up, from the status bar to the keyboard, over the nav. -->
-  <template v-if="isMobile">
-    <!-- The sheet takes its place in the modal stack: above a modal it was opened from, below anything opened from inside it (a confirm, the paywalls, the report form). -->
-    <div v-if="ui.open" class="fixed inset-0 bg-black/40" :style="{ zIndex: sheetZ ?? undefined }" @click="ui.closePanel()" />
-    <div
-      v-if="ui.open"
-      :class="['fixed bottom-[calc(4rem+env(safe-area-inset-bottom)+var(--dock-bottom,0px))] inset-x-0 flex flex-col rounded-t-2xl border-t border-border bg-card', fullSheet ? 'top-[calc(env(safe-area-inset-top)+0.5rem)]' : 'h-[65vh]']"
-      :style="[{ zIndex: sheetZ ?? undefined }, keyboard.sheetStyle.value]"
-      role="dialog"
-      aria-label="Familiar"
-      data-testid="ask-panel"
-    >
-      <AskSurface ref="surface" v-bind="surfaceProps" v-on="surfaceHandlers" />
-    </div>
-  </template>
+  <AskPanelFrame v-slot="{ docked }" :full-sheet="fullSheet">
+    <AskSurface ref="surface" :docked="docked" v-bind="surfaceProps" v-on="surfaceHandlers" />
+  </AskPanelFrame>
 
   <!-- A result that finished while the panel was closed, or the DM was somewhere else. -->
   <!-- The report form, with Ask's draft in it. Only its own Send files anything. -->
@@ -37,10 +18,7 @@
  */
 import { computed, defineAsyncComponent, nextTick, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { useIsMobile } from "@/composables/useBreakpoint";
 import { useLazyMount } from "@/composables/useLazyMount";
-import { useKeyboardSheet } from "@/composables/useKeyboardSheet";
-import { useSideDockOpen } from "@/composables/layout/useSideDockOpen";
 import { FREE_ASKS_PER_DAY, type AskReportDraft } from "@edge-shared/agent/askContract";
 import { useAskAdapters } from "@/ai/ask/useAskAdapters";
 import { useAskConversation, type AskNotice } from "@/composables/ask/useAskConversation";
@@ -62,7 +40,7 @@ import { useConfirm } from "@/composables/useConfirm";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAskUiStore } from "@/stores/ui/ask";
 import { useCanonUiStore } from "@/stores/ui/canon";
-import { useModalStack } from "@/components/common/overlays/modalStack";
+import AskPanelFrame from "@/components/ask/AskPanelFrame.vue";
 import AskSurface from "@/components/ask/AskSurface.vue";
 import { INTERVIEW_TURN_MESSAGE } from "@edge-shared/agent/askContract";
 import { stopChapterPath, type AskWalkView } from "@/lib/ask/askWalkCopy";
@@ -77,11 +55,6 @@ const { confirm } = useConfirm();
 const route = useRoute();
 const router = useRouter();
 const campaign = useCampaignStore();
-const isMobile = useIsMobile();
-const sheetZ = useModalStack(() => isMobile.value && ui.open);
-const keyboard = useKeyboardSheet();
-const dockOpen = useSideDockOpen();
-const docked = computed(() => !isMobile.value && dockOpen.value);
 const { openOutOfCredits } = useOutOfCredits();
 const usage = useAskUsage();
 const adapters = useAskAdapters();

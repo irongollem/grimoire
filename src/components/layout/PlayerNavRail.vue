@@ -38,6 +38,21 @@
 
     <div class="shrink-0 border-t border-border">
       <AppButton
+        v-if="canOpenFamiliar"
+        variant="ghost"
+        size="inline"
+        block
+        fill="muted"
+        class="h-15.5 flex-col gap-0.5 text-label"
+        data-testid="rail-familiar"
+        :active="ask.open"
+        :aria-pressed="ask.open"
+        @click="ask.togglePanel()"
+      >
+        <IconAsk class="h-6 w-6 shrink-0" />
+        <span>Familiar</span>
+      </AppButton>
+      <AppButton
         variant="ghost"
         size="inline"
         block
@@ -55,13 +70,15 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
+import { useCanOpenPlayerFamiliar } from "@/composables/ask/useFamiliarAccess";
+import { useAskUiStore } from "@/stores/ui/ask";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import EntityNewDot from "@/components/common/entity/EntityNewDot.vue";
 import PlayerCampaignMark from "@/components/layout/PlayerCampaignMark.vue";
 import PlayerNavLink from "@/components/layout/PlayerNavLink.vue";
 import { useHearthWaiting } from "@/composables/player/useHearthWaiting";
 import { usePlayerNavPrefs } from "@/composables/player/usePlayerNavPrefs";
-import { IconGridView, IconSearch } from "@/lib/icons";
+import { IconAsk, IconGridView, IconSearch } from "@/lib/icons";
 import { TABLET_NAV_SLOTS, unreadBehindMore } from "@/lib/playerNav";
 
 const { showMore, unreadPaths, campaignName } = defineProps<{
@@ -77,6 +94,8 @@ const emit = defineEmits<{
 }>();
 
 const { sortedNav } = usePlayerNavPrefs();
+const ask = useAskUiStore();
+const canOpenFamiliar = useCanOpenPlayerFamiliar();
 const { count } = useHearthWaiting();
 
 const pinned = computed(() => sortedNav.value.slice(0, TABLET_NAV_SLOTS));

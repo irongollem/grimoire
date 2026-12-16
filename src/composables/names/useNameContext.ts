@@ -3,6 +3,9 @@
  * place reads as, the species to pick from, the names already in the campaign (to avoid, and to learn from), and the
  * scope a learned chain would train on by default. A place page gives its place, a faction page its faction, an NPC
  * page the place that person is in. Read only where this is called (the Name card), never at boot.
+ *
+ * A player reads none of the DM's places, people or factions (no pin, no biome from a place, nothing to learn from):
+ * only the species, starting on the one chosen in the open character form.
  */
 import { computed } from "vue";
 import { useRoute } from "vue-router";
@@ -13,6 +16,8 @@ import { useNpcs } from "@/composables/npcs/useNpcs";
 import { useCampaignSpecies } from "@/composables/rules/useSpecies";
 import { biomeOfPlace, type Biome } from "@/lib/names/biome";
 import { pinsFromPlaceChain, type CulturePin } from "@/lib/names/resolve";
+import { useAuthStore } from "@/stores/auth";
+import { CHARACTER_NAME_FORM, useAskFormFillStore, type CharacterNameContext } from "@/stores/ui/askFormFill";
 
 /** The free species a DM may pick even when no row says so: people of no named species are named by the biome and era. */
 export const HUMAN = "human";
@@ -90,15 +95,18 @@ export function useNameContext() {
   const record = computed(() => askContextFor({ path: route.path, query: route.query }).record ?? null);
 
   // The Atlas's own list: it carries the pin (`name_culture_id`), the biome fields and the tree, so no read of its own.
-  const placesQuery = useAllLocations();
-  const npcsQuery = useNpcs();
-  const factionsQuery = useAllFactions();
+  const auth = useAuthStore();
+  const forms = useAskFormFillStore();
+  const dm = () => !auth.isPlayer;
+  const placesQuery = useAllLocations(dm);
+  const npcsQuery = useNpcs(dm);
+  const factionsQuery = useAllFactions(dm);
   const species = useCampaignSpecies();
 
-  const places = computed<NamePlace[]>(() => (placesQuery.data.value ?? []).map((p) => ({ ...p, name_culture_id: p.name_culture_id ?? null })));
+  const places = computed<NamePlace[]>(() => (auth.isPlayer ? [] : (placesQuery.data.value ?? [])).map((p) => ({ ...p, name_culture_id: p.name_culture_id ?? null })));
   const placesById = computed(() => new Map(places.value.map((p) => [p.id, p])));
-  const npcs = computed(() => npcsQuery.data.value ?? []);
-  const factions = computed(() => factionsQuery.data.value ?? []);
+  const npcs = computed(() => (auth.isPlayer ? [] : (npcsQuery.data.value ?? [])));
+  const factions = computed(() => (auth.isPlayer ? [] : (factionsQuery.data.value ?? [])));
 
   const npc = computed(() => (record.value?.type === "npc" ? (npcs.value.find((n) => n.id === record.value?.id) ?? null) : null));
   const faction = computed(() => (record.value?.type === "faction" ? (factions.value.find((f) => f.id === record.value?.id) ?? null) : null));
@@ -118,9 +126,15 @@ export function useNameContext() {
   );
 
   const speciesOptions = computed<NameSpecies[]>(() => speciesOptionsFrom(species.data.value));
-  /** An NPC page starts on the species the person is; anything else starts on Human. */
+  /** The species of the character form open on a player's screen, by its row's name: the options hold one row per name. */
+  const formSpecies = (): string | undefined => {
+    if (!auth.isPlayer) return undefined;
+    const id = forms.newest<string, CharacterNameContext>(CHARACTER_NAME_FORM)?.context().speciesId;
+    return species.all.value?.find((s) => s.id === id)?.name;
+  };
+  /** An NPC page starts on the species the person is, a player's on their character's; anything else starts on Human. */
   const defaultSpecies = computed(() => {
-    const race = npc.value?.race?.trim().toLowerCase();
+    const race = (formSpecies() ?? npc.value?.race)?.trim().toLowerCase();
     // The NPC's `race` is free text, so a label match is the only link there is.
     const named = (label: string) => speciesOptions.value.find((s) => s.label.toLowerCase() === label)?.value;
     return (race ? named(race) : undefined) ?? named(HUMAN) ?? HUMAN;
@@ -160,7 +174,8 @@ export function useNameContext() {
     defaultScope,
     wholeScope,
     /** Reads still arriving: the card draws its frame and waits rather than building names from half a campaign. */
-    loading: computed(() => placesQuery.isPending.value || npcsQuery.isPending.value || factionsQuery.isPending.value || species.isLoading.value || (faction.value !== null && members.isPending.value)),
-    failed: computed(() => placesQuery.isError.value || npcsQuery.isError.value || factionsQuery.isError.value),
+    // A query a player never starts stays pending for good, so theirs waits on the species alone.
+    loading: computed(() => species.isLoading.value || (!auth.isPlayer && (placesQuery.isPending.value || npcsQuery.isPending.value || factionsQuery.isPending.value || (faction.value !== null && members.isPending.value)))),
+    failed: computed(() => !auth.isPlayer && (placesQuery.isError.value || npcsQuery.isError.value || factionsQuery.isError.value)),
   };
 }

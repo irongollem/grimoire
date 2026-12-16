@@ -4,13 +4,13 @@
  * tables still on their way as missing, or land on a stale list just after an edit), and whether one failed.
  */
 import { computed } from "vue";
-import { useLibraryRollTables, useRollTables } from "@/composables/dungeon-features/useRollTables";
+import { useCampaignRollTables, useLibraryRollTables } from "@/composables/dungeon-features/useRollTables";
 import { useTableResolver } from "@/composables/dungeon-features/useTableResolver";
 
 export function useFamiliarTables(wanted: () => boolean = () => true) {
   const resolver = useTableResolver(wanted);
   // The same queries as the resolver's (one request each): read here for their state.
-  const own = useRollTables(wanted);
+  const own = useCampaignRollTables(wanted);
   const library = useLibraryRollTables(wanted);
 
   const fetching = computed(() => own.isFetching.value || library.isFetching.value);

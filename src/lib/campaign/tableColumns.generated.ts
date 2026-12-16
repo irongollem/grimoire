@@ -204,7 +204,7 @@ export const TABLE_COLUMNS: Readonly<Record<string, string>> = {
   quests: "ai_provenance arc_id campaign_id created_at demo_source dm_content entry_beat_id giver_npc_id id location_id parent_quest_id resolved_at started_at status summary tags title updated_at user_id xp_awarded_at xp_reward",
   rate_limit_events: "action created_at user_id",
   reveals: "approximate campaign_id canon_entry_id canon_passage_id discovered_monster_id document_id id location_id note_id notice_board_id notice_board_pin_id npc_id party_member_id puzzle_id quest_beat_id revealed_at session_id",
-  roll_tables: "ai_provenance campaign_id created_at description dice entries id name name_patterns notes tags updated_at user_id",
+  roll_tables: "ai_provenance campaign_id created_at description dice entries id name name_patterns notes players_can_roll tags updated_at user_id",
   rules: "ai_provenance campaign_id category conceptual_key content created_at id is_player_visible provenance ruleset source_document_key source_license source_record_key source_revision tags title tracker updated_at user_id",
   ruleset_reviews: "character_class_id character_spell_id created_at flag_type id party_member_id updated_at",
   scriptorium_chapters: "content created_at document_id id position title updated_at word_count",

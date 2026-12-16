@@ -24,7 +24,7 @@
         No entry covers this result<template v-if="latest.rolled !== null"> ({{ latest.rolled }})</template>.
       </p>
 
-      <p v-if="deleted" class="text-caption text-muted-foreground" data-testid="ask-table-deleted">This table is no longer in this campaign.</p>
+      <p v-if="deleted" class="text-caption text-muted-foreground" data-testid="ask-table-deleted">{{ auth.isPlayer ? "Your DM no longer shares this table." : "This table is no longer in this campaign." }}</p>
       <div class="flex flex-wrap items-center gap-2">
         <AppButton variant="primary" size="sm" :icon="IconDice" label="Roll again" :disabled="!table" data-testid="ask-table-again" @click="rollAgain" />
         <AppButton v-if="latest.entry" variant="outline" size="sm" :label="copied ? 'Copied' : 'Copy'" data-testid="ask-table-copy" @click="copy" />
@@ -55,6 +55,7 @@ import { useFamiliarTables } from "@/composables/ask/useFamiliarTables";
 import { useEntryPictures } from "@/composables/tableQuestions/useEntryPictures";
 import { useLazyMount } from "@/composables/useLazyMount";
 import { useToast } from "@/composables/useToast";
+import { useAuthStore } from "@/stores/auth";
 import { isCultureTable } from "@/lib/dungeon-features/cultureEditor";
 import { isLibraryId } from "@/lib/dungeon-features/library";
 import { IconDice } from "@/lib/icons";
@@ -70,6 +71,7 @@ const { item } = defineProps<{ item: Extract<AskItem, { kind: "table" }> }>();
 const emit = defineEmits<{ rolled: [table: { name: string; dice: string | null }, roll: RollTableRollResult] }>();
 
 const toast = useToast();
+const auth = useAuthStore();
 const tables = useFamiliarTables();
 
 const culture = computed(() => {
@@ -84,7 +86,8 @@ const table = computed(() => tables.resolve(item.tableId));
 const deleted = computed(() => tables.ready.value && table.value === null);
 const ownTable = computed((): RollTable | null => {
   const found = table.value;
-  return found !== null && !isLibraryId(found.id) ? (found as RollTable) : null;
+  // Sending a question is the DM's: a player's shared tables are not theirs to put to the table.
+  return !auth.isPlayer && found !== null && !isLibraryId(found.id) ? (found as RollTable) : null;
 });
 const heading = computed(() => `Roll on ${table.value?.name ?? item.tableName}`);
 const earlier = computed(() =>

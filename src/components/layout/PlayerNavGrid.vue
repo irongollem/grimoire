@@ -14,6 +14,11 @@
       <IconChevronRight class="h-4 w-4 text-muted-foreground shrink-0" />
     </AppButton>
 
+    <!-- A phone's top bar has no room for the Familiar beside the page's name. -->
+    <AppButton v-if="canOpenFamiliar" variant="subtle" size="body" block class="mb-4 justify-start gap-2.5 min-h-11 sm:hidden" :icon="IconAsk" data-testid="more-familiar" @click="openFamiliar">
+      Familiar
+    </AppButton>
+
     <div class="grid grid-cols-4 sm:grid-cols-7 gap-1">
       <PlayerNavLink
         v-for="item in sortedNav"
@@ -41,12 +46,14 @@
 </template>
 
 <script setup lang="ts">
-import { IconChevronRight, IconNavCampaign, IconRefresh } from "@/lib/icons";
+import { IconAsk, IconChevronRight, IconNavCampaign, IconRefresh } from "@/lib/icons";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import PlayerNavLink from "@/components/layout/PlayerNavLink.vue";
 import { usePlayerNavPrefs } from "@/composables/player/usePlayerNavPrefs";
 import { useHearthWaiting } from "@/composables/player/useHearthWaiting";
 import { updateAvailable, reloadApp } from "@/composables/useAppUpdate";
+import { useCanOpenPlayerFamiliar } from "@/composables/ask/useFamiliarAccess";
+import { useAskUiStore } from "@/stores/ui/ask";
 
 const { unreadPaths, campaignName, characterName } = defineProps<{
   /** Nav paths with something new (usePlayerUnread). */
@@ -62,4 +69,11 @@ const emit = defineEmits<{
 
 const { sortedNav } = usePlayerNavPrefs();
 const { count } = useHearthWaiting();
+
+const ask = useAskUiStore();
+const canOpenFamiliar = useCanOpenPlayerFamiliar();
+function openFamiliar() {
+  emit("close");
+  ask.openPanel();
+}
 </script>
