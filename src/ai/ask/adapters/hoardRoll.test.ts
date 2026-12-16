@@ -3,7 +3,7 @@ import { coinValue } from "@/lib/currency/currency";
 import { DND5E_CURRENCY } from "@/systems/dnd5e/currency/dnd5eCurrency";
 import type { ItemRarity, ItemType } from "@/types/item.types";
 import {
-  HOARD_RARITIES, HOARD_RULES, NO_ITEM_TEXT, itemCount, readHoard, rerollHoardPart, resolveTier, rollHoard, tierForLevel,
+  HOARD_RARITIES, HOARD_RULES, NO_ITEM_TEXT, hoardPlacementRows, itemCount, readHoard, rerollHoardPart, resolveTier, rollHoard, tierForLevel,
   type HoardEnv, type HoardPoolItem, type HoardTier,
 } from "./hoardRoll";
 
@@ -197,5 +197,24 @@ describe("readHoard", () => {
   it("refuses coins it cannot read", () => {
     const parts = rollHoard(env(), 1, 1).map((p) => (p.key === "coins" ? { ...p, value: "a pile" } : p));
     expect(readHoard(parts, env())).toMatchObject({ ok: false });
+  });
+});
+
+describe("hoardPlacementRows", () => {
+  const home = { campaignId: "c1", placeId: "p1", placeName: "Saltmere" };
+
+  // Bug caught: a coin row with no coins (the table refuses an empty currency drop), or sort order that repeats.
+  it("builds a currency row only for real coins, then one item row each, in order", () => {
+    const withCoins = hoardPlacementRows({ ok: true, coins: { gp: 5 }, items: [{ ref: "lib-1", name: "A" }, { ref: "lib-2", name: "B" }] }, home);
+    expect(withCoins.ok && withCoins.rows.map((r) => [r.kind, r.sort_order])).toEqual([["currency", 0], ["item", 1], ["item", 2]]);
+    const noCoins = hoardPlacementRows({ ok: true, coins: {}, items: [{ ref: "lib-1", name: "A" }] }, home);
+    expect(noCoins.ok && noCoins.rows.map((r) => [r.kind, r.sort_order])).toEqual([["item", 0]]);
+  });
+
+  // Bug caught: a typed-over item written with neither item column set, which quest_beat_loot_item_shape refuses mid-write.
+  it("refuses a typed-over item and names it", () => {
+    const result = hoardPlacementRows({ ok: true, coins: { gp: 5 }, items: [{ ref: "lib-1", name: "A" }, { ref: null, name: "Cracked mirror" }] }, home);
+    expect(result).toEqual({ ok: false, error: expect.stringContaining("Cracked mirror is text you typed") });
+    expect(result.ok === false && result.error).toContain("Saltmere");
   });
 });

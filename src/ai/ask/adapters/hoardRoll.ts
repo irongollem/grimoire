@@ -19,12 +19,14 @@
 import { createRng } from "@/lib/rng";
 import { formatCoins, makeChange, parsePrice, type Coins, type CurrencyConfig } from "@/lib/currency/currency";
 import { drawByRarity } from "@/lib/dungeon-features/drawByRarity";
-import { splitItemRef } from "@/lib/itemRef";
+import { itemRefColumns, splitItemRef } from "@/lib/itemRef";
 import { heldName } from "@/rules/items/heldItem";
 import { randomBaseRef } from "@/rules/items/randomBase";
 import { ITEM_RARITY_LABELS, type ItemIndexEntry, type ItemRarity } from "@/types/item.types";
 import type { RolledPart } from "@/lib/ask/askRoll";
 import { partSeed } from "@/ai/ask/rollers/tableRoll";
+import { hasCoins } from "@/lib/currency/currency";
+import type { LootPlacementInsert } from "@/types/quest.types";
 
 export type HoardTier = 1 | 2 | 3 | 4;
 
@@ -171,4 +173,23 @@ export function readHoard(parts: readonly RolledPart[], env: HoardEnv): HoardCon
       return [{ ref: linked ? (p.ref ?? null) : null, name }];
     });
   return { ok: true, coins, items };
+}
+
+/**
+ * The `loot_placements` rows that hold a hoard at a place, all built and checked before any is written. An item row must
+ * point at an item (`quest_beat_loot_item_shape`: exactly one of `item_id` / `library_item_id`; the table has no row for
+ * an item that is only a name), so an item the DM typed over is refused up front, naming it, instead of failing the
+ * write after the coins and earlier items were saved.
+ */
+export function hoardPlacementRows(
+  hoard: Extract<HoardContents, { ok: true }>,
+  home: { campaignId: string; placeId: string; placeName: string },
+): { ok: true; rows: LootPlacementInsert[] } | { ok: false; error: string } {
+  const typed = hoard.items.find((item) => item.ref === null);
+  if (typed) return { ok: false, error: `${typed.name} is text you typed, not an item: pick an item with the die or remove it before putting the hoard in ${home.placeName}.` };
+  const base = { beat_id: null, quest_id: null, location_id: home.placeId, campaign_id: home.campaignId, source_type: "prepared" as const, source_id: null };
+  const rows: LootPlacementInsert[] = [];
+  if (hasCoins(hoard.coins)) rows.push({ ...base, kind: "currency", item_id: null, library_item_id: null, quantity: 1, label: "Hoard", payload: { coins: hoard.coins }, sort_order: rows.length });
+  for (const item of hoard.items) rows.push({ ...base, kind: "item", ...itemRefColumns(item.ref), quantity: 1, label: "", payload: {}, sort_order: rows.length });
+  return { ok: true, rows };
 }

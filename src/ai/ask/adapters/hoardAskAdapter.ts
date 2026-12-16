@@ -8,7 +8,7 @@
  *    (`dispatch_loot`). The result reads "Hoard put in <place>" and opens the place. Nothing is written without a Where,
  *    so a hoard with no Where has no `create`.
  *  - Always: **Copy** (the hoard as text), and, with no Where, **Drop in chat** (one currency drop and one item drop per
- *    item, so Need or Greed applies). The chat drop is the DM's own path (`sendItemDrop`, `sendCurrencyDrop`): the
+ *    item through `useDropItem`, so the DM's own Need or Greed choice applies and a cancel stops the rest). The chat drop is the DM's own path: the
  *    Familiar is a DM-lens panel and the chat writes are RLS-guarded as they are for the Loot panel.
  * No price is shown anywhere, and the record needs no `ai_provenance`: no model is involved.
  */
@@ -16,18 +16,20 @@ import { computed, nextTick, ref } from "vue";
 import { failedRun } from "@/ai/ask/adapters/askAdapterKit";
 import { untilReady } from "@/ai/ask/rollers/untilReady";
 import { askString, readAskInputs } from "@/ai/ask/askInputs";
-import { readHoard, rerollHoardPart, resolveTier, rollHoard, type HoardEnv } from "@/ai/ask/adapters/hoardRoll";
+import { hoardPlacementRows, readHoard, rerollHoardPart, resolveTier, rollHoard, type HoardEnv } from "@/ai/ask/adapters/hoardRoll";
 import { useAllLocations } from "@/composables/locations/useLocations";
 import { useActiveParty } from "@/composables/party/useActiveParty";
+import { useDropItem } from "@/composables/campaign/useLootDropChoice";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
 import { useCurrency } from "@/composables/currency/useCurrency";
 import { useItemIndex } from "@/composables/items/useItemIndex";
-import { useCreateLootPlacement } from "@/composables/quests/useQuestFlow";
+import { useCreateLootPlacements } from "@/composables/quests/useQuestFlow";
 import { useCampaignStore } from "@/stores/campaign";
 import type { AskRollAdapter } from "@/lib/ask/askAdapter";
 import type { RolledAction, RolledPart } from "@/lib/ask/askRoll";
 import { hasCoins } from "@/lib/currency/currency";
-import { itemRefColumns, splitItemRef } from "@/lib/itemRef";
+import { splitItemRef } from "@/lib/itemRef";
+import { placeRoute } from "@/lib/locations/placeRoute";
 import { useToast } from "@/composables/useToast";
 
 export default function useHoardAskAdapter(): AskRollAdapter {
@@ -39,8 +41,9 @@ export default function useHoardAskAdapter(): AskRollAdapter {
   const index = useItemIndex(() => ({ enabled: wanted.value }));
   const party = useActiveParty(() => wanted.value);
   const { data: locations, isPending: locationsPending } = useAllLocations(() => wanted.value);
-  const createLoot = useCreateLootPlacement();
-  const { sendItemDrop, sendCurrencyDrop } = useCampaignMessages();
+  const createLoot = useCreateLootPlacements();
+  const { sendCurrencyDrop } = useCampaignMessages();
+  const { dropItem } = useDropItem();
 
   const env = computed<HoardEnv>(() => ({ currency: currency.value, pool: index.data.value ?? [] }));
 
@@ -68,14 +71,23 @@ export default function useHoardAskAdapter(): AskRollAdapter {
     async run(parts) {
       const hoard = readHoard(parts, env.value);
       if (!hoard.ok) return { label: "Drop in chat", ok: false, credits: 0, error: hoard.error };
+      let coinsDropped = false;
+      let itemsDropped = 0;
+      const said = () => `${coinsDropped ? "coins and " : ""}${itemsDropped} of ${hoard.items.length} items`;
       try {
-        if (hasCoins(hoard.coins)) await sendCurrencyDrop(hoard.coins, "Hoard");
+        if (hasCoins(hoard.coins)) {
+          await sendCurrencyDrop(hoard.coins, "Hoard");
+          coinsDropped = true;
+        }
         for (const item of hoard.items) {
           const entry = item.ref === null ? undefined : index.data.value?.find((it) => it.id === splitItemRef(item.ref ?? "").entryId);
-          await sendItemDrop(item.name, item.ref, 1, entry?.rarity ?? null, { imageUrl: entry?.image_url ?? null });
+          // The DM's own drop choice (Need or Greed roll, free, give) applies per item; a cancel stops the rest.
+          const dropped = await dropItem(item.name, item.ref, 1, entry?.rarity ?? null, { imageUrl: entry?.image_url ?? null });
+          if (!dropped) return { label: "Drop in chat", ok: false, credits: 0, error: `Stopped: dropped ${said()}.` };
+          itemsDropped++;
         }
       } catch (cause) {
-        return { label: "Drop in chat", ok: false, credits: 0, error: toast.fromError(cause) };
+        return { label: "Drop in chat", ok: false, credits: 0, error: `Dropped ${said()}, then it failed: ${toast.fromError(cause)}` };
       }
       return { label: "Drop in chat", ok: true, credits: 0 };
     },
@@ -100,25 +112,24 @@ export default function useHoardAskAdapter(): AskRollAdapter {
       const parts = rollHoard(frozen, tier, seed);
 
       async function create(current: readonly RolledPart[]) {
-        if (place === null || campaignId === null) return { record: null, route: null, parts: [{ label: "Hoard", ok: false, credits: 0, error: "Pick where the hoard lies first." }] };
+        const refuse = (error: string) => ({ record: null, route: null, parts: [{ label: "Hoard", ok: false, credits: 0, error }] });
+        if (place === null || campaignId === null) return refuse("Pick where the hoard lies first.");
         const hoard = readHoard(current, env.value);
-        if (!hoard.ok) return { record: null, route: null, parts: [{ label: "Hoard", ok: false, credits: 0, error: hoard.error }] };
-        if (!hasCoins(hoard.coins) && hoard.items.length === 0) return { record: null, route: null, parts: [{ label: "Hoard", ok: false, credits: 0, error: "There is nothing in the hoard to put there." }] };
-        const home = { beat_id: null, quest_id: null, location_id: place.id, campaign_id: campaignId, source_type: "prepared" as const, source_id: null };
+        if (!hoard.ok) return refuse(hoard.error);
+        if (!hasCoins(hoard.coins) && hoard.items.length === 0) return refuse("There is nothing in the hoard to put there.");
+        const built = hoardPlacementRows(hoard, { campaignId, placeId: place.id, placeName: place.name });
+        if (!built.ok) return refuse(built.error);
         try {
-          let order = 0;
-          if (hasCoins(hoard.coins)) {
-            await createLoot.mutateAsync({ ...home, kind: "currency", item_id: null, library_item_id: null, quantity: 1, label: "Hoard", payload: { coins: hoard.coins }, sort_order: order++ });
-          }
-          for (const item of hoard.items) {
-            await createLoot.mutateAsync({ ...home, kind: "item", ...itemRefColumns(item.ref), quantity: 1, label: item.ref === null ? item.name : "", payload: {}, sort_order: order++ });
-          }
+          // One request: the hoard is placed whole or not at all, so a retry never doubles what was already saved.
+          await createLoot.mutateAsync(built.rows);
         } catch (cause) {
-          return { record: null, route: null, parts: [{ label: "Hoard", ok: false, credits: 0, error: toast.fromError(cause) }] };
+          return refuse(`Nothing was put in ${place.name}: ${toast.fromError(cause)}`);
         }
         return {
-          record: { type: "location" as const, id: place.id, name: place.name },
-          route: `/locations?at=${place.id}`,
+          record: { type: "location" as const, id: place.id, name: `Hoard put in ${place.name}` },
+          route: null,
+          // The result card's button reads "Open <place>" from this link; the Loot panel is on the place's own pane, which has no address of its own.
+          links: [{ label: `Open ${place.name}`, route: placeRoute(place.id) }],
           parts: [{ label: `Hoard put in ${place.name}`, ok: true, credits: 0 }],
         };
       }

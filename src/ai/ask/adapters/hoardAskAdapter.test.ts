@@ -4,7 +4,7 @@ import { DND5E_CURRENCY } from "@/systems/dnd5e/currency/dnd5eCurrency";
 import type { RolledDraft } from "@/lib/ask/askRoll";
 
 const PLACE = vi.hoisted(() => "3f1c2a4e-5b6d-4e7f-8a9b-0c1d2e3f4a5b");
-const mocks = vi.hoisted(() => ({ createLoot: vi.fn(), sendItemDrop: vi.fn(), sendCurrencyDrop: vi.fn(), toastError: vi.fn(), writeText: vi.fn() }));
+const mocks = vi.hoisted(() => ({ createLoot: vi.fn(), dropItem: vi.fn(), sendCurrencyDrop: vi.fn(), toastError: vi.fn(), writeText: vi.fn() }));
 const state = vi.hoisted(() => ({ levels: [] as number[], campaign: "c1" as string | null }));
 
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: state.campaign }) }));
@@ -21,8 +21,9 @@ vi.mock("@/composables/items/useItemIndex", () => ({
 }));
 vi.mock("@/composables/party/useActiveParty", () => ({ useActiveParty: () => ({ isPending: ref(false), data: computed(() => state.levels.map((level) => ({ level }))) }) }));
 vi.mock("@/composables/locations/useLocations", () => ({ useAllLocations: () => ({ isPending: ref(false), data: ref([{ id: PLACE, name: "The Sunken Vault" }]) }) }));
-vi.mock("@/composables/quests/useQuestFlow", () => ({ useCreateLootPlacement: () => ({ mutateAsync: mocks.createLoot }) }));
-vi.mock("@/composables/campaign/useCampaignMessages", () => ({ useCampaignMessages: () => ({ sendItemDrop: mocks.sendItemDrop, sendCurrencyDrop: mocks.sendCurrencyDrop }) }));
+vi.mock("@/composables/quests/useQuestFlow", () => ({ useCreateLootPlacements: () => ({ mutateAsync: mocks.createLoot }) }));
+vi.mock("@/composables/campaign/useCampaignMessages", () => ({ useCampaignMessages: () => ({ sendCurrencyDrop: mocks.sendCurrencyDrop }) }));
+vi.mock("@/composables/campaign/useLootDropChoice", () => ({ useDropItem: () => ({ dropItem: mocks.dropItem }) }));
 
 const { default: useHoardAskAdapter } = await import("./hoardAskAdapter");
 
@@ -35,7 +36,8 @@ async function rolled(inputs: Record<string, unknown>, seed = 3): Promise<Rolled
 }
 
 beforeEach(() => {
-  for (const m of [mocks.createLoot, mocks.sendItemDrop, mocks.sendCurrencyDrop, mocks.toastError]) m.mockReset();
+  for (const m of [mocks.createLoot, mocks.dropItem, mocks.sendCurrencyDrop, mocks.toastError]) m.mockReset();
+  mocks.dropItem.mockResolvedValue(true);
   mocks.createLoot.mockResolvedValue({});
   mocks.writeText.mockReset().mockResolvedValue(undefined);
   Object.defineProperty(globalThis.navigator, "clipboard", { value: { writeText: mocks.writeText }, configurable: true });
@@ -65,15 +67,39 @@ describe("the Hoard roll", () => {
     expect(draft.actions?.map((a) => a.label)).toEqual(["Drop in chat", "Copy"]);
   });
 
-  // Bug caught: Drop in chat as one lump, so Need or Greed never applies per item; or coins dropped when there are none.
-  it("drops one currency and one item per item, by reference", async () => {
+  // Bug caught: Drop in chat as one lump, so Need or Greed never applies per item; or the DM's drop choice skipped.
+  it("drops one currency and one item per item through the DM's drop choice, with rarity and picture", async () => {
     const draft = await rolled({ tier: "2" });
     const items = draft.parts.filter((p) => p.ref !== undefined);
     const result = await draft.actions?.[0].run(draft.parts);
     expect(result).toMatchObject({ ok: true });
     expect(mocks.sendCurrencyDrop).toHaveBeenCalledTimes(1);
-    expect(mocks.sendItemDrop).toHaveBeenCalledTimes(items.length);
-    expect(mocks.sendItemDrop.mock.calls[0][1]).toBe(items[0].ref);
+    expect(mocks.dropItem).toHaveBeenCalledTimes(items.length);
+    const first = mocks.dropItem.mock.calls[0];
+    expect(first[1]).toBe(items[0].ref);
+    expect(first[2]).toBe(1);
+    expect(["rare", "common"]).toContain(first[3]);
+    expect(first[4]).toEqual({ imageUrl: null });
+  });
+
+  // Bug caught: a coin drop of nothing when the coin row is emptied.
+  it("drops no coins when the coin row is empty", async () => {
+    const draft = await rolled({ tier: "2" });
+    const parts = draft.parts.map((p) => (p.key === "coins" ? { ...p, value: "" } : p));
+    await draft.actions?.[0].run(parts);
+    expect(mocks.sendCurrencyDrop).not.toHaveBeenCalled();
+    expect(mocks.dropItem).toHaveBeenCalled();
+  });
+
+  // Bug caught: a cancelled drop prompt carrying on to the next item, and the result not saying how far it got.
+  it("stops at the first item the DM cancels, and says how many went", async () => {
+    const draft = await rolled({ tier: "4" });
+    const count = draft.parts.filter((p) => p.ref !== undefined).length;
+    expect(count).toBeGreaterThan(2);
+    mocks.dropItem.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    const result = await draft.actions?.[0].run(draft.parts);
+    expect(mocks.dropItem).toHaveBeenCalledTimes(2);
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining(`coins and 1 of ${count} items`) });
   });
 
   // Bug caught: a failed drop reporting success.
@@ -106,31 +132,33 @@ describe("Put in <place>", () => {
     expect((await rolled({ tier: "1", location_id: "11111111-2222-4333-8444-555555555555" })).create).toBeUndefined();
   });
 
-  // Bug caught: the rows written to the wrong home, as the wrong kind, with the library half lost, or as a quest reward.
-  it("writes one currency row and an item row each, held at the place as prepared loot", async () => {
+  // Bug caught: the rows written to the wrong home, as the wrong kind, with the library half lost, or one request each.
+  it("writes the currency row and an item row each in ONE insert, held at the place as prepared loot", async () => {
     const draft = await rolled({ tier: "2", location_id: PLACE });
     const items = draft.parts.filter((p) => p.ref !== undefined);
     const result = await draft.create?.(draft.parts);
-    expect(result).toMatchObject({ record: { type: "location", id: PLACE, name: "The Sunken Vault" }, route: `/locations?at=${PLACE}`, parts: [{ label: "Hoard put in The Sunken Vault", ok: true }] });
-    const rows = mocks.createLoot.mock.calls.map((c) => c[0]);
+    expect(result).toMatchObject({ record: { type: "location", id: PLACE }, route: null, links: [{ label: "Open The Sunken Vault", route: `/locations?at=${PLACE}` }], parts: [{ label: "Hoard put in The Sunken Vault", ok: true }] });
+    expect(mocks.createLoot).toHaveBeenCalledTimes(1);
+    const rows = mocks.createLoot.mock.calls[0][0];
     expect(rows).toHaveLength(1 + items.length);
     expect(rows[0]).toMatchObject({ kind: "currency", location_id: PLACE, campaign_id: "c1", source_type: "prepared", beat_id: null, quest_id: null });
     expect(rows[0].payload.coins).toBeTypeOf("object");
     expect(rows[1]).toMatchObject({ kind: "item", library_item_id: items[0].ref, item_id: null, quantity: 1, location_id: PLACE });
   });
 
-  // Bug caught: a typed-over item written as the rolled one.
-  it("writes an item the DM typed over by name, with no item behind it", async () => {
+  // Bug caught: a typed-over item (no item behind it, which the table refuses) failing the write after the coins were saved.
+  it("refuses an item the DM typed over, up front, writing nothing", async () => {
     const draft = await rolled({ tier: "1", location_id: PLACE });
     const parts = draft.parts.map((p) => (p.key === "item1" ? { ...p, value: "A cracked mirror" } : p));
-    await draft.create?.(parts);
-    expect(mocks.createLoot.mock.calls.map((c) => c[0]).find((r) => r.label === "A cracked mirror")).toMatchObject({ kind: "item", item_id: null, library_item_id: null });
+    const result = await draft.create?.(parts);
+    expect(mocks.createLoot).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ record: null, parts: [{ ok: false, error: expect.stringContaining("A cracked mirror is text you typed, not an item") }] });
   });
 
   // Bug caught: a save that throws reporting success, leaving the DM thinking the hoard is placed.
   it("reports a write that failed, without a record", async () => {
     mocks.createLoot.mockRejectedValue(new Error("denied"));
     const draft = await rolled({ tier: "1", location_id: PLACE });
-    expect(await draft.create?.(draft.parts)).toMatchObject({ record: null, parts: [{ ok: false }] });
+    expect(await draft.create?.(draft.parts)).toMatchObject({ record: null, parts: [{ ok: false, error: expect.stringContaining("Nothing was put in The Sunken Vault") }] });
   });
 });
