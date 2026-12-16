@@ -15,6 +15,8 @@ export interface KernelClient {
   run<J extends KernelJob>(job: J): Promise<KernelResult<J>>;
   /** Stops the worker and rejects what it still owed. A later run starts a new one. */
   dispose(): void;
+  /** How many jobs still wait for a reply. */
+  readonly owed: number;
 }
 
 interface Pending {
@@ -65,10 +67,19 @@ export function createKernelClient(
           settle(answer({ id, job }).reply);
           return;
         }
-        worker ??= start(makeWorker);
-        worker.postMessage({ id, job });
+        try {
+          worker ??= start(makeWorker);
+          worker.postMessage({ id, job });
+        } catch (error) {
+          // A job that cannot be cloned (a reactive proxy, say) was never sent, so no reply will clear it.
+          pending.delete(id);
+          reject(error as Error);
+        }
       }) as Promise<KernelResult<J>>;
     },
     dispose: () => stop("The map worker was stopped."),
+    get owed() {
+      return pending.size;
+    },
   };
 }

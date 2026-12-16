@@ -14,6 +14,7 @@ const job: PathJob = {
   from: [0, 0],
   to: [16, 0],
   lod: 2,
+  within: { x0: -64, y0: -64, x1: 64, y1: 64 },
 };
 
 class FakeWorker implements KernelWorkerLike {
@@ -77,6 +78,26 @@ describe("the kernel client", () => {
     client.dispose();
     await expect(next).rejects.toThrow("stopped");
     expect(made[1].stopped).toBe(true);
+  });
+
+  it("rejects and forgets a job the worker could not be sent, and serves the next", async () => {
+    // Bug: a DataCloneError leaving its entry owed for ever.
+    const { client, made } = fakeClient();
+    const first = client.run(job);
+    made[0].reply({ id: made[0].sent[0].id, ok: true, result: result(1) });
+    await first;
+    const send = made[0].postMessage.bind(made[0]);
+    made[0].postMessage = () => {
+      throw new DOMException("could not be cloned", "DataCloneError");
+    };
+    await expect(client.run(job)).rejects.toThrow("could not be cloned");
+    expect(client.owed).toBe(0);
+    made[0].postMessage = send;
+    const later = client.run(job);
+    expect(client.owed).toBe(1);
+    made[0].reply({ id: made[0].sent[1].id, ok: true, result: result(3) });
+    expect((await later).cost).toBe(3);
+    expect(made).toHaveLength(1);
   });
 
   it("does the job itself where there is no Worker", async () => {
