@@ -1,0 +1,69 @@
+/*
+ * The stored and shared shapes of Mapwright (#1456). Coordinates are metres from the recipe's own origin
+ * (the centre of the sheet), x east, y south, for a town and a land alike; only the magnitude differs.
+ */
+
+/** A uint32. */
+export type Seed = number;
+
+/** An in-world year, on the axis of locations.era_start / era_end and campaigns.current_year. */
+export type Year = number;
+
+/**
+ * Everything generated carries the time it came to be, so a slider only chooses how much of the history is
+ * drawn. Terrain is not dated: coast, rivers and mountains never move.
+ */
+export interface Dated {
+  born: Year;
+}
+
+/** A tuple, structurally the GridPoint of src/lib/map, so its ring and vertex maths works on a stroke. */
+export type Point = [x: number, y: number];
+
+/** Metres; x0 < x1 and y0 < y1. */
+export interface Rect {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/** A sheet, or a child place's window on it: a centre and a width in the root recipe's coordinates. */
+export interface View {
+  cx: number;
+  cy: number;
+  width: number;
+}
+
+export const TOWN_STROKES = ["water", "river", "high", "forest", "clear"] as const;
+export const LAND_STROKES = ["sea", "land", "range", "forest", "desert", "ice"] as const;
+export type TownStrokeKind = (typeof TOWN_STROKES)[number];
+export type LandStrokeKind = (typeof LAND_STROKES)[number];
+export type StrokeKind = TownStrokeKind | LandStrokeKind;
+
+/** One pen-down path of the brush. A later stroke outranks an earlier one. */
+export interface Stroke<K extends StrokeKind = StrokeKind> {
+  id: string;
+  kind: K;
+  /** At least one point. For "river": in flow order, source first. */
+  points: Point[];
+  /** Brush radius in metres. For "river": the half-width at the mouth. */
+  radius: number;
+}
+
+/** A DM's pin. What a kind does is the generator's table, not stored here. */
+export interface Pin<K extends string = string> {
+  id: string;
+  kind: K;
+  x: number;
+  y: number;
+  /** The child place this pin stands for, when it has one. */
+  locationId?: string;
+}
+
+/** The part of a recipe the kernel reads. The town and land recipes extend it with their sliders. */
+export interface RecipeCore<K extends StrokeKind = StrokeKind, P extends string = string> {
+  seed: Seed;
+  strokes: Stroke<K>[];
+  pins: Pin<P>[];
+}
