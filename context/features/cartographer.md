@@ -1661,6 +1661,7 @@ More decisions by the maintainer on 16 Dec 2026, settled while the kernel and th
 - **Saved maps are redrawn when the generator's maths change; the maths are not versioned.** A map has a timeline, and what a DM likes is held by pins and locks, so pins and locks must keep their content exactly whatever the seed-driven rest does. The published picture is a snapshot and stays until republished. Pinned checksums in the kernel's tests make every change to the maths deliberate.
 - **A fortified village gets a palisade, a town a stone wall.** Fortification at its extreme walls any settlement, because a fortified frontier village is real, but below town size the wall is timber and a ditch, drawn lighter than stone; stone walls, towers and gatehouses start at town size.
 - **A city grows to 50,000 souls**, room for a capital. The canvas stopped near 7,000; the population clock and the sheet size run to 50,000.
+- **A big city has as many walls as its growth earns, not two.** Each time the town outgrows its wall (and Fortification calls for one) a new ring goes up round the suburbs, and every earlier ring stays inside as an inner wall (decision 4), so a great city reads as old town, inner city and outer city, each walled in its own era.
 - **The brush is free, nature still applies.** A DM may draw a river any way they like; the app then turns it to run downhill (the lower end is the mouth), and the other natural rules (rivers to the sea, climate, settlements where they make sense) work on what was drawn.
 
 In the built town generator, on top of the above:
