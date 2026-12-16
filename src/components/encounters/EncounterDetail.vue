@@ -2,7 +2,9 @@
   <div>
     <AppButton to="/encounters" variant="ghost" size="inline" :icon="IconChevronLeft" label="All Encounters" />
 
-    <header class="mt-2 mb-6 flex flex-wrap items-end justify-between gap-3">
+    <!-- @container/header: "narrow" is the header's own width (a phone, or a laptop with the side dock open). On a narrow header
+         Advise on difficulty, Done and Restart fold into the ⋯ menu so the row stays one line. -->
+    <header class="@container/header mt-2 mb-6 flex flex-wrap items-end justify-between gap-3">
       <div class="min-w-48 flex-1">
         <p class="text-eyebrow text-muted-foreground">{{ props.encounter ? "Encounter" : "New encounter" }}</p>
         <h1>
@@ -24,15 +26,16 @@
           ● In Progress
         </span>
 
-        <AppButton
-          v-if="offers('encounters')"
-          size="md"
-          variant="outline"
-          :icon="IconLightbulb"
-          label="Advise on difficulty"
-          data-testid="encounter-advise"
-          @click="openAdvisor"
-        />
+        <div v-if="offers('encounters')" class="hidden @3xl/header:contents">
+          <AppButton
+            size="md"
+            variant="outline"
+            :icon="IconLightbulb"
+            label="Advise on difficulty"
+            data-testid="encounter-advise"
+            @click="openAdvisor"
+          />
+        </div>
 
         <template v-if="autosave">
           <AutosaveStatus
@@ -40,7 +43,9 @@
             :error="autosave.saveError.value"
             paused-label="Name the encounter to save"
           />
-          <AppButton size="md" variant="subtle" label="Done" @click="onDone" />
+          <div class="hidden @3xl/header:contents">
+            <AppButton size="md" variant="subtle" label="Done" @click="onDone" />
+          </div>
         </template>
         <AppButton
           v-else
@@ -52,7 +57,9 @@
         />
 
         <template v-if="thisIsUnderway">
-          <AppButton size="md" variant="outline" :icon="IconReset" label="Restart" @click="handleRestart" />
+          <div class="hidden @3xl/header:contents">
+            <AppButton size="md" variant="outline" :icon="IconReset" label="Restart" @click="handleRestart" />
+          </div>
           <AppButton size="md" variant="destructive" :icon="IconStop" label="Stop" @click="handleStop" />
           <AppButton variant="primary" size="md" :icon="IconPlay" label="Resume" @click="handleResume" />
         </template>
@@ -64,12 +71,19 @@
           :prepare="save"
         />
 
-        <OverflowMenu
-          v-if="props.encounter"
-          label="More encounter actions"
-          :items="menuItems"
-          @select="onMenu"
-        />
+        <template v-if="props.encounter">
+          <div class="hidden @3xl/header:block">
+            <OverflowMenu label="More encounter actions" :items="menuItems" data-testid="encounter-menu" @select="onMenu" />
+          </div>
+          <div class="@3xl/header:hidden">
+            <OverflowMenu
+              label="More encounter actions"
+              :items="narrowMenuItems"
+              data-testid="encounter-menu-narrow"
+              @select="onMenu"
+            />
+          </div>
+        </template>
       </div>
     </header>
 
@@ -352,8 +366,19 @@ const menuItems = computed<OverflowMenuEntry[]>(() => [
   { key: "delete", label: "Delete", danger: true, disabled: deleting.value },
 ]);
 
+/** On a narrow header the buttons the wide one shows (in the same states) join the menu, ahead of Mark Done and Delete. */
+const narrowMenuItems = computed<OverflowMenuEntry[]>(() => [
+  ...(offers("encounters") ? [{ key: "advise", label: "Advise on difficulty" }] : []),
+  ...(autosave ? [{ key: "done", label: "Done editing" }] : []),
+  ...(thisIsUnderway.value ? [{ key: "restart", label: "Restart" }] : []),
+  ...menuItems.value,
+]);
+
 function onMenu(key: string) {
-  if (key === "finished") void toggleFinished();
+  if (key === "advise") openAdvisor();
+  else if (key === "done") void onDone();
+  else if (key === "restart") void handleRestart();
+  else if (key === "finished") void toggleFinished();
   else if (key === "delete") void handleDelete();
 }
 

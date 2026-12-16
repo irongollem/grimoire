@@ -106,13 +106,13 @@ describe("LocationsView Populate menu", () => {
     mocks.populate.mockClear();
     mocks.planar.mockClear();
   });
-  const menuStubs = { ...stubs, OverflowMenu: { props: ["items"], emits: ["select"], template: "<div data-testid='populate-menu' />" } };
+  const menuStubs = { ...stubs, OverflowMenu: { name: "OverflowMenu", props: ["items"], emits: ["select"], template: "<div />" } };
 
   // Bug caught: the folded menu (a narrow header: a phone, or the side dock open) offering an entry that does nothing,
   // or one entry running the other's populate.
   it("runs the same populate as each button from the narrow header's menu", async () => {
     const w = shallowMount(LocationsView, { global: { stubs: menuStubs } });
-    const menu = w.getComponent('[data-testid="populate-menu"]');
+    const menu = w.getComponent({ name: "OverflowMenu" });
     expect((menu.props("items") as { key: string; label: string }[]).map((i) => i.label)).toEqual(["Populate Planes", "Populate Setting"]);
     menu.vm.$emit("select", "planes");
     expect(mocks.planar).toHaveBeenCalledTimes(1);
