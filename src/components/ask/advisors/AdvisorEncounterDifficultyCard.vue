@@ -78,7 +78,7 @@ import type { AskItem } from "@/composables/ask/askItems";
 import { useMonsterIndex } from "@/composables/monsters/useMonsterIndex";
 import { useActiveParty } from "@/composables/party/useActiveParty";
 import { useAllCampaignCharacterClasses } from "@/composables/party/useCharacterClasses";
-import { ADVICE_FILL, adviseEncounter, creatureXpLine, type AdviceCreature, type EncounterAdviceContext } from "@/lib/ask/encounterAdvice";
+import { ADVICE_FILL, adviseEncounter, creatureXpLine, mergeCreatures, type AdviceCreature, type EncounterAdviceContext } from "@/lib/ask/encounterAdvice";
 import { advisorMeta } from "@/lib/ask/askAdvisor";
 import { IconAdd, IconClose, IconMinus } from "@/lib/icons";
 import { fightLevel } from "@/lib/party/classLabel";
@@ -89,7 +89,7 @@ const LEVELS = Array.from({ length: 20 }, (_, i) => i + 1);
 
 const { start } = useAdvisorTarget<never, EncounterAdviceContext>(advisorMeta("encounter-difficulty").fillerId, () => props.item.target);
 
-const creatures = ref<AdviceCreature[]>(start()?.creatures.map((c) => ({ ...c })) ?? []);
+const creatures = ref<AdviceCreature[]>(mergeCreatures(start()?.creatures ?? []));
 
 // The party starts from the campaign's active heroes once both reads have landed, and is the DM's after that.
 interface Hero { key: number; label: string; level: number }

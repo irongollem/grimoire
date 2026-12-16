@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adviseEncounter, encounterAdviceContext, type AdviceCreature } from "./encounterAdvice";
+import { adviseEncounter, creatureXpLine, encounterAdviceContext, type AdviceCreature } from "./encounterAdvice";
 
 const goblins = (count: number): AdviceCreature => ({ id: "gob", name: "Goblin", cr: "1/4", count });
 const heroes = (n: number, level: number) => Array.from({ length: n }, () => level);
@@ -47,7 +47,7 @@ describe("encounterAdviceContext", () => {
   const factions: Parameters<typeof encounterAdviceContext>[1] = [{ id: "rivals", hostile_to: ["players"] }];
 
   // Bug caught: an ally, or an NPC with no monster, counted as an enemy creature in the difficulty.
-  it("keeps only monsters on a side against the party", () => {
+  it("keeps only monsters on a side against the party (the two enemy rows of one monster merge: 3 + 1)", () => {
     const out = encounterAdviceContext(
       [
         { monster_id: "m1", faction_id: "enemy", count: 3 },
@@ -58,7 +58,48 @@ describe("encounterAdviceContext", () => {
       factions,
       monsters,
     );
-    expect(out.creatures.map((c) => [c.id, c.count])).toEqual([["m1", 3], ["m1", 1]]);
+    expect(out.creatures.map((c) => [c.id, c.count])).toEqual([["m1", 4]]);
     expect(out.creatures[0]).toMatchObject({ name: "Goblin", cr: "1/4" });
+  });
+});
+
+describe("merged rows and unknown challenge ratings", () => {
+  const monsters = [{ id: "m1", name: "Goblin", stat_block: { challenge_rating: "1/4" } }];
+
+  // Bug caught: two rows of one monster (a "Goblin" and a "Goblin Archer") became two creatures with one id, so the card had a duplicate key.
+  it("merges rows of the same monster id by summing counts, the first name winning", () => {
+    const out = encounterAdviceContext(
+      [
+        { monster_id: "m1", faction_id: "enemy", count: 2 },
+        { monster_id: "m1", faction_id: "enemy", custom_name: "Goblin Archer", count: 3 },
+      ],
+      [],
+      monsters,
+    );
+    expect(out.creatures).toEqual([{ id: "m1", name: "Goblin", cr: "1/4", count: 5 }]);
+  });
+
+  // Bug caught: a monster missing from the list read "No CR · 0 XP", as if it were a CR 0 creature.
+  it("says CR unknown and not counted for a creature with no challenge rating", () => {
+    expect(creatureXpLine(null)).toBe("CR unknown · not counted");
+  });
+
+  // Bug caught: a CR-less creature added XP or raised the group multiplier; 3 goblins (150 x2 = 300) plus one unknown must stay 300.
+  it("leaves an unknown creature out of the XP and says so in the working", () => {
+    const a = adviseEncounter([goblins(3), { id: "x", name: "Mystery", cr: null, count: 1 }], heroes(4, 3));
+    expect(a.difficulty).toMatchObject({ rawXp: 150, adjustedXp: 300, enemyCount: 3 });
+    expect(a.working[0]).toBe("1 creature is not counted: its challenge rating is unknown.");
+  });
+
+  // Bug caught: only unknown creatures judged as Trivial, a verdict on nothing.
+  it("judges nothing when every creature is unknown", () => {
+    const a = adviseEncounter([{ id: "x", name: "Mystery", cr: null, count: 2 }], heroes(4, 3));
+    expect(a).toMatchObject({ headline: "CR unknown", difficulty: null, bar: null });
+    expect(a.working[0]).toContain("1 creature is not counted");
+  });
+
+  // Bug caught: "CR 0.25" shown for a stored decimal; the app writes "CR 1/4" whichever form is stored.
+  it.each(["0.25", "1/4"])("writes the stored CR %s as CR 1/4", (cr) => {
+    expect(creatureXpLine(cr)).toBe("CR 1/4 · 50 XP each");
   });
 });

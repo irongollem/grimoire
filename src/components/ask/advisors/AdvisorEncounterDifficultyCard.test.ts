@@ -97,4 +97,37 @@ describe("AdvisorEncounterDifficultyCard", () => {
     mocks.members = ref(undefined);
     expect(mountCard().findAll('[data-testid="advisor-hero"]')).toHaveLength(0);
   });
+
+  // Bug caught: two rows of one monster gave a duplicate :key, and Remove / the count acted on the first match of two.
+  it("merges duplicate creatures from the encounter into one row, and removes exactly that creature", async () => {
+    const token = useAskFormFillStore().register("advisor_encounter_difficulty", {
+      context: () => ({
+        creatures: [
+          { id: "gob", name: "Goblin", cr: "0.25", count: 2 },
+          { id: "gob", name: "Goblin Archer", cr: "0.25", count: 1 },
+          { id: "orc", name: "Orc", cr: "1/2", count: 1 },
+        ],
+      }),
+      apply: () => {},
+    });
+    const w = mountCard(token);
+    const rows = w.findAll('[data-testid="advisor-creature"]');
+    expect(rows).toHaveLength(2);
+    expect(rows[0].text()).toContain("CR 1/4 · 50 XP each");
+    expect(rows[0].find('[data-testid="advisor-creature-count"]').text()).toBe("3");
+    await w.get('[aria-label="Remove Goblin"]').trigger("click");
+    expect(w.findAll('[data-testid="advisor-creature"]')).toHaveLength(1);
+    expect(w.text()).toContain("Orc");
+  });
+
+  // Bug caught: a monster not in the index showed "CR 0 / 0 XP" and counted; it must read unknown and add nothing.
+  it("marks a creature with no CR as not counted", () => {
+    const token = useAskFormFillStore().register("advisor_encounter_difficulty", {
+      context: () => ({ creatures: [{ id: "x", name: "Mystery", cr: null, count: 1 }] }),
+      apply: () => {},
+    });
+    const w = mountCard(token);
+    expect(w.get('[data-testid="advisor-creature"]').text()).toContain("CR unknown · not counted");
+    expect(headline(w)).toBe("CR unknown");
+  });
 });

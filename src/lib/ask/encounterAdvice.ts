@@ -3,6 +3,7 @@
  * for a party and a list of creatures. There is no maths of its own here: the numbers come from `calculateDifficulty`,
  * the one calculation the encounter page and the Encounters list use. This only words and scales its result.
  */
+import { crLabel } from "@/lib/monsterDisplay";
 import { enemyFactionIds } from "@/rules/fight/sides";
 import { calculateDifficulty, crToXp, type DifficultyLabel, type DifficultyResult } from "@/types/encounter.types";
 
@@ -31,13 +32,29 @@ export function encounterAdviceContext(
 ): EncounterAdviceContext {
   const enemies = enemyFactionIds(factions);
   return {
-    creatures: combatants
-      .filter((c) => c.monster_id && enemies.has(c.faction_id))
-      .map((c) => {
-        const monster = monsters.find((m) => m.id === c.monster_id);
-        return { id: c.monster_id ?? "", name: c.custom_name || monster?.name || "Unknown creature", cr: monster?.stat_block.challenge_rating ?? null, count: c.count };
-      }),
+    creatures: mergeCreatures(
+      combatants
+        .filter((c) => c.monster_id && enemies.has(c.faction_id))
+        .map((c) => {
+          const monster = monsters.find((m) => m.id === c.monster_id);
+          return { id: c.monster_id ?? "", name: c.custom_name || monster?.name || "Unknown creature", cr: monster?.stat_block.challenge_rating ?? null, count: c.count };
+        }),
+    ),
   };
+}
+
+/**
+ * One row per monster id: rows of the same monster (a "Goblin" and a custom-named "Goblin Archer") add their counts and the
+ * first row's name wins, so the card never holds two creatures with one id.
+ */
+export function mergeCreatures(creatures: readonly AdviceCreature[]): AdviceCreature[] {
+  const merged = new Map<string, AdviceCreature>();
+  for (const c of creatures) {
+    const seen = merged.get(c.id);
+    if (seen) seen.count += c.count;
+    else merged.set(c.id, { ...c });
+  }
+  return [...merged.values()];
 }
 
 export interface AdviceTick {
@@ -64,9 +81,20 @@ export function adviseEncounter(creatures: readonly AdviceCreature[], partyLevel
   if (partyLevels.length === 0) {
     return { headline: "Add a hero", working: ["The thresholds come from the party's levels."], difficulty: null, bar: null };
   }
-  const d = calculateDifficulty(creatures.map((c) => ({ cr: c.cr, count: c.count })), [...partyLevels]);
+  // A creature with no challenge rating counts nothing: it is left out of the sum (it would still raise the group multiplier)
+  // and the working says how many were left out.
+  const counted = creatures.filter((c) => c.cr);
+  const skipped = creatures.length - counted.length;
+  const skippedNote = skipped
+    ? [`${skipped} creature${skipped === 1 ? " is" : "s are"} not counted: ${skipped === 1 ? "its" : "their"} challenge rating is unknown.`]
+    : [];
+  if (counted.length === 0) {
+    return { headline: "CR unknown", working: skippedNote, difficulty: null, bar: null };
+  }
+  const d = calculateDifficulty(counted.map((c) => ({ cr: c.cr, count: c.count })), [...partyLevels]);
   const t = d.partyThresholds;
   const working = [
+    ...skippedNote,
     `Total XP ${d.rawXp.toLocaleString()}, times ${d.multiplier} for ${d.enemyCount} creature${d.enemyCount === 1 ? "" : "s"}, makes ${d.adjustedXp.toLocaleString()} adjusted XP.`,
     `For ${partyLevels.length} hero${partyLevels.length === 1 ? "" : "es"}: Easy ${t.easy.toLocaleString()}, Medium ${t.medium.toLocaleString()}, Hard ${t.hard.toLocaleString()}, Deadly ${t.deadly.toLocaleString()} XP.`,
   ];
@@ -91,9 +119,9 @@ export function adviseEncounter(creatures: readonly AdviceCreature[], partyLevel
   };
 }
 
-/** What a creature row says under its name: "CR 1/4 · 50 XP each". */
+/** What a creature row says under its name: "CR 1/4 · 50 XP each", in the app's CR text ("0.25" reads "1/4"). */
 export function creatureXpLine(cr: string | null): string {
-  return cr ? `CR ${cr} · ${crToXp(cr).toLocaleString()} XP each` : "No CR · 0 XP";
+  return cr ? `${crLabel(cr)} · ${crToXp(cr).toLocaleString()} XP each` : "CR unknown · not counted";
 }
 
 /** Fill colour by word, as design tokens. */
