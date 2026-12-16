@@ -33,9 +33,9 @@ vi.mock("@/composables/locations/useLocations", async () => {
   return { useLocationTree: () => ({ locationOptions: computed(() => []) }) };
 });
 vi.mock("@/composables/notes/useEntityMentionItems", () => ({ useEntityMentionItems: () => ({ mentionItems: ref([]) }) }));
-vi.mock("@/composables/ask/useCanAsk", async () => {
+vi.mock("@/composables/ask/useFamiliarAccess", async () => {
   const { ref: r } = await import("vue");
-  return { useCanAsk: () => r(true) };
+  return { useCanAskInWords: () => r(true) };
 });
 vi.mock("@/composables/rules/useSpecies", () => ({
   useCampaignSpecies: () => ({ data: ref([{ id: "srd_elf", name: "Elf" }, { id: "0f8fad5b-d9cb-469f-a165-70867728950e", name: "Gnoll Kin" }]) }),

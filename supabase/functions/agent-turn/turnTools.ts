@@ -26,7 +26,7 @@ import { MAKE_MAP_TOOL, parseMapPlan, type MapPlan } from "../_shared/agent/mapP
 import { planRuling, RULE_INVENTION_TOOL, RULE_INVENTION_TOOL_NAME, type InventionRuling, type PendingInvention } from "../_shared/agent/invention.ts";
 import { FIRE_CONSEQUENCE_TOOL, FIRE_CONSEQUENCE_TOOL_NAME, parseFireInput, planFire } from "../_shared/agent/consequence.ts";
 import { ROLL_TABLE_TOOL, ROLL_TABLE_TOOL_NAME, rollAnswer } from "../_shared/agent/roadTables.ts";
-import { parseTravel, rollableTables, TRAVEL_TOOL, TRAVEL_TOOL_NAME, travelAnswer, type TravelMap } from "../_shared/agent/travel.ts";
+import { parseTravel, rollableTables, tableResolver, TRAVEL_TOOL, TRAVEL_TOOL_NAME, travelAnswer, type TravelMap } from "../_shared/agent/travel.ts";
 import { DOWNTIME_TOOL, DOWNTIME_TOOL_NAME, drawDowntime, parseDowntime, type DowntimeDraw, type PreppedBack } from "../_shared/agent/downtime.ts";
 import type { Remembered } from "../_shared/agent/characterTurn.ts";
 import type { Acquaintance, PartyFace } from "../_shared/agent/acquaintance.ts";
@@ -693,8 +693,9 @@ export function makeTurnTools(input: TurnToolsInput): TurnTools {
     const id = toolInput.table_id;
     if (typeof id !== "string") return { content: "table_id must be the id of a table, as travel listed it.", isError: true };
     travelMap ??= input.travel.map();
-    const table = rollableTables(await travelMap).find((t) => t.id === id);
-    return rollAnswer(table, input.travel.roll);
+    const map = await travelMap;
+    const table = rollableTables(map).find((t) => t.id === id);
+    return rollAnswer(table, input.travel.roll, tableResolver(map));
   };
 
   // One draw a reply: the narrator decided one thing happens in these days, and a second would be a second event for

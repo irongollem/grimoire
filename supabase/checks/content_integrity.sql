@@ -267,6 +267,90 @@ select check_name, cnt from (
   -- An entry may name the creature or item it is ({kind, id}), so a question
   -- sent from the table shows its picture and a picked creature can become a pet.
   -- A library id that strands here loses the picture and the pet's source.
+  -- A table inside an entry's text (#1449) is `{{table:<id>}}`: a campaign table's uuid or a library table's text id.
+  union all select 'roll_tables.entries[].label {{table:…}} -> library_roll_tables',
+    (select count(*) from roll_tables rt
+       cross join lateral jsonb_array_elements(
+         case when jsonb_typeof(rt.entries) = 'array' then rt.entries else '[]'::jsonb end) as e
+       cross join lateral regexp_matches(e->>'label', '\{\{table:([A-Za-z0-9_-]+)\}\}', 'g') as m
+       where m[1] !~ '^[0-9a-f]{8}-'
+         and not exists (select 1 from library_roll_tables s where s.id = m[1]))
+  union all select 'library_roll_tables.entries[].label {{table:…}} -> library_roll_tables',
+    (select count(*) from library_roll_tables lt
+       cross join lateral jsonb_array_elements(
+         case when jsonb_typeof(lt.entries) = 'array' then lt.entries else '[]'::jsonb end) as e
+       cross join lateral regexp_matches(e->>'label', '\{\{table:([A-Za-z0-9_-]+)\}\}', 'g') as m
+       where not exists (select 1 from library_roll_tables s where s.id = m[1]))
+  -- A roll table entry's creature link (`ref`, #1212; the Grimoire Tables wilderness entries carry one, #1449) is a campaign
+  -- monster's uuid or a library monster's text id. A library table's ref is always a library id (the campaign copies are
+  -- checked below, `roll_tables.entries[].ref (monster)`). A text id that stops resolving loses the entry's picture and stat
+  -- block without a sound.
+  union all select 'library_roll_tables.entries[].ref (monster) -> library_monsters',
+    (select count(*) from library_roll_tables lt
+       cross join lateral jsonb_array_elements(
+         case when jsonb_typeof(lt.entries) = 'array' then lt.entries else '[]'::jsonb end) as e
+       where e->'ref'->>'kind' = 'monster'
+         -- Migrations alone create the Grimoire Tables (20261216095333) before any book of monsters is imported, as with the
+         -- official spell grants above: a migrations-only database (CI) would count every link as dangling. Check them once
+         -- the SRD 2024 monsters, which most links name, are installed; production always has them.
+         and exists (select 1 from library_monsters where source_document_key = 'srd-2024')
+         and not exists (select 1 from library_monsters s where s.id = e->'ref'->>'id'))
+  -- A shop kind's entry stocks real items by `stock` (#1449 round 4b): the `library_items.conceptual_key`s its draft marked. The
+  -- key is a concept every edition and book shares, so it resolves in any enabled book; a key that stops existing leaves a
+  -- rolled shop with fewer wares and no sound.
+  union all select 'library_roll_tables.entries[].stock -> library_items.conceptual_key',
+    (select count(*) from library_roll_tables lt
+       cross join lateral jsonb_array_elements(
+         case when jsonb_typeof(lt.entries) = 'array' then lt.entries else '[]'::jsonb end) as e
+       cross join lateral jsonb_array_elements_text(
+         case when jsonb_typeof(e->'stock') = 'array' then e->'stock' else '[]'::jsonb end) as k(key)
+       -- Most stock keys are Grimoire's own bundled goods, which no migration installs: checked once that book is there,
+       -- for the same reason as the creature links above.
+       where exists (select 1 from library_items where source_document_key = 'grimoire-bundled')
+         and not exists (select 1 from library_items i where i.conceptual_key = k.key))
+  -- ---- name cultures (#1449) ----------------------------------------------
+  -- A place, faction or species pins a culture by `name_culture_id`: a uuid is a campaign roll table, anything else a
+  -- library table's text id. No FK can hold the mixed kinds, so a pin that stops resolving falls to the default
+  -- culture silently; this is the only thing that notices.
+  union all select 'locations.name_culture_id (library id) -> library_roll_tables',
+    (select count(*) from locations x
+       where x.name_culture_id is not null
+         and x.name_culture_id !~ '^[0-9a-f]{8}-'
+         and not exists (select 1 from library_roll_tables s where s.id = x.name_culture_id))
+  union all select 'locations.name_culture_id (uuid) -> roll_tables',
+    (select count(*) from locations x
+       where x.name_culture_id ~ '^[0-9a-f]{8}-'
+         and not exists (select 1 from roll_tables s where s.id::text = x.name_culture_id))
+  union all select 'factions.name_culture_id (library id) -> library_roll_tables',
+    (select count(*) from factions x
+       where x.name_culture_id is not null
+         and x.name_culture_id !~ '^[0-9a-f]{8}-'
+         and not exists (select 1 from library_roll_tables s where s.id = x.name_culture_id))
+  union all select 'factions.name_culture_id (uuid) -> roll_tables',
+    (select count(*) from factions x
+       where x.name_culture_id ~ '^[0-9a-f]{8}-'
+         and not exists (select 1 from roll_tables s where s.id::text = x.name_culture_id))
+  union all select 'species.name_culture_id (library id) -> library_roll_tables',
+    (select count(*) from species x
+       where x.name_culture_id is not null
+         and x.name_culture_id !~ '^[0-9a-f]{8}-'
+         and not exists (select 1 from library_roll_tables s where s.id = x.name_culture_id))
+  union all select 'species.name_culture_id (uuid) -> roll_tables',
+    (select count(*) from species x
+       where x.name_culture_id ~ '^[0-9a-f]{8}-'
+         and not exists (select 1 from roll_tables s where s.id::text = x.name_culture_id))
+  union all select 'library_species.name_culture_id -> library_roll_tables',
+    (select count(*) from library_species x
+       where x.name_culture_id is not null
+         and not exists (select 1 from library_roll_tables s where s.id = x.name_culture_id))
+  -- A culture's every entry names its slot and its concept; the engine draws parts by slot.
+  union all select 'library_roll_tables (name culture) entries without slot or concept',
+    (select count(*) from library_roll_tables lt
+       cross join lateral jsonb_array_elements(
+         case when jsonb_typeof(lt.entries) = 'array' then lt.entries else '[]'::jsonb end) as e
+       where lt.name_patterns is not null
+         and (e->>'slot' is distinct from 'start' and e->>'slot' is distinct from 'end'
+              or coalesce(e->>'concept', '') = ''))
   union all select 'roll_tables.entries[].ref (monster) -> library_monsters',
     (select count(*) from roll_tables rt
        cross join lateral jsonb_array_elements(

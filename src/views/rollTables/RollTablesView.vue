@@ -27,7 +27,7 @@
         </template>
       </SourcesPickerPanel>
       <ListActionButton
-        v-if="isAiEnabled"
+        v-if="canGenerate"
         :icon="IconGenerate"
         label="Generate"
         @click="openGenerator('roll_table')"
@@ -64,7 +64,7 @@ import RollTablesList from "@/components/rollTables/RollTablesList.vue";
 const router = useRouter();
 const { open: openGenerator } = useOpenGenerator();
 const campaignStore = useCampaignStore();
-const isAiEnabled = computed(() => campaignStore.isAiEnabled);
+const canGenerate = computed(() => campaignStore.canGenerate);
 // The same layout key RollTablesList's grid reads.
 const layout = useListLayout("roll-tables", "grid");
 const { data: availableSourceData, isLoading: sourcesLoading } = useAvailableLibraryDungeonCraftSources();

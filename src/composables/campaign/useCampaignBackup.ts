@@ -20,6 +20,8 @@ import {
   type IdMap,
 } from "@/lib/campaign/campaignSerialization";
 import { legacyTiesToLinks, remapLinkEnds } from "@/lib/campaign/worldLinkTransfer";
+import { restoredRollEntries } from "@/lib/campaign/rollEntryTransfer";
+import { restoredNameCulture } from "@/lib/campaign/nameCulturePin";
 import { restoreSessions } from "@/lib/campaign/backupSessions";
 import {
   PLACEMENT_LIBRARY_TARGETS,
@@ -42,6 +44,7 @@ import { upgradePartyMemberResources } from "@/lib/campaign/legacyResources";
 import { upgradeEncounterCoins, upgradeLootTableCoins, upgradePartyMemberCoins } from "@/lib/campaign/legacyCoins";
 import { upgradeTrackerStateRows } from "@/lib/campaign/legacyTrackerState";
 import { upgradeLegacyGameSystem } from "@/lib/campaign/legacyGameSystem";
+import { upgradeLegacyAiLevel } from "@/lib/campaign/legacyAiLevel";
 import { upgradeRuleKey } from "@/lib/campaign/legacyRuleKeys";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -792,6 +795,7 @@ export async function executeImport(
         user_id: userId,
         parent_id: r(loc.parent_id, idMap),
         npc_owner_id: r(loc.npc_owner_id, idMap),
+        name_culture_id: restoredNameCulture(loc.name_culture_id, idMap, true),
         map_pins: remapMapPins(loc.map_pins, idMap),
         description: rMention(loc.description, idMap),
       })),
@@ -873,6 +877,7 @@ export async function executeImport(
         id: r(f.id, idMap),
         campaign_id: newCampaignId,
         user_id: userId,
+        name_culture_id: restoredNameCulture(f.name_culture_id, idMap, true),
         description: rMention(f.description, idMap),
       })),
     );
@@ -1045,6 +1050,7 @@ export async function executeImport(
         id: r(rt.id, idMap),
         campaign_id: newCampaignId,
         user_id: userId,
+        entries: restoredRollEntries(rt.entries, idMap),
       })),
     );
     await batchInsert(
@@ -1495,7 +1501,7 @@ export function parseBackupFile(file: File): Promise<GrimoireBackup> {
     reader.onload = (e) => {
       try {
         const json = JSON.parse(e.target!.result as string) as GrimoireBackup;
-        if (json && typeof json.campaign === "object" && json.campaign !== null) json.campaign = upgradeLegacyGameSystem(json.campaign);
+        if (json && typeof json.campaign === "object" && json.campaign !== null) json.campaign = upgradeLegacyAiLevel(upgradeLegacyGameSystem(json.campaign));
         if (json.file_type !== "backup") {
           reject(new Error("Invalid file type. This appears to be a world bundle (.grimoire), not a campaign backup."));
           return;

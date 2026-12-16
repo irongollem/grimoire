@@ -84,7 +84,9 @@ export const NPC_FACTION_STATUS_COLORS: Record<NpcFactionStatus, string> = {
  *   in the DM's words (shown on the house page and read by the AI, never enforced); `seat_location_id` is the place it
  *   rules from (a player reads it only when they can already see the place).
  */
-export type Faction = Omit<Tables<"factions">, "ai_provenance" | "descent"> & {
+export type Faction = Omit<Tables<"factions">, "ai_provenance" | "descent" | "name_culture_id"> & {
+  /** The name culture this faction pins (#1449): a campaign roll table's uuid or a library table's id. */
+  name_culture_id?: string | null;
   ai_provenance: AiProvenance | null;
   descent: HouseDescent | null;
 };

@@ -75,7 +75,7 @@
           @click="speciesListRef?.toggleBulkSelectMode()"
         />
         <ListActionButton
-          v-if="activeTab === 'species' && isAiEnabled"
+          v-if="activeTab === 'species' && canGenerate"
           :icon="IconGenerate"
           label="Generate"
           @click="openGenerator('species')"
@@ -90,7 +90,7 @@
         <!-- Backgrounds tab -->
         <template v-if="activeTab === 'backgrounds'">
           <ListActionButton
-            v-if="isAiEnabled"
+            v-if="canGenerate"
             :icon="IconGenerate"
             label="Generate"
             @click="openGenerator('background')"
@@ -105,7 +105,7 @@
         <!-- Classes tab -->
         <template v-if="activeTab === 'classes'">
           <ListActionButton
-            v-if="isAiEnabled"
+            v-if="canGenerate"
             :icon="IconGenerate"
             label="Generate"
             @click="openGenerator('class')"
@@ -120,7 +120,7 @@
         <!-- Archetypes tab -->
         <template v-if="activeTab === 'archetypes'">
           <ListActionButton
-            v-if="isAiEnabled"
+            v-if="canGenerate"
             :icon="IconGenerate"
             label="Generate"
             @click="openGenerator('subclass')"
@@ -135,7 +135,7 @@
         <!-- Abilities tab -->
         <template v-if="activeTab === 'abilities'">
           <ListActionButton
-            v-if="isAiEnabled"
+            v-if="canGenerate"
             :icon="IconGenerate"
             label="Generate"
             @click="openGenerator('class_feature')"
@@ -307,7 +307,7 @@ const codexUi = useCodexUiStore();
 const backgroundSourceOptions = useBackgroundSourceOptions();
 const { open: openGenerator } = useOpenGenerator();
 const speciesUi = useSpeciesUiStore();
-const isAiEnabled = computed(() => useCampaignStore().isAiEnabled);
+const canGenerate = computed(() => useCampaignStore().canGenerate);
 const auth = useAuthStore();
 const { data: speciesSourceData, isLoading: speciesSourcesLoading } = useAvailableLibrarySpeciesSources();
 const { data: backgroundSourceData, isLoading: backgroundSourcesLoading } = useAvailableLibraryBackgroundSources();

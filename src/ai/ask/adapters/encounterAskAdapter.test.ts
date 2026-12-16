@@ -7,10 +7,10 @@ const habitatState = vi.hoisted(() => ({
   value: null as { name: string; notes: string[]; entries: { formId: string; speciesId: string; speciesName: string; name: string; percent: number; readable: boolean; about: string | null; linkLines: string[] }[] } | null,
   asked: [] as (string | null)[],
 }));
-const state = vi.hoisted(() => ({ aiEnabled: true, canCreate: true, affordable: true, offersStatBlocks: true, whereReady: true, places: undefined as { id: string; name: string }[] | undefined }));
+const state = vi.hoisted(() => ({ canGenerate: true, canCreate: true, affordable: true, offersStatBlocks: true, whereReady: true, places: undefined as { id: string; name: string }[] | undefined }));
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ get isAiEnabled() { return state.aiEnabled; }, activeCampaign: { name: "Sugarwell" } }),
+  useCampaignStore: () => ({ get canGenerate() { return state.canGenerate; }, activeCampaign: { name: "Sugarwell" } }),
 }));
 vi.mock("@/composables/ai/useAiCredits", () => ({
   useAiCredits: () => ({ costOf: () => 1, affordable: () => state.affordable }),
@@ -77,7 +77,7 @@ describe("useEncounterAskAdapter", () => {
     mocks.save.mockReset().mockResolvedValue({ id: "r1", name: "Road Ambush" });
     habitatState.value = null;
     habitatState.asked = [];
-    Object.assign(state, { aiEnabled: true, canCreate: true, affordable: true, offersStatBlocks: true, whereReady: true, places: [{ id: PLACE, name: "Whispering Caves" }] });
+    Object.assign(state, { canGenerate: true, canCreate: true, affordable: true, offersStatBlocks: true, whereReady: true, places: [{ id: PLACE, name: "Whispering Caves" }] });
   });
 
   it("quotes the same price the page shows", () => {
@@ -86,9 +86,9 @@ describe("useEncounterAskAdapter", () => {
 
   it("blocks with AI off, on a short balance, and on an empty or overlong concept, and generates nothing", async () => {
     const adapter = useEncounterAskAdapter();
-    state.aiEnabled = false;
+    state.canGenerate = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("system");
-    state.aiEnabled = true;
+    state.canGenerate = true;
     state.affordable = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("credits");
     state.affordable = true;

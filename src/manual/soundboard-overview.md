@@ -108,7 +108,7 @@ Open the **Soundboard** page. There is one deck, and it plays whether you are ch
 
 The deck is either **editing** or **locked**. Editing, it has a dashed gold frame: you can place, move and change pads, and they still play. Locked, it has a solid dark red frame: pads, keys and a controller play, but nothing can be dragged or added. The button in the page header switches between them (**Lock for play**, **Locked · tap to edit**), and the deck locks itself when a session starts.
 
-- **Add a sound.** Click **Add sound**, then choose a source: **URL**, **Upload** (Pro), **Spotify**, **Generate** (AI, which opens a music card in the Familiar: describe the track, pick a length, and see the price before you press the gilt button; needs the campaign's AI Assistant on, and works on every plan, billed to credits), or browse **Grimoire Sounds** (free, curated, doesn't count against your quota) or Freesound's CC0/CC-BY clips.
+- **Add a sound.** Click **Add sound**, then choose a source: **URL**, **Upload** (Pro), **Spotify**, **Generate** (AI, which opens a music card in the Familiar: describe the track, pick a length, and see the price before you press the gilt button; needs the campaign set to **Everything**, and works on every plan, billed to credits), or browse **Grimoire Sounds** (free, curated, doesn't count against your quota) or Freesound's CC0/CC-BY clips.
 - **Place it.** Drag a row onto a slot, or press **+** on the row: it fills the slot you selected, or the next free one. On a phone, tap an empty slot and the library opens on it: tap a sound to put it there.
 - **Add a take.** Drop a sound onto a pad that already has one and it becomes another take of that pad.
 - **Move pads.** Drag a pad to another slot. If a pad is already there, the two swap. Drop a pad on a page tab to send it to that page.
@@ -204,7 +204,7 @@ The Soundboard itself is entirely DM-only. What players *can* get, if you choose
 
 - Put the sounds you reach for most in one row: keys **1** to **8** fire whichever row you are looking at, without touching the mouse. Each new page starts on its top row.
 - Free plans have a quota on sounds, pages, and scenes/playlists combined: see [Billing & Subscription](#billing-subscription) for the exact numbers. Curated library sounds and starter scenes don't count against it.
-- Uploading your own audio files is a Pro feature, gated independently of the count-based quotas above. Generating a sound with AI is not: it works on every plan, billed to credits, once the campaign's AI Assistant is on.
+- Uploading your own audio files is a Pro feature, gated independently of the count-based quotas above. Generating a sound with AI is not: it works on every plan, billed to credits, in a campaign set to **Everything**.
 - A sound's category decides which fader it rides. Moving an ambient bed to Effects puts it on the Effects fader instead.
 
 ## Related

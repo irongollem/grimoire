@@ -1267,6 +1267,71 @@ describe("executeImport upgrades the audience of a backup taken before #1292 6c"
   });
 });
 
+describe("executeImport roll table entries (#1449)", () => {
+  beforeEach(() => {
+    inserted.length = 0;
+    fake.reset();
+  });
+
+  // Bug caught: the restored table's entries still naming the old campaign's tables, fight and NPC.
+  it("points an entry's table token, encounter and ref at the restored rows, and leaves what the backup lacks", async () => {
+    const backup = backupWith({
+      roll_tables: [
+        {
+          id: "11111111-aaaa",
+          name: "Road",
+          entries: [
+            { id: "e1", label: "See {{table:22222222-bbbb}} or {{table:grimoire_forest}}", encounter_id: "enc-1", ref: { kind: "npc", id: "npc-1" } },
+            { id: "e2", label: "Quiet", ref: { kind: "item", id: "srd_rope" } },
+          ],
+        },
+        { id: "22222222-bbbb", name: "Who", entries: [] },
+      ],
+      encounters: [{ id: "enc-1", name: "Ambush" }],
+      npcs: [{ id: "npc-1", name: "Mara" }],
+    });
+    await executeImport(backup, "Restored");
+    const rows = inserted.find((i) => i.table === "roll_tables")!.rows;
+    const [first, second] = rows[0].entries as Record<string, unknown>[];
+    const newWho = rows[1].id as string;
+    expect(newWho).not.toBe("22222222-bbbb");
+    expect(first.label).toBe(`See {{table:${newWho}}} or {{table:grimoire_forest}}`);
+    expect(first.encounter_id).toBe(inserted.find((i) => i.table === "encounters")!.rows[0].id);
+    expect(first.encounter_id).not.toBe("enc-1");
+    expect((first.ref as { id: string }).id).toBe(inserted.find((i) => i.table === "npcs")!.rows[0].id);
+    expect(second).toEqual({ id: "e2", label: "Quiet", ref: { kind: "item", id: "srd_rope" } });
+  });
+});
+
+describe("executeImport name cultures (#1449)", () => {
+  beforeEach(() => {
+    inserted.length = 0;
+    fake.reset();
+  });
+
+  // Bug caught: a restored place or faction still pinned to the old campaign's roll table (unreadable here, so its names
+  // fall back silently), or a library culture lost on the way.
+  it("points a pin at the restored table, and keeps a library one", async () => {
+    const culture = "aaaaaaaa-0000-4000-8000-000000000001";
+    const backup = backupWith({
+      locations: [
+        { id: "loc-1", campaign_id: "old-camp", name: "Harbour", name_culture_id: culture },
+        { id: "loc-2", campaign_id: "old-camp", name: "Hold", name_culture_id: "grimoire_names_highcairn" },
+      ],
+      factions: [{ id: "fac-1", campaign_id: "old-camp", name: "Guild", name_culture_id: culture }],
+      roll_tables: [{ id: culture, campaign_id: "old-camp", name: "Harbour Names", dice: null, name_patterns: ["family"], entries: [] }],
+    });
+    await executeImport(backup, "Restored");
+    const restored = inserted.find((i) => i.table === "roll_tables")!.rows[0];
+    expect(restored.id).not.toBe(culture);
+    expect(restored.name_patterns).toEqual(["family"]);
+    const places = inserted.find((i) => i.table === "locations")!.rows;
+    expect(places.find((l) => l.name === "Harbour")!.name_culture_id).toBe(restored.id);
+    expect(places.find((l) => l.name === "Hold")!.name_culture_id).toBe("grimoire_names_highcairn");
+    expect(inserted.find((i) => i.table === "factions")!.rows[0].name_culture_id).toBe(restored.id);
+  });
+});
+
 describe("restoring what is placed on the Atlas (#1450)", () => {
   beforeEach(() => {
     inserted.length = 0;

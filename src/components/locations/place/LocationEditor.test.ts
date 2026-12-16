@@ -237,6 +237,28 @@ describe("LocationEditor autosave", () => {
     expect(mocks.update.mock.calls[1]![0].update.ai_provenance).toMatchObject({ edited: true });
   });
 
+  // Bug caught: the Names pick never reaching the column (the pin silently not saved), or Inherit written as "" instead of null.
+  it("saves a picked name culture, and Inherit as null", async () => {
+    const wrapper = mountEditor({ ...existing, name_culture_id: null } as Location);
+    const field = () => wrapper.findComponent({ name: "LocationNamesField" });
+    expect(field().props("modelValue")).toBeNull();
+    field().vm.$emit("update:modelValue", "grimoire_names_coastal");
+    await vi.advanceTimersByTimeAsync(2100);
+    await flushPromises();
+    expect(mocks.update.mock.calls[0]![0].update).toEqual({ name_culture_id: "grimoire_names_coastal" });
+
+    field().vm.$emit("update:modelValue", null);
+    await vi.advanceTimersByTimeAsync(2100);
+    await flushPromises();
+    expect(mocks.update.mock.calls[1]![0].update).toEqual({ name_culture_id: null });
+  });
+
+  // Bug caught: the saved pin not shown when the place opens, so the next save would blank it.
+  it("opens on the pin the place already has", () => {
+    const wrapper = mountEditor({ ...existing, name_culture_id: "c1" } as Location);
+    expect(wrapper.findComponent({ name: "LocationNamesField" }).props("modelValue")).toBe("c1");
+  });
+
   it("Done leaves edit mode and stays on the place", async () => {
     const wrapper = mountEditor(existing);
     wrapper.findComponent({ name: "EntityEditorActionBar" }).vm.$emit("cancel");

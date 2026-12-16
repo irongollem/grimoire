@@ -39,7 +39,8 @@ begin
       else null::uuid
     end,
     f.audience,                                           -- audience (#1292 6b): nobody, the party or members; a later joiner is in 'party' without a write
-    '{}'::uuid[]                                          -- audience_members: the other characters' ids are not the reader's to see
+    '{}'::uuid[],                                         -- audience_members: the other characters' ids are not the reader's to see
+    null::text                                            -- name_culture_id (#1449): a DM setting for naming people
   from factions f
   where f.campaign_id = p_campaign_id
     and private.faction_shown_to(f.id, v_reader);

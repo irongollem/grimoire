@@ -3,10 +3,10 @@ import { ref } from "vue";
 import type { AskProposal } from "@edge-shared/agent/askContract";
 
 const mocks = vi.hoisted(() => ({ generateAndCreateSpell: vi.fn(), paint: vi.fn() }));
-const state = vi.hoisted(() => ({ aiEnabled: true, affordable: true, offers5e: true }));
+const state = vi.hoisted(() => ({ canGenerate: true, affordable: true, offers5e: true }));
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ get isAiEnabled() { return state.aiEnabled; }, activeCampaign: { name: "Sugarwell" } }),
+  useCampaignStore: () => ({ get canGenerate() { return state.canGenerate; }, activeCampaign: { name: "Sugarwell" } }),
 }));
 vi.mock("@/composables/ai/useAiCredits", () => ({
   useAiCredits: () => ({ costOf: () => 1, affordable: () => state.affordable }),
@@ -38,7 +38,7 @@ describe("useSpellAskAdapter", () => {
   beforeEach(() => {
     mocks.generateAndCreateSpell.mockReset().mockResolvedValue(saved());
     mocks.paint.mockReset();
-    Object.assign(state, { aiEnabled: true, affordable: true, offers5e: true });
+    Object.assign(state, { canGenerate: true, affordable: true, offers5e: true });
   });
 
   it("quotes the same price the page shows, with the picture counted only when asked", () => {
@@ -53,9 +53,9 @@ describe("useSpellAskAdapter", () => {
   });
 
   it("blocks once per gate: AI off, no 5e rules, a short balance, and a missing description", () => {
-    state.aiEnabled = false;
+    state.canGenerate = false;
     expect(useSpellAskAdapter().quote(proposal()).block?.reason).toBe("system");
-    state.aiEnabled = true;
+    state.canGenerate = true;
     state.offers5e = false;
     expect(useSpellAskAdapter().quote(proposal()).block?.reason).toBe("system");
     state.offers5e = true;

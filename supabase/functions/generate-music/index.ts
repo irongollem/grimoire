@@ -416,7 +416,7 @@ serve(serveUser(async ({ user, req, report }) => {
 
   // DMs only: no player surface calls this, and it spends the campaign's
   // credits (see _shared/campaignAccess.ts).
-  const load = await loadAiCampaign<BaseCampaign>(admin, campaignId, user.id);
+  const load = await loadAiCampaign<BaseCampaign>(admin, campaignId, user.id, { call: "generate-music" });
   if (!load.ok) return load.response;
 
   const existing = await findGenerationJob(admin, user.id, "music", requestId);

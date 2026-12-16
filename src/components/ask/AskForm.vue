@@ -13,7 +13,11 @@
         :noun="`this ${generator.noun}`"
         @update:model-value="set(row.key, $event)"
         @update:ties="setTies"
-      />
+      >
+        <template v-if="NAME_DIE[generator.id] === row.key" #beside>
+          <AskNameDie :inputs="inputs" @roll="set(row.key, $event)" />
+        </template>
+      </AskFormField>
       <div v-else class="flex flex-col gap-2" :data-testid="`ask-group-${row.name}`">
         <AppButton
           variant="subtle"
@@ -67,15 +71,21 @@ import type { GeneratorLink } from "@/lib/worldLinks/generatorLinks";
 import { IconChevronDown, IconChevronUp } from "@/lib/icons";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AskFormField from "@/components/ask/AskFormField.vue";
+import AskNameDie from "@/components/ask/AskNameDie.vue";
+
+/** The generators whose name field carries a die (#1449): the NPC card rolls a name from its Species and place. */
+const NAME_DIE: Readonly<Record<string, string>> = { npc: "name" };
 
 /** An enum this short is chips; a longer one is a searchable pick. */
 const CHIP_LIMIT = 6;
 
-const { generator, inputs, boxed = false } = defineProps<{
+const { generator, inputs, boxed = false, aiOff = false } = defineProps<{
   generator: AskGenerator;
   inputs: Record<string, unknown>;
   /** The card has a concept box above this form: with no inputs, the box is the thing to set and nothing is said. */
   boxed?: boolean;
+  /** Short of Everything: an input the contract marks `aiOnly` is not drawn, and not dropped either (#1449). */
+  aiOff?: boolean;
 }>();
 const emit = defineEmits<{ update: [inputs: Record<string, unknown>] }>();
 
@@ -86,7 +96,7 @@ watch(unavailable, (gone) => {
   if ([...gone].some((key) => key in inputs)) emit("update", pruneHidden(generator, inputs, gone));
 }, { immediate: true });
 
-const rows = computed(() => formRows(generator, inputs, unavailable.value));
+const rows = computed(() => formRows(generator, inputs, unavailable.value, aiOff));
 const open = ref(new Set<string>());
 function toggle(name: string) {
   const next = new Set(open.value);

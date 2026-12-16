@@ -5,9 +5,9 @@ import { NO_PLAN } from "@/test/sessionPlan";
 import type { CampaignSession } from "@/types/session.types";
 
 const ai = vi.hoisted(() => ({ on: true }));
-vi.mock("@/composables/ask/useCanAsk", async () => {
+vi.mock("@/composables/ask/useFamiliarAccess", async () => {
   const { computed } = await import("vue");
-  return { useCanAsk: () => computed(() => ai.on) };
+  return { useCanAskInWords: () => computed(() => ai.on) };
 });
 
 import SessionLogActions from "./SessionLogActions.vue";

@@ -113,7 +113,7 @@ Under the button you see what it did, one line on why it chose that, and a line 
 **Autopilot** does this for every creature in turn. Tick **Autopilot for monsters** under **More**; **Autopilot on** then shows beside **Next turn** (and in the phone's turn bar). The app plays each creature's turn and passes it on after a short pause. What you see is paced so you can follow it: the token slides along its path (your players' maps slide it too), then the dice appear, then the damage lands. That pacing is only on your screen: your players see the token slide, but the dice and the damage reach them at once, and a creature that walks through ground they cannot see jumps instead of sliding. The turn is already decided. It stops at a player's turn, at a creature it cannot play, when a turn could not be run (the reason shows on that creature's card) and when a creature walks out of a player's reach, so you can settle that opportunity attack first. It stops by itself when you leave the runner or untick it. The switch is remembered on this device.
 
 - A creature that is badly hurt flees. If a way off the map is within reach (a **Way in or out** zone, or the edge of open country) it leaves by it and is gone from the fight: it is not counted as slain and drops no loot.
-- A monster's note, set on the monster form under **How it fights**, can rule turns out when AI is on for the campaign. The result then says "Its note ruled out" and names the turns it skipped. Without a note, or with AI off, the app uses its rules alone.
+- A monster's note, set on the monster form under **How it fights**, can rule turns out unless the campaign is set to **No AI**. The result then says "Its note ruled out" and names the turns it skipped. Without a note, or at **No AI**, the app uses its rules alone.
 - The button is greyed out, with the reason beside it, for a creature at 0 hit points or one that has already used its Action this turn.
 - The app moves a creature by what is drawn on the map, not by what the picture shows. Walls, doors and solid rock block it, and a **Difficult terrain** zone costs double. A picture of a room full of tables with nothing drawn over it is an empty floor to the app, and the result says so: "Nothing is drawn on this map". Trace the walls and paint the zones once and every creature keeps to them.
 - Without a map it still attacks, but nothing is measured, so it does not move.
@@ -129,7 +129,7 @@ The panel says that no creature or NPC by that name is in your campaign or its b
 - **Switch on (book)** appears when a book you have not switched on holds a creature by that name. It switches the book on for this campaign, and the creature then shows in the search.
 - **Make it now** makes a creature on the spot. Give it a name and say how tough it is (CR). Its AC, HP and attack are filled from what a creature of that CR usually has; change any of them, or none. Say whether the attack is melee or ranged. Set how many there are and, if you want, their initiative (leave it blank to roll), then press **Add to the fight**.
 - **Also save it to the bestiary** keeps the creature for later. It is off unless you tick it, and it cannot be ticked in a test run.
-- **Ask the Familiar for a match** appears when AI is on for the campaign. It opens the reinforcements generator with the name and CR filled in; press **Generate**. If the Familiar names a monster or NPC you already have, press **Select it in the picker**, then **+ Add**. If it offers a new name, press **Check it in the form**: the form holds that name with the usual numbers for the CR, for you to change, and the creature joins only when you press **Add to the fight**.
+- **Ask the Familiar for a match** appears when the campaign is set to **Everything**. It opens the reinforcements generator with the name and CR filled in; press **Generate**. If the Familiar names a monster or NPC you already have, press **Select it in the picker**, then **+ Add**. If it offers a new name, press **Check it in the form**: the form holds that name with the usual numbers for the CR, for you to change, and the creature joins only when you press **Add to the fight**.
 
 ## Events and traps
 
@@ -162,7 +162,7 @@ A few honest limits:
 - Counts are capped; if the AI asks for twenty guards you'll get fewer, and the preview says so.
 - A hazard is described, not applied: it posts to chat and stays written out under the events strip, but which creatures it actually restrains is your call with the condition picker.
 - **Show to players when fired** is checked by default and controls whether the text reaches the player view as a narrative beat.
-- Building the proposal means reading your bestiary and cast, so it spends AI credits and needs the campaign's AI Assistant switched on (**Campaign Settings → AI Assistant**).
+- Building the proposal means reading your bestiary and cast, so it spends AI credits and needs the campaign set to **Everything** in **Campaign Settings → AI**.
 
 ## Boss mechanics panel
 

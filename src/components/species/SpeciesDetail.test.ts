@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { shallowMount } from "@vue/test-utils";
 import { computed, reactive, ref } from "vue";
+import NameCulturePicker from "@/components/names/NameCulturePicker.vue";
 import SpeciesDetail from "./SpeciesDetail.vue";
 import type { Species } from "@/types/species.types";
 
@@ -244,6 +245,23 @@ describe("SpeciesDetail scope default", () => {
       await vm.save();
       return mocks.update.mock.calls[0][0].update;
     };
+
+    // Bug caught: the Names pick shown but never written, or Automatic saved as an empty string the column refuses.
+    it("saves the culture picked under Names, and null for Automatic", async () => {
+      const pick = async (species: Species | null, value: string | null) => {
+        mocks.update.mockClear();
+        mocks.create.mockClear();
+        const wrapper = mountDetail(species);
+        const picker = wrapper.findComponent(NameCulturePicker);
+        expect(picker.props("nullLabel")).toBe("Automatic (by species, biome and era)");
+        picker.vm.$emit("update:modelValue", value);
+        await (wrapper.vm as unknown as Vm).save();
+        return (species ? mocks.update.mock.calls[0][0].update : mocks.create.mock.calls[0][0]) as { name_culture_id?: string | null };
+      };
+      expect((await pick(base, "grimoire_names_coastal")).name_culture_id).toBe("grimoire_names_coastal");
+      expect((await pick({ ...base, name_culture_id: "grimoire_names_coastal" } as Species, null)).name_culture_id).toBeNull();
+      expect((await pick(null, null)).name_culture_id).toBeNull();
+    });
 
     it("opens imported ability score increases through asiToString", () => {
       const open = (asi: unknown) =>

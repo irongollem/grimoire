@@ -521,10 +521,9 @@ export function useGlobalSearch(query: Ref<string>, options: GlobalSearchOptions
   // DM material. `isDM` is the active campaign's membership role. Search by
   // meaning is a Pro feature of the DM's own account (the function answers
   // `pro_only` otherwise), so a free account never sends the request; every
-  // plan keeps the keyword tier above.
-  const semanticEligible = computed(
-    () => trimmed.value.length >= SEMANTIC_MIN_QUERY && campaignId.value !== null && auth.isDM && isPro.value,
-  );
+  // plan keeps the keyword tier above. A campaign with no AI asks nothing.
+  const maySearchByMeaning = computed(() => campaignId.value !== null && auth.isDM && isPro.value && campaign.canSmartSearch);
+  const semanticEligible = computed(() => trimmed.value.length >= SEMANTIC_MIN_QUERY && maySearchByMeaning.value);
 
   const semantic = useQuery({
     queryKey: computed(() => ["campaign-search", semanticSettled.value, campaignId.value] as const),
@@ -532,7 +531,7 @@ export function useGlobalSearch(query: Ref<string>, options: GlobalSearchOptions
       if (activeCampaignId === null) throw new Error("campaign search ran without a campaign");
       return searchByMeaning(search, activeCampaignId);
     },
-    enabled: () => semanticSettled.value.length >= SEMANTIC_MIN_QUERY && campaignId.value !== null && auth.isDM && isPro.value,
+    enabled: () => semanticSettled.value.length >= SEMANTIC_MIN_QUERY && maySearchByMeaning.value,
     staleTime: 5 * 60_000,
     retry: false,
   });

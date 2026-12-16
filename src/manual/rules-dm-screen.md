@@ -52,7 +52,7 @@ The search box matches words in page titles, summaries and text, so a short phra
 If you type a whole question, such as "how do I hide an NPC from the players", and no page contains those exact words, Grimoire can suggest pages instead. Up to three appear under **Suggested pages**, best match first. A few things to know:
 
 - It tries this only once you have typed at least 8 characters and paused for a moment.
-- It needs AI switched on for the campaign. With AI off, nothing you type is sent anywhere, and you see **No matches.**
+- It needs the campaign set to **Smart search only** or **Everything**. At **No AI**, nothing you type is sent anywhere, and you see **No matches.**
 - It costs you no credits.
 - Ordinary word search always wins: Suggested pages appears only when plain search finds nothing.
 

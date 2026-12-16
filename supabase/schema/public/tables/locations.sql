@@ -51,6 +51,7 @@ CREATE TABLE public.locations (
     book_nook_id uuid,
     audience public.audience DEFAULT 'nobody'::public.audience NOT NULL,
     audience_members uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    name_culture_id text,
     CONSTRAINT locations_audience_members_check CHECK (((audience = 'members'::public.audience) = (cardinality(audience_members) > 0))),
     CONSTRAINT locations_climate_check CHECK ((climate = ANY (ARRAY['polar'::text, 'cold'::text, 'temperate'::text, 'warm'::text, 'tropical'::text, 'arid'::text, 'underground'::text]))),
     CONSTRAINT locations_map_motion_shape CHECK (((map_motion IS NULL) OR ((jsonb_typeof(map_motion) = 'object'::text) AND ((map_motion ->> 'kind'::text) = ANY (ARRAY['video'::text, 'animated'::text])) AND (jsonb_typeof((map_motion -> 'file_name'::text)) = 'string'::text) AND (jsonb_typeof((map_motion -> 'mime'::text)) = 'string'::text) AND (jsonb_typeof((map_motion -> 'bytes'::text)) = 'number'::text) AND (jsonb_typeof((map_motion -> 'width'::text)) = 'number'::text) AND (jsonb_typeof((map_motion -> 'height'::text)) = 'number'::text) AND ((char_length((map_motion ->> 'file_name'::text)) >= 1) AND (char_length((map_motion ->> 'file_name'::text)) <= 255)) AND ((char_length((map_motion ->> 'mime'::text)) >= 1) AND (char_length((map_motion ->> 'mime'::text)) <= 100)) AND (((map_motion ->> 'bytes'::text))::numeric >= (0)::numeric) AND (((map_motion ->> 'width'::text))::numeric > (0)::numeric) AND (((map_motion ->> 'height'::text))::numeric > (0)::numeric)))),
@@ -305,6 +306,11 @@ COMMENT ON COLUMN public.locations.map_scale IS 'Distance scale of the place''s 
 -- Name: COLUMN locations.map_url; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.locations.map_url IS 'The Picture layer: a scan, a photo, or the AI styler''s render of the Drawing. Since epic #884 never a Cartographer bake — those live in map_layer_url.';
+
+--
+-- Name: COLUMN locations.name_culture_id; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.locations.name_culture_id IS 'The name culture this place pins, for the names of the people and places made here (a place without one inherits its parent''s). A uuid is a roll_tables row of the campaign, anything else a library_roll_tables id.';
 
 --
 -- Name: COLUMN locations.plan_size; Type: COMMENT; Schema: public; Owner: -

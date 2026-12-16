@@ -3,10 +3,10 @@ import { effectScope, type EffectScope } from "vue";
 import type { AskProposal } from "@edge-shared/agent/askContract";
 
 const mocks = vi.hoisted(() => ({ generate: vi.fn() }));
-const state = vi.hoisted(() => ({ aiEnabled: true, affordable: true, lists: true }));
+const state = vi.hoisted(() => ({ canGenerate: true, affordable: true, lists: true }));
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ get isAiEnabled() { return state.aiEnabled; }, activeCampaign: { name: "Sugarwell" } }),
+  useCampaignStore: () => ({ get canGenerate() { return state.canGenerate; }, activeCampaign: { name: "Sugarwell" } }),
 }));
 vi.mock("@/composables/ai/useAiCredits", () => ({ useAiCredits: () => ({ costOf: () => 1, affordable: () => state.affordable }) }));
 vi.mock("@/composables/ai/useCampaignProviders", () => ({ useCampaignProviders: () => ({ textCredits: (base: number) => base * 2 }) }));
@@ -57,7 +57,7 @@ describe("useChronicleAskAdapter", () => {
     mocks.generate.mockReset().mockResolvedValue(written());
     surface.insertChronicle.mockReset();
     Object.assign(surface, { id: NOTE, title: "", session: null });
-    Object.assign(state, { aiEnabled: true, affordable: true, lists: true });
+    Object.assign(state, { canGenerate: true, affordable: true, lists: true });
     openNote();
   });
   afterEach(() => { scope?.stop(); scope = null; });
@@ -69,9 +69,9 @@ describe("useChronicleAskAdapter", () => {
   // Bug caught: a chronicle written with the AI off or the balance short, or from nothing, or from more than the server takes.
   it("blocks with AI off, a short balance, and an empty or overlong account of what happened, and writes nothing", async () => {
     const adapter = useChronicleAskAdapter();
-    state.aiEnabled = false;
+    state.canGenerate = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("system");
-    state.aiEnabled = true;
+    state.canGenerate = true;
     state.affordable = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("credits");
     state.affordable = true;

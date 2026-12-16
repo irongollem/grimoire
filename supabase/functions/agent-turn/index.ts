@@ -65,6 +65,8 @@ import { hitPointsWrite } from "../_shared/agent/hitPoints.ts";
 import { makeTableMap, paintTableMap, placeHasMap, writePlaceMap } from "./mapMakeIo.ts";
 import { makePaintDeps, uploadPlainMapPicture } from "./mapPaintIo.ts";
 import { travelMapFrom } from "./travelRows.ts";
+import { rollableTables } from "../_shared/agent/travel.ts";
+import { loadNestedTables } from "./nestedTablesIo.ts";
 import { loadTravelMapLine } from "./travelMapIo.ts";
 import { eatOnTheRoad } from "./rationsIo.ts";
 import { consumeBack, downtimeEnabled, loadPreppedBacks, mintSeedItem } from "./downtimeIo.ts";
@@ -246,7 +248,7 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
     async loadCampaign(campaignId): Promise<CampaignRow | null> {
       const { data, error } = await admin
         .from("campaigns")
-        .select("id, user_id, name, ai_enabled, table_violence, game_system, current_year, current_month, current_day, calendar_id, custom_calendar, current_location_id")
+        .select("id, user_id, name, ai_level, table_violence, game_system, current_year, current_month, current_day, calendar_id, custom_calendar, current_location_id")
         .eq("id", campaignId)
         .maybeSingle();
       if (error) throw error;
@@ -260,7 +262,7 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
         game_system: data.game_system,
         current_location_id: (data.current_location_id as string | null) ?? null,
         table_violence: tableViolenceOf(data.table_violence),
-        ai_enabled: await tableAiEnabled(admin, data),
+        ai_on: await tableAiEnabled(admin, data),
         today: dateOrNull(data),
         date: campaignToday(data),
       };
@@ -819,7 +821,8 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
       if (ways.error) throw ways.error;
       if (companions.error) throw companions.error;
       const line = await loadTravelMapLine(supabase, campaignId);
-      return travelMapFrom({ places: places.data ?? [], roads: roads.data ?? [], placed: placed.data ?? [], rations: rations.data, gameSystem, terrains: terrains.data ?? [], ways: ways.data ?? [], companions: companions.data ?? [], line });
+      const map = travelMapFrom({ places: places.data ?? [], roads: roads.data ?? [], placed: placed.data ?? [], rations: rations.data, gameSystem, terrains: terrains.data ?? [], ways: ways.data ?? [], companions: companions.data ?? [], line });
+      return { ...map, nestedTables: await loadNestedTables(supabase, campaignId, rollableTables(map)) };
     },
     layFightLoot: (campaignId, encounterId, placeId, held) => layFightLoot(admin, campaignId, encounterId, placeId, held),
     startFight: (ctx, plan) => startFight(supabase, admin, ctx, plan),

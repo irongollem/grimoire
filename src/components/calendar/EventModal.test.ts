@@ -35,7 +35,7 @@ vi.mock("@/stores/calendar", () => ({
   }),
 }));
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ activeCampaignId: "camp-1", isAiEnabled: false }),
+  useCampaignStore: () => ({ activeCampaignId: "camp-1", canGenerate: false }),
 }));
 vi.mock("@/composables/calendar/useCalendarEvents", () => ({
   useCreateCalendarEvent: () => ({ mutateAsync: mocks.createEvent, isPending: ref(false) }),

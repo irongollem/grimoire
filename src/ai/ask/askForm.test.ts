@@ -87,3 +87,15 @@ describe("optionLabel", () => {
     expect(optionLabel({ type: "string", description: "", enum: ["creditor"], optionLabels: { creditor: "Is owed by them" } }, "creditor")).toBe("Is owed by them");
   });
 });
+
+describe("formRows and aiOnly", () => {
+  const keys = (aiOff: boolean) => formRows(npc, {}, new Set(), aiOff).flatMap((r) => (r.kind === "input" ? [r.key] : r.members.map((m) => m.key)));
+
+  // Bug caught: a DM with generative AI off meeting a Portrait and Alter ego row that only the AI route reads.
+  it("hides an aiOnly input short of Everything and shows it at Everything", () => {
+    expect(keys(true)).not.toContain("portrait");
+    expect(keys(true)).not.toContain("alter_ego");
+    expect(keys(false)).toContain("portrait");
+    expect(keys(false)).toContain("alter_ego");
+  });
+});

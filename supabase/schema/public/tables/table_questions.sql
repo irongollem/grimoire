@@ -20,7 +20,7 @@ CREATE TABLE public.table_questions (
     outcome_option_id text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT table_questions_dice_check CHECK ((dice = ANY (ARRAY['1d4'::text, '1d6'::text, '1d8'::text, '1d10'::text, '1d12'::text, '1d20'::text, '1d100'::text]))),
+    CONSTRAINT table_questions_dice_check CHECK ((dice ~ '^1d[1-9][0-9]{0,3}$'::text)),
     CONSTRAINT table_questions_exclusive_is_a_pick CHECK (((NOT exclusive) OR (mode = 'pick'::text))),
     CONSTRAINT table_questions_gift_is_a_pick CHECK (((NOT gift) OR (mode = 'pick'::text))),
     CONSTRAINT table_questions_hidden_is_a_vote CHECK (((NOT hidden) OR (mode = 'vote'::text))),

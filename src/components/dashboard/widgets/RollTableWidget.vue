@@ -15,13 +15,27 @@
       </p>
     </template>
 
-    <div v-if="resolution?.state === 'ready'" class="flex flex-col gap-3 p-3">
+    <!-- A culture saved in this card's settings before cultures left the picker: its parts are built from, never rolled one by one. -->
+    <div v-if="resolution?.state === 'ready' && isCulture" class="flex flex-col gap-3 p-3" data-testid="roll-card-culture">
+      <p class="text-body text-muted-foreground">This is a name culture. Its parts build names rather than roll.</p>
+      <AppButton
+        v-if="canOpenFamiliar"
+        variant="primary"
+        size="md"
+        :icon="IconDiceRoll"
+        label="Build names"
+        data-testid="roll-card-build-names"
+        @click="ask.openNames(resolution.table.id)"
+      />
+    </div>
+
+    <div v-else-if="resolution?.state === 'ready'" class="flex flex-col gap-3 p-3">
       <AppButton
         variant="primary"
         size="md"
         :icon="IconDiceRoll"
-        :label="`Roll ${resolution.table.dice}`"
-        :disabled="resolution.table.entries.length === 0"
+        :label="resolution.table.dice === null ? 'Roll' : `Roll ${resolution.table.dice}`"
+        :disabled="resolution.table.entries.length === 0 || resolverLoading"
         tooltip="Roll this table without leaving the dashboard"
         @click="onRoll"
       />
@@ -73,11 +87,16 @@ import { computed, defineAsyncComponent, ref, watch } from "vue";
 import DashboardWidget from "@/components/dashboard/DashboardWidget.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import RollTableResult from "@/components/dungeon-features/RollTableResult.vue";
+import { useCanOpenFamiliar } from "@/composables/ask/useFamiliarAccess";
 import { useRollTables } from "@/composables/dungeon-features/useRollTables";
+import { isCultureTable } from "@/lib/dungeon-features/cultureEditor";
+import { useAskUiStore } from "@/stores/ui/ask";
 import { useTableQuestions } from "@/composables/tableQuestions/useTableQuestions";
 import { IconDiceRoll, IconSend } from "@/lib/icons";
 import { resolveRollTable, type RollTableResolution } from "@/lib/dashboard/rollTableCard";
-import { rollOnTable, type RollTableRollResult } from "@/lib/dungeon-features/rollTableRoll";
+import { useTableResolver } from "@/composables/dungeon-features/useTableResolver";
+import { referencesTables } from "@/lib/rollTables/refs";
+import { rollOnTable, type RollTableRollResult } from "@/lib/rollTables/rollTableRoll";
 
 const { settings } = defineProps<{
   settings?: Record<string, unknown>;
@@ -101,6 +120,12 @@ const title = computed(() =>
   resolution.value?.state === "ready" ? resolution.value.table.name : "Roll a table",
 );
 
+const { resolve, isLoading: resolverLoading } = useTableResolver(
+  () => resolution.value?.state === "ready" && referencesTables(resolution.value.table.entries),
+);
+const ask = useAskUiStore();
+const canOpenFamiliar = useCanOpenFamiliar();
+const isCulture = computed(() => resolution.value?.state === "ready" && isCultureTable(resolution.value.table));
 const lastRoll = ref<RollTableRollResult | null>(null);
 const askOpen = ref(false);
 
@@ -131,6 +156,6 @@ watch(
 function onRoll() {
   const current = resolution.value;
   if (current === null || current.state !== "ready") return;
-  lastRoll.value = rollOnTable(current.table);
+  lastRoll.value = rollOnTable(current.table, resolve);
 }
 </script>

@@ -7,7 +7,7 @@ summary: The occasional tabs in Campaign Settings: Spotify, backups, World Bundl
 keywords: spotify, backup, export, export campaign, markdown, obsidian, restore, import backup, world bundle, share campaign, grimoire file, transfer ownership, give campaign, new owner, delete campaign, remove campaign, danger zone
 ---
 
-Use this page to connect music, keep a copy of your campaign, share content with another DM, or hand over or delete a campaign. These are the administrative tabs of **Campaign Settings**, the ones you'll open occasionally rather than every session: **Spotify**, **Backup**, **World Bundle**, and **Danger Zone**. For the everyday tabs (Details, Members & Invites, Scheduling, Rules, Travel, Classes, Species, AI Assistant), see [Campaign Settings](#campaign-settings). Publishing your campaign as a public book is the **Open Book** tab: see [Open Book](#open-book-your-campaign-as-a-public-book).
+Use this page to connect music, keep a copy of your campaign, share content with another DM, or hand over or delete a campaign. These are the administrative tabs of **Campaign Settings**, the ones you'll open occasionally rather than every session: **Spotify**, **Backup**, **World Bundle**, and **Danger Zone**. For the everyday tabs (Details, Members & Invites, Scheduling, Rules, Travel, Classes, Species, AI), see [Campaign Settings](#campaign-settings). Publishing your campaign as a public book is the **Open Book** tab: see [Open Book](#open-book-your-campaign-as-a-public-book).
 
 ## Connecting Spotify
 

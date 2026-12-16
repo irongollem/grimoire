@@ -118,9 +118,11 @@ Calculated live as you add combatants, and shown again on the read-only sheet:
 
 Labels: **Trivial / Easy / Medium / Hard / Deadly / Legendary**, with a threshold bar and an enemy-by-enemy XP breakdown.
 
+**Advise on difficulty** (in the buttons at the top of the encounter, on a 5e campaign) opens the Familiar's difficulty card with this encounter's enemy creatures and the campaign's party. It shows the word, the XP working and a budget bar with the Easy, Medium, Hard and Deadly marks. Use it to try "what if": change the heroes' levels, add or remove heroes, add creatures or change their counts. It is free, asks no AI, and changes nothing in the party or the encounter. It counts creatures and heroes only; allies, companions and traps count in the **Difficulty** section of the encounter. Opened from the Familiar's shelf (**Advise**, then **Encounter difficulty**) it starts with no creatures.
+
 ## Generating an encounter with AI
 
-Click **Generate** on the Encounters list (not inside the builder itself) to open the Familiar on the right with an encounter card. This needs your campaign's AI generation switched on (Campaign Settings → AI Assistant) and enough credits to cover the cost. If AI is off, the card points you at the toggle instead of generating.
+Click **Generate** on the Encounters list (not inside the builder itself) to open the Familiar on the right with an encounter card. The button appears when your campaign is set to **Everything** in **Campaign Settings → AI**, and each generation needs enough credits to cover the cost. Below Everything the list shows **Roll** instead: it opens a Wilderness encounter card that rolls a situation from the habitat of the place the party is in (or one you pick on the card), free. When the roll names a creature from your Bestiary, **Start this as an encounter** makes the encounter with that creature and a How many you can change; otherwise **Copy** keeps the text.
 
 1. Describe the fight in **What to make**: e.g. "Goblin ambush on the forest road, levels 3–5, a betrayal mid-fight".
 2. Pick a **Difficulty**: **Auto**, **Easy**, **Medium**, **Hard**, or **Deadly**.

@@ -25,6 +25,7 @@ CREATE TABLE public.factions (
     seat_location_id uuid,
     audience public.audience DEFAULT 'nobody'::public.audience NOT NULL,
     audience_members uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    name_culture_id text,
     CONSTRAINT factions_audience_members_check CHECK (((audience = 'members'::public.audience) = (cardinality(audience_members) > 0))),
     CONSTRAINT factions_descent_check CHECK ((descent = ANY (ARRAY['either'::text, 'father'::text, 'mother'::text, 'oath'::text])))
 );
@@ -157,6 +158,11 @@ CREATE POLICY factions_update ON public.factions FOR UPDATE USING ((private.is_c
 -- Name: COLUMN factions.ai_provenance; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.factions.ai_provenance IS '{ generatorType, provider, model, generatedAt, edited } when this row (or its image) came from an AI generator. Null = no known AI involvement -- not backfilled for pre-existing rows (unknowable; see #606).';
+
+--
+-- Name: COLUMN factions.name_culture_id; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.factions.name_culture_id IS 'The name culture this faction pins, for the names of its people. A uuid is a roll_tables row of the campaign, anything else a library_roll_tables id.';
 
 --
 -- Name: COLUMN factions.setting_source; Type: COMMENT; Schema: public; Owner: -

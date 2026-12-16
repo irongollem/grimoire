@@ -47,7 +47,7 @@ vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: mocks
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaign: { id: "c1" } }) }));
 
 // Whether the Familiar exists for this user and campaign: the walk is its, so the page offers it only then.
-vi.mock("@/composables/ask/useCanAsk", () => ({ useCanAsk: () => canAsk }));
+vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanAskInWords: () => canAsk }));
 vi.mock("@/composables/canon/useCanonWalkSkips", () => ({ useCanonWalkSkips: () => ({ skipped: ref(new Set()), isSuccess: ref(true) }) }));
 vi.mock("@/composables/canon/useCanonArcs", () => ({ useCanonArcs: () => ({ data: ref([]), isSuccess: ref(true) }) }));
 // The page's search also reads peoples, habitats and the table's lines (#1279 item 24); none of these tests searches them.

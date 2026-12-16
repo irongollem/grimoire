@@ -29,6 +29,7 @@ import { upgradePartyMemberResources } from "@/lib/campaign/legacyResources";
 import { upgradeEncounterCoins, upgradePartyMemberCoins } from "@/lib/campaign/legacyCoins";
 import { upgradeLegacyGameSystem } from "@/lib/campaign/legacyGameSystem";
 import { clearedAudience, clearedDocumentAudience } from "@/lib/campaign/audienceUpgrade";
+import { restoredNameCulture } from "@/lib/campaign/nameCulturePin";
 import type { LinkKind } from "@edge-shared/worldLinkCatalogue.ts";
 import {
   sortByHierarchy,
@@ -708,7 +709,9 @@ export function remapSpeciesForImport(row: Row, ctx: ImportRemapCtx): Row {
   const subraces = Array.isArray(own.subraces)
     ? (own.subraces as Row[]).map((sub) => ({ ...sub, features: remapFeatureMap(sub.features, ctx.idMap) }))
     : own.subraces;
-  return remapLibraryRowForImport(withWalkSpeedRow({ ...own, features, subraces }), ctx);
+  // The culture it names is a campaign roll table, which a bundle does not carry: a library culture stays, an account's own is cleared.
+  const culture = "name_culture_id" in own ? { name_culture_id: restoredNameCulture(own.name_culture_id, ctx.idMap, false) } : {};
+  return remapLibraryRowForImport(withWalkSpeedRow({ ...own, features, subraces, ...culture }), ctx);
 }
 
 /** A species' `features` map with each trait row's id replaced by the importer's own copy of it. */
@@ -945,6 +948,7 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
       user_id: userId,
       parent_id: rCamp(loc.parent_id, idMap),
       npc_owner_id: rCamp(loc.npc_owner_id, idMap),
+      name_culture_id: restoredNameCulture(loc.name_culture_id, idMap, false),
       map_pins: [],
     })));
     if (bundle.store_items?.length) {
@@ -1098,6 +1102,7 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
       id: idMap.get(f.id as string) ?? crypto.randomUUID(),
       campaign_id: campaignId,
       user_id: userId,
+      name_culture_id: restoredNameCulture(f.name_culture_id, idMap, false),
     })));
     if (bundle.faction_npcs?.length) {
       await batchInsert("faction_npcs", bundle.faction_npcs.map((fn) => ({

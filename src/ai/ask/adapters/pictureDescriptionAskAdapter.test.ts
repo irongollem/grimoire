@@ -4,10 +4,10 @@ import type { AskProposal } from "@edge-shared/agent/askContract";
 import { describeShapes } from "@/scriptorium/public/lib/describeShapes";
 
 const mocks = vi.hoisted(() => ({ start: vi.fn() }));
-const state = vi.hoisted(() => ({ aiEnabled: true, affordable: true, activeCampaignId: "camp-1" as string | null }));
+const state = vi.hoisted(() => ({ canGenerate: true, affordable: true, activeCampaignId: "camp-1" as string | null }));
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ get isAiEnabled() { return state.aiEnabled; }, get activeCampaignId() { return state.activeCampaignId; }, activeCampaign: { name: "Sugarwell" } }),
+  useCampaignStore: () => ({ get canGenerate() { return state.canGenerate; }, get activeCampaignId() { return state.activeCampaignId; }, activeCampaign: { name: "Sugarwell" } }),
 }));
 vi.mock("@/composables/ai/useAiCredits", () => ({
   useAiCredits: () => ({ costOf: (_key: string, opts?: { size?: string }) => (opts?.size === "1024x1024" ? 4 : 6), affordable: () => state.affordable }),
@@ -35,7 +35,7 @@ describe("usePictureDescriptionAskAdapter", () => {
   beforeEach(() => {
     mocks.start.mockReset().mockResolvedValue({ jobId: "j1" });
     started.mockReset();
-    Object.assign(state, { aiEnabled: true, affordable: true, activeCampaignId: "camp-1" });
+    Object.assign(state, { canGenerate: true, affordable: true, activeCampaignId: "camp-1" });
     Object.assign(panel, { target: true, campaign: "camp-1" });
     openPanel();
   });
@@ -68,9 +68,9 @@ describe("usePictureDescriptionAskAdapter", () => {
 
   it("blocks with AI off, a short balance, and an empty or overlong scene", () => {
     const adapter = usePictureDescriptionAskAdapter();
-    state.aiEnabled = false;
+    state.canGenerate = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("system");
-    state.aiEnabled = true;
+    state.canGenerate = true;
     state.affordable = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("credits");
     state.affordable = true;

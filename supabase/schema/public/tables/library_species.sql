@@ -32,6 +32,7 @@ CREATE TABLE public.library_species (
     doll jsonb,
     focal_point_checked_at timestamp with time zone,
     features jsonb DEFAULT '{}'::jsonb NOT NULL,
+    name_culture_id text,
     CONSTRAINT library_species_doll_is_object CHECK (((doll IS NULL) OR (jsonb_typeof(doll) = 'object'::text))),
     CONSTRAINT library_species_features_object CHECK ((jsonb_typeof(features) = 'object'::text)),
     CONSTRAINT library_species_ruleset_check CHECK ((ruleset = ANY (ARRAY['2014'::text, '2024'::text]))),
@@ -103,6 +104,11 @@ COMMENT ON COLUMN public.library_species.doll IS 'Canonical paper doll for this 
 -- Name: COLUMN library_species.features; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.library_species.features IS 'Character level -> ids of the class_features rows (kind species_trait) the species grants, the shape system_classes.features has. A subrace holds its own `features` the same way.';
+
+--
+-- Name: COLUMN library_species.name_culture_id; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.library_species.name_culture_id IS 'The name culture a member of this species is named from, a library_roll_tables id.';
 
 --
 -- Name: TABLE library_species; Type: ACL; Schema: public; Owner: -

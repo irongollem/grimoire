@@ -1,3 +1,4 @@
+import type { AiLevel } from "@edge-shared/aiLevels.ts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { safeSessionStorage } from "@/lib/safeLocalStorage";
 import { mount, flushPromises } from "@vue/test-utils";
@@ -45,12 +46,12 @@ const sitting = (id: string, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-function setUp(aiEnabled: boolean | null) {
+function setUp(aiLevel: AiLevel | null) {
   setActivePinia(createPinia());
   useAuthStore().user = { id: "u1" } as User;
   const campaign = useCampaignStore();
   campaign.activeCampaignId = "c1";
-  campaign.activeCampaign = { id: "c1", user_id: "u1", name: "Sugarwell", ai_enabled: aiEnabled } as Campaign;
+  campaign.activeCampaign = { id: "c1", user_id: "u1", name: "Sugarwell", ai_level: aiLevel } as Campaign;
 }
 
 async function mountView() {
@@ -92,7 +93,7 @@ beforeEach(() => {
 
 describe("TableStartView", () => {
   beforeEach(() => {
-    setUp(true);
+    setUp("everything");
     fake.seed("party_members", [member("m1", "Inkling"), member("m2", "Glint")]);
   });
 
@@ -175,7 +176,7 @@ describe("TableStartView", () => {
 
 describe("TableStartView: where a campaign begins", () => {
   beforeEach(() => {
-    setUp(true);
+    setUp("everything");
     fake.seed("party_members", [member("m1", "Inkling")]);
     fake.seed("quests", [{ id: "q1", campaign_id: "c1", user_id: "u1", title: "The Locked Workshop" }]);
   });
@@ -210,7 +211,7 @@ describe("TableStartView: where a campaign begins", () => {
 
 describe("TableStartView: picking the story up", () => {
   beforeEach(() => {
-    setUp(true);
+    setUp("everything");
     fake.seed("party_members", [member("m1", "Inkling"), member("m2", "Glint")]);
     fake.seed("locations", [{ id: "l1", campaign_id: "c1", user_id: "u1", name: "The Cellar" }]);
   });
@@ -260,7 +261,7 @@ describe("TableStartView: picking the story up", () => {
 describe("TableStartView with AI off", () => {
   // Bug caught: an open sitting reopened on a campaign whose AI was switched off, onto a screen that refuses every turn.
   it("does not go into an open sitting while AI is off", async () => {
-    setUp(false);
+    setUp("search");
     fake.seed("party_members", [member("m1", "Inkling")]);
     fake.seed("agent_sessions", [sitting("going")]);
     const { wrapper, router } = await mountView();
@@ -270,8 +271,8 @@ describe("TableStartView with AI off", () => {
   });
 
   // Bug caught: the start screen offering a sitting whose first turn the server refuses.
-  it.each([false, null])("says so and offers nothing to sit down to when ai_enabled is %s", async (flag) => {
-    setUp(flag);
+  it.each(["none", "search", null] as const)("says so and offers nothing to sit down to when ai_level is %s", async (level) => {
+    setUp(level);
     const { wrapper } = await mountView();
     expect(wrapper.text()).toContain("AI is off for this campaign");
     expect(wrapper.findAll("button").some((b) => b.text() === "Sit down")).toBe(false);

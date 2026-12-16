@@ -268,7 +268,7 @@ The "Generate" button opens the `puzzle` card in the Familiar (#1270; no panel) 
 
 - **What to make** — free-text prompt for the AI
 - **Type** and **Difficulty** — chips, both optional
-- **Room illustration** toggle, on when the button opens the card (when the campaign's AI Assistant is on)
+- **Room illustration** toggle, on when the button opens the card (when the campaign is at Everything)
 
 The generator produces a complete puzzle pre-filled into the editor. The text call goes through the `generate-entity-text` edge function (generator `puzzle`, charged as `puzzle_generation`), like every other entity generator.
 
@@ -326,13 +326,20 @@ The shared campaign realtime registry listens for `puzzle_rooms` changes. Becaus
 
 ## Roll Tables
 
+*Epic #1449 (15 Dec 2026) redesigned tables as generators; the decisions are in [ask-grimoire.md](ask-grimoire.md#design-record-grimoire-works-without-ai). Until then a table was one die with ranges and nothing else.*
+
 ### What they are
 
-Roll tables are random-result tables built around a single die. They are used for wandering monster tables, random event tables, and similar "what happens next?" mechanics. Each entry covers an inclusive numeric range; rolling the die lands on one entry.
+Roll tables are random-result tables: wandering monsters, random events, names, and similar "what happens next?" mechanics. A table is rolled in one of two ways, chosen per table:
+
+- **Die ranges**: a die (`roll_tables.dice`), each entry covering an inclusive range of it.
+- **Weights**: no die (`dice` is null), each entry holding a `weight` (its share). The most a table adds up to is 9999.
 
 ### How DMs use them
 
-Roll Tables live on their own page (`/roll-tables`; until #1437 n3 they were fully inline in the Dungeon Craft hub with no route of their own). A table opens as its own page at `/roll-tables/:id`; the "New Roll Table" button opens the editor there.
+Roll Tables live on their own page (`/roll-tables`; until #1437 n3 they were fully inline in the Dungeon Craft hub with no route of their own). A table opens as its own page at `/roll-tables/:id`; the "New Roll Table" button opens the editor there. Each card and row also has **Roll** (`RollTablesList`), a sibling of the card's link rather than inside it, which opens the table's card in the Familiar without opening its page (not offered on a row that a click is currently selecting).
+
+The editor's **Rolled as** control (*Die ranges* / *Weights*) switches a table over and keeps every entry: a range's width becomes its weight, and weights become ranges on the smallest die that holds them (d100 at most, shared out in proportion). The die picker is shown only for ranges. A new table starts as ranges on a d8.
 
 ### Die types
 
@@ -342,21 +349,34 @@ Roll Tables live on their own page (`/roll-tables`; until #1437 n3 they were ful
 
 Each entry has:
 
-- **Range** — min and max (inclusive) within 1–die_max
-- **Label** — required display text shown when the result is rolled
-- **Linked encounter** — optional FK into Encounters; displayed as "Open encounter →" in results
-- **Notes** — optional free-text DM note shown alongside the rolled entry
+- **Range** (min and max, inclusive, within 1–die_max) on a die table, or **Weight** (a whole number of 1 or more) on a weighted one
+- **Label**: required display text shown when the result is rolled. It may name other tables (below)
+- **Roll twice more and keep both** (`roll_twice`, absent when off): this result throws the same table twice more, leaving such entries out, and joins the two
+- **Thing and blurb**: see "Table questions" below
+- **Linked encounter**: optional FK into Encounters; displayed as "Open encounter →" in results
+- **Notes**: optional free-text DM note shown alongside the rolled entry
 
-The editor validates ranges in real time — overlapping ranges and out-of-bounds values block saving. Sparse coverage (e.g. only rolls 1–3 on a 1d6) is intentional and allowed ("no encounter" on high rolls).
+The editor validates in real time: overlapping ranges, out-of-bounds values and bad weights block saving and rolling. Sparse coverage (e.g. only rolls 1–3 on a 1d6) is intentional and allowed ("no encounter" on high rolls).
 
-### Live roll panel
+### A table inside an entry
 
-A sticky panel on the right side of the detail shows:
+A label holds the token `{{table:<id>}}`, an own table's uuid or a library table's id; rolling the entry rolls that table in place. In the editor, `@` in the label offers the campaign's and the switched-on books' tables, and each token is drawn as an `@Name` chip (`TableTextField`, DOM helpers in `src/lib/rollTables/tableField.ts`); a table that is gone reads "@missing table". The read-only view and the library sheet (`RollTableEntryList`) show the same chips.
 
-- A **Roll** button that simulates the die and matches to an entry
+The engine follows tokens at most 5 tables below the one rolled, and refuses a table that is already being rolled, so neither a table naming itself nor a cycle through others can loop. The editor also refuses to save an entry that names its own table, and says so under the row.
+
+### Rolling
+
+The rules are in `src/lib/rollTables/` (`engine.ts`, `weights.ts`, `refs.ts`), pure and shared with the edge functions. A roll is seeded, so a seed reads the same everywhere, and it returns a **trace**: the outer roll with each nested roll under it (`RollTrace`).
+
+A panel on the right side of the detail shows:
+
+- A **Roll** button ("Roll 1d8", or "Roll" for a weighted table) and, once the table is saved, **Roll in the Familiar**
 - The raw rolled value in large text
-- The matched entry's label, any linked encounter link, and per-entry notes
+- The result, any linked encounter link, per-entry notes, and the trace
 - "No entry covers this result" if the roll falls in a gap
+- A footer: the entry count with the die range, or "Total weight N · M entries · no die"
+
+A library table rolls where it is, without being copied: its sheet has **Roll in the Familiar**, and the list's **Roll** works on it too. Both, like every Familiar roll, are offered only where the Familiar can open (a campaign is active).
 
 ### Campaign scoping
 
@@ -379,6 +399,24 @@ The AI returns a full table (name, CR-tier tags, one-line description, and entri
 
 The system prompt is stored in `ai_system_prompts` (`generator_type = 'roll_table'`); the credit cost is `roll_table_generation` in `ai_generation_credit_costs`. Both seeded in migration `20260623000003_roll_table_ai_generation.sql`.
 
+### Name cultures (#1449)
+
+A **culture** is a roll table with `name_patterns` set (null on an ordinary table), on `roll_tables` and `library_roll_tables` alike (migration `20261216095330`). `name_patterns` lists the shapes it builds, from the fixed vocabulary `family`, `given_short`, `given_compound`, `given_family`, `compound_given_family`, `compound_given_house` (a CHECK holds it to that list, at least one, and `dice` null: a culture is rolled by weights, parts drawn by slot, never by a die). Its entries carry `slot` (`start` or `end`) and `concept` beside `label` (the part's text, lower case) and `weight`; a part in both lists is two entries. A place, a faction or a species points at a culture by `name_culture_id` (text on `locations`, `factions`, `species`, `library_species`): a uuid names the campaign's own roll table, anything else a `library_roll_tables` id, the same convention as `{{table:<id>}}`. No FK can hold the two kinds, so `supabase/checks/content_integrity.sql` does. Copy to campaign follows a pinned table to its copy, keeps one the target can see and otherwise clears the pin and reports "Name culture"; a backup restore follows it to the restored table; a world bundle, which carries no roll tables, keeps a library pin and clears a uuid one (`src/lib/campaign/nameCulturePin.ts`).
+
+**The library book `grimoire-names`** ("Grimoire Names", eleven cultures: ids `grimoire_names_<file stem>`, hyphens as underscores) is opt-in per campaign like the other Grimoire books and is not in `enable_default_sources`. The maintainer keeps editing its drafts (one markdown file per culture, outside the repo, in `grimoire-designs/analog-generators/content/names/`), so the content migration is generated, never hand-written:
+
+```bash
+node scripts/names/build-migration.mjs            # Mode 1: rewrites supabase/migrations/*_name_cultures_content.sql in place (while it is unpushed)
+node scripts/names/build-migration.mjs --new      # Mode 2 (after that migration has shipped): a fresh migration via `supabase migration new`; prints its path
+node scripts/names/build-migration.mjs --stdout   # print the SQL
+```
+
+Add a directory as the first argument to read other drafts. The SQL is the same either way: the book row and each culture upserted by an id from the file name (editing the parts never changes it), the library species that use a culture set, and any `grimoire-names` row whose file is gone deleted (first clearing every pin on it, on `library_species`, `species`, `locations` and `factions`, and turning a `{{table:<id>}}` token to it in a campaign table's entries into "(missing table)", the engine's own wording). An `Examples:` line in a draft is for readers only and is not loaded: the Invented engine trains on a culture's parts plus names built from them (and on the campaign's own names when it learns from the world). Half-elf and half-orc use the human grid; a DM pins a culture on the place, faction or species for a mixed heritage. The demo copy (`private.copy_demo_template`) refuses a template whose place, faction or species pins a uuid roll table the template does not carry. Same drafts, byte-identical SQL. It stops with `file:line: message` on a part with no concept, a duplicate in a list, an unknown pattern, a missing section or a pattern whose list is empty. Apply locally with `docker exec -i supabase_db_grimoire psql -U postgres -v ON_ERROR_STOP=1 -1 < <file>`; migrations auto-apply from CI on push. The shared frame (book row, stable ids, upsert and prune, writing, escaping) is `scripts/content-books/frame.mjs`; `scripts/names/` holds only the names format. `scripts/names/drafts.test.ts` parses the real drafts when the directory exists (it skips, saying so, in CI).
+
+**The library book `grimoire-tables`** ("Grimoire Tables", 23 ordinary roll tables: ids `grimoire_tables_<file stem>`, hyphens as underscores, the ids `src/lib/rollTables/tablesBook.ts` names) is opt-in per campaign like `grimoire-names` and not in `enable_default_sources`; the composite generators (NPC, Trinket, Rumour, later Tavern, Shop, Wilderness) roll these, never a DM's copy. The drafts are one markdown file per table in `grimoire-designs/analog-generators/content/tables/`, loaded by `scripts/tables/build-migration.mjs` through the same frame (Mode 1, `--new`, `--stdout`; see `scripts/tables/README.md`): exactly a standard die's worth of entries makes a die table, any other count a weighted one. An entry may carry one creature mark, `[[Name]]` / `[[Name|shown text]]`, which the builder turns into the entry's `ref` (`{kind: "monster", id}`) through `scripts/tables/creatureLinks.mjs`; `content_integrity.sql` fails a deploy whose library table names a monster the library lacks. The five `weather-*` tables are flavour to roll, not the weather engine (#1086).
+
+**Editing a culture (frame 12 of the analog-generators board).** `RollTableDetailView` reads `name_patterns != null` as "this is a culture" and swaps the entry list for `CultureEditor.vue` (`CulturePartsColumn.vue` per column; rules in `src/lib/dungeon-features/cultureEditor.ts`): a **Patterns** row of toggle chips (the last one on cannot be turned off, and says so), a **Starts** and an **Ends** column (from `md`, stacked on a phone) whose parts are an input for the text and one for the concept, a **Defaults** card (the biome and era cells of `HUMAN_GRID` that name this culture; shown only for a library culture, since a DM's copy has a uuid no cell names). A part without a concept shows an inline error under its row and blocks Save with the same words; parts are saved trimmed, as typed, weight 1, and never go through range validation. The page is titled "<Name> · name parts". The die, ranges, weights, roll-twice, links and notes controls are not offered on a culture (they mean nothing for a part); Roll, Roll in the Familiar and Send to the table are not offered on a culture (a part is not rolled and the players cannot be asked to pick from parts): the panel has one **Build names** button (needs the culture saved) that opens the Familiar on a Name card with this culture picked (`useAskUiStore().openNames(id)`; a library culture's sheet has the same button). A culture is also left out of every list that offers tables to roll, place or link: the `{{table:}}` picker, the Atlas's Prepared Here picker, a road's table, the dashboard card's table, and the placed-table reads (`withoutCultures` in `lib/dungeon-features/cultureEditor.ts`). The species editor's **Names** field (`NameCulturePicker`, "Automatic (by species, biome and era)" when empty) writes `species.name_culture_id`. Whether a table is a culture is fixed when it is made: **Kind: Rolled table / Name culture** appears on the new-table form only (a culture starts with `family` and `given_short`, no die), and a saved table is never converted either way. `LibraryRollTableSheet` shows a library culture with the same component read only; "Use in campaign" copies it (slots, concepts and patterns kept) and lands in the editor. The list's cards badge a culture "Names" instead of "weighted".
+
 ### Table questions: sending a table to the players (#1212)
 
 A roll table is a list of options, so it has a second use: the DM sends it to the table as a **question**. The maintainer found the need choosing pets with two child players (16 Nov 2026): the only way to let them choose was a hand-made page with every pet's picture, a short read-aloud line and a Pick button. It worked because the children could see the options.
@@ -388,6 +426,8 @@ A roll table is a list of options, so it has a second use: the DM sends it to th
 - **Each picks their own** (`pick`): every player chooses for their own character. The DM sets whether a pick is exclusive ("only one of each at this table"), and whether it is a **gift** ("what they pick is theirs", below).
 - **The table votes** (`vote`): the DM watches the tally and closes it when they choose; the result is the DM's call (`outcome_option_id`, or none), never an engine's.
 - **Each rolls** (`roll`): a player rolls the table from their own screen. The server rolls.
+
+**A question is one roll on a plain list** (#1449, `questionEntries` in `src/lib/tableQuestions/options.ts`). A weighted table, one with "roll twice" entries, or a die table with a line whose nested roll came to nothing, is sent through `questionShape`: cumulative shares as ranges, the die being the total, and "roll twice" entries not among the options. Tables named inside entries are rolled once, as the question is sent, so players read plain words.
 
 **A vote is hidden while it is open** (decision 2), so nobody copies the first answer; the DM may switch one to open, also while it runs. **Session scheduling stays its own thing** (decision 3): a planned session (`campaign_sessions` with a `scheduled_on`, since #1437 `session_proposals` is gone) collects availability, which is a vote too, but it is not folded in.
 
@@ -458,7 +498,7 @@ Tables carry an optional CR tier for filtering: `Any`, `CR 0–4`, `CR 5–10`, 
 
 ### AI loot generator (#602)
 
-**Card:** the `loot_table` card in the Familiar (#1270; no panel), opened from the Item Vault Loot tables tab's **Generate** action and run by `lootTableAskAdapter.ts`. Inputs: concept (500 chars), tier (chips, CR 5–10 chosen when the card opens), and a "Skip items that need attunement" toggle. The pane previews every entry with its chance and names what the Vault lacks in a note, and **Create** writes what resolved. `ai_enabled`- and credit-gated like every other generator — not plan-gated (24 Sep 2026 policy).
+**Card:** the `loot_table` card in the Familiar (#1270; no panel), opened from the Item Vault Loot tables tab's **Generate** action and run by `lootTableAskAdapter.ts`. Inputs: concept (500 chars), tier (chips, CR 5–10 chosen when the card opens), and a "Skip items that need attunement" toggle. The pane previews every entry with its chance and names what the Vault lacks in a note, and **Create** writes what resolved. Gated on the campaign being at Everything (`ai_level`) and on credits, like every other generator — not plan-gated (24 Sep 2026 policy).
 
 **Server-path only.** `supabase/functions/generate-loot/index.ts`. Its whole value is a candidate block built from vectors only the service-role client can read.
 

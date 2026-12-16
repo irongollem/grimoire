@@ -18,7 +18,7 @@ vi.mock("@edge-shared/edgeError.ts", () => ({ edgeErrorMessage: async () => "edg
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ user: { id: "u1" } }) }));
 const campaignState = vi.hoisted(() => ({ activeGameSystem: "dnd5e-2024" as string }));
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ isAiEnabled: true, activeGameSystem: campaignState.activeGameSystem }),
+  useCampaignStore: () => ({ canGenerate: true, activeGameSystem: campaignState.activeGameSystem }),
 }));
 vi.mock("@/composables/rules/useOptionalRules", () => ({ useIsRuleEnabled: () => ({ value: true }) }));
 const parse = vi.fn((x: unknown) => x);

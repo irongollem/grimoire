@@ -178,6 +178,7 @@ serve(serveUser(async ({ user, req, report }) => {
   // DMs only: this reads DM-only campaign content with the service role (see
   // _shared/campaignAccess.ts for why a player member must not get through).
   const load = await loadAiCampaign<QuestCampaign>(admin, campaign_id, user.id, {
+    call: "generate-quest",
     columns: ["game_system"],
   });
   if (!load.ok) return load.response;

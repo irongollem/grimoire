@@ -1,7 +1,7 @@
 // ── Random encounter / wandering monster tables (issue #120) ─────────────────
 //
-// Each table has a fixed die (1d4 ... 1d100) and a flat list of entries
-// addressed by inclusive ranges. Entries can either reference an Encounter
+// Each table has a die (1d4 ... 1d100) and a flat list of entries addressed by
+// inclusive ranges, or no die and a weight per entry (#1449). Entries can either reference an Encounter
 // from the bestiary (the canonical source) or fall back to a free-text label
 // for results the DM hasn't built an Encounter entity for yet.
 //
@@ -27,6 +27,9 @@ export const ROLL_TABLE_DIE_MAX: Record<RollTableDie, number> = {
   "1d100": 100,
 };
 
+/** The two lists a name culture draws its parts from. */
+export type NamePartSlot = "start" | "end";
+
 export type RollTableEntry = {
   /** Stable client-side uuid for v-for keying + reorder safety. */
   id: string;
@@ -34,9 +37,14 @@ export type RollTableEntry = {
   min: number;
   /** Inclusive range end (>= min, <= die_max). */
   max: number;
+  /** This entry's share of a weighted table (>= 1); `min`/`max` are ignored there. */
+  weight?: number;
+  /** Rolling this rolls the same table twice more, leaving such entries out. */
+  roll_twice?: boolean;
   /** Display label / free-text description. Required even when an
    *  encounter is linked — used as the headline shown when the result is
-   *  rolled, the encounter's name is shown as a sub-line. */
+   *  rolled, the encounter's name is shown as a sub-line. A `{{table:<id>}}`
+   *  token in it rolls that table (`lib/rollTables/refs.ts`). */
   label: string;
   /** Optional FK into `encounters` — we never JOIN on this server-side,
    *  the client resolves it via `useEncounters()` for display + navigation. */
@@ -48,11 +56,18 @@ export type RollTableEntry = {
   /** One or two plain sentences a player reads under the picture when the table is
    *  sent as a question (#1212). Unlike `notes`, players see it. */
   blurb?: string | null;
+  /** A name culture's part (`name_patterns` set on the table, #1449): which list it is drawn from. `label` is the part's text. */
+  slot?: NamePartSlot;
+  /** A name culture's part: what it means (`bird`, `late, kept`), shown under a name and edited like any entry. */
+  concept?: string;
 };
 
 /** A roll table, as `roll_tables` holds it. */
-export type RollTable = Omit<Tables<"roll_tables">, "dice" | "entries" | "ai_provenance"> & {
-  dice: RollTableDie;
+export type RollTable = Omit<Tables<"roll_tables">, "dice" | "entries" | "ai_provenance" | "name_patterns"> & {
+  /** Null on an ordinary table; a name culture lists the name shapes it builds (#1449), and has no die. */
+  name_patterns?: string[] | null;
+  /** Null when the table is weighted. */
+  dice: RollTableDie | null;
   entries: RollTableEntry[];
   ai_provenance?: AiProvenance | null;
 };
@@ -61,7 +76,7 @@ export type RollTableInsert = Omit<
   TablesInsert<"roll_tables">,
   "id" | "user_id" | "created_at" | "updated_at" | "dice" | "entries" | "ai_provenance"
 > & {
-  dice: RollTableDie;
+  dice: RollTableDie | null;
   entries?: RollTableEntry[];
   ai_provenance?: AiProvenance | null;
 };
@@ -78,11 +93,19 @@ export type LibraryRollTableEntry = {
   max: number;
   label: string;
   notes: string | null;
+  weight?: number;
+  roll_twice?: boolean;
+  /** A name culture's part: which list it is drawn from (`label` is its text). */
+  slot?: NamePartSlot;
+  /** A name culture's part: what it means. */
+  concept?: string;
 };
 
 /** A Grimoire-authored roll table (#1060), as `library_roll_tables` holds it; copied into the DM's own table on use. */
-export type LibraryRollTable = Omit<Tables<"library_roll_tables">, "dice" | "entries"> & {
-  dice: RollTableDie;
+export type LibraryRollTable = Omit<Tables<"library_roll_tables">, "dice" | "entries" | "name_patterns"> & {
+  /** Null on an ordinary table; a name culture lists the name shapes it builds (#1449), and has no die. */
+  name_patterns?: string[] | null;
+  dice: RollTableDie | null;
   entries: LibraryRollTableEntry[];
 };
 

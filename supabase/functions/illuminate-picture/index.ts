@@ -48,8 +48,8 @@ serve(serveUser(async ({ user, req, report }) => {
   if (!validation.ok) return jsonError(400, validation.error, "That picture request was not valid.");
   const { campaign_id: campaignId, document_id: documentId, action, size, image_b64, mask_b64, look } = validation.request;
 
-  // Cheap, early, before any credit reservation: DM first, then the AI switch.
-  const load = await loadAiCampaign(admin, campaignId, user.id);
+  // Cheap, early, before any credit reservation: DM first, then the AI setting.
+  const load = await loadAiCampaign(admin, campaignId, user.id, { call: "illuminate-picture" });
   if (!load.ok) return load.response;
 
   // Ink sketch, watercolour and match restyle a picture that may show a real person. The client pre-flights the

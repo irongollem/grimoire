@@ -38,7 +38,7 @@ import VaultTabs from "@/components/items/VaultTabs.vue";
 const { open: openGenerator } = useOpenGenerator();
 const { offers } = useGameSystem();
 const campaignStore = useCampaignStore();
-const rulesAiAvailable = computed(() => campaignStore.isAiEnabled && offers("rules-ai"));
+const rulesAiAvailable = computed(() => campaignStore.canGenerate && offers("rules-ai"));
 // The same layout key LootTablesList's grid reads.
 const layout = useListLayout("loot-tables", "grid");
 </script>

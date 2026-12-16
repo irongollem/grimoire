@@ -1,3 +1,4 @@
+import type { AiLevel } from "@edge-shared/aiLevels.ts";
 import { flushPromises, mount } from "@vue/test-utils";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import { createPinia, setActivePinia } from "pinia";
@@ -12,11 +13,11 @@ import { PAUSE_MS, useManualSuggestions } from "./useManualSuggestions";
 
 const pages = [{ id: "a", title: "A" }, { id: "b", title: "B", summary: "about b" }];
 
-function setup(opts: { aiEnabled?: boolean; hasResults?: boolean } = {}) {
+function setup(opts: { aiLevel?: AiLevel; hasResults?: boolean } = {}) {
   setActivePinia(createPinia());
   const store = useCampaignStore();
   store.activeCampaignId = "c1";
-  store.activeCampaign = { id: "c1", ai_enabled: opts.aiEnabled ?? true } as never;
+  store.activeCampaign = { id: "c1", ai_level: opts.aiLevel ?? "everything" } as never;
   const query = ref("");
   const hasResults = ref(opts.hasResults ?? false);
   let out!: ReturnType<typeof useManualSuggestions>;
@@ -65,7 +66,7 @@ describe("useManualSuggestions", () => {
   });
 
   it("sends nothing with the campaign's AI off (nothing typed goes to a model)", async () => {
-    const { query, out } = setup({ aiEnabled: false });
+    const { query, out } = setup({ aiLevel: "none" });
     query.value = "hide an npc";
     await settle();
     expect(invoke).not.toHaveBeenCalled();

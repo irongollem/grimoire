@@ -118,6 +118,7 @@ serve(serveUser(async ({ user, req, report }) => {
   // DMs only, not every member: this reads backstories and DM-only ties
   // with the service role, and its notes would carry those secrets to a player.
   const load = await loadAiCampaign<ConnectionCampaign>(admin, campaign_id, user.id, {
+    call: "suggest-connections",
     columns: ["game_system", "current_year", "current_month", "current_day"],
   });
   if (!load.ok) return load.response;

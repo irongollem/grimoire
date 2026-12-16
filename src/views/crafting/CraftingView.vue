@@ -25,7 +25,7 @@
         @click="handleImport"
       />
       <ListActionButton
-        v-if="campaign.isAiEnabled && offers('rules-ai')"
+        v-if="campaign.canGenerate && offers('rules-ai')"
         :icon="IconGenerate"
         label="Generate"
         @click="openGenerator('recipe')"

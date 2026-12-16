@@ -10,6 +10,7 @@ const push = vi.fn();
 const { count } = vi.hoisted(() => ({ count: vi.fn() }));
 vi.mock("@/lib/usage/usageBuffer", () => ({ count }));
 const canAsk = ref(true);
+const canOpenFamiliar = ref(true);
 const canLookUp = ref(true);
 const phone = ref(false);
 const groups = shallowRef<SearchGroup[]>([]);
@@ -22,7 +23,7 @@ const endSession = vi.fn();
 
 vi.mock("vue-router", async () => ({ useRouter: () => ({ push }), RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub }));
 vi.mock("@/composables/layout/useCanLookUp", () => ({ useCanLookUp: () => canLookUp }));
-vi.mock("@/composables/ask/useCanAsk", () => ({ useCanAsk: () => canAsk }));
+vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanAskInWords: () => canAsk, useCanOpenFamiliar: () => canOpenFamiliar }));
 vi.mock("@/composables/useBreakpoint", async (importOriginal) => {
   const { computed } = await import("vue");
   return { ...(await importOriginal<object>()), useIsMobile: () => phone, useAbove: () => computed(() => !phone.value) };
@@ -59,6 +60,9 @@ import LookupPanel from "./LookupPanel.vue";
 import SideDock from "@/components/layout/SideDock.vue";
 import { useAppUiStore } from "@/stores/ui/app";
 import { useAskUiStore } from "@/stores/ui/ask";
+import { useAuthStore } from "@/stores/auth";
+import { useCampaignStore } from "@/stores/campaign";
+import type { AiLevel } from "@edge-shared/aiLevels.ts";
 import { useLookupUiStore } from "@/stores/ui/lookup";
 import { useQuickCreate } from "@/quickCreate/public/useQuickCreate";
 
@@ -90,6 +94,7 @@ describe("LookupPanel", () => {
     canLookUp.value = true;
     setActivePinia(createPinia());
     canAsk.value = true;
+    canOpenFamiliar.value = true;
     phone.value = false;
     groups.value = HOLD;
     fetching.value = false;
@@ -107,6 +112,19 @@ describe("LookupPanel", () => {
   });
 
   // Bug caught: the hotkey opening the dock with the caret still on the page, so the typing lands on page shortcuts.
+  // Bugs (#1449): a DM with no AI not told why meaning search finds nothing, or told so when it is running.
+  it.each([
+    ["none", true],
+    ["search", false],
+  ] as [AiLevel, boolean][])("a campaign set to %s says it matches words only: %s", async (level, said) => {
+    useAuthStore().membership = { role: "dm" } as never;
+    const campaign = useCampaignStore();
+    campaign.activeCampaignId = "c1";
+    campaign.activeCampaign = { id: "c1", ai_level: level } as never;
+    await opened();
+    expect(body().find('[data-testid="lookup-words-only"]').exists()).toBe(said);
+  });
+
   it("puts the caret in the box when asked to open", async () => {
     await opened();
     expect(document.activeElement).toBe(box().element);
@@ -205,6 +223,7 @@ describe("LookupPanel", () => {
     { allowed: false, query: "" },
   ])("offers no Ask row with AI $allowed and the words '$query'", async ({ allowed, query }) => {
     canAsk.value = allowed;
+    canOpenFamiliar.value = false;
     await opened(query);
     expect(askRow().exists()).toBe(false);
     await box().trigger("keydown", { key: "Enter", ctrlKey: true });
@@ -222,6 +241,26 @@ describe("LookupPanel", () => {
     const ask = useAskUiStore();
     expect(ask.open).toBe(true);
     expect(ask.pendingQuery).toBeFalsy();
+  });
+
+  // Bug caught (#1449 with #1437): at No AI the phone's only way into the Familiar's shelf is this row, and the row
+  // must not put the typed words to it, which would ask a model.
+  it("at No AI offers the row as an opener that carries no words", async () => {
+    canAsk.value = false;
+    await opened("who is Mara");
+    expect(askRow().exists()).toBe(true);
+    expect(askRow().text()).not.toContain("who is Mara");
+    await askRow().trigger("click");
+    const ask = useAskUiStore();
+    expect(ask.open).toBe(true);
+    expect(ask.pendingQuery).toBeFalsy();
+  });
+
+  it("at No AI asks nothing on mod+Enter", async () => {
+    canAsk.value = false;
+    await opened("who is Mara");
+    await box().trigger("keydown", { key: "Enter", ctrlKey: true });
+    expect(useAskUiStore().open).toBe(false);
   });
 
   // Bug caught: the words lost on the way to the Familiar, or left in the box to be searched again.
@@ -340,6 +379,7 @@ describe("LookupPanel", () => {
       { id: "page:/b", kind: "page", label: "Beta", detail: null, to: "/b" },
     ];
     canAsk.value = false;
+    canOpenFamiliar.value = false;
     await opened("al");
     await box().trigger("keydown", { key: "ArrowUp" });
     await box().trigger("keydown", { key: "Enter" });

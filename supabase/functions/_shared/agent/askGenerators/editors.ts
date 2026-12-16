@@ -4,6 +4,7 @@
 import type { AskGenerator } from "../askContract.ts";
 import { image } from "./shared.ts";
 import { NOTES_BUTTON_ONLY } from "./notes.ts";
+import { ANALOG_BUTTON_ONLY } from "./analog.ts";
 
 export const EDITORS_GENERATORS: readonly AskGenerator[] = [
   {
@@ -52,4 +53,4 @@ export const EDITORS_GENERATORS: readonly AskGenerator[] = [
  * that makes one (`npc`), never `npc_sheet`, which has no form to fill when the DM is elsewhere. They open from their
  * page's button, so `generatorsFor` leaves them out of the model's list and `checkProposal` refuses them.
  */
-export const BUTTON_ONLY_GENERATORS: ReadonlySet<string> = new Set([...EDITORS_GENERATORS.map((g) => g.id), ...NOTES_BUTTON_ONLY]);
+export const BUTTON_ONLY_GENERATORS: ReadonlySet<string> = new Set([...EDITORS_GENERATORS.map((g) => g.id), ...NOTES_BUTTON_ONLY, ...ANALOG_BUTTON_ONLY]);

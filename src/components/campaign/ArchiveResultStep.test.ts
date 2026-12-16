@@ -6,14 +6,14 @@ import type { ArchiveSweepRun } from "@/composables/campaign/useArchiveImport";
 import type { ArchivePage } from "@/lib/archiveImport/types";
 
 const mocks = vi.hoisted(() => ({
-  aiEnabled: true,
+  canSmartSearch: true,
   isPro: false,
   createImport: vi.fn(),
   startExtraction: vi.fn(),
   requireCredits: vi.fn(async () => true),
 }));
 
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ get isAiEnabled() { return mocks.aiEnabled; } }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ get canSmartSearch() { return mocks.canSmartSearch; } }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ fromError: (_e: unknown, f: string) => f, info: vi.fn() }) }));
 vi.mock("@/composables/billing/useSubscription", () => ({ useSubscription: () => ({ get isPro() { return ref(mocks.isPro); } }) }));
 vi.mock("@/composables/ai/useOutOfCredits", () => ({ useOutOfCredits: () => ({ requireCredits: mocks.requireCredits }) }));
@@ -75,7 +75,7 @@ const mountResult = () => mount(ArchiveResultStep, { props: { run: run(), pages,
 const startButton = (w: ReturnType<typeof mountResult>) => w.findAll("button").find((b) => b.text() === "Extract details with AI")!;
 
 beforeEach(() => {
-  mocks.aiEnabled = true;
+  mocks.canSmartSearch = true;
   mocks.isPro = false;
   mocks.createImport.mockReset().mockResolvedValue({ id: "text-row" });
   mocks.startExtraction.mockReset().mockResolvedValue({ status: "review" });
@@ -110,10 +110,10 @@ describe("ArchiveResultStep", () => {
     expect(startButton(wrapper).attributes("disabled")).toBeDefined();
   });
 
-  it("is hidden with a one-line reason when the campaign has AI off", () => {
-    mocks.aiEnabled = false;
+  it("is hidden with a one-line reason when the campaign has no smart search", () => {
+    mocks.canSmartSearch = false;
     const wrapper = mountResult();
-    expect(wrapper.text()).toContain("AI is turned off for this campaign");
+    expect(wrapper.text()).toContain("Smart search is off for this campaign");
     expect(wrapper.findAll("input[type=checkbox]")).toHaveLength(0);
   });
 

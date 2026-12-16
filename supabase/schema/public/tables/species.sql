@@ -32,6 +32,7 @@ CREATE TABLE public.species (
     provenance jsonb DEFAULT '{}'::jsonb NOT NULL,
     ai_provenance jsonb,
     features jsonb DEFAULT '{}'::jsonb NOT NULL,
+    name_culture_id text,
     CONSTRAINT species_features_object CHECK ((jsonb_typeof(features) = 'object'::text)),
     CONSTRAINT species_ruleset_check CHECK (((ruleset IS NULL) OR (ruleset = ANY (ARRAY['2014'::text, '2024'::text])))),
     CONSTRAINT species_walk_speed_present CHECK (COALESCE(((jsonb_typeof((speed -> 'walk'::text)) = 'number'::text) OR ((jsonb_typeof(subraces) = 'array'::text) AND jsonb_path_exists(subraces, '$[0]'::jsonpath) AND (NOT jsonb_path_exists(subraces, '$[*]?(!(exists (@."speed"."walk"?(@.type() == "number"))))'::jsonpath)))), false))
@@ -144,6 +145,11 @@ CREATE POLICY species_update ON public.species FOR UPDATE USING (((( SELECT auth
 -- Name: COLUMN species.features; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.species.features IS 'Character level -> ids of the class_features rows (kind species_trait) the species grants, the shape system_classes.features has. A subrace holds its own `features` the same way.';
+
+--
+-- Name: COLUMN species.name_culture_id; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.species.name_culture_id IS 'The name culture a member of this species is named from. A uuid is a roll_tables row of the campaign, anything else a library_roll_tables id.';
 
 --
 -- Name: TABLE species; Type: ACL; Schema: public; Owner: -

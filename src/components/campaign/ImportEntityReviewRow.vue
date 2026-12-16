@@ -143,6 +143,7 @@ const {
   confidence,
   candidates = [],
   generateCredits = null,
+  allowGenerate = true,
 } = defineProps<{
   entry: EntityKindEntry;
   /** The extraction's stable `ref` for this entity — used only to build a
@@ -158,6 +159,9 @@ const {
    *  when this isn't a monster row or the cost isn't known yet. Monsters
    *  only — every other kind ignores this prop entirely. */
   generateCredits?: number | null;
+  /** False where the campaign may not generate (#1449): the Monster Generator is not offered, and a monster the
+   *  page gave no stats for can be created as named instead. */
+  allowGenerate?: boolean;
 }>();
 
 /** The entity's current (possibly DM-edited) payload. Untyped on purpose —
@@ -182,8 +186,8 @@ function humanize(key: string): string {
 
 const isMonsterKind = computed(() => entry.kind === "monsters");
 const canCreate = computed(() => canCreateFromPage(entry.kind, data.value));
-const showCreateOption = computed(() => !isMonsterKind.value || canCreate.value);
-const showGenerateOption = computed(() => isMonsterKind.value);
+const showCreateOption = computed(() => !isMonsterKind.value || canCreate.value || !allowGenerate);
+const showGenerateOption = computed(() => isMonsterKind.value && allowGenerate);
 
 const generateCreditsLabel = computed(() => {
   if (generateCredits === null) return null;

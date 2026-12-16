@@ -59,7 +59,7 @@ export function useMissingPortrait(kind: PortraitKind) {
   const cost = computed(
     () => imageCredits(costOf("entity_image", { size: "1024x1536" })),
   );
-  const enabled = computed(() => campaign.isAiEnabled);
+  const enabled = computed(() => campaign.canGenerate);
   const isPaintingAny = computed(() => paintingId.value !== null);
 
   function isPainting(id: string): boolean {

@@ -3,9 +3,15 @@
  * `useAskConversation` so the conversation and its preview step (`useAskPreviews`) share them without importing each other.
  */
 import { askGenerator, type AskChoice, type AskIdea, type AskProposal, type AskRecordRef, type AskReportDraft } from "@edge-shared/agent/askContract";
+import type { AdvisorId } from "@/lib/ask/askAdvisor";
 import type { AskBind } from "@/lib/ask/askBind";
 import type { WalkStopRef } from "@/lib/canon/canonWalk";
+import type { RollTableRollResult } from "@/lib/rollTables/rollTableRoll";
 import type { AskPreview, AskPreviewShown, AskQuote, AskResultLink, AskRunPart, AskRunResult } from "@/lib/ask/askAdapter";
+import type { RollNeedsBook, RolledDraft, RolledPart, RollOnlyId, RollOutcome } from "@/lib/ask/askRoll";
+
+/** What stands in for anything that would reach a model in a campaign short of Everything (`AiOffNotice` says it too). */
+export const AI_OFF_MESSAGE = "Generative AI is off for this campaign.";
 
 export type ResultPart = AskRunPart & { left?: boolean; retrying?: boolean };
 
@@ -74,6 +80,8 @@ export type AskItem =
       kind: "result";
       id: number;
       name: string;
+      /** Heading words given by the adapter, used as they are instead of "{name} is ready". */
+      heading?: string;
       noun: string;
       review: boolean;
       record: AskRunResult["record"];
@@ -116,8 +124,111 @@ export type AskItem =
    * pressed (or when the walk or the interview has begun), so the chips go quiet.
    */
   | { kind: "walk-choose"; id: number; text: string; answered: boolean }
+  /**
+   * A roll table rolled in the thread (#1449): free, no model. `rolls` is newest first; "Roll again" adds to the front.
+   * The name and die are kept so the card still reads when the table has been deleted.
+   */
+  | { kind: "table"; id: number; tableId: string; tableName: string; dice: string | null; rolls: RollTableRollResult[] }
+  /**
+   * A Name card in the thread (#1449): free, no model. The `seed` makes its six names, so a re-render never rerolls them;
+   * "Roll 6 more" replaces it. `cultureId` is a culture picked when the card opened (the table editor's Build names, a culture
+   * found on the shelf); without it the card starts on Automatic. What else the card needs (species, biome, era, kind, engine) is the DM's to pick on the card.
+   */
+  | { kind: "names"; id: number; seed: number; cultureId?: string }
+  /**
+   * The Weather card (#1449 round 4a): today's sky for the party's place, read from the calendar when drawn. Nothing is
+   * stored on the item and nothing is saved: the sky is the #1086 system's, so there is no weather roller.
+   */
+  | { kind: "weather"; id: number }
+  /**
+   * An advisor card (#1449 round 5, frame 05): a form with a live answer, free, no model. Nothing about it is stored on the
+   * item: the card holds its own fields, and when a page opened it `target` is the token of that page's form (`useAskFormFill`),
+   * which the card reads its starting fields from and Apply writes into.
+   */
+  | { kind: "advisor"; id: number; advisor: AdvisorId; target: string | null }
+  /**
+   * A roll held for the DM's yes (#1449 round 4a, frame 03): "Rolled · not saved yet", a row per part, free. The draft itself
+   * and its seeds are in the thread's `rolls` map (like a preview's `held`); what the card draws is here.
+   */
+  | RolledItem
   | { kind: "upsell"; id: number }
   | { kind: "error"; id: number; message: string };
+
+/** Where a rolled card came from: a proposal's card (its Roll button) or a generator that is only rolled (Trinket, Rumour). */
+export type RolledSource = { kind: "proposal"; proposalItemId: number } | { kind: "only"; generator: RollOnlyId };
+
+/** One row of a rolled card: the part, and whether the DM keeps it (pinned) when the rest is rolled again. */
+export type RolledItemPart = RolledPart & { pinned: boolean };
+
+export type RolledPhase = "needs-book" | "rolling" | "ready" | "saving" | "saved" | "discarded" | "failed";
+
+export interface RolledItem {
+  kind: "rolled";
+  id: number;
+  source: RolledSource;
+  phase: RolledPhase;
+  /** The headline when the draft names no part (a generator whose rows are the whole of it). */
+  fallbackTitle: string;
+  /** What the draft makes ("NPC"), for the discard line; set once rolled. */
+  noun: string;
+  /** What Create says, or null when the draft makes no record (a rumour): the card draws no Create then. */
+  createLabel: string | null;
+  /** The part whose value is the headline, or null. */
+  titleKey: string | null;
+  /** The headline made of several rows, when `titleKey` is null (`RolledDraft.titleTemplate`). */
+  titleTemplate?: string;
+  /** The draft's extra buttons, by label (Copy, Pin to a notice board). */
+  actions: { label: string; doneLabel: string }[];
+  /** The draft can hand its rows to the AI card: the card draws "Flesh this out with AI" when the campaign can ask in words. */
+  canFleshOut: boolean;
+  parts: RolledItemPart[];
+  /** Set while `phase` is "needs-book". */
+  needsBook?: RollNeedsBook;
+  /** Switch it on is under way, or failed. */
+  switching?: boolean;
+  switchFailed?: boolean;
+  /** A save that did not happen, or a part that is empty, said for the DM. */
+  error?: string;
+  /** With a save of unknown outcome (`phase: "failed"`): the list the DM checks before rolling again. */
+  listRoute?: string;
+  /** Once discarded: it went to the AI card, so the line says that and not "Nothing was saved". */
+  handedOff?: true;
+  /** Each extra button's own press, by its index in `actions`. */
+  doneActions: Record<number, "running" | "done" | "failed">;
+  actionErrors: Record<number, string>;
+}
+
+/**
+ * The row Create refuses on: the one that names the thing (an NPC's name), else any empty row. A card whose title is
+ * there may leave the others empty (a campaign with no species rolls an NPC without one, as Quick create did).
+ */
+export function emptyRequiredPart(item: Pick<RolledItem, "parts" | "titleKey">): RolledItem["parts"][number] | undefined {
+  return item.parts.find((p) => p.value.trim() === "" && p.optional !== true && (item.titleKey === null || p.key === item.titleKey));
+}
+
+/** The sentence under a row nothing may be created from: the card says it, and `create` refuses on it. */
+export const rolledEmptyLine = (label: string): string => `${label} is empty. Type something or roll it again.`;
+
+/** A press on a rolled card, as the card reports it. */
+export type RolledPress =
+  | { type: "reroll"; key: string }
+  | { type: "pin"; key: string }
+  | { type: "edit"; key: string; value: string }
+  | { type: "again" }
+  | { type: "create" }
+  | { type: "discard" }
+  | { type: "action"; index: number }
+  | { type: "flesh" }
+  | { type: "switch-on" };
+
+/** The held side of a rolled card: the draft (once rolled), and what a re-roll of the whole card needs. */
+export interface HeldRoll {
+  draft: RolledDraft | null;
+  /** Rolls the card afresh from a seed: "Switch it on" runs it again once the book is on. */
+  run: (seed: number) => Promise<RollOutcome>;
+  startedAt: string;
+  campaignName: string;
+}
 
 export type ReplyItem = Extract<AskItem, { kind: "reply" }>;
 export type NewItem = AskItem extends infer T ? (T extends { id: number } ? Omit<T, "id"> : never) : never;
@@ -138,12 +249,12 @@ export function isWaitingForWords(item: Extract<AskItem, { kind: "proposal" }>, 
 }
 
 /**
- * Quick create waits while the quote is still reading what its inputs name (places, factions, people, ties): it is free
- * and ignores a credit or plan block, but a press before those lists arrive would drop the ids they resolve. It waits on
+ * Roll waits while the quote is still reading what its inputs name (places, factions, people, ties): it is free and
+ * ignores a credit or plan block, but a press before those lists arrive would drop the ids they resolve. It waits on
  * `quote.reading` and on nothing else: a "missing" block is also an empty or over-long concept (a limit on the AI's
  * prompt, which the free route does not send), and those are not loads.
  */
-export function quickWaitsOnLoad(quote: AskQuote | null): boolean {
+export function rollWaitsOnLoad(quote: AskQuote | null): boolean {
   return quote?.reading === true;
 }
 
@@ -164,7 +275,11 @@ export interface AskThreadState {
   campaignId: string;
   items: AskItem[];
   held: Map<number, HeldPreview>;
+  /** The rolled cards held for a yes (`RolledItem`), by item id: parked with the thread like `held`. */
+  rolls: Map<number, HeldRoll>;
   sessionId: string | undefined;
+  /** The campaign's last conversation has been looked for and dealt with, or this thread was started over. */
+  restored: boolean;
 }
 
 export function findItem<K extends AskItem["kind"]>(items: AskItem[], id: number, kind: K): Extract<AskItem, { kind: K }> | undefined {

@@ -30,6 +30,7 @@
           @click="clear"
         />
       </div>
+      <p v-if="source.boxNote" class="mt-1 text-caption text-ink-caution" data-testid="lookup-words-only">{{ source.boxNote }}</p>
     </div>
   </Teleport>
 
@@ -105,7 +106,7 @@
             @hover="focusedIndex = starts.actions + $event"
           />
           <AskSearchRow
-            v-if="canAsk"
+            v-if="familiarRow"
             :query="askWords"
             :touch="!docked"
             :focused="focusedIndex === starts.ask"
@@ -174,9 +175,13 @@ const {
 
 /** Records are searched from two characters, and a question needs as many. */
 const searching = computed(() => query.value.trim().length >= 2);
-/** The ask row is always the last row when asking is allowed; its words are the query only once it is searched. */
+/**
+ * The Familiar's row is always the last row where the Familiar opens; its words are the query only once it is searched,
+ * and only where they may be asked (#1449: at No AI the row opens the Familiar's shelf and carries nothing).
+ */
 const canAsk = source.canAsk;
-const askWords = computed(() => (searching.value ? query.value.trim() : ""));
+const familiarRow = computed(() => canAsk.value || source.canOpenFamiliar.value);
+const askWords = computed(() => (canAsk.value && searching.value ? query.value.trim() : ""));
 const density = computed(() => (docked ? "compact" : "touch"));
 const groups = computed<SearchGroup[]>(() => [...ruleGroups.value, ...campaignGroups.value]);
 
@@ -194,7 +199,7 @@ const rows = computed<(() => void)[]>(() => [
   ...hitsOf(campaignGroups.value).map((hit) => () => showHit(hit)),
   ...pages.value.map((c) => () => follow(c)),
   ...actions.value.map((c) => () => follow(c)),
-  ...(canAsk.value ? [askFamiliar] : []),
+  ...(familiarRow.value ? [askFamiliar] : []),
 ]);
 
 /** Where each block starts in `rows`; the conditions start at 0. */
@@ -209,7 +214,7 @@ const starts = computed(() => {
 /** What stands where the records will be while there are none to show. */
 const searchState = computed<{ text: string; busy: boolean } | null>(() => {
   if (!searching.value) {
-    return rows.value.length === (canAsk.value ? 1 : 0) ? { text: "Type at least 2 characters to search", busy: false } : null;
+    return rows.value.length === (familiarRow.value ? 1 : 0) ? { text: "Type at least 2 characters to search", busy: false } : null;
   }
   if (isFetching.value) return { text: "Searching…", busy: true };
   if (isError.value) return { text: "Search failed. Try again.", busy: false };
@@ -272,7 +277,7 @@ function onEnter(event: KeyboardEvent) {
   if (focusedIndex.value >= 0) return activate(focusedIndex.value);
   // While records are still on their way only a condition keeps its place at the top.
   if (searching.value && isFetching.value && conditions.value.length === 0) return;
-  if (rows.value.length > (canAsk.value ? 1 : 0)) activate(0);
+  if (rows.value.length > (familiarRow.value ? 1 : 0)) activate(0);
 }
 
 function type(value: string | number | null | undefined) {

@@ -16,6 +16,8 @@ const replace = vi.fn();
 const notice = vi.hoisted(() => ({ answer: true }));
 vi.mock("@/composables/ai/useAiUseGate", () => ({ useAiUseGate: () => ({ ensureAiNotice: async () => notice.answer }) }));
 vi.mock("vue-router", async () => ({ useRoute: () => route, useRouter: () => ({ push, replace }), RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub }));
+// The panel makes the mutation "Switch it on" runs (a rolled card whose book is off); no query client is behind these tests.
+vi.mock("@/composables/library/useEnabledSources", () => ({ useEnableSource: () => ({ mutateAsync: vi.fn(async () => undefined) }) }));
 vi.mock("@/composables/useBreakpoint", async (importOriginal) => ({ ...(await importOriginal<object>()), useIsMobile: () => ref(false) }));
 vi.mock("@/lib/motion", () => ({ railTransition: () => ({}), drawerTransition: () => ({}), prefersReducedMotion: () => true }));
 vi.mock("@/composables/ai/useOutOfCredits", () => ({ useOutOfCredits: () => ({ openOutOfCredits: vi.fn() }) }));
@@ -67,6 +69,42 @@ vi.mock("@/composables/canon/useCanonWalkSkips", () => ({ useCanonWalkSkipAction
 vi.mock("@/composables/ask/askHistory", () => ({ loadLastAskConversation: async () => null }));
 vi.mock("@/components/ask/AskGreeting.vue", () => ({ default: { template: '<p data-testid="ask-greeting-stub" />' } }));
 
+// Who may ask in words (#1449); a test flips it.
+const words = ref(true);
+vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanAskInWords: () => words }));
+// The shelf reads tables, books and the game system, and has its own tests.
+vi.mock("@/components/ask/FamiliarShelf.vue", () => ({ __esModule: true, default: { template: '<div data-testid="shelf-stub" />' } }));
+// The Name card has its own tests (it reads cultures, places and people).
+vi.mock("@/components/ask/AskNameCard.vue", () => ({ __esModule: true, default: { template: '<div data-testid="name-card-stub" />' } }));
+// One campaign table behind the Familiar; `tables.ready` is the reads arriving.
+const tables = vi.hoisted(() => ({ arrive: () => undefined as void, hold: () => undefined as void }));
+vi.mock("@/composables/ask/useFamiliarTables", async () => {
+  const { computed, ref: r } = await import("vue");
+  const ready = r(true);
+  tables.arrive = () => { ready.value = true; };
+  tables.hold = () => { ready.value = false; };
+  const table = { id: "t1", name: "Rumours", dice: "1d6", entries: [{ min: 1, max: 6, label: "Fog rolls in" }] };
+  const culture = { id: "c1", name: "Coastal", dice: null, entries: [], name_patterns: ["family"] };
+  return { useFamiliarTables: () => ({ ready, failed: r(false), loaded: computed(() => ready.value), resolve: (id: string) => (id === "t1" ? table : id === "c1" ? culture : null) }) };
+});
+vi.mock("@/composables/tableQuestions/useEntryPictures", async () => {
+  const { ref: r } = await import("vue");
+  return { useEntryPictures: () => r(new Map()) };
+});
+
+// The Rumour and Trinket rollers read tables, items and notice boards (they have their own tests); here a roll lands one fixed part.
+const rolledPart = { key: "rumour", label: "Rumour", value: "Fog rolls in", source: "Grimoire Tables · Rumours", rollable: true };
+const fakeRoller = (id: "rumour" | "trinket") => ({
+  id,
+  roll: async () => ({ ok: true as const, draft: { action: "", noun: id, titleKey: null, parts: [{ ...rolledPart, key: id }], reroll: (_key: string, _seed: number, parts: readonly unknown[]) => parts[0] } }),
+});
+vi.mock("@/ai/ask/rollers/useRumourRoller", () => ({ useRumourRoller: () => fakeRoller("rumour") }));
+vi.mock("@/ai/ask/rollers/useTrinketRoller", () => ({ useTrinketRoller: () => fakeRoller("trinket") }));
+// A rolled rumour's board chooser reads the notice boards; no query client is behind these tests.
+vi.mock("@/ai/ask/rollers/useRumourPin", () => ({ useRumourPin: () => ({ loadBoards: async () => [], pinRumour: vi.fn() }) }));
+// The Weather card reads the calendar, and has its own tests.
+vi.mock("@/components/ask/AskWeatherCard.vue", () => ({ __esModule: true, default: { template: '<div data-testid="weather-card-stub" />' } }));
+
 import AskPanel from "./AskPanel.vue";
 
 /** "Design it with me" asks how first: the walk begins on this press. */
@@ -82,6 +120,8 @@ describe("AskPanel", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     current = adapter;
+    words.value = true;
+    tables.arrive();
     confirmStartOver.mockClear().mockResolvedValue(true);
     transport.mockClear();
     push.mockClear();
@@ -471,6 +511,149 @@ describe("AskPanel", () => {
     transport.mockResolvedValueOnce(sse([{ type: "text", delta: "And Mirel keeps the books." }, done]));
     await ask(w);
     expect(w.getComponent(FamiliarAvatar).props("speaking")).toBe(true);
+    w.unmount();
+  });
+});
+
+describe("AskPanel without words (#1449)", () => {
+  const settle = async () => {
+    await flushPromises();
+    await vi.dynamicImportSettled();
+    await flushPromises();
+  };
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    words.value = false;
+    tables.arrive();
+    transport.mockClear();
+  });
+
+  // Bug caught: a composer, Ooru's greeting or the voice switch shown to a campaign that may not ask a model.
+  it("is the shelf alone: no composer, greeting or voice switch", async () => {
+    useAskUiStore().openPanel();
+    const w = mount(AskPanel, { global: { stubs } });
+    await settle();
+    expect(w.find('[data-testid="shelf-stub"]').exists()).toBe(true);
+    expect(w.find('[data-testid="ask-input"]').exists()).toBe(false);
+    expect(w.find('[data-testid="ask-greeting-stub"]').exists()).toBe(false);
+    expect(w.find('[data-testid="ask-voice"]').exists()).toBe(false);
+    w.unmount();
+  });
+
+  // Bug caught: the thread not told AI is off, so its cards keep their AI buttons.
+  it("tells the thread the campaign's AI is off", async () => {
+    useAskUiStore().openTable("t1");
+    const w = mount(AskPanel, { global: { stubs } });
+    await settle();
+    expect(w.findComponent({ name: "AskThread" }).props("aiOff")).toBe(true);
+    w.unmount();
+  });
+
+  // Bug caught: a table asked for while the reads are on their way rolled never, or rolled again each time they refetch
+  // (or the panel remounts).
+  it("rolls a waiting table once, when the tables arrive", async () => {
+    tables.hold();
+    const ui = useAskUiStore();
+    ui.openTable("t1");
+    const w = mount(AskPanel, { global: { stubs } });
+    await settle();
+    expect(w.find('[data-testid="ask-table-card"]').exists()).toBe(false);
+
+    tables.arrive();
+    await settle();
+    tables.hold();
+    await settle();
+    tables.arrive();
+    await settle();
+
+    expect(w.findAll('[data-testid="ask-table-result"]').map((r) => r.text())).toEqual(["Fog rolls in"]);
+    expect(w.find('[data-testid="ask-table-earlier"]').exists()).toBe(false);
+    expect(ui.pendingTable).toBeNull();
+    w.unmount();
+  });
+
+  // Bug caught: a culture sent to the Familiar as a table (the shelf's old row, a link) rolled like a list instead of opening
+  // the Name card with that culture picked.
+  it("opens a Name card, not a roll, for a culture", async () => {
+    const ui = useAskUiStore();
+    ui.openTable("c1");
+    const w = mount(AskPanel, { global: { stubs } });
+    await settle();
+    expect(w.findComponent({ name: "AskThread" }).props("items")).toMatchObject([{ kind: "names", cultureId: "c1" }]);
+    expect(w.find('[data-testid="ask-table-card"]').exists()).toBe(false);
+    w.unmount();
+  });
+
+  // Bug caught: the editor's Build names (a culture id carried by `openNames`) opening a Name card on Automatic.
+  it("opens the Name card on the culture it was asked for", async () => {
+    const ui = useAskUiStore();
+    ui.openNames("c1");
+    const w = mount(AskPanel, { global: { stubs } });
+    await settle();
+    expect(w.findComponent({ name: "AskThread" }).props("items")).toMatchObject([{ kind: "names", cultureId: "c1" }]);
+    w.unmount();
+  });
+
+  // Bug caught: the shelf's Rumour or Trinket row asking the panel for a card nobody opens, or opening the AI route's quote.
+  it.each(["rumour", "trinket"] as const)("opens a rolled card for %s straight from the shelf, once", async (id) => {
+    const ui = useAskUiStore();
+    ui.openRoller(id);
+    const w = mount(AskPanel, { global: { stubs } });
+    await settle();
+    expect(w.findComponent({ name: "AskThread" }).props("items")).toMatchObject([{ kind: "rolled", source: { kind: "only", generator: id }, phase: "ready" }]);
+    expect(ui.pendingRoller).toBeNull();
+    expect(transport).not.toHaveBeenCalled();
+    w.unmount();
+  });
+
+  // Bug caught: the Weather row opening nothing, or a card that is asked twice.
+  it("opens the Weather card from the shelf, once", async () => {
+    const ui = useAskUiStore();
+    ui.openWeather();
+    const w = mount(AskPanel, { global: { stubs } });
+    await settle();
+    expect(w.findComponent({ name: "AskThread" }).props("items")).toMatchObject([{ kind: "weather" }]);
+    expect(w.find('[data-testid="weather-card-stub"]').exists()).toBe(true);
+    expect(ui.pendingWeather).toBe(false);
+    w.unmount();
+  });
+
+  // Bug caught: a carried question starting the thread over and then sending nothing, so the DM's rolls vanish; or an
+  // unsent request lingering in the store to appear in a later campaign's box.
+  it("drops a carried question and an unsent request, keeping the thread", async () => {
+    const ui = useAskUiStore();
+    ui.openTable("t1");
+    const w = mount(AskPanel, { global: { stubs } });
+    await settle();
+
+    ui.openPanel("who is Mara");
+    await settle();
+    ui.openPanel("about Mara", { send: false });
+    await settle();
+
+    expect(transport).not.toHaveBeenCalled();
+    expect(w.find('[data-testid="ask-table-card"]').exists()).toBe(true);
+    expect(ui.prefill).toBeNull();
+    expect(w.get('[data-testid="ask-new"]').text()).toBe("Clear");
+    w.unmount();
+  });
+
+  // Bug caught: no way back to the shelf from a conversation, or a choice made on it leaving the shelf over the result.
+  it("shows the shelf over the thread on request and returns to the thread on the next choice", async () => {
+    const ui = useAskUiStore();
+    ui.openTable("t1");
+    const w = mount(AskPanel, { global: { stubs } });
+    await settle();
+    expect(w.find('[data-testid="shelf-stub"]').exists()).toBe(false);
+
+    await w.get('[data-testid="ask-shelf"]').trigger("click");
+    await settle();
+    expect(w.find('[data-testid="shelf-stub"]').exists()).toBe(true);
+
+    ui.openTable("t1");
+    await settle();
+    expect(w.find('[data-testid="shelf-stub"]').exists()).toBe(false);
+    expect(w.findAll('[data-testid="ask-table-earlier"]')).toHaveLength(1);
     w.unmount();
   });
 });

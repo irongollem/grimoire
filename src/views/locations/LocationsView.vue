@@ -9,28 +9,62 @@
 
     <template #actions>
       <template v-if="activeTab === 'places'">
+        <!-- Setting up the Atlas is rare, so on a narrow header (a phone, or a laptop with the side dock open) the two
+             Populate actions fold into one menu rather than wrapping the row. -->
+        <div class="hidden items-center gap-2 @3xl/header:flex">
+          <ListActionButton
+            :icon="IconFaction"
+            :loading="planarMutation.isPending.value"
+            :label="planarMutation.isPending.value ? 'Populating…' : 'Populate Planes'"
+            tooltip="Add the planes of existence as places"
+            :disabled="planarMutation.isPending.value"
+            @click="handlePopulatePlanes"
+          />
+          <ListActionButton
+            :icon="IconPopulate"
+            :loading="populateMutation.isPending.value"
+            :label="populateMutation.isPending.value ? 'Populating…' : 'Populate Setting'"
+            tooltip="Add the well-known places of your campaign's setting"
+            :disabled="populateMutation.isPending.value"
+            @click="handlePopulate"
+          />
+        </div>
+        <div class="@3xl/header:hidden">
+          <OverflowMenu
+            label="Populate the Atlas"
+            :text="populating ? 'Populating…' : 'Populate'"
+            variant="outline"
+            size="md"
+            :disabled="populating"
+            :items="POPULATE_ITEMS"
+            data-testid="populate-menu"
+            @select="onPopulate"
+          />
+        </div>
         <ListActionButton
-          :icon="IconFaction"
-          :loading="planarMutation.isPending.value"
-          :label="planarMutation.isPending.value ? 'Populating…' : 'Populate Planes'"
-          tooltip="Add the planes of existence as places"
-          :disabled="planarMutation.isPending.value"
-          @click="handlePopulatePlanes"
-        />
-        <ListActionButton
-          :icon="IconPopulate"
-          :loading="populateMutation.isPending.value"
-          :label="populateMutation.isPending.value ? 'Populating…' : 'Populate Setting'"
-          tooltip="Add the well-known places of your campaign's setting"
-          :disabled="populateMutation.isPending.value"
-          @click="handlePopulate"
-        />
-        <ListActionButton
-          v-if="isAiEnabled"
+          v-if="canGenerate"
           :icon="IconGenerate"
           label="Generate"
           @click="openGenerator('location')"
         />
+        <template v-else>
+          <ListActionButton
+            :icon="IconNavHearth"
+            label="Tavern"
+            mobile-label="Tavern"
+            tooltip="Roll a tavern from tables"
+            data-testid="roll-tavern"
+            @click="rollPlace('tavern')"
+          />
+          <ListActionButton
+            :icon="IconCoins"
+            label="Shop"
+            mobile-label="Shop"
+            tooltip="Roll a shop from tables"
+            data-testid="roll-shop"
+            @click="rollPlace('shop')"
+          />
+        </template>
         <ListCreateButton
           label="New Location"
           quick="location"
@@ -74,9 +108,10 @@ import { computed, useTemplateRef } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useToast } from "@/composables/useToast";
 import { pluralizeCount } from "@/lib/utils";
-import { IconFaction, IconGenerate, IconPopulate } from '@/lib/icons';
+import { IconCoins, IconFaction, IconGenerate, IconNavHearth, IconPopulate } from '@/lib/icons';
 import ListPageLayout from "@/components/common/list/ListPageLayout.vue";
 import ListActionButton from "@/components/common/list/ListActionButton.vue";
+import OverflowMenu from "@/components/common/overlays/OverflowMenu.vue";
 import ListCreateButton from "@/components/common/list/ListCreateButton.vue";
 import ManualHelpLink from "@/components/common/ManualHelpLink.vue";
 import ListLayoutToggle from "@/components/common/list/ListLayoutToggle.vue";
@@ -98,7 +133,13 @@ import { LOCATION_TYPE_LABELS } from "@/types/location.types";
 const { open: openGenerator } = useOpenGenerator();
 const locationsUi = useLocationsUiStore();
 const campaignStore = useCampaignStore();
-const isAiEnabled = computed(() => campaignStore.isAiEnabled);
+const canGenerate = computed(() => campaignStore.canGenerate);
+
+/** Below Everything: a tavern or shop rolled from tables, placed where the Atlas has a place selected. */
+function rollPlace(kind: "tavern" | "shop") {
+  const at = locationsUi.locationsSelectedId;
+  openGenerator(kind, at ? { inputs: { parent_id: at } } : {});
+}
 const { showPaywall, handleNew, gateQuotaError } = useCreateGate("locations", "/locations/new");
 
 // Places | Notice boards (frame Craft.png card 3). A place in the address always wins, so a place link
@@ -137,6 +178,16 @@ const TYPE_OPTIONS = [
 const toast = useToast();
 
 const populateMutation = usePopulateLocations();
+
+const populating = computed(() => populateMutation.isPending.value || planarMutation.isPending.value);
+const POPULATE_ITEMS = [
+  { key: "planes", label: "Populate Planes" },
+  { key: "setting", label: "Populate Setting" },
+] as const;
+function onPopulate(key: string) {
+  if (key === "planes") void handlePopulatePlanes();
+  else if (key === "setting") void handlePopulate();
+}
 
 async function handlePopulate() {
   try {

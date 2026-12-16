@@ -50,7 +50,7 @@
 
     <CartographerAiStyleModal
       v-model:atlasLocationId="styleAtlasLocationId"
-      :show-picker="showStylePicker && isAiEnabled"
+      :show-picker="showStylePicker && canGenerate"
       :show-result="showStyleResult"
       :presets="CARTOGRAPHER_STYLE_PRESETS"
       :selected-preset-id="selectedPresetId"
@@ -128,7 +128,7 @@ const mapId = computed(() => {
 });
 // The AI Style control is hidden, not disabled, while the campaign owner has AI off.
 const campaignStore = useCampaignStore();
-const isAiEnabled = computed(() => campaignStore.isAiEnabled);
+const canGenerate = computed(() => campaignStore.canGenerate);
 
 // Editing takes the screen: the shell hides its sidebar and bars while this is
 // mounted, and gives them back the moment the map is left.
@@ -234,7 +234,7 @@ const saveState = computed(() => {
 // ── The Map menu ──────────────────────────────────────────────────────────
 
 const menuActions = computed<MapMenuAction[]>(() => [
-  ...(isAiEnabled.value ? (["style"] as const) : []),
+  ...(canGenerate.value ? (["style"] as const) : []),
   "review",
   "download",
   "export-vtt",

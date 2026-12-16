@@ -15,7 +15,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(75);
+select plan(76);
 
 -- ── Structure ───────────────────────────────────────────────────────────────
 
@@ -312,7 +312,7 @@ insert into public.campaign_sessions (id, campaign_id, user_id, title, played_on
   ('91200000-0000-4000-8000-0000000000c3', '91200000-0000-4000-8000-000000000010',
    '91200000-0000-4000-8000-000000000001', 'Still a plan', null, current_date + 7, 'proposed');
 
-update public.campaigns set current_location_id = '91200000-0000-4000-8000-000000000020', ai_enabled = true
+update public.campaigns set current_location_id = '91200000-0000-4000-8000-000000000020', ai_level = 'everything', ai_level_reask = true
  where id = '91200000-0000-4000-8000-000000000010';
 
 -- ── Publishing ──────────────────────────────────────────────────────────────
@@ -506,9 +506,15 @@ select is(
 );
 
 select is(
-  (select ai_enabled from public.campaigns where id = (select campaign from demo_ids)),
+  (select ai_level from public.campaigns where id = (select campaign from demo_ids)),
   null,
   'the author turned AI on, but the copy asks its new owner: AI Act consent is not inherited'
+);
+
+select is(
+  (select ai_level_reask from public.campaigns where id = (select campaign from demo_ids)),
+  false,
+  'and nor is a second ask the author still owes'
 );
 
 select is(

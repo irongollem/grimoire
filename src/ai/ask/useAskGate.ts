@@ -2,10 +2,11 @@
  * Ask Grimoire (#1253): why a quote's gilt button cannot run, said once for every generator.
  *
  * The same four gates the generator's own page applies before it spends anything, in the order the page meets them:
- * AI switched off for the campaign, a generator the campaign's game system does not offer, the plan's quota for what
+ * a campaign whose AI is short of Everything, a generator the campaign's game system does not offer, the plan's quota for what
  * it makes (`useGenerationGate`), and a balance that is short. The page opens a paywall or a dialog for the last two;
  * Ask states them on the quote instead, and `run` checks again in case the state moved while the DM read it.
  */
+import { AI_OFF_MESSAGE } from "@/composables/ask/askItems";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAiCredits } from "@/composables/ai/useAiCredits";
 import { useQuota } from "@/composables/billing/useQuota";
@@ -27,8 +28,8 @@ export function useAskGate(resource: QuotaResource | null, noun: string, plural 
   const quota = resource ? useQuota(resource) : null;
 
   function blockFor({ total, fiveE }: AskGateInput): AskQuoteBlock | null {
-    if (!campaign.isAiEnabled) {
-      return { reason: "system", message: "AI is switched off for this campaign." };
+    if (!campaign.canGenerate) {
+      return { reason: "system", message: AI_OFF_MESSAGE };
     }
     if (fiveE && !offers("stat-blocks")) {
       return { reason: "system", message: `This campaign's game system has no stat blocks, so a ${noun} cannot be made here.` };

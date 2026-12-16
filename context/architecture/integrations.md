@@ -87,7 +87,8 @@ flowchart LR
   `functionErrorPayload`. `loadAiCampaign` reads the campaign with its error
   checked (a failed read is 500, never "not found"), applies the access rule
   the function names (`dm` by default, `member`, `owner`, or a function), then
-  the AI switch (`ai_enabled`, or `tableAiEnabled` for the AI table); access
+  the campaign's AI choice (`allowsCall` on the calling function's entry in `AI_CALLS`,
+  `_shared/aiCalls.ts`, plus `tableAiEnabled` for the AI table); access
   comes first so an outsider learns nothing about the settings.
   `withCreditHold` reserves, runs the paid work and releases **exactly once in
   `finally`**; ledger lines are queued on the hold (`charge`, `free`) and

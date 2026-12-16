@@ -22,9 +22,10 @@
       <p class="text-body text-foreground">Keep what you like. Type what to change, or ask for another.</p>
       <p v-if="item.notice" class="text-body text-destructive" role="alert" data-testid="walk-notice">{{ item.notice }}</p>
       <div class="flex flex-wrap items-center gap-2">
-        <AppButton variant="outline" size="sm" :label="againLabel" :disabled="price === null" data-testid="walk-again" @click="emit('again')" />
+        <AppButton v-if="!aiOff" variant="outline" size="sm" :label="againLabel" :disabled="price === null" data-testid="walk-again" @click="emit('again')" />
         <AppButton variant="primary" size="sm" label="Next section" data-testid="walk-next" @click="emit('next')" />
       </div>
+      <AiOffNotice v-if="aiOff" />
     </template>
 
     <!-- open, or failed: the same field and the same three answers, so a failure is retried where it happened. -->
@@ -47,7 +48,8 @@
       <div class="flex flex-wrap items-center gap-2">
         <AppButton v-if="step.canWrite" variant="outline" size="sm" label="Write it myself" :disabled="text.trim() === ''" data-testid="walk-write" @click="emit('write', text)" />
         <AppButton v-else variant="outline" size="sm" :label="`Open ${step.title}`" :to="stopChapterPath(item.stop)" data-testid="walk-open-chapter" />
-        <p v-if="held !== null" class="min-w-0 flex-1 text-caption text-muted-foreground" data-testid="walk-held">{{ held }}</p>
+        <AiOffNotice v-if="aiOff" />
+        <p v-else-if="held !== null" class="min-w-0 flex-1 text-caption text-muted-foreground" data-testid="walk-held">{{ held }}</p>
         <AppButton v-else variant="primary" size="sm" :label="enhanceLabel" :disabled="price === null" data-testid="walk-enhance" @click="emit('enhance', text)" />
         <AppButton v-if="canSkip" variant="subtle" size="sm" label="Skip" data-testid="walk-skip" @click="emit('skip')" />
       </div>
@@ -63,6 +65,7 @@
  */
 import { computed, ref, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import AiOffNotice from "@/components/common/feedback/AiOffNotice.vue";
 import BannerLoader from "@/components/brand/BannerLoader.vue";
 import CanonReview from "@/components/canon/CanonReview.vue";
 import { useCanonSuggestionsQuote } from "@/composables/ai/quotes/canonSuggestionsQuote";
@@ -73,12 +76,13 @@ import { stopChapterPath, stopTitle } from "@/lib/ask/askWalkCopy";
 import { draftHeldBecause, stepOf, walkScope } from "@/lib/canon/canonWalk";
 import type { CanonEntry } from "@/types/canon.types";
 
-const { item, pitchWritten, speciesKept } = defineProps<{
+const { item, pitchWritten, speciesKept, aiOff = false } = defineProps<{
   item: Extract<AskItem, { kind: "walk-block" }>;
   /** Every draft is written from the pitch: before it, Enhance is replaced by why. */
   pitchWritten: boolean;
   /** A habitat is drafted from the field guide's species: before one, Enhance is replaced by why. */
   speciesKept: boolean;
+  aiOff?: boolean;
 }>();
 const emit = defineEmits<{ write: [text: string]; enhance: [text: string]; again: []; next: []; skip: [] }>();
 

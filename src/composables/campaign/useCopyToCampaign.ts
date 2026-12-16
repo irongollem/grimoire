@@ -15,6 +15,7 @@ import {
   joinRowReferencedIds,
   libraryReferencedIds,
   referencedIds,
+  rollTableCopyIds,
   traitReferencedIds,
   type CopyJoinTable,
   type CopySetJoinRow,
@@ -323,8 +324,9 @@ export function planCopyFor(sources: CopySources, targetCampaignId: string | nul
   const payloads: Record<string, unknown>[] = [];
   const featurePayloads: Record<string, unknown>[] = [];
   const dropped: DroppedReference[] = [];
+  const idMap = table === "roll_tables" ? rollTableCopyIds(sources.sourceRows) : undefined;
   for (const row of sources.sourceRows) {
-    const plan = buildCopyPlan(sources.table, row, targetCampaignId, sources.userId, sources.referenced);
+    const plan = buildCopyPlan(sources.table, row, targetCampaignId, sources.userId, sources.referenced, idMap);
     if (sources.table === "species") {
       const own = copySpeciesTraits(plan.payload, sources.traitRows, targetCampaignId, sources.userId, sources.referenced);
       payloads.push(own.payload);
@@ -340,28 +342,33 @@ export function planCopyFor(sources: CopySources, targetCampaignId: string | nul
 
 /**
  * Every shared-library row this copy carries whose source the target campaign
- * has not enabled. One `library_spells` read and one `campaign_enabled_sources`
- * read, both skipped entirely when nothing in the selection points at library
- * content — which is the ordinary case. Stays async and per-target (unlike
- * `planCopyFor`) because it is the one part of the preview that genuinely
- * depends on a fetch the target's own id gates.
+ * has not enabled. One read per kind of library row and one `campaign_enabled_sources`
+ * read, all skipped when nothing in the selection points at library content, which
+ * is the ordinary case. Stays async and per-target (unlike `planCopyFor`) because it
+ * is the one part of the preview that genuinely depends on a fetch the target's own id gates.
  */
 export async function resolveUnenabledSources(
   traitRows: readonly Record<string, unknown>[],
   targetCampaignId: string | null,
+  sourceRows: readonly Record<string, unknown>[] = [],
 ): Promise<LibrarySourceNotice | null> {
   // "All campaigns" has no enabled-source list to consult, so there is nothing
   // here that could be true — say nothing rather than guessing.
   if (targetCampaignId === null) return null;
 
-  const slugs = new Set<string>();
-  for (const ids of Object.values(libraryReferencedIds(traitRows))) {
-    for (const id of ids) slugs.add(id);
-  }
-  if (!slugs.size) return null;
+  const wanted = libraryReferencedIds(traitRows, sourceRows);
+  const spells = wanted.library_spells ? await fetchRows("library_spells", wanted.library_spells, "id, name, source, source_title") : [];
+  const tables = wanted.library_roll_tables ? await fetchRows("library_roll_tables", wanted.library_roll_tables, "id, name, source") : [];
+  if (!spells.length && !tables.length) return null;
 
-  const libraryRows = await fetchRows("library_spells", [...slugs], "id, name, source, source_title");
-  if (!libraryRows.length) return null;
+  // A roll table carries no book title of its own.
+  let titles = new Map<string, string>();
+  if (tables.length) {
+    const books = await supabase.from("content_sources").select("key, title").in("key", tables.map((r) => r.source as string));
+    if (books.error) throw books.error;
+    titles = new Map((books.data ?? []).map((r) => [r.key, r.title]));
+  }
+  const libraryRows = [...spells, ...tables];
 
   const { data, error } = await supabase
     .from("campaign_enabled_sources")
@@ -376,7 +383,7 @@ export async function resolveUnenabledSources(
     const source = r.source as string | null;
     if (source === null || enabled.has(source)) continue;
     names.push(r.name as string);
-    sources.add((r.source_title as string | null) ?? source);
+    sources.add((r.source_title as string | undefined) ?? titles.get(source) ?? source);
   }
   return names.length ? { names, sources: [...sources] } : null;
 }

@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { ref, computed, watch } from "vue";
 import type { Campaign } from "@/types/campaign.types";
+import { effectiveAiLevel, levelAllows, type AiLevel } from "@edge-shared/aiLevels.ts";
 import { setPlayerSeat, setTheme } from "@/lib/themeRuntime";
 import { useAuthStore } from "@/stores/auth";
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
@@ -250,22 +251,27 @@ export const useCampaignStore = defineStore("campaign", () => {
     activeCampaignId.value = remembered;
   }
 
-  // Tri-state: only an explicit `true` counts as on. `null` (never chosen)
-  // and `false` (explicitly declined) both hide AI UI — see
-  // context/compliance/ai-act.md §4.
+  // What this campaign allows (`campaigns.ai_level`, the three stops of #1449):
+  // no AI, smart search only, or everything. Not chosen yet reads as smart search,
+  // and no campaign as none. The server holds the same line per function
+  // (`_shared/aiCalls.ts`, its stops in `_shared/aiLevels.ts`); these two only decide what is shown.
   //
-  // Also hides AI UI for a child account (#919), even one DMing its own
-  // campaign with the toggle on — presentation only, the server is the real
-  // boundary (the edge functions' `child_account` gate, `is_user_pro`). This
-  // reads `useAuthStore().isChildAccount` rather than the `useQuery`-backed
+  // Both are false for a child account (#919), even one DMing its own campaign:
+  // presentation only, the server is the real boundary (the edge functions'
+  // `child_account` gate, `is_user_pro`). This reads
+  // `useAuthStore().isChildAccount` rather than the `useQuery`-backed
   // `useChildAccount()` composable: a Pinia setup store's own computed cannot
   // open a TanStack query (no injection context outside a mounted app — every
   // store test in this repo, including this file's own, builds the store
   // without one). `isChildAccount` is a plain ref loaded onto the auth store
   // instead, for exactly this reason.
-  const isAiEnabled = computed(
-    () => activeCampaign.value?.ai_enabled === true && !useAuthStore().isChildAccount,
+  const aiLevel = computed<AiLevel>(() =>
+    activeCampaign.value ? effectiveAiLevel(activeCampaign.value.ai_level) : "none",
   );
+  /** Whether Grimoire may write, paint, compose and speak here. */
+  const canGenerate = computed(() => levelAllows(aiLevel.value, "everything") && !useAuthStore().isChildAccount);
+  /** Whether search by meaning and import checking run here. */
+  const canSmartSearch = computed(() => levelAllows(aiLevel.value, "search") && !useAuthStore().isChildAccount);
 
   // A campaign can seat more than one DM (#590): its owner, and any co-DM the
   // owner hands the chair to. Both are `role = 'dm'` and RLS gives both the
@@ -287,7 +293,9 @@ export const useCampaignStore = defineStore("campaign", () => {
     activeCampaign,
     activeGameSystem,
     activeRuleset,
-    isAiEnabled,
+    aiLevel,
+    canGenerate,
+    canSmartSearch,
     isOwner,
     switchToCampaign,
     takeCampaignRow,

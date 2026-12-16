@@ -4,7 +4,7 @@ import { AI_PROMPT_LIMIT_LONG } from "@edge-shared/ai-prompt.ts";
 import { useEnhanceAvailable, useTextEnhancement } from "./useTextEnhancement";
 
 const campaignMock = {
-  isAiEnabled: true,
+  canGenerate: true,
   activeCampaign: { id: "c1" } as { id: string } | null,
 };
 const authMock = { isDM: true };
@@ -21,7 +21,7 @@ vi.mock("@/composables/ai/useOutOfCredits", () => ({ useOutOfCredits: () => ({ r
 vi.mock("./entityTextGeneration", () => ({ generateProseText: (r: unknown) => generateProseText(r) }));
 
 beforeEach(() => {
-  campaignMock.isAiEnabled = true;
+  campaignMock.canGenerate = true;
   campaignMock.activeCampaign = { id: "c1" };
   authMock.isDM = true;
   requireCredits.mockClear().mockResolvedValue(true);
@@ -34,9 +34,9 @@ describe("useEnhanceAvailable", () => {
   });
 
   it("hides it when the campaign's AI is off, from players, and without a campaign", () => {
-    campaignMock.isAiEnabled = false;
+    campaignMock.canGenerate = false;
     expect(useEnhanceAvailable().value).toBe(false);
-    campaignMock.isAiEnabled = true;
+    campaignMock.canGenerate = true;
     authMock.isDM = false;
     expect(useEnhanceAvailable().value).toBe(false);
     authMock.isDM = true;
@@ -103,7 +103,7 @@ describe("useTextEnhancement", () => {
   });
 
   it("refuses to run when the campaign's AI is off", async () => {
-    campaignMock.isAiEnabled = false;
+    campaignMock.canGenerate = false;
     await expect(useTextEnhancement().enhance({ selectedText: "x", context: "note" })).rejects.toThrow("AI is off");
   });
 

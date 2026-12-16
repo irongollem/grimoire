@@ -1,11 +1,11 @@
 <template>
-  <!-- The empty Familiar: Ooru speaks first, in its own reply style, and can be heard before its paid voice is on. -->
-  <div class="flex flex-col gap-3 py-3" data-testid="ask-greeting">
+  <!-- Above the shelf, where words are: Ooru speaks first, in its own reply style, and can be heard before its paid voice is on. -->
+  <div class="flex shrink-0 flex-col gap-2" data-testid="ask-greeting">
     <!-- Ooru introduces itself, so it is seen properly here: the header's small avatar is for while it talks. It moves
          while its greeting plays. -->
     <FamiliarAvatar
       v-if="text"
-      class="size-24 self-center"
+      class="size-16 self-center"
       :speaking="hear.playing.value === KEY"
       :level="hear.playing.value === KEY && hear.metered.value ? hear.level.value : null"
       data-testid="ask-greeting-portrait"

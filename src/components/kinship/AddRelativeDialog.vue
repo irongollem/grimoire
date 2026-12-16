@@ -202,7 +202,7 @@ const sharedNames = computed(() => {
 const canSave = computed(() => !!other.value && !saving.value && shownVerdict.value === null);
 
 const draftKin = computed(() => draftKinFor(relation.value));
-const draftLabel = computed(() => (draftKin.value && campaign.isAiEnabled ? `Draft a ${draftKin.value} with AI` : null));
+const draftLabel = computed(() => (draftKin.value && campaign.canGenerate ? `Draft a ${draftKin.value} with AI` : null));
 
 function draftWithAi() {
   const kin = draftKin.value;

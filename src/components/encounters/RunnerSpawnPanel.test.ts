@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
     addMadeUp: vi.fn(),
     addSavedMonster: vi.fn(),
   },
-  campaign: { isAiEnabled: false, activeCampaignId: "c1" },
+  campaign: { canGenerate: false, activeCampaignId: "c1" },
   insert: vi.fn(),
   ensureAiNotice: vi.fn(),
   load: vi.fn(),
@@ -82,7 +82,7 @@ const familiar = (w: Awaited<ReturnType<typeof searchForNothing>>) =>
 
 beforeEach(() => {
   setActivePinia(createPinia());
-  mocks.campaign.isAiEnabled = false;
+  mocks.campaign.canGenerate = false;
   mocks.insert.mockReset();
   mocks.ensureAiNotice.mockReset();
   mocks.store.addMadeUp.mockReset();
@@ -203,7 +203,7 @@ describe("RunnerSpawnPanel, a search that finds nothing", () => {
 
   // Bug: the request reached the generator before the DM answered the AI notice.
   it("asks the Familiar only after the AI notice", async () => {
-    mocks.campaign.isAiEnabled = true;
+    mocks.campaign.canGenerate = true;
     mocks.ensureAiNotice.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     const w = await searchForNothing();
     await familiar(w)!.trigger("click");

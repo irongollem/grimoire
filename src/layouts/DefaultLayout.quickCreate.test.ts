@@ -7,7 +7,7 @@ import { ref } from "vue";
 const auth = vi.hoisted(() => ({ currentRole: "dm", isChildAccount: false }));
 vi.mock("vue-router", () => ({ useRoute: () => ({ meta: {}, query: {}, matched: [] }), useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/composables/useBreakpoint", async (importOriginal) => ({ ...(await importOriginal<object>()), useIsMobile: () => ref(false) }));
-vi.mock("@/composables/ask/useCanAsk", () => ({ useCanAsk: () => ref(false) }));
+vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanOpenFamiliar: () => ref(false), useCanAskInWords: () => ref(false) }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => auth }));
 vi.mock("@/composables/ai/useBackgroundIndexing", () => ({ useBackgroundIndexing: vi.fn() }));
 vi.mock("@/composables/npcs/useCampaignSecrets", () => ({ provideSecretDisclosures: vi.fn() }));

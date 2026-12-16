@@ -16,7 +16,8 @@ begin
   -- with the campaign (#180).
   if new.user_id           is distinct from old.user_id
      or new.image_provider    is distinct from old.image_provider
-     or new.ai_enabled        is distinct from old.ai_enabled
+     or new.ai_level          is distinct from old.ai_level
+     or new.ai_level_reask    is distinct from old.ai_level_reask
      or new.ical_token        is distinct from old.ical_token
      or new.is_archived       is distinct from old.is_archived
      or new.opening_quest_id  is distinct from old.opening_quest_id then

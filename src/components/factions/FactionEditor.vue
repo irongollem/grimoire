@@ -90,6 +90,13 @@
         />
       </div>
 
+      <!-- Names: the culture NPCs and names made for this faction start from (#1449). A faction's pin is its own: it inherits nothing. -->
+      <div class="space-y-1.5">
+        <label for="faction-names" class="text-eyebrow font-semibold text-muted-foreground">Names</label>
+        <NameCulturePicker id="faction-names" v-model="form.name_culture_id" null-label="Automatic" />
+        <p class="text-caption text-muted-foreground">NPCs and names made for this faction start here.</p>
+      </div>
+
       <!-- Party standing: the same five-wedge reaction wheel an NPC's stance uses -->
       <div class="space-y-1.5">
         <label class="text-eyebrow font-semibold text-muted-foreground">Party standing</label>
@@ -220,6 +227,7 @@ import TagInput from "@/components/common/controls/TagInput.vue";
 import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
+import NameCulturePicker from "@/components/names/NameCulturePicker.vue";
 import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
 import FocalImage from "@/components/common/media/FocalImage.vue";
 import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
@@ -311,6 +319,7 @@ const form = ref({
   description: null as string | null,
   emblem_url: "" as string,
   alignment: null as string | null,
+  name_culture_id: null as string | null,
   descent: null as HouseDescent | null,
   seat_location_id: null as string | null,
   party_standing: "unknown" as NpcRelationship,
@@ -328,6 +337,7 @@ watch(
     form.value.description = f.description;
     form.value.emblem_url = f.emblem_url ?? "";
     form.value.alignment = f.alignment;
+    form.value.name_culture_id = f.name_culture_id ?? null;
     form.value.descent = f.descent;
     form.value.seat_location_id = f.seat_location_id;
     form.value.party_standing = f.party_standing;
@@ -359,6 +369,7 @@ async function handleSave() {
       description: form.value.description,
       emblem_url: form.value.emblem_url || null,
       alignment: form.value.alignment,
+      name_culture_id: form.value.name_culture_id,
       descent: form.value.faction_type === "House" ? (form.value.descent ?? "either") : null,
       seat_location_id: form.value.faction_type === "House" ? form.value.seat_location_id : null,
       party_standing: form.value.party_standing,

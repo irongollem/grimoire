@@ -10,7 +10,7 @@
     <!-- Action bar -->
     <div class="flex items-center justify-between gap-2 mb-4">
       <h2 class="text-heading font-bold text-foreground">
-        {{ isNew ? "New Roll Table" : table?.name || form.name || "Loading…" }}
+        {{ heading }}
       </h2>
       <div class="flex items-center gap-2">
         <!-- View mode actions -->
@@ -32,7 +32,7 @@
           />
           <!-- #1212: the same list, sent to the players as a question. -->
           <AppButton
-            v-if="table && activeCampaignId"
+            v-if="table && activeCampaignId && !isCulture"
             variant="subtle"
             size="sm"
             :icon="IconSend"
@@ -54,13 +54,13 @@
             variant="ghost"
             size="inline"
             label="Cancel"
-            @click="editMode = false"
+            @click="onCancel"
           />
           <AppButton
             variant="primary"
             size="md"
-            :disabled="saving || !form.name.trim() || rangeError !== null"
-            :tooltip="rangeError ?? undefined"
+            :disabled="saving || !form.name.trim() || saveBlock !== null"
+            :tooltip="saveBlock ?? undefined"
             :label="saving ? 'Saving…' : 'Save'"
             @click="onSave"
           />
@@ -70,8 +70,8 @@
           <AppButton
             variant="primary"
             size="md"
-            :disabled="saving || !form.name.trim() || rangeError !== null"
-            :tooltip="rangeError ?? undefined"
+            :disabled="saving || !form.name.trim() || saveBlock !== null"
+            :tooltip="saveBlock ?? undefined"
             :label="saving ? 'Saving…' : 'Create'"
             @click="onSave"
           />
@@ -92,52 +92,29 @@
           <!-- Description -->
           <p v-if="table.description" class="text-body text-muted-foreground italic">{{ table.description }}</p>
 
+          <!-- A culture reads as its patterns and its parts (#1449, frame 12). -->
+          <CultureEditor
+            v-if="isCulture"
+            v-model:patterns="culturePatterns"
+            v-model:entries="form.entries"
+            :culture-id="table.id"
+            :culture-name="table.name"
+            readonly
+          />
+
           <!-- Entry list (read-only) -->
-          <div class="space-y-2">
+          <div v-else class="space-y-2">
             <div class="flex items-center justify-between">
               <h3 class="text-heading-sm font-bold text-foreground">Entries ({{ table.entries.length }})</h3>
-              <span class="text-label text-muted-foreground">{{ table.dice }}</span>
+              <span class="text-label text-muted-foreground">{{ table.dice ?? "weighted" }}</span>
             </div>
 
-            <div v-if="!table.entries.length" class="rounded-md border border-dashed border-border px-4 py-8 text-center text-body text-muted-foreground italic">
-              No entries yet.
-            </div>
-
-            <div v-else class="flex flex-col gap-1.5">
-              <div
-                v-for="entry in table.entries"
-                :key="entry.id"
-                class="flex items-start gap-3 rounded-md border border-border bg-card px-3 py-2"
-              >
-                <!-- Range badge -->
-                <span class="shrink-0 text-label-lg font-bold text-primary/80 bg-primary/10 rounded px-2 py-0.5 min-w-12 text-center">
-                  {{ entry.min === entry.max ? entry.min : `${entry.min}–${entry.max}` }}
-                </span>
-                <!-- FocalImage fills its parent, so the parent sets the size. -->
-                <div v-if="pictureFor(entry)?.image_url" class="size-10 shrink-0 overflow-hidden rounded-md">
-                  <FocalImage
-                    :src="pictureFor(entry)?.image_url"
-                    :alt="pictureFor(entry)?.name"
-                    format="square"
-                    :focal-point="pictureFor(entry)?.focal"
-                    record
-                  />
-                </div>
-                <div class="flex-1 min-w-0 flex flex-col gap-1">
-                  <span class="text-body text-foreground">{{ entry.label || '—' }}</span>
-                  <p v-if="entry.blurb" class="text-caption text-muted-foreground">{{ entry.blurb }}</p>
-                  <AppButton
-                    v-if="entry.encounter_id"
-                    variant="link"
-                    size="inline"
-                    label="Open encounter →"
-                    class="self-start"
-                    :to="`/encounters/${entry.encounter_id}`"
-                  />
-                  <p v-if="entry.notes" class="text-caption text-muted-foreground italic">{{ entry.notes }}</p>
-                </div>
-              </div>
-            </div>
+            <RollTableEntryList
+              :entries="table.entries"
+              :weighted="table.dice === null"
+              :name-of="nameOf"
+              :pictures="pictures"
+            />
           </div>
 
           <!-- Tags -->
@@ -161,7 +138,7 @@
 
         <!-- ── EDIT MODE ───────────────────────────────────────────────── -->
         <template v-else>
-          <div class="grid grid-cols-1 md:grid-cols-[1fr_8.75rem] gap-3">
+          <div class="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3">
             <div class="space-y-1.5">
               <label class="text-eyebrow font-semibold text-muted-foreground">Name</label>
               <AppInput
@@ -172,11 +149,22 @@
                 placeholder="Forest Road: Daytime"
               />
             </div>
-            <div class="space-y-1.5">
-              <label class="text-eyebrow font-semibold text-muted-foreground">Die</label>
-              <AppSelect v-model="form.dice" size="body" block @change="onDieChange">
-                <option v-for="d in ROLL_TABLE_DICE" :key="d" :value="d">{{ d }}</option>
-              </AppSelect>
+            <div class="flex items-start gap-3">
+              <!-- What a table is is fixed when it is made: an ordinary table's entries have no slot or concept to become parts with. -->
+              <div v-if="isNew" class="space-y-1.5">
+                <span class="block text-eyebrow font-semibold text-muted-foreground">Kind</span>
+                <SegmentedControl v-model="kind" :options="KINDS" size="md" aria-label="Kind" />
+              </div>
+              <div v-if="!isCulture" class="space-y-1.5">
+                <span class="block text-eyebrow font-semibold text-muted-foreground">Rolled as</span>
+                <SegmentedControl v-model="rolledAs" :options="ROLLED_AS" size="md" aria-label="Rolled as" />
+              </div>
+              <div v-if="form.dice !== null" class="w-24 space-y-1.5">
+                <label class="text-eyebrow font-semibold text-muted-foreground">Die</label>
+                <AppSelect v-model="form.dice" size="body" block @change="onDieChange">
+                  <option v-for="d in ROLL_TABLE_DICE" :key="d" :value="d">{{ d }}</option>
+                </AppSelect>
+              </div>
             </div>
           </div>
 
@@ -191,7 +179,14 @@
           </div>
 
           <!-- Entries -->
-          <div class="space-y-2">
+          <CultureEditor
+            v-if="isCulture"
+            v-model:patterns="culturePatterns"
+            v-model:entries="form.entries"
+            :culture-id="id"
+            :culture-name="form.name"
+          />
+          <div v-else class="space-y-2">
             <div class="flex items-center justify-between">
               <h2 class="text-heading-sm font-bold text-foreground">Entries ({{ form.entries.length }})</h2>
               <AppButton
@@ -206,7 +201,7 @@
             <p v-if="rangeError" class="text-caption text-destructive italic">{{ rangeError }}</p>
 
             <div v-if="!form.entries.length" class="rounded-md border border-dashed border-border px-4 py-8 text-center text-body text-muted-foreground italic">
-              No entries yet. Add some rows then assign roll ranges.
+              No entries yet. Add some rows then {{ form.dice === null ? "give each a weight" : "assign roll ranges" }}.
             </div>
 
             <div v-else class="flex flex-col gap-2">
@@ -215,6 +210,8 @@
                 :key="entry.id"
                 v-model="form.entries[idx]"
                 :die-max="dieMax"
+                :weighted="form.dice === null"
+                :tables="tableContext"
                 :encounter-options="encounterOptions"
                 :picture="pictureFor(entry)"
                 @remove="removeEntry(idx)"
@@ -236,22 +233,53 @@
       <!-- ── Right: roll panel ────────────────────────────────────────────── -->
       <div class="self-start">
         <div class="rounded-lg border border-border bg-card p-4 flex flex-col gap-3">
-          <h3 class="text-heading-sm font-bold text-foreground">Roll {{ form.dice }}</h3>
-          <AppButton
-            variant="primary"
-            size="md"
-            :disabled="!rollableEntries.length || rangeError !== null"
-            :tooltip="rangeError ?? undefined"
-            :icon="IconDiceRoll"
-            label="Roll"
-            @click="onRoll"
-          />
+          <!-- A culture is built from, never rolled: one button opens the Familiar's Name card with it picked. -->
+          <template v-if="isCulture">
+            <h3 class="text-heading-sm font-bold text-foreground">Build names</h3>
+            <AppButton
+              v-if="canRoll"
+              variant="primary"
+              size="md"
+              block
+              :icon="IconDiceRoll"
+              label="Build names"
+              :disabled="isNew"
+              :tooltip="isNew ? 'Save the culture first.' : undefined"
+              data-testid="build-names"
+              @click="ask.openNames(id)"
+            />
+          </template>
+          <template v-else>
+            <h3 class="text-heading-sm font-bold text-foreground">{{ form.dice === null ? "Roll" : `Roll ${form.dice}` }}</h3>
+            <AppButton
+              variant="primary"
+              size="md"
+              :disabled="!rollableEntries.length || rangeError !== null || resolverLoading"
+              :tooltip="rangeError ?? undefined"
+              :icon="IconDiceRoll"
+              label="Roll"
+              @click="onRoll"
+            />
+            <!-- #1449: every saved table has a card in the Familiar. -->
+            <AppButton
+              v-if="!isNew && canRoll"
+              variant="outline"
+              size="md"
+              block
+              label="Roll in the Familiar"
+              @click="ask.openTable(id)"
+            />
+          </template>
 
           <!-- Shared with the dashboard's roll-table widget (#764). -->
           <RollTableResult v-if="lastRoll" :result="lastRoll" />
 
-          <p class="text-caption-sm text-muted-foreground italic">
-            {{ rollableEntries.length }} entries · die range 1–{{ dieMax }}
+          <p v-if="isCulture" class="text-caption-sm text-muted-foreground italic">
+            {{ CULTURE_ROLL_REASON }} · {{ form.entries.length }} {{ form.entries.length === 1 ? "part" : "parts" }}
+          </p>
+          <p v-else class="text-caption-sm text-muted-foreground italic">
+            <template v-if="form.dice === null">Total weight {{ totalWeight(rollableEntries) }} · {{ rollableEntries.length }} {{ rollableEntries.length === 1 ? "entry" : "entries" }} · no die</template>
+            <template v-else>{{ rollableEntries.length }} entries · die range 1–{{ dieMax }}</template>
           </p>
         </div>
       </div>
@@ -290,25 +318,40 @@ import {
 import { useEncounters } from "@/composables/encounters/useEncounters";
 import {
   ROLL_TABLE_DICE,
-  ROLL_TABLE_DIE_MAX,
   validateEntryRanges,
   type RollTableDie,
   type RollTableEntry,
   type RollTableForm,
 } from "@/types/rollTable.types";
-import { rollOnTable, type RollTableRollResult } from "@/lib/dungeon-features/rollTableRoll";
+import { useTableResolver } from "@/composables/dungeon-features/useTableResolver";
+import { useSourceTitles } from "@/composables/library/useSourceTitles";
+import { isLibraryId, shadowByName } from "@/lib/dungeon-features/library";
+import { plainLabel, referencesTables, tableRefsOf } from "@/lib/rollTables/refs";
+import type { TableRefContext } from "@/lib/rollTables/tableField";
+import { rollOnTable, type RollTableRollResult } from "@/lib/rollTables/rollTableRoll";
 import RollTableResult from "@/components/dungeon-features/RollTableResult.vue";
+import { sidesOf, TABLE_SELF_REFUSAL } from "@/lib/rollTables/engine";
+import { rolledAsRanges, rolledAsWeights, totalWeight, validateWeights } from "@/lib/rollTables/weights";
+import { useCanOpenFamiliar } from "@/composables/ask/useFamiliarAccess";
+import { useAskUiStore } from "@/stores/ui/ask";
 import { markEdited } from "@/ai/provenance";
 import { deepEqual } from "@/lib/utils";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
-import FocalImage from "@/components/common/media/FocalImage.vue";
+import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
+import RollTableEntryList from "@/components/dungeon-features/RollTableEntryList.vue";
 import RollTableEntryRow from "@/components/dungeon-features/RollTableEntryRow.vue";
+import CultureEditor from "@/components/dungeon-features/CultureEditor.vue";
+import {
+  DEFAULT_CULTURE_PATTERNS,
+  withoutCultures,
+  cultureProblem,
+  tidyParts,
+} from "@/lib/dungeon-features/cultureEditor";
 import { useEntryPictures } from "@/composables/tableQuestions/useEntryPictures";
 import { entryRefKey } from "@/lib/tableQuestions/options";
 import TagInput from "@/components/common/controls/TagInput.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import LibraryRollTableSheet from "@/components/dungeon-features/LibraryRollTableSheet.vue";
-import { isLibraryId } from "@/lib/dungeon-features/library";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import DmNoteBox from "@/components/notes/DmNoteBox.vue";
@@ -318,6 +361,8 @@ import CopyToCampaignDialog from "@/components/common/overlays/CopyToCampaignDia
 import SendTableQuestionDialog from "@/components/tableQuestions/SendTableQuestionDialog.vue";
 import TableQuestionsList from "@/components/tableQuestions/TableQuestionsList.vue";
 
+const ask     = useAskUiStore();
+const canRoll = useCanOpenFamiliar();
 const route   = useRoute();
 const router  = useRouter();
 const { confirm } = useConfirm();
@@ -355,10 +400,12 @@ const form = ref<RollTableForm>({
   entries: [],
   tags: [],
   ai_provenance: null,
+  name_patterns: null,
 });
 
-// Hydrate from server when the row loads (existing table view)
-watch(table, (t) => {
+// Hydrate from server when the row loads (existing table view), and on Cancel
+function hydrate() {
+  const t = table.value;
   if (!t) return;
   form.value = {
     campaign_id: t.campaign_id,
@@ -368,8 +415,51 @@ watch(table, (t) => {
     entries:     t.entries.map((e) => ({ ...e })),
     tags:        [...t.tags],
     ai_provenance: t.ai_provenance ?? null,
+    name_patterns: t.name_patterns ? [...t.name_patterns] : null,
   };
-}, { immediate: true });
+}
+watch(table, hydrate, { immediate: true });
+function onCancel() {
+  hydrate();
+  editMode.value = false;
+}
+
+// ── Name culture (#1449) ──────────────────────────────────────────────────
+// A table with `name_patterns` is a culture: its entries are parts (text, slot, concept), edited as
+// two columns. It has no die, no ranges and no links, because none of them mean anything for a part.
+const isCulture = computed(() => form.value.name_patterns != null);
+const culturePatterns = computed({
+  get: () => form.value.name_patterns ?? [],
+  set: (v: string[]) => { form.value.name_patterns = v; },
+});
+const heading = computed(() => {
+  if (isNew.value) return isCulture.value ? "New Name Culture" : "New Roll Table";
+  const name = table.value?.name || form.value.name;
+  return name ? (isCulture.value ? `${name} · name parts` : name) : "Loading…";
+});
+const CULTURE_ROLL_REASON = "A culture's parts are not rolled one by one: names are built from it in the Familiar's Name card.";
+
+const KINDS: { value: "table" | "culture"; label: string }[] = [
+  { value: "table", label: "Rolled table" },
+  { value: "culture", label: "Name culture" },
+];
+// What a new table was before it became a culture, so pressing back loses nothing typed.
+let stashed: { dice: RollTableDie | null; entries: RollTableEntry[] } | null = null;
+const kind = computed({
+  get: () => (isCulture.value ? "culture" : "table"),
+  set: (k: "table" | "culture") => {
+    if (k === "culture" && !isCulture.value) {
+      stashed = { dice: form.value.dice, entries: form.value.entries };
+      form.value.name_patterns = [...DEFAULT_CULTURE_PATTERNS];
+      form.value.dice = null;
+      form.value.entries = [];
+    } else if (k === "table" && isCulture.value) {
+      form.value.name_patterns = null;
+      form.value.dice = stashed?.dice ?? "1d8";
+      form.value.entries = stashed?.entries ?? [];
+    }
+  },
+});
 
 // ── Encounter picker options ───────────────────────────────────────────────
 const { data: encounters } = useEncounters();
@@ -378,13 +468,74 @@ const encounterOptions = computed(() =>
 );
 
 // ── Die / entries ──────────────────────────────────────────────────────────
-const dieMax     = computed(() => ROLL_TABLE_DIE_MAX[form.value.dice]);
-const rangeError = computed(() => validateEntryRanges(form.value.entries, form.value.dice));
+// A weighted table's "die" is its total weight.
+const dieMax = computed(() => sidesOf(form.value));
+
+const ROLLED_AS: { value: "ranges" | "weights"; label: string }[] = [
+  { value: "ranges", label: "Die ranges" },
+  { value: "weights", label: "Weights" },
+];
+/** Switching keeps every entry: a range's width becomes its weight, and back. */
+const rolledAs = computed({
+  get: () => (form.value.dice === null ? "weights" : "ranges"),
+  set: (as: "ranges" | "weights") => {
+    if (as === "weights") {
+      form.value.entries = rolledAsWeights(form.value.entries);
+      form.value.dice = null;
+    } else if (!form.value.entries.length) {
+      form.value.dice = "1d8";
+    } else {
+      const ranged = rolledAsRanges(form.value.entries);
+      form.value.dice = ranged.dice;
+      form.value.entries = ranged.entries.map((e) => {
+        const next = { ...e };
+        delete next.weight;
+        return next;
+      });
+    }
+  },
+});
 
 // Entries used for the roll panel: use saved table data in view mode (more reliable than form).
 const rollableEntries = computed(() =>
   (!isNew.value && !editMode.value && table.value) ? table.value.entries : form.value.entries,
 );
+
+// ── Tables named inside entries (#1449) ────────────────────────────────────
+// Read only once something on screen needs them: a label that names a table, or
+// an open editor whose "@" offers them.
+const resolver = useTableResolver(
+  () => editMode.value || referencesTables(rollableEntries.value),
+);
+const { resolve, isLoading: resolverLoading } = resolver;
+const { labelFor } = useSourceTitles();
+function nameOf(tableId: string): string | null {
+  // The open table goes by the name being typed.
+  if (tableId === id.value) return form.value.name;
+  return resolver.nameOf(tableId) ?? (resolverLoading.value ? "…" : null);
+}
+const tableContext = computed<TableRefContext>(() => {
+  const all = withoutCultures(resolver.tables.value);
+  const offered = shadowByName(all.filter((t) => isLibraryId(t.id)), all.filter((t) => !isLibraryId(t.id)));
+  return {
+    options: offered.map((t) => ({ id: t.id, name: t.name, book: "source" in t ? labelFor(t.source) : null })),
+    nameOf,
+    selfId: id.value,
+  };
+});
+
+const rangeError = computed(() => {
+  // A culture has no die and no ranges; its parts have their own rule (`saveBlock`).
+  if (isCulture.value) return null;
+  // Messages quote the label, so tokens are read out as names.
+  const entries = form.value.entries.map((e) => ({ ...e, label: plainLabel(e.label, nameOf) }));
+  return form.value.dice === null ? validateWeights(entries) : validateEntryRanges(entries, form.value.dice);
+});
+const saveBlock = computed(() => {
+  if (isCulture.value) return cultureProblem(culturePatterns.value, form.value.entries);
+  if (rangeError.value) return rangeError.value;
+  return form.value.entries.some((e) => tableRefsOf(e.label).includes(id.value)) ? TABLE_SELF_REFUSAL : null;
+});
 
 // ── Entry pictures ─────────────────────────────────────────────────────────
 // One lookup for whatever the rows on screen name (saved entries in view mode,
@@ -399,6 +550,10 @@ function pictureFor(entry: RollTableEntry) {
 }
 
 function addEntry() {
+  if (form.value.dice === null) {
+    form.value.entries.push({ id: crypto.randomUUID(), min: 1, max: 1, weight: 1, label: "", encounter_id: null, notes: null });
+    return;
+  }
   const lastMax = form.value.entries.reduce((max, e) => Math.max(max, e.max), 0);
   const start   = Math.min(dieMax.value, lastMax + 1);
   const e: RollTableEntry = {
@@ -439,7 +594,19 @@ function onDieChange() {
 const lastRoll = ref<RollTableRollResult | null>(null);
 function onRoll() {
   const entries = rollableEntries.value;
-  lastRoll.value = rollOnTable({ dice: form.value.dice, entries });
+  lastRoll.value = rollOnTable({
+    id: id.value,
+    user_id: "",
+    campaign_id: form.value.campaign_id,
+    name: form.value.name,
+    description: form.value.description,
+    dice: form.value.dice,
+    entries,
+    tags: form.value.tags,
+    notes: table.value?.notes ?? null,
+    created_at: "",
+    updated_at: "",
+  }, resolve);
 }
 
 // ── Save / Delete ──────────────────────────────────────────────────────────
@@ -454,9 +621,10 @@ function navigateBack() {
 }
 
 async function onSave() {
-  if (!form.value.name.trim() || rangeError.value) return;
+  if (!form.value.name.trim() || saveBlock.value) return;
   saving.value = true;
   try {
+    if (isCulture.value) form.value.entries = tidyParts(form.value.entries);
     if (isNew.value) {
       await createTable({ ...form.value, notes: null });
     } else {
@@ -467,6 +635,7 @@ async function onSave() {
         form.value.name !== t.name ||
         !deepEqual(form.value.description, t.description) ||
         form.value.dice !== t.dice ||
+        !deepEqual(form.value.name_patterns, t.name_patterns ?? null) ||
         !deepEqual(form.value.entries, t.entries)
       );
       if (contentChanged) form.value.ai_provenance = markEdited(form.value.ai_provenance);

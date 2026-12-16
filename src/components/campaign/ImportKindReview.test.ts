@@ -15,6 +15,9 @@ vi.mock("@/composables/monsters/useMonsterGenerationCost", async () => {
   return { useMonsterGenerationCost: () => ({ credits: computed(() => 1) }) };
 });
 
+const campaign = vi.hoisted(() => ({ canGenerate: true }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => campaign }));
+
 const kobold: UsableEntity = { ref: "npc1", page: null, confidence: "complete", data: { name: "Trex" } };
 const existing: EntityCandidate = {
   targetId: "npc-existing",
@@ -80,5 +83,29 @@ describe("ImportKindReview", () => {
     await nextTick();
     expect(wrapper.text()).toContain("1 new");
     expect(wrapper.text()).toContain("1 ignored");
+  });
+
+  // Bug (#1449): a smart-search campaign queues a stat-less monster for the generator, which the server refuses.
+  it.each([
+    [true, "generate"],
+    [false, "create"],
+  ])("where generating is %s, seeds a monster with no stats as %s", async (canGenerate, action) => {
+    campaign.canGenerate = canGenerate;
+    let seeded = new Map<string, ImportDecision>();
+    mount(ImportKindReview, {
+      props: {
+        kind: "monsters" as const,
+        entities: [{ ...kobold, data: { name: "Grell" } }],
+        label: "Monsters",
+        matchesReady: true,
+        decisions: new Map<string, ImportDecision>(),
+        edits: new Map<string, Record<string, unknown>>(),
+        // The seeding watcher is immediate, so this runs during the mount.
+        "onUpdate:decisions": (next: Map<string, ImportDecision>) => { seeded = next; },
+      },
+    });
+    await nextTick();
+    expect(seeded.get("npc1")).toEqual({ action });
+    campaign.canGenerate = true;
   });
 });

@@ -3,7 +3,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  campaign: { isAiEnabled: true, activeCampaignId: "c1" as string | null },
+  campaign: { canGenerate: true, activeCampaignId: "c1" as string | null },
   auth: { isDM: true },
   run: vi.fn(),
   confirm: vi.fn(),
@@ -42,7 +42,7 @@ const stubs = { GenerationCostBadge: { props: ["credits"], template: "<i data-te
 const mountIt = (over: Partial<typeof props> = {}) => mount(IlluminateAskSection, { props: { ...props, ...over }, global: { stubs } });
 
 beforeEach(() => {
-  mocks.campaign.isAiEnabled = true;
+  mocks.campaign.canGenerate = true;
   mocks.campaign.activeCampaignId = "c1";
   mocks.auth.isDM = true;
   mocks.run.mockReset().mockResolvedValue("https://cdn/ai.webp");
@@ -53,7 +53,7 @@ beforeEach(() => {
 describe("Ask the Illuminator", () => {
   // Bug: AI-off campaigns still showed paid actions (frame 12: with AI off this whole section is not there).
   it("is absent when AI is off for the campaign", () => {
-    mocks.campaign.isAiEnabled = false;
+    mocks.campaign.canGenerate = false;
     expect(mountIt().find("[data-testid='ask-the-illuminator']").exists()).toBe(false);
   });
 

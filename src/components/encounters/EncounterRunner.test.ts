@@ -151,7 +151,7 @@ describe("EncounterRunner", () => {
   // Bug caught: Ask Grimoire's complication opened the fight with the dialog shut and the DM's wording lost.
   it("opens the complication dialog with the steer Ask Grimoire left, and not otherwise", () => {
     const campaign = useCampaignStore();
-    campaign.activeCampaign = { id: "camp-1", ai_enabled: true } as typeof campaign.activeCampaign;
+    campaign.activeCampaign = { id: "camp-1", ai_level: "everything" } as typeof campaign.activeCampaign;
     useAskPrefillStore().offer("complication", "a rope bridge starts to fray");
     const w = mountRunner();
     const dialog = w.get("[data-testid=complication]");
@@ -165,7 +165,7 @@ describe("EncounterRunner", () => {
   // Bug caught: Ask could only ever open the Complication mode, so "bring reinforcements" opened the wrong dialog.
   it("opens the dialog in Reinforcements when the request named that mode", () => {
     const campaign = useCampaignStore();
-    campaign.activeCampaign = { id: "camp-1", ai_enabled: true } as typeof campaign.activeCampaign;
+    campaign.activeCampaign = { id: "camp-1", ai_level: "everything" } as typeof campaign.activeCampaign;
     useAskPrefillStore().offer("complication", "wolves from the north", { mode: "reinforcements" });
     const dialog = mountRunner().get("[data-testid=complication]");
     expect(dialog.attributes("data-mode")).toBe("reinforcements");

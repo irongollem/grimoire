@@ -30,7 +30,7 @@ vi.mock("@/composables/useToast", () => ({
   useToast: () => ({ success: mocks.toastSuccess, error: mocks.toastError, fromError: (_e: unknown, fallback: string) => fallback }),
 }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: mocks.confirm }) }));
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ todayYear: 1495, isAiEnabled: false }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ todayYear: 1495, canGenerate: false }) }));
 vi.mock("@/composables/kinship/useKinClock", async () => {
   const { computed } = await import("vue");
   const { testClock } = await import("./testGraph");

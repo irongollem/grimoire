@@ -34,13 +34,14 @@ export function seedImportDecisions(
   entities: readonly UsableEntity[],
   candidatesByRef: ReadonlyMap<string, readonly EntityCandidate[]>,
   existing: ReadonlyMap<string, ImportDecision>,
+  canGenerate = true,
 ): Map<string, ImportDecision> {
   let changed = false;
   const next = new Map(existing);
   for (const entity of entities) {
     if (next.has(entity.ref)) continue;
     const candidates = candidatesByRef.get(entity.ref) ?? [];
-    next.set(entity.ref, defaultDecision(kind, entity.data, candidates));
+    next.set(entity.ref, defaultDecision(kind, entity.data, candidates, canGenerate));
     changed = true;
   }
   return changed ? next : (existing as Map<string, ImportDecision>);
@@ -96,12 +97,13 @@ export function resetToSuggestedDecisions(
   entities: readonly UsableEntity[],
   candidatesByRef: ReadonlyMap<string, readonly EntityCandidate[]>,
   dataByRef: ReadonlyMap<string, Record<string, unknown>>,
+  canGenerate = true,
 ): Map<string, ImportDecision> {
   const next = new Map<string, ImportDecision>();
   for (const entity of entities) {
     const data = dataByRef.get(entity.ref) ?? entity.data;
     const candidates = candidatesByRef.get(entity.ref) ?? [];
-    next.set(entity.ref, defaultDecision(kind, data, candidates));
+    next.set(entity.ref, defaultDecision(kind, data, candidates, canGenerate));
   }
   return next;
 }

@@ -1,6 +1,6 @@
 <template>
   <section class="space-y-5">
-    <AiOffNotice v-if="!isAiEnabled" />
+    <AiOffNotice v-if="!canGenerate" />
 
     <template v-else>
       <div class="grid gap-5 lg:grid-cols-2 lg:items-start">
@@ -232,7 +232,7 @@ const creating = ref(false);
 const noteText = ref("");
 const selections = ref<Record<string, { optionKey: string | null; freeText: string }>>({});
 
-const isAiEnabled = computed(() => campaign.isAiEnabled);
+const canGenerate = computed(() => campaign.canGenerate);
 
 const { showQuotaPaywall, canSpend, gateQuotaError } = useGenerationGate("quests");
 

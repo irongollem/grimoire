@@ -6,7 +6,7 @@ import AiOffNotice from "@/components/common/feedback/AiOffNotice.vue";
 import type { Npc } from "@/types/npc.types";
 
 /**
- * Every plan may run AI generation as long as the campaign's AI Assistant
+ * Every plan may run AI generation as long as the campaign's AI choice
  * toggle is on and the account can afford the credit cost (see
  * ai-policy-spec.md) — there is no Pro gate on generation itself.
  * This covers the two states that matter for that policy: AI on shows
@@ -48,12 +48,12 @@ function npc(overrides: Partial<Npc> = {}): Npc {
 }
 
 const ask = vi.hoisted(() => ({ open: vi.fn() }));
-const isAiEnabled = ref(true);
+const canGenerate = ref(true);
 
 vi.mock("@/stores/campaign", () => ({
   useCampaignStore: () => ({
-    get isAiEnabled() {
-      return isAiEnabled.value;
+    get canGenerate() {
+      return canGenerate.value;
     },
   }),
 }));
@@ -65,7 +65,7 @@ function mountCoach(over: Partial<Npc> = {}) {
 
 describe("NpcVoiceCoach", () => {
   beforeEach(() => {
-    isAiEnabled.value = true;
+    canGenerate.value = true;
     ask.open.mockReset();
   });
 
@@ -76,7 +76,7 @@ describe("NpcVoiceCoach", () => {
   });
 
   it("shows AiOffNotice instead of a Suggest button when AI is off, on any plan", () => {
-    isAiEnabled.value = false;
+    canGenerate.value = false;
     const wrapper = mountCoach();
     expect(wrapper.find('button[aria-label="Suggest lines"]').exists()).toBe(false);
     expect(wrapper.text()).toContain("AI is off for this campaign");

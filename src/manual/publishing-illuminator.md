@@ -129,9 +129,9 @@ Free accounts keep one painting with layers. **Flatten into the picture** frees 
 
 ## Describe it: a picture painted from words
 
-If AI is on for the campaign, you can have a picture painted for your book instead of finding one.
+If the campaign is set to **Everything**, you can have a picture painted for your book instead of finding one.
 
-1. Select a picture on the page, and in its panel click **Describe it…**. It is shown only for a book of the campaign you have open, with AI on.
+1. Select a picture on the page, and in its panel click **Describe it…**. It is shown only for a book of the campaign you have open, when it is set to **Everything**.
 2. In **Describe the picture**, write the **Scene prompt**. Type **@** and a name to bring in an NPC, a character or a place, and an NPC with a portrait is painted to match it. The **Resolved characters** list shows which names were understood.
 3. Choose a **Shape**: **Full page**, **Tall**, **Square**, **Landscape**, **Wide banner** or **Narrow column**. Each shows its credit cost.
 4. Click **Generate**. The dialog closes and you can keep writing: the picture paints in the background and swaps itself in when it is ready. While it paints, the button reads **Painting…**. If it fails, you are told.
@@ -140,7 +140,7 @@ The picture arrives as a normal picture you can edit with the quick edits or the
 
 ## Ask the Illuminator (AI)
 
-If AI is turned on for your campaign, the workbench also offers **Ask the Illuminator**. Each action carries the sparkle mark and shows what it costs in credits:
+If your campaign is set to **Everything**, the workbench also offers **Ask the Illuminator**. Each action carries the sparkle mark and shows what it costs in credits:
 
 - **Cut out the figure**: the figure alone, good for placing behind the text.
 - **Turn into an ink sketch** and **Paint as a watercolour**: restyle the picture and keep its composition.
@@ -149,7 +149,7 @@ If AI is turned on for your campaign, the workbench also offers **Ask the Illumi
 
 The result becomes the picture you edit from, so you can add an edge or colour on top. It is labelled AI-made wherever it is shown. If a restyle could show a real person, you are asked to confirm first. **Use the original picture** goes back to the first picture, and asks first because the result cost credits.
 
-If AI is off for the campaign, none of this appears.
+At **No AI** or **Smart search only**, none of this appears.
 
 ## Saving a copy
 

@@ -9,7 +9,7 @@
 
     <template #actions>
       <ListActionButton
-        v-if="isAiEnabled"
+        v-if="canGenerate"
         :icon="IconGenerate"
         label="Generate"
         @click="openGenerator('quest_hooks')"
@@ -132,7 +132,7 @@ const questsUi = useQuestsUiStore();
 const { open: openGenerator } = useOpenGenerator();
 const auth = useAuthStore();
 const campaignStore = useCampaignStore();
-const isAiEnabled = computed(() => campaignStore.isAiEnabled);
+const canGenerate = computed(() => campaignStore.canGenerate);
 const { data: entityOptions } = useQuestFilterEntities();
 const { data: allQuests } = useQuests();
 // The arc facet (#1279 item 25): the story's acts, in the DM's order. The arcs are read only once a quest is filed in

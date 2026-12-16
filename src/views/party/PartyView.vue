@@ -74,7 +74,7 @@
             @click="uploadInput?.click()"
           />
           <AppButton
-            v-if="isAiEnabled"
+            v-if="canGenerate"
             variant="subtle"
             size="sm"
             class="bg-muted/40"
@@ -88,7 +88,7 @@
         </div>
       </div>
 
-      <div v-if="isAiEnabled && hasPartyMembers && !generating" class="px-4 pt-2 flex justify-end">
+      <div v-if="canGenerate && hasPartyMembers && !generating" class="px-4 pt-2 flex justify-end">
         <GenerationCostBadge :credits="groupPortraitCost" :show-balance="false" />
       </div>
 
@@ -162,7 +162,7 @@ const layout = computed({
     (ui.sessionRunning ? sessionLayout : prepLayout).value = value;
   },
 });
-const isAiEnabled = computed(() => campaignStore.isAiEnabled);
+const canGenerate = computed(() => campaignStore.canGenerate);
 
 const tracker     = ref<InstanceType<typeof PartyTracker> | null>(null);
 const uploadInput = ref<HTMLInputElement | null>(null);

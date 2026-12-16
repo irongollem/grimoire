@@ -5,14 +5,14 @@ import type { Npc } from "@/types/npc.types";
 
 const mocks = vi.hoisted(() => ({ suggest: vi.fn(), createMemory: vi.fn(), say: vi.fn(), stopVoiceLines: vi.fn() }));
 const state = vi.hoisted(() => ({
-  aiEnabled: true, affordable: true, npc: undefined as unknown, npcError: null as Error | null,
+  canGenerate: true, affordable: true, npc: undefined as unknown, npcError: null as Error | null,
   voicesOn: true,
   coach: { lines: [] as string[], reveals: [] as boolean[], keys: [] as (string | null)[], error: null as string | null },
   running: true, log: [] as { id: string; started_at: string | null; played_on: string | null }[],
 }));
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ get isAiEnabled() { return state.aiEnabled; }, activeCampaign: { name: "Sugarwell" } }),
+  useCampaignStore: () => ({ get canGenerate() { return state.canGenerate; }, activeCampaign: { name: "Sugarwell" } }),
 }));
 vi.mock("@/composables/ai/useAiCredits", () => ({ useAiCredits: () => ({ costOf: () => 1, affordable: () => state.affordable }) }));
 vi.mock("@/composables/ai/useCampaignProviders", () => ({ useCampaignProviders: () => ({ textCredits: (base: number) => base * 3 }) }));
@@ -67,7 +67,7 @@ describe("useNpcVoiceAskAdapter", () => {
     mocks.suggest.mockReset().mockResolvedValue(undefined);
     mocks.createMemory.mockReset().mockResolvedValue({});
     mocks.say.mockReset().mockResolvedValue(undefined);
-    Object.assign(state, { aiEnabled: true, affordable: true, npc: npc(), npcError: null, running: true, log: [] });
+    Object.assign(state, { canGenerate: true, affordable: true, npc: npc(), npcError: null, running: true, log: [] });
     state.coach = { lines: ["The gate shuts at dusk.", "  Move along.  ", "I never saw you."], reveals: [false, true, false], keys: ['k1', null, 'k3'], error: null };
     state.voicesOn = true;
   });
@@ -92,9 +92,9 @@ describe("useNpcVoiceAskAdapter", () => {
 
   it("blocks with AI off, a short balance, and an empty or overlong situation, and asks the coach nothing", async () => {
     const adapter = useNpcVoiceAskAdapter();
-    state.aiEnabled = false;
+    state.canGenerate = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("system");
-    state.aiEnabled = true;
+    state.canGenerate = true;
     state.affordable = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("credits");
     state.affordable = true;

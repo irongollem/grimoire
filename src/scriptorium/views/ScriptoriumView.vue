@@ -8,7 +8,7 @@
          reader, so it has no write actions, only the layout toggle. -->
     <template #actions>
       <ListActionButton
-        v-if="canWrite && campaign.isAiEnabled"
+        v-if="canWrite && campaign.canGenerate"
         variant="outline"
         :icon="IconGenerate"
         label="Draft with AI"

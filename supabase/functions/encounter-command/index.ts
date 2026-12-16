@@ -19,6 +19,7 @@ import { fightMapOf } from "../../../src/rules/fight/terrain/battleMap.ts";
 import { recordFreeGeneration } from "../_shared/credits.ts";
 import { fetchPlatformKeys } from "../_shared/platform-keys.ts";
 import { underNoteCap } from "../_shared/tacticsJudge.ts";
+import { allowsCall } from "../_shared/aiCalls.ts";
 import { judge, JEV_MODEL, judgingKey } from "../_shared/typesafe.ts";
 import { rollMessageRow, secureDie } from "../_shared/serverRoll.ts";
 import { loadStandInIds } from "../_shared/standIns.ts";
@@ -276,13 +277,13 @@ serve(withCors(async (req: Request) => {
         if (error) throw new Error(`spend_next_roll_effects: ${error.message}`);
       },
       async judgeNote(noteQuestions, alreadyThisBatch) {
-        // The same rule as campaign search's rerank: AI on for the campaign and a platform key, else the rules pick alone.
+        // The same rule as campaign search's rerank: the campaign's AI setting allows it and there is a platform key, else the rules pick alone.
         // Nothing in here may fail the turn: any problem reads as "no answer".
         try {
-          const { data: ai, error: aiError } = await admin.from("campaigns").select("ai_enabled").eq("id", campaignId).maybeSingle();
+          const { data: ai, error: aiError } = await admin.from("campaigns").select("ai_level").eq("id", campaignId).maybeSingle();
           if (aiError) throw new Error(`campaigns: ${aiError.message}`);
           if (!ai) return null;
-          const key = judgingKey(ai.ai_enabled, (await fetchPlatformKeys(admin, ["typesafe"])).typesafe);
+          const key = judgingKey(allowsCall(ai.ai_level, "encounter-command"), (await fetchPlatformKeys(admin, ["typesafe"])).typesafe);
           if (key === null) return null;
           // The cap counts this fight's cost rows: the DM's rows of this operation since the fight began (the ledger
           // carries no encounter id, and a DM runs one live fight per campaign, so this over-counts at worst).

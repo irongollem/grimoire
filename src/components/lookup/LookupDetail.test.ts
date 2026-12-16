@@ -53,9 +53,11 @@ vi.mock("@/composables/dungeon-features/useRollTables", () => ({
   useRollTable: (id: { value: string }) => ({ data: ref(id.value ? rollTables.own : null), isPending: ref(false), error: ref(null) }),
   useLibraryRollTable: (id: { value: string | null }) => ({ data: ref(id.value ? rollTables.lib : null), isPending: ref(false), error: ref(null) }),
 }));
-vi.mock("@/lib/dungeon-features/rollTableRoll", () => ({
-  rollOnTable: vi.fn((t: { entries: { label: string }[] }) => ({ rolled: 3, entry: t.entries[0] ?? null })),
+vi.mock("@/lib/rollTables/rollTableRoll", () => ({
+  rollOnTable: vi.fn((t: { entries: { label: string }[] }) => ({ rolled: 3, entry: t.entries[0] ?? null, text: t.entries[0]?.label ?? "", root: null })),
 }));
+vi.mock("@/composables/dungeon-features/useTableResolver", () => ({ useTableResolver: () => ({ resolve: () => null, isLoading: ref(false) }) }));
+vi.mock("@/components/dungeon-features/RollTrace.vue", () => ({ default: { template: "<i />" } }));
 vi.mock("@/composables/useLowArt", () => ({ useLowArt: () => ({ lowArt: ref(true) }) }));
 vi.mock("@/components/common/media/PortraitOnRequest.vue", () => ({ default: { template: "<i />" } }));
 vi.mock("@/components/npcs/NpcLoreSections.vue", () => ({ default: { template: "<i />" } }));
@@ -134,7 +136,7 @@ describe("LookupDetail", () => {
   // Bug: picking a roll table in Look up only showed its name; the DM had to open the page to roll.
   it("rolls an own roll table once when it opens, and again on the button", async () => {
     rollTables.own = { id: "t1", name: "Road Events", dice: "1d20", entries: [{ id: "e", min: 1, max: 20, label: "Bandits", notes: null, encounter_id: null }] };
-    const { rollOnTable } = await import("@/lib/dungeon-features/rollTableRoll");
+    const { rollOnTable } = await import("@/lib/rollTables/rollTableRoll");
     vi.mocked(rollOnTable).mockClear();
     const wrapper = await read({ kind: "roll_table", id: "11111111-1111-4111-8111-111111111111", name: "Road Events" });
     expect(wrapper.text()).toContain("Bandits");

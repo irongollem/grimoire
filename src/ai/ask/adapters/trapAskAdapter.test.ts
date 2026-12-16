@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AskProposal } from "@edge-shared/agent/askContract";
 
 const mocks = vi.hoisted(() => ({ generateAndCreate: vi.fn() }));
-const state = vi.hoisted(() => ({ aiEnabled: true, canCreate: true, affordable: true, offersStatBlocks: true, portrait: "party.png" as string | null, provider: "openai" as string | null }));
+const state = vi.hoisted(() => ({ canGenerate: true, canCreate: true, affordable: true, offersStatBlocks: true, portrait: "party.png" as string | null, provider: "openai" as string | null }));
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ get isAiEnabled() { return state.aiEnabled; }, get activeCampaign() { return { name: "Sugarwell", group_portrait_url: state.portrait }; } }),
+  useCampaignStore: () => ({ get canGenerate() { return state.canGenerate; }, get activeCampaign() { return { name: "Sugarwell", group_portrait_url: state.portrait }; } }),
 }));
 vi.mock("@/composables/ai/useAiCredits", () => ({
   useAiCredits: () => ({ costOf: () => 1, affordable: () => state.affordable }),
@@ -33,7 +33,7 @@ const saved = (over: Record<string, unknown> = {}) => ({ id: "r1", name: "Dart W
 describe("useTrapAskAdapter", () => {
   beforeEach(() => {
     mocks.generateAndCreate.mockReset();
-    Object.assign(state, { aiEnabled: true, canCreate: true, affordable: true, offersStatBlocks: true, portrait: "party.png", provider: "openai" });
+    Object.assign(state, { canGenerate: true, canCreate: true, affordable: true, offersStatBlocks: true, portrait: "party.png", provider: "openai" });
     mocks.generateAndCreate.mockResolvedValue(saved());
   });
 
@@ -47,9 +47,9 @@ describe("useTrapAskAdapter", () => {
 
   it("blocks with AI off, on a short balance, and on an empty concept, and runs nothing", async () => {
     const adapter = useTrapAskAdapter();
-    state.aiEnabled = false;
+    state.canGenerate = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("system");
-    state.aiEnabled = true;
+    state.canGenerate = true;
     state.affordable = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("credits");
     state.affordable = true;

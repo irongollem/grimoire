@@ -37,7 +37,7 @@
     <div v-if="wayTables.length" class="flex flex-col gap-2 border-t border-border pt-2" data-testid="location-journey-tables">
       <div class="flex flex-wrap items-center gap-2">
         <span class="text-caption text-muted-foreground">On the road:</span>
-        <AppButton v-for="table in wayTables" :key="table.id" variant="outline" size="sm" :icon="IconDice" :label="`Roll on ${table.name}`" @click="rollOn(table)" />
+        <AppButton v-for="table in wayTables" :key="table.id" variant="outline" size="sm" :icon="IconDice" :label="`Roll on ${table.name}`" :disabled="resolverLoading" @click="rollOn(table)" />
       </div>
       <RollTableResult v-if="rolled" :result="rolled" />
     </div>
@@ -67,7 +67,9 @@ import EventModal from "@/components/calendar/EventModal.vue";
 import SetOutDialog from "./SetOutDialog.vue";
 import RollTableResult from "@/components/dungeon-features/RollTableResult.vue";
 import { useRollTables } from "@/composables/dungeon-features/useRollTables";
-import { rollOnTable, type RollTableRollResult } from "@/lib/dungeon-features/rollTableRoll";
+import { useTableResolver } from "@/composables/dungeon-features/useTableResolver";
+import { referencesTables } from "@/lib/rollTables/refs";
+import { rollOnTable, type RollTableRollResult } from "@/lib/rollTables/rollTableRoll";
 import type { RollTable } from "@/types/rollTable.types";
 import { useAllLocations, useLocation } from "@/composables/locations/useLocations";
 import { useMapPictureSize } from "@/composables/locations/useMapPictureSize";
@@ -226,9 +228,10 @@ const wayTables = computed<RollTable[]>(() => {
     return table ? [table] : [];
   });
 });
+const { resolve, isLoading: resolverLoading } = useTableResolver(() => wayTables.value.some((t) => referencesTables(t.entries)));
 const rolled = ref<RollTableRollResult | null>(null);
 function rollOn(table: RollTable): void {
-  rolled.value = rollOnTable(table);
+  rolled.value = rollOnTable(table, resolve);
 }
 
 // ── Add to calendar ───────────────────────────────────────────────────────────

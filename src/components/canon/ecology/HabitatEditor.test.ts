@@ -8,9 +8,9 @@ const mocks = vi.hoisted(() => ({ confirm: vi.fn(), remove: vi.fn(), rename: vi.
 vi.mock("@/composables/canon/useCampaignHabitats", () => ({
   useHabitatEditing: () => ({ places: computed(() => [{ id: "p1", habitatId: "h1", locationId: "l1" }, { id: "p2", habitatId: "h1", locationId: "l2" }, { id: "p3", habitatId: "other", locationId: "l3" }]), removeHabitat: mocks.remove, renameHabitat: mocks.rename, saveDescription: mocks.saveDescription }),
 }));
-vi.mock("@/composables/ask/useCanAsk", async () => {
+vi.mock("@/composables/ask/useFamiliarAccess", async () => {
   const { ref } = await import("vue");
-  return { useCanAsk: () => ref(true) };
+  return { useCanAskInWords: () => ref(true) };
 });
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: mocks.confirm }) }));
 vi.mock("@/composables/notes/useEntityMentionItems", async () => {

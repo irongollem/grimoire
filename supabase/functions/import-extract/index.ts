@@ -10,7 +10,7 @@
  * after the DM confirms each entity.
  *
  * Structure mirrors `generate-trap/index.ts` — auth → account gate → campaign +
- * membership → ai_enabled → prompt fetch → platform key resolution →
+ * membership → campaign AI choice → prompt fetch → platform key resolution →
  * rate limit → credit hold (`withCreditHold`) → provider call → charge. That
  * order is security-ordered (CLAUDE.md), not arbitrary, so it is kept intact
  * here even though the provider call itself looks nothing like a text
@@ -31,7 +31,7 @@
  *
  * ── Why the claim happens after the credit reservation, not before ──────────
  *
- * Every other pre-flight check here (ai_enabled, membership, the page cap,
+ * Every other pre-flight check here (the AI choice, membership, the page cap,
  * provider capability, API key availability, the rate limit, the reservation
  * itself) is cheap, idempotent, and — this is the part that matters — safe to
  * fail without leaving a mark: on any of those, the row is simply left
@@ -514,7 +514,7 @@ serve(serveUser(async ({ user, req, report }) => {
   // mean a DM who was later demoted to player could still spend credits
   // extracting into a campaign they no longer run. An import writes monsters,
   // NPCs, locations, quests, factions and encounters, which is DM work.
-  const load = await loadAiCampaign<ImportCampaign>(admin, importRow.campaign_id, userId);
+  const load = await loadAiCampaign<ImportCampaign>(admin, importRow.campaign_id, userId, { call: "import-extract" });
   if (!load.ok) return load.response;
   const campaign = load.campaign;
 

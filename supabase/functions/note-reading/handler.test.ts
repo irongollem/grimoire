@@ -47,7 +47,7 @@ function harness(over: Partial<{ text: string | null; note: ReadingNote | null }
     // DM-only and AI-on are `loadAiCampaign`'s rules (its own test); here a non-DM is refused and a refusal passes through.
     loadCampaign: async (_id, userId) => {
       if (h.campaignRefusal) return { ok: false, response: h.campaignRefusal };
-      return userId === DM ? { ok: true, campaign: { id: CAMPAIGN, user_id: DM, ai_enabled: true } } : { ok: false, response: jsonError(403, "forbidden", READING_MESSAGES.notDm) };
+      return userId === DM ? { ok: true, campaign: { id: CAMPAIGN, user_id: DM, ai_level: "everything" } } : { ok: false, response: jsonError(403, "forbidden", READING_MESSAGES.notDm) };
     },
     withinRate: async () => h.withinRate,
     mayRead: async () => h.readers.has(h.caller),

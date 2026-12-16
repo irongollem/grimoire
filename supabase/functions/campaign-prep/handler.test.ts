@@ -32,7 +32,7 @@ function harness() {
   h.deps = {
     // The DM-only, AI-on rule is `loadAiCampaign`'s (its own test); here only that a refusal is passed through.
     loadCampaign: async (_id, userId) =>
-      userId === DM ? { ok: true, campaign: { id: CAMPAIGN, user_id: DM, name: "Sugarwell", ai_enabled: true } } : { ok: false, response: jsonError(404, "campaign_not_found") },
+      userId === DM ? { ok: true, campaign: { id: CAMPAIGN, user_id: DM, name: "Sugarwell", ai_level: "everything" } } : { ok: false, response: jsonError(404, "campaign_not_found") },
     loadDigest: async () => ({ campaign: "Sugarwell", quests: [], places: [], hazards: [], items: [], tables: [], features: [], levelling: { mode: "milestone", partyLevel: null, milestones: [] } }),
     loadExisting: async () => h.existing,
     resolveProvider: async () => ({ provider: "openai", model: "m1", callModel }),

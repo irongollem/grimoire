@@ -31,7 +31,7 @@
     />
 
     <AppButton
-      v-if="canResume && isAiEnabled"
+      v-if="canResume && canGenerate"
       :to="resumeTo"
       variant="subtle"
       size="icon-xs"
@@ -103,7 +103,7 @@ const { confirm } = useConfirm();
 // Resume re-enters the forge wizard, which is AI generation: hidden, not
 // disabled, when the campaign's AI is off. Delete stays (it is not generation).
 const campaignStore = useCampaignStore();
-const isAiEnabled = computed(() => campaignStore.isAiEnabled);
+const canGenerate = computed(() => campaignStore.canGenerate);
 const { mutateAsync: deleteMini, isPending: deleting } = useDeleteMini();
 
 const { thumbSrc, glbUrl, stlUrl, canPreview } = useMiniFiles(() => mini);

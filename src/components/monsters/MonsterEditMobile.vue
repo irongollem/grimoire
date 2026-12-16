@@ -141,7 +141,10 @@
 
         <!-- Stat Block card (monsters always have one — no include toggle) -->
         <section class="space-y-3 rounded-xl border border-border bg-card p-4">
-          <h3 class="text-heading-sm font-bold text-foreground">Stat Block</h3>
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-heading-sm font-bold text-foreground">Stat Block</h3>
+            <AppButton v-if="canAdvise" variant="link" size="inline-xs" label="Advise on CR" data-testid="monster-advise-cr" @click="emit('advise')" />
+          </div>
           <StatBlockEditor :sb="sb" :creature-type="form.monster_type" show-legendary show-lair />
         </section>
 
@@ -186,7 +189,7 @@
   <MobileSheet v-model:open="showMenu" title="Actions">
     <div class="flex flex-col gap-1 pb-2">
       <AppButton
-        v-if="isAiEnabled"
+        v-if="canGenerate"
         variant="menu"
         size="md"
         block
@@ -302,7 +305,8 @@ const {
   isCloning = false,
   isDuplicating = false,
   isSendingToScriptorium = false,
-  isAiEnabled = false,
+  canGenerate = false,
+  canAdvise = false,
 } = defineProps<{
   form: MonsterEditForm;
   sb: MonsterStatBlock;
@@ -313,7 +317,9 @@ const {
   isCloning?: boolean;
   isDuplicating?: boolean;
   isSendingToScriptorium?: boolean;
-  isAiEnabled?: boolean;
+  canGenerate?: boolean;
+  /** The game system offers the bestiary's CR advisor. */
+  canAdvise?: boolean;
 }>();
 
 type LocationOption = LocationSummary & { depth: number };
@@ -324,6 +330,7 @@ const emit = defineEmits<{
   cancel: [];
   delete: [];
   generate: [];
+  advise: [];
   scriptorium: [];
   duplicate: [];
   copyToCampaign: [];

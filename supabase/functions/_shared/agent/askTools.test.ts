@@ -13,7 +13,7 @@ const ok = (content: unknown): ToolAnswer => ({ content: JSON.stringify(content)
 function setup(over: Partial<AskToolsInput> = {}) {
   const events: AskEvent[] = [];
   const input: AskToolsInput = {
-    campaign: { id: CAMPAIGN, user_id: "u", name: "c", game_system: "dnd5e-2024", ai_enabled: true },
+    campaign: { id: CAMPAIGN, user_id: "u", name: "c", game_system: "dnd5e-2024", ai_on: true },
     fiveE: true,
     mcpTools,
     callMcp: async () => ok({ hits: [] }),

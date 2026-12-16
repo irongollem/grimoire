@@ -5,7 +5,7 @@
       <p v-else-if="!party?.length && !companions?.length" class="text-body text-muted-foreground italic">
         No party members yet. Add heroes in the Party Tracker.
       </p>
-      <p v-else class="min-w-0 flex-1 text-body text-foreground">
+      <p v-else class="min-w-48 flex-1 text-body text-foreground">
         <b>{{ heroesText }}</b><template v-if="line.levels">, {{ line.levels }}</template>
         <template v-if="line.companions.length">
           , <b>and {{ line.companions.length }} {{ line.companions.length === 1 ? "companion" : "companions" }}</b>
@@ -17,7 +17,7 @@
         variant="subtle"
         size="sm"
         label="Choose who joins"
-        class="bg-card"
+        class="shrink-0 bg-card"
         :aria-expanded="open"
         @click="open = !open"
       />

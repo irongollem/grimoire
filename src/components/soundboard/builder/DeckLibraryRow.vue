@@ -15,7 +15,7 @@
     <span class="min-w-0 flex-1">
       <span class="block truncate text-body text-foreground">{{ row.name }}</span>
       <span class="block truncate text-caption-sm text-muted-foreground">
-        {{ row.meta }}<template v-if="onPage"> · on this page</template>
+        {{ row.meta }}<template v-if="placed"> · on this page</template>
       </span>
     </span>
     <AppButton
@@ -77,7 +77,7 @@ const LOCKED_TIP = "Unlock the deck to add";
 
 const {
   row,
-  onPage,
+  placed,
   playing,
   locked,
   canDrag,
@@ -86,7 +86,7 @@ const {
   fresh = false,
 } = defineProps<{
   row: LibraryRow;
-  onPage: boolean;
+  placed: boolean;
   playing: boolean;
   /** The deck is locked: nothing can be added or dragged. Preview and Edit still work. */
   locked: boolean;

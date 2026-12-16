@@ -2,15 +2,20 @@
 import { flyingSpeed } from "../../../src/lib/movement.ts";
 import { roadFromRow, type Road } from "../../../src/lib/travel/roads.ts";
 import { campaignTerrains, campaignWays, type TerrainRow, type WayRow } from "../../../src/rules/travelSpeed.ts";
-import { entriesOf } from "../_shared/agent/roadTables.ts";
+import { entriesOf, type NamedTable } from "../_shared/agent/roadTables.ts";
 import type { TravelMap } from "../_shared/agent/travel.ts";
 
 type Row = Record<string, unknown>;
-type TableRow = { id: string; name: string; dice: string; entries: unknown };
+type TableRow = { id: string; name: string; dice: string | null; entries: unknown };
 
 /** The edition whose food rules a game system plays by; null for any other system. */
 export function foodEdition(gameSystem: string | null): "2014" | "2024" | null {
   return gameSystem === "dnd5e-2014" ? "2014" : gameSystem === "dnd5e-2024" ? "2024" : null;
+}
+
+/** A `roll_tables` or `library_roll_tables` row as the narrator rolls it. */
+export function namedTableFrom(row: TableRow): NamedTable {
+  return { id: row.id, name: row.name, dice: row.dice, entries: entriesOf(row.entries, row.dice) };
 }
 
 // An embedded to-one row comes back as an object or, through some joins, a one-element array.
@@ -53,12 +58,14 @@ export function travelMapFrom(input: {
     },
     roadTables: input.roads.flatMap((row) => {
       const table = embedded(row.roll_table);
-      return table ? [{ roadId: row.id as string, table: { id: table.id, name: table.name, dice: table.dice, entries: entriesOf(table.entries) } }] : [];
+      return table ? [{ roadId: row.id as string, table: namedTableFrom(table) }] : [];
     }),
+    // Filled in once the tables are read (`nestedTablesIo.ts`).
+    nestedTables: [],
     food: input.rations !== null && input.rations.enabled === true ? foodEdition(input.gameSystem) : null,
     tables: input.placed.flatMap((row) => {
       const table = embedded(row.roll_table);
-      return table ? [{ id: table.id, name: table.name, dice: table.dice, entries: entriesOf(table.entries), placeId: row.location_id as string }] : [];
+      return table ? [{ ...namedTableFrom(table), placeId: row.location_id as string }] : [];
     }),
   };
 }

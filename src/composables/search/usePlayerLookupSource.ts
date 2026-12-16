@@ -37,6 +37,7 @@ export function usePlayerLookupSource(query: Ref<string>, records: Readonly<Ref<
   return {
     placeholder: "Search your things, journal and rules…",
     boxLabel: "Search your character, journal and rules",
+    boxNote: null,
     kindLabels: false,
     groupsHeading: null,
     conditions: computed(() => []),
@@ -58,6 +59,7 @@ export function usePlayerLookupSource(query: Ref<string>, records: Readonly<Ref<
     showProUpsell: computed(() => false),
     dismissProUpsell: () => {},
     canAsk: computed(() => false),
+    canOpenFamiliar: computed(() => false),
     reading: computed(() => lookup.playerSubject),
     pick: (hit) => {
       const row = byKey.value.get(hit.id);

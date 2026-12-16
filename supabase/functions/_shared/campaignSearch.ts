@@ -35,7 +35,7 @@ export interface CampaignSearchHit {
  * `pro_only`: search by meaning is a Pro feature; every plan keeps keyword
  * search.
  */
-export type CampaignSearchUnavailable = "child_account" | "pro_only" | "embedding_provider_unavailable" | "rate_limited";
+export type CampaignSearchUnavailable = "ai_off" | "child_account" | "pro_only" | "embedding_provider_unavailable" | "rate_limited";
 
 export interface CampaignSearchResponse {
   hits: CampaignSearchHit[];

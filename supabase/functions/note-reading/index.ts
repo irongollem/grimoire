@@ -51,8 +51,8 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
     // is told the campaign is not there.
     loadCampaign: (campaignId, userId, purpose) =>
       loadAiCampaign(admin, campaignId, userId, purpose === "make"
-        ? { aiSwitch: "table", forbiddenMessage: READING_MESSAGES.notDm }
-        : { aiSwitch: false, hideFromOutsiders: true }),
+        ? { call: "note-reading", table: true, forbiddenMessage: READING_MESSAGES.notDm }
+        : { call: null, hideFromOutsiders: true }),
 
     withinRate: (userId) => checkRateLimit(admin, userId, "note_reading"),
 

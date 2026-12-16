@@ -9,14 +9,14 @@ const mocks = vi.hoisted(() => ({
   dismiss: vi.fn(),
   dismissAll: vi.fn(),
   toastError: vi.fn(),
-  aiEnabled: { value: true },
+  canGenerate: { value: true },
 }));
 const suggestions = ref<ResolvedSuggestion[]>([]);
 const setAside = ref<{ target_name: string; claim: string; reason: string }[]>([]);
 const provenance = ref<{ generatorType: string } | null>({ generatorType: "npc_relationship_suggestion" });
 
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => ({ get isAiEnabled() { return mocks.aiEnabled.value; } }),
+  useCampaignStore: () => ({ get canGenerate() { return mocks.canGenerate.value; } }),
 }));
 vi.mock("@/composables/connections/useConnections", () => ({
   useCreateConnection: () => ({ mutateAsync: mocks.create }),
@@ -51,14 +51,14 @@ describe("ConnectionSuggestions", () => {
   beforeEach(() => {
     Object.values(mocks).forEach((m) => typeof m === "function" && m.mockReset());
     mocks.create.mockResolvedValue(undefined);
-    mocks.aiEnabled.value = true;
+    mocks.canGenerate.value = true;
     suggestions.value = [];
     setAside.value = [];
     provenance.value = { generatorType: "npc_relationship_suggestion" };
   });
 
   it("renders nothing when AI is off for the campaign", () => {
-    mocks.aiEnabled.value = false;
+    mocks.canGenerate.value = false;
     expect(mountFor().html()).toBe("<!--v-if-->");
   });
 

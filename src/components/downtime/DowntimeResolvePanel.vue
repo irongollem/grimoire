@@ -106,7 +106,7 @@ const { textCredits } = useCampaignProviders();
 
 const steer = ref("");
 
-const isAiEnabled = computed(() => campaign.isAiEnabled);
+const canGenerate = computed(() => campaign.canGenerate);
 
 /** Text-only generator — there is no illustration, so no entity_image charge. */
 const effectiveCreditCost = computed(() => textCredits(costOf("downtime_generation")));
@@ -207,7 +207,7 @@ async function onCancel() {
         </p>
 
         <!-- AI drafting: replaces what the deck dealt with a ready-to-edit outcome -->
-        <div v-if="isAiEnabled && activity" class="mt-3 rounded border border-dashed border-border p-2">
+        <div v-if="canGenerate && activity" class="mt-3 rounded border border-dashed border-border p-2">
           <div class="flex items-end gap-2">
             <label class="min-w-0 flex-1 text-eyebrow font-medium">
               Draft with AI <span class="text-muted-foreground">(optional steer)</span>

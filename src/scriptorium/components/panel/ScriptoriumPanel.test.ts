@@ -30,7 +30,7 @@ vi.mock("@/scriptorium/composables/usePagePainting", async () => {
   };
 });
 
-const campaign = vi.hoisted(() => ({ activeCampaignId: "camp-1" as string | null, isAiEnabled: true }));
+const campaign = vi.hoisted(() => ({ activeCampaignId: "camp-1" as string | null, canGenerate: true }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => campaign }));
 
 const footerSettings = {
@@ -56,7 +56,7 @@ afterEach(() => {
   editor = null;
   mocks.signal.mockReset();
   campaign.activeCampaignId = "camp-1";
-  campaign.isAiEnabled = true;
+  campaign.canGenerate = true;
 });
 
 function makePictures(): PictureActions {
@@ -280,7 +280,7 @@ describe("ScriptoriumPanel", () => {
       expect(hasDescribe(open(picture, content(), [], { campaignId: "camp-1" }).wrapper)).toBe(true);
       expect(hasDescribe(open(picture, content(), [], { campaignId: "camp-2" }).wrapper)).toBe(false);
       expect(hasDescribe(open(picture, content()).wrapper)).toBe(false);
-      campaign.isAiEnabled = false;
+      campaign.canGenerate = false;
       expect(hasDescribe(open(picture, content(), [], { campaignId: "camp-1" }).wrapper)).toBe(false);
     });
 

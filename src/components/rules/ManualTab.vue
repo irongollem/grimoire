@@ -184,7 +184,7 @@ const searchResults = computed(() => {
 });
 
 // A whole question matches no page text. When the substring search is empty,
-// a judgment model (campaign AI on only) suggests the pages it is about.
+// a judgment model (smart search or Everything only) suggests the pages it is about.
 const { suggestedIds, isWaiting: isSuggesting } = useManualSuggestions(
   () => rulesUi.manualSearch,
   allPages,

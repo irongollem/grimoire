@@ -78,3 +78,12 @@ describe("travelMapFrom", () => {
     expect(out.tables.map((t) => [t.id, t.placeId])).toEqual([["t", "L"]]);
   });
 });
+
+describe("travelMapFrom, weighted tables (#1449)", () => {
+  // Bug caught: a placed weighted table's entries dropped because the row's null die never reached the reader.
+  it("keeps a weighted table's entries, placed or on a road", () => {
+    const weighted = { id: "w", name: "Weather", dice: null, entries: [{ label: "Rain", weight: 3 }] };
+    const out = travelMapFrom({ ...base, placed: [{ location_id: "L", roll_table: weighted }], roads: [roadRow({ id: "a", distance: 1, roll_table: weighted })] });
+    expect([out.tables[0].entries.length, out.roadTables[0].table.entries.length, out.tables[0].dice]).toEqual([1, 1, null]);
+  });
+});

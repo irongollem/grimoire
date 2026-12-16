@@ -13,7 +13,7 @@ vi.mock("@/composables/voices/useSpeechVoices", async () => {
     useVoiceSample: () => ({ toggle: h.toggle, stop: vi.fn(), playing: ref(null), loading: ref(null), problem: ref(null) }),
   };
 });
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ isAiEnabled: h.aiOn }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ canGenerate: h.aiOn }) }));
 vi.mock("@/composables/npcs/useNpcs", () => ({ useUpdateNpc: () => ({ mutateAsync: h.mutateAsync, isPending: ref(false) }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: h.toastError, fromError: (e: unknown) => (e as Error).message }) }));
 

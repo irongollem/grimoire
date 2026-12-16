@@ -40,7 +40,7 @@
         </li>
       </ul>
 
-      <div v-if="isAiEnabled && images.length > 0" class="flex flex-wrap items-center gap-2">
+      <div v-if="canGenerate && images.length > 0" class="flex flex-wrap items-center gap-2">
         <AppButton
           variant="outline"
           fill="muted"
@@ -91,7 +91,7 @@ const field = useTemplateRef<InstanceType<typeof PremiseTextField>>("field");
 const qc = useQueryClient();
 const { confirm } = useConfirm();
 const campaignStore = useCampaignStore();
-const isAiEnabled = computed(() => campaignStore.isAiEnabled);
+const canGenerate = computed(() => campaignStore.canGenerate);
 const dragging = ref(false);
 const { shownArt } = useHideAiArt();
 

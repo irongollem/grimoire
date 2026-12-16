@@ -47,7 +47,7 @@ A **Clear** button appears once any filter is active. Filters persist for the se
 - **Sets**: opens [NPC Sets](#npc-sets).
 - **Web**: opens the [World Web](#world-web).
 - **Populate Setting**: shown only for campaigns using a recognised published setting (e.g. Forgotten Realms). Bulk-inserts that setting's canonical NPCs, skipping any already added by name, and reports how many were added.
-- **Generate**: opens the [NPC Generator](#npc-generator).
+- **Generate** (**Roll** below Everything): opens the [NPC Generator](#npc-generator).
 - **Select**: turns on bulk-selection mode, letting you move or copy selected NPCs to another campaign.
 - **New NPC**: creates a blank NPC (blocked by a paywall if your NPC quota is used up).
 
@@ -92,7 +92,7 @@ Every NPC has a **DM notes** box on its page, in view and edit mode alike. It is
 **Relations** (view mode only, but every section on it owns its own save, so you never have to flip into the edit form to use it):
 
 - **Family**: parents, spouse, siblings and children, with **Add relative** and **Open tree**. See [Family trees](#family-trees).
-- **Connections**: everything else this NPC is tied to, grouped as people, factions, places, deities, items and quests. Press **Add connection**, search for the other thing and pick what they are to each other. A faction membership is added here too, and keeps its role (Leader, Officer, Member, Agent and so on) and status, changeable in place on the row. Retired, Defected, Expelled or Deceased memberships are dimmed. Each row has an eye for which players are told, and a `...` menu for its note and the line players read. **In the web** opens the [World Web](#world-web) on this NPC, and with AI on, **Suggest** proposes connections for you to accept or dismiss.
+- **Connections**: everything else this NPC is tied to, grouped as people, factions, places, deities, items and quests. Press **Add connection**, search for the other thing and pick what they are to each other. A faction membership is added here too, and keeps its role (Leader, Officer, Member, Agent and so on) and status, changeable in place on the row. Retired, Defected, Expelled or Deceased memberships are dimmed. Each row has an eye for which players are told, and a `...` menu for its note and the line players read. **In the web** opens the [World Web](#world-web) on this NPC, and at **Everything**, **Suggest** proposes connections for you to accept or dismiss.
 - **Favours owed**: free-text entries ("What do they owe the party…") with **Add favour**. Each shows how long ago it was recorded and, if a quest set it, links to that quest. **Settle** marks it paid; settled favours move to a struck-through **Settled** list with a delete button. A quest's "owe a favour" consequence can add one of these automatically.
 
 **Combat**: toggle **Include stat block** to attach one. Two ways to fill it in:
@@ -104,7 +104,7 @@ Stat block fields: Armor Class, Hit Points (as a dice expression, e.g. `8d8+16`)
 
 ### Voice
 
-The **Voice** tab has two parts, shown in campaigns with AI switched on.
+The **Voice** tab has two parts, shown in campaigns set to **Everything**.
 
 **Spoken voice** is the voice that reads this NPC aloud at the AI table. Until you pick one it says **Cast at the table**: the table chooses a fitting voice the first time the NPC speaks, whoever's turn brought them in, and keeps it. **Change** opens the voices to pick from, each with **Listen**, and the choice saves at once. Either way the choice is written on the NPC, so they sound the same every sitting; only **Change** gives them another. Player characters and people with no NPC record keep a voice of their own too, worked out from their name each time.
 
@@ -120,7 +120,7 @@ Give an NPC a **Disguise Name** and/or an Alter Ego portrait and it gains a para
 
 ## Creating an NPC
 
-Click **New NPC** for a blank record, or use the [NPC Generator](#npc-generator) for quick-create or AI generation.
+Click **New NPC** for a blank record, or use the [NPC Generator](#npc-generator) to roll one from tables or, at **Everything**, generate one with AI.
 
 ## Links to quests, encounters, and locations
 
@@ -136,7 +136,7 @@ Players never see an NPC by default. Once you share one (see [NPC Visibility Con
 
 ## Tips
 
-> The generator, quick create, and Populate Setting all create NPCs the same way you'd expect: nothing about a generated NPC is locked or different from a hand-built one.
+> The generator (Roll and AI generation) and Populate Setting all create NPCs the same way you'd expect: nothing about a generated NPC is locked or different from a hand-built one.
 
 - Deleting an NPC removes its portrait images from storage along with the record. This can't be undone.
 - An NPC's faction memberships, connections, and inventory travel with it when you move or copy it to another campaign (a general "make available everywhere" copy isn't offered for NPCs, because inventory rows require a campaign).

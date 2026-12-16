@@ -65,11 +65,11 @@ export type AskFormRow =
  * The form's rows, in contract order: an ungrouped input is its own row, and the inputs of one group fold into one
  * row placed where the group's first member stands. A group whose members are all hidden has no row.
  */
-export function formRows(generator: AskGenerator, inputs: AskFormInputs, unavailable: ReadonlySet<string> = NONE): AskFormRow[] {
+export function formRows(generator: AskGenerator, inputs: AskFormInputs, unavailable: ReadonlySet<string> = NONE, aiOff = false): AskFormRow[] {
   const rows: AskFormRow[] = [];
   const groups = new Map<string, Extract<AskFormRow, { kind: "group" }>>();
   for (const [key, schema] of Object.entries(generator.inputs)) {
-    if (unavailable.has(key) || !isShown(schema, inputs)) continue;
+    if (unavailable.has(key) || (aiOff && schema.aiOnly === true) || !isShown(schema, inputs)) continue;
     if (schema.group === undefined) {
       rows.push({ kind: "input", key, schema });
       continue;

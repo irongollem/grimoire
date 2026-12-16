@@ -10,7 +10,7 @@ const rope = vi.hoisted(() => ({
 }));
 
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ isDM: mocks.isDM }) }));
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c", isAiEnabled: false }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c", canGenerate: false }) }));
 vi.mock("@/aiTable/public/table", () => ({ useTableUiStore: () => ({ playingAs: mocks.playingAs }) }));
 vi.mock("@/stores/ui/party", () => ({
   usePartyUiStore: () => ({ packsSearch: "", packsAttuned: false, packsMagic: false, packsCursed: false, packsHasActiveFilters: false }),

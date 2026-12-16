@@ -99,7 +99,7 @@ import { parseDiceAvg } from "@/lib/dice/dice";
 // ── The Spell Damage table ────────────────────────────────────────────────────
 // DMG 2014 "Creating a Spell", Spell Damage: what a spell of each level deals to one target and to several, on the
 // assumption of half damage on a successful save or a miss. The one source for the estimate and the reference
-// table the panel shows.
+// table the card shows.
 export const SPELL_DAMAGE_TABLE: ReadonlyArray<{ level: number; label: string; oneTarget: string; manyTargets: string }> = [
   { level: 0, label: "Cantrip", oneTarget: "1d10", manyTargets: "1d6" },
   { level: 1, label: "1st", oneTarget: "2d10", manyTargets: "2d6" },

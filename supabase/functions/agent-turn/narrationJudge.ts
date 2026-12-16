@@ -23,7 +23,7 @@ export async function narrationJudgeFor(input: {
 }): Promise<NarrationJudge | null> {
   let apiKey: string | null = null;
   try {
-    // The handler has already refused a campaign with AI switched off, so the switch is on here.
+    // The handler has already refused a campaign whose AI setting is short of Everything.
     apiKey = judgingKey(true, await input.getKey());
   } catch (error) {
     console.error("agent-turn: could not read the judging key:", error);

@@ -13,7 +13,7 @@ What a connected AI can do:
 
 - **Read** your campaigns and their content, including images and the audio on a campaign's soundboard.
 - **Create and edit** content: NPCs, monsters, spells, items, locations, quests, notes and the rest, for example transcribing a stat block from a book into your library. It can never **delete** anything.
-- **Ask the NPC Voice Coach** for lines in an NPC's voice. This spends AI credits exactly like the button on the NPC page, and needs AI turned on for that campaign. Nothing else it does costs credits.
+- **Ask the NPC Voice Coach** for lines in an NPC's voice. This spends AI credits exactly like the button on the NPC page, and needs that campaign set to **Everything**. Nothing else it does costs credits.
 
 Whatever you ask it is sent to your AI provider, so only connect an assistant you trust with that data.
 

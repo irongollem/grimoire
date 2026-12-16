@@ -18,7 +18,7 @@ import { portalTimeText, type Road } from "../../../../src/lib/travel/roads.ts";
 import { rationsNeeded } from "../../../../src/rules/rations.ts";
 import { DEFAULT_TRAVEL_PACE, formatTravelTime, fromMiles, getTravelPace, timeOfTravelHours, toMiles, TRAVEL_PACES, type TravelPaceId } from "../../../../src/rules/travelPace.ts";
 import { type CompanionSpeed, baseMph, ON_FOOT_KEY, wayFlies, wildspaceMph, WAY_PRESETS, type Terrain, type TravelContext, type WayOfTravel } from "../../../../src/rules/travelSpeed.ts";
-import { tablesAlong, tablesLine, type PlacedTable, type TableOnTheWay } from "./roadTables.ts";
+import { tablesAlong, tablesLine, type NamedTable, type PlacedTable, type TableOnTheWay } from "./roadTables.ts";
 import type { AgentTool } from "./types.ts";
 import { UUID_RE } from "./parse.ts";
 import { MAX_DAYS_PASSED } from "./days.ts";
@@ -158,6 +158,8 @@ export interface TravelMap {
   /** A companion's speed in feet for a way it carries or pulls (its fly speed for a flying way); null when unknown. */
   companionSpeed: CompanionSpeed;
   roadTables: readonly { roadId: string; table: Omit<PlacedTable, "placeId"> }[];
+  /** The tables that entries of those name, and theirs in turn (#1449): rolled along, never listed. */
+  nestedTables: readonly NamedTable[];
   /** The terrain between places with no road, and how much the straight line on a map is lengthened (1 with "Off the Road" off). */
   openLand: { terrain: string; winding: number };
   /**
@@ -178,6 +180,12 @@ export interface TravelMapOf {
 /** Every table of the campaign the narrator may roll on: those on places and those roads name. */
 export function rollableTables(map: TravelMap): PlacedTable[] {
   return [...map.tables, ...map.roadTables.map((r) => ({ ...r.table, placeId: "" }))];
+}
+
+/** The table an entry names, among those loaded for this campaign's journeys. */
+export function tableResolver(map: TravelMap): (id: string) => NamedTable | null {
+  const byId = new Map([...map.nestedTables, ...rollableTables(map)].map((t) => [t.id, t]));
+  return (id) => byId.get(id) ?? null;
 }
 
 /** What a journey is told as, once its distance and ground are known: time, nights, tables, food and the way on. */

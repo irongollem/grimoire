@@ -34,6 +34,7 @@
         :confidence="entity.confidence"
         :candidates="candidatesByRef.get(entity.ref) ?? []"
         :generate-credits="entry.kind === 'monsters' ? generateCredits : null"
+        :allow-generate="campaign.canGenerate"
         :data="editsFor(entity)"
         :decision="decisionFor(entity)"
         @update:data="(v: Record<string, unknown>) => edits.set(entity.ref, v)"
@@ -66,6 +67,7 @@ import { useMonsterGenerationCost } from "@/composables/monsters/useMonsterGener
 import { getEntityKindEntry } from "@/lib/documentImport/entityKinds";
 import { ignoreAllDecisions, resetToSuggestedDecisions, seedImportDecisions, tallyDecisions } from "@/lib/documentImport/reviewDecisions";
 import type { EntityCandidate, ImportDecision } from "@/lib/documentImport/entityMatching";
+import { useCampaignStore } from "@/stores/campaign";
 import type { UsableEntity } from "@/lib/documentImport/sanitizeEntities";
 import type { ImportEntityKind } from "@/types/documentImport.types";
 
@@ -91,6 +93,8 @@ const {
 }>();
 
 const entry = computed(() => getEntityKindEntry(kind));
+/** Importing is smart search; drawing a stat block up with the Monster Generator needs everything (#1449). */
+const campaign = useCampaignStore();
 
 /** One `Map<ref, ImportDecision>` for this kind, owned by the caller and
  *  mutated in place: `defineModel` wraps a `Map` in Vue's `reactive()` the
@@ -120,7 +124,7 @@ watch(
   () => [matchesReady, entities, candidatesByRef] as const,
   ([ready]) => {
     if (!ready) return;
-    const seeded = seedImportDecisions(kind, entities, candidatesByRef, decisions.value);
+    const seeded = seedImportDecisions(kind, entities, candidatesByRef, decisions.value, campaign.canGenerate);
     if (seeded !== decisions.value) decisions.value = seeded;
   },
   { immediate: true },
@@ -141,7 +145,7 @@ function ignoreAll(): void {
   decisions.value = ignoreAllDecisions(entities);
 }
 function resetToSuggested(): void {
-  decisions.value = resetToSuggestedDecisions(kind, entities, candidatesByRef, edits.value);
+  decisions.value = resetToSuggestedDecisions(kind, entities, candidatesByRef, edits.value, campaign.canGenerate);
 }
 
 // ── Monster generation cost ──────────────────────────────────────────────

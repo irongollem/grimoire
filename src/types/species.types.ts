@@ -66,7 +66,8 @@ type SpeciesLoose =
   | "source_record_key"
   | "source_revision"
   | "source_license"
-  | "provenance";
+  | "provenance"
+  | "name_culture_id";
 
 export type Species = Omit<
   SpeciesRow,
@@ -84,6 +85,8 @@ export type Species = Omit<
     subraces: SpeciesSubrace[] | null;
     focal_point: { x: number; y: number } | null;
     ai_provenance?: AiProvenance | null;
+    /** The name culture a member is named from (#1449): a campaign roll table's uuid or a library table's id. */
+    name_culture_id?: string | null;
   };
 
 /** A subrace as it is written: its traits as drafts, which the writer turns into rows and a `features` map. */

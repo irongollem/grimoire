@@ -51,13 +51,17 @@
       :data-testid="`ask-multiline-${inputKey}`"
       @input="emit('update:modelValue', textOrUndefined(($event.target as HTMLTextAreaElement).value))"
     />
-    <AppInput
-      v-else
-      size="sm"
-      :model-value="typeof modelValue === 'string' ? modelValue : ''"
-      :placeholder="schema.placeholder"
-      @update:model-value="emit('update:modelValue', typeof $event === 'string' && $event.trim() !== '' ? $event : undefined)"
-    />
+    <div v-else class="flex items-center gap-1.5">
+      <AppInput
+        size="sm"
+        class="min-w-0 flex-1"
+        :model-value="typeof modelValue === 'string' ? modelValue : ''"
+        :placeholder="schema.placeholder"
+        @update:model-value="emit('update:modelValue', typeof $event === 'string' && $event.trim() !== '' ? $event : undefined)"
+      />
+      <!-- What sits beside a field of words: the NPC card's name die. -->
+      <slot name="beside" />
+    </div>
     <p v-if="aside" class="text-caption text-muted-foreground" :data-testid="`ask-aside-${inputKey}`">{{ aside }}</p>
   </div>
 </template>

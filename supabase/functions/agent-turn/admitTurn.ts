@@ -2,7 +2,7 @@
 // player sent. Every refusal here is an ordinary JSON status, answered before the HTTP layer opens a stream, and
 // costs nothing: the hold is taken after this (`withHold`), so nothing here needs to be given back.
 //
-// The sequence itself (account, campaign, AI switch, DM, the conversation's owner and kind, rate limit, provider,
+// The sequence itself (account, campaign, AI setting, DM, the conversation's owner and kind, rate limit, provider,
 // metering, moderation) is `conversation/gates.ts`, shared with Ask. What is left here is the table's own: the
 // sitting, the roll, the place, the character and the strikes, run at the points the gate offers.
 

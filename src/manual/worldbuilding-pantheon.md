@@ -37,7 +37,7 @@ Pantheons and deities are Grimoire's two thin, sibling world-building modules fo
 
 ## Generating with AI
 
-If AI is switched on for your campaign, the deity list has a **Generate** button next to **New Deity**. It opens the Familiar on the right with a deity card. Describe the god in a sentence or two (a weary goddess of crossroads, say), and Grimoire writes a complete deity: name, titles, alternate names, alignment, one to three cleric domains, portfolio, a holy symbol description, lore for your players, and secrets with ideas for bringing the god into play, which land in the deity's DM notes box.
+If your campaign is set to **Everything**, the deity list has a **Generate** button next to **New Deity**. It opens the Familiar on the right with a deity card. Describe the god in a sentence or two (a weary goddess of crossroads, say), and Grimoire writes a complete deity: name, titles, alternate names, alignment, one to three cleric domains, portfolio, a holy symbol description, lore for your players, and secrets with ideas for bringing the god into play, which land in the deity's DM notes box.
 
 You can steer it before you generate:
 

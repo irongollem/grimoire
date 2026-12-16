@@ -15,13 +15,13 @@ export const INVENTION_WISH_LIMIT = 1000;
 export const INVENTION_NOTE_LIMIT = 500;
 
 /**
- * Inventing needs the campaign's optional rule and its AI switch, both on, and a
+ * Inventing needs the campaign's optional rule and an AI setting of Everything, and a
  * rules system to write mechanics for: `invent-recipe` refuses a Generic campaign (#934).
  */
 export function useInventionAvailable() {
   const ruleOn = useIsRuleEnabled("crafting_ai_invention");
   const campaign = useCampaignStore();
-  return computed(() => ruleOn.value && campaign.isAiEnabled && systemOffers(campaign.activeGameSystem, "rules-ai"));
+  return computed(() => ruleOn.value && campaign.canGenerate && systemOffers(campaign.activeGameSystem, "rules-ai"));
 }
 
 /** The refusals a player can cause, in words; anything else keeps its own message. */

@@ -33,7 +33,7 @@
 import { computed, ref } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
-import { useCanAsk } from "@/composables/ask/useCanAsk";
+import { useCanAskInWords } from "@/composables/ask/useFamiliarAccess";
 import SessionRecapChip from "@/components/sessions/SessionRecapChip.vue";
 import { sessionRecap } from "@/lib/sessions/sessionLog";
 import type { CampaignSession } from "@/types/session.types";
@@ -51,8 +51,8 @@ const emit = defineEmits<{
   number: [value: number];
 }>();
 
-// With AI off the campaign shows no Chronicler anywhere: the same rule as the Familiar.
-const canAsk = useCanAsk();
+// With AI off the campaign shows no Chronicler anywhere: the same rule as the Familiar's words.
+const canAsk = useCanAskInWords();
 const numbering = ref(false);
 const draftNumber = ref<number | null>(null);
 

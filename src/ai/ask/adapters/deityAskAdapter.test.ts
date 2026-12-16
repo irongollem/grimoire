@@ -3,11 +3,11 @@ import { computed, ref } from "vue";
 import type { AskProposal } from "@edge-shared/agent/askContract";
 
 const mocks = vi.hoisted(() => ({ generateAndCreateDeity: vi.fn() }));
-const state = vi.hoisted(() => ({ aiEnabled: true, canCreate: true, affordable: true, pantheons: undefined as unknown, deities: undefined as unknown, linkNames: new Map<string, string>() as Map<string, string> | undefined }));
+const state = vi.hoisted(() => ({ canGenerate: true, canCreate: true, affordable: true, pantheons: undefined as unknown, deities: undefined as unknown, linkNames: new Map<string, string>() as Map<string, string> | undefined }));
 
 vi.mock("@/stores/campaign", () => ({
   useCampaignStore: () => ({
-    get isAiEnabled() { return state.aiEnabled; },
+    get canGenerate() { return state.canGenerate; },
     activeCampaign: { name: "Sugarwell" },
   }),
 }));
@@ -52,7 +52,7 @@ describe("useDeityAskAdapter", () => {
   beforeEach(() => {
     mocks.generateAndCreateDeity.mockReset();
     Object.assign(state, {
-      aiEnabled: true, canCreate: true, affordable: true,
+      canGenerate: true, canCreate: true, affordable: true,
       pantheons: [{ id: "pan1", name: "The Hollow Court" }], deities: [{ pantheon_id: "pan1", name: "Orrin", portfolio: "frost" }],
     });
     state.linkNames = new Map();
@@ -115,9 +115,9 @@ describe("useDeityAskAdapter", () => {
 
   it("blocks once per gate: AI off, deity quota, short balance, and an empty description", () => {
     const adapter = useDeityAskAdapter();
-    state.aiEnabled = false;
+    state.canGenerate = false;
     expect(adapter.quote(proposal()).block?.reason).toBe("system");
-    state.aiEnabled = true;
+    state.canGenerate = true;
     state.canCreate = false;
     const quota = adapter.quote(proposal()).block;
     expect(quota?.reason).toBe("quota");

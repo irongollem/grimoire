@@ -39,6 +39,7 @@ import { useTrapIndex } from "@/composables/dungeon-features/useTraps";
 import { useDungeonFeatureIndex } from "@/composables/dungeon-features/useDungeonFeatures";
 import { placementColumnFor, placementTargetId } from "@/lib/dungeon-features/library";
 import { useRollTables } from "@/composables/dungeon-features/useRollTables";
+import { withoutCultures } from "@/lib/dungeon-features/cultureEditor";
 import { useLootTables } from "@/composables/dungeon-features/useLootTables";
 import { useNoticeBoards } from "@/composables/noticeBoards/useNoticeBoards";
 import { LOCATION_PLACEMENT_KIND_LABELS, placementKind } from "@/types/locationPlacement.types";
@@ -104,7 +105,7 @@ const pickerOptions = computed<Array<{ id: string; name: string }>>(() => {
   switch (newKind.value) {
     case "trap": return (pickableTraps.value ?? []).filter((t) => !existing.has(t.id));
     case "dungeon_feature": return (dungeonFeatures.value ?? []).filter((f) => !existing.has(f.id));
-    case "roll_table": return (pickableRollTables.value ?? []).filter((t) => !existing.has(t.id));
+    case "roll_table": return withoutCultures(pickableRollTables.value ?? []).filter((t) => !existing.has(t.id));
     case "loot_table": return (pickableLootTables.value ?? []).filter((t) => !existing.has(t.id));
     case "notice_board": return (pickableNoticeBoards.value ?? []).filter((b) => !existing.has(b.id));
     default: return [];

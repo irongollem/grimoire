@@ -8,8 +8,8 @@
       </p>
     </div>
 
-    <p v-if="!isAiEnabled" class="text-caption italic text-muted-foreground">
-      AI is turned off for this campaign, so this extra pass is not offered.
+    <p v-if="!canExtract" class="text-caption italic text-muted-foreground">
+      Smart search is off for this campaign, so this extra pass is not offered.
     </p>
     <p v-else-if="candidates.length === 0" class="text-caption italic text-muted-foreground">No pages were imported to read.</p>
 
@@ -103,7 +103,8 @@ const { candidates, displayName } = defineProps<{
 const STEP = 100;
 
 const campaign = useCampaignStore();
-const isAiEnabled = computed(() => campaign.isAiEnabled);
+// Extraction is part of smart search (#1449): it reads pages, it writes nothing.
+const canExtract = computed(() => campaign.canSmartSearch);
 const toast = useToast();
 const { isPro } = useSubscription();
 const { requireCredits } = useOutOfCredits();

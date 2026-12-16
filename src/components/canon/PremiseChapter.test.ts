@@ -13,7 +13,7 @@ vi.mock("@/composables/canon/useCanonEntries", () => ({
   updateCanonEntry: vi.fn(),
 }));
 // The look's pictures and AI button have their own test; here it is the same plain field as the voice.
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ isAiEnabled: false }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ canGenerate: false }) }));
 vi.mock("@/composables/ai/useLikenessGate", () => ({ useLikenessGate: () => ({ ensureLikenessAck: async () => true }) }));
 vi.mock("@/composables/ai/useAiCredits", () => ({ useAiCredits: () => ({ costOf: () => 1 }) }));
 vi.mock("@/composables/ai/useGenerationGate", () => ({ useGenerationGate: () => ({ canSpend: async () => true }) }));

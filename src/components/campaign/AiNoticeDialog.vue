@@ -8,9 +8,15 @@
       @close="dismiss"
     />
 
-    <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4 flex flex-col gap-3">
+    <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-3 pb-4 flex flex-col gap-3">
       <p class="text-body text-foreground">{{ copy.intro }}</p>
-      <ul class="flex flex-col gap-2">
+      <template v-if="mode === 'choose'">
+        <StopSlider v-model="level" :stops="AI_LEVEL_STOPS" label="AI in this campaign" :disabled="isSaving" />
+        <p class="text-body text-foreground">{{ aiLevelDescription(level) }}</p>
+        <p v-if="level === 'none'" class="text-caption text-muted-foreground">{{ AI_NONE_PICTURES }}</p>
+      </template>
+      <!-- The bullets are about what AI makes and receives, so they go with Everything. -->
+      <ul v-if="mode !== 'choose' || level === 'everything'" class="flex flex-col gap-2">
         <li
           v-for="bullet in copy.bullets"
           :key="bullet"
@@ -30,16 +36,8 @@
         <IconExternalLink class="h-3 w-3" />
       </RouterLink>
       <!-- Hide AI art (#1178) where AI is first raised: a viewer who does not want to look at AI pictures says so
-           here, whichever way they answer for the campaign. The same per-device switch as the Pictures setting,
-           so it starts off and shows what this viewer already chose. -->
-      <SettingsToggleRow
-        v-if="mode === 'choose'"
-        class="mt-1 border-t border-border pt-3"
-        label="Hide AI art"
-        description="Hide AI-made pictures. They are hidden on your screen only."
-        :model-value="hideAiArt"
-        @update:model-value="setHideAiArt($event)"
-      />
+           here, whichever stop they pick for the campaign. -->
+      <HideAiArtRow v-if="mode === 'choose'" class="mt-1 border-t border-border pt-3" />
       <p
         v-if="saveError"
         role="alert"
@@ -50,7 +48,7 @@
     </div>
 
     <div class="shrink-0 flex justify-end gap-2 px-5 pb-5 pt-2">
-      <AppButton variant="subtle" size="sm" :label="cancelLabel" @click="cancel" />
+      <AppButton v-if="mode !== 'choose'" variant="subtle" size="sm" :label="cancelLabel" @click="cancel" />
       <AppButton
         variant="primary"
         size="sm"
@@ -64,13 +62,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { IconInfo, IconExternalLink } from "@/lib/icons";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
-import SettingsToggleRow from "@/components/common/settings/SettingsToggleRow.vue";
-import { useHideAiArt } from "@/composables/ai/useHideAiArt";
+import HideAiArtRow from "@/components/campaign/HideAiArtRow.vue";
+import StopSlider from "@/components/common/controls/StopSlider.vue";
+import { AI_LEVEL_STOPS, AI_NONE_PICTURES, aiLevelDescription } from "@/data/aiLevels";
+import type { AiLevel } from "@edge-shared/aiLevels.ts";
 import { useAiAcknowledgements, type AiAcknowledgementKind } from "@/composables/ai/useAiAcknowledgements";
 import { AI_USE_NOTICE_VERSION, AI_LIKENESS_NOTICE_VERSION, AI_PRO_REOFFER_NOTICE_VERSION } from "@/lib/legal";
 
@@ -80,37 +80,47 @@ import { AI_USE_NOTICE_VERSION, AI_LIKENESS_NOTICE_VERSION, AI_PRO_REOFFER_NOTIC
  * here (not in callers) so every gate that opens this dialog gets identical
  * "confirm records, cancel doesn't" behaviour for free.
  *
- * `mode: 'choose'` swaps the plain "AI is about to turn on" notice for the
- * inviting-but-honest opt-in chooser — used by `AiUseNoticeGate` both when a
- * campaign's `ai_enabled` has never been chosen (kind 'ai_use') and for the
- * one-time free->Pro re-ask on a campaign the owner previously declined
- * (kind 'ai_pro_reoffer', `proReoffer: true` — see
- * context/compliance/ai-act.md §4). Confirm always records the acknowledgement
- * for whichever `kind` was passed; what confirm/cancel additionally *do* to
- * the campaign's `ai_enabled` column, and any second acknowledgement kind
- * that also needs recording, is the caller's job (see AiUseNoticeGate.vue) —
- * this dialog stays a pure single-kind acknowledgement-recorder either way.
+ * `mode: 'choose'` swaps the plain "AI is about to turn on" notice for the three-stop chooser (#1449), used by
+ * `AiUseNoticeGate` when a campaign's `ai_level` has never been chosen (kind 'ai_use') and for the one-time
+ * free->Pro re-ask on a smart-search campaign (kind 'ai_pro_reoffer', `proReoffer: true`; context/compliance/ai-act.md
+ * §4). `confirm` carries the chosen stop. The acknowledgement is recorded here: 'ai_use' only when the stop is
+ * Everything (it is the notice about generated content), the re-ask's whatever the stop. Writing `ai_level`, and any
+ * second acknowledgement, is the caller's job (AiUseNoticeGate.vue).
  */
-const { kind, mode = "notice", proReoffer = false } = defineProps<{
+const { kind, mode = "notice", proReoffer = false, reask = false } = defineProps<{
   kind: AiAcknowledgementKind;
   /**
-   * "notice": AI is about to be switched on (AiTab's toggle). "first-use": AI is already on and the
+   * "notice": AI is about to be switched on (AiTab's slider). "first-use": AI is already on and the
    * DM is about to make their first request (`useAiUseGate`, #1437 l5). "choose": the opt-in chooser.
    */
   mode?: "notice" | "first-use" | "choose";
   /** Swaps the chooser's lead line for the Pro re-offer copy. Copy only — behavior differences live in AiUseNoticeGate.vue. */
   proReoffer?: boolean;
+  /** The second ask of a campaign switched off before there was a middle stop: its own lead. */
+  reask?: boolean;
 }>();
 
 const open = defineModel<boolean>({ required: true });
 
 const emit = defineEmits<{
-  confirm: [];
+  /** The stop that was agreed to: the chooser's slider, and Everything for the other two modes. */
+  confirm: [level: AiLevel];
   cancel: [];
 }>();
 
+/**
+ * The stop this owner is already on, when the chooser asks them again: both second asks (the once-more one and the
+ * Pro re-offer) go to a campaign on smart search. Null on the first ask.
+ */
+const standingLevel = (): AiLevel | null => (reask || proReoffer ? "search" : null);
+/** The chooser's stop each time it opens: where the owner stands, or Everything when they have never chosen. */
+const startingLevel = (): AiLevel => standingLevel() ?? "everything";
+const level = ref<AiLevel>(startingLevel());
+watch(open, (isOpen) => {
+  if (isOpen) level.value = startingLevel();
+});
+
 const { acknowledge } = useAiAcknowledgements();
-const { hideAiArt, setHideAiArt } = useHideAiArt();
 const isSaving = ref(false);
 const saveError = ref("");
 let saveAttempt = 0;
@@ -150,31 +160,30 @@ const FIRST_USE_COPY = {
   bullets: BASE_COPY.ai_use.bullets,
 };
 
-// Inviting first, honest second — the copy this app's owner signed off on
-// 4 Aug 2026 for the first-open chooser (context/compliance/ai-act.md §4).
-// Deliberately not folded into BASE_COPY['ai_use'] above: the plain notice
-// and the chooser are shown at different moments (mid-toggle vs. first
-// campaign open) and read very differently on purpose.
+// The chooser (frame 11 of design 11, #1449), shown at first campaign open. Deliberately not folded into
+// BASE_COPY['ai_use']: the plain notice is shown mid-choice and reads differently on purpose.
 const CHOOSE_COPY = {
   title: "Bring AI to this campaign?",
-  intro: "Grimoire can help fill the world faster: NPCs, monsters, encounters, quests, traps, session recaps, artwork and soundscapes, drafted in seconds and grounded in this campaign's own content.",
+  intro: "Grimoire works without AI. Choose how much of it you want here; you can change it any time in Settings.",
   bullets: [
     "Drafts can be inaccurate or resemble existing works. Review before using.",
     "Prompts and relevant campaign context are processed by the third-party AI provider this campaign uses (OpenAI, Anthropic, or Google).",
     "Generated content carries an invisible AI marker, as EU law requires.",
-    "You can change this anytime in campaign settings.",
   ],
 };
 
-// The free->Pro re-ask (context/compliance/ai-act.md §4, 4 Aug 2026) reuses
-// the chooser's honest bullets and both buttons verbatim — only the lead
-// (title + intro) changes, to acknowledge this account already declined AI
-// once rather than repeating the first-open pitch as if nothing happened.
-// No guilt phrasing on decline.
+// The free->Pro re-ask (context/compliance/ai-act.md §4, 4 Aug 2026) reuses the chooser; only the lead changes, to
+// say what this campaign has now instead of pitching as if nothing happened.
 const PRO_REOFFER_LEAD = {
   title: "Your Pro plan includes monthly AI credits",
   intro:
-    "You turned AI off on this campaign a while back. Pro includes a batch of AI credits every month (for NPCs, encounters, recaps, artwork and more, grounded in your own campaign), so here's a fresh choice.",
+    "This campaign has smart search only. Pro includes a batch of AI credits every month (for NPCs, encounters, recaps, artwork and more, grounded in your own campaign), so here's a fresh choice.",
+};
+
+const REASK_LEAD = {
+  title: CHOOSE_COPY.title,
+  intro:
+    "You chose to keep AI off. Grimoire now has a middle way: Smart search without anything written for you. Choose how much AI you want here; you can change it any time in Settings.",
 };
 
 // Full per-kind copy table, including a defensive 'ai_pro_reoffer' entry —
@@ -188,46 +197,47 @@ const COPY: Record<AiAcknowledgementKind, { title: string; intro: string; bullet
 const copy = computed(() => {
   if (mode === "first-use") return FIRST_USE_COPY;
   if (mode !== "choose") return COPY[kind];
+  if (reask) return { ...CHOOSE_COPY, ...REASK_LEAD };
   return proReoffer ? { ...CHOOSE_COPY, ...PRO_REOFFER_LEAD } : CHOOSE_COPY;
 });
 
 const confirmLabel = computed(() => {
   if (mode === "first-use") return isSaving.value ? "Saving…" : "Continue";
   if (mode !== "choose") return isSaving.value ? "Saving…" : "I understand";
-  return isSaving.value ? "Enabling…" : "Enable AI assistance";
+  return isSaving.value ? "Saving…" : "Use this";
 });
-const cancelLabel = computed(() => {
-  if (mode === "choose") return "Keep AI off";
-  return mode === "first-use" ? "Not now" : "Cancel";
-});
+const cancelLabel = computed(() => (mode === "first-use" ? "Not now" : "Cancel"));
 
 /**
- * Closing the dialog without a button: the cross, Escape or the backdrop.
- * In the chooser AI is the default (Jeffrey, 23 Nov 2026), so only pressing
- * "Keep AI off" turns it off; a close counts as the primary choice. The
- * switch only decides whether AI features are offered: nothing is generated
- * until the DM asks for it. Every other notice closes as a cancel.
+ * Closing the dialog without a button: the cross, Escape or the backdrop. On the first ask that keeps the stop shown,
+ * Everything unless the slider was moved (AI is the default, 23 Nov 2026): the choice only decides what is offered,
+ * nothing is generated until the DM asks. On a second ask closing keeps the campaign's own stop, wherever the slider
+ * is: a close never turns generation on for someone who had not chosen it. After a failed save a close really closes,
+ * so a broken connection cannot hold the screen. Every other notice closes as a cancel.
  */
 function dismiss() {
-  if (mode === "choose") void confirm();
-  else cancel();
+  if (mode === "choose" && !saveError.value) {
+    level.value = standingLevel() ?? level.value;
+    void confirm();
+  } else cancel();
 }
 
 async function confirm() {
   const attempt = ++saveAttempt;
+  const agreed: AiLevel = mode === "choose" ? level.value : "everything";
   saveError.value = "";
   isSaving.value = true;
   try {
-    await acknowledge(kind, version.value);
+    if (agreed === "everything" || kind === "ai_pro_reoffer") await acknowledge(kind, version.value);
     // The user may close the dialog while a slow request is in flight. Do not
     // apply the confirmed action after they have cancelled it.
     if (attempt !== saveAttempt || !open.value) return;
     open.value = false;
-    emit("confirm");
+    emit("confirm", agreed);
   } catch {
     if (attempt === saveAttempt && open.value) {
       saveError.value = mode === "choose"
-        ? "We couldn't save this choice. Check your connection, then try again or choose Keep AI off."
+        ? "We couldn't save this choice. Check your connection, then try again or close this and choose later in Settings."
         : "We couldn't save this acknowledgement. Check your connection, then try again or close this notice.";
     }
   } finally {

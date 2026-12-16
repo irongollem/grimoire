@@ -81,4 +81,13 @@ describe("EntityGridCard", () => {
     expect(w.find("#act").element.parentElement?.className).toContain("z-10");
     expect(w.find("a").attributes("href")).toBe("/x/1");
   });
+
+  // Bug: the pill gets its own corner again and lands under Edit and Reveal on a narrow card.
+  it("the badge and the corner actions share one wrapping row over the plate", () => {
+    const w = card({ badgeText: "Unfriendly" }, { "actions-start": () => h("button", { id: "act" }, "Edit") });
+    const strip = w.get('[data-testid="card-top-strip"]');
+    expect(strip.classes()).toContain("flex-wrap");
+    expect(strip.find("#act").exists()).toBe(true);
+    expect(strip.text()).toContain("Unfriendly");
+  });
 });

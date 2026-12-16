@@ -16,7 +16,7 @@ function harness(over: Partial<GateDeps<GateCampaign, Session>> = {}, session: S
   const provider: AgentProvider = { provider: "openai", model: "m1", callModel: async () => { throw new Error("not called"); } };
   const deps: GateDeps<GateCampaign, Session> = {
     accountRefusal: async () => { calls.push("account"); return null; },
-    loadCampaign: async () => { calls.push("campaign"); return { id: CAMPAIGN, ai_enabled: true }; },
+    loadCampaign: async () => { calls.push("campaign"); return { id: CAMPAIGN, ai_on: true }; },
     isDm: async () => { calls.push("dm"); return true; },
     loadSession: async () => { calls.push("session"); return session; },
     rateLimit: async () => { calls.push("rate"); return true; },
@@ -66,7 +66,7 @@ describe("admitConversation", () => {
   });
 
   it("refuses a campaign with AI off, and a caller who is not its DM", async () => {
-    const off = harness({ loadCampaign: async () => ({ id: CAMPAIGN, ai_enabled: false }) });
+    const off = harness({ loadCampaign: async () => ({ id: CAMPAIGN, ai_on: false }) });
     expect(await off.run()).toEqual({ kind: "refused", refusal: { status: 403, error: "ai off" } });
     const player = harness({ isDm: async () => false });
     expect(await player.run()).toEqual({ kind: "refused", refusal: { status: 403, error: "forbidden" } });

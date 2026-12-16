@@ -24,10 +24,10 @@ const auth = await vi.hoisted(async () =>
   }),
 );
 const campaign = await vi.hoisted(async () =>
-  (await import("vue")).reactive<{ activeCampaignId: string | null; activeCampaign: { name: string; demo_source?: string } | null; isAiEnabled: boolean; isPresenting: boolean }>({
+  (await import("vue")).reactive<{ activeCampaignId: string | null; activeCampaign: { name: string; demo_source?: string } | null; canGenerate: boolean; isPresenting: boolean }>({
     activeCampaignId: "c1",
     activeCampaign: { name: "The Kind Country" },
-    isAiEnabled: true,
+    canGenerate: true,
     isPresenting: false,
   }),
 );
@@ -45,7 +45,7 @@ vi.mock("@/composables/nav/useVisibleNav", async () => {
 });
 vi.mock("@/composables/useBreakpoint", async (importOriginal) => ({ ...(await importOriginal<object>()), useIsTouch: () => ref(false) }));
 vi.mock("@/composables/usePrefetchOnIntent", () => ({ usePrefetchOnIntent: () => ({}) }));
-vi.mock("@/composables/ask/useCanAsk", () => ({ useCanAsk: () => ref(true) }));
+vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanOpenFamiliar: () => ref(true), useCanAskInWords: () => ref(true) }));
 vi.mock("@/composables/layout/useCanLookUp", () => ({ useCanLookUp: () => ref(true) }));
 vi.mock("@/composables/campaign/useCampaignPresence", () => ({ useCampaignPresence: () => ({ onlineUsers: ref([]) }) }));
 vi.mock("@/composables/campaign/useCampaigns", () => ({
