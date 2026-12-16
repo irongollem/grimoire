@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { mount } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
 import { computed } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AdvisorMonsterCrCard from "./AdvisorMonsterCrCard.vue";
@@ -14,6 +15,7 @@ const fill = async (w: ReturnType<typeof mountCard>, id: string, v: string) => w
 
 describe("AdvisorMonsterCrCard", () => {
   beforeEach(() => {
+  setActivePinia(createPinia());
     h.bound = true;
     h.start = undefined;
     h.apply.mockReset();

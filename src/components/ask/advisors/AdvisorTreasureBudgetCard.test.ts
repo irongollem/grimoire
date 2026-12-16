@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { mount } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
 import { computed } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DND5E_CURRENCY } from "@/systems/dnd5e/currency/dnd5eCurrency";
@@ -17,6 +18,7 @@ const headline = (w: ReturnType<typeof mountCard>) => w.get('[data-testid="ask-a
 
 describe("AdvisorTreasureBudgetCard", () => {
   beforeEach(() => {
+  setActivePinia(createPinia());
     state.currency = DND5E_CURRENCY;
     state.levels = [];
     state.open.mockClear();

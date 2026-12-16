@@ -1,9 +1,43 @@
 // @vitest-environment happy-dom
 import { mount } from "@vue/test-utils";
-import { describe, expect, it } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useAskUiStore } from "@/stores/ui/ask";
+
+const h = vi.hoisted(() => ({ mobile: false }));
+vi.mock("@/composables/useBreakpoint", async (original) => ({ ...(await original<object>()), useIsMobile: () => ({ get value() { return h.mobile; } }) }));
 import AskAdvisorShell from "./AskAdvisorShell.vue";
 
 const base = { advisor: "treasure-budget" as const, title: "T", headline: "H", working: ["w"] };
+
+beforeEach(() => {
+  setActivePinia(createPinia());
+  h.mobile = false;
+});
+
+describe("AskAdvisorShell Apply feedback", () => {
+  // Bug caught: Apply writing the form and showing nothing (the old panel's highlight ring had no replacement).
+  it("says it applied, and stops saying it once the answer changes", async () => {
+    const w = mount(AskAdvisorShell, { props: { ...base, applyLabel: "Apply" } });
+    expect(w.find('[data-testid="ask-advisor-applied"]').exists()).toBe(false);
+    await w.get('[data-testid="ask-advisor-apply"]').trigger("click");
+    expect(w.get('[data-testid="ask-advisor-applied"]').text()).toContain("Applied to the form");
+    await w.setProps({ headline: "Other" });
+    expect(w.find('[data-testid="ask-advisor-applied"]').exists()).toBe(false);
+  });
+
+  // Bug caught: on a phone the Familiar sheet stays over the form, so the DM sees nothing happen.
+  it("closes the Familiar on a phone, and only there", async () => {
+    const ui = useAskUiStore();
+    ui.open = true;
+    const w = mount(AskAdvisorShell, { props: { ...base, applyLabel: "Apply" } });
+    await w.get('[data-testid="ask-advisor-apply"]').trigger("click");
+    expect(ui.open).toBe(true);
+    h.mobile = true;
+    await w.get('[data-testid="ask-advisor-apply"]').trigger("click");
+    expect(ui.open).toBe(false);
+  });
+});
 
 describe("AskAdvisorShell foot", () => {
   // Bug caught: a card with only a foot slot (Roll a hoard, no Apply label) drawing no foot at all.
