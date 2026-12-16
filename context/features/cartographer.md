@@ -1655,10 +1655,12 @@ The decisions a later story must not re-derive:
 - **Detail comes from position at every zoom.** The kernel must refine the ground inside a window without moving what the coarser level drew, and what appears at each zoom is a continuous rule, so the Atlas transition lands on exactly what the child shows. The canvas slice stops at about 1.25 miles a cell.
 - **Climate is generated, not a filter** (frames 07 to 10): warmth and wetness colour the ground and also decide forests, firs, dunes, how much the rivers carry and where nobody settles. Realm zoning is one setting: Edges, Filled, Lines or Off.
 
-Three more decisions by the maintainer on 16 Dec 2026, settled while the kernel and the town generator were built:
+More decisions by the maintainer on 16 Dec 2026, settled while the kernel and the town generator were built:
 
 - **A road that is travelled a lot is upgraded, but never straightened.** The main roads (gate to market) climb as the town grows, trail to lane to street to avenue as frames 02 to 04 draw them, because there is an economic reason not to keep a busy road dirt; every other road is promoted one step at most. An upgrade changes the class (surface, width, drawing), never the route: a city that grew from a hamlet keeps curvy roads in its centre, because there is no room for straight ones.
 - **Saved maps are redrawn when the generator's maths change; the maths are not versioned.** A map has a timeline, and what a DM likes is held by pins and locks, so pins and locks must keep their content exactly whatever the seed-driven rest does. The published picture is a snapshot and stays until republished. Pinned checksums in the kernel's tests make every change to the maths deliberate.
+- **A fortified village gets a palisade, a town a stone wall.** Fortification at its extreme walls any settlement, because a fortified frontier village is real, but below town size the wall is timber and a ditch, drawn lighter than stone; stone walls, towers and gatehouses start at town size.
+- **A city grows to 50,000 souls**, room for a capital. The canvas stopped near 7,000; the population clock and the sheet size run to 50,000.
 - **The brush is free, nature still applies.** A DM may draw a river any way they like; the app then turns it to run downhill (the lower end is the mouth), and the other natural rules (rivers to the sea, climate, settlements where they make sense) work on what was drawn.
 
 In the built town generator, on top of the above:

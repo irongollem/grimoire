@@ -141,5 +141,12 @@ its frames.
 
 A child that hits a decision the design does not settle reports `blocked` with the
 question. Answer it from the design record if it is there; otherwise ask the
-maintainer, with the question and the options, and do not let the child guess. Never
-re-open an approved decision; correct only what the maintainer names.
+maintainer and do not let the child guess. Never re-open an approved decision;
+correct only what the maintainer names.
+
+**Every question goes through the `AskUserQuestion` tool, never as prose at the end of
+a report** (the maintainer, 16 Dec 2026). Name the feature in the question itself (the
+dialog may be all they see), give two to four options with what each costs or
+changes, recommended one first, and batch the open questions into one call. Then
+record each answer where later rounds read it: the design record in the feature doc,
+a comment on the epic, and the brief of the round it affects.
