@@ -8,7 +8,8 @@
 // its entries would need slots and concepts it never had.
 
 import type { NamePatternId } from "@/lib/names/types";
-import { BIOMES, ERAS } from "@/lib/names/biome";
+import { BIOMES } from "@/lib/names/biome";
+import { ERAS } from "@/lib/names/eras";
 import { HUMAN_GRID } from "@/lib/names/defaults";
 import { canBuild } from "@/lib/names/patterns";
 import type { NamePartSlot, RollTableEntry } from "@/types/rollTable.types";

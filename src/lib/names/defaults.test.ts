@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BIOMES, ERAS } from "./biome";
+import { BIOMES } from "./biome";
+import { ERAS } from "./eras";
 import { HUMAN_GRID, humanCulture } from "./defaults";
 
 const LIBRARY = ["coastal", "draconic_born", "elvish", "gnomish", "halfling", "highcairn", "infernal_touched", "old_weald", "orcish", "rimeholt", "sandreach"].map((s) => `grimoire_names_${s}`);

@@ -7,7 +7,8 @@
 import { computed } from "vue";
 import { useNameContext } from "@/composables/names/useNameContext";
 import { useNameCultures } from "@/composables/names/useNameCultures";
-import { biomeOfPlace, type Biome, type Era } from "@/lib/names/biome";
+import { biomeOfPlace, type Biome } from "@/lib/names/biome";
+import type { Era } from "@/lib/names/eras";
 import { automaticCulture } from "@/lib/names/automatic";
 import { buildNames } from "@/lib/names/meaningful";
 import { pinsFromPlaceChain, type CulturePin } from "@/lib/names/resolve";

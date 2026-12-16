@@ -4,12 +4,6 @@ import { WILDERNESS_HABITATS } from "@edge-shared/agent/askGenerators/shared";
 export const BIOMES = ["coast", "forest", "hills", "mountain", "desert", "cold", "swamp", "city", "grassland"] as const;
 export type Biome = (typeof BIOMES)[number];
 
-/** The four eras the Familiar can set; never stored on the campaign. */
-export const ERAS = ["ancient", "classical", "early medieval", "late medieval"] as const;
-export type Era = (typeof ERAS)[number];
-/** The era used until the DM picks another. */
-export const DEFAULT_ERA: Era = "late medieval";
-
 /** Place kinds that are settlements: they read as a city whatever the land around them. */
 const SETTLEMENT_TYPES: ReadonlySet<string> = new Set(["city", "town", "village", "district"]);
 

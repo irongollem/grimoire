@@ -1,4 +1,5 @@
-import type { Biome, Era } from "./biome";
+import type { Biome } from "./biome";
+import type { Era } from "./eras";
 import { humanCulture } from "./defaults";
 
 /** One link of the pin chain: the culture a place or faction pins (or null) and the name to show for it. */

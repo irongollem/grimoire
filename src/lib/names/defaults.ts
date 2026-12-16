@@ -1,5 +1,6 @@
-import type { Biome, Era } from "./biome";
-import { ERAS } from "./biome";
+import type { Biome } from "./biome";
+import type { Era } from "./eras";
+import { ERAS } from "./eras";
 
 const C = "grimoire_names_";
 const COASTAL = `${C}coastal`;

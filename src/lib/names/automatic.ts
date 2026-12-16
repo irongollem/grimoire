@@ -1,4 +1,5 @@
-import type { Biome, Era } from "./biome";
+import type { Biome } from "./biome";
+import type { Era } from "./eras";
 import { resolveCulture, type CulturePin } from "./resolve";
 import type { NameCulture } from "./types";
 

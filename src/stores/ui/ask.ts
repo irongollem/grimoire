@@ -6,7 +6,7 @@ import { computed, ref } from "vue";
 import { useStorage } from "@vueuse/core";
 import type { AskRecordRef } from "@edge-shared/agent/askContract";
 import type { AskBind } from "@/lib/ask/askBind";
-import { DEFAULT_ERA, ERAS, type Era } from "@/lib/names/biome";
+import { DEFAULT_ERA, ERAS, type Era } from "@/lib/names/eras";
 import type { AdvisorId } from "@/lib/ask/askAdvisor";
 import type { RollOnlyId } from "@/lib/ask/askRoll";
 import type { NameKind } from "@/lib/names/types";
