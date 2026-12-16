@@ -228,11 +228,14 @@
 
           <CampaignScopeField v-model="form.campaign_id" />
 
-          <div class="space-y-1">
+          <p v-if="form.campaign_id === null" class="text-caption text-muted-foreground" data-testid="roll-table-share-general">
+            To share this table with players, copy it into a campaign. A General table can't be shared.
+          </p>
+          <div v-else class="space-y-1">
             <AppCheckbox v-model="form.players_can_roll" :label="shareLabel" data-testid="roll-table-share" />
             <p class="text-caption text-muted-foreground">{{ shareHint }}</p>
-            <p v-if="form.players_can_roll && unshared.length > 0" role="status" class="text-caption text-tone-caution" data-testid="roll-table-unshared">
-              Players can't roll {{ unshared.join(", ") }}. Share {{ unshared.length === 1 ? "it" : "them" }} too, or players will see "(ask your DM)" there.
+            <p v-if="form.players_can_roll && unshared.length > 0" role="status" class="text-caption text-ink-caution" data-testid="roll-table-unshared">
+              Players can't roll {{ unshared.join(", ") }}, so they will see "(ask your DM)" there. Name only shared tables of this campaign to avoid that.
             </p>
           </div>
         </template>
@@ -651,6 +654,7 @@ async function onSave() {
   saving.value = true;
   try {
     if (isCulture.value) form.value.entries = tidyParts(form.value.entries);
+    if (form.value.campaign_id === null) form.value.players_can_roll = false;
     if (isNew.value) {
       await createTable({ ...form.value, notes: null });
     } else {

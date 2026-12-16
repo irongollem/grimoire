@@ -17,11 +17,7 @@ begin
 
   select coalesce(array_agg(t.id), '{}') into v_shared
   from public.roll_tables t
-  where t.players_can_roll
-    and (t.campaign_id = p_campaign_id
-      or (t.campaign_id is null and t.user_id in (
-        select m.user_id from public.campaign_members m
-        where m.campaign_id = p_campaign_id and m.role = 'dm')));
+  where t.players_can_roll and t.campaign_id = p_campaign_id;
 
   return query
   select t.id, t.name, t.dice,

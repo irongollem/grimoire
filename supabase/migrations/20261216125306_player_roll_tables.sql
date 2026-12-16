@@ -1,5 +1,8 @@
 -- #1449 round 6: the DM shares a roll table with the players.
 --
+-- Only a campaign's table can be shared. A General table belongs to no campaign, so it would reach
+-- every table its author runs and ring none of them; the DM copies it into a campaign instead.
+--
 -- One Fact, One Place:
 --   1. Where does this fact live today? Nowhere. roll_tables has no notion of an audience:
 --      players cannot read it at all (table questions snapshot entries for that reason).
@@ -17,7 +20,31 @@ alter table public.roll_tables
   add column players_can_roll boolean not null default false;
 
 comment on column public.roll_tables.players_can_roll is
-  'The DM shares this table: members of the campaign (or, for a General table, of the campaigns its author runs) may roll it, read through get_player_roll_tables.';
+  'The DM shares this table: members of its campaign may roll it, read through get_player_roll_tables. Never true on a General table.';
+
+alter table public.roll_tables
+  add constraint roll_tables_shared_needs_campaign check (players_can_roll = false or campaign_id is not null);
+
+-- A shared table that becomes General stops being shared. Deleting a campaign does this to its
+-- tables (campaign_id is ON DELETE SET NULL), and the check above would refuse that delete.
+create function private.unshare_general_roll_table()
+returns trigger
+language plpgsql
+set search_path to ''
+as $$
+begin
+  new.players_can_roll := false;
+  return new;
+end;
+$$;
+
+revoke execute on function private.unshare_general_roll_table() from public, anon, authenticated;
+
+create trigger roll_tables_unshare_general
+  before update of campaign_id on public.roll_tables
+  for each row
+  when (old.campaign_id is not null and new.campaign_id is null)
+  execute procedure private.unshare_general_roll_table();
 
 create function public.get_player_roll_tables(p_campaign_id uuid)
 returns table (id uuid, name text, dice text, entries jsonb, name_patterns text[])
@@ -33,11 +60,7 @@ begin
 
   select coalesce(array_agg(t.id), '{}') into v_shared
   from public.roll_tables t
-  where t.players_can_roll
-    and (t.campaign_id = p_campaign_id
-      or (t.campaign_id is null and t.user_id in (
-        select m.user_id from public.campaign_members m
-        where m.campaign_id = p_campaign_id and m.role = 'dm')));
+  where t.players_can_roll and t.campaign_id = p_campaign_id;
 
   return query
   select t.id, t.name, t.dice,
