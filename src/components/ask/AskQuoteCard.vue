@@ -137,7 +137,7 @@
  * What a proposed generator will cost, drawn from the generator's own adapter (so the price and the gates are the
  * page's). Nothing has run: only the gilt button does, and the conversation runs it once per proposal.
  */
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useIsMobile } from "@/composables/useBreakpoint";
 import { useRouter } from "vue-router";
 import { creditsText } from "@/lib/ask/askCredits";
@@ -210,14 +210,23 @@ const aiHandOff = computed(() => {
   if (route === undefined) return null;
   return { route, proposal: { ...item.proposal, generator: route.generator, inputs: route.handOff(item.proposal).inputs } };
 });
-/** "Write it with AI · N credits": drawn only at Everything, once the target's own quote is known and not blocked. */
+// The target card's adapter is read for its price: ask for it once the second route is on offer (a plain read finds nothing until it is loaded).
+watch(
+  () => (aiOff || aiHandOff.value === null ? null : aiHandOff.value.route.generator),
+  (generator) => {
+    if (generator !== null && adapters.adapterFor(generator) === undefined) void adapters.loadAdapter(generator);
+  },
+  { immediate: true },
+);
+/** "Write it with AI · N credits": drawn only at Everything, once the target's own price is known. */
 const writeWithAiText = computed(() => {
   const handed = aiHandOff.value;
   if (aiOff || handed === null) return null;
   const target = adapters.adapterFor(handed.route.generator);
   if (target === undefined) return null;
   const priced = target.quote(handed.proposal, item.choices);
-  if (priced.block !== null || priced.total === null) return null;
+  // Drawn whatever the target's block says (words missing, credits short): pressing it opens that card, which says why it cannot run yet. Only an unknown price hides it.
+  if (priced.total === null) return null;
   return `Write it with AI · ${creditsText(priced.total)}`;
 });
 /** On a phone the total and the button stay at the foot of the sheet while the form scrolls. */

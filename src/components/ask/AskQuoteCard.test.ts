@@ -336,6 +336,7 @@ describe("AskQuoteCard second route, Write it with AI (#1449)", () => {
   const tavern: AskProposal = { proposalId: "t1", generator: "tavern", concept: "", inputs: { parent_id: "place-1" } };
 
   function routed(over: { aiOff?: boolean; target?: AskQuote | undefined; route?: boolean } = {}) {
+    const loadTarget = vi.fn(async (_id: string) => undefined);
     const quoteTarget = vi.fn((_p: AskProposal): AskQuote => over.target ?? { lines: [], total: 7, block: null });
     const source = {
       id: "tavern",
@@ -345,13 +346,13 @@ describe("AskQuoteCard second route, Write it with AI (#1449)", () => {
     };
     const registry: AskAdapters = {
       adapterFor: (id) => (id === "tavern" ? source : "target" in over && over.target === undefined ? undefined : { id: "location", quote: quoteTarget, run: vi.fn() }),
-      hasAdapter: () => true, loadAdapter: async () => undefined, screenFor: () => undefined,
+      hasAdapter: () => true, loadAdapter: loadTarget, screenFor: () => undefined,
     };
     const w = mount(AskQuoteCard, {
       props: { item: { kind: "proposal", id: 1, proposal: tavern, state: "quote", choices: {}, origin: "button" as const }, adapters: registry, ...(over.aiOff ? { aiOff: true } : {}) },
       global: { stubs: { RouterLink: true } },
     });
-    return { w, quoteTarget };
+    return { w, quoteTarget, loadTarget };
   }
 
   // Bug caught: the second route missing at Everything, or its price taken from the roll-only card's free quote.
@@ -375,9 +376,22 @@ describe("AskQuoteCard second route, Write it with AI (#1449)", () => {
   });
 
   // Bug caught: a button the target's own gate would refuse (out of credits), or one priced before the target is known.
-  it("is hidden while the target is blocked, not yet loaded, or not yet priced", () => {
-    const blocked: AskQuote = { lines: [], total: 7, block: { reason: "credits", message: "Out of credits" } };
-    expect(routed({ target: blocked }).w.find('[data-testid="ask-write-with-ai"]').exists()).toBe(false);
+  // Bug caught: the second route never drawn because nothing asked for the target card's adapter, so its price stayed unknown (seen in the app, 16 Dec 2026).
+  it("asks for the target card's adapter at Everything and not below it", () => {
+    const { loadTarget } = routed({ target: undefined });
+    expect(loadTarget).toHaveBeenCalledWith("location");
+    expect(routed({ aiOff: true, target: undefined }).loadTarget).not.toHaveBeenCalled();
+  });
+
+  // Bug caught: the second route hidden on the Tavern card at Everything because the Location card wants a concept first (the screenshot of 16 Dec 2026 showed Roll and Cancel only).
+  it("is drawn while the target misses its words or the balance is short, and says its price", () => {
+    const missing: AskQuote = { lines: [], total: 7, block: { reason: "missing", message: "Say what this place is like first." } };
+    expect(routed({ target: missing }).w.find('[data-testid="ask-write-with-ai"]').exists()).toBe(true);
+    const short: AskQuote = { lines: [], total: 7, block: { reason: "credits", message: "This costs 7 credits and your balance is short." } };
+    expect(routed({ target: short }).w.get('[data-testid="ask-write-with-ai"]').text()).toBe("Write it with AI · 7 credits");
+  });
+
+  it("is hidden while the target is not yet loaded, or not yet priced", () => {
     expect(routed({ target: undefined }).w.find('[data-testid="ask-write-with-ai"]').exists()).toBe(false);
     expect(routed({ target: { lines: [], total: null, block: null } }).w.find('[data-testid="ask-write-with-ai"]').exists()).toBe(false);
   });
