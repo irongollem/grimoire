@@ -9,9 +9,9 @@
       <slot name="answer" />
     </div>
 
-    <slot />
+    <p v-if="applied" class="text-caption font-semibold text-ink-success" role="status" data-testid="ask-advisor-applied">Applied to the form · save it there</p>
 
-    <p v-if="applied" class="text-caption text-muted-foreground" role="status" data-testid="ask-advisor-applied">Applied to the form · save it there</p>
+    <slot />
 
     <!-- Apply sits in the foot, full width, only when a page's form is open to take it. A card with a foot of its own (Roll a hoard) fills the `foot` slot, which takes Apply's place. -->
     <div v-if="$slots.foot || applyLabel" class="sticky bottom-0 -mx-3 -mb-2.5 border-t border-border bg-card px-3 py-2.5">
