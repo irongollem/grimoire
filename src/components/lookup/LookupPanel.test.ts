@@ -23,7 +23,7 @@ const endSession = vi.fn();
 
 vi.mock("vue-router", async () => ({ useRouter: () => ({ push }), RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub }));
 vi.mock("@/composables/layout/useCanLookUp", () => ({ useCanLookUp: () => canLookUp }));
-vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanAskInWords: () => canAsk, useCanOpenFamiliar: () => canOpenFamiliar }));
+vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanAskInWords: () => canAsk, useCanOpenFamiliar: () => canOpenFamiliar, useCanOpenPlayerFamiliar: () => ({ value: false }) }));
 vi.mock("@/composables/useBreakpoint", async (importOriginal) => {
   const { computed } = await import("vue");
   return { ...(await importOriginal<object>()), useIsMobile: () => phone, useAbove: () => computed(() => !phone.value) };

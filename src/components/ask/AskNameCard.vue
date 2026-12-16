@@ -3,11 +3,11 @@
     <section class="flex flex-col gap-2.5 border border-border bg-card px-3 py-2.5" aria-label="Name">
       <h3 class="text-label-lg font-semibold text-gold-500">Name</h3>
 
-      <p v-if="failed" role="alert" class="text-caption text-destructive" data-testid="ask-name-failed">Cultures, places or people could not be read. Try again.</p>
+      <p v-if="failed" role="alert" class="text-caption text-destructive" data-testid="ask-name-failed">{{ auth.isPlayer ? "Cultures" : "Cultures, places or people" }} could not be read. Try again.</p>
       <ListSkeleton v-else-if="!cultures.loaded.value || context.loading.value" variant="rows" :count="3" :columns="1" />
 
       <div v-else-if="cultures.cultures.value.length === 0" class="flex flex-col items-start gap-2" data-testid="ask-name-no-culture">
-        <p class="text-body text-foreground">Grimoire Names isn't switched on for this campaign.</p>
+        <p class="text-body text-foreground">{{ auth.isPlayer ? "Your DM hasn't switched on Grimoire Names for this campaign." : "Grimoire Names isn't switched on for this campaign." }}</p>
         <p v-if="cultures.switchFailed.value" role="alert" class="text-caption text-destructive">It could not be switched on. Try again.</p>
         <AppButton v-if="auth.isDM" variant="primary" size="sm" :label="cultures.switching.value ? 'Switching on…' : 'Switch it on'" :loading="cultures.switching.value" data-testid="ask-name-switch-on" @click="switchOn" />
       </div>
@@ -97,7 +97,9 @@
 
       <div class="sticky -bottom-3 -mx-3 -mb-3 flex flex-col gap-1.5 border-t border-border bg-card px-3 pb-3 pt-2" data-testid="ask-name-foot">
         <div class="flex gap-2">
-          <AppButton variant="primary" size="body" class="flex-1" label="Use for a new NPC" :disabled="shown.length === 0" data-testid="ask-name-use" @click="useForNpc" />
+          <AppButton v-if="!auth.isPlayer" variant="primary" size="body" class="flex-1" label="Use for a new NPC" :disabled="shown.length === 0" data-testid="ask-name-use" @click="useForNpc" />
+          <AppButton v-else-if="nameForm" variant="primary" size="body" class="flex-1" label="Use this name" :disabled="shown.length === 0" data-testid="ask-name-use-this" @click="useThisName" />
+          <AppButton v-else variant="primary" size="body" class="flex-1" :label="copiedAt === (picked ?? 0) ? 'Copied' : 'Copy name'" :disabled="shown.length === 0" data-testid="ask-name-copy-picked" @click="copy(picked ?? 0)" />
           <AppButton variant="outline" size="body" class="flex-1" label="Roll 6 more" data-testid="ask-name-again" @click="emit('again')" />
         </div>
         <p class="text-caption italic text-muted-foreground" data-testid="ask-name-caption">From {{ origin }}. Press a name to pick it; its icon copies it.</p>
@@ -133,6 +135,7 @@ import { buildNames, swapPart } from "@/lib/names/meaningful";
 import type { BuiltName, NameCulture, NameKind } from "@/lib/names/types";
 import { useAuthStore } from "@/stores/auth";
 import { useAskUiStore, type NameEngine } from "@/stores/ui/ask";
+import { CHARACTER_NAME_FORM, useAskFormFillStore } from "@/stores/ui/askFormFill";
 
 const { item } = defineProps<{ item: Extract<AskItem, { kind: "names" }> }>();
 const emit = defineEmits<{ again: [] }>();
@@ -226,13 +229,14 @@ const origin = computed(() => {
 
 const showWholeScope = computed(() => context.defaultScope.value.label !== context.wholeScope.value.label);
 const learned = computed(() => {
-  if (engine.value !== "invented" || manual.value) return null;
+  // A player has no names of the world to learn from: their chain trains on the culture's own parts.
+  if (auth.isPlayer || engine.value !== "invented" || manual.value) return null;
   const scope = cultureChoice.value === WHOLE ? context.wholeScope.value : context.defaultScope.value;
   return { scope, ...learnFrom(scope.names) };
 });
 const learnedLabel = computed(() => `Learned from ${learned.value?.scope.label ?? context.defaultScope.value.label}`);
 const autoLabel = computed(() =>
-  engine.value === "invented" ? `${learnedLabel.value} · ${nameCount(context.defaultScope.value.names.length)}` : `Automatic · from ${automaticOrigin.value}`,
+  engine.value === "invented" && !auth.isPlayer ? `${learnedLabel.value} · ${nameCount(context.defaultScope.value.names.length)}` : `Automatic · from ${automaticOrigin.value}`,
 );
 const cultureLabel = computed(() => (learned.value?.ok ? learnedLabel.value : (culture.value?.name ?? "")));
 const originParenthetical = computed(() => {
@@ -291,6 +295,19 @@ async function copy(index: number) {
 // A timer left running would write to a card that is gone.
 let copiedTimer: ReturnType<typeof setTimeout> | null = null;
 onBeforeUnmount(() => { if (copiedTimer !== null) clearTimeout(copiedTimer); });
+
+/** The character form open on a player's screen, if any: the name goes into its field. */
+const forms = useAskFormFillStore();
+const nameForm = computed(() => forms.newest<string, unknown>(CHARACTER_NAME_FORM));
+
+/** The picked name, else the first. */
+function useThisName() {
+  const name = shown.value[picked.value ?? 0];
+  if (name === undefined || nameForm.value === null) return;
+  nameForm.value.apply(name.text);
+  // On a phone the Familiar is a sheet over the form.
+  if (isMobile.value) ui.closePanel();
+}
 
 /** The picked name, else the first: the new NPC's form opens with it in the name field. */
 async function useForNpc() {

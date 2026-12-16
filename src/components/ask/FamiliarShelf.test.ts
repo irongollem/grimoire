@@ -171,4 +171,33 @@ describe("FamiliarShelf", () => {
     expect(w.find('[data-testid="shelf-culture"]').exists()).toBe(true);
     expect(w.find('[data-testid="shelf-no-tables"]').exists()).toBe(false);
   });
+
+  // Bugs caught: a book's table offered to a player under Roll a table (the DM shares nothing by switching a book on); a
+  // DM row (NPC, Weather, an AI generator, an advisor) turning up on the player's shelf.
+  it("offers a player three things to make and only the tables the DM shares", () => {
+    const w = mount(FamiliarShelf, { props: { words: false, audience: "player" }, global: { stubs: { RouterLink: true } } });
+    expect(w.findAll('[data-testid^="shelf-row-"]').map((r) => r.attributes("data-testid"))).toEqual(["shelf-row-names", "shelf-row-trinket", "shelf-row-backstory"]);
+    expect(tableNames(w)).toEqual(["Street names· shared by your DM"]);
+    expect(w.find('[data-testid="shelf-ai"]').exists()).toBe(false);
+    expect(w.text()).not.toContain("Advise");
+    expect(w.get('[data-testid="shelf-dm-chooses"]').text()).toBe("Your DM chooses which tables you can roll.");
+  });
+
+  // Bugs caught: a player's Trinket or Backstory hook opening the DM's roller (which offers Add as item), or nothing.
+  it.each(["trinket", "backstory"] as const)("asks for the player's %s roll", async (id) => {
+    const w = mount(FamiliarShelf, { props: { words: false, audience: "player" } });
+    await w.get(`[data-testid="shelf-row-${id}"]`).trigger("click");
+    const ui = useAskUiStore();
+    expect([ui.pendingPlayerRoller, ui.pendingRoller]).toEqual([id, null]);
+  });
+
+  // Bugs caught: a book's culture found by a player's search; a player with nothing shared sent to Dungeon Craft.
+  it("searches only shared cultures, and says when the DM has shared nothing", async () => {
+    own.value = [];
+    library.value = [{ id: "grimoire_names_coastal", name: "Coastal", source: "gn", name_patterns: ["family"] }];
+    const w = mount(FamiliarShelf, { props: { words: false, audience: "player" } });
+    expect(w.get('[data-testid="shelf-no-tables"]').text()).toBe("Your DM hasn't shared any tables with you yet.");
+    expect(w.html()).not.toContain("dungeon-craft");
+    expect(w.find('[data-testid="shelf-table-search"]').exists()).toBe(false);
+  });
 });

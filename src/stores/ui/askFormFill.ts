@@ -36,6 +36,16 @@ interface Registered {
   filler: FormFiller<unknown, unknown>;
 }
 
+/** A character form's Name field, open on screen: the player's Name card writes into it. */
+export const CHARACTER_NAME_FORM = "character-name";
+/** A character form's backstory notes, open on screen: a rolled Backstory hook is added to them. */
+export const CHARACTER_BACKSTORY_FORM = "character-backstory";
+
+/** What the Name card reads off the open character: the species chosen so far. */
+export interface CharacterNameContext {
+  speciesId: string | null;
+}
+
 const heldKey = (generatorId: string, record: string | null) => `${generatorId}|${record}`;
 
 export const useAskFormFillStore = defineStore("ui:askFormFill", () => {
@@ -79,6 +89,15 @@ export const useAskFormFillStore = defineStore("ui:askFormFill", () => {
     return { context: () => filler.context() as C, apply: (result) => filler.apply(result) };
   }
 
+  /** The form of this generator that opened last and is still open, or null: for a card no page asked for. */
+  function newest<R, C>(generatorId: string): (FormFiller<R, C> & { instance: string }) | null {
+    // The tokens are not integers, so the keys keep the order the forms registered in.
+    const instance = Object.keys(forms.value).filter((key) => forms.value[key]?.generatorId === generatorId).at(-1);
+    if (instance === undefined) return null;
+    const filler = fillerFor<R, C>(generatorId, instance);
+    return filler === null ? null : { ...filler, instance };
+  }
+
   /**
    * Hands a finished result to the form it was for: that instance if open, else an open form of the same record,
    * else it waits for that record's form. "lost" when the instance was another generator's, unknown, or for a record
@@ -110,5 +129,5 @@ export const useAskFormFillStore = defineStore("ui:askFormFill", () => {
     return result;
   }
 
-  return { forms, register, unregister, fillerFor, deliver, takeHeld };
+  return { forms, register, unregister, fillerFor, newest, deliver, takeHeld };
 });

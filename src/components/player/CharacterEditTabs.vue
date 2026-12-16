@@ -30,10 +30,13 @@
             @update:model-value="portraitUrl = $event ?? ''" @update:focal-point="focalPoint = $event" />
         </div>
         <div class="flex-1 flex flex-col gap-2">
-          <label class="block">
-            <span class="field-label">Character Name *</span>
-            <AppInput v-model="f.name" tone="filled" size="body" placeholder="Aric Stormblade" />
-          </label>
+          <div class="flex items-end gap-2">
+            <label class="block min-w-0 flex-1">
+              <span class="field-label">Character Name *</span>
+              <AppInput v-model="f.name" tone="filled" size="body" placeholder="Aric Stormblade" />
+            </label>
+            <CharacterNameDie />
+          </div>
           <label class="block">
             <span class="field-label">Player Name</span>
             <AppInput v-model="f.player_name" tone="filled" size="body" :placeholder="auth.membership?.display_name ?? 'Your name'" />
@@ -75,7 +78,7 @@
 
       <div>
         <span class="field-label">Notes</span>
-        <RichTextEditor v-model="f.notes" placeholder="Background, personality, goals…" size="md" />
+        <RichTextEditor :key="notesRevision" v-model="f.notes" placeholder="Background, personality, goals…" size="md" />
       </div>
     </div>
 
@@ -174,6 +177,8 @@ import AutosaveStatus from "@/components/common/feedback/AutosaveStatus.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
+import CharacterNameDie from "@/components/player/CharacterNameDie.vue";
+import { useCharacterBackstoryField, useCharacterNameField } from "@/composables/party/useCharacterFamiliarFields";
 import ImageUpload from "@/components/common/media/ImageUpload.vue";
 import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
@@ -191,6 +196,10 @@ const {
   mod, setSkillProf, skillBonus, toggleSave, saveBonus,
   autosave, finishEditing,
 } = form;
+// The Familiar writes into what is on screen: both fields are on the Identity tab.
+const onIdentity = () => activeTab.value === "identity";
+useCharacterNameField(f, onIdentity);
+const { notesRevision } = useCharacterBackstoryField(f, onIdentity);
 // What the character is, read from its class rows ("Fighter (Champion)", or "Fighter 4 / Wizard 3" for several).
 const classText = computed(() => classLabel(memberClassRows.value, { subclass: true }));
 const { features: speciesFeatures } = useSpeciesGrants(selectedSpecies, () => f.subrace);

@@ -43,6 +43,21 @@
           data-testid="sidebar-search"
           @click="emit('open-search')"
         />
+        <AppButton
+          v-if="canOpenFamiliar"
+          variant="ghost"
+          size="icon-sm"
+          fill="muted"
+          class="size-11"
+          :icon="IconAsk"
+          icon-size="lg"
+          ariaLabel="Familiar"
+          :tooltip="`Familiar (${familiarKeys})`"
+          :active="ask.open"
+          :aria-pressed="ask.open"
+          data-testid="sidebar-familiar"
+          @click="ask.togglePanel()"
+        />
       </template>
       <template v-else>
         <AppButton
@@ -74,6 +89,22 @@
         >
           <span class="flex-1 text-left">Search</span>
           <KeyCap>{{ searchKeys }}</KeyCap>
+        </AppButton>
+        <AppButton
+          v-if="canOpenFamiliar"
+          variant="subtle"
+          size="body"
+          block
+          surface="muted"
+          class="justify-start pointer-coarse:min-h-11"
+          :icon="IconAsk"
+          :active="ask.open"
+          :aria-pressed="ask.open"
+          data-testid="sidebar-familiar"
+          @click="ask.togglePanel()"
+        >
+          <span class="flex-1 text-left">Familiar</span>
+          <KeyCap>{{ familiarKeys }}</KeyCap>
         </AppButton>
       </template>
     </div>
@@ -139,6 +170,8 @@
 </template>
 
 <script setup lang="ts">
+import { useCanOpenPlayerFamiliar } from "@/composables/ask/useFamiliarAccess";
+import { useAskUiStore } from "@/stores/ui/ask";
 import { computed } from "vue";
 import { useRoute } from "vue-router";
 import BrandLogo from "@/components/brand/BrandLogo.vue";
@@ -151,7 +184,7 @@ import { useHearthWaiting } from "@/composables/player/useHearthWaiting";
 import { usePlayerNavPrefs } from "@/composables/player/usePlayerNavPrefs";
 import { reloadApp, updateAvailable } from "@/composables/useAppUpdate";
 import { formatCombo, isMacPlatform } from "@/lib/hotkeys";
-import { IconChevronDown, IconChevronsLeft, IconChevronsRight, IconRefresh, IconSearch, IconSettingsAlt } from "@/lib/icons";
+import { IconAsk, IconChevronDown, IconChevronsLeft, IconChevronsRight, IconRefresh, IconSearch, IconSettingsAlt } from "@/lib/icons";
 import { groupPlayerNav, isNavItemActive, type PlayerNavItem } from "@/lib/playerNav";
 import { useAppUiStore } from "@/stores/ui/app";
 
@@ -172,8 +205,11 @@ const appUi = useAppUiStore();
 const { folded, toggle } = useSidebarFold();
 const { sortedNav } = usePlayerNavPrefs();
 const { count } = useHearthWaiting();
+const ask = useAskUiStore();
+const canOpenFamiliar = useCanOpenPlayerFamiliar();
 
 const searchKeys = formatCombo("mod+k", isMacPlatform());
+const familiarKeys = formatCombo("mod+j", isMacPlatform());
 const foldKeys = formatCombo("mod+\\", isMacPlatform());
 const foldLabel = computed(() => (folded.value ? "Unfold the sidebar" : "Fold the sidebar"));
 

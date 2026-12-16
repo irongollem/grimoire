@@ -78,7 +78,7 @@
 import { computed, onScopeDispose, watch } from "vue";
 import { useMediaQuery } from "@vueuse/core";
 import { useAbove } from "@/composables/useBreakpoint";
-import { useCanOpenFamiliar } from "@/composables/ask/useFamiliarAccess";
+import { useCanOpenFamiliar, useCanOpenPlayerFamiliar } from "@/composables/ask/useFamiliarAccess";
 import { useCanLookUp } from "@/composables/layout/useCanLookUp";
 import { useSideDockOpen } from "@/composables/layout/useSideDockOpen";
 import { railTransition } from "@/lib/motion";
@@ -99,7 +99,10 @@ const { contained = false, lookupDocked = false } = defineProps<{ contained?: bo
 const appUi = useAppUiStore();
 const ask = useAskUiStore();
 const lookup = useLookupUiStore();
-const canOpenFamiliar = useCanOpenFamiliar();
+// The player layout's dock follows the player rule: its tab opens the player's Familiar, the only panel there.
+const canOpenDmFamiliar = useCanOpenFamiliar();
+const canOpenPlayerFamiliar = useCanOpenPlayerFamiliar();
+const canOpenFamiliar = computed(() => (contained ? canOpenPlayerFamiliar.value : canOpenDmFamiliar.value));
 const canLookUp = useCanLookUp();
 const isDesktop = useAbove("md");
 const roomToPush = useMediaQuery("(min-width: 110rem)");

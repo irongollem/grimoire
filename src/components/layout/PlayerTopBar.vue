@@ -147,6 +147,23 @@
       @click="emit('open-search')"
     />
 
+    <!-- Beside Search, and placed the same way: the rail and the sidebar have their own. A phone has no room for it here
+         beside the page's name, so there it is in the More sheet. -->
+    <AppButton
+      v-if="canOpenFamiliar && nav === 'bar'"
+      variant="ghost"
+      size="icon-xs"
+      class="max-sm:hidden"
+      tooltip="Familiar"
+      ariaLabel="Familiar"
+      :icon="IconAsk"
+      icon-size="md"
+      :active="ask.open"
+      :aria-pressed="ask.open"
+      data-testid="header-familiar"
+      @click="ask.togglePanel()"
+    />
+
     <AppButton
       variant="ghost"
       size="icon-xs"
@@ -197,11 +214,13 @@ import CharacterSwitcher from "@/components/player/caretaking/CharacterSwitcher.
 import RollWithChip from "@/components/player/RollWithChip.vue";
 import { formatSessionElapsed, usePlayerSessionState } from "@/composables/campaign/useCampaignSession";
 import { campaignDateLabel } from "@/lib/calendar/gameDate";
-import { IconCalendarDays, IconChevronLeft, IconChevronUp, IconMenu, IconMessage, IconSearch } from "@/lib/icons";
+import { IconAsk, IconCalendarDays, IconChevronLeft, IconChevronUp, IconMenu, IconMessage, IconSearch } from "@/lib/icons";
 import { prefersReducedMotion } from "@/lib/motion";
 import { sessionShortLabel } from "@/lib/sessions/sessionLabel";
 import { useSidebarFold } from "@/composables/layout/useSidebarFold";
 import type { PlayerNavMode } from "@/composables/player/usePlayerNavMode";
+import { useCanOpenPlayerFamiliar } from "@/composables/ask/useFamiliarAccess";
+import { useAskUiStore } from "@/stores/ui/ask";
 import { useCalendarStore } from "@/stores/calendar";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAppUiStore } from "@/stores/ui/app";
@@ -222,6 +241,8 @@ const route = useRoute();
 const router = useRouter();
 const { folded } = useSidebarFold();
 const appUi = useAppUiStore();
+const ask = useAskUiStore();
+const canOpenFamiliar = useCanOpenPlayerFamiliar();
 const playerUi = usePlayerUiStore();
 const campaign = useCampaignStore();
 

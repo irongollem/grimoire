@@ -5,6 +5,7 @@ import { computed } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ALL_PLAYER_NAV } from "@/lib/playerNav";
 import { useAppUiStore } from "@/stores/ui/app";
+import { useAskUiStore } from "@/stores/ui/ask";
 import { RouterLinkStub } from "@/test/routerLinkStub";
 import PlayerNavRail from "./PlayerNavRail.vue";
 
@@ -24,6 +25,12 @@ vi.mock("@/composables/player/usePlayerNavPrefs", () => ({
   }),
 }));
 
+const playerFamiliar = vi.hoisted(() => ({ open: true }));
+vi.mock("@/composables/ask/useFamiliarAccess", async () => {
+  const { computed } = await import("vue");
+  return { useCanOpenPlayerFamiliar: () => computed(() => playerFamiliar.open) };
+});
+
 const render = (unreadPaths: string[] = []) =>
   mount(PlayerNavRail, {
     props: { showMore: false, unreadPaths, campaignName: "The Kind Country" },
@@ -35,6 +42,7 @@ const EIGHT = ["hearth", "character", "inventory", "journal", "spells", "calenda
 beforeEach(() => {
   setActivePinia(createPinia());
   state.count = 0;
+  playerFamiliar.open = true;
   state.order = EIGHT;
 });
 
@@ -74,5 +82,15 @@ describe("PlayerNavRail (#1437 y5)", () => {
   // TabletHearth draws "KC" for The Kind Country. Bug caught: the article taking one of the two letters.
   it("marks the campaign by the words that tell it apart", () => {
     expect(render().find('button[aria-haspopup="dialog"]').text()).toBe("KC");
+  });
+});
+
+// Bugs caught: no way to the Familiar on this nav; a button with no panel behind it outside the player rule.
+describe("PlayerNavRail's Familiar button (#1449)", () => {
+  it("opens the Familiar, only under the player rule", async () => {
+    await render().find('[data-testid="rail-familiar"]').trigger("click");
+    expect(useAskUiStore().open).toBe(true);
+    playerFamiliar.open = false;
+    expect(render().find('[data-testid="rail-familiar"]').exists()).toBe(false);
   });
 });

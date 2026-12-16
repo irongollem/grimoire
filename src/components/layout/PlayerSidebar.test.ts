@@ -5,6 +5,7 @@ import { computed, ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ALL_PLAYER_NAV } from "@/lib/playerNav";
 import { useAppUiStore } from "@/stores/ui/app";
+import { useAskUiStore } from "@/stores/ui/ask";
 import { RouterLinkStub } from "@/test/routerLinkStub";
 import PlayerSidebar from "./PlayerSidebar.vue";
 
@@ -32,6 +33,12 @@ vi.mock("@/composables/player/usePlayerNavPrefs", () => ({
   }),
 }));
 
+const playerFamiliar = vi.hoisted(() => ({ open: true }));
+vi.mock("@/composables/ask/useFamiliarAccess", async () => {
+  const { computed } = await import("vue");
+  return { useCanOpenPlayerFamiliar: () => computed(() => playerFamiliar.open) };
+});
+
 const render = () =>
   mount(PlayerSidebar, {
     props: { unreadPaths: [], campaignName: "The Kind Country", characterName: "Bram" },
@@ -45,6 +52,7 @@ beforeEach(() => {
   // A saved order that puts the foot's tabs first and backwards.
   state.order = ["fallen", "home", "atlas", "hearth", "journal", "calendar"];
   state.folded = false;
+  playerFamiliar.open = true;
   state.update = false;
   state.reload.mockClear();
 });
@@ -80,5 +88,16 @@ describe("PlayerSidebar (#1437 y5)", () => {
     expect(wrapper.emitted("open-search")).toHaveLength(1);
     await wrapper.find('[aria-haspopup="dialog"]').trigger("click");
     expect(useAppUiStore().playerCampaignsOpen).toBe(true);
+  });
+});
+
+// Bugs caught: no way to the Familiar on this nav; a button with no panel behind it outside the player rule.
+describe("PlayerSidebar's Familiar button (#1449)", () => {
+  it.each([false, true])("opens the Familiar, only under the player rule (folded %s)", async (folded) => {
+    state.folded = folded;
+    await render().find('[data-testid="sidebar-familiar"]').trigger("click");
+    expect(useAskUiStore().open).toBe(true);
+    playerFamiliar.open = false;
+    expect(render().find('[data-testid="sidebar-familiar"]').exists()).toBe(false);
   });
 });

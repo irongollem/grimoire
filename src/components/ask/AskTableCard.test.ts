@@ -18,6 +18,9 @@ vi.mock("@/components/ask/AskNameCard.vue", () => ({
   default: { props: ["item"], template: '<p data-testid="name-card">{{ item.kind }} {{ item.cultureId }}</p>' },
 }));
 
+const player = ref(false);
+vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ get isPlayer() { return player.value; } }) }));
+
 import AskTableCard from "./AskTableCard.vue";
 
 const roll = (text: string, rolled: number, entry: object | null = { min: 1, max: 6, label: text }) =>
@@ -32,6 +35,7 @@ const card = (rolls: RollTableRollResult[], tableId = OWN) =>
 describe("AskTableCard", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    player.value = false;
     known.value = { [OWN]: table, lib_rumours: { ...table, id: "lib_rumours" } };
   });
 
@@ -54,6 +58,16 @@ describe("AskTableCard", () => {
   it("offers to ask the table for the DM's own tables only", () => {
     expect(card([roll("a", 1)]).find('[data-testid="ask-table-send"]').exists()).toBe(true);
     expect(card([roll("a", 1)], "lib_rumours").find('[data-testid="ask-table-send"]').exists()).toBe(false);
+  });
+
+  // Bugs caught: a player offered "Ask the table" (a shared row looks like an own one), or told the table left the
+  // campaign when the DM only stopped sharing it.
+  it("lets a player roll a shared table but not put it to the table, and says when it is no longer shared", () => {
+    player.value = true;
+    const w = card([roll("a", 1)]);
+    expect(w.find('[data-testid="ask-table-send"]').exists()).toBe(false);
+    known.value = {};
+    expect(card([roll("a", 1)]).get('[data-testid="ask-table-deleted"]').text()).toBe("Your DM no longer shares this table.");
   });
 
   // Bug caught: Roll again on a deleted table throwing or rolling nothing, with no word about why.
