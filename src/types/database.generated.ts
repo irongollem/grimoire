@@ -13214,6 +13214,7 @@ export type Database = {
           name: string
           name_patterns: string[] | null
           notes: string | null
+          players_can_roll: boolean
           tags: string[]
           updated_at: string
           user_id: string
@@ -13229,6 +13230,7 @@ export type Database = {
           name: string
           name_patterns?: string[] | null
           notes?: string | null
+          players_can_roll?: boolean
           tags?: string[]
           updated_at?: string
           user_id: string
@@ -13244,6 +13246,7 @@ export type Database = {
           name?: string
           name_patterns?: string[] | null
           notes?: string | null
+          players_can_roll?: boolean
           tags?: string[]
           updated_at?: string
           user_id?: string
@@ -17234,6 +17237,16 @@ export type Database = {
           terrain: string
           to_location_id: string
           unit: string
+        }[]
+      }
+      get_player_roll_tables: {
+        Args: { p_campaign_id: string }
+        Returns: {
+          dice: string
+          entries: Json
+          id: string
+          name: string
+          name_patterns: string[]
         }[]
       }
       get_player_session_state: {

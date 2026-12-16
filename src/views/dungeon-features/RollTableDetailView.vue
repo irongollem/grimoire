@@ -117,6 +117,8 @@
             />
           </div>
 
+          <p v-if="table.players_can_roll" class="text-caption text-muted-foreground" data-testid="roll-table-shared">{{ isCulture ? "Players can build names from this." : "Players can roll this." }}</p>
+
           <!-- Tags -->
           <div v-if="table.tags.length" class="flex flex-wrap gap-1">
             <span
@@ -225,6 +227,14 @@
           </div>
 
           <CampaignScopeField v-model="form.campaign_id" />
+
+          <div class="space-y-1">
+            <AppCheckbox v-model="form.players_can_roll" :label="shareLabel" data-testid="roll-table-share" />
+            <p class="text-caption text-muted-foreground">{{ shareHint }}</p>
+            <p v-if="form.players_can_roll && unshared.length > 0" role="status" class="text-caption text-tone-caution" data-testid="roll-table-unshared">
+              Players can't roll {{ unshared.join(", ") }}. Share {{ unshared.length === 1 ? "it" : "them" }} too, or players will see "(ask your DM)" there.
+            </p>
+          </div>
         </template>
 
         <DmNoteBox v-if="table && !isNew" :key="table.id" type="roll_table" :id="table.id" :label="table.name" />
@@ -351,6 +361,8 @@ import { useEntryPictures } from "@/composables/tableQuestions/useEntryPictures"
 import { entryRefKey } from "@/lib/tableQuestions/options";
 import TagInput from "@/components/common/controls/TagInput.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
+import { unsharedTableNames } from "@/lib/rollTables/sharing";
 import LibraryRollTableSheet from "@/components/dungeon-features/LibraryRollTableSheet.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
@@ -401,6 +413,7 @@ const form = ref<RollTableForm>({
   tags: [],
   ai_provenance: null,
   name_patterns: null,
+  players_can_roll: false,
 });
 
 // Hydrate from server when the row loads (existing table view), and on Cancel
@@ -416,6 +429,7 @@ function hydrate() {
     tags:        [...t.tags],
     ai_provenance: t.ai_provenance ?? null,
     name_patterns: t.name_patterns ? [...t.name_patterns] : null,
+    players_can_roll: t.players_can_roll,
   };
 }
 watch(table, hydrate, { immediate: true });
@@ -428,6 +442,14 @@ function onCancel() {
 // A table with `name_patterns` is a culture: its entries are parts (text, slot, concept), edited as
 // two columns. It has no die, no ranges and no links, because none of them mean anything for a part.
 const isCulture = computed(() => form.value.name_patterns != null);
+
+// ── Sharing with players ──────────────────────────────────────────────────
+const shareLabel = computed(() => (isCulture.value ? "Players can build names from this" : "Players can roll this"));
+const shareHint = computed(() =>
+  isCulture.value
+    ? "It appears in the Name card of your players' Familiar."
+    : "It appears under Roll a table in your players' Familiar. Your notes and entry links stay with you.",
+);
 const culturePatterns = computed({
   get: () => form.value.name_patterns ?? [],
   set: (v: string[]) => { form.value.name_patterns = v; },
@@ -508,6 +530,9 @@ const resolver = useTableResolver(
   () => editMode.value || referencesTables(rollableEntries.value),
 );
 const { resolve, isLoading: resolverLoading } = resolver;
+const unshared = computed(() =>
+  unsharedTableNames(form.value.entries, resolver.tables.value.flatMap((t) => ("players_can_roll" in t ? [t] : [])), isNew.value ? null : id.value),
+);
 const { labelFor } = useSourceTitles();
 function nameOf(tableId: string): string | null {
   // The open table goes by the name being typed.
@@ -604,6 +629,7 @@ function onRoll() {
     entries,
     tags: form.value.tags,
     notes: table.value?.notes ?? null,
+    players_can_roll: form.value.players_can_roll,
     created_at: "",
     updated_at: "",
   }, resolve);

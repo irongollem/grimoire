@@ -323,6 +323,14 @@ describe("buildCopyPlan — loot_tables", () => {
   });
 });
 
+// Fails if a copy carries the source table's sharing to another table's players.
+describe("buildCopyPlan — roll_tables sharing (#1449)", () => {
+  it("starts unshared", () => {
+    const { payload } = buildCopyPlan("roll_tables", { id: "rt1", entries: [], players_can_roll: true }, TARGET_CAMPAIGN, USER_ID, refMap([]));
+    expect(payload.players_can_roll).toBe(false);
+  });
+});
+
 describe("buildCopyPlan — roll_tables", () => {
   const LOOKUPS = refMap([{ id: "enc-1", name: "Ambush!", campaignId: OTHER_CAMPAIGN }]);
 

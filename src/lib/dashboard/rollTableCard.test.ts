@@ -11,6 +11,7 @@ const table = (id: string, name: string): RollTable => ({
   dice: "1d8",
   entries: [],
   tags: [],
+  players_can_roll: false,
   notes: null,
   created_at: "2026-08-24T00:00:00Z",
   updated_at: "2026-08-24T00:00:00Z",

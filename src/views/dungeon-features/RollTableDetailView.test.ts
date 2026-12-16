@@ -63,7 +63,7 @@ function table(over: Partial<RollTable> = {}): RollTable {
   return {
     id: ID, user_id: "u", campaign_id: null, name: "Street scene", description: null,
     dice: "1d6", entries: [entry(1, { max: 3 }), entry(4)], tags: [], notes: null,
-    ai_provenance: null, created_at: "", updated_at: "", ...over,
+    ai_provenance: null, players_can_roll: false, created_at: "", updated_at: "", ...over,
   };
 }
 
