@@ -1,0 +1,107 @@
+/**
+ * What the Encounter difficulty advisor card says (#1449 round 5): the headline, the working lines and the XP budget bar
+ * for a party and a list of creatures. There is no maths of its own here: the numbers come from `calculateDifficulty`,
+ * the one calculation the encounter page and the Encounters list use. This only words and scales its result.
+ */
+import { enemyFactionIds } from "@/rules/fight/sides";
+import { calculateDifficulty, crToXp, type DifficultyLabel, type DifficultyResult } from "@/types/encounter.types";
+
+export interface AdviceCreature {
+  id: string;
+  name: string;
+  /** Challenge rating as the stat block writes it ("1/4", "3"); null when the monster has none. */
+  cr: string | null;
+  count: number;
+}
+
+/** What the encounter page hands the card when it opens it: the creatures in the encounter. */
+export interface EncounterAdviceContext {
+  creatures: AdviceCreature[];
+}
+
+/**
+ * The creatures an encounter hands the card, from its combatants: only those on a side that stands against the party and
+ * that are a monster (an NPC enemy has no challenge rating to read here). The encounter's sheet and its editor both call this,
+ * so the two buttons open the same card.
+ */
+export function encounterAdviceContext(
+  combatants: readonly { monster_id?: string | null; faction_id: string; custom_name?: string | null; count: number }[],
+  factions: Parameters<typeof enemyFactionIds>[0],
+  monsters: readonly { id: string; name: string; stat_block: { challenge_rating?: string | null } }[],
+): EncounterAdviceContext {
+  const enemies = enemyFactionIds(factions);
+  return {
+    creatures: combatants
+      .filter((c) => c.monster_id && enemies.has(c.faction_id))
+      .map((c) => {
+        const monster = monsters.find((m) => m.id === c.monster_id);
+        return { id: c.monster_id ?? "", name: c.custom_name || monster?.name || "Unknown creature", cr: monster?.stat_block.challenge_rating ?? null, count: c.count };
+      }),
+  };
+}
+
+export interface AdviceTick {
+  label: "Easy" | "Medium" | "Hard" | "Deadly";
+  xp: number;
+  /** Where the tick sits on the bar, 0 to 100. */
+  pct: number;
+}
+
+export interface EncounterAdvice {
+  headline: string;
+  working: string[];
+  /** Null until there is a party and a creature to judge. */
+  difficulty: DifficultyResult | null;
+  bar: { ticks: AdviceTick[]; fillPct: number; description: string } | null;
+}
+
+const BAR_ROOM = 1.25;
+
+export function adviseEncounter(creatures: readonly AdviceCreature[], partyLevels: readonly number[]): EncounterAdvice {
+  if (creatures.length === 0) {
+    return { headline: "Add a creature", working: ["Pick creatures below to see how hard they are."], difficulty: null, bar: null };
+  }
+  if (partyLevels.length === 0) {
+    return { headline: "Add a hero", working: ["The thresholds come from the party's levels."], difficulty: null, bar: null };
+  }
+  const d = calculateDifficulty(creatures.map((c) => ({ cr: c.cr, count: c.count })), [...partyLevels]);
+  const t = d.partyThresholds;
+  const working = [
+    `Total XP ${d.rawXp.toLocaleString()}, times ${d.multiplier} for ${d.enemyCount} creature${d.enemyCount === 1 ? "" : "s"}, makes ${d.adjustedXp.toLocaleString()} adjusted XP.`,
+    `For ${partyLevels.length} hero${partyLevels.length === 1 ? "" : "es"}: Easy ${t.easy.toLocaleString()}, Medium ${t.medium.toLocaleString()}, Hard ${t.hard.toLocaleString()}, Deadly ${t.deadly.toLocaleString()} XP.`,
+  ];
+  const max = Math.max(t.deadly * BAR_ROOM, d.netXp, 1);
+  // `max` is never below the fill, so no tick or fill runs past the bar.
+  const pct = (xp: number) => (xp / max) * 100;
+  const ticks: AdviceTick[] = [
+    { label: "Easy", xp: t.easy, pct: pct(t.easy) },
+    { label: "Medium", xp: t.medium, pct: pct(t.medium) },
+    { label: "Hard", xp: t.hard, pct: pct(t.hard) },
+    { label: "Deadly", xp: t.deadly, pct: pct(t.deadly) },
+  ];
+  return {
+    headline: d.label,
+    working,
+    difficulty: d,
+    bar: {
+      ticks,
+      fillPct: pct(d.netXp),
+      description: `${d.netXp.toLocaleString()} adjusted XP against Easy ${t.easy}, Medium ${t.medium}, Hard ${t.hard}, Deadly ${t.deadly}: ${d.label}`,
+    },
+  };
+}
+
+/** What a creature row says under its name: "CR 1/4 · 50 XP each". */
+export function creatureXpLine(cr: string | null): string {
+  return cr ? `CR ${cr} · ${crToXp(cr).toLocaleString()} XP each` : "No CR · 0 XP";
+}
+
+/** Fill colour by word, as design tokens. */
+export const ADVICE_FILL: Record<DifficultyLabel, string> = {
+  Trivial: "bg-muted-foreground",
+  Easy: "bg-tone-success",
+  Medium: "bg-gold-500",
+  Hard: "bg-tone-caution",
+  Deadly: "bg-tone-danger",
+  Legendary: "bg-tone-arcane",
+};

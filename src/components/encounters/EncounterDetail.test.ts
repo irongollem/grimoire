@@ -12,6 +12,9 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   push: vi.fn(),
   unshared: false,
+  offersEncounters: true,
+  openAdvisor: vi.fn(),
+  advisor: null as null | { advisor: string; filler: { context: () => unknown; apply?: unknown } },
 }));
 
 const none = () => ({ data: ref(undefined), isLoading: ref(false) });
@@ -53,6 +56,13 @@ vi.mock("@/composables/campaign/useCampaigns", () => ({ useUpdateCampaign: () =>
 vi.mock("@/composables/campaign/useCampaignMessages", () => ({ useCampaignMessages: () => ({}) }));
 vi.mock("@/composables/campaign/useLootDropChoice", () => ({ useDropItem: () => ({}) }));
 vi.mock("@/composables/campaign/chatSendErrors", () => ({ useChatSendFailure: () => ({}) }));
+vi.mock("@/ai/ask/useAdvisorOpen", () => ({
+  useAdvisorOpen: (advisor: string, filler: { context: () => unknown; apply?: unknown }) => {
+    mocks.advisor = { advisor, filler };
+    return { open: mocks.openAdvisor };
+  },
+}));
+vi.mock("@/composables/rules/useGameSystem", () => ({ useGameSystem: () => ({ offers: () => mocks.offersEncounters }) }));
 vi.mock("@/composables/encounters/abandonFight", () => ({ abandonFight: vi.fn() }));
 
 const stored = {
@@ -140,5 +150,36 @@ describe("EncounterDetail: what the header offers", () => {
 
   it("offers no start on a finished encounter", () => {
     expect(header({ ...stored, is_finished: true }).start).toBe(false);
+  });
+});
+
+describe("EncounterDetail: Advise on difficulty", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    vi.clearAllMocks();
+    mocks.offersEncounters = true;
+  });
+  const mountPage = () => shallowMount(EncounterDetail, { props: { encounter: stored }, global: { renderStubDefaultSlot: true } });
+  const adviseButton = (w: ReturnType<typeof mountPage>) => w.findAllComponents({ name: "AppButton" }).find((b) => b.props("label") === "Advise on difficulty");
+
+  // Bug caught: the button shown for a game system that has no encounters feature (the shelf row hides there too).
+  it("is hidden where the game system does not offer encounters", () => {
+    mocks.offersEncounters = false;
+    expect(adviseButton(mountPage())).toBeUndefined();
+  });
+
+  // Bug caught: the button not opening the card, or opening it with no creatures and an Apply with nothing to write.
+  it("opens the difficulty card with the encounter's enemy creatures and nothing to apply", async () => {
+    const w = mountPage();
+    w.findComponent(EncounterCombatants).vm.$emit("update:combatants", [
+      ...roster,
+      { id: "t", monster_id: "x", npc_id: null, count: 1, faction_id: "players", custom_name: null },
+    ]);
+    await flushPromises();
+    await adviseButton(w)!.vm.$emit("click");
+    expect(mocks.openAdvisor).toHaveBeenCalledTimes(1);
+    expect(mocks.advisor?.advisor).toBe("encounter-difficulty");
+    expect(mocks.advisor?.filler.apply).toBeUndefined();
+    expect(mocks.advisor?.filler.context()).toEqual({ creatures: [{ id: "hob", name: "Unknown creature", cr: null, count: 3 }] });
   });
 });

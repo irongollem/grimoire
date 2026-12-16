@@ -11,10 +11,11 @@ import type { FormFiller } from "@/stores/ui/askFormFill";
 
 export function useAdvisorOpen<R, C>(
   advisor: AdvisorId,
-  filler: FormFiller<R, C>,
+  /** `apply` is optional: a card with nothing to write into the page (Encounter difficulty) is read-only and draws no Apply. */
+  filler: Omit<FormFiller<R, C>, "apply"> & { apply?: FormFiller<R, C>["apply"] },
   options: { type: AskRecordType; name: () => string; active?: () => boolean; record?: () => string | null },
 ): { open: () => void } {
   const ui = useAskUiStore();
-  const { bind } = useAskFormFill<R, C>(advisorMeta(advisor).fillerId, filler, options.active, options.record);
+  const { bind } = useAskFormFill<R, C>(advisorMeta(advisor).fillerId, { context: filler.context, apply: filler.apply ?? (() => {}) }, options.active, options.record);
   return { open: () => ui.openAdvisor(advisor, bind(options.type, options.name())?.id) };
 }

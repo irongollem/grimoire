@@ -6,7 +6,7 @@ import { FightRequestError } from "@/lib/encounters/fightWire";
 import type { Encounter } from "@/types/encounter.types";
 import EncounterSheet from "./EncounterSheet.vue";
 
-const h = vi.hoisted(() => ({ running: false, unshared: false, abandon: vi.fn(), toastError: vi.fn() }));
+const h = vi.hoisted(() => ({ offered: true, openAdvisor: vi.fn(), running: false, unshared: false, abandon: vi.fn(), toastError: vi.fn() }));
 vi.mock("@/composables/encounters/abandonFight", () => ({ abandonFight: h.abandon }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: () => Promise.resolve(true) }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: h.toastError, fromError: (_e: unknown, fallback: string) => fallback }) }));
@@ -37,6 +37,8 @@ vi.mock("@/composables/locations/useLocations", () => ({ useAllLocations: empty 
 vi.mock("@/composables/encounters/useEncounterDifficulty", () => ({
   useEncounterDifficulty: () => ({ difficulty: ref({ label: "Easy" }), thresholdTiers: ref([]), enemyEntries: ref([]) }),
 }));
+vi.mock("@/composables/rules/useGameSystem", () => ({ useGameSystem: () => ({ offers: () => h.offered }) }));
+vi.mock("@/ai/ask/useAdvisorOpen", () => ({ useAdvisorOpen: () => ({ open: h.openAdvisor }) }));
 vi.mock("@/composables/currency/useCurrency", () => ({ useCurrency: () => ({ formatCoins: () => "" }) }));
 
 function sheet(is_finished: boolean) {
@@ -49,6 +51,8 @@ function sheet(is_finished: boolean) {
 const start = (w: ReturnType<typeof sheet>) => w.findComponent({ name: "StartFightButton" });
 
 beforeEach(() => {
+  h.offered = true;
+  h.openAdvisor.mockClear();
   h.running = false;
   h.unshared = false;
 });
@@ -83,5 +87,21 @@ describe("EncounterSheet Stop and Restart", () => {
     w.findAllComponents({ name: "AppButton" }).find((b) => b.props("label") === label)!.vm.$emit("click");
     await flushPromises();
     expect(h.toastError).toHaveBeenLastCalledWith(`${what} This fight has ended.`);
+  });
+});
+
+describe("EncounterSheet Advise on difficulty", () => {
+  const advise = (w: ReturnType<typeof sheet>) => w.findAllComponents({ name: "AppButton" }).find((b) => b.props("label") === "Advise on difficulty");
+
+  // Bug caught: the button only on the editor, so the page a DM lands on from the list cannot open the card.
+  it("opens the difficulty card", async () => {
+    await advise(sheet(false))!.vm.$emit("click");
+    expect(h.openAdvisor).toHaveBeenCalledOnce();
+  });
+
+  // Bug caught: the advisor offered to a game system with no encounters feature.
+  it("is not drawn where the system does not offer encounters", () => {
+    h.offered = false;
+    expect(advise(sheet(false))).toBeUndefined();
   });
 });

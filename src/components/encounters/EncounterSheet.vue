@@ -23,6 +23,16 @@
         >{{ difficulty.label }}</span>
 
         <AppButton
+          v-if="offers('encounters')"
+          size="md"
+          variant="outline"
+          :icon="IconLightbulb"
+          label="Advise on difficulty"
+          data-testid="encounter-advise"
+          @click="openAdvisor"
+        />
+
+        <AppButton
           size="md"
           :variant="encounter.is_finished ? 'subtle' : 'tinted'"
           :tone="encounter.is_finished ? undefined : 'primary'"
@@ -237,7 +247,7 @@ import { entryIdOf } from "@/lib/itemRef";
 import TagChip from "@/components/common/TagChip.vue";
 import { computed } from "vue";
 import { useRoute, useRouter, RouterLink } from "vue-router";
-import { IconCheckDouble, IconChevronLeft, IconClose, IconEdit, IconLocation, IconMonster, IconPackage, IconPlay, IconReset, IconScrollText, IconStop, IconTrap, IconUserRound } from '@/lib/icons';
+import { IconCheckDouble, IconChevronLeft, IconClose, IconEdit, IconLightbulb, IconLocation, IconMonster, IconPackage, IconPlay, IconReset, IconScrollText, IconStop, IconTrap, IconUserRound } from '@/lib/icons';
 import { useConfirm } from "@/composables/useConfirm";
 import { abandonFight } from "@/composables/encounters/abandonFight";
 import { failureLine } from "@/lib/encounters/fightWire";
@@ -263,6 +273,9 @@ import { useEncounterDifficulty } from "@/composables/encounters/useEncounterDif
 import { placeRoute } from "@/lib/locations/placeRoute";
 import { addCoins, type Coins } from "@/lib/currency/currency";
 import { useCurrency } from "@/composables/currency/useCurrency";
+import { useAdvisorOpen } from "@/ai/ask/useAdvisorOpen";
+import { useGameSystem } from "@/composables/rules/useGameSystem";
+import { encounterAdviceContext, type EncounterAdviceContext } from "@/lib/ask/encounterAdvice";
 import { DIFFICULTY_COLORS } from "@/types/encounter.types";
 import type { Encounter } from "@/types/encounter.types";
 import AppButton from "@/components/common/controls/AppButton.vue";
@@ -271,6 +284,8 @@ import EncounterDifficulty from "@/components/encounters/EncounterDifficulty.vue
 import StartFightButton from "@/components/encounters/StartFightButton.vue";
 
 const props = defineProps<{ encounter: Encounter }>();
+// "Advise on difficulty" opens the Familiar's difficulty card with this encounter's enemy creatures; read-only, like the editor's button.
+const { offers } = useGameSystem();
 const route  = useRoute();
 const router = useRouter();
 const { confirm } = useConfirm();
@@ -280,6 +295,12 @@ const updateEncounter = useUpdateEncounter();
 const deleteEncounter = useDeleteEncounter();
 const { isEncounterUnderway } = useRunningEncounters();
 const toast = useToast();
+
+const { open: openAdvisor } = useAdvisorOpen<never, EncounterAdviceContext>(
+  "encounter-difficulty",
+  { context: () => encounterAdviceContext(props.encounter.combatants ?? [], props.encounter.factions ?? [], monsters.value) },
+  { type: "encounter", name: () => props.encounter.name, record: () => props.encounter.id },
+);
 
 const thisIsUnderway = computed(() => isEncounterUnderway(props.encounter.id));
 

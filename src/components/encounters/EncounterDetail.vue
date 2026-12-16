@@ -24,6 +24,16 @@
           ● In Progress
         </span>
 
+        <AppButton
+          v-if="offers('encounters')"
+          size="md"
+          variant="outline"
+          :icon="IconLightbulb"
+          label="Advise on difficulty"
+          data-testid="encounter-advise"
+          @click="openAdvisor"
+        />
+
         <template v-if="autosave">
           <AutosaveStatus
             :status="autosave.status.value"
@@ -198,7 +208,10 @@ import { useConfirm } from "@/composables/useConfirm";
 const { confirm } = useConfirm();
 import { ref, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { IconChevronLeft, IconPlay, IconReset, IconStop } from '@/lib/icons';
+import { IconChevronLeft, IconLightbulb, IconPlay, IconReset, IconStop } from '@/lib/icons';
+import { useAdvisorOpen } from "@/ai/ask/useAdvisorOpen";
+import { useGameSystem } from "@/composables/rules/useGameSystem";
+import { encounterAdviceContext, type EncounterAdviceContext } from "@/lib/ask/encounterAdvice";
 import { useEncounterRoster } from "@/composables/encounters/useEncounterRoster";
 import { useTrapIndex } from "@/composables/dungeon-features/useTraps";
 import { useItemIndex } from "@/composables/items/useItemIndex";
@@ -278,6 +291,15 @@ const {
   party, partyLoading, fieldableCompanions, npcs, pickableMonsters, monsters, excludedMonsterIds, toggleHideMonster,
   togglePartyMember, toggleCompanion, setMemberFaction, allTraps, difficulty, thresholdTiers, enemyEntries,
 } = useEncounterRoster(form, { fillParty: !props.encounter });
+
+// "Advise on difficulty" opens the Familiar's difficulty card with this encounter's enemy creatures. The card is read-only:
+// an encounter has no field to apply a difficulty to, so there is nothing to write back and the card draws no Apply.
+const { offers } = useGameSystem();
+const { open: openAdvisor } = useAdvisorOpen<never, EncounterAdviceContext>(
+  "encounter-difficulty",
+  { context: () => encounterAdviceContext(form.combatants, form.factions, monsters.value) },
+  { type: "encounter", name: () => form.name, record: () => props.encounter?.id ?? null },
+);
 
 // Loot ids may be library ids from a book the campaign has since disabled; the
 // picker (allItems) respects enablement, the stored references must not.
