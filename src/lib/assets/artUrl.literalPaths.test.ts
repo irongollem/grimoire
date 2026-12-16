@@ -60,8 +60,17 @@ describe("every art-manifest key reaches the bundle through artUrl()", () => {
   const manifest: Record<string, string> = artManifestJson;
   const keys = Object.keys(manifest);
 
+  // Every key is a served path under /assets/, so a line without that prefix cannot hold one. Skipping those lines
+  // keeps the scan of all of src to a fraction of a second; testing every line against every key timed out under the
+  // full suite's load (5 s, 16 Dec 2026).
+  const PREFIX = "/assets/";
+
   it("has manifest keys to check (sanity — an empty manifest would make the real test vacuous)", () => {
     expect(keys.length).toBeGreaterThan(0);
+  });
+
+  it("has only keys under the prefix the scan looks for, so the shortcut skips none", () => {
+    expect(keys.filter((key) => !key.startsWith(PREFIX))).toEqual([]);
   });
 
   it("never appears as a bare literal outside artUrl()", () => {
@@ -73,7 +82,7 @@ describe("every art-manifest key reaches the bundle through artUrl()", () => {
       const relPath = relative(SRC_ROOT, file);
 
       lines.forEach((line, i) => {
-        if (line.includes("artUrl(") || isFullLineComment(line)) return;
+        if (!line.includes(PREFIX) || line.includes("artUrl(") || isFullLineComment(line)) return;
         for (const key of keys) {
           if (line.includes(key)) {
             offenders.push(`src/${relPath}:${i + 1} — "${key}" not wrapped in artUrl()`);
