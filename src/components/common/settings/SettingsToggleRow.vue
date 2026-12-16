@@ -1,5 +1,5 @@
 <template>
-  <div class="flex items-center justify-between">
+  <div class="flex items-center justify-between pointer-coarse:min-h-11">
     <div>
       <p class="text-label-lg text-foreground">{{ label }}</p>
       <p class="text-caption text-muted-foreground italic">{{ description }}</p>

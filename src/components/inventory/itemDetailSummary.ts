@@ -17,6 +17,12 @@ export function visibleTypeLabel(item: Item | null, isIdentified: boolean): stri
   return ITEM_TYPE_LABELS[item.item_type];
 }
 
+/** The price a reader may see: none for an unidentified magic item, whose worth alone would say what it is. */
+export function visibleCost(item: Item | null, isIdentified: boolean): string | null {
+  if (!item || (!isIdentified && item.rarity !== "mundane")) return null;
+  return item.cost ?? null;
+}
+
 /** "Very rare wondrous item", or just "Weapon" for a mundane one. Masked like the stat block. */
 export function itemSummaryLine(item: Item | null, isIdentified: boolean): string | null {
   const type = visibleTypeLabel(item, isIdentified)?.toLowerCase() ?? null;

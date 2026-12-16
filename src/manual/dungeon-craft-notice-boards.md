@@ -1,13 +1,13 @@
 ---
-title: "Dungeon Craft: Notice Boards"
-section: Dungeon Craft
-section_order: 9
-order: 6
+title: "Atlas: Notice Boards"
+section: World Building
+section_order: 2
+order: 9
 summary: Pin quests as notes, wanted posters, sealed letters and pictures on a board, show it to the party, and let players take notices at the table.
 keywords: notice board, bounty board, wanted poster, sealed letter, note, pin, notice, quest, handout, present, take, cork, planks, tavern, guildhall
 ---
 
-A notice board is a wall your players can read: a tavern's cork board, an outpost's plank wall. You pin notices to it, and a notice can carry a quest and a handout, so a player picking one up at the table is how the party finds the job. Find boards under **Compendium → Dungeon Craft**, the **Notice Boards** tab.
+A notice board is a wall your players can read: a tavern's cork board, an outpost's plank wall. You pin notices to it, and a notice can carry a quest and a handout, so a player picking one up at the table is how the party finds the job. Find boards in the **Atlas**: the page has two tabs, **Places | Notice boards** (`/locations?tab=notice-boards`). Notice boards used to be a tab of Dungeon Craft; old `/dungeon-craft?tab=notice-boards` links come here.
 
 ## Key ideas
 
@@ -22,7 +22,7 @@ A notice board is a wall your players can read: a tavern's cork board, an outpos
 
 ## Making a board
 
-Click **New Notice Board**. Give it a **name** and choose its surface:
+Click **New Notice Board**, or open a place and use **+ New notice board here** (see below), which starts the board already hung at that place. Give it a **name** and choose its surface:
 
 - **Cork, oak frame**: for a city, an inn, a guildhall.
 - **Planks, pine frame**: for an outpost, a camp, a village green.
@@ -71,7 +71,7 @@ To hang a taken notice again, open it and click **Pin back up**. The stub goes a
 
 ## Hanging a board at a place
 
-At the bottom of the board's page, under **Hangs at**, choose a location and click **Place here**. A board can hang at several places. Players see a place's shown boards in the place's panel, each with a small preview, and a board you are presenting is marked.
+At the bottom of the board's page, under **Hangs at**, choose a location and click **Place here**. A board can hang at several places. From the other side, a place's page has a **Notice boards here** line listing its boards, with **+ New notice board here**: it makes a new board already hung at that place. Players see a place's shown boards in the place's panel, each with a small preview, and a board you are presenting is marked.
 
 ## Tips
 

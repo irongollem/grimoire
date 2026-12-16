@@ -1,13 +1,13 @@
 ---
-title: Dungeon Craft: Loot Tables
-section: Dungeon Craft
-section_order: 9
+title: "Vault: Loot Tables"
+section: Item Vault
+section_order: 7
 order: 4
 summary: Build drop tables for items and currency, generate a hoard with AI, roll for loot, and drop it directly to chat.
 keywords: loot table, loot tables, hoard, treasure, loot, drop, chest, currency, item, rarity, random, roll, chat, claim, AI, generate, hoard, monster
 ---
 
-Use loot tables to decide what a hoard or a monster drops, roll it, and hand the result to players through campaign chat. Find them under **Compendium → Dungeon Craft**, the **Loot Tables** tab.
+Use loot tables to decide what a hoard or a monster drops, roll it, and hand the result to players through campaign chat. Find them in the **Item Vault**: the page has two tabs, **Items | Loot tables** (Items is `/vault`, Loot tables is `/loot-tables`). A Generic campaign has no Item Vault, so there **Loot tables** is a page of its own, titled "Loot tables" with no tab strip, and a row in the sidebar's Library group. You can also reach it from **Look up** ("Loot tables"). Loot tables used to be a tab of Dungeon Craft; old `/dungeon-craft?tab=loot-tables` links come here. Loot tables still drop from chat and from places exactly as before.
 
 ## Key ideas
 
@@ -58,7 +58,7 @@ A rarity-filtered random pick:
 
 ## AI loot generator
 
-Click **Generate** on the Loot Tables tab. The button appears when your campaign is set to **Everything** in **Campaign Settings → AI**, and each generation needs enough credits to cover the cost. Click **Generate** to open the Familiar on the right with a loot card. Describe the hoard ("the smugglers' vault beneath the Rusty Anchor"), pick a tier, and optionally tick **Skip items that require attunement**.
+Click **Generate** on the Loot tables tab of the Item Vault. The button appears when your campaign is set to **Everything** in **Campaign Settings → AI**, and each generation needs enough credits to cover the cost. Click **Generate** to open the Familiar on the right with a loot card. Describe the hoard ("the smugglers' vault beneath the Rusty Anchor"), pick a tier, and optionally tick **Skip items that require attunement**.
 
 What makes this different from a generic AI table: Grimoire searches **your own Item Vault** (your homebrew items plus the library items your campaign's enabled sources make visible) and offers the AI only items that actually exist and fit the tier you picked. The hoard comes back built from real items, not invented names, so every entry drops something the party can actually pick up.
 
@@ -95,7 +95,7 @@ A loot table's own page has a **Placed In** panel showing every room it's droppe
 
 ## Moving a table between campaigns
 
-From the table's own page, **Copy to campaign…** makes an independent copy elsewhere: an item entry whose item the target campaign can't see is dropped from the copy. From the Loot Tables tab, **Select** lets you move or copy several at once.
+From the table's own page, **Copy to campaign…** makes an independent copy elsewhere: an item entry whose item the target campaign can't see is dropped from the copy. From the Loot tables tab, **Select** lets you move or copy several at once.
 
 ## Validation
 

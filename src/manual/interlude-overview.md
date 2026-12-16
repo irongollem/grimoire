@@ -7,7 +7,7 @@ summary: What the downtime deck is, how a draw flows from grant to resolution, a
 keywords: interlude, downtime, between sessions, downtime activities, grant downtime, give draws, credits, stack the deck, awaiting you, resolve a draw, draw, credit, carouse, craft, deck, card back, prepped, vignette, outcome, grant, resolve
 ---
 
-The Interlude is Grimoire's **downtime system**. It turns the quiet weeks between sessions into something a player actually opens the app to do, and it makes the results **real campaign content** rather than a line in a chat log. Find it in the sidebar under **Campaign → Interlude**. The page is titled **The Interlude**. Players reach the same system from the **Interlude** tab of their portal.
+The Interlude is Grimoire's **downtime system**. It turns the quiet weeks between sessions into something a player actually opens the app to do, and it makes the results **real campaign content** rather than a line in a chat log. Find it in the sidebar under **Run → Interlude**. The page is titled **The Interlude**. Players reach the same system from the **Interlude** tab of their portal.
 
 It's a campaign-toggleable optional rule (like Crafting), on by default. If you don't see it, switch it on in **Campaign Settings → Rules → The Interlude**: turning it off hides it from your sidebar and from every player's portal.
 

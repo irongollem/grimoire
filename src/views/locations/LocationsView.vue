@@ -4,77 +4,92 @@
     description="Continents, cities, dungeons, and every place in between"
   >
     <template #title-suffix>
-      <ManualHelpLink page="atlas-locations" />
+      <ManualHelpLink :page="activeTab === 'places' ? 'atlas-locations' : 'atlas-notice-boards'" />
     </template>
 
     <template #actions>
-      <ListActionButton
-        :icon="IconFaction"
-        :loading="planarMutation.isPending.value"
-        :label="planarMutation.isPending.value ? 'Populating…' : 'Populate Planes'"
-        tooltip="Add the planes of existence as places"
-        :disabled="planarMutation.isPending.value"
-        @click="handlePopulatePlanes"
-      />
-      <ListActionButton
-        :icon="IconPopulate"
-        :loading="populateMutation.isPending.value"
-        :label="populateMutation.isPending.value ? 'Populating…' : 'Populate Setting'"
-        tooltip="Add the well-known places of your campaign's setting"
-        :disabled="populateMutation.isPending.value"
-        @click="handlePopulate"
-      />
-      <ListActionButton
-        v-if="canGenerate"
-        :icon="IconGenerate"
-        label="Generate"
-        @click="openGenerator('location')"
-      />
-      <template v-else>
+      <template v-if="activeTab === 'places'">
         <ListActionButton
-          :icon="IconNavHearth"
-          label="Tavern"
-          mobile-label="Tavern"
-          tooltip="Roll a tavern from tables"
-          data-testid="roll-tavern"
-          @click="rollPlace('tavern')"
+          :icon="IconFaction"
+          :loading="planarMutation.isPending.value"
+          :label="planarMutation.isPending.value ? 'Populating…' : 'Populate Planes'"
+          tooltip="Add the planes of existence as places"
+          :disabled="planarMutation.isPending.value"
+          @click="handlePopulatePlanes"
         />
         <ListActionButton
-          :icon="IconCoins"
-          label="Shop"
-          mobile-label="Shop"
-          tooltip="Roll a shop from tables"
-          data-testid="roll-shop"
-          @click="rollPlace('shop')"
+          :icon="IconPopulate"
+          :loading="populateMutation.isPending.value"
+          :label="populateMutation.isPending.value ? 'Populating…' : 'Populate Setting'"
+          tooltip="Add the well-known places of your campaign's setting"
+          :disabled="populateMutation.isPending.value"
+          @click="handlePopulate"
+        />
+        <ListActionButton
+          v-if="canGenerate"
+          :icon="IconGenerate"
+          label="Generate"
+          @click="openGenerator('location')"
+        />
+        <template v-else>
+          <ListActionButton
+            :icon="IconNavHearth"
+            label="Tavern"
+            mobile-label="Tavern"
+            tooltip="Roll a tavern from tables"
+            data-testid="roll-tavern"
+            @click="rollPlace('tavern')"
+          />
+          <ListActionButton
+            :icon="IconCoins"
+            label="Shop"
+            mobile-label="Shop"
+            tooltip="Roll a shop from tables"
+            data-testid="roll-shop"
+            @click="rollPlace('shop')"
+          />
+        </template>
+        <ListCreateButton
+          label="New Location"
+          quick="location"
+          mobile-label="Location"
+          @click="handleNew"
         />
       </template>
-      <ListCreateButton
-        label="New Location"
-        mobile-label="Location"
-        @click="handleNew"
-      />
+      <template v-else>
+        <ListCreateButton label="New Notice Board" mobile-label="Board" @click="router.push('/notice-boards/new')" />
+        <ListLayoutToggle v-model="boardsLayout" />
+      </template>
     </template>
 
     <template #filters>
+      <SegmentedControl :model-value="activeTab" :options="TABS" size="sm" class="mb-3" @update:model-value="setTab" />
       <ListFilterBar
+        v-if="activeTab === 'places'"
         :has-active-filters="locationsUi.locationsHasActiveFilters"
         @clear="locationsUi.resetLocationsFilters()"
       >
-        <ListSearchInput v-model="locationsUi.locationsSearch" placeholder="Search locations…" />
+        <ListSearchInput
+          v-model="locationsUi.locationsSearch"
+          placeholder="Search locations…"
+          @keydown.enter="openFirstMatch"
+        />
         <ListFilterSelect v-model="locationsUi.locationsFilterType" aria-label="Location type filter">
           <option v-for="opt in TYPE_OPTIONS" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
         </ListFilterSelect>
       </ListFilterBar>
     </template>
 
-    <AtlasExplorer />
+    <AtlasExplorer v-if="activeTab === 'places'" ref="explorer" />
+    <NoticeBoardsList v-else />
   </ListPageLayout>
 
   <PaywallModal v-model="showPaywall" resource="locations" />
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, useTemplateRef } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { useToast } from "@/composables/useToast";
 import { pluralizeCount } from "@/lib/utils";
 import { IconCoins, IconFaction, IconGenerate, IconNavHearth, IconPopulate } from '@/lib/icons';
@@ -82,6 +97,10 @@ import ListPageLayout from "@/components/common/list/ListPageLayout.vue";
 import ListActionButton from "@/components/common/list/ListActionButton.vue";
 import ListCreateButton from "@/components/common/list/ListCreateButton.vue";
 import ManualHelpLink from "@/components/common/ManualHelpLink.vue";
+import ListLayoutToggle from "@/components/common/list/ListLayoutToggle.vue";
+import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
+import NoticeBoardsList from "@/components/locations/NoticeBoardsList.vue";
+import { useListLayout } from "@/composables/useListLayout";
 import ListFilterBar from "@/components/common/list/ListFilterBar.vue";
 import ListFilterSelect from "@/components/common/list/ListFilterSelect.vue";
 import ListSearchInput from "@/components/common/list/ListSearchInput.vue";
@@ -105,6 +124,30 @@ function rollPlace(kind: "tavern" | "shop") {
   openGenerator(kind, at ? { inputs: { parent_id: at } } : {});
 }
 const { showPaywall, handleNew, gateQuotaError } = useCreateGate("locations", "/locations/new");
+
+// Places | Notice boards (frame Craft.png card 3). A place in the address always wins, so a place link
+// or the /locations/:id redirect never lands on the boards; opening the boards tab drops the place.
+const route = useRoute();
+const router = useRouter();
+type AtlasTab = "places" | "notice-boards";
+const TABS: SegmentedOption<AtlasTab>[] = [
+  { value: "places", label: "Places" },
+  { value: "notice-boards", label: "Notice boards" },
+];
+const activeTab = computed<AtlasTab>(() =>
+  !route.query.at && route.query.tab === "notice-boards" ? "notice-boards" : "places",
+);
+function setTab(tab: AtlasTab) {
+  const { at: _at, edit: _edit, tab: _tab, ...rest } = route.query;
+  router.replace({ query: tab === "notice-boards" ? { ...rest, tab } : rest });
+}
+const boardsLayout = useListLayout("notice-boards", "grid");
+
+const explorer = useTemplateRef("explorer");
+function openFirstMatch(event: KeyboardEvent) {
+  // An Enter that only commits an IME composition is still part of typing.
+  if (!event.isComposing) explorer.value?.openFirstMatch();
+}
 
 const TYPE_OPTIONS = [
   { value: "all", label: "All" },

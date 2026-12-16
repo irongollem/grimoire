@@ -7,7 +7,7 @@ summary: The list of every quest in your campaign: finding, filtering and creati
 keywords: quest, quests, quest log, kanban, list, quest board, quest drawer, objectives, goals, clocks, payoffs, consequences, rewards, premise, mark, undo, generator, quest status, fail a quest, complete a quest, abandon a quest, sub-quest, due date, deadline, filter, new quest, prep gaps, loot pending, levels, milestone
 ---
 
-A quest in Grimoire is not a checklist: it's a small story flow you build once and then run at the table, made of **beats** (things that happen) and **objectives** (what the party is trying to achieve). This page covers the quest list, creating a quest, and the quest drawer that describes a quest as a whole. Find it under **Campaign → Quests** in the sidebar (`/quests`).
+A quest in Grimoire is not a checklist: it's a small story flow you build once and then run at the table, made of **beats** (things that happen) and **objectives** (what the party is trying to achieve). This page covers the quest list, creating a quest, and the quest drawer that describes a quest as a whole. Find it under **World → Quests** in the sidebar (`/quests`).
 
 The next two pages in this section go deeper: [Quest Story Flow](#quest-story-flow-beats-routes-objectives) explains beats, routes and objectives with a worked example, and [Running a Quest at the Table](#running-a-quest-at-the-table) covers opening a beat to run it.
 

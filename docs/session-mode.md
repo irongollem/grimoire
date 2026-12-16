@@ -104,7 +104,7 @@ the state lives and how the DM is told.
 | Domain               | Behaviour while live                                        |
 | -------------------- | ----------------------------------------------------------- |
 | Campaign chat        | Revealing an NPC posts a narrative event                      |
-| Bottom-bar tabs      | The play pool (`SESSION_TAB_ROUTES`)                          |
+| Bottom-bar tabs      | The play order (`SESSION_TAB_ROUTES`, or the DM's own)        |
 | Centre FAB           | The dice roller, not ＋ create                                |
 | Quest detail         | Opens on the run cockpit; the tab reads **Run session**       |
 | Soundboard           | **Perform** — pads, artwork, progress, no editing chrome      |

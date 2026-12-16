@@ -53,7 +53,7 @@ import {
 import { useSourceCue } from "@/composables/library/useSourceCue";
 import { useIsMobile } from "@/composables/useBreakpoint";
 
-const DESCRIPTION = "Turned-on books are used for characters that are not at a table.";
+const DESCRIPTION = "The books your characters are built from when they are not at a table. A table decides which books it takes.";
 const EMPTY = "No books available yet.";
 
 const isMobile = useIsMobile();

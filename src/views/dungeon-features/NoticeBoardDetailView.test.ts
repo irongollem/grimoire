@@ -141,7 +141,7 @@ describe("NoticeBoardDetailView", () => {
     await find(w, "Done")?.trigger("click");
     await flushPromises();
     expect(mocks.saveNow).toHaveBeenCalled();
-    expect(mocks.push).toHaveBeenCalledWith("/dungeon-craft?tab=notice-boards");
+    expect(mocks.push).toHaveBeenCalledWith("/locations?tab=notice-boards");
   });
 
   it("deletes only after confirming, stopping the name's autosave first", async () => {
@@ -154,7 +154,7 @@ describe("NoticeBoardDetailView", () => {
     await find(w, "Delete")?.trigger("click");
     await flushPromises();
     expect(mocks.hold).toHaveBeenCalled();
-    expect(mocks.push).toHaveBeenCalledWith("/dungeon-craft?tab=notice-boards");
+    expect(mocks.push).toHaveBeenCalledWith("/locations?tab=notice-boards");
     expect(mocks.removeBoard).toHaveBeenCalledWith("board-1");
   });
 

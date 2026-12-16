@@ -1,7 +1,7 @@
 <template>
   <PageHeader title="New Notice Board" description="A board to pin quests to, and for players to take them from.">
     <template #actions>
-      <AppButton variant="ghost" size="inline" label="Cancel" @click="goToList" />
+      <AppButton variant="ghost" size="inline" label="Cancel" @click="goBack" />
       <PageHeaderAction
         variant="primary"
         :disabled="creating || !name.trim() || !campaignId"
@@ -38,11 +38,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
-import { useRouter } from "vue-router";
+import { computed, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 import { useCampaignStore } from "@/stores/campaign";
 import { useCreateNoticeBoard } from "@/composables/noticeBoards/useNoticeBoards";
+import { useCreateLocationPlacement } from "@/composables/locations/useLocationPlacements";
+import { useToast } from "@/composables/useToast";
+import { placeRoute } from "@/lib/locations/placeRoute";
 import type { NoticeBoardSurface } from "@/types/noticeBoard.types";
 import PageHeader from "@/components/common/list/PageHeader.vue";
 import PageHeaderAction from "@/components/common/list/PageHeaderAction.vue";
@@ -51,15 +54,23 @@ import AppInput from "@/components/common/controls/AppInput.vue";
 import NoticeBoardSurfaceChoice from "@/components/noticeBoard/editor/NoticeBoardSurfaceChoice.vue";
 
 const router = useRouter();
+const route = useRoute();
+const toast = useToast();
 const { activeCampaignId: campaignId } = storeToRefs(useCampaignStore());
 const { mutateAsync: createBoard } = useCreateNoticeBoard();
+const { mutateAsync: placeBoard } = useCreateLocationPlacement();
 
 const name = ref("");
 const surface = ref<NoticeBoardSurface>("cork");
 const creating = ref(false);
 const createError = ref("");
 
-const goToList = () => router.push("/dungeon-craft?tab=notice-boards");
+// Started from a place ("+ New notice board here"): the board is hung there on create, and Cancel goes back to it.
+const placeId = computed(() => {
+  const at = route.query.at;
+  return typeof at === "string" && at ? at : null;
+});
+const goBack = () => router.push(placeId.value ? placeRoute(placeId.value) : "/locations?tab=notice-boards");
 
 async function onCreate() {
   const trimmed = name.value.trim();
@@ -68,9 +79,19 @@ async function onCreate() {
   creating.value = true;
   createError.value = "";
   try {
-    await createBoard({ campaign_id: campaignId.value, name: trimmed, surface: surface.value });
-    // Create keeps its one explicit save and lands on the list, which is the confirmation.
-    await goToList();
+    const board = await createBoard({ campaign_id: campaignId.value, name: trimmed, surface: surface.value });
+    if (placeId.value) {
+      try {
+        await placeBoard({ location_id: placeId.value, notice_board_id: board.id });
+      } catch (error) {
+        // The board exists; only the hanging failed. Open it, where "Hangs at" can place it again.
+        toast.error(toast.fromError(error, "The board was made, but could not be hung at this place."));
+        await router.push(`/notice-boards/${board.id}`);
+        return;
+      }
+    }
+    // Create keeps its one explicit save and lands back on the list (or the place it hangs at).
+    await goBack();
   } catch (error) {
     createError.value = error instanceof Error ? error.message : "The board could not be created.";
   } finally {

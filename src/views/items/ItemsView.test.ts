@@ -30,6 +30,23 @@ const mocks = await vi.hoisted(async () => {
   });
 });
 
+const routeState = await vi.hoisted(async () => {
+  const { reactive } = await import("vue");
+  return reactive({ path: "/vault", query: {} as Record<string, string> });
+});
+vi.mock("vue-router", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("vue-router")>();
+  return {
+    ...actual,
+    useRoute: () => routeState,
+    useRouter: () => ({
+      push: vi.fn(),
+      replace: ({ query }: { query: Record<string, string> }) => { routeState.query = query; },
+    }),
+  };
+});
+vi.mock("@/composables/rules/useGameSystem", () => ({ useGameSystem: () => ({ offers: () => true }) }));
+
 vi.mock("@/composables/library/useSourceTitles", () => ({
   useSourceTitles: () => ({
     labelFor: (source: string | null | undefined, title?: string | null) => (source ? (title ?? source) : null),
@@ -281,5 +298,20 @@ describe("ItemsView — filters live in the store and clear together", () => {
 
   it("offers no Clear while nothing is filtered", () => {
     expect(mountView().findAll("button").some((b) => b.text() === "Clear filters")).toBe(false);
+  });
+});
+
+describe("ItemsView — Vault tabs", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    mocks.sources = [];
+  });
+
+  // Bug caught: the Items page loses the strip that leads to /loot-tables, making loot tables unreachable.
+  it("mounts the Vault tab strip and no loot controls", () => {
+    const wrapper = mountView();
+    expect(wrapper.findComponent({ name: "VaultTabs" }).exists()).toBe(true);
+    expect(findButton(wrapper, "New Loot Table")).toBeUndefined();
+    expect(findButton(wrapper, "New Item")).toBeTruthy();
   });
 });

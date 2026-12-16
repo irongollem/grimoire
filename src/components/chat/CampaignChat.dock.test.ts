@@ -49,4 +49,20 @@ describe("CampaignChat in the dock", () => {
     w.unmount();
     dockBody.remove();
   });
+
+  // Bug caught: the bar's Chat button and the edge tab both showing on a phone (two chat doors, one covering the page).
+  it("draws no edge tab when hideTab is set, and one when it is not", async () => {
+    setActivePinia(createPinia());
+    const appUi = useAppUiStore();
+    appUi.chatOpen = false;
+    const stubs = { ChatPanelContent: true };
+    const hidden = mount(CampaignChat, { props: { hideTab: true }, global: { stubs } });
+    await flushPromises();
+    expect(hidden.find('button[title="Open chat"]').exists()).toBe(false);
+    const shown = mount(CampaignChat, { global: { stubs } });
+    await flushPromises();
+    expect(shown.find('button[title="Open chat"]').exists()).toBe(true);
+    hidden.unmount();
+    shown.unmount();
+  });
 });

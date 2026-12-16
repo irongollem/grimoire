@@ -2,6 +2,7 @@ import { computed, toValue } from "vue";
 import type { MaybeRefOrGetter } from "vue";
 import { useItemsByIds } from "@/composables/items/useItemsByIds";
 import { knownCoins, type RolledLootEntry } from "@/lib/dungeon-features/lootTableRoll";
+import { dropIsIdentified } from "@/lib/items/dropIdentified";
 import { hasCoins } from "@/lib/currency/currency";
 import { useCurrency } from "@/composables/currency/useCurrency";
 import type { LootChestAtom } from "@/types/chat.types";
@@ -32,7 +33,8 @@ export function useLootChestAtoms(rolled: MaybeRefOrGetter<readonly RolledLootEn
             item_id: entry.item_id,
             // The composed item names it on its base; the roll's own name is the fallback before it is read.
             item_name: item?.name ?? entry.item_name,
-            item_image_url: entry.item_image_url ?? null,
+            // The chat carries what the table sees: as "Give to…" does, never the true art of a thing nobody has identified.
+            item_image_url: dropIsIdentified({ item_rarity: item?.rarity ?? null }) ? (entry.item_image_url ?? null) : (item?.mundane_image_url ?? null),
             item_rarity: item?.rarity ?? null,
             item_is_container: item?.tags.includes("container") ?? false,
           });

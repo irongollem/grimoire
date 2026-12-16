@@ -30,8 +30,9 @@ vi.mock("@/composables/items/usePartyInventory", () => ({
   useRemoveInventoryItem: () => ({ mutateAsync: mocks.remove }),
   useReorderInventoryItems: () => ({ mutate: mocks.reorder }),
 }));
-vi.mock("@/composables/campaign/useCampaignMessages", () => ({ useCampaignMessages: () => ({ sendPlayerOffer: mocks.sendPlayerOffer }) }));
-vi.mock("@/composables/campaign/useLootDropChoice", () => ({ useDropItem: () => ({ dropItem: mocks.sendItemDrop }) }));
+vi.mock("@/composables/campaign/useCampaignMessages", () => ({
+  useCampaignMessages: () => ({ sendItemDrop: mocks.sendItemDrop, sendPlayerOffer: mocks.sendPlayerOffer }),
+}));
 vi.mock("@/composables/campaign/chatSendErrors", () => ({ useChatSendFailure: () => ({ reportChatFailure: mocks.reportChatFailure }) }));
 
 import { useInventoryMutations } from "./useInventoryMutations";
@@ -222,12 +223,7 @@ describe("the everyday inventory writes", () => {
     expect(mocks.reportChatFailure).toHaveBeenCalledTimes(1);
     expect(mocks.remove).not.toHaveBeenCalled();
 
-    // The DM cancelled the Need or Greed prompt: nothing was posted, so nothing is removed.
-    mocks.sendItemDrop.mockResolvedValueOnce(false);
-    await dropItemToChat(gem);
-    expect(mocks.remove).not.toHaveBeenCalled();
-
-    mocks.sendItemDrop.mockResolvedValueOnce(true);
+    mocks.sendItemDrop.mockResolvedValueOnce(undefined);
     await dropItemToChat(gem);
     expect(mocks.remove).toHaveBeenCalledWith("gem");
   });
@@ -235,7 +231,7 @@ describe("the everyday inventory writes", () => {
   // Bug caught: the drop posted with the entry alone (the base left on the floor), so the claimer got a Flame Tongue with no base.
   it("dropping an entry on a base to chat posts the whole reference (#1359)", async () => {
     mocks.confirm.mockResolvedValue(true);
-    mocks.sendItemDrop.mockResolvedValue(true);
+    mocks.sendItemDrop.mockResolvedValue(undefined);
     const blade = inv({ id: "blade", name: "Flame Tongue", library_item_id: "srd_flame_tongue", base_library_item_id: "srd_greatsword" });
     await setup([blade]).dropItemToChat(blade);
     expect(mocks.sendItemDrop.mock.calls[0][1]).toBe("srd_flame_tongue@srd_greatsword");

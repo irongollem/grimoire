@@ -7,7 +7,7 @@ summary: Track your heroes' and companions' HP, conditions, and passive skills, 
 keywords: party, party tracker, long rest, short rest, rest call, select, group damage, tracker, hp, health, damage, heal, temp hp, initiative, passive, passive perception, companion, familiar, pet, mount, hero, add character, death saves, dead, revive, conditions, curse, inspiration, level up, milestone, xp, experience, deeds, portrait, group portrait, awareness, approval
 ---
 
-Use the Party Tracker to keep an eye on your players' characters at the table: who is hurt, who is poisoned, who has the best passive Perception, and who is ready to level up. It is your roster of player characters and companions, with the running HP, conditions and passive-skill numbers you need between and during sessions. Find it under **Campaign → Party** in the sidebar. It is hidden in a Generic campaign, which has no characters.
+Use the Party Tracker to keep an eye on your players' characters at the table: who is hurt, who is poisoned, who has the best passive Perception, and who is ready to level up. It is your roster of player characters and companions, with the running HP, conditions and passive-skill numbers you need between and during sessions. Find it under **Run → Party** in the sidebar. It is hidden in a Generic campaign, which has no characters.
 
 ## Key ideas
 

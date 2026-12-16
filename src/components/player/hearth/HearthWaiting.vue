@@ -1,100 +1,102 @@
 <template>
-  <HearthSection title="Waiting for you">
-    <template v-if="waiting.length" #end>
+  <!-- A phone has no room for an empty notice: Attacks belong on its first screen. Hidden, not removed, so the rest
+       card in the slot keeps its follow-up dialogs. -->
+  <HearthSection title="Waiting for you" :class="rows.length || rest || lootFailed ? undefined : 'max-md:hidden'">
+    <template v-if="count" #end>
       <span class="flex items-center gap-1.5 text-label text-muted-foreground">
-        <EntityNewDot :is-new="true" size="sm" :title="`${waiting.length} waiting`" />
-        {{ waiting.length }}
+        <EntityNewDot :is-new="true" size="sm" :title="`${count} waiting`" />
+        {{ count }}
       </span>
     </template>
 
-    <ul v-if="waiting.length" class="flex flex-col divide-y divide-border/60">
-      <li v-for="w in waiting" :key="w.key" class="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-        <div class="flex min-w-0 flex-1 flex-col">
-          <span class="text-eyebrow text-muted-foreground">{{ w.eyebrow }}</span>
-          <span class="truncate text-body font-semibold">{{ w.title }}</span>
-          <span v-if="w.detail" class="truncate text-caption text-muted-foreground first-letter:uppercase">{{ w.detail }}</span>
-        </div>
-        <AppButton v-if="w.to" variant="subtle" size="md" :to="w.to" :label="w.action" />
-        <!-- Quiet, not gilt: the claim itself happens in chat, where the race is. -->
-        <AppButton v-else variant="subtle" size="md" :label="w.action" @click="appUi.openChatAt(w.messageId)" />
-      </li>
+    <!-- What needs more than a card of this list, such as a called rest; it is in the count but not in the list. -->
+    <slot name="cards" />
+
+    <div v-if="lootFailed" role="alert" class="flex flex-wrap items-center gap-2 text-body text-ink-caution">
+      <span>Couldn't read the loot on the table.</span>
+      <AppButton variant="subtle" size="md" class="pointer-coarse:min-h-11" label="Try again" @click="retryLoot" />
+    </div>
+
+    <ul v-if="rows.length" class="flex flex-col gap-1.5">
+      <HearthWaitingCard
+        v-for="w in rows"
+        :key="w.key"
+        :row="w"
+        :member-id="memberId"
+        :busy="pending.has(w.key)"
+        @take="take(w)"
+        @claim-coins="claimCoins(w)"
+        @ack="acknowledge(w)"
+        @choose="choose(w, $event)"
+        @open-chat="appUi.openChatAt(w.messageId)"
+      />
     </ul>
-    <p v-else class="text-body text-muted-foreground">Nothing waiting for you.</p>
+    <p v-else-if="!rest && !lootFailed" class="text-body text-muted-foreground">Nothing waiting for you.</p>
   </HearthSection>
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
-import type { RouteLocationRaw } from "vue-router";
+import { reactive } from "vue";
 import HearthSection from "./HearthSection.vue";
+import HearthWaitingCard from "./HearthWaitingCard.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import EntityNewDot from "@/components/common/entity/EntityNewDot.vue";
-import { useCampaignMessages, loadChatHistory } from "@/composables/campaign/useCampaignMessages";
-import { usePlayerUnread } from "@/composables/player/usePlayerUnread";
-import { openTableItems, type WaitingItem } from "@/lib/hearth/waitingItems";
+import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
+import { useLootClaims } from "@/composables/campaign/useLootClaims";
+import { useHearthWaiting, type WaitingRow } from "@/composables/player/useHearthWaiting";
+import { useSeatMember } from "@/composables/player/usePlayerNavPrefs";
 import { useAppUiStore } from "@/stores/ui/app";
-import { useCurrency } from "@/composables/currency/useCurrency";
+import type { ItemDropMetadata, LootRollChoice } from "@/types/chat.types";
 
 /**
- * What the table has put in front of this player. Handouts open their page.
- * Loot, chests and offers stay in the chat, where the race to claim them
- * happens, so this only points there: "To the drop", "To the offer". Nothing
- * is ever claimed from the Hearth.
+ * What the table has put in front of this player. A drop, coins and a coin split
+ * are settled here, by the same claims the chat cards make, so whichever is
+ * tapped first wins. A chest and an offer open in the chat; a handout opens its page.
  */
-const { startedAt } = defineProps<{ startedAt: string | null }>();
-
 const appUi = useAppUiStore();
-const { items: unread } = usePlayerUnread();
-const { messages, myUserId } = useCampaignMessages();
-const { currency } = useCurrency();
-// This surface reads the message list itself, so it asks for the history the
-// closed chat otherwise defers (#999).
-loadChatHistory();
+const { rows, rest, count, messages, lootFailed, retryLoot } = useHearthWaiting();
+const { memberId } = useSeatMember();
+const loot = useLootClaims({ memberId: () => memberId.value });
+loot.watchRollClock(messages);
+const { reportChatFailure } = useChatSendFailure();
 
-interface WaitingRow {
-  key: string;
-  eyebrow: string;
-  title: string;
-  detail: string | null;
-  action: string;
-  messageId: string;
-  to: RouteLocationRaw | null;
+/** Cards with a claim in flight: a second tap on a stack would take a second one. */
+const pending = reactive(new Set<string>());
+
+async function once(row: WaitingRow, work: () => Promise<void>) {
+  if (pending.has(row.key)) return;
+  pending.add(row.key);
+  try {
+    await work();
+  } finally {
+    pending.delete(row.key);
+  }
 }
 
-const EYEBROW: Record<WaitingItem["kind"], string> = {
-  item: "Loot on the table",
-  coins: "Loot on the table",
-  chest: "Loot on the table",
-  offer: "For sale",
-  vendor: "For sale",
-};
+function take(row: WaitingRow) {
+  const message = row.drop?.message;
+  if (!message) return;
+  const meta = message.metadata as ItemDropMetadata;
+  // The chat card's two claims: a drop that lists its takers is grabbed from, one or all there is of a single item.
+  void once(row, () => (meta.claims === undefined ? loot.claimItem(message, false) : loot.grabItem(message, meta.quantity > 1 ? 1 : -1, false)));
+}
 
-const waiting = computed<WaitingRow[]>(() => {
-  const handouts = unread.value
-    .filter((i) => i.kind === "handout")
-    .map((h): WaitingRow => ({
-      key: `handout-${h.id}`,
-      eyebrow: "Handout",
-      title: h.title,
-      detail: null,
-      action: "Open",
-      messageId: "",
-      to: h.to,
-    }));
-  const table = startedAt
-    ? openTableItems(messages.value, myUserId.value, startedAt, currency.value).map((t): WaitingRow => {
-        const sender = t.kind === "offer" ? (messages.value.find((m) => m.id === t.messageId)?.sender_name ?? null) : null;
-        return {
-          key: `msg-${t.messageId}`,
-          eyebrow: sender ? `For sale · from ${sender}` : EYEBROW[t.kind],
-          title: t.title,
-          detail: t.detail,
-          action: t.kind === "offer" || t.kind === "vendor" ? "To the offer" : "To the drop",
-          messageId: t.messageId,
-          to: null,
-        };
-      })
-    : [];
-  return [...handouts, ...table];
-});
+function claimCoins(row: WaitingRow) {
+  const message = row.drop?.message;
+  if (message) void once(row, () => loot.claimCurrency(message));
+}
+
+function choose(row: WaitingRow, choice: LootRollChoice) {
+  void once(row, () => loot.chooseRoll(row.messageId, choice));
+}
+
+function acknowledge(row: WaitingRow) {
+  void once(row, async () => {
+    try {
+      await loot.ackSplit(row.messageId);
+    } catch (e) {
+      reportChatFailure(e, "mark those coins as seen");
+    }
+  });
+}
 </script>

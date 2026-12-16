@@ -7,7 +7,7 @@ summary: Turn an NPC, monster, or character portrait into a downloadable 3D mini
 keywords: simulacrum, 3d print, figurine, make a mini, 3d model of my npc, resin, mini, miniature, 3d, stl, glb, print, vtt, meshy, sculpt, forge, base, teaser
 ---
 
-**Simulacrum** turns a portrait already on an NPC, monster, or party member into a downloadable 3D miniature: a grey resin-ready model for printing, or a full-colour low-poly model for a virtual tabletop. Find it in the sidebar under **Publish → Simulacrum**. It is desktop only.
+**Simulacrum** turns a portrait already on an NPC, monster, or party member into a downloadable 3D miniature: a grey resin-ready model for printing, or a full-colour low-poly model for a virtual tabletop. Find it in the sidebar under **Make → Simulacrum**. It is desktop only.
 
 This is an **admin-gated feature**. It may not appear in your sidebar at all: see "Turning it on" below.
 

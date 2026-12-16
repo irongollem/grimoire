@@ -75,3 +75,11 @@ describe("PlayerCustomAttacks", () => {
     expect(promptRoll.mock.calls[0][0].modes).toEqual(["disadvantage", "advantage"]);
   });
 });
+
+describe("PlayerCustomAttacks compact", () => {
+  it("draws nothing for a character with no custom attacks, so the Hearth's card gets no empty row", () => {
+    const none = { ...member, custom_attacks: [] } as unknown as PartyMember;
+    const w = mount(PlayerCustomAttacks, { props: { member: none, rolls: testRolls(none), density: "compact" } });
+    expect(w.find("div").exists()).toBe(false);
+  });
+});

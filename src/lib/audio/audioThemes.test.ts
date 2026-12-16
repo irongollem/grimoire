@@ -2,12 +2,12 @@ import { describe, it, expect } from "vitest";
 import {
   normaliseTheme,
   tagsIncludeTheme,
-  collectThemes,
   themePlaylists,
   themeSounds,
   resolveAudioTheme,
   SILENCE_THEME,
   isSilenceTheme,
+  themeOptions,
 } from "@/lib/audio/audioThemes";
 import type { Sound, SoundboardPlaylist } from "@/types/sound.types";
 
@@ -56,33 +56,6 @@ describe("tagsIncludeTheme", () => {
     expect(tagsIncludeTheme(["battle"], "")).toBe(false);
     expect(tagsIncludeTheme(["battle"], "   ")).toBe(false);
     expect(tagsIncludeTheme(["", "  "], "")).toBe(false);
-  });
-});
-
-describe("collectThemes", () => {
-  it("dedupes case-insensitively but keeps the first spelling", () => {
-    const themes = collectThemes(
-      [playlist({ id: "p1", tags: ["Battle", "boss"] })],
-      [sound({ id: "s1", tags: ["battle", "tavern"] })],
-    );
-    expect(themes).toEqual(["silence", "Battle", "boss", "tavern"]);
-  });
-
-  it("lists the labels alphabetically after silence, whatever order the rows came in", () => {
-    const themes = collectThemes([playlist({ id: "p", tags: ["zebra", "Apple"] })], [sound({ id: "s", tags: ["mango"] })]);
-    expect(themes).toEqual(["silence", "Apple", "mango", "zebra"]);
-  });
-
-  it("drops blank tags", () => {
-    expect(collectThemes([playlist({ id: "p", tags: ["  ", "calm"] })], [])).toEqual(["silence", "calm"]);
-  });
-
-  it("always offers silence, even when nothing has ever been labelled", () => {
-    expect(collectThemes([playlist({ id: "p" })], [sound({ id: "s" })])).toEqual(["silence"]);
-  });
-
-  it("folds a literal 'silence' tag into the one reserved entry rather than duplicating it", () => {
-    expect(collectThemes([playlist({ id: "p", tags: ["Silence", "calm"] })], [])).toEqual(["silence", "calm"]);
   });
 });
 
@@ -169,5 +142,33 @@ describe("resolveAudioTheme", () => {
   it("survives a picker that returns out of range", () => {
     const match = resolveAudioTheme("battle", "music", playlists, sounds, () => 99);
     expect(match).toEqual({ kind: "playlist", playlist: playlists[1] });
+  });
+});
+
+describe("themeOptions", () => {
+  const playlists = [
+    playlist({ id: "war", playlist_type: "music", tags: ["Battle", "Silence"] }),
+    playlist({ id: "rain", playlist_type: "ambient", tags: ["weather"] }),
+  ];
+
+  // Bug: the field suggested every label, so an ambient place could pick one that plays nothing.
+  it("does not offer an ambient field a label only music playlists or sounds carry", () => {
+    const options = themeOptions("ambient", playlists, [sound({ id: "s", category: "music", tags: ["drums"] })]);
+    expect(options.map((o) => o.label)).toEqual(["weather"]);
+  });
+
+  // Bug: a preview would offer a loose file that the real trigger never plays.
+  it("lists loose sounds only when no playlist answers the label", () => {
+    const sounds = [sound({ id: "s1", tags: ["battle"] }), sound({ id: "s2", tags: ["chase"] })];
+    const options = themeOptions("music", playlists, sounds);
+    expect(options.map((o) => [o.key, o.playlists.map((p) => p.id), o.sounds.map((s) => s.id)])).toEqual([
+      ["battle", ["war"], []],
+      ["chase", [], ["s2"]],
+    ]);
+  });
+
+  // Bug: a tag literally called "silence" shows as a playable label beside the real Silence choice.
+  it("never offers silence as a label", () => {
+    expect(themeOptions("music", playlists, []).map((o) => o.key)).toEqual(["battle"]);
   });
 });

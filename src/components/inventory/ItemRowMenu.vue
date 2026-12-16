@@ -1,16 +1,22 @@
 <template>
-  <div ref="triggerRef" class="flex w-fit">
-    <AppButton
-      variant="ghost"
-      size="icon-xs"
-      :class="ICON_TOUCH_TARGET"
-      :icon="IconMore"
-      icon-size="xs"
-      :aria-label="`More actions for ${item.name}`"
-      aria-haspopup="dialog"
-      :aria-expanded="open"
-      @click="open = !open"
-    />
+  <div class="flex w-fit items-center gap-1">
+    <!-- The DM's "Give to…" (#1437 t7) sits beside the trigger, not inside the menu: its panel would count as a click outside and shut this one. -->
+    <div v-if="loot" class="pointer-coarse:[&_button]:min-w-11">
+      <GiveToMenu :item="loot" variant="ghost" size="icon-xs" icon-only />
+    </div>
+    <div ref="triggerRef" class="flex w-fit">
+      <AppButton
+        variant="ghost"
+        size="icon-xs"
+        :class="ICON_TOUCH_TARGET"
+        :icon="IconMore"
+        icon-size="xs"
+        :aria-label="`More actions for ${item.name}`"
+        aria-haspopup="dialog"
+        :aria-expanded="open"
+        @click="open = !open"
+      />
+    </div>
   </div>
 
   <!-- Teleported: the inventory cards clip overflow, which would cut the menu off. -->
@@ -24,7 +30,7 @@
       :aria-label="`Actions for ${item.name}`"
     >
       <template v-if="!asContainer">
-        <AppButton variant="menu" size="sm" block :class="['rounded-none', duplicate]" label="Drop to chat" @click="pick('drop-to-chat')">
+        <AppButton v-if="!loot" variant="menu" size="sm" block :class="['rounded-none', duplicate]" label="Drop to chat" @click="pick('drop-to-chat')">
           <template #icon><IconArrowUp class="h-3.5 w-3.5 shrink-0 text-muted-foreground" /></template>
         </AppButton>
         <AppButton
@@ -71,7 +77,7 @@
         />
       </template>
 
-      <template v-if="giveTargets?.length">
+      <template v-if="!loot && giveTargets?.length">
         <p class="px-3 pt-2 pb-1 text-label text-muted-foreground border-t border-border mt-1">Give to</p>
         <!-- A stack asks how many first; a single thing or a container goes whole. -->
         <GiveCountPicker
@@ -123,11 +129,16 @@
  * `inlineActions` hides their copies here, leaving the menu to what only it
  * offers: moving, and switching an item between plain item and container.
  * A container's own header uses the same menu with `asContainer`.
+ *
+ * For the DM (#1437 t7) "Give to…" stands beside the trigger and takes the place of
+ * "Drop to chat" and the "Give to" list; a player keeps both.
  */
 import { computed, ref, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { ICON_TOUCH_TARGET } from "@/components/common/controls/appButtonVariants";
 import GiveCountPicker from "@/components/inventory/GiveCountPicker.vue";
+import GiveToMenu from "@/components/items/GiveToMenu.vue";
+import { useRowLoot } from "@/components/inventory/rowLoot";
 import { useAnchoredPopover } from "@/composables/useAnchoredPopover";
 import {
   IconArrowUp,
@@ -176,6 +187,8 @@ const emit = defineEmits<{
   give: [toMemberId: string, quantity: number | null];
   "toggle-container": [];
 }>();
+
+const loot = useRowLoot(() => item);
 
 /** Hides an entry the row already shows inline, at exactly the widths it shows it. */
 const duplicate = computed(() => (inlineActions ? "[@media(hover:hover)]:sm:hidden" : ""));

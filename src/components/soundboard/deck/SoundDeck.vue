@@ -1,8 +1,8 @@
 <template>
   <!-- On /soundboard the builder shows the deck itself; this host stays mounted so keys and MIDI keep working. -->
   <template v-if="visible">
-    <DeckPhoneSheet v-if="isBarNav" :empty="empty" />
-    <DeckDock v-else :empty="empty" />
+    <DeckPhoneSheet v-if="isBarNav && !empty" />
+    <DeckDock v-else-if="!isBarNav" :empty="empty" />
   </template>
 </template>
 

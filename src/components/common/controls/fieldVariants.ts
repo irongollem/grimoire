@@ -48,8 +48,8 @@ export const fieldVariants = cva(
       size: {
         xs: "rounded py-0.5 text-label",
         sm: "rounded-md py-1.5 text-label-lg",
-        /** `sm` plus a ≥44px tap target on touch; ≥md reverts to the `sm` look. */
-        md: "rounded-md py-1.5 min-h-11 md:min-h-0 text-label-lg",
+        /** `sm` plus a ≥44px tap target; a mouse at ≥md reverts to the `sm` look, a finger keeps it. */
+        md: "rounded-md py-1.5 min-h-11 md:pointer-fine:min-h-0 text-label-lg",
         lg: "rounded-md py-2 font-cinzel text-sm tracking-wider",
         /** Crimson 14px — free text rather than a label, i.e. EntityCombobox. */
         body: "rounded-md py-1.5 text-body",

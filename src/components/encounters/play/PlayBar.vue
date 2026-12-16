@@ -37,7 +37,7 @@
         label="Next turn"
         :icon-right="IconChevronRight"
         :loading="store.busy"
-        @click="store.nextTurn()"
+        @click="store.passTurn()"
       />
       <!-- The switch is in More, so the bar says while it is on. -->
       <span

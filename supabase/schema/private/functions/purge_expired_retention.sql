@@ -48,6 +48,10 @@ begin
 
   delete from public.feature_interest
    where created_at < now() - interval '365 days';
+
+  -- #1437 d1. A weekly total has no row age of its own beyond its week.
+  delete from public.usage_counters
+   where week < (now() at time zone 'utc')::date - 182;
 end;
 $$;
 

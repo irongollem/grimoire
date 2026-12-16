@@ -7,7 +7,7 @@ summary: The five tabs of the Rules Reliquary: a DM screen, the SRD text, your h
 keywords: reliquary, rules reliquary, rules, look up a rule, where are the rules, srd, dm screen, compendium, custom rules, manual, licenses
 ---
 
-The **Reliquary** (**Compendium → Reliquary** in the sidebar, `/rules`) is where the game's rules live: a quick-reference screen, the full SRD text, your own house rules, this manual, and the licence attributions for everything Grimoire hosts. Players get a matching, read-only version in their own portal. The page is titled **Rules Reliquary**.
+The **Reliquary** (**Library → Reliquary** in the sidebar, `/rules`) is where the game's rules live: a quick-reference screen, the full SRD text, your own house rules, this manual, and the licence attributions for everything Grimoire hosts. Players get a matching, read-only version in their own portal. The page is titled **Rules Reliquary**.
 
 ## Key ideas
 

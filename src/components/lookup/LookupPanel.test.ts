@@ -7,7 +7,10 @@ import type { LookupCommand } from "@/lib/search/lookupCommands";
 import type { SearchGroup } from "@/lib/search/mergeSearchHits";
 
 const push = vi.fn();
+const { count } = vi.hoisted(() => ({ count: vi.fn() }));
+vi.mock("@/lib/usage/usageBuffer", () => ({ count }));
 const canAsk = ref(true);
+const canOpenFamiliar = ref(true);
 const canLookUp = ref(true);
 const phone = ref(false);
 const groups = shallowRef<SearchGroup[]>([]);
@@ -20,7 +23,7 @@ const endSession = vi.fn();
 
 vi.mock("vue-router", async () => ({ useRouter: () => ({ push }), RouterLink: (await import("@/test/routerLinkStub")).RouterLinkStub }));
 vi.mock("@/composables/layout/useCanLookUp", () => ({ useCanLookUp: () => canLookUp }));
-vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanAskInWords: () => canAsk, useCanOpenFamiliar: () => canAsk }));
+vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanAskInWords: () => canAsk, useCanOpenFamiliar: () => canOpenFamiliar }));
 vi.mock("@/composables/useBreakpoint", async (importOriginal) => {
   const { computed } = await import("vue");
   return { ...(await importOriginal<object>()), useIsMobile: () => phone, useAbove: () => computed(() => !phone.value) };
@@ -61,6 +64,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
 import type { AiLevel } from "@edge-shared/aiCalls.ts";
 import { useLookupUiStore } from "@/stores/ui/lookup";
+import { useQuickCreate } from "@/quickCreate/public/useQuickCreate";
 
 const hit = (id: string, name: string, route: string, detail?: string) => ({ id, name, route, detail, matchedBy: "name" as const });
 const HOLD: SearchGroup[] = [
@@ -90,12 +94,14 @@ describe("LookupPanel", () => {
     canLookUp.value = true;
     setActivePinia(createPinia());
     canAsk.value = true;
+    canOpenFamiliar.value = true;
     phone.value = false;
     groups.value = HOLD;
     fetching.value = false;
     pages.value = [];
     actions.value = [];
     push.mockClear();
+    count.mockClear();
     confirm.mockClear().mockResolvedValue(true);
     reshuffleInitiative.mockClear();
     endSession.mockClear();
@@ -140,6 +146,32 @@ describe("LookupPanel", () => {
     expect(useLookupUiStore().subject).toEqual({ kind: "location", id: "l1", name: "Holdfast Mill", detail: "A mill" });
     expect(body().get('[data-testid="detail"]').text()).toBe("Holdfast Mill|A mill");
     expect(push).not.toHaveBeenCalled();
+  });
+
+  // Bug caught: a picked result, a page and an action all counted as one thing (or not at all), so the audit cannot tell search use apart.
+  it("counts a picked result as search_pick and nothing else", async () => {
+    await opened("hold");
+    await rowNamed("Holdfast Mill").trigger("click");
+    await flushPromises();
+    expect(count).toHaveBeenCalledExactlyOnceWith("action", "search_pick");
+  });
+
+  it.each([
+    ["a page", { id: "page:/x", kind: "page", label: "Holds page", detail: null, to: "/x" }, "Holds page"],
+    ["an action", { id: "run:end-session", kind: "action", label: "End session", detail: null, run: "end-session" }, "End session"],
+  ] as const)("counts %s as search_command and not search_pick", async (_n, command, label) => {
+    if (command.kind === "page") pages.value = [command];
+    else actions.value = [command];
+    groups.value = [];
+    await opened("e");
+    await rowNamed(label).trigger("click");
+    await flushPromises();
+    expect(count).toHaveBeenCalledExactlyOnceWith("action", "search_command");
+  });
+
+  it("counts nothing for typing and looking", async () => {
+    await opened("hold");
+    expect(count).not.toHaveBeenCalled();
   });
 
   // Bug caught: rules and the campaign's own records mixed under one heading.
@@ -188,11 +220,45 @@ describe("LookupPanel", () => {
   // Bug caught: Ask offered to a campaign with AI off, or for a single letter.
   it.each([
     { allowed: false, query: "Mara" },
-    { allowed: true, query: "M" },
+    { allowed: false, query: "" },
   ])("offers no Ask row with AI $allowed and the words '$query'", async ({ allowed, query }) => {
     canAsk.value = allowed;
+    canOpenFamiliar.value = false;
     await opened(query);
     expect(askRow().exists()).toBe(false);
+    await box().trigger("keydown", { key: "Enter", ctrlKey: true });
+    expect(useAskUiStore().open).toBe(false);
+  });
+
+  // Bug caught: Ask folded into search but hidden until typing, or a bare Enter on an empty box asking.
+  it("offers Ask at rest, opens it empty, and Enter on an empty box does not ask", async () => {
+    await opened();
+    expect(askRow().exists()).toBe(true);
+    expect(askRow().text()).toContain("Ask the Familiar");
+    await box().trigger("keydown", { key: "Enter" });
+    expect(useAskUiStore().open).toBe(false);
+    await askRow().trigger("click");
+    const ask = useAskUiStore();
+    expect(ask.open).toBe(true);
+    expect(ask.pendingQuery).toBeFalsy();
+  });
+
+  // Bug caught (#1449 with #1437): at No AI the phone's only way into the Familiar's shelf is this row, and the row
+  // must not put the typed words to it, which would ask a model.
+  it("at No AI offers the row as an opener that carries no words", async () => {
+    canAsk.value = false;
+    await opened("who is Mara");
+    expect(askRow().exists()).toBe(true);
+    expect(askRow().text()).not.toContain("who is Mara");
+    await askRow().trigger("click");
+    const ask = useAskUiStore();
+    expect(ask.open).toBe(true);
+    expect(ask.pendingQuery).toBeFalsy();
+  });
+
+  it("at No AI asks nothing on mod+Enter", async () => {
+    canAsk.value = false;
+    await opened("who is Mara");
     await box().trigger("keydown", { key: "Enter", ctrlKey: true });
     expect(useAskUiStore().open).toBe(false);
   });
@@ -250,6 +316,17 @@ describe("LookupPanel", () => {
     expect(reshuffleInitiative).toHaveBeenCalledTimes(calls);
   });
 
+  // Bug caught: "Quick create" falling through to the initiative question, or opening nothing.
+  it("opens the quick-create sheet and asks nothing about initiative", async () => {
+    useQuickCreate().close();
+    actions.value = [{ id: "run:quick-create", kind: "action", label: "Quick create", detail: null, run: "quick-create" }];
+    await opened("quick");
+    await rowNamed("Quick create").trigger("click");
+    await flushPromises();
+    expect(useQuickCreate().request.value).not.toBeNull();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
   // Bug caught: the phone given the desktop's dock (which renders nothing there), so nothing appears at all.
   it("opens as a sheet with no aside on a phone", async () => {
     phone.value = true;
@@ -302,6 +379,7 @@ describe("LookupPanel", () => {
       { id: "page:/b", kind: "page", label: "Beta", detail: null, to: "/b" },
     ];
     canAsk.value = false;
+    canOpenFamiliar.value = false;
     await opened("al");
     await box().trigger("keydown", { key: "ArrowUp" });
     await box().trigger("keydown", { key: "Enter" });

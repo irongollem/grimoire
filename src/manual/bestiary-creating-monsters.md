@@ -7,7 +7,7 @@ summary: Build a full D&D 5e stat block by hand, or generate one with AI.
 keywords: monster, create, new monster, stat block, builder, custom, customize, edit, cr, hp, ac, actions, legendary, lair, spellcasting, generator, ai, scope, duplicate, copy, portrait, cutout, tags, scriptorium, how it fights, tactics
 ---
 
-Use the Monster Builder to write your own creature, or to tweak an existing one. It is a full D&D 5e stat block editor, from ability scores to legendary actions, with roll buttons wired up for the Encounter Runner. Open it by clicking **New Monster** in the Bestiary toolbar (**Compendium → Bestiary**), or by opening any custom monster and clicking **Edit**.
+Use the Monster Builder to write your own creature, or to tweak an existing one. It is a full D&D 5e stat block editor, from ability scores to legendary actions, with roll buttons wired up for the Encounter Runner. Open it by clicking **New Monster** in the Bestiary toolbar (**Library → Bestiary**), or by opening any custom monster and clicking **Edit**.
 
 ## How do I start from an existing monster?
 

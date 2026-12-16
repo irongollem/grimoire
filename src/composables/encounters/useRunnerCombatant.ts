@@ -12,6 +12,7 @@ import { applyDamage, displayTempHp as calcDisplayTempHp, formHpPools } from "@/
 import { describeDamageOutcome } from "@/rules/dying";
 import { useToast } from "@/composables/useToast";
 import { useInjectedTurnPlayback } from "@/composables/encounters/useTurnPlayback";
+import { count } from "@/lib/usage/usageBuffer";
 import type { RunCombatant, RevealState } from "@/types/encounter.types";
 
 /**
@@ -174,6 +175,7 @@ export function useRunnerCombatant(getCombatant: MaybeRefOrGetter<RunCombatant>)
     if (pendingTimer) clearTimeout(pendingTimer);
     if (pendingId !== undefined && pendingDelta !== 0) {
       store.adjustHp(pendingId, pendingDelta);
+      count("action", pendingDelta < 0 ? "damage" : "heal");
       if (pendingId === combatant.value.instance_id) showFlash(pendingDelta);
     }
     pendingDelta = 0;
@@ -243,6 +245,7 @@ export function useRunnerCombatant(getCombatant: MaybeRefOrGetter<RunCombatant>)
     playback.skip();
     const c = combatant.value;
     const { outcome, concentrate } = damageCombatant(c, amt, { critical: canCrit.value && quickCritical.value });
+    count("action", "damage");
     showFlash(-amt);
     quickAmount.value = null;
     quickCritical.value = false;
@@ -257,6 +260,7 @@ export function useRunnerCombatant(getCombatant: MaybeRefOrGetter<RunCombatant>)
     playback.skip();
     const c = combatant.value;
     const outcome = store.adjustHp(c.instance_id, amt);
+    if (outcome !== "healing-refused-dead") count("action", "heal");
     if (outcome === "healing-refused-dead") {
       toast.info(`${c.name} is dead. Healing cannot bring them back. Revive them from the party tracker.`);
     } else {

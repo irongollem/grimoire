@@ -31,6 +31,8 @@ When your players sit down, you **start a session**. The control is the **Start 
 3. Click **Start session** (the button names the number, for example **Start session 15**) to begin, or **Cancel** to back out.
 4. Once running, the control becomes a status pill reading **Session 15 live** (or **Session live** for an unnumbered one) with an elapsed-time clock next to it.
 
+If you open the dashboard's **At the table** view while no session is running, a notice at the top says so and has its own **Start session** button.
+
 ### Numbering
 
 The number is yours. Grimoire suggests the next one, but never insists: you can skip a number, repeat one (a one-shot, a session you replayed) or leave it out. To start a session with no number at all, such as a test run while you are setting up, click **Start without a number**. You can number it later from the Sessions log, or delete it.
@@ -71,7 +73,7 @@ A toast says "Session ended." The session stays in your log. The toast has an **
 
 While a session runs, your reveals reach your players. A session you forgot to end is still broadcasting on Wednesday afternoon, so the reveal you make while prepping next week's dungeon lands in the party's chat.
 
-The live rail (under the session control) shows how long the session has been running, which is usually enough to notice. If one has been running for more than eight hours, a short line says so ("Running since Sun 11:03") under the session control and on the dashboard's Sessions widget, with an **End it** button. **End it** opens the same question as the ✕ on the session control: **End and write the recap**, **End without notes** or **Keep it running**. There is no pop-up on opening the app; the line stays until you end the session.
+The live rail (under the session control) shows how long the session has been running, which is usually enough to notice. If one has been running for more than eight hours, a short line says so ("Running since Sun 11:03") with an **End it** button: under the session control on a desktop and in the More sheet, and on the dashboard's Sessions widget. On a phone the line does not sit under the session chip (the top bar stays one line): the chip shows a caution glyph and a caution-coloured clock, and the line, with **End it**, is in the session sheet the chip opens. **End it** opens the same question as the ✕ on the session control: **End and write the recap**, **End without notes** or **Keep it running**. There is no pop-up on opening the app; the line stays until you end the session.
 
 ### Continuing a session
 
@@ -85,7 +87,7 @@ If an interrupted evening already became two sessions, merge them from the log (
 
 ## The Sessions section
 
-**Sessions** sits at the bottom of the Campaign group in the sidebar, above Settings. It remembers every evening.
+**Sessions** is in the sidebar's **Run** group. It remembers every evening.
 
 - **The log** lists your sessions, newest first, each with its date, how long it ran and what came of it (people met, combat). A session with no recap yet shows **Write notes**. A session you started without a number shows **Number it** and **Delete**, so test runs do not clutter the log. Two sessions with the same number are allowed, but usually mean one evening logged twice (run with **Start session** and also written up as a note), so the log says so and offers **Merge them**: the time it ran, its encounters, the title, the notes and everything the party learned become one session. If they really are different evenings, give one another number instead.
 - **Add a past session** logs one you played before the log existed or away from the app: a number, a title and the date.
@@ -130,7 +132,7 @@ Below the session control, a small indented list shows everything currently runn
 
 > If you're prepping on a Sunday afternoon and revealing an NPC just to check how it looks, make sure no session is still running from Wednesday: otherwise that reveal reaches your players' chat right now.
 
-- The dice roller in the sidebar's brand row is always available; it isn't tied to a session, because it's a tool you reach for, not a thing that runs.
+- The dice roller in the sidebar (beside Look up) is always available; it isn't tied to a session, because it's a tool you reach for, not a thing that runs.
 - Session dates (the real-world "when do we play next" agreement) live in [Campaign Settings](#campaign-settings), not here.
 
 ## Related

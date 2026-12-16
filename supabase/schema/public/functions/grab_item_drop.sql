@@ -61,6 +61,8 @@ begin
   v_qty_rem := coalesce((v_meta->>'quantity_remaining')::int, v_qty_orig);
 
   if v_qty_rem <= 0 then raise exception 'stack exhausted'; end if;
+  -- Below zero means all of it; zero would deliver an empty row, a container's contents with it.
+  if p_qty = 0 then raise exception 'Grab at least one'; end if;
 
   if p_qty < 0 or p_qty >= v_qty_rem then
     v_to_grab := v_qty_rem;

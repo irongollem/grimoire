@@ -34,7 +34,7 @@ While a search or a chip is active:
 
 ## Give to
 
-Open the menu on a row (**Actions for** the item) and choose **Give to**. It lists the stash and every character except the one carrying it. For a stack, it asks how many to give.
+As DM, use **Give to…** (the hand beside a row's menu). It offers free to grab, Need or Greed when your table uses it, the party stash and every character except the one carrying it, with **How many** for a stack. A give to the stash or one character is quiet: it shows up in the pack, with no chat message. Free to grab and Need or Greed post a claim card in the chat. Charges, curses, notes and what is inside a container travel with the item. Players choose **Give to** inside the row's menu.
 
 The item lands in the receiver's backpack, not worn and not attuned. If it is a container, what is inside goes with it. On a desktop you can also drag a row onto another column to give it whole. Dragging is turned off on phones.
 
@@ -42,16 +42,18 @@ The same menu has:
 
 - **One fewer** and **One more**, to change the count,
 - **Attune** or **Unattune**,
-- **Drop in chat**, to post it to the campaign chat,
+- **Drop in chat** (players), to post it to the campaign chat,
 - **Open in** the carrier's pack, to jump to their inventory,
 - **Make catalogue item**, for a custom item you want to keep as a catalogue entry,
 - **Remove**.
 
 Players can give things from their own Inventory too, but can change only their own pack and the stash.
 
+**Give coins…** at the top of the section (DM) splits an amount evenly into every purse (what does not divide stays with you), leaves one pile for the first to take, or gives it to one hero.
+
 ## Adding an item
 
-**Add item** at the top of the section opens a form. Pick an item from the Vault by search or type a custom name, then set the quantity and notes, and choose **Who gets it**: the stash first, then each character. You can also **Drop in chat** or follow the link to create the item in the Vault.
+**Add item** at the top of the section opens a form. Pick an item from the Vault by search or type a custom name, then set the quantity and notes, and choose **Who gets it**: the stash first, then each character. The DM can also **Give to…** it at once (a player can **Drop in chat**), or follow the link to create the item in the Vault.
 
 ## Character inventories
 

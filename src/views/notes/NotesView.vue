@@ -7,6 +7,7 @@
     <template #actions>
       <ListCreateButton
         label="New Note"
+        quick="note"
         @click="handleNew"
       />
       <ListLayoutToggle v-model="layout" />

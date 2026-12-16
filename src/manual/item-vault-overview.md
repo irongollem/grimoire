@@ -7,7 +7,7 @@ summary: What the Vault is, how to build it, hand items to players, and what pla
 keywords: vault, item vault, item, items, equipment, gear, magic items, weapon, armor, overview, template, library, source, book, generate, clone, customize, copy, campaign, hand out, give item, party stash, attunement, equip, charges, quality, paper doll, coin, inventory, weight, cursed, identify
 ---
 
-Use the **Vault** to build and hand out items. It is your library of item templates, mundane gear and magic items alike (**Compendium → Item Vault** in the sidebar, **Items** on the mobile bottom bar). Everything a character can carry, a shop can sell, or a chest can hold starts here as a template; handing one to an NPC or player creates an inventory entry that references it.
+Use the **Vault** to build and hand out items. It is your library of item templates, mundane gear and magic items alike (**Library → Item Vault** in the sidebar, **Items** on the mobile bottom bar). Everything a character can carry, a shop can sell, or a chest can hold starts here as a template; handing one to an NPC or player creates an inventory entry that references it.
 
 ## Key ideas
 
@@ -18,6 +18,10 @@ Use the **Vault** to build and hand out items. It is your library of item templa
 | Scope | General (available in every campaign you run) or scoped to one active campaign |
 | Shared / library item | A published item your account did not create: read-only until you clone it |
 | Identification | Magic items can show players a mundane appearance/description until the DM identifies them |
+
+## Items and Loot tables
+
+The Vault page has two tabs: **Items | Loot tables** (Items is `/vault`, Loot tables is `/loot-tables`). In a Generic campaign, which has no Item Vault, **Loot tables** is its own page with no tab strip, and its own row in the Library group. Items is the template list described below. The **Loot tables** tab holds your drop tables (a hoard, a monster's drop), with **Generate** and **New Loot Table**. See [Vault: Loot Tables](#vault-loot-tables).
 
 ## Browsing and filtering
 
@@ -80,13 +84,16 @@ Your own items also have a **DM notes** box on their page: private to you, never
 
 ## Handing items to players
 
-On an item's **view page**, the **Hand out…** menu gives you three ways to put it in front of the table:
+On an item's **view page**, **Give to…** puts it in front of the table:
 
-1. **Add to Party Stash**: adds it to the shared party inventory (no specific carrier).
-2. **Assign to Player**: pick a party member from the list; it lands in their backpack.
-3. **Drop in Chat**: posts the item to the campaign feed as a claimable drop. If it's a magic item, only its mundane appearance and description are shown until claimed and identified.
+- **Free to grab**: posts it to the campaign chat and to every player's Hearth; the first to tap takes one.
+- **Roll Need or Greed**: shown when your table uses that rule.
+- **Party stash**: adds it to the shared party inventory.
+- **One hero**: straight into that character's backpack.
 
-A shared/library item is cloned into your own Vault automatically the first time you hand it out this way, so the inventory entry always points at something you own.
+**How many** sets the count, and **Quality** the state it arrives in. Free to grab and Need or Greed post a claim card in the chat, where a magic item shows only its mundane appearance and description until it is identified; a give to the stash or one hero is quiet and simply appears in the pack. The same menu is on encounter loot, an NPC's pack and the party's packs.
+
+A shared/library item is cloned into your own Vault automatically the first time you give it this way, so the inventory entry always points at something you own.
 
 ## Copying and re-scoping in bulk
 
@@ -99,7 +106,7 @@ The same **Copy to campaign…** action is available for a single item from its 
 
 ## Header actions on an existing item
 
-- **View mode**: **Hand out…** (above), then **Edit**.
+- **View mode**: **Give to…** (above), then **Edit**.
 - **Edit mode**: **View** (back to reading), **Send to…** (Scriptorium export, Copy to campaign…), **Clone** (a same-scope duplicate, suffixed "- Clone"), **Delete**, and **Save**.
 - **Shared item from a book**: only **Clone to customize** is offered (plus **Copy to campaign…**); it can't be edited or deleted directly.
 
@@ -127,6 +134,7 @@ Clicking any item row or slot opens its **detail panel**, which, once identified
 
 ## Related
 
+- [Vault: Loot Tables](#vault-loot-tables)
 - [Item Tags Overview](#item-tags-overview)
 - [Ranged Weapons & Ammunition](#ranged-weapons-ammunition)
 - [Containers](#containers)

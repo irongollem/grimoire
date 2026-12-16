@@ -285,14 +285,14 @@ export const ytSession: Episode = {
       chapter: "What your players see",
       caption: "The player's Hearth turns to the table",
       narration:
-        "Now the player's own phone. The moment you start, it knows. Their Hearth turns from waiting to the table, with a Live now banner and how long the session has been running. On a wider screen a quiet live marker sits in the header too.",
+        "Now the player's own phone. The moment you start, it knows. Their Hearth turns from waiting to the table, with a live line across the top that names the session. On a wider screen a quiet live marker sits in the header too.",
       device: "phone",
       account: "player",
       startAt: "/play",
       async run({ page, hold, settled }) {
         await settled();
-        // The Hearth's session band (HearthLiveBanner), read for a seated member through get_player_session_state.
-        await page.getByText("Live now").filter({ visible: true }).first().waitFor({ timeout: 20_000 });
+        // The Hearth's live line (HearthLiveBanner), read for a seated member through get_player_session_state.
+        await page.getByRole("region", { name: "Session in progress" }).waitFor({ timeout: 20_000 });
         await hold(8000);
       },
     },

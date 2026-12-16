@@ -24,9 +24,9 @@
       <span class="text-muted-foreground">Weight</span>
       <span>{{ item.weight }}</span>
     </div>
-    <div v-if="item?.cost" class="flex justify-between">
+    <div v-if="cost" class="flex justify-between">
       <span class="text-muted-foreground">Cost</span>
-      <span>{{ item.cost }}</span>
+      <span>{{ cost }}</span>
     </div>
     <!-- Armor class -->
     <div v-if="item?.armor" class="flex justify-between">
@@ -75,7 +75,7 @@ import {
   RARITY_TEXT,
 } from "@/types/item.types";
 import type { Item } from "@/types/item.types";
-import { visibleTypeLabel } from "@/components/inventory/itemDetailSummary";
+import { visibleCost, visibleTypeLabel } from "@/components/inventory/itemDetailSummary";
 import WeaponMasteryBadge from "@/components/items/WeaponMasteryBadge.vue";
 
 const { item, isIdentified, omitSummaryRows = false } = defineProps<{
@@ -91,5 +91,6 @@ const rarityTint = computed(() =>
   item ? `color-mix(in oklab, ${RARITY_SURFACE_VAR[item.rarity]} 40%, transparent)` : "transparent"
 );
 
+const cost = computed(() => visibleCost(item, isIdentified));
 const displayItemTypeLabel = computed(() => visibleTypeLabel(item, isIdentified));
 </script>

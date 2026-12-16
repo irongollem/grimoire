@@ -7,7 +7,7 @@ summary: Build rich puzzles with hints you reveal live to specific players durin
 keywords: puzzle, enigmarium, riddle, library, hint, share, reveal, player, skill check, solution, read-aloud, realtime, who, scope
 ---
 
-Use puzzles to run riddles, locks and mechanisms the whole table can puzzle over. They are more than notes: they're interactive experiences your players can engage with directly through the Player Portal. You write the puzzle; you reveal hints one by one during play; the players you've named read everything you've exposed in real time. Find them under **Compendium → Dungeon Craft**, the **Enigmarium** tab.
+Use puzzles to run riddles, locks and mechanisms the whole table can puzzle over. They are more than notes: they're interactive experiences your players can engage with directly through the Player Portal. You write the puzzle; you reveal hints one by one during play; the players you've named read everything you've exposed in real time. Find them under **Library → Dungeon Craft**, the **Enigmarium** tab.
 
 ## Key ideas
 

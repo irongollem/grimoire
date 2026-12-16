@@ -100,9 +100,10 @@ function mount<T>(setup: () => T): T {
   return out;
 }
 
-/** Thirteen tables per search: notes, npcs, party_members, monsters, library_monsters,
- *  spells, library_spells, items, locations, quests, factions, deities, canon_entries. */
-const TABLES_PER_SEARCH = 13;
+/** Fifteen tables per search: notes, npcs, party_members, monsters, library_monsters,
+ *  spells, library_spells, items, locations, quests, factions, deities, canon_entries,
+ *  roll_tables, library_roll_tables. */
+const TABLES_PER_SEARCH = 15;
 
 describe("useGlobalSearch", () => {
   beforeEach(() => {
@@ -224,6 +225,17 @@ describe("useGlobalSearch", () => {
     const groups = (await run()).data.value?.groups;
     expect(groups?.find((g) => g.type === "monster")?.items.map((i) => i.id)).toEqual(["m-mine", "srd_boss"]);
     expect(groups?.find((g) => g.type === "spell")?.items.map((i) => i.id)).toEqual(["s-mine"]);
+  });
+
+  // Bug: roll tables were not searched, so a name typed in Look up never found one; the library copy of a table the DM owns showed twice.
+  it("finds roll tables, an own table hiding the library one of the same name", async () => {
+    mocks.byTable = {
+      roll_tables: { data: [{ id: "r-mine", name: "Wild Magic" }], error: null },
+      library_roll_tables: { data: [{ id: "grimoire_wild_magic", name: "wild magic" }, { id: "grimoire_road", name: "Wild Road" }], error: null },
+    };
+    const group = (await run()).data.value?.groups.find((g) => g.type === "roll_table");
+    expect(group?.items.map((i) => i.id)).toEqual(["r-mine", "grimoire_road"]);
+    expect(group?.items[1].route).toBe("/roll-tables/grimoire_road");
   });
 
   it("shows at most five creatures", async () => {

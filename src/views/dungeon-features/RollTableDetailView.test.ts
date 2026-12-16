@@ -11,15 +11,23 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(async (_row: unknown) => ({})),
   openTable: vi.fn(),
   openNames: vi.fn(),
+  route: { params: {} as Record<string, string>, name: "roll-table-detail", query: {} },
+  replace: vi.fn(),
+  push: vi.fn(),
+  idSeen: "unset",
 }));
 
 vi.mock("@/composables/ask/useFamiliarAccess", () => ({ useCanOpenFamiliar: () => ({ value: true, __v_isRef: true }) }));
 vi.mock("vue-router", () => ({
-  useRoute: () => ({ params: {}, name: "roll-table" }),
-  useRouter: () => ({ push: vi.fn() }),
+  useRoute: () => mocks.route,
+  useRouter: () => ({ replace: mocks.replace, push: mocks.push }),
 }));
 vi.mock("@/composables/dungeon-features/useRollTables", () => ({
-  useRollTable: () => ({ data: ref(mocks.table), isLoading: ref(false) }),
+  // A library slug must never reach the own-table query: it would ask for a uuid column with a slug.
+  useRollTable: (id: { value: string }) => {
+    mocks.idSeen = id.value;
+    return { data: ref(id.value ? mocks.table : null), isLoading: ref(false) };
+  },
   useCreateRollTable: () => ({ mutateAsync: mocks.create }),
   useUpdateRollTable: () => ({ mutateAsync: mocks.update }),
   useDeleteRollTable: () => ({ mutateAsync: vi.fn() }),
@@ -59,15 +67,24 @@ function table(over: Partial<RollTable> = {}): RollTable {
   };
 }
 
-async function mountView(props: { inlineNew?: boolean } = {}) {
+const SheetStub = {
+  props: ["tableId"],
+  emits: ["done", "used"],
+  template: `<div data-testid="sheet">{{ tableId }}</div>`,
+};
+
+/** /roll-tables/:id, or /roll-tables/new with `isNew`, or a library slug with `libraryId`. */
+async function mountView(opts: { inlineNew?: boolean; libraryId?: string } = {}) {
   const { createPinia, setActivePinia } = await import("pinia");
   const pinia = createPinia();
   setActivePinia(pinia);
+  mocks.route.name = opts.inlineNew ? "roll-table-new" : "roll-table-detail";
+  mocks.route.params = opts.inlineNew ? {} : { id: opts.libraryId ?? ID };
   const wrapper = mount(RollTableDetailView, {
-    props: props.inlineNew ? { inlineNew: true } : { inlineId: ID },
     global: {
       plugins: [pinia],
       stubs: {
+        LibraryRollTableSheet: SheetStub,
         CopyToCampaignDialog: true, SendTableQuestionDialog: true, TableQuestionsList: true,
         EntityPlacements: true, DmNoteBox: true, CampaignScopeField: true, TagInput: true, EntryRefPicker: true,
         EntityCombobox: true, RouterLink: true,
@@ -91,6 +108,9 @@ const isOff = (w: View, label: string) => (button(w, label)!.element as HTMLButt
 
 beforeEach(() => {
   mocks.table = table();
+  mocks.idSeen = "unset";
+  mocks.replace.mockClear();
+  mocks.push.mockClear();
   mocks.create.mockClear();
   mocks.update.mockClear();
   mocks.openTable.mockClear();
@@ -309,5 +329,17 @@ describe("RollTableDetailView: a name culture (#1449)", () => {
     const w = await mountView();
     await press(w, "Edit");
     expect(button(w, "Name culture")).toBeUndefined();
+  });
+});
+
+describe("RollTableDetailView — library id", () => {
+  it("renders the sheet, reads no own table, and moves to the copy on used", async () => {
+    const wrapper = await mountView({ libraryId: "grimoire_forest_road" });
+    expect(wrapper.get('[data-testid="sheet"]').text()).toBe("grimoire_forest_road");
+    expect(mocks.idSeen).toBe("");
+    wrapper.findComponent(SheetStub).vm.$emit("used", "11111111-1111-4111-8111-111111111111");
+    expect(mocks.replace).toHaveBeenCalledWith("/roll-tables/11111111-1111-4111-8111-111111111111");
+    wrapper.findComponent(SheetStub).vm.$emit("done");
+    expect(mocks.push).toHaveBeenCalledWith("/roll-tables");
   });
 });

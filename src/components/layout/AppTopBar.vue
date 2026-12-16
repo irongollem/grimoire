@@ -6,10 +6,28 @@
       {{ pageTitle }}
     </h1>
 
-    <LookUpButton testid="topbar-lookup" />
+    <LookUpButton testid="topbar-lookup" show-ask-unread />
 
-    <!-- Ask Grimoire sits beside Look up at every width (DM only). -->
-    <AskButton v-if="canOpenFamiliar" size="icon-sm" />
+    <!-- Chat lives in the bar where the bar is the nav (phones, touch tablets); the edge tab stays elsewhere.
+         Icon-only below sm so the title, search and the session chip all fit at 390px. -->
+    <AppButton
+      variant="ghost"
+      size="sm"
+      label="Chat"
+      collapse-label-on-mobile
+      class="relative shrink-0"
+      data-testid="topbar-chat"
+      @click="appUi.toggleChat()"
+    >
+      <template #icon>
+        <IconMessage class="h-4 w-4" />
+        <span
+          v-if="appUi.chatHasUnread"
+          data-testid="topbar-chat-unread"
+          class="absolute top-0.5 right-0.5 h-2 w-2 rounded-full bg-destructive"
+        />
+      </template>
+    </AppButton>
 
     <!-- The session control. One implementation at both widths now: it used to
          be a segmented pair at md+ and a separate single-word pill on phones,
@@ -33,14 +51,19 @@ import { useRoute } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import LookUpButton from "@/components/lookup/LookUpButton.vue";
 import DmScratchpadToggle from "@/components/notes/DmScratchpadToggle.vue";
-import AskButton from "@/components/ask/AskButton.vue";
-import { useCanOpenFamiliar } from "@/composables/ask/useFamiliarAccess";
+import AppButton from "@/components/common/controls/AppButton.vue";
+import { IconMessage } from "@/lib/icons";
+import { useAppUiStore } from "@/stores/ui/app";
+import { topBarTitle } from "@/composables/layout/useTopBarTitle";
 import SessionControl from "./SessionControl.vue";
 
 const route = useRoute();
 const auth = useAuthStore();
 const isDm = computed(() => auth.currentRole === "dm");
 
-const pageTitle = computed(() => (route.meta.title as string | undefined) ?? "Grimoire");
-const canOpenFamiliar = useCanOpenFamiliar();
+const appUi = useAppUiStore();
+
+const pageTitle = computed(
+  () => topBarTitle.value ?? (route.meta.title as string | undefined) ?? "Grimoire",
+);
 </script>

@@ -1,5 +1,12 @@
 <template>
-  <div>
+  <!-- A library table opens read only; "Use in campaign" lands on the copy -->
+  <LibraryRollTableSheet
+    v-if="libraryId"
+    :table-id="libraryId"
+    @done="router.push('/roll-tables')"
+    @used="router.replace(`/roll-tables/${$event}`)"
+  />
+  <div v-else>
     <!-- Action bar -->
     <div class="flex items-center justify-between gap-2 mb-4">
       <h2 class="text-heading font-bold text-foreground">
@@ -344,6 +351,7 @@ import { useEntryPictures } from "@/composables/tableQuestions/useEntryPictures"
 import { entryRefKey } from "@/lib/tableQuestions/options";
 import TagInput from "@/components/common/controls/TagInput.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import LibraryRollTableSheet from "@/components/dungeon-features/LibraryRollTableSheet.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import DmNoteBox from "@/components/notes/DmNoteBox.vue";
@@ -353,33 +361,25 @@ import CopyToCampaignDialog from "@/components/common/overlays/CopyToCampaignDia
 import SendTableQuestionDialog from "@/components/tableQuestions/SendTableQuestionDialog.vue";
 import TableQuestionsList from "@/components/tableQuestions/TableQuestionsList.vue";
 
-const props = defineProps<{
-  /** ID of an existing table to edit. Omit for new-table mode. */
-  inlineId?: string;
-  /** True when creating a new table inline. */
-  inlineNew?: boolean;
-}>();
-const emit = defineEmits<{ done: [] }>();
-
 const ask     = useAskUiStore();
 const canRoll = useCanOpenFamiliar();
 const route   = useRoute();
 const router  = useRouter();
 const { confirm } = useConfirm();
 
-// Support both inline (prop-driven) and standalone (route-driven) modes.
-const id    = computed(() =>
-  props.inlineId ?? (route.params.id as string | undefined) ?? "",
-);
-const isNew = computed(() =>
-  props.inlineNew ?? route.name === "roll-table-new",
-);
+// A route-only page: /roll-tables/new or /roll-tables/:id. A library id is a
+// slug, never a uuid: it opens the read-only sheet, and the own-table read below
+// gets no id for it (the query stays disabled).
+const routeId   = computed(() => (route.params.id as string | undefined) ?? "");
+const isNew     = computed(() => route.name === "roll-table-new");
+const libraryId = computed(() => (isLibraryId(routeId.value) ? routeId.value : ""));
+const id        = computed(() => (libraryId.value ? "" : routeId.value));
 
 // View vs edit mode — existing tables start in view mode.
 const editMode = ref(isNew.value);
 watch(isNew, (n) => { if (n) editMode.value = true; });
-// When a different table is opened inline, reset to view mode.
-watch(() => props.inlineId, () => { editMode.value = false; });
+// When a different table is opened (the route's id changes), reset to view mode.
+watch(routeId, () => { editMode.value = false; });
 
 // Detail query — disabled when creating
 const tableQuery = useRollTable(id);
@@ -616,14 +616,8 @@ const { mutateAsync: removeTable } = useDeleteRollTable();
 const saving     = ref(false);
 const isDeleting = ref(false);
 
-const isInline = computed(() => props.inlineId !== undefined || props.inlineNew === true);
-
 function navigateBack() {
-  if (isInline.value) {
-    emit("done");
-  } else {
-    router.push("/dungeon-craft?tab=roll-tables");
-  }
+  router.push("/roll-tables");
 }
 
 async function onSave() {

@@ -7,7 +7,7 @@
           {{ labelOf(linkedCharacter.id) }} {{ linkedCharacter.level > 0 ? `· Level ${linkedCharacter.level}` : '' }}
         </p>
       </div>
-      <AppButton variant="subtle" size="sm" label="Change" @click="showClaim = true" />
+      <AppButton variant="subtle" size="md" label="Change" @click="showClaim = true" />
     </div>
 
     <div v-else>
@@ -15,8 +15,8 @@
         Build your own character sheet, or claim an existing party member created by your DM.
       </p>
       <div class="flex flex-wrap gap-2">
-        <AppButton to="/play/character/create" variant="primary" size="sm" :icon="IconUser" label="Create character" />
-        <AppButton variant="tinted" tone="primary" emphasis="soft" size="sm" label="Claim existing" @click="showClaim = true" />
+        <AppButton to="/play/character/create" variant="primary" size="md" :icon="IconUser" label="Create character" />
+        <AppButton variant="tinted" tone="primary" emphasis="soft" size="md" label="Claim existing" @click="showClaim = true" />
       </div>
     </div>
 
@@ -30,7 +30,7 @@
         <AppButton
           v-for="m in unclaimedMembers"
           :key="m.id"
-          variant="menu" size="sm" block
+          variant="menu" size="md" block
           :active="claimTarget === m.id"
           @click="claimTarget = m.id"
         >
@@ -42,13 +42,13 @@
       </div>
       <div class="flex gap-2">
         <AppButton
-          variant="primary" size="sm"
+          variant="primary" size="md"
           :icon="IconCheck"
           label="Claim"
           :disabled="!claimTarget || claimingChar"
           @click="claimCharacter"
         />
-        <AppButton variant="subtle" size="sm" label="Cancel" @click="showClaim = false; claimTarget = null" />
+        <AppButton variant="subtle" size="md" label="Cancel" @click="showClaim = false; claimTarget = null" />
       </div>
       <p v-if="claimError" class="text-caption text-destructive">{{ claimError }}</p>
     </div>

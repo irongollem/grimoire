@@ -161,7 +161,11 @@ export function useLibrarySourceSlugs(active: MaybeRefOrGetter<boolean> = true) 
       userEnabled: auth.user ? userQuery.data.value : [],
     }),
   );
-  return { slugs, isLoading: computed(() => (standalone.value ? userQuery.isLoading.value : enabledQuery.isLoading.value)) };
+  return {
+    slugs,
+    isLoading: computed(() => (standalone.value ? userQuery.isLoading.value : enabledQuery.isLoading.value)),
+    isError: computed(() => (standalone.value ? userQuery.isError.value : enabledQuery.isError.value)),
+  };
 }
 
 /** The decision behind {@link useLibrarySourceSlugs}, free of Vue and the

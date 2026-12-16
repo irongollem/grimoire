@@ -9,7 +9,7 @@
        shell could be slid up by ~700px: the header left the screen and the docked sound deck rose into the middle of
        the page with bare paper under it (the Canon page, 24 Nov 2026). A clipped box cannot be scrolled by anything. -->
   <div class="flex h-dvh overflow-clip bg-background pr-(--dock-right)" data-testid="app-shell" :style="chromeStyle">
-    <AppSidebar v-if="!editorFocus" />
+    <AppSidebar v-if="showSidebar" />
 
     <div class="relative flex-1 flex flex-col min-w-0">
       <!-- Account-frozen notice (chargeback/fraud or admin freeze) -->
@@ -59,7 +59,10 @@
     <!-- Look up: the dock's third tab, or a sheet on a phone. -->
     <LookupPanel v-if="lookupWanted" />
 
-    <CampaignChat />
+    <CampaignChat :hide-tab="isBarNav && !fullscreenMobile && !editorFocus" />
+
+    <!-- Quick create (#1437): mounted the first time a DM asks for it, then kept, so a save outlives the sheet. -->
+    <QuickCreateSheet v-if="isDm && quickCreateWanted" />
 
     <!-- Ask Grimoire: mounted the first time it is opened, then kept, so a run started in it outlives the panel,
          and its notice, even when the DM loses the Familiar meanwhile (the panel is then closed, not unmounted). -->
@@ -112,10 +115,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onScopeDispose, ref, useTemplateRef, watch } from "vue";
+import { computed, defineAsyncComponent, onBeforeUnmount, onScopeDispose, ref, useTemplateRef, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useRoute } from "vue-router";
-import { useIsMobile } from "@/composables/useBreakpoint";
+import { useIsBarNav, useIsMobile } from "@/composables/useBreakpoint";
+import { useDmSidebarFold } from "@/composables/layout/useSidebarFold";
 import AppSidebar from "@/components/layout/AppSidebar.vue";
 import AppTopBar from "@/components/layout/AppTopBar.vue";
 import DmBottomNav from "@/components/layout/DmBottomNav.vue";
@@ -157,6 +161,7 @@ import { provideSecretDisclosures } from "@/composables/npcs/useCampaignSecrets"
 import { useCanOpenFamiliar } from "@/composables/ask/useFamiliarAccess";
 import { useSoundboardUiStore } from "@/stores/ui/soundboard";
 import { useLazyMount } from "@/composables/useLazyMount";
+import { useQuickCreate } from "@/quickCreate/public/useQuickCreate";
 
 // Look up brings the fight store and its rules with it, so it loads when first asked for.
 const LookupPanel = defineAsyncComponent(() => import("@/components/lookup/LookupPanel.vue"));
@@ -169,6 +174,13 @@ const AddSoundDialog = defineAsyncComponent(
 );
 const { addSoundDialogOpen } = storeToRefs(useSoundboardUiStore());
 const mountedAddSoundDialog = useLazyMount(addSoundDialogOpen);
+
+// Quick create carries five create mutations, so it too loads when first asked for.
+const QuickCreateSheet = defineAsyncComponent(
+  () => import("@/quickCreate/public/components/QuickCreateSheet.vue"),
+);
+const quickCreate = useQuickCreate();
+const quickCreateWanted = useLazyMount(computed(() => quickCreate.request.value !== null));
 
 // Background work starts after first paint and an idle moment (#999): the
 // admin-configured placeholder focal points (only a fallback for FocalImage's
@@ -210,6 +222,13 @@ useHotkeys(
 );
 // Look up (#1437), from anywhere, a text field included: the shortcut's job is to pull focus to its box.
 const lookup = useLookupUiStore();
+// What was being read belongs to the side it was found on: nothing of it crosses to or from the player portal.
+function forgetLookup() {
+  lookup.clearSubject();
+  lookup.closePanel();
+}
+forgetLookup();
+onBeforeUnmount(forgetLookup);
 const dockOpen = useSideDockOpen();
 // Kept once mounted, so what was typed survives the dock being shut.
 const lookupWanted = ref(false);
@@ -232,7 +251,24 @@ provideSecretDisclosures(() => isDm.value);
 const isMobile = useIsMobile();
 // An editor that owns the screen (the Cartographer while building) sets this; the
 // sidebar and both bars give way to its own slim bar so the map gets the room.
-const { editorFocus } = storeToRefs(useAppUiStore());
+// One the DM still navigates from (the runner, the Scriptorium) also sets
+// `focusSidebar`, which keeps the sidebar; the bars stay away (#1437).
+const { editorFocus, focusSidebar } = storeToRefs(useAppUiStore());
+const showSidebar = computed(() => !editorFocus.value || focusSidebar.value === "rail");
+const isBarNav = useIsBarNav();
+const { toggle: toggleSidebar } = useDmSidebarFold();
+useHotkeys(
+  [
+    {
+      combo: "mod+\\",
+      description: "Collapse navigation",
+      // The Scriptorium opens with the rail and the caret in the page; the combo types nothing.
+      allowInTextEntry: true,
+      handler: toggleSidebar,
+    },
+  ],
+  { layer: "global", enabled: () => showSidebar.value && !isBarNav.value },
+);
 const fullscreenMobile = computed(() => isMobile.value && !!route.meta.fullscreenMobile);
 // A page that is always dark (meta.darkChrome, the Hall of the Fallen) takes the bars with it:
 // the theme's dark twin is set on the shell, so the top bar and bottom nav match the page, and

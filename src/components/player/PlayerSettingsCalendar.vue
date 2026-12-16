@@ -6,16 +6,18 @@
   >
     <!-- URL field + copy -->
     <div class="flex items-center gap-2">
-      <input
-        :value="icalFeedUrl"
+      <AppInput
+        :model-value="icalFeedUrl"
         readonly
-        class="flex-1 bg-muted/40 border border-border rounded-md px-3 py-1.5 font-mono text-xs text-muted-foreground select-all focus:outline-none focus:ring-1 focus:ring-ring truncate"
+        tone="filled"
+        size="md"
+        class="min-w-0 flex-1 truncate font-mono select-all"
         @click="($event.target as HTMLInputElement).select()"
       />
       <AppButton
         variant="outline"
         fill="muted"
-        size="xs"
+        size="md"
         :tooltip="calCopied ? 'Copied!' : 'Copy URL'"
         :label="calCopied ? 'Copied' : 'Copy'"
         @click="copyFeedUrl"
@@ -29,13 +31,7 @@
 
     <!-- Subscribe button -->
     <div class="mt-3">
-      <a
-        :href="webcalUrl"
-        class="inline-flex items-center gap-1.5 text-label px-3 py-1.5 rounded bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
-      >
-        <IconAddEvent class="h-3 w-3" />
-        Subscribe in Calendar App
-      </a>
+      <AppButton variant="tinted" tone="primary" emphasis="soft" size="md" :href="webcalUrl" :icon="IconAddEvent" icon-size="xs" label="Subscribe in Calendar App" />
     </div>
   </SettingsSection>
 </template>
@@ -43,6 +39,7 @@
 <script setup lang="ts">
 import { ref, computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import AppInput from "@/components/common/controls/AppInput.vue";
 import SettingsSection from "@/components/common/settings/SettingsSection.vue";
 import { IconAddEvent, IconCheck, IconCopy } from "@/lib/icons";
 import { useCampaignById } from "@/composables/campaign/useCampaigns";

@@ -472,6 +472,14 @@
       </div>
     </CatalogueSection>
 
+    <CatalogueSection title="UsePips" note="A count of uses as rings, filled while still available: spell slots and a feature with few uses. A tap lands on the count pointed at. Each pip is a 44px tall target (44px wide on touch).">
+      <div class="flex flex-wrap items-center gap-6">
+        <UsePips label="Second Wind" :max="3" :used="pipsUsed" @set-used="(used: number) => (pipsUsed = used)" />
+        <UsePips label="Disabled" :max="3" :used="pipsUsed" disabled />
+        <UsePips label="Read only" :max="3" :used="pipsUsed" readonly />
+      </div>
+    </CatalogueSection>
+
     <CatalogueSection
       title="StopSlider"
       note="A few ordered choices drawn as one slider, each stop's name a button under it (#1449, how much AI a campaign has). For a scale where each stop includes the one before; unrelated options are a SegmentedControl. Check at a narrow width: a long name wraps inside its column."
@@ -710,6 +718,13 @@
     >
       <LowArtCatalogue />
     </CatalogueSection>
+
+    <CatalogueSection
+      title="ThemeField / SoundPickerDialog"
+      note="A theme label field that opens a list where each label can be listened to. SoundPickerDialog is the list itself, fed rows by its caller."
+    >
+      <SoundPickerCatalogue />
+    </CatalogueSection>
   </div>
 </template>
 
@@ -739,6 +754,7 @@ import SkeletonBlock from "@/components/common/feedback/SkeletonBlock.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppRange from "@/components/common/controls/AppRange.vue";
 import StopSlider from "@/components/common/controls/StopSlider.vue";
+import UsePips from "@/components/common/controls/UsePips.vue";
 import { RANGE_ACCENTS, RANGE_SIZES } from "@/components/common/controls/rangeVariants";
 import { CHECKBOX_SIZES, CHECKBOX_LABEL_ROLES, CHECKBOX_ACCENTS } from "@/components/common/controls/checkboxVariants";
 import AppInput from "@/components/common/controls/AppInput.vue";
@@ -759,6 +775,7 @@ import VirtualGrid from "@/components/common/list/VirtualGrid.vue";
 import { useBreakpointColumns } from "@/composables/useGridColumns";
 import CatalogueSection from "./CatalogueSection.vue";
 import LowArtCatalogue from "./LowArtCatalogue.vue";
+import SoundPickerCatalogue from "./SoundPickerCatalogue.vue";
 import TagChip from "@/components/common/TagChip.vue";
 import TagChips from "@/components/common/TagChips.vue";
 import DeckCatalogue from "@/components/soundboard/deck/DeckCatalogue.vue";
@@ -798,6 +815,7 @@ const STOP_DEMO = [
   { value: "everything", label: "Everything" },
 ] as const;
 const stopValue = ref<(typeof STOP_DEMO)[number]["value"]>("search");
+const pipsUsed = ref(1);
 const wrapValue = ref("Debts outlive the people who owe them, and a ledger page is never really closed.");
 
 const SEGMENT_OPTIONS = [

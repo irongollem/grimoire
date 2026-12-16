@@ -7,7 +7,7 @@ summary: Build homebrew spells in the Spell Editor and assign them to classes.
 keywords: spell, new spell, create, custom, homebrew, level, school, components, damage, ritual, concentration, class, target, condition, area of effect, healing, advisor, advise on level, generate, upcast, scope
 ---
 
-Use the Spell Editor to write a homebrew spell. Open the **Spellbook** (**Compendium → Spellbook**) and click **New Spell** to open the Spell Editor, or **Edit** on any spell you own. The editor has three columns on wide screens.
+Use the Spell Editor to write a homebrew spell. Open the **Spellbook** (**Library → Spellbook**) and click **New Spell** to open the Spell Editor, or **Edit** on any spell you own. The editor has three columns on wide screens.
 
 ## Left column: presentation
 

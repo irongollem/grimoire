@@ -1,5 +1,6 @@
 <template>
-  <div class="space-y-4 pb-8">
+  <!-- Most players hold a tablet: every button on the sheet is 44px under a finger (#1437 y3). -->
+  <div class="@container space-y-4 pb-8 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_input[inputmode]]:min-h-11 pointer-coarse:[&_input[type=number]]:min-h-11">
     <!-- Hit points follow the player down the page once the header's own row is gone. -->
     <PlayerHpStrip
       v-if="member"
@@ -19,146 +20,163 @@
       <AppButton to="/play/character/create" variant="primary" size="md" label="Create Character" />
     </div>
 
-    <template v-else>
-      <!-- Status banner: shown only for a character seated at the active table; silent when the editions match. -->
-      <CharacterEditionNotice
-        v-if="campaign.activeCampaign && member.campaign_id === campaign.activeCampaign.id"
-        :member="member"
-        :campaign="campaign.activeCampaign"
-      />
-      <CharacterApprovalNotice v-if="member.campaign_id" :member="member" />
-      <CharacterCaretakingNotice :member="member" :viewed-by-dm="!!memberId" />
-      <MemorialBanner v-if="memorialInEffect" :memorial="memorialInEffect" :viewer="memorialViewer" />
-      <!-- ── Always visible ─────────────────────────────────── -->
-      <!-- One card: the header, closed underneath by the six ability boxes -->
-      <div ref="sheetCard" class="rounded-lg border border-border bg-card overflow-hidden">
-        <PlayerCharacterHeader
+    <!-- With room for both (a landscape tablet) a player's sheet puts the card in a left column with the tabs beside
+         it (#1437). The room is the sheet's own width, not the window's: beside the player's sidebar and the fight
+         panel a laptop leaves the sheet about 40rem, and two columns there clipped the right one. The DOM keeps the
+         phone's reading order, and the DM's party page stays one column. -->
+    <div
+      v-else
+      class="space-y-4 @4xl:data-columns:grid @4xl:data-columns:grid-cols-[22rem_minmax(0,1fr)] @4xl:data-columns:items-start @4xl:data-columns:gap-4 @4xl:data-columns:space-y-0"
+      :data-columns="props.memberId ? undefined : ''"
+    >
+      <div class="min-w-0 space-y-4" data-testid="sheet-side">
+        <!-- Status banner: shown only for a character seated at the active table; silent when the editions match. -->
+        <CharacterEditionNotice
+          v-if="campaign.activeCampaign && member.campaign_id === campaign.activeCampaign.id"
           :member="member"
-          :wildshape="activeWildshape ?? undefined"
-          :beast-speed="beastMonster?.stat_block?.speed"
-          :hide-player-actions="hidePlayerActions || isMindingThis"
-          :rolls="rolls"
-          @level-up="emit('level-up')"
-          @roll-initiative="rollInitiative"
-        >
-          <template #conditions>
-            <PlayerConditions :member="member" @roll="onChildRoll" />
-          </template>
-        </PlayerCharacterHeader>
-        <AbilityScoreTable
-          layout="sheet"
-          :scores="effectiveScores"
-          :saves="saves"
-          :roll-mode-picker="true"
-          :check-extras="abilityCheckExtras"
-          @roll-ability="rollAbility"
-          @roll-save="rollSave"
+          :campaign="campaign.activeCampaign"
+        />
+        <CharacterApprovalNotice v-if="member.campaign_id" :member="member" />
+        <CharacterCaretakingNotice :member="member" :viewed-by-dm="!!memberId" />
+        <MemorialBanner v-if="memorialInEffect" :memorial="memorialInEffect" :viewer="memorialViewer" />
+        <!-- ── Always visible ─────────────────────────────────── -->
+        <!-- One card: the header, closed underneath by the six ability boxes -->
+        <div ref="sheetCard" class="rounded-lg border border-border bg-card overflow-hidden">
+          <PlayerCharacterHeader
+            :member="member"
+            :wildshape="activeWildshape ?? undefined"
+            :beast-speed="beastMonster?.stat_block?.speed"
+            :hide-player-actions="hidePlayerActions || isMindingThis"
+            :rolls="rolls"
+            @level-up="emit('level-up')"
+            @roll-initiative="rollInitiative"
+          >
+            <template #conditions>
+              <PlayerConditions :member="member" @roll="onChildRoll" />
+            </template>
+          </PlayerCharacterHeader>
+          <AbilityScoreTable
+            v-if="!sessionUnknown && !inPlay"
+            layout="sheet"
+            :scores="effectiveScores"
+            :saves="saves"
+            :roll-mode-picker="true"
+            :check-extras="abilityCheckExtras"
+            @roll-ability="rollAbility"
+            @roll-save="rollSave"
+          />
+        </div>
+
+        <!-- Tracks (custom + built-in rule trackers) -->
+        <PlayerTracksSection
+          v-if="resolvedMemberId"
+          :member-id="resolvedMemberId"
+          :custom-trackers="customTrackers"
+        />
+
+        <!-- Shapeshifter appearance controls (only visible to the player themselves) -->
+        <PlayerAppearanceSection
+          v-if="canShapeshift && member"
+          :member="member"
         />
       </div>
 
-      <!-- Tracks (custom + built-in rule trackers) -->
-      <PlayerTracksSection
-        v-if="resolvedMemberId"
-        :member-id="resolvedMemberId"
-        :custom-trackers="customTrackers"
-      />
+      <div class="min-w-0 space-y-4" data-testid="sheet-main">
+        <!-- Which tabs lead depends on whether the table is sitting; wait for that rather than draw one and swap it. -->
+        <ListSkeleton v-if="sessionUnknown" variant="stack" :count="3" />
+        <template v-else>
+          <!-- ── Tabs + Export Sheet ──────────────────────────── -->
+          <!-- The tab row sticks to the top of the sheet's scroller, beneath the hit point strip while that is
+               showing, so scrolling never leaves the tabs half under it. It is its own block (a sticky box
+               stays inside its parent, and a row shared with the actions would end with them).
+               It is a band the width of the page, in the page's own colour, so whatever scrolls under it
+               goes under all of it: a tab row only as wide as its tabs left the Roll with row half
+               showing beside it, "Disadvantage" cut in two (#1437 y9). -->
+          <div
+            class="sticky z-10 border-b border-border/50 bg-background py-2"
+            :style="{ top: `${hpStripHeight}px` }"
+          >
+            <!-- On a phone the tabs span the page like the cards around them. -->
+            <SegmentedControl
+              v-model="activeTab"
+              :options="tabOptions"
+              variant="ghost"
+              size="sm"
+              :block="isPhone"
+              class="rounded-md border border-border/50 bg-muted/40 p-1"
+            />
+          </div>
+          <div v-if="!hidePlayerActions && !isMindingThis && member" class="flex items-center gap-2 sm:justify-end">
+            <AppButton v-if="!tableUi.playingAs" to="/play/champions" variant="subtle" size="sm" class="max-sm:flex-1 pointer-coarse:min-h-11" label="My Characters" />
+            <AppButton :to="{ name: 'play-character-sheet' }" variant="subtle" size="sm" class="max-sm:flex-1 pointer-coarse:min-h-11" label="Export Sheet" />
+            <OverflowMenu
+              v-if="ownerMenuItems.length"
+              :label="`More actions for ${member.name}`"
+              :items="ownerMenuItems"
+              @select="onOwnerMenu"
+            />
+          </div>
 
-      <!-- Shapeshifter appearance controls (only visible to the player themselves) -->
-      <PlayerAppearanceSection
-        v-if="canShapeshift && member"
-        :member="member"
-      />
+          <!-- Skills -->
+          <PlayerSkillsTab
+            v-if="activeTab === 'skills'"
+            :member="member"
+            :override-scores="overrideScores"
+            :rolls="rolls"
+            @roll="onChildRoll"
+          />
 
-      <!-- ── Tabs + Export Sheet ──────────────────────────── -->
-      <!-- The tab row sticks to the top of the sheet's scroller, beneath the hit point strip while that is
-           showing, so scrolling never leaves the tabs half under it. It is its own block (a sticky box
-           stays inside its parent, and a row shared with the actions would end with them).
-           It is a band the width of the page, in the page's own colour, so whatever scrolls under it
-           goes under all of it: a tab row only as wide as its tabs left the Roll with row half
-           showing beside it, "Disadvantage" cut in two (#1437 y9). -->
-      <div
-        class="sticky z-10 border-b border-border/50 bg-background py-2"
-        :style="{ top: `${hpStripHeight}px` }"
-      >
-        <!-- On a phone the tabs span the page like the cards around them. -->
-        <SegmentedControl
-          v-model="activeTab"
-          :options="tabOptions"
-          variant="ghost"
-          size="sm"
-          :block="isPhone"
-          class="rounded-md border border-border/50 bg-muted/40 p-1"
-        />
+          <!-- Features -->
+          <PlayerFeaturesTab
+            v-else-if="activeTab === 'features'"
+            :member="member"
+            :wildshape-monster="beastMonster ?? undefined"
+            :is-owner="isOwner"
+            :can-manage="canManage"
+            :minding="isMindingThis"
+          />
+
+          <!-- Combat -->
+          <PlayerCombatTab
+            v-else-if="activeTab === 'combat'"
+            :member="member"
+            :wildshape-monster="beastMonster ?? undefined"
+            :rolls="rolls"
+            @roll="onChildRoll"
+          />
+
+          <!-- Inventory (DM only: the player has it in their nav) -->
+          <CharacterInventory
+            v-else-if="activeTab === 'inventory'"
+            :member-id="resolvedMemberId ?? null"
+            :show-stash="false"
+          />
+
+          <!-- Lore -->
+          <PlayerLoreTab
+            v-else-if="activeTab === 'lore'"
+            :member="member"
+            :is-owner="isOwner"
+          />
+
+          <!-- Wild Shape -->
+          <PlayerWildShapeTab
+            v-else-if="activeTab === 'wildshape'"
+            :member="member"
+            :can-manage="canManage"
+          />
+
+          <!-- Kin (#1083). The DM's party page passes a memberId and edits; the player portal
+               (and the DM playing it) reads only what the player may know. -->
+          <FamilyBlock
+            :person="personKey('pc', member.id)"
+            :player="!props.memberId"
+            :title="props.memberId ? 'Family' : 'Your family'"
+            framed
+          />
+        </template>
       </div>
-      <div v-if="!hidePlayerActions && !isMindingThis && member" class="flex items-center gap-2 sm:justify-end">
-        <AppButton v-if="!tableUi.playingAs" to="/play/champions" variant="subtle" size="sm" class="max-sm:flex-1" label="My Characters" />
-        <AppButton :to="{ name: 'play-character-sheet' }" variant="subtle" size="sm" class="max-sm:flex-1" label="Export Sheet" />
-        <OverflowMenu
-          v-if="ownerMenuItems.length"
-          :label="`More actions for ${member.name}`"
-          :items="ownerMenuItems"
-          @select="onOwnerMenu"
-        />
-      </div>
-
-      <!-- Skills -->
-      <PlayerSkillsTab
-        v-if="activeTab === 'skills'"
-        :member="member"
-        :override-scores="overrideScores"
-        :rolls="rolls"
-        @roll="onChildRoll"
-      />
-
-      <!-- Features -->
-      <PlayerFeaturesTab
-        v-else-if="activeTab === 'features'"
-        :member="member"
-        :wildshape-monster="beastMonster ?? undefined"
-        :is-owner="isOwner"
-        :can-manage="canManage"
-        :minding="isMindingThis"
-      />
-
-      <!-- Combat -->
-      <PlayerCombatTab
-        v-else-if="activeTab === 'combat'"
-        :member="member"
-        :wildshape-monster="beastMonster ?? undefined"
-        :rolls="rolls"
-        @roll="onChildRoll"
-      />
-
-      <!-- Inventory (DM only: the player has it in their nav) -->
-      <CharacterInventory
-        v-else-if="activeTab === 'inventory'"
-        :member-id="resolvedMemberId ?? null"
-        :show-stash="false"
-      />
-
-      <!-- Lore -->
-      <PlayerLoreTab
-        v-else-if="activeTab === 'lore'"
-        :member="member"
-        :is-owner="isOwner"
-      />
-
-      <!-- Wild Shape -->
-      <PlayerWildShapeTab
-        v-else-if="activeTab === 'wildshape'"
-        :member="member"
-        :can-manage="canManage"
-      />
-
-      <!-- Kin (#1083). The DM's party page passes a memberId and edits; the player portal
-           (and the DM playing it) reads only what the player may know. -->
-      <FamilyBlock
-        :person="personKey('pc', member.id)"
-        :player="!props.memberId"
-        :title="props.memberId ? 'Family' : 'Your family'"
-        framed
-      />
-    </template>
+    </div>
 
     <RollToast :result="lastRoll" />
 
@@ -180,6 +198,7 @@ import { sheetMember } from "./sheetMember";
 import { useRoute, useRouter } from "vue-router";
 import { INVENTORY_LINK, DEFAULT_INVENTORY_LINK } from "@/components/player/inventoryLink";
 import { useWildshapeDruid } from "@/composables/player/useWildshapeDruid";
+import { usePlayerSessionState } from "@/composables/campaign/useCampaignSession";
 import { scrollParentOf } from "@/lib/scrollParent";
 import { useAuthStore } from "@/stores/auth";
 import { useTableUiStore } from "@/aiTable/public/table";
@@ -217,7 +236,7 @@ import OverflowMenu from "@/components/common/overlays/OverflowMenu.vue";
 import MemorialBanner from "@/components/memorials/MemorialBanner.vue";
 import { useCampaignMemorials } from "@/composables/memorials/useMemorials";
 
-// Skills is the tab the sheet opens on and stays static; the others, the
+// Skills is the tab the sheet opens on between sessions and stays static; the others, the
 // shapeshifter section and the retire dialog load when first shown.
 
 const PlayerCombatTab = lazyPanel(() => import("@/components/player/PlayerCombatTab.vue"));
@@ -353,12 +372,34 @@ const ALL_TABS = [
 type TabId = (typeof ALL_TABS)[number]["id"];
 const isPhone = useBelow("sm");
 
+// ── In play (#1437 y3) ─────────────────────────────────────────────────────────
+// While a session runs, a player's sheet leads with Combat and leaves out the ability table the Hearth already shows.
+// The layout holds this same query, so it costs no request. The DM's party page is never "in play".
+const session = usePlayerSessionState(() => campaign.activeCampaignId);
+// `isLoading`, not "no data": with no campaign, or offline, the answer never comes and the sheet must still draw.
+const sessionUnknown = computed(() => !props.memberId && session.isLoading.value);
+const inPlay = computed(() => !props.memberId && session.data.value?.isRunning === true);
+const IN_PLAY_ORDER: readonly TabId[] = ["combat", "features", "skills", "lore"];
+
 // Wild Shape tab is only visible for Druids (or if somehow wildshaped)
-const visibleTabs = computed(() =>
-  ALL_TABS.filter((t) => {
+const visibleTabs = computed(() => {
+  const tabs = ALL_TABS.filter((t) => {
     if (t.id === "inventory") return !!props.showInventory;
     return t.id !== "wildshape" || isDruid.value || !!activeWildshape.value;
-  }),
+  });
+  if (!inPlay.value) return tabs;
+  const rank = (id: TabId) => (IN_PLAY_ORDER.includes(id) ? IN_PLAY_ORDER.indexOf(id) : IN_PLAY_ORDER.length);
+  return tabs.sort((a, b) => rank(a.id) - rank(b.id));
+});
+// The tab the page opens on is settled once per campaign: a session starting while someone reads must not pull the tab
+// out from under them.
+const opensOn = ref<TabId>("skills");
+watch(
+  [() => campaign.activeCampaignId, sessionUnknown],
+  () => {
+    if (!sessionUnknown.value) opensOn.value = inPlay.value ? "combat" : "skills";
+  },
+  { immediate: true },
 );
 // The tab lives in ?tab= so /party/<id>?tab=inventory deep-links, and so the sheet's
 // "open inventory" links can switch it. Read each time, never copied, so a followed link
@@ -368,7 +409,7 @@ const router = useRouter();
 const activeTab = computed<TabId>({
   get() {
     const asked = route.query.tab;
-    return visibleTabs.value.find((t) => t.id === asked)?.id ?? "skills";
+    return visibleTabs.value.find((t) => t.id === asked)?.id ?? opensOn.value;
   },
   set(tab) {
     void router.replace({ query: { ...route.query, tab } });

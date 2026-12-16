@@ -231,10 +231,10 @@ export function useCampaignSystemClasses(enabled: () => boolean = () => true) {
  *  blocklist doesn't apply: ClassesTab only toggles SRD classes, custom ones are
  *  always available. */
 export function useCampaignCustomClasses(enabled: () => boolean = () => true) {
-  const { data: all, isLoading } = useAllCustomClasses(enabled);
+  const { data: all, isLoading, isError } = useAllCustomClasses(enabled);
   const campaign = useCampaignStore();
   const data = computed(() => allowedCampaignScoped(all.value, campaign.activeCampaignId));
-  return { data, all, isLoading };
+  return { data, all, isLoading, isError };
 }
 
 export function useDeleteCustomClass() {

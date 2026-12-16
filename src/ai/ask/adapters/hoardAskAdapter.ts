@@ -7,9 +7,10 @@
  *    (`source_type: "prepared"`, like the Loot panel's own Prepare), so the DM drops them from the place's Loot panel
  *    (`dispatch_loot`). The result reads "Hoard put in <place>" and opens the place. Nothing is written without a Where,
  *    so a hoard with no Where has no `create`.
- *  - Always: **Copy** (the hoard as text), and, with no Where, **Drop in chat** (one currency drop and one item drop per
- *    item through `useDropItem`, so the DM's own Need or Greed choice applies and a cancel stops the rest). The chat drop is the DM's own path: the
- *    Familiar is a DM-lens panel and the chat writes are RLS-guarded as they are for the Loot panel.
+ *  - Always: **Copy** (the hoard as text), and, with no Where, **Drop in chat** (one currency drop, then each item given
+ *    through `useGiveLoot`, the path "Give to…" takes; where the Need or Greed rule asks, the DM picks roll, free or a hero
+ *    per item, and a cancel stops the rest). The chat drop is the DM's own path: the Familiar is a DM-lens panel and the
+ *    chat writes are RLS-guarded as they are for the Loot panel. A magic item goes out unidentified, as a vault entry does.
  * No price is shown anywhere, and the record needs no `ai_provenance`: no model is involved.
  */
 import { computed, nextTick, ref } from "vue";
@@ -19,7 +20,8 @@ import { askString, readAskInputs } from "@/ai/ask/askInputs";
 import { hoardPlacementRows, readHoard, rerollHoardPart, resolveTier, rollHoard, type HoardEnv } from "@/ai/ask/adapters/hoardRoll";
 import { useAllLocations } from "@/composables/locations/useLocations";
 import { useActiveParty } from "@/composables/party/useActiveParty";
-import { useDropItem } from "@/composables/campaign/useLootDropChoice";
+import { useLootDropChoice, useLootDropPolicy } from "@/composables/campaign/useLootDropChoice";
+import { useGiveLoot, type GiveTarget } from "@/composables/campaign/useGiveLoot";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
 import { useCurrency } from "@/composables/currency/useCurrency";
 import { useItemIndex } from "@/composables/items/useItemIndex";
@@ -43,7 +45,9 @@ export default function useHoardAskAdapter(): AskRollAdapter {
   const { data: locations, isPending: locationsPending } = useAllLocations(() => wanted.value);
   const createLoot = useCreateLootPlacements();
   const { sendCurrencyDrop } = useCampaignMessages();
-  const { dropItem } = useDropItem();
+  const { giveItem } = useGiveLoot();
+  const { asks } = useLootDropPolicy();
+  const { ask } = useLootDropChoice();
 
   const env = computed<HoardEnv>(() => ({ currency: currency.value, pool: index.data.value ?? [] }));
 
@@ -82,8 +86,19 @@ export default function useHoardAskAdapter(): AskRollAdapter {
         for (const item of hoard.items) {
           const entry = item.ref === null ? undefined : index.data.value?.find((it) => it.id === splitItemRef(item.ref ?? "").entryId);
           // The DM's own drop choice (Need or Greed roll, free, give) applies per item; a cancel stops the rest.
-          const dropped = await dropItem(item.name, item.ref, 1, entry?.rarity ?? null, { imageUrl: entry?.image_url ?? null });
-          if (!dropped) return { label: "Drop in chat", ok: false, credits: 0, error: `Stopped: dropped ${said()}.` };
+          let target: GiveTarget = { mode: "free" };
+          if (asks.value) {
+            const choice = await ask(item.name);
+            if (!choice) return { label: "Drop in chat", ok: false, credits: 0, error: `Stopped: dropped ${said()}.` };
+            target = choice.mode === "give" ? { mode: "hero", memberId: choice.partyMemberId } : { mode: choice.mode };
+          }
+          const given = await giveItem(
+            { name: item.name, itemRef: item.ref, rarity: entry?.rarity ?? null, imageUrl: entry?.image_url ?? null, description: null, isContainer: false, quantity: 1 },
+            target,
+            1,
+          );
+          // giveItem has already told the DM why it failed.
+          if (!given) return { label: "Drop in chat", ok: false, credits: 0, error: `Dropped ${said()}, then it failed.` };
           itemsDropped++;
         }
       } catch (cause) {

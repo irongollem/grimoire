@@ -11,6 +11,8 @@ const confirmMock = vi.fn();
 const push = vi.fn();
 const toastError = vi.fn();
 const toastInfo = vi.fn();
+const takeSeat = vi.fn();
+const seat = { linkedPartyMemberId: null as string | null };
 const refetchReviews = vi.fn();
 
 vi.mock("@/composables/memorials/useMemorials", async (importOriginal) => ({
@@ -26,8 +28,11 @@ vi.mock("@/composables/party/useCharacterContentReviews", async (importOriginal)
   const actual = await importOriginal<typeof import("@/composables/party/useCharacterContentReviews")>();
   return { ...actual, useCharacterContentReviews: () => ({ refetch: refetchReviews }) };
 });
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({}) }));
-vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({}) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ switchToCampaign: vi.fn() }) }));
+vi.mock("@/stores/auth", () => ({
+  useAuthStore: () => ({ refreshMembership: vi.fn(), get linkedPartyMemberId() { return seat.linkedPartyMemberId; } }),
+}));
+vi.mock("@/composables/party/useParty", () => ({ useSetActiveCharacter: () => ({ mutateAsync: takeSeat }) }));
 vi.mock("@/composables/party/useCharacterPool", () => ({
   useAttachCharacter: () => ({ mutateAsync: attach, isPending: false }),
   useDetachCharacter: () => ({ mutateAsync: detach, isPending: false }),
@@ -47,7 +52,7 @@ function mountCard(label = "Wizard") {
 }
 
 async function openPicker(wrapper: ReturnType<typeof mountCard>) {
-  await wrapper.findAll("button").find((b) => b.text() === "Attach")?.trigger("click");
+  await wrapper.findAll("button").find((b) => b.text() === "Join a campaign")?.trigger("click");
 }
 
 function tableButton(wrapper: ReturnType<typeof mountCard>, name: string) {
@@ -199,5 +204,47 @@ describe("CharacterPoolCard menu", () => {
 
   it("shows no waiting marker when nothing is benching an attached character", () => {
     expect(attached().find("[data-testid='waiting-marker']").exists()).toBe(false);
+  });
+});
+
+describe("CharacterPoolCard Continue (#1437 y6)", () => {
+  beforeEach(() => {
+    takeSeat.mockReset();
+    push.mockReset();
+    toastError.mockReset();
+  });
+
+  async function pressContinue() {
+    const wrapper = mount(CharacterPoolCard, {
+      props: { character, classLabel: "Wizard", attachedCampaign: open, availableCampaigns: [open], waitingCount: 0 },
+      global: { stubs: { FocalImage: true, OverflowMenu: true, RulesetBounceDialog: true } },
+    });
+    await wrapper.findAll("button").find((b) => b.text() === "Continue")!.trigger("click");
+    await flushPromises();
+  }
+
+  // Bug caught: with two characters at one table, Continue on the second opening the first.
+  it("takes the seat for this character when another of mine holds it", async () => {
+    seat.linkedPartyMemberId = "pm2";
+    await pressContinue();
+    expect(takeSeat).toHaveBeenCalledWith("pm1");
+    expect(push).toHaveBeenCalledWith({ name: "play" });
+  });
+
+  // Bug caught: every Continue writing the seat, ringing the whole table for nothing.
+  it("writes nothing when this character already holds the seat", async () => {
+    seat.linkedPartyMemberId = "pm1";
+    await pressContinue();
+    expect(takeSeat).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledWith({ name: "play" });
+  });
+
+  // Bug caught: a refused seat change opening the other character as if it had worked.
+  it("stays on Home and says so when the seat cannot be taken", async () => {
+    seat.linkedPartyMemberId = "pm2";
+    takeSeat.mockRejectedValue(new Error("refused"));
+    await pressContinue();
+    expect(toastError).toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
   });
 });

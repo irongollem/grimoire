@@ -1,5 +1,6 @@
 import { computed, inject, provide, ref, watch, type InjectionKey } from "vue";
 import { useBulkSelection } from "@/composables/useBulkSelection";
+import { count } from "@/lib/usage/usageBuffer";
 import { useCombatantDamage } from "@/composables/encounters/useRunnerCombatant";
 import { useCombatantConditions } from "@/composables/encounters/useRunnerConditions";
 import { useToast } from "@/composables/useToast";
@@ -87,6 +88,8 @@ export function useRunnerGroupActions() {
         if (line) news.push(line);
       }
       if (news.length) toast.info(news.join(" "));
+      // One hit on several creatures is one thing the DM did (#1437 d1).
+      if (owed.length) count("action", "damage");
       await settle(owed);
     });
   }
@@ -99,6 +102,7 @@ export function useRunnerGroupActions() {
         const refused = store.adjustHp(c.instance_id, amount) === "healing-refused-dead";
         (refused ? dead : healed).push(c.name);
       }
+      if (healed.length) count("action", "heal");
       const lines: string[] = [];
       if (healed.length) lines.push(`Healed ${healed.join(", ")} for ${amount}.`);
       if (dead.length) lines.push(`Healing cannot bring back the dead (${dead.join(", ")}). Revive them from the party tracker.`);

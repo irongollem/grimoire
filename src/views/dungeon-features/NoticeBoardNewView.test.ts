@@ -5,9 +5,14 @@ import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import NoticeBoardNewView from "./NoticeBoardNewView.vue";
 
-const mocks = vi.hoisted(() => ({ push: vi.fn(), create: vi.fn(), campaignId: "camp-1" as string | null }));
+const mocks = vi.hoisted(() => ({ push: vi.fn(), create: vi.fn(), place: vi.fn(), toastError: vi.fn(), at: undefined as string | undefined, campaignId: "camp-1" as string | null }));
 
-vi.mock("vue-router", () => ({ useRouter: () => ({ push: mocks.push }) }));
+vi.mock("vue-router", () => ({
+  useRouter: () => ({ push: mocks.push }),
+  useRoute: () => ({ query: mocks.at ? { at: mocks.at } : {} }),
+}));
+vi.mock("@/composables/locations/useLocationPlacements", () => ({ useCreateLocationPlacement: () => ({ mutateAsync: mocks.place }) }));
+vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: mocks.toastError, fromError: (_e: unknown, m: string) => m }) }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: ref(mocks.campaignId) }) }));
 vi.mock("@/composables/noticeBoards/useNoticeBoards", () => ({
   useCreateNoticeBoard: () => ({ mutateAsync: mocks.create }),
@@ -22,6 +27,7 @@ describe("NoticeBoardNewView", () => {
     setActivePinia(createPinia());
     vi.clearAllMocks();
     mocks.campaignId = "camp-1";
+    mocks.at = undefined;
     mocks.create.mockResolvedValue({ id: "board-1" });
   });
 
@@ -40,7 +46,36 @@ describe("NoticeBoardNewView", () => {
       name: "The Notice Board at The Pulled Sugar Inn",
       surface: "planks",
     });
-    expect(mocks.push).toHaveBeenCalledWith("/dungeon-craft?tab=notice-boards");
+    expect(mocks.push).toHaveBeenCalledWith("/locations?tab=notice-boards");
+  });
+
+  // Bug: "+ New notice board here" makes a board that hangs nowhere, or lands on the list instead of the place.
+  it("with ?at= hangs the new board at that place and returns to it", async () => {
+    mocks.at = "inn-1";
+    const w = mountView();
+    await w.get("input").setValue("The Gilded Wall");
+    await find(w, "Create")?.trigger("click");
+    await flushPromises();
+    expect(mocks.place).toHaveBeenCalledWith({ location_id: "inn-1", notice_board_id: "board-1" });
+    expect(mocks.push).toHaveBeenCalledWith("/locations?at=inn-1");
+  });
+
+  // Bug: a failed placement swallowing the board that was made, leaving it unreachable.
+  it("when the placement fails the board still exists: toast and open it", async () => {
+    mocks.at = "inn-1";
+    mocks.place.mockRejectedValueOnce(new Error("nope"));
+    const w = mountView();
+    await w.get("input").setValue("The Gilded Wall");
+    await find(w, "Create")?.trigger("click");
+    await flushPromises();
+    expect(mocks.toastError).toHaveBeenCalled();
+    expect(mocks.push).toHaveBeenCalledWith("/notice-boards/board-1");
+  });
+
+  it("Cancel from a place goes back to that place", async () => {
+    mocks.at = "inn-1";
+    await find(mountView(), "Cancel")?.trigger("click");
+    expect(mocks.push).toHaveBeenCalledWith("/locations?at=inn-1");
   });
 
   it("starts on cork, the tavern board", async () => {

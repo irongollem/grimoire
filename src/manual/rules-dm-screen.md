@@ -7,7 +7,7 @@ summary: A quick-reference grid of standard D&D 5e rules, no page-flipping requi
 keywords: dm screen, quick reference, conditions, actions, cover, exhaustion, death saves, skills, dc, spellcasting, equipment
 ---
 
-The **DM Screen** tab in the Reliquary (**Compendium → Reliquary**, `/rules` → DM Screen) is a built-in, always-available quick-reference: the tables you'd otherwise keep on a physical screen at the table.
+The **DM Screen** tab in the Reliquary (**Library → Reliquary**, `/rules` → DM Screen) is a built-in, always-available quick-reference: the tables you'd otherwise keep on a physical screen at the table.
 
 ## What's covered
 
@@ -25,7 +25,7 @@ This reference is static: it isn't affected by your campaign's custom rules and 
 
 ### Look up a rule in the middle of a fight
 
-1. Open **Compendium → Reliquary** in the sidebar. **DM Screen** is the first tab.
+1. Open **Library → Reliquary** in the sidebar. **DM Screen** is the first tab.
 2. Click the section you need: **Combat**, **Ability Checks**, **Environment**, **Spellcasting** or **Equipment & Services**.
 3. Scan the tables. On a wide screen they sit in two columns so you can read a name and its description side by side.
 

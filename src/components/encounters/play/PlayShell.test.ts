@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { mount } from "@vue/test-utils";
+import { defineComponent, h, markRaw, onBeforeUnmount, shallowRef, type Component } from "vue";
 import { useAppUiStore } from "@/stores/ui/app";
 import PlayShell from "./PlayShell.vue";
 
@@ -74,14 +75,37 @@ describe("PlayShell", () => {
     expect(w.find("[data-testid=foot]").exists()).toBe(true);
   });
 
-  // Bug caught: the app's own sidebar left over a fight with no map or on a phone.
-  it("takes the whole window in every mode and gives it back", () => {
+  // Bug caught: the app's bars left over a fight in one card mode, or the runner losing the sidebar's rail (#1437).
+  it("drops the app's bars and keeps the rail in every mode, and gives both back", () => {
     const ui = useAppUiStore();
     for (const cardMode of ["column", "slip", "full"] as const) {
       const w = mountShell({ cardMode });
-      expect(ui.editorFocus).toBe(true);
+      expect([ui.editorFocus, ui.focusSidebar]).toEqual([true, "rail"]);
       w.unmount();
-      expect(ui.editorFocus).toBe(false);
+      expect([ui.editorFocus, ui.focusSidebar]).toEqual([false, "none"]);
     }
+  });
+
+  // Bug caught: the runner's rail carried onto a chromeless editor opened from it, which only ever sets editorFocus.
+  it("leaves no sidebar behind for a chromeless screen that replaces it", async () => {
+    const ui = useAppUiStore();
+    // As the Cartographer editors and the Book Nook studio do it: in setup, not on mount.
+    const Chromeless = defineComponent({
+      setup() {
+        ui.editorFocus = true;
+        onBeforeUnmount(() => { ui.editorFocus = false; });
+        return () => h("div");
+      },
+    });
+    const screen = shallowRef<Component>(markRaw(PlayShell));
+    const w = mount(
+      defineComponent({ setup: () => () => h(screen.value, { leftLabel: "Left", rightLabel: "Right" }) }),
+      { global: { stubs: { ResizeHandle: true } } },
+    );
+    expect(ui.focusSidebar).toBe("rail");
+    screen.value = markRaw(Chromeless);
+    await w.vm.$nextTick();
+    expect([ui.editorFocus, ui.focusSidebar]).toEqual([true, "none"]);
+    w.unmount();
   });
 });

@@ -1,12 +1,12 @@
 <template>
   <div class="max-w-lg space-y-8">
-    <PlayerSettingsDisplayName />
+    <PlayerSettingsDisplayName v-if="atTable" />
     <PlayerSettingsInstall />
     <PlayerSettingsSongs />
-    <PlayerSettingsCharacterClaim />
-    <PlayerSettingsSessions />
-    <PlayerSettingsCalendar />
-    <PlayerSettingsNavigation />
+    <PlayerSettingsCharacterClaim v-if="atTable" />
+    <PlayerSettingsSessions v-if="atTable" />
+    <PlayerSettingsCalendar v-if="atTable" />
+    <PlayerSettingsNavigation v-if="atTable" />
     <PlayerSettingsNotifications />
     <PlayerSettingsAppearance />
     <PicturesSetting />
@@ -15,28 +15,34 @@
 
     <!-- Legal -->
     <div class="flex items-center gap-5 pt-2 pb-6">
-      <a
+      <AppButton
+        variant="ghost"
+        size="inline-touch"
         :href="legalUrl('privacy')"
         target="_blank"
         rel="noopener noreferrer"
-        class="text-label text-muted-foreground hover:text-foreground transition-colors"
-      >
-        Privacy Policy
-      </a>
+        class="text-label"
+        label="Privacy Policy"
+      />
       <span class="text-border text-xs">·</span>
-      <a
+      <AppButton
+        variant="ghost"
+        size="inline-touch"
         :href="legalUrl('terms')"
         target="_blank"
         rel="noopener noreferrer"
-        class="text-label text-muted-foreground hover:text-foreground transition-colors"
-      >
-        Terms of Service
-      </a>
+        class="text-label"
+        label="Terms of Service"
+      />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed } from "vue";
+import { useTableUiStore } from "@/aiTable/public/table";
+import { useAuthStore } from "@/stores/auth";
+import AppButton from "@/components/common/controls/AppButton.vue";
 import { legalUrl } from "@/lib/marketing";
 import AccountSummarySection from "@/components/account/AccountSummarySection.vue";
 import PicturesSetting from "@/components/account/PicturesSetting.vue";
@@ -49,4 +55,10 @@ import PlayerSettingsCalendar from "@/components/player/PlayerSettingsCalendar.v
 import PlayerSettingsNavigation from "@/components/player/PlayerSettingsNavigation.vue";
 import PlayerSettingsNotifications from "@/components/player/PlayerSettingsNotifications.vue";
 import PlayerSettingsAppearance from "@/components/player/PlayerSettingsAppearance.vue";
+
+const auth = useAuthStore();
+const tableUi = useTableUiStore();
+// A player with no campaign has no name at a table, no seat to claim for, no sessions and no tabs to order: those
+// sections would only offer controls that do nothing (#1437 y6).
+const atTable = computed(() => auth.isPlayer || !!tableUi.playingAs);
 </script>

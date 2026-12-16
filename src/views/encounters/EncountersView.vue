@@ -21,6 +21,7 @@
       />
       <ListCreateButton
         label="New Encounter"
+        quick="encounter"
         mobile-label="Encounter"
         @click="handleNew"
       />

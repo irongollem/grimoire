@@ -6,7 +6,7 @@ The player portal is a completely separate interface from the DM app. When a pla
 
 Key differences from the DM app:
 
-- Different layout (`PlayerLayout.vue` vs `DefaultLayout.vue`) with a mobile-first bottom nav bar instead of a sidebar
+- Different layout (`PlayerLayout.vue` vs `DefaultLayout.vue`) with its own nav: a bottom bar on a phone, a touch rail on a landscape tablet, a sidebar on a laptop (see Player Navigation)
 - Navigation is curated around what a player actually needs at the table: character sheet, inventory, quests, journal, etc.
 - All data is role-filtered: players only see what the DM has explicitly shared
 - A persistent live-encounter panel appears automatically when the DM starts a fight
@@ -77,7 +77,7 @@ newest listed character's). Nothing shared with one character, or kept from some
 
 Shared pieces the player pages are built from, so a new page reaches for them rather than re-deriving:
 
-- **No page heading in the player shell.** `PlayerLayout`'s top bar names every page from `route.meta.title` (on a phone it leads the bar, from md up it sits centred), so a player page draws no `PageHeader`, title or subtitle of its own. A page's actions go beside what they act on, never in a header row above the content; a sub-page sets `meta.back` and the bar draws its chevron (see Player Navigation).
+- **No page heading in the player shell.** `PlayerLayout`'s top bar names every page from `route.meta.title` (on a phone it leads the bar, from md up it sits centred), so a player page draws no `PageHeader`, title or subtitle of its own. A page's actions go beside what they act on, never in a header row above the content; a sub-page sets `meta.back` and the bar draws its chevron (see Player Navigation); a picker opened from several pages also sets `meta.backToOrigin`, which returns to the page it was opened from. On a phone during a fight the page's name (on Home, the wordmark) takes a line of its own under the controls, which are all 44px.
 - **`OverflowMenu`** (`src/components/common/overlays/`) holds a card's secondary actions in one menu, destructive ones last. Champions and pool cards use it; a card shows one clear primary action beside it.
 - **`RichTextEditor toolbar="focus"`** shows a field's toolbar only while it has focus, as one sideways-scrolling row; the default stays the full toolbar for every other caller. The Lore tab uses it.
 - **`TabBar`** takes a per-tab `dot` for "something new inside" and fades the edges of a sideways-scrolling row, keeping the selected tab in view.
@@ -121,26 +121,28 @@ column itself).
 
 ## Player Navigation
 
-Navigation is a fixed bottom bar with mobile-optimised slot counts: **4 items on mobile**, **7 on tablet**. Items beyond the slot limit are accessible via a "More" bottom sheet. Players can reorder nav items in Settings to promote their most-used sections to the quick bar.
+The portal wears one of three navs, chosen by the screen and followed live (`usePlayerNavMode`, #1437 y5), so a trackpad attached to an iPad swaps the rail for the sidebar:
 
-**No-membership state (#729/#730):** a player-mode user with no campaign
-membership sees a single nav tab — **Home** (`/play/home`, "Adventurer's
-Rest") — because every campaign-scoped tab would only bounce off the router
-guard (`usePlayerNavPrefs` collapses the list; playing a character at the AI table keeps the full nav).
-Home is also present, last by default, for players mid-campaign: it is the
-cross-campaign character pool, campaign list and join-by-code entry. The
-standalone-capable routes (`play-home`, character create/edit, the species and
-background pickers) carry `meta.playerStandalone` and work with no membership
-at all; everything else under `/play` redirects a role-less player to Home.
+- **Bar** (`PlayerBottomNav`): phones and portrait tablets. **4 tabs** on a phone, **7** from `sm` (40rem) up, then **More**.
+- **Rail** (`PlayerNavRail`): a touch screen 64rem and wider (a landscape tablet). The campaign mark, the first 7 tabs with glyph and label, **More**, and **Search** at the foot.
+- **Sidebar** (`PlayerSidebar`): wherever the DM's sidebar would serve (a fine pointer from 48rem, `BAR_NAV_QUERY`, #575). Every tab by group (Play, World, Rules, Between sessions) with **Home**, **Hall of the Fallen** and **Settings** at the foot, and the campaign switcher and the Search box at the top, so the top bar drops its wordmark and campaign name; folded, the sidebar has no room for the wordmark and the bar draws it again. It folds to glyphs (its button, or mod+\\); folded by default below 64rem (`useSidebarFold`).
 
-**Where you are, and what is new (#973).** The player top bar names the page at every width, from `route.meta.title`: on a phone it leads the bar, as the DM's top bar does, and from md up it sits in the bar's centre between the wordmark and the table's state (the in-game date yields to it below lg). Adventurer's Rest keeps the wordmark on a phone. No player page draws a heading of its own: the title block, subtitle and gold rule that `PageHeader` used to put above every page pushed the content a third of the way down the screen, and the maintainer took them out on 14 Nov 2026 ("I already know where I am"). A page's actions sit beside what they act on: Add companion is a "+" ending the *Your company* rubric, the Journal's sort and New Entry end its tab row (`.tab-bar-end` carries Vellum's tab rule on under them; on a phone only the "+" stays beside the tabs and sort drops to a row below), New Character ends the Champions list, and a sub-page's way back is a chevron beside its name in the bar (`meta.back`, the Species and Background pickers). The Bestiary's tab chip shows only when there is a second tab. Unread cues: a handout, quest, puzzle, DM note or Chronicle entry shared with you lights the Journal tile, the More button (or the pinned Journal item) and its journal tab, from `usePlayerUnread`, which reads the one `get_my_unread` set the journal cards read, so the nav dot and card dot cannot disagree. `TabBar` takes a per-tab `dot` and, when given a sideways-scrolling row, fades its edges and keeps the selected tab in view. The More sheet opens with the campaign you are in and who you are playing, as the DM's does; the campaign list lives in one sheet (`PlayerCampaignsSheet`).
+`PlayerLayout` lays them out left to right: rail or sidebar, encounter panel, page, side dock. The side dock (Search, Chat) takes its column only on a screen 110rem or wider; below that it slides over the page inside the content row, as the DM's does, because beside the sidebar and the fight panel a laptop left the sheet a third of the screen. The encounter panel opens when a fight reaches the player and closes when it ends. Only the bar takes room at the foot of the page, and only it lifts the Moments cards (`MomentsHost`'s `barShown`). Tabs past a bar's or the rail's slots are in the "More" sheet, and More carries a dot for anything new behind it (`unreadBehindMore`).
+
+The default order follows the character (#1437 y4): a caster (a spell slot with a maximum above 0 that is not temporary; feat or species spells do not count) leads with Hearth, Character, Spellbook, Inventory, Journal, everyone else with Hearth, Character, Inventory, Journal, Spellbook (`defaultPlayerNav`, `src/lib/playerNav.ts`). One saved order serves all three navs (the sidebar keeps it within each group; its foot is fixed). A saved order wins and Settings has **Reset to default**; the caster flag is cached per character so the bar does not reshuffle while the party loads. The Hearth tab carries the number of new handouts and a rest the DM called (`useHearthWaiting`). It also counts the running session's open loot, the same rows the Hearth shows as claim cards (#1437 t7): `useOpenLoot` reads them in one narrow query (the loot rows still open since the session began, newest 50), so no page loads the chat history for a badge (#999). Between sessions loot is not counted. Players can reorder nav items in Settings (the drag list is `components/common/controls/ReorderList.vue`, and `applySavedOrder` in `lib/savedOrder.ts` places a tab the saved order does not mention).
+
+**Search** (#1437 y5) is on every player screen of a player with a campaign: a button in the top bar (bar), the rail's foot, the sidebar's box, and mod+k. `PlayerLookupPanel` loads on first use: with a sidebar it is the side dock's **Search** tab, else a full-height sheet. It covers what this player may see: their features, spells, inventory and the party stash, their journal and the Party Journal (without the fallen's character notes), DM notes, quests and handouts, the Compendium, house rules and Codex (deities included), the feats of the table's edition, discovered creatures, and the portal's pages (`usePlayerLookupReads`, read through the player's own access).
+
+**No-membership state (#729/#730, #1437 y6):** a player-mode user with no campaign membership gets **no nav at all**, no bar, rail or sidebar: there is nothing to switch between (playing a character at the AI table keeps the full nav). What the nav would have held is elsewhere: a page other than `/play/home` draws a back button to it in the top bar unless its route names its own `meta.back`, **Reload to update** moves into the account menu, which also gets **New campaign** (it opens the campaigns sheet the header's switcher would), the top bar keeps its wordmark but has no Search (and mod+k does nothing: what it finds is on pages the guard sends them home from), and Hall of the Fallen is a link on Home. The standalone routes (`play-home`, `play-fallen`, character create/edit, the species and background pickers, `play-settings`) carry `meta.playerStandalone` and work with no membership at all; everything else under `/play` redirects a role-less player to Home.
+
+**Where you are, and what is new (#973).** The player top bar names the page at every width, from `route.meta.title`: on a phone it leads the bar, as the DM's top bar does, and from md up it sits in the bar's centre, between the wordmark (in the sidebar instead, on a sidebar screen) and the table's state (the in-game date yields to it below lg). Adventurer's Rest keeps the wordmark on a phone. No player page draws a heading of its own: the title block, subtitle and gold rule that `PageHeader` used to put above every page pushed the content a third of the way down the screen, and the maintainer took them out on 14 Nov 2026 ("I already know where I am"). A page's actions sit beside what they act on: Add companion is a "+" ending the *Your company* rubric, the Journal's sort and New Entry end its tab row (`.tab-bar-end` carries Vellum's tab rule on under them; on a phone only the "+" stays beside the tabs and sort drops to a row below), New Character ends the Champions list, and a sub-page's way back is a chevron beside its name in the bar (`meta.back`, the Species and Background pickers). The Bestiary's tab chip shows only when there is a second tab. Unread cues: a handout, quest, puzzle, DM note or Chronicle entry shared with you lights the Journal tile, the More button (or the pinned Journal item) and its journal tab, from `usePlayerUnread`, which reads the one `get_my_unread` set the journal cards read, so the nav dot and card dot cannot disagree. `TabBar` takes a per-tab `dot` and, when given a sideways-scrolling row, fades its edges and keeps the selected tab in view. The More sheet opens with the campaign you are in and who you are playing, as the DM's does; the campaign list lives in one sheet (`PlayerCampaignsSheet`), which the More sheet's row, the header's campaign name (lg and up), the rail's mark, the sidebar's switcher and the Hearth's title open (`useAppUiStore().playerCampaignsOpen`, #1437 y8). Each row names the character played there ("No character yet" for an empty seat; a character looked after for someone else is named only in the active campaign, else "Playing a character"), and the foot takes an invite link or token (`InviteJoinForm`, `lib/inviteToken.ts`, the same box as Home) above New Campaign.
 
 **New people, places, handouts, notes, puzzles, quests and notice boards are an unread reveal, judged by the server.** `get_my_unread` returns one row per person, place, handout, note, puzzle, quest and notice board revealed to the caller's character that is still shared with them, was not an inherited share, and has not been read since the reveal (the reveal is in the `reveals` log, the read is the caller's own `player_read_items` row of type `npc`, `location`, `handout`, `note`, `puzzle`, `quest` or `notice_board`, stamped with the server's clock by a trigger, so the client sends no `read_at`). For a character the player does not own, a reveal from before they sat down (`campaign_members.seated_at`) is not news. A DM's later edit to something already shared never lights it again. `useMyUnread` reads it under the `reveals` query root (so the reveal ring refreshes it, and so does an unshare or a hidden beat through the `npcs`, `locations`, `scriptorium_documents`, `notes`, `puzzle_rooms`, `quests` and `quest_beats` rings); a DM playing a character passes that member. A 'note' row is a DM note or a Chronicle entry (a note linked to a session), and `usePlayerUnread` sorts them by that link. A note or puzzle is revealed when its audience widens to include the member; a quest is one row (titled by the quest, listed only while the Quest Log lists its status) that lights when one of its beats is newly shown to the member, so a newly shown beat makes its quest news again. A board (titled by its name, listed only while revealed) lights when it goes up for the character or a notice goes up on it, and a board hiding or a notice coming down rings the `notice_boards` and `notice_board_pins` signals into the same root. A DM edit never lights any of them. Canon rows: a secret is news when it is revealed or its audience widens to the member (hiding keeps the row, re-revealing does not relight it); a truth only once told, and the member sees it, at the tell, a later `known_to` link to them, or knowledge widening to all; a lore entry when it is shared with the member; a passage when it is told to them or its audience widens. A late joiner's inherited canon, a faction join and the player's own writing are never news. The server stamps `canon_entries.revealed_at` and `canon_lore_passages.told_at` itself, so a client-sent time cannot move them. `canon_entries`, `canon_lore_passages`, `world_links` and `faction_party_members` ring the same root. The People and Atlas nav dots, the Journal's Quest Log, Puzzles, DM Notes, Handouts, Notice Boards and World tab dots, the cards inside them (`useIsUnread(kind)`) and the Hearth's "New for you" and "Waiting for you" all read that one set, so they cannot disagree. Marking one of these read drops its row from the cached set at once and then re-reads it.
 
 **The chat dot means unread, and unread is a read position.** `chatUnread.ts` keeps, per viewer and per campaign, the newest message the chat actually displayed, in `localStorage` (the marker is a convenience, so it is per browser, never server state). Only a message the chat shows, from someone else, newer than that marker lights the dot; a refetch after the phone wakes, a reconnect or a campaign switch cannot, and a first visit counts the backlog as read. A skill-check flavour line is drawn inside the roll card that follows it, so it is never a message you could be missing. The earlier model compared the newest message with the previous one in memory and lit up on every re-delivery. `PlayerChatView` no longer exists (it had no route); a quest's claimable loot opens the chat sheet, where the claim lives.
 
-Both player-shell campaign lists — Home's "Your Campaigns" and the hamburger's
-Campaigns sheet — read `usePlayerCampaigns()`, so they show only campaigns this
+Both player-shell campaign lists — Home's "Campaigns waiting for a character" and the
+campaigns sheet — read `usePlayerCampaigns()`, so they show only campaigns this
 account plays in. The sheet used to list every campaign RLS returned and badge
 each one DM or Player, which handed the player shell a sideways route into a
 campaign the other lens owns; see the lens section of `collaboration.md`.
@@ -162,13 +164,13 @@ All nav items defined in `src/lib/playerNav.ts` (`ALL_PLAYER_NAV`), 14 tabs in d
 | `/play/bestiary`  | Bestiary  | Monsters the player has encountered; Wild Forms tab for Druids/Rangers          |
 | `/play/rules`     | Reliquary | Rules reference: Reference, Compendium, Codex, House Rules, Licenses            |
 | `/play/factions`  | Factions  | Factions shared by DM; member factions show known members                       |
-| `/play/home`      | Home      | Cross-campaign character pool, campaign list, join-by-code ("Adventurer's Rest"); `standalone`, last by default (see "No-membership state" above) |
+| `/play/home`      | Home      | Cross-campaign character pool, campaigns waiting for a character, join-by-code ("Adventurer's Rest"); `standalone`, last by default (see "No-membership state" above) |
 
-Quests and Puzzles are not separate nav tabs — they are tabs inside Journal (`/play/journal?tab=quest-log`, `?tab=puzzles`; see "Quest Log" and "Puzzles" below). Two more player-portal destinations exist outside this bottom-nav list entirely: **Champions** (`/play/champions`) is reached via the "My Characters" button on the Character sheet, and **Settings** (`/play/settings`) is reached via the hamburger menu — neither is in `ALL_PLAYER_NAV`.
+Quests and Puzzles are not separate nav tabs — they are tabs inside Journal (`/play/journal?tab=quest-log`, `?tab=puzzles`; see "Quest Log" and "Puzzles" below). Two more player-portal destinations exist outside this nav list entirely: **Champions** (`/play/champions`) is reached via the "My Characters" button on the Character sheet, and **Settings** (`/play/settings`) is reached via the hamburger menu (and the sidebar's foot) — neither is in `ALL_PLAYER_NAV`.
 
 Additional sub-routes not in the nav bar:
 
-- `/play/encounter` — Live encounter view (mobile full-screen; tablet shows sidebar panel)
+- `/play/encounter` — Live encounter view (mobile full-screen; from md up the encounter panel stands beside the page)
 - `/play/quests` — Redirects to `/play/journal?tab=quest-log`
 - `/play/quests/:id` — Quest detail with giver NPC, objectives, rewards, rich text description
 - `/play/notice-boards/:id` — A notice board, full height (`PlayerNoticeBoardView.vue`, route `play-notice-board`, `fullscreenMobile`); see "Notice boards"
@@ -178,14 +180,16 @@ Additional sub-routes not in the nav bar:
 - `/play/character/create` — Character creation wizard / edit tabs
 - `/play/character/edit` — Character edit (same view, edit mode)
 - `/play/character/levelup` — Level-up wizard
-- `/play/species-picker` — Species picker step during character creation
-- `/play/background-picker` — Background picker step during character creation
+- `/play/species` — Species picker step during character creation
+- `/play/background` — Background picker step during character creation
 
 ## Character Sheet (Player)
 
 Route: `/play/character`, name `play-character` (renders `PlayerCharacterView.vue`). Until #977 this was `/play`; the landing is now Hearth, and every link that means "the sheet" (level-up, creation, the pickers, the export) targets `play-character`.
 
 The character sheet is the player's full sheet, one tab from Hearth. When no character is linked, it offers a "Create Character" button or prompts the player to ask their DM.
+
+**During a session** (#1437 y3) it opens on Combat, the tabs run Combat, Features, Skills, Lore, and the ability boxes are left out (the Hearth's Checks have them). Between sessions it opens on Skills with the boxes. The DM's party page is unaffected. Where the sheet itself is at least 56rem wide (a container query, `@4xl`, not the window: the sidebar and the fight panel take their share first) the player's sheet is two columns: notices and header card on the left, tabs and their content on the right.
 
 **Always-visible header section:**
 
@@ -194,7 +198,7 @@ One paper card, laid out like the head of the 2024 character sheet (`PlayerChara
 - Portrait as a plate inset in the paper (`.card-plate`; Vellum frames it in `vellum.css`), name, class, subclass, level, species
 - Reference numbers boxed as on the sheet: Armor Class (calculated from the gear, see party-characters.md) in a shield, then Initiative, Speed, Proficiency and Hit Dice in small frames. A block beside the name from `sm` up, a row of five under the portrait on a phone
 - Hit points: current/max, temp HP, a colour-coded meter (green → amber → red → grey at 0) and the Damage / Heal / Temp controls, touch-sized on a phone; once the header scrolls away a sticky HP strip keeps them in reach. At 0 HP a critical-hit toggle and the Stable / Dead death panel appear (`dyingStatus`, see party-characters.md → Death Saves)
-- Rest, Sleep, the active condition chips (`PlayerConditions`, slotted into the header row) and the add-condition picker. A rest the DM called (`party_members.rest_called`) shows as `RestCallNotice` above the buttons, whose button opens the rest dialog in that mode (party-characters.md, "Rest call")
+- Short rest, Long rest, the active condition chips (`PlayerConditions`, slotted into the header row) and the add-condition picker. A rest the DM called (`party_members.rest_called`) shows as `RestCallNotice` above the buttons, whose button opens the rest dialog in that mode (party-characters.md, "Rest call")
 - Six ability boxes closing the card: full name, the modifier large, the score in an oval on the bottom edge, the save beneath with its proficiency pip. Six across from `sm` up, three by two on a phone. Each ability keeps its colour (as the 2024 books colour-code them), mixed into ink, frame and a faint wash. Every ability is exactly two roll targets, the check and the save, and both answer a hover the same way
 - Custom tracks (per-rule trackers shared by the DM, e.g. Bardic Inspiration, Ki points)
 - Shapeshifter appearance controls (visible only to shapeshifter characters)
@@ -613,7 +617,7 @@ Shows crafting recipes the DM has shared with the player. Recipes are organised 
 
 ### Champions
 
-Route: `/play/champions` (`PlayerChampionsView.vue`) — reached from the "My Characters" button on the Character sheet, not from the bottom nav bar. Unrelated to the separate, admin-managed Hall of Heroes library (see party-characters.md).
+Route: `/play/champions` (`PlayerChampionsView.vue`) — reached from the "My Characters" button on the Character sheet, not from the nav. Unrelated to the separate, admin-managed Hall of Heroes library (see party-characters.md).
 
 Lists all of the current player's owned characters attached to this campaign. Supports multi-character campaigns (e.g. "my wizard died, now I play a rogue"). Features:
 
@@ -623,7 +627,7 @@ Lists all of the current player's owned characters attached to this campaign. Su
 - Direct links to Edit and Level Up; these main actions are full-size
 - "Play this character" on a DM-offered character, behind a confirm; it makes one copy per player (`assume_character`, see party-characters.md) and an original you already play leaves the list
 - "Copy to my pool" (#730; see party-characters.md's "Durable Characters & the Pool") and "Leave campaign" (detach, returns the character to the pool) sit apart in an `OverflowMenu`, Leave last. A copy toasts where it went and stays on the page
-- The pool cards at Adventurer's Rest follow the same shape: one clear primary (Continue or Attach), the rest in the menu, Delete last
+- The pool cards at Adventurer's Rest follow the same shape: one clear primary (Continue, which opens that card's own character and takes the campaign's seat for it if another of the player's holds it, or Join a campaign), the rest in the menu, Delete last
 - "New Character" button to create another character
 
 ### Settings
@@ -637,7 +641,7 @@ Personal preferences for the player's session:
 - **Upcoming Sessions** — Confirmed future session dates (planned sessions, read through `get_player_sessions`)
 - **Session Availability** — 3-way response (Yes/No/no answer) for each planned session date
 - **Calendar Subscription** — iCal feed URL for the campaign schedule; one-click subscribe in calendar app. Carries **suggested dates as well as confirmed ones**: a suggestion arrives as a tentative, `TRANSP:TRANSPARENT` event prefixed "Proposed:" so it shows up without booking the evening out, and it becomes the real event in place when the DM confirms (same UID). See `supabase/functions/_shared/ics.ts`.
-- **Navigation** — Drag-to-reorder list of all nav items; first 4 (or 7 on tablet) appear in the quick bar
+- **Navigation** — Drag-to-reorder list of all nav items, one order for every nav: a phone's bar takes the first 4, a wider bar or the rail the first 7, and the sidebar keeps the order within each group
 - **Email Notifications** — Toggles for emails when the DM publishes something for you. Hidden entirely for a young player's account (#919): it has no email of its own to notify, so `PlayerSettingsNotifications.vue` renders nothing for this section when `useChildAccount().isChild` is true. See [young-players.md](young-players.md)
 - **Combat Notifications** — Toggle for turn audio cue (chime when your turn starts) and dice roll sounds (clack per roll; distinct crit/fumble sounds)
 - **Dice** — Tool mode (digital dice roller) vs Physical mode (prompts to enter your own roll result)
@@ -708,8 +712,7 @@ The encounter subscription stays active even when the player navigates away from
 - **Header** (`PlayerMapTurnHeader`): "Your turn" with "Round N · X ft to move" (speed minus `movement_used`), or "`<Name>`'s turn" with "You're after the `<creature>`" (`actsBefore`, only a revealed creature is named), the player's own HP in gilt, and a **Follow** chip when the map is following someone else.
 - **Following**: on a phone the map zooms once to 56px squares and keeps the active token (the player's own, on their turn) centred (`panToCentre`) until Follow is switched off. Tablet and up keep the plain top bar and free pan.
 - **Moving**: drag the own token as before, or tap it (the ring appears) and then tap a square. `ownMove` snaps the tap by the token's middle (same rounding as a drag), prices it with `planMove` on open ground and colours it with `speedState` against the sheet's speed plus feet already moved this turn. The confirm is `PlayerMapMoveSheet`: a bottom sheet on a phone, an inline slip over the map on tablet and up. **Move** calls `updateCombatantPosition`; **Cancel** leaves the token. Players have no terrain or wall data, so the counter prices every square at 5 ft; it warns and never refuses (the RPC alone enforces "own token only").
-- **Bottom nav** (`PlayerMapNav`): Map, My sheet (`/play/character/sheet`) and Roll (the shared `DiceRoller`).
-- The player layout still draws its own bottom bar on this route until `routes.ts` marks it `fullscreenMobile`.
+- **Bottom nav** (`PlayerMapNav`): Map, My sheet (`/play/character/sheet`) and Roll (the shared `DiceRoller`). On a phone this route is `fullscreenMobile`, so the player layout draws no top bar or nav of its own.
 - Pings (the "Hold anywhere to ping" hint) arrive in a later story.
 
 ### The Table screen shows what a player would see (#1125 decision 15, frame 13)
@@ -722,7 +725,7 @@ The DM opens `/locations/:id/table` in a second window for a screen built into t
 
 1. **True real-time collaboration** — All player data (HP, inventory, conditions, encounter state) is synchronised via Supabase Realtime. DM changes appear instantly on player devices. No refresh needed.
 
-2. **Mobile-first design** — Bottom navigation bar with iOS home-indicator safe area support, PWA installability, wake lock, touch-friendly drag-and-drop, and portrait-optimised layouts. Designed to work on a phone at the table.
+2. **Mobile-first design** — Bottom navigation bar with iOS home-indicator safe area support (a touch rail on a landscape tablet, a sidebar on a laptop), PWA installability, wake lock, touch-friendly drag-and-drop, and portrait-optimised layouts. Designed to work on a phone at the table.
 
 3. **Live encounter participation** — Players see the initiative order and get notified when their turn starts (toast + audio cue). The encounter panel slides in automatically; players never have to navigate away from their character sheet on tablet.
 
@@ -742,7 +745,7 @@ The DM opens `/locations/:id/table` in a second window for a screen built into t
 
 **What players see that DMs do not (in the DM app):**
 
-- The bottom-bar navigation (DM uses a sidebar)
+- The player navigation (its own bar, rail or sidebar; see Player Navigation)
 - The live encounter panel integrated into the character sheet
 - Personal journal (private to each player)
 - Session availability response UI

@@ -9,21 +9,24 @@ const h = await vi.hoisted(async () => {
 });
 
 vi.mock("@/composables/encounters/useEncounterLive", () => ({ liveState: h.live }));
-vi.mock("@/composables/campaign/useCampaignSession", () => ({ formatSessionElapsed: () => null }));
 
-const hero = (initiative: number | null) =>
-  ({ instance_id: "p-me", type: "player", party_member_id: "me", name: "Me", initiative, faction_id: "players" }) as RunCombatant;
+const fighter = (instance_id: string, initiative: number | null, party_member_id: string) =>
+  ({ instance_id, type: "player", party_member_id, name: party_member_id, initiative, faction_id: "players" }) as RunCombatant;
 
-function banner(round: number, initiative: number | null) {
+/** A fight in which `active` acts, with the player's hero ("me") at `initiative` among two allies (20 and 15). */
+function fight(initiative: number | null, active = "p-me", round = 2) {
   h.live.value = {
     is_running: true,
     current_round: round,
     active_combatant_index: 0,
-    active_combatant_instance_id: "p-me",
-    combatants_live: [hero(initiative)],
+    active_combatant_instance_id: active,
+    combatants_live: [fighter("p-me", initiative, "me"), fighter("p-a", 20, "a"), fighter("p-b", 15, "b")],
   } as EncounterState;
-  return shallowMount(HearthLiveBanner, { props: { startedAt: null, memberId: "me", number: null, title: null } }).text();
 }
+
+const banner = (named: { number: number | null; title: string | null } = { number: 11, title: null }) =>
+  shallowMount(HearthLiveBanner, { props: { memberId: "me", ...named } });
+const line = () => banner().find('[role="status"]').text();
 
 beforeEach(() => {
   h.live.value = null;
@@ -32,14 +35,48 @@ beforeEach(() => {
 describe("HearthLiveBanner", () => {
   // Bug caught: a hero who joins without initiative is told where they stand instead of being asked to roll.
   it.each([1, 3])("asks a hero with no initiative to roll in round %i", (round) => {
-    const text = banner(round, null);
-    expect(text).toContain("Roll for initiative");
-    expect(text).not.toContain("It's your turn");
+    fight(null, "p-a", round);
+    expect(line()).toBe(`Round ${round}: roll for initiative`);
   });
 
-  it("says where the hero stands once initiative is in, a roll of 0 included", () => {
-    const text = banner(1, 0);
-    expect(text).toContain("It's your turn");
-    expect(text).not.toContain("Roll for initiative");
+  // Bug caught: a turn, or the one before it, read as waiting; a roll of 0 read as no roll.
+  it.each([
+    [0, "p-me", "Round 2: it's your turn"],
+    [18, "p-a", "Round 2: your turn is next"],
+  ])("says so when the player has to act (initiative %i)", (initiative, active, text) => {
+    fight(initiative, active);
+    expect(line()).toBe(text);
+  });
+
+  // Bug caught: the player no longer told whose turn theirs follows, or the way into the fight gone meanwhile.
+  it("says who the player is waiting on, with the way into the fight", () => {
+    fight(5, "p-a");
+    const wrapper = banner();
+    expect(wrapper.find('[role="status"]').text()).toBe("Round 2 · you're up after b");
+    expect(wrapper.find('[label="Join the fight"]').exists()).toBe(true);
+  });
+
+  // Bug caught: "up after" with nobody in it for the first in the order, who has no one before them.
+  it("says it is waiting when nobody can be named before the player", () => {
+    fight(30, "p-a");
+    expect(line()).toBe("Round 2 · waiting for your turn");
+  });
+
+  // Bug caught: a turn promised to a character who is not in the fight.
+  it("names the session for a character who is not in the fight", () => {
+    fight(5, "p-a");
+    const wrapper = shallowMount(HearthLiveBanner, { props: { memberId: "elsewhere", number: 11, title: null } });
+    expect(wrapper.find('[role="status"]').text()).toBe("Session 11");
+    expect(wrapper.find('[label="Join the fight"]').exists()).toBe(true);
+  });
+
+  // Bug caught: a button into a fight that is not running, or an unnamed session showing an empty line.
+  it.each([
+    [{ number: 11, title: "Into the Mere" }, "Session 11: Into the Mere"],
+    [{ number: null, title: null }, "The session is underway"],
+  ])("is the session's name alone out of a fight", (named, text) => {
+    const wrapper = banner(named);
+    expect(wrapper.text()).toBe(text);
+    expect(wrapper.find('[label="Join the fight"]').exists()).toBe(false);
   });
 });

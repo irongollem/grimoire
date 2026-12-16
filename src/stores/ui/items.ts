@@ -32,7 +32,24 @@ export const useItemsUiStore = defineStore("ui:items", () => {
     vaultFilterScope.value = "";
   }
 
+  // Loot Tables tab of the Vault
+  const lootTablesSearch = ref("");
+  const lootTablesTierFilter = ref("");
+
+  const lootTablesHasActive = computed(
+    () => lootTablesSearch.value !== "" || lootTablesTierFilter.value !== "",
+  );
+
+  function resetLootTables() {
+    lootTablesSearch.value = "";
+    lootTablesTierFilter.value = "";
+  }
+
   return {
+    lootTablesSearch,
+    lootTablesTierFilter,
+    lootTablesHasActive,
+    resetLootTables,
     vaultSearch,
     vaultFilterType,
     vaultFilterRarity,

@@ -7,7 +7,9 @@ summary: The campaign's home screen: a board of widgets that rearranges itself b
 keywords: dashboard, home, home screen, widgets, customize, rearrange, layout, add widget, remove widget, prep, at the table, session, widget catalog, reset, weather, party, quests, initiative, dice roller
 ---
 
-Use the Dashboard as your home screen and your cheat sheet at the table. It is where Grimoire lands you. It's a grid of cards ("widgets") summarising the parts of your campaign you check most (quests in progress, party HP, what still needs prepping, what happened last session), and it is the first thing you see when you open the app (**Campaign → Dashboard** in the sidebar, or just `/`).
+Use the Dashboard as your home screen and your cheat sheet at the table. It is where Grimoire lands you. It's a grid of cards ("widgets") summarising the parts of your campaign you check most (quests in progress, party HP, what still needs prepping, what happened last session), and it is the first thing you see when you open the app (**Run → Dashboard** in the sidebar, or just `/`).
+
+On a phone or tablet the top bar titles the dashboard by its surface, **At the table** or **Prep**, rather than "Campaign Dashboard".
 
 ## Key ideas
 
@@ -50,9 +52,9 @@ Click **Reset to default** (next to the widget picker, while customizing). Your 
 
 ## What's on the board by default
 
-**Prep** ships with: **Needs prep**, **Quests**, **Next session**, **Unidentified**, **Party**, **Level up**, **Pinned notes**, **Campaign stats**.
+**Prep** ships with: **Needs prep**, **To flesh out**, **Quests**, **Next session**, **Unidentified**, **Quick create**, **Party**, **Level up**, **Pinned notes**, **Campaign stats**.
 
-**At the table** ships with: **Live encounter**, **Initiative**, **Party**, **Quests**, **Session**, **Unidentified**, **Recent NPCs**, **Pinned notes**, **Campaign stats**. Initiative, Recent NPCs and Pinned notes show nothing until there is something to show.
+**At the table** ships with: **Live encounter**, **Initiative**, **Party**, **Quests**, **Session**, **Unidentified**, **Quick create**, **Recent NPCs**, **Pinned notes**, **Campaign stats**. Initiative, Recent NPCs and Pinned notes show nothing until there is something to show.
 
 ## Using the board at the table
 
@@ -66,7 +68,8 @@ Everything else lives on the shelf: add it from **Add a widget…** if you want 
 
 | Widget | What it shows |
 | --- | --- |
-| Needs prep | Quest beats that are not ready to run |
+| Needs prep | Quests with no beats, and quest beats that are not ready to run |
+| To flesh out | NPCs and places with nothing written about them yet |
 | Quests | Every quest, one row each, most urgent first |
 | Next session | Countdown to your table's next agreed session date |
 | Unidentified | Party loot still waiting to be identified |
@@ -94,7 +97,7 @@ Everything else lives on the shelf: add it from **Add a widget…** if you want 
 | Deities *(self-hiding)* | Your pantheon's domains, alignment and symbols |
 | Rule tracker *(configurable)* | A homebrew rule's stateful tracker (Sanity, Corruption, etc.), live for the party |
 | Jump to… | Search notes, NPCs, monsters, spells and items without leaving the board |
-| Quick create | Start a new NPC, quest, note, encounter or location |
+| Quick create | Jot down a new NPC, quest, note, encounter or location in a small sheet, without leaving the page |
 | Upcoming events | The next few in-world calendar events, with countdowns |
 | Weather | Today's sky where the party is, with the moons and a five-day outlook |
 | Unclaimed loot | Quest rewards computed but never handed out |

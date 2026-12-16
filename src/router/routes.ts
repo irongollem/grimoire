@@ -1,5 +1,6 @@
 import type { RouteRecordRaw } from "vue-router";
 import { CANON_PART_PATTERN } from "@/lib/canon/canonParts";
+import { dungeonCraftTabRedirect } from "./dungeonCraftRedirect";
 
 export const routes: RouteRecordRaw[] = [
   // ── Root ──────────────────────────────────────────────────────────────
@@ -104,8 +105,8 @@ export const routes: RouteRecordRaw[] = [
 
   // ── Player portal ─────────────────────────────────────────────────────
   // `playerStandalone` marks the routes a player can use with no campaign
-  // membership at all (#729/#730): the character pool and the creation flow
-  // plus its picker sub-pages. Everything else in /play is campaign-scoped
+  // membership at all (#729/#730): the character pool, the creation flow and
+  // its picker sub-pages, the Hall of the Fallen and Settings. Everything else in /play is campaign-scoped
   // and bounces a role-less player back to play-home.
   {
     path: "/play",
@@ -117,7 +118,7 @@ export const routes: RouteRecordRaw[] = [
     path: "/play/character",
     name: "play-character",
     component: () => import("@/views/player/PlayerCharacterView.vue"),
-    meta: { requiresAuth: true, requiresPlayer: true, layout: "player", title: "Your Character" },
+    meta: { requiresAuth: true, requiresPlayer: true, layout: "player", title: "Character" },
   },
   {
     path: "/play/home",
@@ -215,13 +216,13 @@ export const routes: RouteRecordRaw[] = [
     path: "/play/background",
     name: "play-background",
     component: () => import("@/views/player/PlayerBackgroundPickerView.vue"),
-    meta: { requiresAuth: true, requiresPlayer: true, playerStandalone: true, layout: "player", title: "Choose Background", back: "/play/character" },
+    meta: { requiresAuth: true, requiresPlayer: true, playerStandalone: true, layout: "player", title: "Choose Background", back: "/play/character", backToOrigin: true },
   },
   {
     path: "/play/species",
     name: "play-species",
     component: () => import("@/views/player/PlayerSpeciesPickerView.vue"),
-    meta: { requiresAuth: true, requiresPlayer: true, playerStandalone: true, layout: "player", title: "Choose Species", back: "/play/character" },
+    meta: { requiresAuth: true, requiresPlayer: true, playerStandalone: true, layout: "player", title: "Choose Species", back: "/play/character", backToOrigin: true },
   },
   {
     path: "/play/crafting",
@@ -335,7 +336,7 @@ export const routes: RouteRecordRaw[] = [
     path: "/play/settings",
     name: "play-settings",
     component: () => import("@/views/player/PlayerSettingsView.vue"),
-    meta: { requiresAuth: true, requiresPlayer: true, layout: "player", title: "Settings" },
+    meta: { requiresAuth: true, requiresPlayer: true, playerStandalone: true, layout: "player", title: "Settings" },
   },
 
   // ── App ───────────────────────────────────────────────────────────────
@@ -716,22 +717,47 @@ export const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, title: "Item" },
   },
 
-  // Dungeon Craft (tabbed hub: features + traps + puzzles)
+  // Dungeon Craft (tabbed hub: features + traps + puzzles; the other old tabs redirect to their own pages)
   {
     path: "/dungeon-craft",
     name: "dungeon-craft",
     component: () => import("@/views/dungeon-features/DungeonCraftView.vue"),
     meta: { requiresAuth: true, title: "Dungeon Craft" },
+    beforeEnter: dungeonCraftTabRedirect,
   },
   { path: "/dungeon-features", redirect: "/dungeon-craft" },
   { path: "/traps",            redirect: { path: "/dungeon-craft", query: { tab: "traps" } } },
   { path: "/puzzles",          redirect: { path: "/dungeon-craft", query: { tab: "puzzles" } } },
-  { path: "/roll-tables",      redirect: { path: "/dungeon-craft", query: { tab: "roll-tables" } } },
-  { path: "/loot-tables",      redirect: { path: "/dungeon-craft", query: { tab: "loot-tables" } } },
-  { path: "/notice-boards",    redirect: { path: "/dungeon-craft", query: { tab: "notice-boards" } } },
+  // A redirect keeps the query it arrived with (a function form), so a link with extra keys is not stripped.
+  { path: "/notice-boards",    redirect: (to) => ({ path: "/locations", query: { ...to.query, tab: "notice-boards" } }) },
 
-  { path: "/roll-tables/new", redirect: { path: "/dungeon-craft", query: { tab: "roll-tables" } } },
-  { path: "/roll-tables/:id", redirect: { path: "/dungeon-craft", query: { tab: "roll-tables" } } },
+  // Loot tables: a page of its own in every system; the Vault shows it as its second tab where it is offered.
+  {
+    path: "/loot-tables",
+    name: "loot-tables",
+    component: () => import("@/views/items/LootTablesView.vue"),
+    meta: { requiresAuth: true, title: "Loot Tables" },
+  },
+
+  // Roll Tables: a page of its own (#1437); the detail views live beside the other dungeon craft details.
+  {
+    path: "/roll-tables",
+    name: "roll-tables",
+    component: () => import("@/views/rollTables/RollTablesView.vue"),
+    meta: { requiresAuth: true, title: "Roll Tables" },
+  },
+  {
+    path: "/roll-tables/new",
+    name: "roll-table-new",
+    component: () => import("@/views/dungeon-features/RollTableDetailView.vue"),
+    meta: { requiresAuth: true, title: "New Roll Table" },
+  },
+  {
+    path: "/roll-tables/:id",
+    name: "roll-table-detail",
+    component: () => import("@/views/dungeon-features/RollTableDetailView.vue"),
+    meta: { requiresAuth: true, title: "Roll Table" },
+  },
 
   // Cartographer — tile-based map editor (M1 skeleton; see context/features/cartographer.md)
   {

@@ -7,7 +7,7 @@ summary: Chart your world as a tree of places, from a whole plane down to a sing
 keywords: atlas, locations, places, map, hierarchy, world, region, city, town, dungeon, pin, tree, scale rail, measure, distance, travel time, route, road, roads, journey, set out, travel, party position, rations, explored, cleared, looted, loot, reveal, populate
 ---
 
-The Atlas is Grimoire's location system: every place in your world, nested as deep as you like, each with its own description, art, map and player-visibility rules. Find it under **Campaign → Atlas** in the sidebar (`/locations`). A location that can hold rooms and a floor plan (a building, dungeon, store, tavern, inn or wilds) is called a **site**; running one at the table has its own page, [Sites: Maps, Rooms & Running a Dungeon](#sites-maps-rooms-running-a-dungeon).
+The Atlas is Grimoire's location system: every place in your world, nested as deep as you like, each with its own description, art, map and player-visibility rules. Find it under **World → Atlas** in the sidebar (`/locations`). A location that can hold rooms and a floor plan (a building, dungeon, store, tavern, inn or wilds) is called a **site**; running one at the table has its own page, [Sites: Maps, Rooms & Running a Dungeon](#sites-maps-rooms-running-a-dungeon).
 
 ## Key ideas
 
@@ -19,6 +19,10 @@ The Atlas is Grimoire's location system: every place in your world, nested as de
 | Vague container | World, Plane, Continent, Region or Country: too broad to be a single map pin, so the Atlas pins straight through them to the nearest concrete place inside. |
 | Interior space | A Room or Grounds: bound to its site's floor plan rather than pinned on a map of its own. |
 
+## Places and Notice boards
+
+The Atlas page has two tabs: **Places | Notice boards** (`/locations?tab=notice-boards`). Places is the tree described below; **Notice boards** lists the boards you have pinned for your players. See [Atlas: Notice Boards](#atlas-notice-boards). A place's own page has a **Notice boards here** line with **+ New notice board here**, which makes a board already hung at that place.
+
 ## Browsing the tree
 
 The Atlas is a two-pane explorer: a **location tree** on the left, and a **place pane** on the right showing whatever you've selected. Below a tablet width the two panes swap instead of sharing the screen: tap **All places** to go back to the tree.
@@ -26,6 +30,9 @@ The Atlas is a two-pane explorer: a **location tree** on the left, and a **place
 - Click a row to select it; click its expander arrow to open or close its children without changing the selection.
 - The **collapse arrow** at the top of the tree column folds it out of the way (a thin rail with an arrow to bring it back): useful when you're working a site's map and want the width.
 - Search and the **Type** filter (top of the page) flatten the tree to a flat list of matches. If the tree is folded away, or you are reading a place on a phone, searching brings the list back; picking a match puts it away again.
+- Matches are listed best first: a name that is exactly what you typed, then names that start with it, then names with a later word that starts with it, then names that contain it, then tag matches, and last the places that only mention it in their description or notes (those rows say "mentioned in its text"). Press **Enter** in the search box to open the first match.
+- A branch that is the only one at its level opens along with the branch above it, so you don't click through levels that hold one thing. If you have no branch open in a campaign and its top level has a single branch, it opens on arrival. You can close any of them again.
+- Coming back to the Atlas reopens the place you were last on in that campaign, unless you left it with **All places**. While no place is picked, the right side lists the places you opened recently.
 - Selecting a place is remembered in your browser's address bar, so the Back button walks the trail of places you've visited instead of leaving the Atlas.
 
 The place pane shows: a breadcrumb of clickable ancestors, the sigil, name and type badge, a "N quests staged here" note when a quest beat is waiting at this place or one of its rooms, the **scale rail**, then two tabs on every place: **Overview** (the full detail body first, then its children grouped by tier) and **Map** (its map, with four small buttons at the top right for measuring, lining up the grid, pins and the map image; a site shows a gilt **Edit map** button instead, which opens the full-screen map editor; a place with no map shows a card to start one. See Sites for site-tier places).
@@ -46,7 +53,7 @@ Beside the name, each button does one job:
 3. Pick a **Parent Location**, or leave it top-level.
 4. Add a **Description** (rich text) and a **Player Summary**: a short plain-text line always shown to players who can see this place, even before you share the full description.
 5. Upload a **Sigil / Emblem** image if you like: it can be cropped with the focal-point control.
-6. Set **Tags**, an optional **Era** (from/to year, the place greys out or hides outside that in-world range), and an **Ambient** theme label (opening this location during a session asks the soundboard for a playlist tagged with that label; leave it blank to inherit from the nearest themed ancestor, or type "silence" to mute this place on purpose).
+6. Set **Tags**, an optional **Era** (from/to year, the place greys out or hides outside that in-world range), and an **Ambient** theme label. The field opens a list of the labels on your ambient scenes and sounds, each showing what it would play, with **Listen** (plays on your device only). Pick one, type a new one, choose **Use the place above** to inherit from the nearest themed place it sits inside, or **Silence** to keep this place quiet on purpose. Opening a place plays nothing: its ambience plays when you press **Play ambience**, and on its own while the party is there during a session.
 7. **Scope** the location to the active campaign or make it general (available in every campaign): the same toggle every homebrew entity uses.
 8. Click **Create**. From then on, **Details** saves itself as you type.
 
@@ -99,6 +106,7 @@ Below the description, a place's **Overview** gathers what the place is carrying
 - **Progress**: three buttons, **Explored**, **Cleared** and **Looted**. A press marks the place; press it again to take it back. Quests can react to these marks, and a place you walk the party into is marked Explored for you.
 - **Loot**: what is waiting in the place. **Add loot** prepares an entry, and a drop sends it to the party's chat.
 - **Prepared Here**: traps, dungeon features, roll tables and loot you have placed at this place.
+- **Notice boards here**: the boards hung at this place, with **+ New notice board here**.
 - **Roads from here**: see the next section.
 - **People in the Area**, **Encounters Here** and **Currently Here** (the party members standing there).
 - **Canon here**: clues and passages of your campaign canon that belong to the place, with a **Found** tick and a **Tell the party** button. See [Canon](#canon).
@@ -113,7 +121,7 @@ A road joins two places and says how far it is, the way a book writes "Neverwint
 2. In **Where does it lead?**, pick the other place.
 3. Type **How far** and choose the unit (miles or km). Give it **Its name** if you like ("the coast road").
 4. Choose **The going** (A road, A track, A river or The sea) and **The ground** it crosses, which slows the party if it is hard going.
-5. If you have roll tables in Dungeon Craft, **Its encounter table** says what may be met on the way.
+5. If you have roll tables (**Library → Roll Tables**), **Its encounter table** says what may be met on the way.
 6. Press **Add road**.
 
 A road shows on both of its places. When both ends are pinned on one map with a scale, the form offers the map's straight-line distance with **Use it**, but the figure you type is the one that is kept. A road cannot be edited: remove it with the bin icon and add it again.
@@ -157,6 +165,7 @@ Players reach a read-only, tree-shaped Atlas at **Atlas** in the Player Portal, 
 ## Related
 
 - [Sites: Maps, Rooms & Running a Dungeon](#sites-maps-rooms-running-a-dungeon)
+- [Atlas: Notice Boards](#atlas-notice-boards)
 - [Factions](#factions)
 - [Pantheon: Gods & Deities](#pantheon-gods-deities)
 - [Calendar System](#calendar-system)

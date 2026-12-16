@@ -45,6 +45,7 @@ describe("openTableItems", () => {
       "me",
       SINCE,
       DND5E_CURRENCY,
+      "m1",
     );
     expect(out.map((i) => i.messageId)).toEqual(["chest", "coins", "item"]);
     expect(out[0]).toMatchObject({ kind: "chest", title: "Goblin Hoard", detail: "2 of 4 left" });
@@ -62,6 +63,7 @@ describe("openTableItems", () => {
       "me",
       SINCE,
       DND5E_CURRENCY,
+      "m1",
     );
     expect(out.map((i) => i.messageId).sort()).toEqual(["atStart", "whisper"]);
     // A vendor offer is titled by the item when it has one, not the description.
@@ -79,6 +81,7 @@ describe("openTableItems", () => {
       "me",
       SINCE,
       DND5E_CURRENCY,
+      "m1",
     );
     expect(out.map((i) => i.messageId).sort()).toEqual(["hoard", "one"]);
     expect(out.find((i) => i.messageId === "one")?.title).toBe("Potion");
@@ -106,6 +109,7 @@ describe("openTableItems", () => {
       "me",
       SINCE,
       DND5E_CURRENCY,
+      "m1",
     );
     expect(out.map((i) => i.messageId).sort()).toEqual(["okOffer", "okVendor"]);
     expect(out.find((i) => i.messageId === "okOffer")).toMatchObject({ kind: "offer", title: "2× Sword", detail: "10 gp" });
@@ -125,7 +129,68 @@ describe("openTableItems", () => {
       "me",
       SINCE,
       dollars,
+      "m1",
     );
     expect(out[0].detail).toBe("2 $ 50 c");
+  });
+
+  const drop = { item_id: null, item_name: "Ring", item_rarity: null, quantity: 1, claimed_by_user_id: null, claimed_by_name: null, claimed_party_member_id: null };
+  const entry = (party_member_id: string) => ({ party_member_id, user_id: "u", name: "n", choice: "need" as const, roll: 4, at: SINCE });
+  const roll = (entries: ReturnType<typeof entry>[], resolved_at: string | null) => ({ seconds: 60, closes_at: SINCE, entries, resolved_at, outcome: null });
+
+  // Bug: a drop I have already rolled Need on stays in "Waiting for you" (and in the badge) until the roll closes.
+  it.each([
+    ["my entry in an open roll", roll([entry("m1")], null), "m1", []],
+    ["someone else's entry", roll([entry("m2")], null), "m1", ["d"]],
+    ["my entry in a settled roll with a copy left", roll([entry("m1")], SINCE), "m1", ["d"]],
+  ])("handles %s", (_name, r, me, expected) => {
+    const out = openTableItems([msg({ id: "d", type: "item_drop", metadata: { ...drop, roll: r } })], "me", SINCE, DND5E_CURRENCY, me);
+    expect(out.map((i) => i.messageId)).toEqual(expected);
+  });
+
+  const split = (acks: string[]) => ({
+    label: null,
+    coins: { gp: 40 },
+    claimed_by_user_id: "dm",
+    claimed_by_name: "DM",
+    claimed_party_member_id: null,
+    split: { share: { gp: 20 }, remainder: {}, members: [{ party_member_id: "m1", name: "A" }, { party_member_id: "m2", name: "B" }], acks },
+  });
+
+  // Bug: a split (stamped claimed) never shown; one already acknowledged nagging again; a bystander told coins went into their purse.
+  it.each([
+    ["unacknowledged", split(["m2"]), "m1", 1],
+    ["acknowledged by me", split(["m1"]), "m1", 0],
+    ["not a recipient", split([]), "m3", 0],
+    ["no character", split([]), null, 0],
+  ])("counts a coin split: %s", (_name, metadata, me, count) => {
+    const out = openTableItems([msg({ id: "s", type: "currency_drop", metadata })], "me", SINCE, DND5E_CURRENCY, me);
+    expect(out).toHaveLength(count);
+  });
+
+  // Bug: the split card printing the whole pot instead of my share, or losing the message its "Got it" needs.
+  it("words a split by my share and carries its message", () => {
+    const m = msg({ id: "s", type: "currency_drop", metadata: split([]) });
+    const [item] = openTableItems([m], "me", SINCE, DND5E_CURRENCY, "m1");
+    expect(item).toMatchObject({ kind: "split", detail: "20 gp went into your purse" });
+    expect(item.message).toBe(m);
+  });
+
+  // Bug: a split-shaped whisper to another player, naming my character, counted for me.
+  it("never counts a split whispered to someone else", () => {
+    const m = msg({ id: "w", type: "currency_drop", user_id: "p2", recipient_user_id: "p3", metadata: split([]) });
+    expect(openTableItems([m], "me", SINCE, DND5E_CURRENCY, "m1")).toEqual([]);
+  });
+});
+
+describe("openTableItems rarity", () => {
+  // Bug caught: the waiting row naming the rarity of an item nobody has identified.
+  it("gives the rarity only for a drop that will arrive identified", () => {
+    const drop = { item_id: null, item_name: "Ring", item_rarity: "rare", quantity: 1, claimed_by_user_id: null, claimed_by_name: null, claimed_party_member_id: null };
+    const detail = (extra: Record<string, unknown>) =>
+      openTableItems([msg({ id: "d", type: "item_drop", created_at: "2026-10-05T11:00:00Z", metadata: { ...drop, ...extra } })], "me", SINCE, DND5E_CURRENCY, "m1")[0].detail;
+    expect(detail({})).toBeNull();
+    expect(detail({ is_identified: false })).toBeNull();
+    expect(detail({ is_identified: true })).toBe("Rare");
   });
 });

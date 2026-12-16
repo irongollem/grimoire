@@ -42,6 +42,7 @@ vi.mock("@/lib/themeRuntime", () => ({ setTheme: () => {}, setPlayerSeat: () => 
 vi.mock("@/layouts/layoutLoader", () => ({ preloadLayout: async () => undefined }));
 
 import { setupRouterGuard } from "./index";
+import { routes } from "./routes";
 import { lensReadFailed, lensRefusal, lensUnresolved } from "./lens";
 import { useAuthStore } from "@/stores/auth";
 import { useAppUiStore } from "@/stores/ui/app";
@@ -91,6 +92,8 @@ const TEST_ROUTES: RouteRecordRaw[] = [
   { path: "/play/spells", name: "play-spells", component: Stub, meta: { requiresAuth: true, requiresPlayer: true, layout: "player" } },
   { path: "/admin", name: "admin", component: Stub, meta: { requiresAuth: true, requiresAdmin: true } },
   { path: "/play", name: "play", component: Stub, meta: { requiresAuth: true, requiresPlayer: true, layout: "player" } },
+  // The real meta: whether a player with no campaign may stay is what the test below is about.
+  { path: "/play/settings", name: "play-settings", component: Stub, meta: routes.find((r) => r.name === "play-settings")?.meta },
   { path: "/login", name: "login", component: Stub, meta: { layout: "auth", requiresGuest: true } },
   { path: "/welcome", name: "welcome", component: Stub, meta: { layout: "auth", requiresAuth: true } },
   { path: "/reset-password", name: "reset-password", component: Stub, meta: { layout: "auth" } },
@@ -287,6 +290,20 @@ async function signedInPlayer() {
   auth.user = { id: "u1" } as User;
   useAppUiStore().userMode = "player";
 }
+
+describe("a player with no campaign (#1437 y6)", () => {
+  // Bug caught: the account menu's Settings bouncing a new player back to Home.
+  it("may open Settings, and not the Hearth", async () => {
+    const { router } = makeRouter([]);
+    await signedInPlayer();
+
+    await router.push("/play/settings");
+    expect(router.currentRoute.value.name).toBe("play-settings");
+
+    await router.push("/play");
+    expect(router.currentRoute.value.name).toBe("play-home");
+  });
+});
 
 describe("account-scoped routes reachable from the player lens (#919)", () => {
   // /account and /billing hold no campaign, but until `playerReadable` was set

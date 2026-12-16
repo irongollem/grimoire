@@ -1,4 +1,4 @@
-// Player-portal UI state: people, spell accordions, bestiary, factions, locations, spells browse, atlas open state, location quick-view.
+// Player-portal UI state: people, spell accordions, bestiary, factions, locations, spells browse, atlas open state, location quick-view, the encounter side panel.
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { useStorage } from "@vueuse/core";
@@ -96,6 +96,10 @@ export const usePlayerUiStore = defineStore("ui:player", () => {
     playerLocationDialogId.value = null;
   }
 
+  // The encounter side panel (md and up). Not persisted; PlayerLayout opens it when a fight reaches the
+  // player and shuts it when the portal is left.
+  const encounterPanelOpen = ref(false);
+
   // Player Bestiary UI state
   const playerBestiarySearch = ref("");
 
@@ -177,6 +181,7 @@ export const usePlayerUiStore = defineStore("ui:player", () => {
     playerLocationDialogId,
     openPlayerLocationDialog,
     closePlayerLocationDialog,
+    encounterPanelOpen,
     playerBestiarySearch,
     playerBestiaryHasActiveFilters,
     resetPlayerBestiaryFilters,

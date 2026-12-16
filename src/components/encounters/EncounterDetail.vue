@@ -168,17 +168,22 @@
             :currency-pools="form.reward_currency_pools"
             @update:item-ids="form.item_ids = $event"
             @update:currency-pools="form.reward_currency_pools = $event"
-            @drop-pool="handleDropLootPool($event)"
-            @drop-item="handleDropLootItem($event.item, $event.qty)"
+            @given-item="handleGivenLootItem($event.id, $event.count)"
           />
         </EncounterFold>
 
         <EncounterFold title="Battle music" :summary="form.audio_theme || null">
           <div class="flex flex-col gap-1.5">
-            <ThemeInput v-model="form.audio_theme" :suggestions="audioThemeOptions" placeholder="battle, boss…" />
+            <ThemeField
+              v-model="form.audio_theme"
+              slot="music"
+              title="Battle music"
+              placeholder="No battle music"
+              blank-title="No battle music"
+              blank-detail="Starting combat leaves the audio as it is"
+            />
             <p class="text-caption text-muted-foreground italic">
-              Starting combat asks the soundboard for a music playlist tagged with this theme.
-              Tag several and each fight picks one at random. Nothing matching means the audio is left alone.
+              Starting combat plays a music playlist with this label. Give several the same one and each fight picks one at random.
             </p>
           </div>
         </EncounterFold>
@@ -206,7 +211,7 @@
 <script setup lang="ts">
 import { useConfirm } from "@/composables/useConfirm";
 const { confirm } = useConfirm();
-import { ref, computed } from "vue";
+import { ref, computed, nextTick } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { IconChevronLeft, IconLightbulb, IconPlay, IconReset, IconStop } from '@/lib/icons';
 import { useAdvisorOpen } from "@/ai/ask/useAdvisorOpen";
@@ -217,24 +222,17 @@ import { useTrapIndex } from "@/composables/dungeon-features/useTraps";
 import { useItemIndex } from "@/composables/items/useItemIndex";
 import { useStoredItemRefs } from "@/composables/items/useStoredItemRefs";
 import { useAllLocations } from "@/composables/locations/useLocations";
-import { useSounds } from "@/composables/soundboard/useSounds";
-import { usePlaylists } from "@/composables/soundboard/useSoundboardPlaylists";
-import { collectThemes } from "@/lib/audio/audioThemes";
 import { useDeleteEncounter } from "@/composables/encounters/useEncounters";
 import { useEncounterEditor } from "@/composables/encounters/useEncounterEditor";
 import { useEntityCalendarEvents } from "@/composables/calendar/useCalendarEvents";
 import { useRunningEncounters } from "@/composables/encounters/useEncounterLive";
 import { useQuestsForEncounter } from "@/composables/quests/useQuests";
-import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
-import { useDropItem } from "@/composables/campaign/useLootDropChoice";
-import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { abandonFight } from "@/composables/encounters/abandonFight";
 import { useToast } from "@/composables/useToast";
 import { failureLine } from "@/lib/encounters/fightWire";
 import type { Encounter } from "@/types/encounter.types";
 import { DEFAULT_FACTIONS } from "@/types/encounter.types";
 import DraftConflictNotice from "@/components/common/feedback/DraftConflictNotice.vue";
-import type { RewardCurrencyPool } from "@/types/quest.types";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AutosaveStatus from "@/components/common/feedback/AutosaveStatus.vue";
@@ -252,7 +250,7 @@ import EncounterFactions from "@/components/encounters/EncounterFactions.vue";
 import EncounterLoot from "@/components/encounters/EncounterLoot.vue";
 import EncounterTraps from "@/components/encounters/EncounterTraps.vue";
 import EncounterBossMechanics from "@/components/encounters/EncounterBossMechanics.vue";
-import ThemeInput from "@/components/common/controls/ThemeInput.vue";
+import ThemeField from "@/components/soundboard/picker/ThemeField.vue";
 import EncounterLinkedQuests from "@/components/encounters/EncounterLinkedQuests.vue";
 import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
 
@@ -267,9 +265,6 @@ const route  = useRoute();
 
 const { data: allItems } = useItemIndex();
 const { data: pickableTraps } = useTrapIndex();
-const { sendCurrencyDrop } = useCampaignMessages();
-const { dropItem } = useDropItem();
-const { reportChatFailure } = useChatSendFailure();
 const { data: allLocations } = useAllLocations();
 const { data: linkedQuests } = useQuestsForEncounter(
   computed(() => props.encounter?.id ?? ""),
@@ -319,18 +314,6 @@ const lairOwnerOptions = computed(() => {
     };
   });
 });
-
-// Theme suggestions come from what the DM has already labelled, but the field
-// stays free text: labelling the encounter before building the playlist is a
-// perfectly reasonable order to work in.
-const { data: themePlaylists } = usePlaylists();
-const { data: themeSounds } = useSounds();
-const audioThemeOptions = computed(() =>
-  collectThemes(
-    themePlaylists.value === undefined ? [] : themePlaylists.value,
-    themeSounds.value === undefined ? [] : themeSounds.value,
-  ),
-);
 
 // What each folded section says while closed.
 const countSummary = (n: number) => (n > 0 ? String(n) : null);
@@ -435,33 +418,15 @@ async function toggleFinished() {
   });
 }
 
-async function handleDropLootPool(pool: RewardCurrencyPool) {
-  try {
-    await sendCurrencyDrop(pool.coins, pool.label || undefined);
-  } catch (e) {
-    reportChatFailure(e, "drop the coins to the chat");
-  }
-}
-
-async function handleDropLootItem(
-  item: import("@/types/item.types").Item,
-  qty: number,
-) {
-  // Post first, remove after: a failed post must not drop the item from the encounter's loot.
-  try {
-    // False: the DM cancelled the Need or Greed prompt; the item stays in the loot.
-    if (!(await dropItem(item.name, item.id, qty, item.rarity ?? null))) return;
-  } catch (e) {
-    reportChatFailure(e, "drop the item to the chat");
-    return;
-  }
-  removeAllOfItem(item.id);
-  // At once, not on the debounce: the item is already in the chat. A new encounter has no row to write yet.
-  if (autosave) await save();
-}
-
-function removeAllOfItem(id: string) {
-  form.item_ids = form.item_ids.filter((i) => i !== id);
+// The item is already with the table; the loot keeps whatever of it was not given.
+async function handleGivenLootItem(id: string, count: number) {
+  let left = count;
+  form.item_ids = form.item_ids.filter((i) => i !== id || left-- <= 0);
+  // At once, not on the debounce: the give is already in the chat. A new encounter has no row to write yet.
+  if (!autosave) return;
+  // Autosave learns of an edit from a watcher: asked before it has run, save() sees nothing to write.
+  await nextTick();
+  await save();
 }
 
 async function handleDelete() {

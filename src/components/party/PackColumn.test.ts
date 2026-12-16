@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { useLowArt } from "@/composables/useLowArt";
 import { mount } from "@vue/test-utils";
 import type { PartyInventoryItem } from "@/types/inventory.types";
+import { rowGiveDescriptor } from "@/components/inventory/rowLoot";
 import PackColumn, { type PackColumnData } from "./PackColumn.vue";
 
 function row(over: Partial<PartyInventoryItem>): PartyInventoryItem {
@@ -127,5 +128,24 @@ describe("PackColumn in low art", () => {
   it("shows the portrait when low art is off", () => {
     const w = mountColumn({ column: column({ portraitUrl: "/hero.webp" }) });
     expect(w.find("img").attributes("src")).toBe("/hero.webp");
+  });
+});
+
+describe("PackColumn for the DM (#1437 t7)", () => {
+  // Fails if a row or a container heading is left without its loot, so that menu falls back to "Drop in chat".
+  it("hands each row and container heading its own loot", () => {
+    const bag = row({ id: "bag", name: "Sack", is_container: true });
+    const rope = row({ id: "rope", name: "Rope" });
+    const w = mount(PackColumn, {
+      props: {
+        column: column({ sections: [{ key: "bag", label: "Sack", container: bag, rows: [rope] }] }),
+        query: "", stacked: false, faded: false, startOpen: true,
+        rarityOf: () => null, isDmOnly: () => false, giveTargetsFor: () => [],
+        lootFor: (r: PartyInventoryItem) => rowGiveDescriptor(r, null),
+      },
+      global: { stubs: { RouterLink: true, PackRowMenu: true } },
+    });
+    const given = w.findAllComponents({ name: "PackRowMenu" }).map((m) => (m.props("loot") as { source: { id: string } }).source.id);
+    expect(given).toEqual(["bag", "rope"]);
   });
 });

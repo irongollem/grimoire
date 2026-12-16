@@ -79,4 +79,5 @@ describe("BulkSelectableCard", () => {
     expect(chip.classList.contains("right-2")).toBe(true);
     expect(chip.classList.contains("top-2")).toBe(false);
   });
+
 });

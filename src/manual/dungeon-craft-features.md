@@ -7,7 +7,7 @@ summary: Define hidden doors, secret passages, treasure chests, and other dungeo
 keywords: feature, features, secret door, hidden passage, treasure chest, dungeon, discovery, dc, trigger, lever, glyph, placed in
 ---
 
-**Dungeon Features** are the interactive secrets embedded in your environments: things players can find and interact with if they look carefully enough. Find them under **Compendium → Dungeon Craft**, the **Features** tab (`/dungeon-craft`, the default tab).
+**Dungeon Features** are the interactive secrets embedded in your environments: things players can find and interact with if they look carefully enough. Find them under **Library → Dungeon Craft**, the **Features** tab (`/dungeon-craft`, the default tab).
 
 ## Key ideas
 

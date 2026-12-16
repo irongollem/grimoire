@@ -994,9 +994,8 @@ affected — a `link`ed row keeps whatever source it already had, and a
 `generate`d monster keeps `Grimoire:AI`.
 
 **The field itself is a DM-typed value with suggestions, not a picker over a
-fixed enum** — `AppInput` with a native `<datalist>`, the same "free-text
-label with suggestions" idiom `ThemeInput.vue` already established for audio
-themes (`EntityCombobox` only ever resolves to an *existing row's id*, which a
+fixed enum** — `AppInput` with a native `<datalist>`, a free-text
+label with suggestions (`EntityCombobox` only ever resolves to an *existing row's id*, which a
 brand-new book title is not). Shown only when `hasSourcedCreate` says the
 review would actually create at least one monster/item/spell — a review that
 only links/generates/ignores has nothing for the field to attach to.

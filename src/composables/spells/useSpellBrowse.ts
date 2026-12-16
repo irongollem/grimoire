@@ -1,4 +1,5 @@
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
+import { useQuery } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
 import { readJson } from "@/lib/readJson";
 import { useCampaignStore } from "@/stores/campaign";
@@ -38,6 +39,7 @@ async function fetchPage(
   campaignId: string | null,
   f: SpellBrowseFilters,
   offset: number,
+  limit = SPELL_BROWSE_PAGE_SIZE,
 ): Promise<SpellBrowsePage> {
   const search = f.search.trim();
   const { data, error } = await supabase.rpc("browse_spells", {
@@ -49,13 +51,18 @@ async function fetchPage(
     p_school: f.school === "" ? undefined : f.school,
     p_class: f.class === "" ? undefined : f.class,
     p_source: f.source === "" ? "all" : f.source,
-    p_limit: SPELL_BROWSE_PAGE_SIZE,
+    p_limit: limit,
     p_offset: offset,
     p_extra_ids: f.extraIds && f.extraIds.length > 0 ? [...f.extraIds] : undefined,
   });
   if (error) throw error;
   return readJson<SpellBrowsePage>(data);
 }
+
+const NO_FILTERS: SpellBrowseFilters = { search: "", level: "", school: "", class: "", source: "all" };
+
+const isFiltered = (f: SpellBrowseFilters) =>
+  f.search !== "" || f.level !== "" || f.school !== "" || f.class !== "" || (f.source !== "" && f.source !== "all");
 
 /**
  * The Spellbook page, one server page at a time (#972). Membership, order and
@@ -86,10 +93,27 @@ export function useSpellBrowse(filters: MaybeRefOrGetter<SpellBrowseFilters>) {
     enabled: () => slugs.value !== null,
   });
   const { first } = browse;
+  const total = computed(() => first.value?.total ?? 0);
+
+  // The whole scope, for "12 of 400": unfiltered it is the total itself, so it
+  // is only asked for while something is filtering.
+  const filtered = computed(() => isFiltered(effective.value));
+  const scope = useQuery({
+    queryKey: computed(() => ["spells", "browse-scope", slugs.value, ruleset.value, campaign.activeCampaignId] as const),
+    queryFn: () => {
+      const s = slugs.value;
+      if (s === null) throw new Error("useSpellBrowse fetched without enabled sources");
+      return fetchPage(s, ruleset.value, campaign.activeCampaignId, NO_FILTERS, 0, 1);
+    },
+    enabled: () => filtered.value && slugs.value !== null,
+    staleTime: Infinity,
+  });
 
   return {
     rows: browse.rows,
-    total: computed(() => first.value?.total ?? 0),
+    total,
+    /** Every spell in scope, filters aside; the filtered total until that count lands. */
+    scopeTotal: computed(() => (filtered.value ? scope.data.value?.total : undefined) ?? total.value),
     /** Own, non-shared rows matching the filters (whole result, not just loaded). */
     selectableIds: computed<string[]>(() => first.value?.selectable_ids ?? []),
     /** False while page 1 of the current filters is still loading. */

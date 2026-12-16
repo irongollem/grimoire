@@ -94,6 +94,12 @@ describe("PlayerCombatTab beast actions", () => {
   });
 });
 
+describe("PlayerCombatTab while wildshaped", () => {
+  it("offers no character feature actions, which a beast form does not have", () => {
+    expect(mountBeast([]).findComponent(FeatureActionsCard).exists()).toBe(false);
+  });
+});
+
 describe("PlayerCombatTab under conditions", () => {
   const bite = entry("Bite", { kind: "attack", attack: { delivery: "melee", bonus: 4, hit: [{ dice: "2d6+2", type: "piercing" }] }, source: "parsed" });
   const poisoned = { ...member, conditions: [{ name: "Poisoned" }] } as unknown as PartyMember;

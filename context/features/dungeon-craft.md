@@ -2,17 +2,15 @@
 
 ## Overview
 
-Dungeon Craft is a five-tab hub at `/dungeon-craft` for dungeon and encounter prep. The tabs are:
+Dungeon Craft is a three-tab hub at `/dungeon-craft` (description "Traps, puzzles and dungeon features") for dungeon and encounter prep. Until #1437 n3 it had seven tabs; **Roll Tables**, **Loot Tables**, **Notice Boards** and **Cartographer** moved out (see "Where the other tabs went" below). The tabs are:
 
 | Tab label   | Route prefix        | Purpose                                                      |
 | ----------- | ------------------- | ------------------------------------------------------------ |
 | Features    | `/dungeon-features` | Secret doors, hidden passages, treasure caches, moving walls |
 | Traproom    | `/traps`            | Mechanical, magical, hybrid and environmental traps          |
 | Enigmarium  | `/puzzles`          | Puzzle rooms with tiered hints and player-share              |
-| Roll Tables | (inline in hub)     | Random-result tables (wandering monsters, events)            |
-| Loot Tables | `/loot-tables`      | Probabilistic item/currency/art hoards                       |
 
-Every tab has a **text search** field and at least one **type/filter** selector. Four of the five tabs (Features, Traps, Puzzles, Roll Tables) open on the **Dungeon Craft library** as well as the DM's own entries (see below). The Puzzles tab adds a **Generate** button that opens an AI-assisted puzzle generator panel.
+Every tab has a **text search** field and at least one **type/filter** selector. All three tabs (Features, Traps, Puzzles) open on the **Dungeon Craft library** as well as the DM's own entries (see below). The Puzzles tab adds a **Generate** button that opens an AI-assisted puzzle generator panel.
 
 ---
 
@@ -99,6 +97,17 @@ Until 30 Oct 2026 every type was a concealment and a feature only said how it is
 The library holds the ordinary objects too (migration `20261030231807`): six doors (wooden, iron-bound, iron, stone, barred, a portcullis), two locks, an iron strongbox, a cart, a barrel, a crate and a chandelier, and the three plain chests already there gained their stats. Migration `20261031210848` gave stats to the fourteen older entries a party could break by brute force (the secret doors as their section of wall, the statue, the altar, the bookshelf, the grate, the mirror) and left the ones with nothing to break (the illusion, the waterfall, the mimic, open crawlways, tipping floors) without; the generator prompt says the same. Their AC and hit points are the book's, and `dungeon_craft_library.test.sql` fails if a library row's AC is not its material's or its hit points are not one of its size's two; the break and lock DCs are an app convention on the DMG's typical-DC ladder. Their pictures come through the library art queue like the rest.
 
 A door on a site plan may cite a `Door` or `Lock` feature as well as the three connection types, and `DoorFeatureCard` prints its object line. `preparedMarks`' secret set stays the three concealments: an ordinary door is not a secret. `dungeon_craft_library.test.sql` fails if the library table misses a content column of the owned one, because Customize copies by spreading every column.
+
+### Where the other tabs went (#1437 n3)
+
+| Was | Now |
+| --- | --- |
+| Roll Tables tab | Its own Library item at `/roll-tables` (sidebar Library group, between Item Vault and Character Codex), detail at `/roll-tables/:id`. Library books picker, Generate, New Roll Table, layout toggle. The Dungeon Craft library books still carry library roll tables. UI state in `stores/ui/rollTables.ts`. |
+| Loot Tables tab | A tab of the Item Vault, **Items \| Loot tables**, by route: Items is `/vault`, Loot tables is `/loot-tables` (`LootTablesView`, a neutral page in every game system; `/vault?tab=loot-tables` does not exist). Where the system has no Item Vault (Generic) the page is titled "Loot tables" with no tab strip and is its own Library row (`tabOf`, see index.md Navigation). Generate, New Loot Table. Detail routes `/loot-tables/new` and `/loot-tables/:id` are unchanged; chat and place drops are unchanged. |
+| Notice Boards tab | A tab of the Atlas, **Places \| Notice boards**, `/locations?tab=notice-boards`. A place's page has a "Notice boards here" line with "+ New notice board here" (`/notice-boards/new?at=<id>` creates a board already placed there). |
+| Cartographer tab | Gone. Cartographer stays under Make only; a place's site map still opens it. |
+
+Old `/dungeon-craft?tab=roll-tables|loot-tables|notice-boards|cartographer` URLs redirect to the new homes. The sections below still describe each entity; read their "tab" wording as the new home above.
 
 ### How DMs use them
 
@@ -328,7 +337,7 @@ Roll tables are random-result tables: wandering monsters, random events, names, 
 
 ### How DMs use them
 
-Roll Tables are fully **inline** inside the Dungeon Craft hub, with no separate route. Clicking a table card in the list opens an inline editor/viewer in the same tab. The "New Roll Table" button shows the editor in-place. A "← All Tables" button closes the detail back to the list. Each card and row also has **Roll**, which opens the table's card in the Familiar without opening the editor (not offered on a row that a click is currently selecting).
+Roll Tables live on their own page (`/roll-tables`; until #1437 n3 they were fully inline in the Dungeon Craft hub with no route of their own). A table opens as its own page at `/roll-tables/:id`; the "New Roll Table" button opens the editor there. Each card and row also has **Roll** (`RollTablesList`), a sibling of the card's link rather than inside it, which opens the table's card in the Familiar without opening its page (not offered on a row that a click is currently selecting).
 
 The editor's **Rolled as** control (*Die ranges* / *Weights*) switches a table over and keeps every entry: a range's width becomes its weight, and weights become ranges on the smallest die that holds them (d100 at most, shared out in proportion). The die picker is shown only for ranges. A new table starts as ranges on a d8.
 
@@ -377,7 +386,7 @@ The inline editor (`RollTableDetailView`) carries a `CampaignScopeField` (#596) 
 
 ### AI-Assisted Roll Table Generator
 
-The "Generate" button on the Roll Tables tab opens the `roll_table` card in the Familiar (#1270; no panel), driven by `useRollTableGeneration.ts` (text-only generator, registered with the AI badge) through `rollTableAskAdapter.ts`. The DM provides:
+The "Generate" button on the Roll Tables page opens the `roll_table` card in the Familiar (#1270; no panel), driven by `useRollTableGeneration.ts` (text-only generator, registered with the AI badge) through `rollTableAskAdapter.ts`. The DM provides:
 
 - **What to make** — a one-line prompt (e.g. "forest road at night, bandits active in the region, levels 3–5"), 500 characters
 - **Die** — chips: d6 / d8 / d10 / d12 / d20, the d8 chosen when the card opens
@@ -449,7 +458,7 @@ Loot tables define probabilistic hoards — each entry has its own independent d
 
 ### Route
 
-`/loot-tables/new` and `/loot-tables/:id`. Unlike Roll Tables, Loot Tables navigate to their own pages rather than using inline editing.
+`/loot-tables/new` and `/loot-tables/:id`; the list is `/loot-tables` (the Item Vault's Loot tables tab where the Vault is offered). A loot table opens as its own page, as a roll table now does.
 
 ### Campaign scoping
 
@@ -489,7 +498,7 @@ Tables carry an optional CR tier for filtering: `Any`, `CR 0–4`, `CR 5–10`, 
 
 ### AI loot generator (#602)
 
-**Card:** the `loot_table` card in the Familiar (#1270; no panel), opened from the Loot Tables tab's **Generate** action and run by `lootTableAskAdapter.ts`. Inputs: concept (500 chars), tier (chips, CR 5–10 chosen when the card opens), and a "Skip items that need attunement" toggle. The pane previews every entry with its chance and names what the Vault lacks in a note, and **Create** writes what resolved. Gated on the campaign being at Everything (`ai_level`) and on credits, like every other generator — not plan-gated (24 Sep 2026 policy).
+**Card:** the `loot_table` card in the Familiar (#1270; no panel), opened from the Item Vault Loot tables tab's **Generate** action and run by `lootTableAskAdapter.ts`. Inputs: concept (500 chars), tier (chips, CR 5–10 chosen when the card opens), and a "Skip items that need attunement" toggle. The pane previews every entry with its chance and names what the Vault lacks in a note, and **Create** writes what resolved. Gated on the campaign being at Everything (`ai_level`) and on credits, like every other generator — not plan-gated (24 Sep 2026 policy).
 
 **Server-path only.** `supabase/functions/generate-loot/index.ts`. Its whole value is a candidate block built from vectors only the service-role client can read.
 

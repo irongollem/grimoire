@@ -1,5 +1,5 @@
 ---
-title: "Dungeon Craft: Roll Tables"
+title: "Roll Tables"
 section: Dungeon Craft
 section_order: 9
 order: 3
@@ -7,7 +7,7 @@ summary: Create random encounter and event tables, generate one with AI, and rol
 keywords: roll table, random table, library, use in campaign, d20, d100, encounter link, roll, result, generate, ai
 ---
 
-Roll tables let you codify random events (wandering monster tables, wild magic surges, random NPC quirks, weather tables) and roll on them directly in Grimoire. Find them under **Compendium → Dungeon Craft**, the **Roll Tables** tab.
+Roll tables let you codify random events (wandering monster tables, wild magic surges, random NPC quirks, weather tables) and roll on them directly in Grimoire. Find them under **Library → Roll Tables** in the sidebar (between **Item Vault** and **Character Codex**), at `/roll-tables`. Roll tables used to be a tab of Dungeon Craft; old `/dungeon-craft?tab=roll-tables` links come here.
 
 ## Key ideas
 
@@ -18,7 +18,7 @@ Roll tables let you codify random events (wandering monster tables, wild magic s
 | Placed In | The rooms this table has been dropped into on your Atlas sites |
 | Scope | General (every campaign) or one specific campaign |
 
-Roll Tables are fully **inline** inside the Dungeon Craft hub: there's no separate route. Clicking a table card opens an inline editor/viewer in the same tab; a **← All Tables** button in the header closes the detail back to the list.
+The page lists your tables with the **Library books** picker, **Generate**, **New Roll Table** and a layout toggle (rows or grid). Clicking a table opens it as its own page (`/roll-tables/:id`); go back to the list with your browser's back button or the list link in the header.
 
 ## Creating a roll table
 
@@ -111,11 +111,11 @@ A roll table's own page has a **Placed In** panel showing every room it's droppe
 
 ## Moving a table between campaigns
 
-From the table's own page, **Copy to campaign…** makes an independent copy elsewhere, keeping its label but dropping any **Linked Encounter** reference (encounters don't cross campaigns). From the Roll Tables tab, **Select** lets you move or copy several at once.
+From the table's own page, **Copy to campaign…** makes an independent copy elsewhere, keeping its label but dropping any **Linked Encounter** reference (encounters don't cross campaigns). From the Roll Tables page, **Select** lets you move or copy several at once.
 
 ## Campaign scoping
 
-Tables belonging to your active campaign, plus every General table, show together. The library's example tables show up too once you enable a book with the **book icon** in the Dungeon Craft header: open one and click **Use in campaign** to copy it into your active campaign as your own table.
+Tables belonging to your active campaign, plus every General table, show together. The library's example tables show up too once you enable a book with the **Library books** picker on this page (the Dungeon Craft books still carry library roll tables): open one and click **Use in campaign** to copy it into your active campaign as your own table.
 
 ## Related
 

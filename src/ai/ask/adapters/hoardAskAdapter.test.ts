@@ -4,8 +4,8 @@ import { DND5E_CURRENCY } from "@/systems/dnd5e/currency/dnd5eCurrency";
 import type { RolledDraft } from "@/lib/ask/askRoll";
 
 const PLACE = vi.hoisted(() => "3f1c2a4e-5b6d-4e7f-8a9b-0c1d2e3f4a5b");
-const mocks = vi.hoisted(() => ({ createLoot: vi.fn(), dropItem: vi.fn(), sendCurrencyDrop: vi.fn(), toastError: vi.fn(), writeText: vi.fn() }));
-const state = vi.hoisted(() => ({ levels: [] as number[], campaign: "c1" as string | null }));
+const mocks = vi.hoisted(() => ({ createLoot: vi.fn(), giveItem: vi.fn(), ask: vi.fn(), sendCurrencyDrop: vi.fn(), toastError: vi.fn(), writeText: vi.fn() }));
+const state = vi.hoisted(() => ({ levels: [] as number[], campaign: "c1" as string | null, asks: false }));
 
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: state.campaign }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: mocks.toastError, fromError: (e: unknown) => String(e) }) }));
@@ -23,7 +23,11 @@ vi.mock("@/composables/party/useActiveParty", () => ({ useActiveParty: () => ({ 
 vi.mock("@/composables/locations/useLocations", () => ({ useAllLocations: () => ({ isPending: ref(false), data: ref([{ id: PLACE, name: "The Sunken Vault" }]) }) }));
 vi.mock("@/composables/quests/useQuestFlow", () => ({ useCreateLootPlacements: () => ({ mutateAsync: mocks.createLoot }) }));
 vi.mock("@/composables/campaign/useCampaignMessages", () => ({ useCampaignMessages: () => ({ sendCurrencyDrop: mocks.sendCurrencyDrop }) }));
-vi.mock("@/composables/campaign/useLootDropChoice", () => ({ useDropItem: () => ({ dropItem: mocks.dropItem }) }));
+vi.mock("@/composables/campaign/useGiveLoot", () => ({ useGiveLoot: () => ({ giveItem: mocks.giveItem }) }));
+vi.mock("@/composables/campaign/useLootDropChoice", () => ({
+  useLootDropChoice: () => ({ ask: mocks.ask }),
+  useLootDropPolicy: () => ({ asks: computed(() => state.asks) }),
+}));
 
 const { default: useHoardAskAdapter } = await import("./hoardAskAdapter");
 
@@ -36,8 +40,9 @@ async function rolled(inputs: Record<string, unknown>, seed = 3): Promise<Rolled
 }
 
 beforeEach(() => {
-  for (const m of [mocks.createLoot, mocks.dropItem, mocks.sendCurrencyDrop, mocks.toastError]) m.mockReset();
-  mocks.dropItem.mockResolvedValue(true);
+  for (const m of [mocks.createLoot, mocks.giveItem, mocks.ask, mocks.sendCurrencyDrop, mocks.toastError]) m.mockReset();
+  mocks.giveItem.mockResolvedValue(true);
+  state.asks = false;
   mocks.createLoot.mockResolvedValue({});
   mocks.writeText.mockReset().mockResolvedValue(undefined);
   Object.defineProperty(globalThis.navigator, "clipboard", { value: { writeText: mocks.writeText }, configurable: true });
@@ -67,19 +72,33 @@ describe("the Hoard roll", () => {
     expect(draft.actions?.map((a) => a.label)).toEqual(["Drop in chat", "Copy"]);
   });
 
-  // Bug caught: Drop in chat as one lump, so Need or Greed never applies per item; or the DM's drop choice skipped.
-  it("drops one currency and one item per item through the DM's drop choice, with rarity and picture", async () => {
+  // Bug caught: Drop in chat as one lump, so Need or Greed never applies per item; or the item's rarity and picture lost.
+  it("drops one currency and gives each item once, free when the rule does not ask, with rarity and picture", async () => {
     const draft = await rolled({ tier: "2" });
     const items = draft.parts.filter((p) => p.ref !== undefined);
     const result = await draft.actions?.[0].run(draft.parts);
     expect(result).toMatchObject({ ok: true });
     expect(mocks.sendCurrencyDrop).toHaveBeenCalledTimes(1);
-    expect(mocks.dropItem).toHaveBeenCalledTimes(items.length);
-    const first = mocks.dropItem.mock.calls[0];
-    expect(first[1]).toBe(items[0].ref);
-    expect(first[2]).toBe(1);
-    expect(["rare", "common"]).toContain(first[3]);
-    expect(first[4]).toEqual({ imageUrl: null });
+    expect(mocks.ask).not.toHaveBeenCalled();
+    expect(mocks.giveItem).toHaveBeenCalledTimes(items.length);
+    const [descriptor, target, quantity] = mocks.giveItem.mock.calls[0];
+    expect(descriptor).toMatchObject({ itemRef: items[0].ref, quantity: 1, imageUrl: null, isContainer: false });
+    expect(["rare", "common"]).toContain(descriptor.rarity);
+    expect(target).toEqual({ mode: "free" });
+    expect(quantity).toBe(1);
+  });
+
+  // Bug caught: the DM's Need or Greed choice skipped, or a give to one hero sent as a free drop.
+  it("asks per item where the rule asks, and gives as the DM chose", async () => {
+    state.asks = true;
+    mocks.ask.mockResolvedValueOnce({ mode: "give", partyMemberId: "pm1" }).mockResolvedValue({ mode: "roll" });
+    const draft = await rolled({ tier: "2" });
+    const count = draft.parts.filter((p) => p.ref !== undefined).length;
+    expect(count).toBeGreaterThan(1);
+    await draft.actions?.[0].run(draft.parts);
+    expect(mocks.ask).toHaveBeenCalledTimes(count);
+    expect(mocks.giveItem.mock.calls[0][1]).toEqual({ mode: "hero", memberId: "pm1" });
+    expect(mocks.giveItem.mock.calls[1][1]).toEqual({ mode: "roll" });
   });
 
   // Bug caught: a coin drop of nothing when the coin row is emptied.
@@ -88,18 +107,28 @@ describe("the Hoard roll", () => {
     const parts = draft.parts.map((p) => (p.key === "coins" ? { ...p, value: "" } : p));
     await draft.actions?.[0].run(parts);
     expect(mocks.sendCurrencyDrop).not.toHaveBeenCalled();
-    expect(mocks.dropItem).toHaveBeenCalled();
+    expect(mocks.giveItem).toHaveBeenCalled();
   });
 
   // Bug caught: a cancelled drop prompt carrying on to the next item, and the result not saying how far it got.
   it("stops at the first item the DM cancels, and says how many went", async () => {
+    state.asks = true;
     const draft = await rolled({ tier: "4" });
     const count = draft.parts.filter((p) => p.ref !== undefined).length;
     expect(count).toBeGreaterThan(2);
-    mocks.dropItem.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    mocks.ask.mockResolvedValueOnce({ mode: "free" }).mockResolvedValueOnce(null);
     const result = await draft.actions?.[0].run(draft.parts);
-    expect(mocks.dropItem).toHaveBeenCalledTimes(2);
+    expect(mocks.giveItem).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({ ok: false, error: expect.stringContaining(`coins and 1 of ${count} items`) });
+  });
+
+  // Bug caught: a give that failed counted as given, and the rest still handed out.
+  it("stops at a give that failed", async () => {
+    mocks.giveItem.mockResolvedValueOnce(false);
+    const draft = await rolled({ tier: "4" });
+    const result = await draft.actions?.[0].run(draft.parts);
+    expect(mocks.giveItem).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining("0 of") });
   });
 
   // Bug caught: a failed drop reporting success.

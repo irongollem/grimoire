@@ -1,21 +1,48 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ref } from "vue";
-import { shallowMount } from "@vue/test-utils";
+import { h, ref } from "vue";
+import { mount, shallowMount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 
-const open = vi.fn();
-const campaign = { canGenerate: true };
-vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }), useRoute: () => ({ query: {} }) }));
-vi.mock("@/composables/ask/useOpenGenerator", () => ({ useOpenGenerator: () => ({ open }) }));
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => campaign }));
-vi.mock("@/composables/billing/useCreateGate", () => ({
-  useCreateGate: () => ({ showPaywall: ref(false), handleNew: vi.fn(), gateQuotaError: vi.fn() }),
+const mocks = vi.hoisted(() => ({
+  openFirstMatch: vi.fn(),
+  query: {} as Record<string, string>,
+  replace: vi.fn(),
+  push: vi.fn(),
+  open: vi.fn(),
+  campaign: { canGenerate: true },
 }));
+const openFirstMatch = mocks.openFirstMatch;
+const open = mocks.open;
+const campaign = mocks.campaign;
+
+vi.mock("vue-router", () => ({
+  useRoute: () => ({ query: mocks.query }),
+  useRouter: () => ({ replace: mocks.replace, push: mocks.push }),
+}));
+vi.mock("@/components/locations/NoticeBoardsList.vue", () => ({ default: { render: () => h("div", { "data-boards": "" }) } }));
+
+vi.mock("@/components/locations/atlas/AtlasExplorer.vue", async () => {
+  const { defineComponent } = await import("vue");
+  return {
+    default: defineComponent({
+      setup(_, { expose }) {
+        expose({ openFirstMatch });
+        return () => null;
+      },
+    }),
+  };
+});
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => mocks.campaign }));
 vi.mock("@/composables/locations/useLocations", () => ({
   usePopulateLocations: () => ({ isPending: ref(false), mutateAsync: vi.fn() }),
   usePopulatePlanarLocations: () => ({ isPending: ref(false), mutateAsync: vi.fn() }),
 }));
+vi.mock("@/composables/billing/useCreateGate", () => ({
+  useCreateGate: () => ({ showPaywall: ref(false), handleNew: vi.fn(), gateQuotaError: vi.fn() }),
+}));
+vi.mock("@/composables/ask/useOpenGenerator", () => ({ useOpenGenerator: () => ({ open: mocks.open }) }));
+vi.mock("@/components/common/overlays/PaywallModal.vue", () => ({ default: { render: () => null } }));
 
 import LocationsView from "./LocationsView.vue";
 import { useLocationsUiStore } from "@/stores/ui/locations";
@@ -28,6 +55,7 @@ const stubs = {
 describe("LocationsView Generate / Tavern / Shop", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
+    mocks.query = {};
     open.mockClear();
     campaign.canGenerate = true;
   });
@@ -66,5 +94,70 @@ describe("LocationsView Generate / Tavern / Shop", () => {
     const w = shallowMount(LocationsView, { global: { stubs } });
     await w.get('[data-testid="roll-shop"]').trigger("click");
     expect(open).toHaveBeenLastCalledWith("shop", {});
+  });
+});
+
+describe("LocationsView search box", () => {
+  it("opens the first match on Enter, but not on the Enter that ends an IME composition", async () => {
+    const wrapper = mount(LocationsView, {
+      global: {
+        plugins: [createPinia()],
+        stubs: {
+          ListPageLayout: { template: "<div><slot name='filters' /><slot /></div>" },
+          ListFilterBar: { template: "<div><slot /></div>" },
+          ListFilterSelect: true,
+        },
+      },
+    });
+    const input = wrapper.find("input");
+
+    await input.trigger("keydown", { key: "Enter", isComposing: true });
+    expect(openFirstMatch).not.toHaveBeenCalled();
+    await input.trigger("keydown", { key: "Enter" });
+    expect(openFirstMatch).toHaveBeenCalledOnce();
+  });
+});
+
+describe("LocationsView tabs", () => {
+  const mountView = () =>
+    mount(LocationsView, {
+      global: {
+        plugins: [createPinia()],
+        stubs: {
+          ListPageLayout: { template: "<div><slot name='actions' /><slot name='filters' /><slot /></div>" },
+          ListFilterBar: { template: "<div><slot /></div>" },
+          ListFilterSelect: true,
+          ListCreateButton: true,
+          ListLayoutToggle: true,
+        },
+      },
+    });
+  beforeEach(() => {
+    mocks.query = {};
+    campaign.canGenerate = false;
+    vi.clearAllMocks();
+  });
+
+  it("opens the boards tab from ?tab=notice-boards", () => {
+    mocks.query = { tab: "notice-boards" };
+    expect(mountView().find("[data-boards]").exists()).toBe(true);
+  });
+
+  // Bug: a place link carrying a stale tab landing on the boards list instead of the place.
+  it("a place in the address wins over the tab", () => {
+    mocks.query = { tab: "notice-boards", at: "inn-1" };
+    expect(mountView().find("[data-boards]").exists()).toBe(false);
+  });
+
+  // Bug: the boards tab keeping the open place, so Back/refresh bounces to the Places tab.
+  it("switching to boards drops at and edit and keeps other keys; back to Places clears only the tab", async () => {
+    mocks.query = { at: "inn-1", edit: "true", q: "x" };
+    const w = mountView();
+    await w.findAll("button").find((b) => b.text() === "Notice boards")!.trigger("click");
+    expect(mocks.replace).toHaveBeenCalledWith({ query: { q: "x", tab: "notice-boards" } });
+    mocks.query = { tab: "notice-boards", q: "x" };
+    const w2 = mountView();
+    await w2.findAll("button").find((b) => b.text() === "Places")!.trigger("click");
+    expect(mocks.replace).toHaveBeenLastCalledWith({ query: { q: "x" } });
   });
 });

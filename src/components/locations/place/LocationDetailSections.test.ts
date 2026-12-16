@@ -17,7 +17,7 @@ import LocationDetailSections from "./LocationDetailSections.vue";
 // Every panel reads for itself and is tested on its own; here only which of them is mounted, and for what.
 const STUBS = [
   "RichTextViewer", "LocationStateControls", "LocationLootPanel", "LocationJourney", "LocationRoadsPanel", "LocationDoors",
-  "SiteWaysOutPanel", "StoreInventory", "SiteRoomsPanel", "LocationPlacements", "LocationSortPanel", "EntityBacklinks", "ConnectionsSection",
+  "SiteWaysOutPanel", "StoreInventory", "SiteRoomsPanel", "LocationPlacements", "LocationNoticeBoards", "LocationSortPanel", "EntityBacklinks", "ConnectionsSection",
 ];
 
 const town = (id: string, campaignId: string | null) => ({ id, campaign_id: campaignId, user_id: "dm", name: id, location_type: "city", parent_id: null, related_location_ids: [], description: null, npc_owner_id: null }) as unknown as Location;

@@ -19,7 +19,7 @@
         <AppButton
           v-if="s.status === 'regular'"
           variant="subtle"
-          size="xs"
+          size="md"
           tone="danger"
           :active="isAbsent(s.date)"
           :icon="IconClose"
@@ -54,7 +54,7 @@
         <div class="flex items-center gap-1 shrink-0">
           <AppButton
             variant="subtle"
-            size="xs"
+            size="md"
             tone="success"
             :active="myAvailability(s.id) === true"
             :icon="IconCheck"
@@ -64,7 +64,7 @@
           />
           <AppButton
             variant="subtle"
-            size="xs"
+            size="md"
             tone="danger"
             :active="myAvailability(s.id) === false"
             :icon="IconClose"

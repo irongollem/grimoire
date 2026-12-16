@@ -448,8 +448,10 @@ import CodexCard from "./CodexCard.vue";
 import BackgroundOriginFeatBadge from "@/components/backgrounds/BackgroundOriginFeatBadge.vue";
 import { useAllSpecies } from "@/composables/rules/useSpecies";
 import { backgroundSourceKey, useBackgroundFeatures, useBackgrounds } from "@/composables/rules/useBackgrounds";
-import { useAllSystemClasses, useAllCustomClasses } from "@/composables/rules/useCustomClasses";
-import { useAllCustomSubclasses } from "@/composables/rules/useCustomSubclasses";
+import { useAllSystemClasses, useCampaignCustomClasses } from "@/composables/rules/useCustomClasses";
+import { useCampaignCustomSubclasses } from "@/composables/rules/useCustomSubclasses";
+import { allowedCampaignScoped } from "@/lib/campaignContentGating";
+import { useCampaignStore } from "@/stores/campaign";
 import { useAllFeatures } from "@/composables/rules/useFeatures";
 import { useSpeciesTraits } from "@/composables/features/useSpeciesGrants";
 import type { CustomFeatures } from "@/levelup/customTypes";
@@ -472,7 +474,10 @@ const { labelFor } = useSourceTitles();
 function bgSourceLabel(bg: Background): string | null {
   return labelFor(backgroundSourceKey(bg), bg.source_title);
 }
-const { data: allSpecies } = useAllSpecies();
+// Homebrew marked for one campaign stays in that one; this list is read, so the DM's blocklist does not apply.
+const { data: everySpecies } = useAllSpecies();
+const campaign = useCampaignStore();
+const allSpecies = computed(() => allowedCampaignScoped(everySpecies.value, campaign.activeCampaignId));
 const selectedSpecies = ref<Species | null>(null);
 const speciesTraitRows = useSpeciesTraits(() => (selectedSpecies.value ? [selectedSpecies.value] : []));
 const selectedTraits = computed(() => speciesTraitRows.rowsOf(selectedSpecies.value?.features));
@@ -488,8 +493,8 @@ const backgroundHeadingId = useId();
 
 // ── Classes ──
 const { data: systemClasses } = useAllSystemClasses();
-const { data: customClasses } = useAllCustomClasses();
-const { data: allCustomSubclasses } = useAllCustomSubclasses();
+const { data: customClasses } = useCampaignCustomClasses();
+const { data: customSubclasses } = useCampaignCustomSubclasses();
 const { data: allFeatures } = useAllFeatures();
 
 type ClassItem = {
@@ -515,7 +520,7 @@ const mergedClasses = computed((): ClassItem[] => {
 });
 
 function subclassesFor(className: string) {
-  return (allCustomSubclasses.value ?? []).filter((s) => s.class_name === className);
+  return customSubclasses.value.filter((s) => s.class_name === className);
 }
 
 const featureMap = computed(() => {

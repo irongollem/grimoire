@@ -54,8 +54,8 @@ export function askGeneratorPage(generatorId: string): string | null {
 const GENERATOR_LIST: Record<string, string> = {
   npc: "/npcs",
   encounter: "/encounters",
-  loot_table: "/dungeon-craft?tab=loot-tables",
-  roll_table: "/dungeon-craft?tab=roll-tables",
+  loot_table: "/loot-tables",
+  roll_table: "/roll-tables",
   quest_hooks: "/quests",
   chronicle: "/notes",
   recipe: "/crafting",

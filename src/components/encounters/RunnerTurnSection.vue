@@ -44,7 +44,7 @@
         Damage and healing land on whoever is selected on the map or in the list, not only on {{ combatant.name }}.
         <template v-if="next">Next turn moves the card to {{ next.name }}.</template>
       </p>
-      <AppButton class="mt-2" variant="primary" size="md" :icon="IconChevronRight" label="Next turn" :loading="store.busy" data-testid="turn-next" @click="store.nextTurn()" />
+      <AppButton class="mt-2" variant="primary" size="md" :icon="IconChevronRight" label="Next turn" :loading="store.busy" data-testid="turn-next" @click="store.passTurn()" />
     </div>
   </section>
 </template>

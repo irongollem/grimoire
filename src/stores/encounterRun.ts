@@ -27,6 +27,7 @@ import { toast } from "@/lib/toast";
 import { NO_TABLE_RULES, type TableRules } from "@/systems/dnd5e/optionalRules/tableRules";
 import { createFightLink } from "./encounterRunLink";
 import { createBatchPump } from "./encounterRunPump";
+import { count } from "@/lib/usage/usageBuffer";
 
 /** Rolls one combatant's initiative. Registered by the encounter runner so the
  *  DM's dice-mode preference is honoured — in "physical" mode this resolves via
@@ -389,6 +390,16 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     dispatch({ type: "next_turn" });
   }
 
+  /**
+   * A person passes the turn (a button, not the autopilot or the AI table's solo host, which call `nextTurn`). Counted
+   * once, and only when the turn really moved, so a press that changed nothing is not a turn taken (#1437 d1).
+   */
+  function passTurn() {
+    const before = `${round.value}:${activeCombatant.value?.instance_id}`;
+    nextTurn();
+    if (`${round.value}:${activeCombatant.value?.instance_id}` !== before) count("action", "turn_taken");
+  }
+
   /** False on the first turn of the fight, where Previous turn would do nothing (the reducer's own test). */
   const canPrevTurn = computed(() => canStepBack(snapshot()));
 
@@ -731,6 +742,7 @@ export const useEncounterRunStore = defineStore("encounterRun", () => {
     startCombat,
     setInitiative,
     nextTurn,
+    passTurn,
     prevTurn,
     canPrevTurn,
     adjustHp,

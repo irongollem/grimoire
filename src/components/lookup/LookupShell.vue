@@ -5,7 +5,7 @@
         <p class="text-eyebrow text-muted-foreground">{{ kindLine }}</p>
         <h2 class="text-heading-sm font-bold text-foreground">{{ title }}</h2>
       </div>
-      <AppButton variant="ghost" size="sm" label="Back" :icon="IconChevronLeft" @click="emit('back')" />
+      <AppButton variant="ghost" size="sm" class="pointer-coarse:min-h-11" label="Back" :icon="IconChevronLeft" @click="emit('back')" />
     </header>
 
     <ListSkeleton v-if="loading" variant="text" :count="3" :columns="1" />

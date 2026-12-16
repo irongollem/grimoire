@@ -242,6 +242,7 @@ export const TABLE_COLUMNS: Readonly<Record<string, string>> = {
   traps: "ai_provenance attack_bonus campaign_id cr created_at damage_entries damage_immunities description detection_dc disarm_dc effect_description hazard_glyph id image_focal_point image_url name notes reset_type save_dc save_type tags trap_ac trap_hp trap_type trigger_type updated_at user_id",
   travel_terrains: "campaign_id created_at factor id key name sink updated_at user_id",
   travel_ways: "at_home campaign_id companion_id created_at id key kind mph name sink speed_feet through_the_night updated_at user_id",
+  usage_counters: "kind lens n name week",
   user_enabled_sources: "enabled_at id source_slug source_title updated_at user_id",
   user_subscriptions: "cancel_at cancel_at_period_end created_at current_period_end plan_id status stripe_customer_id stripe_subscription_id suspended_at suspension_reason terms_accepted_at terms_version updated_at user_id",
   user_tile_packs: "ai_provenance created_at description id manifest name pack_id pack_version schema_version source status updated_at user_id",

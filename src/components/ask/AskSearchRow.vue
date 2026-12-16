@@ -9,15 +9,15 @@
     @click="emit('ask')"
   >
     <IconAsk class="size-4 shrink-0 text-primary" />
-    <span class="min-w-0 flex-1 truncate">Ask the Familiar about “{{ query.trim() }}”</span>
+    <span class="min-w-0 flex-1 truncate">{{ query.trim() ? `Ask the Familiar about “${query.trim()}”` : "Ask the Familiar" }}</span>
     <span class="shrink-0 text-caption text-muted-foreground">opens Familiar</span>
-    <KeyCap v-if="!touch">{{ combo }}</KeyCap>
+    <KeyCap v-if="!touch && query.trim()">{{ combo }}</KeyCap>
   </AppButton>
 </template>
 
 <script setup lang="ts">
 /**
- * The last row of Look up once two characters are typed: the same words, put to Grimoire instead. The key cap is
+ * The last row of Look up: the typed words (two or more characters) put to Grimoire instead, or with none, just opening the Familiar. The key cap is
  * the way in from the keyboard without walking down to it.
  */
 import { IconAsk } from "@/lib/icons";

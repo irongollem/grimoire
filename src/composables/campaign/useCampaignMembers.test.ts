@@ -73,6 +73,13 @@ describe("fetchMyMemberships", () => {
     expect(mine.map((m) => m.campaign_id).sort()).toEqual(["c1", "c2"]);
     expect(mine.find((m) => m.campaign_id === "c1")?.role).toBe("player");
   });
+
+  it("asks for the caller's seat, without which the campaigns sheet calls every seat empty", async () => {
+    fake.seed("campaign_members", [{ id: "m1", campaign_id: "c1", user_id: "me", role: "player", party_member_id: "pm-1" }]);
+    await fetchMyMemberships();
+    const read = fake.calls.find((c) => c.target === "campaign_members");
+    expect(read?.columns?.split(",")).toContain("party_member_id");
+  });
 });
 
 describe("joinCampaignViaInvite", () => {

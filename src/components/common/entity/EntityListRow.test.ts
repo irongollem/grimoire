@@ -45,10 +45,18 @@ describe("EntityListRow low art", () => {
     expect(w.find("[data-fallback]").exists()).toBe(false);
   });
 
-  // Bug: the ledger line shows outside low art, whatever the list injected.
-  it("stays a card row with low art off even if a ledger is injected", () => {
+  // Bug: the row re-checks low art, so a `ledgerAlways` list draws card rows under its column heads.
+  it("is a ledger line with low art off when the list provides a template", () => {
     const w = mountRow({ cells: ["Beast"] }, "1fr 8rem");
+    expect(w.text()).toContain("Beast");
+    expect(w.find("[data-body]").exists()).toBe(false);
+  });
+
+  // Bug: a list that draws no ledger (a null template) gets ledger lines.
+  it("is a card row when the provided template is null", () => {
+    const w = mountRow({ cells: ["Beast"] }, null);
     expect(w.text()).not.toContain("Beast");
+    expect(w.find("[data-body]").exists()).toBe(true);
   });
 
   // Bug: a body slot (a two-line description, a Standing mark) rendered beside the name and broke the 40px line.

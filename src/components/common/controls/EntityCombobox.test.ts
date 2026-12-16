@@ -1,5 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
+import { nextTick } from "vue";
 import EntityCombobox from "./EntityCombobox.vue";
 
 const options = [
@@ -139,6 +140,59 @@ describe("EntityCombobox", () => {
       expect(w.findAll("li")).toHaveLength(50);
       await w.get("input").setValue("tree");
       expect(w.findAll("li")).toHaveLength(50);
+    });
+  });
+
+  describe("keys inside a dialog", () => {
+    function mountAttached() {
+      const w = mount(EntityCombobox, {
+        props: { modelValue: "", options, "onUpdate:modelValue": (v: string) => w.setProps({ modelValue: v }) },
+        attachTo: document.body,
+        global: { stubs: { Teleport: true }, directives: { "no-pwm": {} } },
+      });
+      return w;
+    }
+    /** Presses a key in the field and says whether it reached the document, where a dialog listens. */
+    async function press(w: ReturnType<typeof mountAttached>, key: string) {
+      let reachedDocument = false;
+      const listener = () => {
+        reachedDocument = true;
+      };
+      document.addEventListener("keydown", listener);
+      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      w.get("input").element.dispatchEvent(event);
+      document.removeEventListener("keydown", listener);
+      await nextTick();
+      return { reachedDocument, prevented: event.defaultPrevented };
+    }
+
+    // Bug: one Escape closed the list and the dialog around it together.
+    it("keeps the Escape that closes the list to itself, and lets the next one through", async () => {
+      const w = mountAttached();
+      await w.get("input").setValue("bir");
+      expect(await press(w, "Escape")).toEqual({ reachedDocument: false, prevented: true });
+      expect(w.find("ul").exists()).toBe(false);
+      expect(await press(w, "Escape")).toEqual({ reachedDocument: true, prevented: false });
+      w.unmount();
+    });
+
+    // Bug: a field with no options swallowed the first Escape, with no list on screen to close.
+    it("lets Escape through when the open list renders nothing", async () => {
+      const w = mountAttached();
+      await w.setProps({ options: [] });
+      await w.get("input").trigger("focus");
+      expect(await press(w, "Escape")).toEqual({ reachedDocument: true, prevented: false });
+      w.unmount();
+    });
+
+    // Bug: Enter after a pick replaced it with the first option.
+    it("leaves the pick alone on Enter once the list has closed, without submitting the form", async () => {
+      const w = mountAttached();
+      await w.get("input").setValue("bir");
+      await press(w, "Enter");
+      expect((await press(w, "Enter")).prevented).toBe(true);
+      expect(w.emitted("update:modelValue")).toEqual([["b"]]);
+      w.unmount();
     });
   });
 

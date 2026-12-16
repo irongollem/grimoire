@@ -7,9 +7,9 @@ summary: How crafting disciplines, recipes, and player discovery work in the Wor
 keywords: crafting, workshop, craft, recipe, recipes, discipline, dc, player, discovery, reveal, import, starter recipes, optional rule, experiment, invent, quality, ingredients, alchemy, smithing, new recipe
 ---
 
-Use the **Workshop** to let your players craft items from what they carry. It is Grimoire's crafting system (**Campaign → Workshop** in the sidebar). As DM you create recipes with **New Recipe**; players roll against them from their own Crafting page. Each recipe belongs to one **discipline** that determines the tool used and the ability score rolled.
+Use the **Workshop** to let your players craft items from what they carry. It is Grimoire's crafting system (**Run → Workshop** in the sidebar). As DM you create recipes with **New Recipe**; players roll against them from their own Crafting page. Each recipe belongs to one **discipline** that determines the tool used and the ability score rolled.
 
-Workshop only appears in the sidebar while the **Crafting** optional rule is enabled for the active campaign (it's on by default). To check or change it, go to **Campaign → Settings → Rules** and toggle **Crafting**.
+Workshop only appears in the sidebar while the **Crafting** optional rule is enabled for the active campaign (it's on by default). To check or change it, go to **Campaign settings** (the gear beside the campaign name) **→ Rules** and toggle **Crafting**.
 
 ## Disciplines
 

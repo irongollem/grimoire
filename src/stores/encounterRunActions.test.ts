@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
+const usage = vi.hoisted(() => ({ count: vi.fn() }));
+vi.mock("@/lib/usage/usageBuffer", () => ({ count: usage.count }));
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import type { RunCombatant } from "@/types/encounter.types";
 import type { Monster } from "@/types/monster.types";
@@ -208,5 +210,42 @@ describe("runner remove combatant and death saves", () => {
     store.combatants = [monster("a", 10)];
     store.setDeathSaves("a", 2, 1);
     expect(store.combatants[0].death_saves).toEqual({ successes: 0, failures: 0 });
+  });
+});
+
+describe("runner usage counting (#1437 d1)", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    usage.count.mockClear();
+  });
+
+  // Bug caught: the store counted every adjustHp, so a group heal, an automatic hit and the AI table's solo host all read as the DM's own.
+  it("counts nothing for adjustHp or nextTurn: the callers that are a person's own count", () => {
+    const store = useEncounterRunStore();
+    store.combatants = [monster("a", 10), monster("b", 5)];
+    store.started = true;
+    store.round = 1;
+    store.adjustHp("a", -2);
+    store.adjustHp("a", 1);
+    store.nextTurn();
+    expect(usage.count).not.toHaveBeenCalled();
+  });
+
+  it("counts a turn a person passes once, when the turn moved", () => {
+    const store = useEncounterRunStore();
+    store.combatants = [monster("a", 10), monster("b", 5)];
+    store.started = true;
+    store.round = 1;
+    store.passTurn();
+    expect(usage.count.mock.calls).toEqual([["action", "turn_taken"]]);
+  });
+
+  // Bug caught: a press that moved no turn counted as a turn taken.
+  it("counts nothing when the press moved no turn", () => {
+    const store = useEncounterRunStore();
+    store.combatants = [];
+    store.started = true;
+    store.passTurn();
+    expect(usage.count).not.toHaveBeenCalled();
   });
 });

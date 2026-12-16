@@ -8,7 +8,7 @@
       placeholder="Jot something down. It saves itself."
     />
     <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-      <AppCheckbox v-model="draft.sharedWithDm" size="sm" label-role="label" label="Share with DM" />
+      <AppCheckbox v-model="draft.sharedWithDm" size="sm" label-role="label" label="Share with DM" class="pointer-coarse:min-h-11" />
       <AutosaveStatus :status="status" :error="saveError" />
     </div>
   </div>

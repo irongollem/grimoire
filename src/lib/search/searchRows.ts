@@ -55,9 +55,11 @@ export function mergeAllGroups(keyword: SearchGroup[], semantic: readonly Campai
   const ties = keyword.find((g) => g.type === TIES_GROUP);
   const party = keyword.find((g) => g.type === "party_member");
   const deities = keyword.find((g) => g.type === "deity");
+  const rollTables = keyword.find((g) => g.type === "roll_table");
   const merged = mergeSearchGroups(keyword.filter((g) => MERGE_KNOWN.has(g.type)), semantic);
   if (party) insertRelative(merged, party, "npc", null);
   if (deities) insertRelative(merged, deities, null, "quest");
+  if (rollTables) merged.push(rollTables);
   return ties ? [ties, ...merged] : merged;
 }
 

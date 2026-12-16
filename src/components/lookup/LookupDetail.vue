@@ -42,6 +42,7 @@ import LookupItem from "@/components/lookup/LookupItem.vue";
 import LookupMonster from "@/components/lookup/LookupMonster.vue";
 import LookupNpc from "@/components/lookup/LookupNpc.vue";
 import LookupPartyMember from "@/components/lookup/LookupPartyMember.vue";
+import LookupRollTable from "@/components/lookup/LookupRollTable.vue";
 import LookupRecordCard from "@/components/lookup/LookupRecordCard.vue";
 import LookupRuleCard from "@/components/lookup/LookupRuleCard.vue";
 import LookupShell from "@/components/lookup/LookupShell.vue";
@@ -56,6 +57,7 @@ const readers: Record<LookupReaderKind, Component> = {
   item: LookupItem,
   npc: LookupNpc,
   party_member: LookupPartyMember,
+  roll_table: LookupRollTable,
 };
 const READERS: Partial<Record<SearchKind, Component>> = readers;
 
