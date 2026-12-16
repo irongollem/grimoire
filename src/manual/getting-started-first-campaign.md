@@ -66,7 +66,7 @@ The essentials live on the **Details** tab:
 Your next steps, roughly in order:
 
 1. Open **Canon** and find *How the world works*. Once your calendar matches a recognised setting, a **Populate from…** panel with a **Populate** button appears: one click seeds that setting's locations, notable NPCs and factions. It is safe to run twice, as it skips anything you already have.
-2. If your campaign involves planar travel, open **Atlas** and click **Populate Planes** to seed all 21 D&D cosmological planes.
+2. If your campaign involves planar travel, open **Atlas** and click **Populate Planes** (inside the **Populate** menu on a narrow screen) to seed all 21 D&D cosmological planes.
 3. Go to **Campaign Settings → Members & Invites** and generate links for your players.
 4. Open **Campaign Settings → Rules** to turn on any optional rules you want (crafting and the Interlude are on by default, plus a dozen others): this also decides whether Workshop and Interlude appear in your sidebar.
 5. Have an adventure already written up? **Canon → Bring in a book** turns a PDF, photos, or pasted text into NPCs, monsters, locations, items, and a quest in one pass: see [Importing an Adventure](#importing-an-adventure). Otherwise, create your first NPCs, quests, and encounters by hand.
