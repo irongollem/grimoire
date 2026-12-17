@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
-import { axisOf, inkRoofs, partyWalls, roofTone, shadedHalf } from "@/mapwright/lib/ink/inkRoofs";
+import { axisOf, inkRoofs, partyWalls, roofTone, shadedHalf, swollen } from "@/mapwright/lib/ink/inkRoofs";
 import { proceduralFurniture } from "@/mapwright/lib/ink/furniture";
 import { createBrush, nullBrush } from "@/mapwright/lib/ink/brush";
 import { createPen } from "@/mapwright/lib/ink/pen";
@@ -166,14 +166,32 @@ describe("how much of a roof is drawn", () => {
   });
 
   it("gives one under 5 units a hair ridge alone: no hatch, no hips", () => {
-    // 12 m at 0.4 u per metre is 4.8 u.
-    const ticks = roofTicks(4000);
+    // 12 m at 0.29 u per metre is 3.5 u, drawn 4.6 u at a city's height.
+    const ticks = roofTicks(5500);
     expect(ticks).toHaveLength(2);
     expect(ticks.every((c) => c.stroke.weight === 0)).toBe(true);
   });
 
   it("gives one under 2.5 units a wash and an outline and no roof lines at all", () => {
-    expect(roofTicks(10000)).toHaveLength(0);
+    expect(roofTicks(14000)).toHaveLength(0);
+  });
+});
+
+describe("a house at a city's height", () => {
+  const part = () => house("a", 0, 0, 12, 8).parts[0];
+
+  it("is drawn larger than it stands, about its own middle", () => {
+    // Bug: a city of roofs a few units across reads as pale specks.
+    const grown = swollen(part(), 0.8);
+    const xs = grown.ring.map((p) => p[0]);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(14);
+    expect((Math.max(...xs) + Math.min(...xs)) / 2).toBeCloseTo(6);
+  });
+
+  it("is drawn as it stands where it is already large on the sheet", () => {
+    // Bug: a village's houses swelled into each other.
+    const standing = part();
+    expect(swollen(standing, 3)).toBe(standing);
   });
 });
 
@@ -246,75 +264,5 @@ describe("roof colour", () => {
   it("uses more than one roof pigment in a zone, so a street is not one brown", () => {
     const seen = new Set(Array.from({ length: 100 }, (_, i) => roofTone(7, i * 3.7, i * 2.3, "mid", 0.5).pigment));
     expect(seen.size).toBeGreaterThanOrEqual(3);
-  });
-});
-
-describe("trees", () => {
-  interface Call {
-    style: string;
-    r: number;
-    edge: boolean;
-    x: number;
-    y: number;
-  }
-  function recorded() {
-    const calls: Call[] = [];
-    const furniture: Furniture = {
-      ...proceduralFurniture,
-      tree: (_pen, _brush, x, y, r, style, edge) => {
-        calls.push({ x, y, r, edge, style });
-      },
-    };
-    return { calls, furniture };
-  }
-  const wood: number[] = [];
-  for (let gx = 0; gx < 7; gx++) for (let gy = 0; gy < 7; gy++) wood.push(150 + gx * 3.4, -110 + gy * 3.4, 2.2, 0, NEVER, 0);
-
-  it("scallops the rim of a wood and leaves its heart to the canopy wash", () => {
-    const { calls, furniture } = recorded();
-    run({ furniture, town: bare([], wood), view: { cx: 150, cy: -100, width: 140 } });
-    const interior = calls.filter((c) => c.edge === false);
-    expect(calls.filter((c) => c.edge)).toHaveLength(calls.length - interior.length);
-    // A 7 x 7 block has a 5 x 5 heart.
-    expect(interior).toHaveLength(25);
-    expect(calls.length).toBe(49);
-  });
-
-  it("draws a lone tree whole, whatever the neighbours", () => {
-    const { calls, furniture } = recorded();
-    run({ furniture, town: bare([], [-60, 130, 3, 0, NEVER, 1]), view: { cx: -60, cy: 130, width: 140 } });
-    expect(calls).toHaveLength(1);
-    expect(calls[0].edge).toBe(true);
-  });
-
-  it("draws an orchard as small round crowns, each whole, even packed like a wood", () => {
-    const { calls, furniture } = recorded();
-    const packed = wood.map((v, n) => (n % 6 === 5 ? 2 : v));
-    run({ hand: "quill", furniture, town: bare([], [...packed, 190, -100, 2.2, 0, NEVER, 1]), view: { cx: 170, cy: -100, width: 140 } });
-    const orchard = calls.filter((c) => c.style === "disc");
-    expect(orchard).toHaveLength(49);
-    expect(orchard.every((c) => c.edge)).toBe(true);
-    const lone = calls.find((c) => c.style === "cloud");
-    expect(lone && orchard[0].r).toBeLessThan(lone?.r ?? 0);
-  });
-
-  it("sets lone trees at city scale as one dots op and skips the heart of a wood altogether", () => {
-    const { calls, furniture } = recorded();
-    const { list } = run({
-      furniture,
-      town: bare([], [...wood, -60, 130, 3, 0, NEVER, 1, -90, 140, 3, 0, NEVER, 1]),
-      view: { cx: 100, cy: 0, width: 4000 },
-    });
-    const dots = list.layers.ink.filter((op) => op.t === "discs");
-    expect(dots).toHaveLength(1);
-    if (dots[0].t === "discs") expect(dots[0].xyr.length).toBe(6);
-    expect(calls.every((c) => c.edge)).toBe(true);
-    expect(calls.length).toBeLessThan(49);
-  });
-
-  it("sends the stamps no tree that is not standing at the moment shown", () => {
-    const { calls, furniture } = recorded();
-    run({ furniture, t: 0.2, town: bare([], [10, 10, 3, 0.5, NEVER, 0, 20, 20, 3, 0, NEVER, 1]) });
-    expect(calls).toHaveLength(1);
   });
 });

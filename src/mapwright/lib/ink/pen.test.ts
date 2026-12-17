@@ -94,6 +94,16 @@ describe("the quill", () => {
     }
   });
 
+  it("never blots a short stroke, where a blot reads as a square stuck on a corner", () => {
+    // Bug: house edges each starting with a blot.
+    const blotted = (length: number) =>
+      Array.from({ length: 60 }, (_, key) => drawn(quill, (pen) => pen.tick(0, 0, length, 0, ink(key)))).filter(
+        (ops) => ops.some((op) => op.t === "fill" && op.shape.starts.length > 1),
+      ).length;
+    expect(blotted(10)).toBe(0);
+    expect(blotted(200)).toBeGreaterThan(0);
+  });
+
   it("runs each edge past its corners", () => {
     // Bug: edges that stop on the corner, so buildings come out square.
     const ops = drawn(dry, (pen) => pen.edges([100, 100, 160, 100, 160, 160, 100, 160], true, ink(5)));

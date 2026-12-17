@@ -4,6 +4,7 @@
  */
 import { INK, PAPER } from "@/mapwright/lib/ink/palette";
 import type { Rgb } from "@/mapwright/lib/ink/types";
+import { smoothstep } from "@/mapwright/lib/town/params";
 import type { Hand } from "@/mapwright/public/ink";
 
 export interface Pressure {
@@ -105,3 +106,15 @@ export const HAND_SPECS: Record<Hand, HandSpec> = {
   quill,
   monk: { ...quill, id: "monk", projection: "elevation", paperRgb: PAPER.monk, ink: INK.monk, roof: "none", tree: "standing" },
 };
+
+/** Units per metre: fully city ink at `CITY_K` and under, none from `VILLAGE_K` up. */
+const CITY_K = 1.2;
+const VILLAGE_K = 2.6;
+
+/**
+ * How far the sheet stands at a city's height, 0 to 1: a house is then a few units across and the ink has to
+ * carry the map, so roofs, walls and streets are weighted by this. It follows the framing, never the souls.
+ */
+export function cityness(k: number): number {
+  return 1 - smoothstep(CITY_K, VILLAGE_K, k);
+}

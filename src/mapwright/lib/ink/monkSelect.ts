@@ -17,7 +17,7 @@ export type MonkLevel = 0 | 1 | 2 | 3 | 4 | 5;
 /** Metres within which a younger house gives way to an elder, by level. Level 0 keeps every house. */
 export const MONK_RADIUS: Readonly<Record<MonkLevel, number>> = { 0: 0, 1: 12, 2: 16, 3: 22, 4: 30, 5: 42 };
 
-/** The widest view in metres each level serves. Each radius is about 15 sheet units at the middle of its range, which keeps glyphs a street apart. */
+/** The widest view in metres each level serves. Each radius is about 17 sheet units at the middle of its range, less than a glyph is wide, so the roofs crowd. */
 const MONK_WIDEST = [760, 1100, 1600, 2400, 3800] as const;
 
 export function monkLevel(viewWidthMetres: number): MonkLevel {

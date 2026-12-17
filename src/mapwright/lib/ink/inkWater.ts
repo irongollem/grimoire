@@ -16,7 +16,7 @@ import type { Rect } from "@/mapwright/public/types";
 import type { Point } from "@/mapwright/public/types";
 
 const RIPPLE = stage("ink.water.ripple");
-/** Units of width below which a river is left plain. */
+/** Units of width below which a river is left plain: banks and water, nothing on it. */
 const NARROW = 24;
 
 const WATER_STRENGTH = 0.92;
@@ -157,6 +157,10 @@ function landSide(line: readonly Point[], area: readonly Point[][]): (ux: number
   return (ux, uy) => [uy * sign, -ux * sign];
 }
 
+/** Units per metre under which a sheet is a city's, and a river's banks are drawn a pen heavier to be found. */
+const CITY_SCALE = 1.25;
+const HEAVIER: Record<Weight, Weight> = { 0: 1, 1: 2, 2: 3, 3: 3 };
+
 /**
  * A river's shores are the outline of its water (its banks cross themselves in a tight bend); a lake's or the
  * sea's are its own, which leave out where a river runs in.
@@ -174,8 +178,8 @@ function bankLines(input: DrawInput, body: WaterBody): void {
       const [x, y] = piece.points[0];
       pen.line(sheet.ring(piece.points, hand.wobble), false, {
         id: `bank:${body.id}:${index}:${quantise(x)}_${quantise(y)}`,
-        weight: piece.weight,
-        breaks: piece.weight === 1,
+        weight: body.kind === "river" && sheet.k < CITY_SCALE ? HEAVIER[piece.weight] : piece.weight,
+        breaks: piece.weight === 1 && sheet.k >= CITY_SCALE,
         key: keyAt(x, y, piece.weight),
       });
     }
@@ -187,6 +191,9 @@ function waterlines(input: DrawInput, body: WaterBody): void {
   const [a, b] = body.banks;
   // The banks are laid point for point with the course, so a line between them runs parallel to both.
   if (!a || !b || a.length !== b.length) return;
+  // Between banks this close, dashes turn the water grey.
+  const half = body.course?.halfWidth;
+  if (half && sheet.len((2 * half.reduce((sum, w) => sum + w, 0)) / half.length) < NARROW) return;
   const rect = viewRect(sheet, 30);
   WATERLINES.forEach(({ at, dash, alpha }, index) => {
     const between = a.map(([x, y], i): Point => [lerp(x, b[i][0], at), lerp(y, b[i][1], at)]);

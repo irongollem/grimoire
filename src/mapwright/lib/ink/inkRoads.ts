@@ -3,6 +3,7 @@
  * casing first and then the erase of every fill, so junctions clean themselves. A bridge or ford is laid on top.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
+import { cityness } from "@/mapwright/lib/ink/hands";
 import { flat, isDraft, pathLength, pointAlong, ribbon, touches, viewRect, washShape } from "@/mapwright/lib/ink/inkGeometry";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
@@ -19,6 +20,8 @@ const STONES = stage("ink.ground.stones");
 
 /** Units a road's fill is never narrower than, by class: trail, lane, street, avenue. */
 const FILL_FLOOR = [1.2, 2.2, 3, 4.2] as const;
+/** The share of a road's width given up at a city's height. */
+const CITY_NARROW = 0.28;
 const TRAIL_INK: Rgb = [86, 58, 34];
 const JUNCTION_CELL = 20;
 /** Units: where a retouch may start from a road's end, how far it may run, and how often one is tried. */
@@ -34,8 +37,10 @@ interface Run {
   units: Float32Array;
 }
 
+/** At a city's height streets are drawn narrower than they are, so the blocks and not the streets carry the map. */
 function fillWidth(input: DrawInput, cls: number): number {
-  return Math.max(ROAD_WIDTHS[cls] * input.sheet.k, FILL_FLOOR[cls]);
+  const narrow = 1 - CITY_NARROW * cityness(input.sheet.k);
+  return Math.max(ROAD_WIDTHS[cls] * input.sheet.k, FILL_FLOOR[cls]) * narrow;
 }
 
 function edgeWidth(input: DrawInput, cls: number): number {
@@ -166,7 +171,7 @@ export function inkRoads(input: DrawInput, sink: OpSink): void {
       t: "stroke",
       shape: shapeOf(chains, false),
       rgb: hand.ink,
-      alpha: (cls === 1 ? (sheet.k < 0.8 ? 0.45 : 0.7) : 1) * hand.inkAlpha,
+      alpha: (cls === 1 ? 0.7 - 0.25 * cityness(sheet.k) : 1) * hand.inkAlpha,
       width: fill + 2 * edgeWidth(input, cls),
       cap: "round",
       join: "round",
@@ -194,7 +199,9 @@ export function inkRoads(input: DrawInput, sink: OpSink): void {
     const [x, y] = runs.find((run) => run.cls === cls)?.metres[0] ?? [0, 0];
     const shape = washShape(ribbons);
     brush.wash(shape, { id: `road:${cls}`, pigment: "paper", strength: cls === 1 ? 0.9 : 1, knockout: true, key: keyAt(x, y, cls) });
-    if (cls === 1) brush.wash(shape, { id: "road:lane:warm", pigment: "earth", strength: 0.3, key: keyAt(x, y, 9) });
+    // A lane is earth; from a city's height every way is tinged with it, or the streets glare between the roofs.
+    const warm = (cls === 1 ? 0.3 : 0) + (cls === 3 ? 0.15 : 0.3) * cityness(sheet.k);
+    if (warm > 0) brush.wash(shape, { id: `road:${cls}:warm`, pigment: "earth", strength: warm, key: keyAt(x, y, 9) });
   }
 }
 

@@ -3,9 +3,8 @@ import { proceduralFurniture } from "@/mapwright/lib/ink/furniture";
 import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
 import { createBrush } from "@/mapwright/lib/ink/brush";
 import { inkGround } from "@/mapwright/lib/ink/inkGround";
-import { createOpList, spyPen, subpathsOf, type PenCall, type SpyPen } from "@/mapwright/lib/ink/opList";
+import { createOpList, spyPen, type PenCall, type SpyPen } from "@/mapwright/lib/ink/opList";
 import { PAINT_SPECS } from "@/mapwright/lib/ink/paints";
-import { PIGMENTS } from "@/mapwright/lib/ink/palette";
 import { createPen } from "@/mapwright/lib/ink/pen";
 import { makeSheet } from "@/mapwright/lib/ink/sheet";
 import { TEST_SEED, TEST_VIEW, testTown } from "@/mapwright/lib/ink/testTown";
@@ -155,46 +154,6 @@ describe("inkGround ground and gardens", () => {
     const spy = spyPen();
     drawn({ view: away, pen: spy });
     expect(spy.calls.length).toBe(0);
-  });
-
-  it("outlines the woods from the cover grid as one wash with a rim and leaves the open ground bare", () => {
-    // Bug: a canopy that ignores the cover grid, or a wash per tree.
-    const { list } = drawn({ t: 0.05 });
-    const green = list.layers.wash.filter((op) => op.t === "fill" && op.rgb[0] === PIGMENTS.green[0] && op.rgb[1] === PIGMENTS.green[1]);
-    const canopy = green.find((op) => op.t === "fill" && op.alpha > 0.3 && op.alpha < 0.8);
-    if (!canopy || canopy.t !== "fill") throw new Error("expected a canopy wash");
-    const points = Array.from({ length: canopy.shape.points.length / 2 }, (_, i) => [canopy.shape.points[2 * i], canopy.shape.points[2 * i + 1]]);
-    const sheet = makeSheet(TEST_VIEW, SIZE, TEST_SEED);
-    // The wood is x > 120, y < -80 in metres: nothing may reach the town's side of it by more than a grid step.
-    for (const [x] of points) expect(x).toBeGreaterThan(sheet.x(120 - 41));
-    const rim = list.layers.wash.filter((op) => op.t === "stroke" && op.clip !== undefined);
-    expect(rim.length).toBeGreaterThan(0);
-  });
-
-  it("keeps a clearing in a wood open", () => {
-    // Bug: every contour wound the same way, so the nonzero rule filled a glade.
-    const model = testTown();
-    const { cover } = model.ground;
-    cover.values = cover.values.map((_, i) => {
-      const x = cover.x0 + (i % cover.cols) * cover.step;
-      const y = cover.y0 + Math.floor(i / cover.cols) * cover.step;
-      const wood = x >= -40 && x <= 120 && y >= -140 && y <= -20;
-      return wood && !(x >= 0 && x <= 40 && y >= -100 && y <= -60) ? 0.9 : 0;
-    });
-    const { list } = drawn({ model, t: 0.05, paint: "flat" });
-    const wood = list.layers.wash.find((op) => op.t === "fill" && op.rgb[1] === PIGMENTS.green[1] && op.alpha === 0.3);
-    if (!wood || wood.t !== "fill") throw new Error("expected a canopy");
-    const paths = subpathsOf(wood.shape);
-    expect(paths.length).toBe(2);
-    const area = (p: Float32Array) => {
-      let sum = 0;
-      for (let i = 0; i < p.length; i += 2) {
-        const j = (i + 2) % p.length;
-        sum += p[i] * p[j + 1] - p[j] * p[i + 1];
-      }
-      return sum;
-    };
-    expect(Math.sign(area(paths[0]))).not.toBe(Math.sign(area(paths[1])));
   });
 });
 

@@ -31,7 +31,7 @@ export const PAINT_SPECS: Record<Paint, PaintSpec> = {
     id: "watercolour",
     ground: true,
     fills: "colour",
-    variance: [48, 22],
+    variance: [34, 14],
     alphaNoise: 0.4,
     blooms: 22,
     granulation: true,
@@ -39,8 +39,10 @@ export const PAINT_SPECS: Record<Paint, PaintSpec> = {
     register: 1.1,
     roofAlpha: [0.5, 0.85],
     bleed: [
-      { width: 2.6, alpha: 0.07 },
-      { width: 1.7, alpha: 0.1 },
+      { width: 2.1, alpha: 0.025 },
+      { width: 1.8, alpha: 0.03 },
+      { width: 1.55, alpha: 0.035 },
+      { width: 1.3, alpha: 0.045 },
     ],
   },
   flat: {

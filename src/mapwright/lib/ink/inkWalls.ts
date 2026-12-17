@@ -15,10 +15,11 @@ import {
   viewRect,
   washShape,
 } from "@/mapwright/lib/ink/inkGeometry";
+import { cityness, type HandSpec } from "@/mapwright/lib/ink/hands";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
-import type { DrawInput, OpSink } from "@/mapwright/lib/ink/types";
-import { quantise } from "@/mapwright/lib/town/params";
+import type { DrawInput, OpSink, Sheet } from "@/mapwright/lib/ink/types";
+import { quantise, smoothstep } from "@/mapwright/lib/town/params";
 import { direction } from "@/mapwright/lib/trig";
 import type { Wall } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
@@ -33,6 +34,13 @@ const DITCH_OFFSET = 3;
 const GATE_CLEAR = 7;
 const GATE_TOWER_OFFSET = 8.5;
 const TOWER_RADIUS = 4.2;
+/** A tower's radius against the wall's width, least and most, and half a gatehouse's side against that radius. */
+const TOWER_PROUD = [0.72, 0.85] as const;
+/** Units per metre between which a ring has too little room for its full weight, and what is left of it at the low end. */
+const CROWDED_K = 0.35;
+const ROOMY_K = 0.9;
+const CROWDED_SHARE = 0.7;
+const GATEHOUSE = 1.05;
 const POST_OFFSET = 3.4;
 const PALISADE_GATE_CLEAR = 3.6;
 /** Units the corridor erase reaches beyond a wall's stroke. */
@@ -80,10 +88,22 @@ function outsideSign(line: ArrayLike<number>, centre: readonly [number, number])
   return left >= 0 ? 1 : -1;
 }
 
+/** 0 on the widest framing of a city, where towers at full size string the wall like beads, 1 from there in. */
+function room(sheet: Sheet): number {
+  return smoothstep(CROWDED_K, ROOMY_K, sheet.k);
+}
+
+/** The two widths of a stone wall in units: all of it, and each of its two faces. */
+export function stoneWidths(sheet: Sheet, hand: HandSpec): { outer: number; edge: number } {
+  const city = cityness(sheet.k);
+  const share = CROWDED_SHARE + (1 - CROWDED_SHARE) * room(sheet);
+  const edge = sheet.weight(3) * hand.weightScale[3] * (1 + 0.25 * city) * share;
+  return { outer: Math.max(sheet.len(STONE_THICKNESS), 2 * edge + 1.4 * share) + 1.2 * city * share, edge };
+}
+
 function stone(input: DrawInput, sink: OpSink, plan: WallPlan, lines: Float32Array[], cornersM: Point[][]): void {
   const { sheet, hand, brush, pen } = input;
-  const edge = sheet.weight(3) * hand.weightScale[3];
-  const outer = Math.max(sheet.len(STONE_THICKNESS), 2 * edge + 1.4);
+  const { outer, edge } = stoneWidths(sheet, hand);
   const core = outer - 2 * edge;
   eraseStroke(sink, input, lines, plan.closed, outer + 2 * HALO);
   sink.push("ink", {
@@ -104,6 +124,19 @@ function stone(input: DrawInput, sink: OpSink, plan: WallPlan, lines: Float32Arr
     knockout: true,
     key: keyAt(x0, y0),
   });
+  // The pen goes over both faces: a quill swells, wavers and runs dry there, a ruled line lies inside the stroke.
+  lines.forEach((line, index) => {
+    const path = closedPath(line, plan.closed);
+    const [mx, my] = plan.runs[index][0];
+    for (const side of [-1, 1]) {
+      pen.line(offsetPath(path, (side * (outer - edge)) / 2), false, {
+        id: `${plan.id}:face:${index}:${side}`,
+        weight: 2,
+        breaks: true,
+        key: keyAt(mx, my, 20 + side),
+      });
+    }
+  });
   if (!hand.wallTicks) return;
   cornersM.forEach((run, index) => {
     const path = plan.closed ? [...run, run[0]] : run;
@@ -121,12 +154,12 @@ function stone(input: DrawInput, sink: OpSink, plan: WallPlan, lines: Float32Arr
         const oy = my - plan.centre[1];
         const length = Math.sqrt(ox * ox + oy * oy) || 1;
         const start = outer / 2 + 0.5;
-        const reach = start + Math.max(sheet.len(2.6), 1.6);
+        const reach = start + Math.max(sheet.len(2.6), 1.6 + 1.4 * cityness(sheet.k));
         const x = sheet.x(mx);
         const y = sheet.y(my);
         pen.tick(x + (ox / length) * start, y + (oy / length) * start, x + (ox / length) * reach, y + (oy / length) * reach, {
           id: `${plan.id}:tick:${index}:${quantise(mx)}_${quantise(my)}`,
-          weight: 0,
+          weight: cityness(sheet.k) > 0.5 ? 1 : 0,
           key: keyAt(mx, my, 1),
         });
       }
@@ -205,19 +238,51 @@ export function inkWall(input: DrawInput, sink: OpSink, plan: WallPlan, style: W
   pen.flush(sink, "ink");
 }
 
-/** Round towers: a paper disc, stone wash and a fine outline. Not drawn by a hand that stands buildings up. */
+function towerRadius(input: DrawInput, radiusMetres: number): number {
+  const { sheet, hand } = input;
+  const proud = TOWER_PROUD[0] + (TOWER_PROUD[1] - TOWER_PROUD[0]) * room(sheet);
+  return Math.max(sheet.len(radiusMetres), 2.4, stoneWidths(sheet, hand).outer * proud);
+}
+
+/** Stone footprints on a wall: paper, stone wash and an outline as heavy as the wall's own face. */
+function bastions(input: DrawInput, sink: OpSink, id: string, at: Point, shapes: readonly (readonly [string, number[]])[]): void {
+  const { sheet, brush, pen } = input;
+  const paths = shapes.map(([, path]) => path);
+  const weight = cityness(sheet.k) > 0.5 && room(sheet) > 0.5 ? 3 : 2;
+  pen.flush(sink, "ink");
+  eraseDisc(sink, input, paths);
+  brush.wash(washShape(paths), { id: `${id}:wash`, pigment: "stone", strength: 1, knockout: true, key: keyAt(at[0], at[1], 5) });
+  shapes.forEach(([name, path], i) => pen.line(path, true, { id: `${id}:${name}`, weight, key: keyAt(at[0], at[1], 6 + i) }));
+  pen.flush(sink, "ink");
+}
+
+/** Round towers. Not drawn by a hand that stands buildings up. */
 export function inkTowers(input: DrawInput, sink: OpSink, id: string, centres: readonly Point[], radiusMetres = TOWER_RADIUS): void {
-  const { sheet, hand, brush, pen } = input;
+  const { sheet, hand } = input;
   if (hand.projection !== "plan") return;
   const near = centres.filter(([x, y]) => sheet.visible(x, y, 20));
   if (near.length === 0) return;
-  const radius = Math.max(sheet.len(radiusMetres), 2.4);
-  const discs = near.map(([x, y]) => circle(sheet.x(x), sheet.y(y), radius));
-  pen.flush(sink, "ink");
-  eraseDisc(sink, input, discs);
-  brush.wash(washShape(discs), { id: `${id}:wash`, pigment: "stone", strength: 0.9, knockout: true, key: keyAt(near[0][0], near[0][1], 5) });
-  near.forEach(([x, y], i) => pen.line(discs[i], true, { id: `${id}:${quantise(x)}_${quantise(y)}`, weight: 1, key: keyAt(x, y, 6) }));
-  pen.flush(sink, "ink");
+  const radius = towerRadius(input, radiusMetres);
+  const shapes = near.map(([x, y]) => [`${quantise(x)}_${quantise(y)}`, circle(sheet.x(x), sheet.y(y), radius)] as const);
+  bastions(input, sink, id, near[0], shapes);
+}
+
+/** The two square towers of a stone gate, set along the wall on either side of the way through. */
+function gatehouse(input: DrawInput, sink: OpSink, id: string, gate: Point, cos: number, sin: number): void {
+  const { sheet, hand } = input;
+  if (hand.projection !== "plan") return;
+  const half = towerRadius(input, TOWER_RADIUS) * GATEHOUSE;
+  const offset = Math.max(sheet.len(GATE_TOWER_OFFSET), half + 3);
+  const shapes = [-1, 1].map((side) => {
+    const x = sheet.x(gate[0]) + cos * offset * side;
+    const y = sheet.y(gate[1]) + sin * offset * side;
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([u, v]) => [
+      x + (cos * u - sin * v) * half,
+      y + (sin * u + cos * v) * half,
+    ]);
+    return [`${quantise(gate[0])}_${quantise(gate[1])}:${side}`, corners] as const;
+  });
+  bastions(input, sink, id, gate, shapes);
 }
 
 function inkGate(input: DrawInput, sink: OpSink, wall: Wall, style: WallStyle): void {
@@ -237,10 +302,7 @@ function inkGate(input: DrawInput, sink: OpSink, wall: Wall, style: WallStyle): 
       sink.push("ink", { t: "discs", xyr: Float32Array.from(posts), rgb: hand.ink, alpha: hand.inkAlpha });
     } else {
       eraseDisc(sink, input, [circle(x, y, Math.max(sheet.len(GATE_CLEAR), 4))]);
-      inkTowers(input, sink, `${wall.id}:gate`, [
-        [gx - cos * GATE_TOWER_OFFSET, gy - sin * GATE_TOWER_OFFSET],
-        [gx + cos * GATE_TOWER_OFFSET, gy + sin * GATE_TOWER_OFFSET],
-      ]);
+      gatehouse(input, sink, `${wall.id}:gate`, gate.at, cos, sin);
     }
   }
 }

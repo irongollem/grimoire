@@ -24,7 +24,7 @@ function inputOf(town: TownModel, t: number, view: View, seed: number, pen: Pen 
 /** The shared fixture with what the standing pass reads made explicit: six numbers a tree, a kind on every wall. */
 function smallTown(): TownModel {
   const base = testTown();
-  // A clump of three woodland trees and one standing alone.
+  // A clump of three woodland trees, which the ground masses, and one standing alone.
   base.outskirts.trees = [150, -110, 4, 0, NEVER, 0, 157, -108, 4, 0, NEVER, 0, 153, -102, 3.5, 0, NEVER, 0, -60, 130, 3, 0, NEVER, 1];
   for (const wall of base.walls) Object.assign(wall, { kind: "stone" });
   // A house over the first, so that two glyphs have to be drawn one after the other.
@@ -41,11 +41,11 @@ describe("the standing town of a small map", () => {
   const town = townAt(smallTown(), 1);
   const input = inputOf(town, 1, TEST_VIEW, TEST_SEED);
 
-  it("stands every house, the temple, each gatehouse and tower and the trees, back to front", () => {
-    // Bug: a thing left out of the one pass, so it is drawn on top of what should hide it.
+  it("stands every house, the temple, each gatehouse and tower and the lone tree but no wood, back to front", () => {
+    // Bug: a thing left out of the one pass, so it is drawn on top of what should hide it; or a wood stood twice.
     const things = standingLayout(input);
     const count = (kind: string) => things.filter((s) => s.kind === kind).length;
-    expect([count("house"), count("landmark"), count("gatehouse"), count("tower"), count("tree")]).toEqual([9, 1, 4, 4, 4]);
+    expect([count("house"), count("landmark"), count("gatehouse"), count("tower"), count("tree")]).toEqual([9, 1, 4, 4, 1]);
     const keys = things.map((s) => [s.y, s.x]);
     expect(keys).toEqual([...keys].sort((a, b) => a[0] - b[0] || a[1] - b[1]));
   });
@@ -148,7 +148,9 @@ describe("a grown city", { timeout: 60_000 }, () => {
   };
 
   it.each([2800, 7200])("keeps the streets of %i souls readable", (souls) => {
-    // Bug: the clogged city, glyphs standing on the streets so no way through reads.
+    // Bug: the clogged city, houses standing on the streets so no way through reads.
+    // Measured on the lower half of each glyph, its walls: a roof leaning over a street from the side of it is how
+    // a crowd is drawn, and counting roofs would force the houses back apart into scattered huts.
     const { t, town, input } = at(souls);
     const things = standingLayout(input);
     const { sheet } = input;
@@ -165,7 +167,7 @@ describe("a grown city", { timeout: 60_000 }, () => {
             const y = sheet.y(a[1] + ((b[1] - a[1]) * s) / steps);
             if (x < 0 || y < 0 || x > sheet.width || y > sheet.height) continue;
             samples++;
-            if (things.some((h) => h.kind === "house" && x >= h.box.x0 && x <= h.box.x1 && y >= h.box.y0 && y <= h.box.y1)) blocked++;
+            if (things.some((h) => h.kind === "house" && x >= h.box.x0 && x <= h.box.x1 && y >= (h.box.y0 + h.box.y1) / 2 && y <= h.box.y1)) blocked++;
           }
         }
       }
@@ -174,15 +176,46 @@ describe("a grown city", { timeout: 60_000 }, () => {
     expect(blocked / samples).toBeLessThanOrEqual(0.08);
   });
 
+  it("stands the great buildings a head above the houses of a crowd", () => {
+    // Bug: the temple at its own scale, one more roof among thousands.
+    const { town, t, view } = at(7200);
+    const things = standingLayout(inputOf(town, t, { ...view, width: 3000 }, 7));
+    const height = (s: (typeof things)[number]) => s.box.y1 - s.box.y0;
+    const tallestHouse = Math.max(...things.filter((s) => s.kind === "house").map(height));
+    const temple = things.filter((s) => s.id.startsWith("landmark:temple"));
+    expect(temple.length).toBeGreaterThan(0);
+    for (const s of temple) expect(height(s)).toBeGreaterThan(3 * tallestHouse);
+  });
+
+  it("keeps the towers of a distant wall apart", () => {
+    // Bug: towers drawn large and thinned only by the elder radius, a picket fence round the city.
+    const { town, t, view } = at(7200);
+    const towers = standingLayout(inputOf(town, t, { ...view, width: 3000 }, 7)).filter((s) => s.kind === "tower");
+    expect(towers.length).toBeGreaterThan(5);
+    const width = towers[0].box.x1 - towers[0].box.x0;
+    let nearest = Infinity;
+    for (const [i, a] of towers.entries()) {
+      for (const b of towers.slice(i + 1)) {
+        if (a.id.split(":")[1] === b.id.split(":")[1]) nearest = Math.min(nearest, Math.hypot(a.x - b.x, a.y - b.y));
+      }
+    }
+    // A tower's cap is a quarter wider than its drum.
+    expect(nearest).toBeGreaterThan(4 * width);
+  });
+
   it("stands fewer, larger houses from a wide view than the town holds", () => {
     // Bug: every one of thousands of houses drawn at a size nobody can see.
     const { town, input } = at(7200);
     const houses = standingLayout(input).filter((s) => s.kind === "house");
     expect(input.sheet.view.width).toBeGreaterThan(760);
     expect(houses.length).toBeGreaterThan(40);
-    expect(houses.length).toBeLessThan(town.buildings.length / 2.5);
+    // Two in three, not one in three: at the city's own frame the elders have to crowd, or the blocks read as
+    // scattered huts. Seen from farther the share falls under a third.
+    expect(houses.length).toBeLessThan((town.buildings.length * 2) / 3);
     const widths = houses.map((h) => h.box.x1 - h.box.x0);
-    expect(Math.min(...widths)).toBeGreaterThan(11);
+    expect(Math.min(...widths)).toBeGreaterThan(18);
+    const far = inputOf(town, input.t, { ...input.sheet.view, width: 3000 }, 7);
+    expect(standingLayout(far).filter((s) => s.kind === "house").length).toBeLessThan(town.buildings.length / 3);
   });
 
   it("keeps each glyph's foot inside its own lot", () => {

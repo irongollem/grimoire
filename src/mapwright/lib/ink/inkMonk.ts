@@ -2,11 +2,11 @@
  * The monk's standing town (#1456): houses, landmarks, wall towers, gatehouses and trees, all in one painter's
  * pass sorted by the foot. Each thing lifts its footprint off the ink before it is drawn, so what stands in
  * front hides what stands behind. From a wide view only the elders of each neighbourhood stand (monkSelect),
- * larger, so the streets between them stay readable.
+ * drawn large enough to crowd one another: their walls keep off the streets, their roofs may lean over, and
+ * lanes run between them.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
-import { FAR_EDGE_SHARE, FAR_HEART_SHARE, isFar } from "@/mapwright/lib/ink/inkTrees";
 import { inkWall } from "@/mapwright/lib/ink/inkWalls";
 import { TREE_STRIDE } from "@/mapwright/lib/ink/townIndex";
 import { houseCentre, MONK_RADIUS, monkLevel, selectElders, thin, type MonkLevel } from "@/mapwright/lib/ink/monkSelect";
@@ -33,7 +33,6 @@ import { ROAD_WIDTHS } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
 
 const HOUSE = stage("ink.monk.house");
-const FAR = stage("ink.tree.far");
 
 /** Metres kept between a glyph and the edge of a road's fill. */
 const ROAD_MARGIN = 0.6;
@@ -43,11 +42,15 @@ const SHRINKS = [0.85, 0.9];
 /** Probes across a glyph's box for a street under it. */
 const PROBES_X = 7;
 const PROBES_Y = 5;
-/** How far out, in crown radii, to look for an open side of a wood. */
-const PROBE = 1.7;
 /** Below this many units a tree has no crown to speak of. */
 const CROWN = 1.6;
-const CELL = 24;
+/** Below this many units a metre the sheet is a town or a city seen from above, and everything is drawn heavier. */
+const HEAVY_BELOW = 2.5;
+/** A standing town's glyph, in sheet units: this many times its neighbourhood's radius, within these ends. */
+const CROWD = 1.3;
+const CROWD_SIZE = [20, 28] as const;
+/** The first road class (a street) a glyph steps back from in a crowd; lanes and trails run between the roofs. */
+const KEPT_CLEAR = 2;
 
 interface Streets {
   /** Whether a point (metres) is within the fill of a road, and a margin. */
@@ -56,8 +59,11 @@ interface Streets {
 
 const STREET_CELL = 32;
 
-/** Every standing stretch of road filed by place, so a glyph only meets the roads near it. */
-function streetsOf(town: TownModel, t: number): Streets {
+/**
+ * Every standing stretch of road filed by place, so a glyph only meets the roads near it. A crowd lets trails and
+ * lanes run between the roofs and keeps off the streets only.
+ */
+function streetsOf(town: TownModel, t: number, crowd: boolean): Streets {
   interface Piece {
     a: Point;
     b: Point;
@@ -69,6 +75,7 @@ function streetsOf(town: TownModel, t: number): Streets {
     for (let i = 0; i + 1 < road.points.length; i++) {
       let top = 0;
       for (let c = 0; c < road.since.length; c++) if (road.since[c][i] <= t && road.since[c][i + 1] <= t) top = c;
+      if (crowd && top < KEPT_CLEAR) continue;
       const [a, b] = [road.points[i], road.points[i + 1]];
       const piece = { a, b, reach: ROAD_WIDTHS[top] / 2 + ROAD_MARGIN };
       for (let cx = cell(Math.min(a[0], b[0]) - piece.reach); cx <= cell(Math.max(a[0], b[0]) + piece.reach); cx++) {
@@ -143,7 +150,7 @@ function placeHouse(
   let size =
     level === 0
       ? clamp(long * 1.25 * k * (area < 55 ? 0.85 : area > 110 ? 1.12 : 1), 11, 34)
-      : clamp(0.9 * MONK_RADIUS[level] * k, 15, 19);
+      : clamp(CROWD * MONK_RADIUS[level] * k, CROWD_SIZE[0], CROWD_SIZE[1]);
   const { shade } = building;
   const fit = lot ? lotNormal(lot) : null;
   const specAt = (moved: Point, s: number): HouseSpec => {
@@ -156,9 +163,11 @@ function placeHouse(
       side: roll(0) < 0.5 ? 1 : -1,
       key: keyAt(centre[0], centre[1], 1),
       tone: shade,
-      roof: kind === "farm" || (building.zone === "outer" && roll(1) < 0.4) ? "straw" : shade > 0.78 ? "stone" : "roof",
+      // Thatch in a crowd goes olive against the tiles, so a town keeps it for its farms.
+      roof: kind === "farm" || (k >= HEAVY_BELOW && building.zone === "outer" && roll(1) < 0.4) ? "straw" : shade > 0.72 ? "stone" : "roof",
       door: roll(2) * 2 - 1,
       chimney: roll(3) < 1 / 7,
+      heavy: k < HEAVY_BELOW,
     };
   };
   const slid = (shift: number): Point => (fit ? [centre[0] + fit.n[0] * shift, centre[1] + fit.n[1] * shift] : centre);
@@ -177,12 +186,14 @@ function placeHouse(
   let shift = 0;
   if (fit && crosses(0)) {
     const reach = 0.85 * fit.depth;
-    for (let pass = 0; pass < SHRINKS.length + 1; pass++) {
+    // A crowd shrinks a house once at most: many small ones are the specks this pass is here to avoid.
+    const shrinks = level === 0 ? SHRINKS : SHRINKS.slice(0, 1);
+    for (let pass = 0; pass < shrinks.length + 1; pass++) {
       shift = 0;
       while (shift <= reach && crosses(shift)) shift += SLIDE_STEP;
       if (shift <= reach) break;
       shift = reach;
-      if (pass < SHRINKS.length) size *= SHRINKS[pass];
+      if (pass < shrinks.length) size *= shrinks[pass];
     }
   }
   // Never out of the lot it was built on, whatever the street said.
@@ -200,7 +211,10 @@ function landmarkStanding(landmark: Landmark, sheet: Sheet, out: Standing[]): vo
   const centre = ringCentroid(main.ring);
   const [p, q] = main.ridge;
   const long = Math.sqrt((q[0] - p[0]) * (q[0] - p[0]) + (q[1] - p[1]) * (q[1] - p[1]));
-  const size = clamp(long * 1.2 * sheet.k, kind === "church" ? 26 : 18, 52);
+  const heavy = sheet.k < HEAVY_BELOW;
+  // Among a crowd of roofs the great buildings have to stand a head above the houses.
+  const least = kind === "church" ? (heavy ? 44 : 26) : heavy ? 32 : 18;
+  const size = clamp(long * 1.2 * sheet.k, least, 52);
   const [cos] = direction(landmark.angle);
   const spec: HouseSpec = {
     kind,
@@ -213,16 +227,19 @@ function landmarkStanding(landmark: Landmark, sheet: Sheet, out: Standing[]): vo
     roof: kind === "keep" ? "stone" : "rubric",
     door: 0,
     chimney: false,
+    heavy,
   };
   out.push(houseStanding(spec, `landmark:${landmark.id}`, centre, true));
 }
 
 /** Towers stand thinned by the elder rule along their wall, so a wide view does not make a picket fence. */
 function towerStandings(owner: string, centres: readonly Point[], level: MonkLevel, sheet: Sheet, out: Standing[]): void {
-  const width = clamp(8 * sheet.k, 5, 14);
-  for (const [mx, my] of thin(centres, (at) => at, MONK_RADIUS[level] * 0.6)) {
+  const width = clamp(8 * sheet.k, sheet.k < HEAVY_BELOW ? 11 : 5, 14);
+  // Heavy towers are drawn wide, so they also keep five widths apart or a wall seen from far is all towers.
+  const apart = Math.max(MONK_RADIUS[level] * 0.6, sheet.k < HEAVY_BELOW ? (5 * width) / sheet.k : 0);
+  for (const [mx, my] of thin(centres, (at) => at, apart)) {
     if (!sheet.visible(mx, my, 20)) continue;
-    out.push(towerStanding(`tower:${owner}:${quantise(mx)}_${quantise(my)}`, [mx, my], sheet.x(mx), sheet.y(my), width, keyAt(mx, my, 3)));
+    out.push(towerStanding(`tower:${owner}:${quantise(mx)}_${quantise(my)}`, [mx, my], sheet.x(mx), sheet.y(my), width, keyAt(mx, my, 3), sheet.k < HEAVY_BELOW));
   }
 }
 
@@ -230,56 +247,23 @@ function towerStandings(owner: string, centres: readonly Point[], level: MonkLev
 function wallStandings(wall: Wall, level: MonkLevel, sheet: Sheet, out: Standing[]): void {
   if (wall.kind !== "stone") return;
   towerStandings(wall.id, wall.towers, level, sheet, out);
-  const gate = clamp(23 * sheet.k, 15, 44);
+  const gate = clamp(23 * sheet.k, sheet.k < HEAVY_BELOW ? 34 : 15, 44);
   for (const gateAt of wall.gates) {
     const [mx, my] = gateAt.at;
     if (!sheet.visible(mx, my, 30)) continue;
-    out.push(gatehouseStanding(`gate:${wall.id}:${quantise(mx)}_${quantise(my)}`, gateAt.at, sheet.x(mx), sheet.y(my), gate, keyAt(mx, my, 4)));
+    out.push(gatehouseStanding(`gate:${wall.id}:${quantise(mx)}_${quantise(my)}`, gateAt.at, sheet.x(mx), sheet.y(my), gate, keyAt(mx, my, 4), sheet.k < HEAVY_BELOW));
   }
 }
 
+/** The trees that stand alone; the woods are massed with the ground, in every hand (`inkWoods`). */
 function treeStandings(town: TownModel, sheet: Sheet, out: Standing[]): void {
   const { trees } = town.outskirts;
-  const near: number[] = [];
-  for (let i = 0; i < trees.length; i += TREE_STRIDE) if (sheet.visible(trees[i], trees[i + 1], 12)) near.push(i);
-  const cells = new Map<string, number[]>();
-  const cellOf = (v: number) => Math.floor(v / CELL);
-  for (const i of near) {
-    if (TREE_KINDS[trees[i + 5]] !== "wood") continue;
-    const key = `${cellOf(trees[i])},${cellOf(trees[i + 1])}`;
-    const list = cells.get(key);
-    if (list) list.push(i);
-    else cells.set(key, [i]);
-  }
-  const woodNear = (x: number, y: number, reach: number, except: number): boolean => {
-    for (let cx = cellOf(x - reach); cx <= cellOf(x + reach); cx++) {
-      for (let cy = cellOf(y - reach); cy <= cellOf(y + reach); cy++) {
-        for (const j of cells.get(`${cx},${cy}`) ?? []) {
-          if (j === except) continue;
-          const dx = trees[j] - x;
-          const dy = trees[j + 1] - y;
-          if (dx * dx + dy * dy <= reach * reach) return true;
-        }
-      }
-    }
-    return false;
-  };
-  for (const i of near) {
-    const [x, y, r] = [trees[i], trees[i + 1], trees[i + 2]];
-    const rs = r * sheet.k;
-    // A tree of a wood is an edge tree when any side of it is open; lone trees and orchard trees stand alone.
+  for (let i = 0; i < trees.length; i += TREE_STRIDE) {
+    const [x, y] = [trees[i], trees[i + 1]];
     const kind = TREE_KINDS[trees[i + 5]];
-    let edge = kind !== "wood";
-    for (let d = 0; d < 8 && !edge; d++) {
-      const [cos, sin] = direction((d * Math.PI) / 4);
-      edge = !woodNear(x + cos * PROBE * r, y + sin * PROBE * r, r * 1.1, i);
-    }
-    if (kind === "wood" && isFar(rs, sheet.k)) {
-      // From far off a wood is its wash, a scatter of crowns along its edge and a very few within.
-      // Standing crowns carry a trunk and a shadow, so far fewer of them than of a plan's.
-      if (rand01(sheet.seed, FAR, quantise(x), quantise(y)) >= (edge ? FAR_EDGE_SHARE : FAR_HEART_SHARE) / 3) continue;
-    }
-    const mode: TreeMode = rs < CROWN && kind === "lone" ? "speck" : edge || isFar(rs, sheet.k) ? "whole" : "inner";
+    if (kind === "wood" || !sheet.visible(x, y, 12)) continue;
+    const rs = trees[i + 2] * sheet.k;
+    const mode: TreeMode = rs < CROWN && kind === "lone" ? "speck" : "whole";
     out.push(treeStanding(`tree:${quantise(x)}_${quantise(y)}`, [x, y], sheet.x(x), sheet.y(y), rs, keyAt(x, y, 5), mode));
   }
 }
@@ -294,7 +278,7 @@ export function standingLayout(input: DrawInput): Standing[] {
   const level = monkLevel(sheet.view.width);
   const elders = selectElders(town.buildings, level, sheet.seed);
   const lots = new Map(town.lots.map((lot) => [lot.id, lot]));
-  const streets = streetsOf(town, t);
+  const streets = streetsOf(town, t, level > 0);
   const out: Standing[] = [];
 
   for (const building of town.buildings) {
@@ -328,7 +312,7 @@ function washUnstanding(input: DrawInput, level: MonkLevel): void {
     if (elders.has(building.id) || !sheet.visible(ring[0][0], ring[0][1], 40)) continue;
     rings.push(sheet.ring(ring, hand.wobble));
   }
-  if (rings.length) brush.wash(shapeOf(rings, true), { id: "standing-plan", pigment: "roof", strength: 0, key: keyAt(0, 0, 8) });
+  if (rings.length) brush.wash(shapeOf(rings, true), { id: "standing-plan", pigment: "earth", strength: 0.55, key: keyAt(0, 0, 8) });
 }
 
 function groundOf(input: DrawInput, sink: OpSink, level: MonkLevel): void {

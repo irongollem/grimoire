@@ -1,6 +1,6 @@
 /*
  * The ground ink (#1456): everything under the buildings. Painter's order, bottom to top: relief hachures,
- * field strips, outlines and hedges, gardens, the wash of woods and water, banks and ripples, trails, road
+ * field strips, outlines and hedges, gardens, the woods, the wash of water, banks and ripples, trails, road
  * casings and then the erase of each road's width (so junctions clean themselves), squares, bridges, walls.
  * Roads and bridges, water and walls are in their own files; the walls are re-exported here as this module's seam.
  *
@@ -8,16 +8,17 @@
  * was drawn as it was and a city of 50,000 costs what the sheet shows.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
-import { chaikinClosed, cornered, gridAt, isDraft, nestedWinding, touches, viewRect, washShape } from "@/mapwright/lib/ink/inkGeometry";
-import { keyAt, vertexJitter } from "@/mapwright/lib/ink/inkNoise";
+import { cornered, gridAt, isDraft, touches, viewRect, washShape } from "@/mapwright/lib/ink/inkGeometry";
+import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import { inkBridges, inkRoads } from "@/mapwright/lib/ink/inkRoads";
 import { inkWalls } from "@/mapwright/lib/ink/inkWalls";
+import { inkWoods } from "@/mapwright/lib/ink/inkWoods";
 import { inkWater, washWater } from "@/mapwright/lib/ink/inkWater";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
 import { GREEN_INK } from "@/mapwright/lib/ink/palette";
 import type { DrawInput, OpSink } from "@/mapwright/lib/ink/types";
 import { chaikin } from "@/mapwright/lib/polyline";
-import { idAt, quantise, smoothstep } from "@/mapwright/lib/town/params";
+import { idAt, quantise } from "@/mapwright/lib/town/params";
 import type { Point } from "@/mapwright/public/types";
 
 export { inkTowers, inkWall, inkWalls } from "@/mapwright/lib/ink/inkWalls";
@@ -34,11 +35,6 @@ const SHORTEST_HACHURE = 3;
 const HACHURE_SHARE = 0.4;
 const FURROW_SPACING = 3.2;
 const FURROW_INSET = 1.5;
-/** Contour level of the woods in the cover grid. */
-const WOOD_LEVEL = 0.4;
-/** Units between the lobes of a wood's edge, and how far one strays. */
-const WOOD_LOBE = 13;
-const WOOD_STRAY = 5;
 /** Units per metre below which a garden is wash only. */
 const SHOW_GARDEN_EDGE = 0.55;
 
@@ -206,168 +202,6 @@ function gardens(input: DrawInput, sink: OpSink): void {
   pen.flush(sink, "ink");
 }
 
-type Edges = { top: number; right: number; bottom: number; left: number };
-
-/** The outline segments of one cell of the grid, as pairs of the edges they join. */
-function cellSegments(index: number, centre: boolean, { top, right, bottom, left }: Edges): [number, number][] {
-  switch (index) {
-    case 1:
-    case 14:
-      return [[left, top]];
-    case 2:
-    case 13:
-      return [[top, right]];
-    case 3:
-    case 12:
-      return [[left, right]];
-    case 4:
-    case 11:
-      return [[right, bottom]];
-    case 6:
-    case 9:
-      return [[top, bottom]];
-    case 7:
-    case 8:
-      return [[left, bottom]];
-    case 5:
-      return centre
-        ? [
-            [top, right],
-            [left, bottom],
-          ]
-        : [
-            [left, top],
-            [right, bottom],
-          ];
-    default:
-      return centre
-        ? [
-            [left, top],
-            [right, bottom],
-          ]
-        : [
-            [top, right],
-            [left, bottom],
-          ];
-  }
-}
-
-/** Closed outlines at `level`, in grid index space with a ring of nothing round the edge. */
-function contours(values: ArrayLike<number>, cols: number, rows: number, level: number): Point[][] {
-  const pc = cols + 2;
-  const pr = rows + 2;
-  const node = (i: number, j: number) => (i >= 1 && i <= cols && j >= 1 && j <= rows ? values[(j - 1) * cols + (i - 1)] : 0);
-  const horizontal = (i: number, j: number) => (j * pc + i) * 2;
-  const vertical = (i: number, j: number) => (j * pc + i) * 2 + 1;
-  const segments: [number, number][] = [];
-  for (let j = 0; j + 1 < pr; j++) {
-    for (let i = 0; i + 1 < pc; i++) {
-      const tl = node(i, j);
-      const tr = node(i + 1, j);
-      const br = node(i + 1, j + 1);
-      const bl = node(i, j + 1);
-      const top = horizontal(i, j);
-      const right = vertical(i + 1, j);
-      const bottom = horizontal(i, j + 1);
-      const left = vertical(i, j);
-      const index = (tl >= level ? 1 : 0) | (tr >= level ? 2 : 0) | (br >= level ? 4 : 0) | (bl >= level ? 8 : 0);
-      if (index === 0 || index === 15) continue;
-      const centre = (tl + tr + br + bl) / 4 >= level;
-      segments.push(...cellSegments(index, centre, { top, right, bottom, left }));
-    }
-  }
-  const at = (edge: number): Point => {
-    const vert = edge % 2 === 1;
-    const cell = (edge - (vert ? 1 : 0)) / 2;
-    const i = cell % pc;
-    const j = (cell - i) / pc;
-    const [a, b] = vert ? [node(i, j), node(i, j + 1)] : [node(i, j), node(i + 1, j)];
-    const f = b === a ? 0.5 : (level - a) / (b - a);
-    return vert ? [i - 1, j - 1 + f] : [i - 1 + f, j - 1];
-  };
-  const byEdge = new Map<number, number[]>();
-  segments.forEach(([a, b], s) => {
-    for (const edge of [a, b]) byEdge.set(edge, [...(byEdge.get(edge) ?? []), s]);
-  });
-  const used = new Uint8Array(segments.length);
-  const loops: Point[][] = [];
-  for (let s = 0; s < segments.length; s++) {
-    if (used[s]) continue;
-    used[s] = 1;
-    const [start, first] = segments[s];
-    const loop: Point[] = [at(start)];
-    let edge = first;
-    while (edge !== start) {
-      loop.push(at(edge));
-      const next = (byEdge.get(edge) ?? []).find((other) => !used[other]);
-      if (next === undefined) break;
-      used[next] = 1;
-      edge = segments[next][0] === edge ? segments[next][1] : segments[next][0];
-    }
-    if (loop.length >= 4) loops.push(loop);
-  }
-  return loops;
-}
-
-/** The mean of each node and its neighbours, so a wood's outline does not follow the grid's squares. */
-function softened(values: readonly number[], cols: number, rows: number): number[] {
-  return values.map((_, i) => {
-    const c = i % cols;
-    const r = (i - c) / cols;
-    let sum = 0;
-    let count = 0;
-    for (let y = Math.max(0, r - 1); y <= Math.min(rows - 1, r + 1); y++) {
-      for (let x = Math.max(0, c - 1); x <= Math.min(cols - 1, c + 1); x++) {
-        const weight = (x === c ? 2 : 1) * (y === r ? 2 : 1);
-        sum += values[y * cols + x] * weight;
-        count += weight;
-      }
-    }
-    return sum / count;
-  });
-}
-
-/** A closed outline stepped off every `step` metres and pushed about, so the edge is lobed like foliage. */
-function lobed(loop: readonly Point[], step: number, stray: number, seed: number): Point[] {
-  const out: Point[] = [];
-  let left = 0;
-  for (let i = 0; i < loop.length; i++) {
-    const [ax, ay] = loop[i];
-    const [bx, by] = loop[(i + 1) % loop.length];
-    const span = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
-    for (; left < span; left += step) {
-      const x = ax + ((bx - ax) * left) / span;
-      const y = ay + ((by - ay) * left) / span;
-      const [jx, jy] = vertexJitter(seed, x, y);
-      out.push([x + jx * stray, y + jy * stray]);
-    }
-    left -= span;
-  }
-  return out.length >= 3 ? chaikinClosed(out, 2) : [...loop];
-}
-
-/** The woods as one wash with a pooled rim: the cover grid's outline, softened, clearings left open. */
-function canopy(input: DrawInput): void {
-  const { town, t, sheet, brush } = input;
-  const { cover, reach } = town.ground;
-  const worn = (x: number, y: number) => 1 - smoothstep(t - 0.12, t + 0.06, gridAt(reach, x, y));
-  const values = cover.values.map((v, i) => {
-    const x = cover.x0 + (i % cover.cols) * cover.step;
-    const y = cover.y0 + Math.floor(i / cover.cols) * cover.step;
-    return v > 0 ? v * (1 - worn(x, y)) : 0;
-  });
-  const smooth = softened(values, cover.cols, cover.rows);
-  const rect = viewRect(sheet, 80);
-  const loops = contours(smooth, cover.cols, cover.rows, WOOD_LEVEL)
-    .map((loop) => loop.map(([gx, gy]): Point => [cover.x0 + gx * cover.step, cover.y0 + gy * cover.step]))
-    .map((loop) => lobed(chaikinClosed(loop, 2), WOOD_LOBE / sheet.k, WOOD_STRAY / sheet.k, sheet.seed));
-  const seen = nestedWinding(loops).filter((loop) => touches(rect, loop));
-  if (seen.length === 0) return;
-  const [x, y] = seen[0][0];
-  const shape = shapeOf(seen.map((loop) => sheet.ring(loop, 0)), true);
-  brush.wash(shape, { id: "canopy", pigment: "green", strength: 0.3, rim: true, key: key(x, y) });
-}
-
 function squares(input: DrawInput, sink: OpSink): void {
   const { town, sheet, hand, pen, brush } = input;
   const rect = viewRect(sheet, 20);
@@ -391,7 +225,7 @@ export function inkGround(input: DrawInput, sink: OpSink): void {
   relief(input, sink);
   fields(input, sink);
   gardens(input, sink);
-  canopy(input);
+  inkWoods(input, sink);
   washWater(input);
   inkWater(input, sink);
   inkRoads(input, sink);

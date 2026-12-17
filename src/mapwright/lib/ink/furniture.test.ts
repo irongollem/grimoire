@@ -5,7 +5,7 @@ import { grouped, proceduralFurniture, scaleFor } from "@/mapwright/lib/ink/furn
 import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
 import { createOpList, fakeMeasurer, spyPen } from "@/mapwright/lib/ink/opList";
 import { makeSheet } from "@/mapwright/lib/ink/sheet";
-import type { Box, Brush, Op, TitleBlock, WashStroke } from "@/mapwright/lib/ink/types";
+import type { Box, Op, TitleBlock } from "@/mapwright/lib/ink/types";
 import { HANDS, type Hand } from "@/mapwright/public/ink";
 
 const sheet = makeSheet({ cx: 0, cy: 0, width: 640 }, { width: 1600, height: 1131 }, 7);
@@ -90,23 +90,6 @@ describe("furniture", () => {
     );
     expect(sink.layers.letters.length).toBeGreaterThan(3);
     expect(loose).toEqual([]);
-  });
-
-  it("keeps the inside of a wood to sparse ticks and draws its edge", () => {
-    // Bug: a 50,000 city's woods emitting an outline and a wash for every tree.
-    for (const style of ["disc", "cloud", "standing"] as const) {
-      const pen = spyPen();
-      const washes: WashStroke[] = [];
-      const brush: Brush = { wash: (_shape, stroke) => void washes.push(stroke), flush: () => {} };
-      for (let key = 0; key < 200; key++) proceduralFurniture.tree(pen, brush, 0, 0, 5, style, false, key);
-      expect(washes).toEqual([]);
-      expect(pen.calls.length).toBeGreaterThan(30);
-      expect(pen.calls.length).toBeLessThan(110);
-      proceduralFurniture.tree(pen, brush, 0, 0, 5, style, true, 1);
-      expect(washes.map((w) => w.pigment)).toContain("green");
-      // The outline and, on a crown this size or larger, the shaded side or nothing else.
-      expect(pen.calls.filter((c) => c.kind === "line").length).toBeGreaterThanOrEqual(1);
-    }
   });
 
   it("is the only way to the stand-in art", () => {

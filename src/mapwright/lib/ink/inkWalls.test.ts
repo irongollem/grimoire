@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createBrush } from "@/mapwright/lib/ink/brush";
 import { proceduralFurniture } from "@/mapwright/lib/ink/furniture";
 import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
-import { inkWalls } from "@/mapwright/lib/ink/inkWalls";
+import { inkWalls, stoneWidths } from "@/mapwright/lib/ink/inkWalls";
 import { createOpList, spyPen } from "@/mapwright/lib/ink/opList";
 import { PAINT_SPECS } from "@/mapwright/lib/ink/paints";
 import { makeSheet } from "@/mapwright/lib/ink/sheet";
@@ -53,7 +53,7 @@ describe("stone walls", () => {
     // Bug: a special case for a first or second ring, so the third and fourth are lost or merged.
     const rings = [0, 1, 2, 3].map((ring) => ringAt(ring, 0.4 + ring * 0.25));
     const { ink, sheet, spec } = draw(withWalls(...rings.slice().reverse()));
-    const outer = Math.max(sheet.len(4.4), 2 * sheet.weight(3) * spec.weightScale[3] + 1.4);
+    const { outer } = stoneWidths(sheet, spec);
     const walls = strokes(ink).filter((op) => !op.erase && Math.abs(op.width - outer) < 1e-6);
     expect(walls).toHaveLength(4);
     const reach = walls.map((op) => Math.max(...op.shape.points.filter((_, i) => i % 2 === 0)));
@@ -70,6 +70,16 @@ describe("stone walls", () => {
     // Bug: anything keyed on `ring === 0` beyond the ids.
     const shape = (ring: number) => JSON.stringify(draw(withWalls(ringAt(ring, 1))).ink.map((op) => [op.t, "width" in op ? op.width : 0]));
     expect(shape(7)).toBe(shape(0));
+  });
+
+  it("stands every tower proud of the wall at a city's height", () => {
+    // Bug: towers sized in metres alone vanish into the wall's own stroke on a city sheet.
+    const view = { cx: 0, cy: 0, width: 3000 };
+    const { ink, sheet, spec } = draw(withWalls(ringAt(0, 1)), "surveyor", view);
+    const [tower] = ink.flatMap((op) => (op.t === "fill" && op.erase ? [op.shape] : [])).slice(-1);
+    const end = tower.starts[1] ?? tower.points.length / 2;
+    const xs = Array.from({ length: end }, (_, i) => tower.points[2 * i]);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(stoneWidths(sheet, spec).outer * 1.3);
   });
 
   it("stands round towers and twin gate towers in plan, and leaves them to the standing hand in elevation", () => {

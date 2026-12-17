@@ -37,7 +37,7 @@ function kitOf(): { kit: Kit; pen: SpyPen; brush: ReturnType<typeof recordingBru
 const KINDS: HouseKind[] = ["house", "farm", "hall", "church", "keep", "mill"];
 
 function spec(kind: HouseKind, over: Partial<HouseSpec> = {}): HouseSpec {
-  return { kind, x: 100, y: 200, size: 30, side: 1, key: 77, tone: 0.5, roof: "roof", door: 0.3, chimney: false, ...over };
+  return { kind, x: 100, y: 200, size: 30, side: 1, key: 77, tone: 0.5, roof: "roof", door: 0.3, chimney: false, heavy: false, ...over };
 }
 
 function pointsOf(pen: SpyPen, brush: { washes: Wash[] }): [number, number][] {
@@ -79,6 +79,22 @@ describe("what a house is made of", () => {
     expect(order[0]).toBe("paper");
     expect(brush.washes[0].stroke.knockout).toBe(true);
     expect(order.indexOf("roof")).toBeGreaterThan(0);
+  });
+
+  it("draws a house seen among a whole town heavier: firmer outline, a second roof colour, a shaded face", () => {
+    // Bug: a city of pale specks, the houses inked and washed as lightly as a lone farmstead.
+    const drawn = (heavy: boolean) => {
+      const { kit, pen, brush } = kitOf();
+      houseStanding(spec("house", { size: 20, heavy }), "h", [0, 0]).draw(kit);
+      return {
+        outline: Math.max(...pen.calls.filter((c) => c.kind === "edges").map((c) => c.stroke.weight)),
+        washes: brush.washes.map((w) => `${w.stroke.id}:${w.stroke.pigment}`),
+      };
+    };
+    expect(drawn(false).outline).toBe(1);
+    expect(drawn(true).outline).toBe(2);
+    expect(drawn(true).washes).toEqual(expect.arrayContaining(["standing-face:earth", "standing-roof-shade:rubric"]));
+    expect(drawn(false).washes).not.toContain("standing-roof-shade:rubric");
   });
 
   it("makes a farm broader than a house of the same size", () => {
@@ -144,18 +160,11 @@ describe("towers and gatehouses", () => {
 
 describe("trees", () => {
   it("draws a far tree as one dotted speck and no wash", () => {
-    // Bug: every tree of a distant wood a full glyph, thousands of ops for a green blur.
+    // Bug: a crown too small to show drawn as a full glyph, ops for a green blur.
     const { kit, pen, brush } = kitOf();
     treeStanding("t", [0, 0], 10, 10, 1, 9, "speck").draw(kit);
     expect(pen.calls).toHaveLength(1);
     expect(pen.calls[0].stroke.dash).toBe("dots");
-    expect(brush.washes).toHaveLength(0);
-  });
-
-  it("draws an inner tree of a wood as a tick at most, with no wash of its own", () => {
-    // Bug: a wood of bubbles; the canopy wash is the ground's and the inner tree adds a stroke at most.
-    const { kit, brush } = kitOf();
-    treeStanding("t", [0, 0], 10, 10, 6, 9, "inner").draw(kit);
     expect(brush.washes).toHaveLength(0);
   });
 

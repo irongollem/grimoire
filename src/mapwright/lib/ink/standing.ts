@@ -13,6 +13,8 @@ import { lerp } from "@/mapwright/lib/town/params";
 import type { Point, Seed } from "@/mapwright/public/types";
 
 const HATCH = stage("ink.monk.hatch");
+/** The least roof tone of a heavy house: the upper part of the paint's range. */
+const HEAVY_TONE = 0.7;
 
 export interface Kit {
   pen: Pen;
@@ -53,6 +55,8 @@ export interface HouseSpec {
   /** -1..1 across the front wall. */
   door: number;
   chimney: boolean;
+  /** Seen among a whole town's roofs: firmer ink and stronger colour, so it reads dark at a distance. */
+  heavy: boolean;
 }
 
 /** Front width, wall height, roof height and side run, each a fraction of the size. */
@@ -215,23 +219,33 @@ function drawHouse(kit: Kit, spec: HouseSpec): void {
   const [a, b, c, p, d] = frame.front;
   const [s0, s0b, s1b] = [frame.side[0], frame.side[1], frame.side[2]];
   const pb = frame.roof[2];
-  const heavy: Weight = spec.kind === "church" || spec.kind === "keep" ? 3 : size >= 22 ? 2 : 1;
+  const great = spec.kind === "church" || spec.kind === "keep";
+  const outline: Weight = great ? 3 : spec.heavy || size >= 22 ? 2 : 1;
+  const tone = spec.heavy ? lerp(HEAVY_TONE, 1, spec.tone) : spec.tone;
   const small = size < 14;
   const breaks = !small;
 
   brush.wash(shapeOf(silhouette(frame), true), { id: "standing-ground", pigment: "paper", strength: 1, knockout: true, key });
-  brush.wash(shapeOf([flat(frame.side)], true), { id: "standing-side", pigment: spec.kind === "keep" ? "stone" : "earth", strength: 0.45, key });
+  brush.wash(shapeOf([flat(frame.side)], true), { id: "standing-side", pigment: spec.kind === "keep" ? "stone" : "earth", strength: spec.heavy ? 0.75 : 0.45, key });
   if (spec.kind === "keep") {
     brush.wash(shapeOf([flat(frame.front.slice(0, 3).concat([d]))], true), { id: "standing-front", pigment: "stone", strength: 0.3, key });
   }
-  brush.wash(shapeOf([flat(frame.roof)], true), { id: "standing-roof", pigment: spec.roof, strength: spec.tone, key });
+  if (spec.heavy && spec.kind !== "keep") {
+    brush.wash(shapeOf([flat(frame.front)], true), { id: "standing-face", pigment: "earth", strength: 0.3, key });
+  }
+  brush.wash(shapeOf([flat(frame.roof)], true), { id: "standing-roof", pigment: spec.roof, strength: tone, key });
+  if (spec.heavy) {
+    // A second pass over the roof, red on tile and grey on stone: the paint's own range stops short of the
+    // colour a crowd needs, and a stone roof is all but white on its own.
+    brush.wash(shapeOf([flat(frame.roof)], true), { id: "standing-roof-shade", pigment: spec.roof === "stone" ? "shadow" : "rubric", strength: spec.roof === "stone" ? 0.3 : 0.2, key });
+  }
   if (frame.tower.length) {
     const spire = [frame.tower[3], frame.tower[4], frame.tower[5]];
-    brush.wash(shapeOf([flat(spire)], true), { id: "standing-spire", pigment: spec.roof, strength: spec.tone, key });
+    brush.wash(shapeOf([flat(spire)], true), { id: "standing-spire", pigment: spec.roof, strength: tone, key });
   }
 
-  pen.edges(flat([a, b, c, p, d]), true, strokeOf(heavy, key, 1, { breaks }));
-  pen.edges(flat([s0, s0b, s1b, pb, p]), false, strokeOf(heavy, key, 2, { breaks }));
+  pen.edges(flat([a, b, c, p, d]), true, strokeOf(outline, key, 1, { breaks }));
+  pen.edges(flat([s0, s0b, s1b, pb, p]), false, strokeOf(outline, key, 2, { breaks }));
   pen.tick(c[0], c[1], s1b[0], s1b[1], strokeOf(1, key, 3));
 
   if (spec.kind === "keep") {
@@ -244,12 +258,12 @@ function drawHouse(kit: Kit, spec: HouseSpec): void {
     }
     pen.edges(zig, false, strokeOf(2, key, 4));
   } else {
-    const rows = Math.max(2, Math.round(Math.abs(frame.dx) / 3.4));
+    const rows = Math.max(2, Math.round(Math.abs(frame.dx) / (spec.heavy ? 2.8 : 3.4)));
     for (let i = 1; i < rows; i++) {
       const f = i / rows + (rand01(kit.seed, HATCH, key, i, 0) - 0.5) * 0.08;
       if (rand01(kit.seed, HATCH, key, i, 1) < 0.1) continue;
       const lift = frame.rh * 0.12 * rand01(kit.seed, HATCH, key, i, 2);
-      pen.tick(lerp(p[0], pb[0], f), lerp(p[1], pb[1], f), lerp(c[0], s1b[0], f), lerp(c[1], s1b[1], f) - lift, strokeOf(0, key, 5 + i, { alpha: 0.7 }));
+      pen.tick(lerp(p[0], pb[0], f), lerp(p[1], pb[1], f), lerp(c[0], s1b[0], f), lerp(c[1], s1b[1], f) - lift, strokeOf(spec.heavy ? 1 : 0, key, 5 + i, { alpha: spec.heavy ? 0.85 : 0.7 }));
     }
   }
   for (let i = 1; i < 3 && !small; i++) {
@@ -276,7 +290,7 @@ function drawHouse(kit: Kit, spec: HouseSpec): void {
   }
   if (frame.tower.length) {
     const t = frame.tower;
-    pen.edges(flat([t[0], t[6], t[5], t[4], t[3], t[2], t[1]]), false, strokeOf(heavy, key, 53, { breaks }));
+    pen.edges(flat([t[0], t[6], t[5], t[4], t[3], t[2], t[1]]), false, strokeOf(outline, key, 53, { breaks }));
     pen.tick(t[5][0], t[5][1], t[3][0], t[3][1], strokeOf(1, key, 54));
     const cross = frame.at(-frame.fw * 0.5, -(frame.wh + frame.rh * 1.5) - frame.rh * 2.1);
     pen.tick(t[4][0], t[4][1], cross[0], cross[1], strokeOf(1, key, 55));
@@ -306,20 +320,22 @@ function towerPath(x: number, y: number, w: number): number[] {
   return [x - w / 2, y, x + w / 2, y, x + w / 2, y - 1.5 * w, x + 0.62 * w, y - 1.5 * w, x, y - 2.4 * w, x - 0.62 * w, y - 1.5 * w, x - w / 2, y - 1.5 * w];
 }
 
-function drawTowerAt(kit: Kit, x: number, y: number, w: number, key: number): void {
+/** A heavy tower is grey stone against the pale walls of the houses, so a wall ring is found among them. */
+function drawTowerAt(kit: Kit, x: number, y: number, w: number, key: number, heavy: boolean): void {
   const { pen, brush } = kit;
   const all = towerPath(x, y, w);
   brush.wash(shapeOf([all], true), { id: "standing-ground", pigment: "paper", strength: 1, knockout: true, key });
   brush.wash(shapeOf([[x, y, x + w / 2, y, x + w / 2, y - 1.5 * w, x, y - 1.5 * w]], true), { id: "standing-shade", pigment: "stone", strength: 0.4, key });
   brush.wash(shapeOf([[x + 0.62 * w, y - 1.5 * w, x, y - 2.4 * w, x - 0.62 * w, y - 1.5 * w]], true), { id: "standing-cap", pigment: "roof", strength: 0.55, key });
-  pen.edges(all, true, strokeOf(2, key, 1, { breaks: w > 8 }));
+  if (heavy) brush.wash(shapeOf([all], true), { id: "standing-drum", pigment: "shadow", strength: 0.22, key });
+  pen.edges(all, true, strokeOf(heavy ? 3 : 2, key, 1, { breaks: w > 8 }));
   pen.tick(x, y - 0.8 * w, x, y - 1.15 * w, strokeOf(1, key, 2));
   pen.tick(x - 0.2 * w, y - 1.5 * w, x - 0.05 * w, y - 2.1 * w, strokeOf(0, key, 3, { alpha: 0.6 }));
 }
 
-export function towerStanding(id: string, at: Point, x: number, y: number, w: number, key: number): Standing {
+export function towerStanding(id: string, at: Point, x: number, y: number, w: number, key: number, heavy = false): Standing {
   const all = towerPath(x, y, w);
-  return { id, kind: "tower", x, y, at, box: boxOf([all]), erase: [all], draw: (kit) => drawTowerAt(kit, x, y, w, key) };
+  return { id, kind: "tower", x, y, at, box: boxOf([all]), erase: [all], draw: (kit) => drawTowerAt(kit, x, y, w, key, heavy) };
 }
 
 /** Width of a gatehouse: the gate and its twin towers. */
@@ -331,7 +347,7 @@ function gatePaths(x: number, y: number, w: number): { body: number[]; left: num
   return { body, left, right, tw };
 }
 
-export function gatehouseStanding(id: string, at: Point, x: number, y: number, w: number, key: number): Standing {
+export function gatehouseStanding(id: string, at: Point, x: number, y: number, w: number, key: number, heavy = false): Standing {
   const { body, left, right, tw } = gatePaths(x, y, w);
   return {
     id,
@@ -345,6 +361,7 @@ export function gatehouseStanding(id: string, at: Point, x: number, y: number, w
       const { pen, brush } = kit;
       brush.wash(shapeOf([body, left, right], true), { id: "standing-ground", pigment: "paper", strength: 1, knockout: true, key });
       brush.wash(shapeOf([body], true), { id: "standing-gate", pigment: "stone", strength: 0.3, key });
+      if (heavy) brush.wash(shapeOf([body, left, right], true), { id: "standing-drum", pigment: "shadow", strength: 0.22, key });
       const lx = x - w / 2 + tw / 2;
       const rx = x + w / 2 - tw / 2;
       for (const [cx, extra] of [[lx, 0], [rx, 1]] as const) {
@@ -360,8 +377,8 @@ export function gatehouseStanding(id: string, at: Point, x: number, y: number, w
   };
 }
 
-/** How a tree is drawn: whole, as an inner tree of a wood (a tick or nothing), or as a speck. */
-export type TreeMode = "whole" | "inner" | "speck";
+/** How a tree is drawn: whole, or as a speck where its crown is too small to show. */
+export type TreeMode = "whole" | "speck";
 
 export function treeStanding(id: string, at: Point, x: number, y: number, r: number, key: number, mode: TreeMode): Standing {
   const foot = y + 1.55 * r;
@@ -380,7 +397,7 @@ export function treeStanding(id: string, at: Point, x: number, y: number, r: num
         kit.pen.line([x, y, x + 0.01, y], false, { id: "tree", weight: 1, rgb: GREEN_INK, alpha: 0.8, dash: "dots", key });
         return;
       }
-      kit.furniture.tree(kit.pen, kit.brush, x, y, r, "standing", mode === "whole", key);
+      kit.furniture.tree(kit.pen, kit.brush, x, y, r, "standing", key);
     },
   };
 }

@@ -142,7 +142,12 @@ describe("placing labels", () => {
     const [first, last] = [glyphs[0], glyphs[glyphs.length - 1]];
     expect(first.cos).toBeCloseTo(2 / Math.sqrt(5));
     const level = place(bare([district([0, 0], null)])).placed[0].glyphs;
-    expect(last.x - first.x).toBeGreaterThan(1.05 * (level[level.length - 1].x - level[0].x));
+    // The spread is capped in ems per gap (SPREAD_MAX), not stretched to the span: a name pushed apart to fill a
+    // long belt reads as loose letters. So the bound is on the space added between letters, not on the whole.
+    const added = Math.hypot(last.x - first.x, last.y - first.y) - (level[level.length - 1].x - level[0].x);
+    const perGap = added / (glyphs.length - 1) / placed[0].font.size;
+    expect(perGap).toBeGreaterThan(0.1);
+    expect(perGap).toBeLessThan(0.25);
     expect(first.x).toBeGreaterThan(sheet.x(-20));
     expect(last.x).toBeLessThan(sheet.x(20));
   });

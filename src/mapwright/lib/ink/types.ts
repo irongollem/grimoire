@@ -198,7 +198,7 @@ export interface Furniture {
   /** `boxes` are what lettering must keep clear of; `plan` goes back into `draw`. */
   layout(sheet: Sheet, title: TitleBlock, units: MapUnits, fonts: FontSet, measure: TextMeasurer): { boxes: Box[]; plan: unknown };
   draw(sink: OpSink, plan: unknown, hand: HandSpec, pen: Pen): void;
-  tree(pen: Pen, brush: Brush, x: number, y: number, r: number, style: "disc" | "cloud" | "standing", edge: boolean, key: number): void;
+  tree(pen: Pen, brush: Brush, x: number, y: number, r: number, style: "disc" | "cloud" | "standing", key: number): void;
   /** The marker and its name plate on the "letters" layer; returns their boxes. */
   pin(sink: OpSink, pin: InkPin, x: number, y: number, fonts: FontSet, measure: TextMeasurer): Box[];
 }

@@ -10,7 +10,7 @@ import type { HandSpec } from "@/mapwright/lib/ink/hands";
 import { valueNoise2 } from "@/mapwright/lib/ink/inkNoise";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
 import type { PaintSpec } from "@/mapwright/lib/ink/paints";
-import { GREEN_INK, INK, mix, PIGMENTS, WATER_INK } from "@/mapwright/lib/ink/palette";
+import { INK, mix, PIGMENTS } from "@/mapwright/lib/ink/palette";
 import type { OpSink, RasterImage, Rgb, Sheet } from "@/mapwright/lib/ink/types";
 import { clamp, smoothstep } from "@/mapwright/lib/town/params";
 import { exp } from "@/mapwright/lib/transcendental";
@@ -32,15 +32,17 @@ const FOX = stage("ink.fox");
 const GRAIN = stage("ink.grain");
 const GRANULE = stage("ink.granule");
 
-const LUSH = mix(PIGMENTS.green, PIGMENTS.straw, 0.2);
-const WATERSIDE = mix(PIGMENTS.green, PIGMENTS.water, 0.35);
-const WOOD = mix(PIGMENTS.green, GREEN_INK, 0.35);
+/** The design canvas's meadow and waterside greens: clearer than any mix of the sheet's pigments. */
+const LUSH: Rgb = [168, 186, 120];
+const WATERSIDE: Rgb = [146, 178, 122];
 const BLOOM_EDGE = mix(PIGMENTS.green, INK.surveyor, 0.4);
-const BLEED = mix(PIGMENTS.water, WATER_INK, 0.55);
+/** The river's colour in its banks: bluer than the water, or it dries to a grey band. */
+const BLEED: Rgb = [92, 140, 146];
 const STAIN_TONE = mix(PIGMENTS.earth, INK.quill, 0.4);
 const BURN = mix(PIGMENTS.roof, INK.quill, 0.5);
 const GRAIN_TONE = mix(INK.quill, PIGMENTS.roof, 0.15);
-const GRANULE_TONE = mix(INK.quill, PIGMENTS.green, 0.2);
+/** Olive brown: a greyer speck hazes every colour under it. */
+const GRANULE_TONE: Rgb = [70, 62, 40];
 
 /** Metres over which the greening by water falls to 1/e. */
 const WATER_REACH = 85;
@@ -142,7 +144,7 @@ export function groundWash(town: TownModel, t: number, sheet: Sheet, paint: Pain
     const my = sheet.view.cy + (y - sheet.height / 2) / sheet.k;
     let tone = mix(PIGMENTS.straw, LUSH, valueNoise2(seed, TONE, mx / 240, my / 240) * 1.3 - 0.15);
     tone = mix(tone, WATERSIDE, exp(-water[at] / WATER_REACH) * 0.7);
-    tone = mix(tone, WOOD, sample(cover, mx, my) * 0.32);
+    tone = mix(tone, LUSH, sample(cover, mx, my) * 0.6);
     const worn = 1 - smoothstep(t - 0.12, t + 0.06, sample(reach, mx, my));
     tone = mix(tone, PIGMENTS.earth, worn * 0.85);
 
@@ -157,11 +159,11 @@ export function groundWash(town: TownModel, t: number, sheet: Sheet, paint: Pain
         ? 0
         : (valueNoise2(seed, WANDER, mx / 45, my / 45) - 0.5) * broad +
           (valueNoise2(seed, GRIT, mx / 14, my / 14) - 0.5) * fine;
-    const alpha = 0.5 + (valueNoise2(seed, THIN, mx / 30, my / 30) - 0.5) * paint.alphaNoise;
+    const alpha = 0.56 + (valueNoise2(seed, THIN, mx / 30, my / 30) - 0.5) * paint.alphaNoise;
 
     rgba[4 * at] = tone[0] * light - wander;
     rgba[4 * at + 1] = tone[1] * light - wander;
-    rgba[4 * at + 2] = tone[2] * light - wander * 0.8;
+    rgba[4 * at + 2] = tone[2] * light - wander * 0.9;
     rgba[4 * at + 3] = alpha * (1 - fadeAt(sheet, x, y).cover) * 255;
   });
   return { cols, rows, rgba };
@@ -198,7 +200,7 @@ export function grainTile(seed: Seed): RasterImage {
 export function granulationTile(seed: Seed): RasterImage {
   return tile(GRANULE_TONE, (x, y) => {
     const v = rand01(seed, GRANULE, x >> 1, y >> 1) * 0.6 + rand01(seed, GRANULE, x, y, 1) * 0.4;
-    return v > 0.62 ? (v - 0.62) * 140 : 0;
+    return v > 0.64 ? (v - 0.64) * 120 : 0;
   });
 }
 

@@ -211,19 +211,12 @@ export function treeStamp(
   y: number,
   r: number,
   style: "disc" | "cloud" | "standing",
-  edge: boolean,
   key: number,
 ): void {
   const h = rand01(0, TREE, key, 0);
   const h2 = rand01(0, TREE, key, 1);
   const ink = { id: "tree", rgb: GREEN_INK, breaks: false };
   const green = { id: "tree", pigment: "green" as const, strength: 0.72 + 0.2 * h2, key };
-
-  // Inside a wood the canopy wash already says "trees"; a few ticks keep it from reading as a flat stain.
-  if (!edge) {
-    if (h < 0.35) pen.tick(x - r * 0.3, y, x + r * 0.25, y - r * 0.3, { ...ink, weight: 0, alpha: 0.6, key });
-    return;
-  }
 
   if (r < SPECK) {
     brush.wash(shapeOf([arc(x, y, r, 0, 360, 6)], true), green);

@@ -17,6 +17,7 @@ const DRY = stage("ink.pen.dry");
 const BLOT = stage("ink.pen.blot");
 const OVER = stage("ink.pen.over");
 const PIECE = stage("ink.pen.piece");
+const LOAD = stage("ink.pen.load");
 
 /** Units between the samples of a quill stroke. */
 const STEP = 3.2;
@@ -27,7 +28,11 @@ const WANDER_WOBBLE = 1.05;
 const TAPER = 0.75;
 /** How near to dry, in noise, the stroke starts to starve. */
 const STARVE = 0.08;
-const BLOT_RADIUS = 0.75;
+/** A blot's radius against the stroke's width, least and most, and the shortest stroke that may start with one. */
+const BLOT_RADIUS = [0.65, 1.35] as const;
+const BLOT_FROM = 24;
+/** How much lighter and how much heavier than its weight an edge may be ruled, by what is left on the quill. */
+const LOAD_RANGE = [0.65, 1.35] as const;
 const DOT_RADIUS = 0.7;
 const DOT_SPACING = 3.2;
 /** Numbers in one filled path before another is begun: a canvas fills many small paths far faster than one huge one. */
@@ -84,6 +89,7 @@ interface Ribbon {
   dryBreak: number | null;
   wander: number;
   taper: boolean;
+  load?: number;
 }
 
 export function createPen(hand: HandSpec, sheet: Sheet): Pen {
@@ -161,11 +167,11 @@ export function createPen(hand: HandSpec, sheet: Sheet): Pen {
   }
 
   /** A filled outline along `path`: left side forward, right side back, cut wherever the pen ran dry. */
-  function ribbon(batch: FillBatch, path: ArrayLike<number>, spec: Ribbon): void {
+  function ribbon(batch: FillBatch, path: ArrayLike<number>, spec: Ribbon): number {
     const length = resample(path);
     const n = xs.length;
-    if (n < 2) return;
-    const { key, pressure, dryBreak, wander, width, taper } = spec;
+    if (n < 2) return 0;
+    const { key, pressure, dryBreak, wander, width, taper, load = 1 } = spec;
     const { points, starts } = batch;
     // A short stroke has no room to drift as far as a long one.
     const sway = wander * Math.min(1, 0.35 + length / 24);
@@ -209,7 +215,7 @@ export function createPen(hand: HandSpec, sheet: Sheet): Pen {
         if (f > pressure.tailFrom) press *= 1 - ((f - pressure.tailFrom) / (1 - pressure.tailFrom)) * pressure.tail;
       }
       if (taper) press *= 1 - TAPER * f;
-      press *= wet;
+      press *= wet * load;
       const drift =
         sway === 0
           ? 0
@@ -221,15 +227,17 @@ export function createPen(hand: HandSpec, sheet: Sheet): Pen {
       right.push(x - nx * half, y - ny * half);
     }
     close();
+    return length;
   }
 
   function noise01(st: typeof SLOW, key: number, s: number): number {
     return (noise1(seed, st, key, s) + 1) / 2;
   }
 
-  function quillRibbon(batch: FillBatch, path: ArrayLike<number>, stroke: PenStroke, key: number): void {
+  function quillRibbon(batch: FillBatch, path: ArrayLike<number>, stroke: PenStroke, key: number, load = 1): void {
     const width = widthOf(stroke);
-    ribbon(batch, path, {
+    const length = ribbon(batch, path, {
+      load,
       width,
       key,
       pressure: hand.pressure,
@@ -237,8 +245,9 @@ export function createPen(hand: HandSpec, sheet: Sheet): Pen {
       wander: hand.wobble / WANDER_WOBBLE,
       taper: stroke.taper === true,
     });
-    if (rand01(seed, BLOT, key, 0) < hand.blot) {
-      const r = width * BLOT_RADIUS;
+    // A blot on a short edge sits at a corner and reads as a square stuck there.
+    if (length >= BLOT_FROM && rand01(seed, BLOT, key, 0) < hand.blot) {
+      const r = width * (BLOT_RADIUS[0] + (BLOT_RADIUS[1] - BLOT_RADIUS[0]) * rand01(seed, BLOT, key, 1));
       batch.starts.push(batch.points.length / 2);
       for (let i = 0; i < OCTAGON.length; i += 2) {
         batch.points.push(path[0] + OCTAGON[i] * r, path[1] + OCTAGON[i + 1] * r);
@@ -346,7 +355,8 @@ export function createPen(hand: HandSpec, sheet: Sheet): Pen {
     const path = [x0 - dx * a, y0 - dy * a, x1 + dx * b, y1 + dy * b];
     if (stroke.dash === "dots") return dots(path, stroke);
     if (stroke.dash) return dashed(path, stroke.dash, { ...stroke, key });
-    quillRibbon(fillBatch(rgbOf(stroke), alphaOf(stroke)), path, stroke, key);
+    const load = LOAD_RANGE[0] + (LOAD_RANGE[1] - LOAD_RANGE[0]) * rand01(seed, LOAD, key, 0);
+    quillRibbon(fillBatch(rgbOf(stroke), alphaOf(stroke)), path, stroke, key, load);
   }
 
   function edges(pts: ArrayLike<number>, closed: boolean, stroke: PenStroke, skip?: readonly boolean[]): void {

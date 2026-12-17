@@ -5,6 +5,7 @@
  * Everything is batched: shadows, roof washes and shade are a handful of ops however many dwellings stand.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
+import { cityness } from "@/mapwright/lib/ink/hands";
 import { inkLandmarks } from "@/mapwright/lib/ink/inkLandmarks";
 import { inkTrees } from "@/mapwright/lib/ink/inkTrees";
 import { keyAt, vertexJitter } from "@/mapwright/lib/ink/inkNoise";
@@ -26,6 +27,13 @@ const PARTY_WALL = 0.6;
 const FULL = 5;
 const BASIC = 2.5;
 const SHADE_ALPHA = 0.22;
+/** What a city's height adds to the shade, so the roofs stay dark with no paint under them. */
+const SHADE_CITY = 0.15;
+/** A slate or stone roof is told from tile by this much ink over it. */
+const SLATE_ALPHA = 0.2;
+/** At a city's height a roof is drawn this many units longer than it stands, but never past this share more. */
+const SWELL_UNITS = 2.6;
+const SWELL_MOST = 0.32;
 /** Long side in units from which a footprint wobbles as far as the hand does. */
 const WOBBLE_FULL = 14;
 const HIP_SHARE = 0.4;
@@ -186,6 +194,8 @@ export interface Roofing {
   measure(ring: readonly Point[]): { long: number; centre: Point; detail: Detail };
   /** Erases the footprint from the ink at the next `commit`. */
   erase(path: number[]): void;
+  /** Darkens the footprint with a thin wash of the ink, over the erase. */
+  slate(path: number[]): void;
   part(part: BuildingPart, look: PartLook, key: number): void;
   /** Erase, shade, then the pen's strokes, in that order. */
   commit(): void;
@@ -196,10 +206,12 @@ export interface Roofing {
 export function createRoofing(input: DrawInput, sink: OpSink): Roofing {
   const { sheet, hand, pen, brush } = input;
   const { k } = sheet;
+  const city = cityness(k);
   const draft = input.quality === "draft";
   const groups = new Map<string, { paths: number[][]; stroke: WashStroke }>();
   let erased: number[][] = [];
   let shaded: number[][] = [];
+  let slated: number[][] = [];
 
   // What was batched before us (the ground's lines) must be down before footprints are erased from it.
   brush.flush(sink);
@@ -243,8 +255,8 @@ export function createRoofing(input: DrawInput, sink: OpSink): Roofing {
   function drawRoof(part: BuildingPart, look: PartLook, key: number): void {
     const { ring, ridge } = part;
     const axis = axisOf(ring, ridge);
-    const ridgeWeight: Weight = sheet.closeness > 0.3 ? 1 : 0;
-    const stroke = (extra: number, weight: Weight, alpha = 0.55) => ({
+    const ridgeWeight: Weight = sheet.closeness > 0.3 || city > 0.5 ? 1 : 0;
+    const stroke = (extra: number, weight: Weight, alpha = 0.55 + 0.25 * city) => ({
       id: `${look.id}-roof`,
       weight,
       alpha,
@@ -296,7 +308,7 @@ export function createRoofing(input: DrawInput, sink: OpSink): Roofing {
       if (shade.length >= 3) shaded.push(oriented(project(shade)));
       return;
     }
-    if (hand.roof !== "hatch" || draft || longestEdge(ring) * k < HATCHED) return;
+    if (hand.roof !== "hatch" || draft || longestEdge(ring) * k < HATCHED - 3.5 * city) return;
     const dx = ridgeB[0] - ridgeA[0];
     const dy = ridgeB[1] - ridgeA[1];
     const span = Math.sqrt(dx * dx + dy * dy);
@@ -304,7 +316,7 @@ export function createRoofing(input: DrawInput, sink: OpSink): Roofing {
     const s = shadeSign(dx, dy);
     const nx = (-dy / span) * s;
     const ny = (dx / span) * s;
-    const spacing = Math.max(1.7, 2.2 / k);
+    const spacing = Math.max(1.7, (2.2 - 0.3 * city) / k);
     const count = Math.max(3, Math.round(span / spacing));
     const [cqx, cqy] = [quantise(ridgeA[0]), quantise(ridgeA[1])];
     for (let i = 0; i <= count; i++) {
@@ -313,7 +325,7 @@ export function createRoofing(input: DrawInput, sink: OpSink): Roofing {
       const px = ridgeA[0] + dx * f;
       const py = ridgeA[1] + dy * f;
       const reach = rayExit(ring, px, py, nx, ny) * (0.75 + 0.3 * rand01(sheet.seed, HATCH, cqx, cqy, 64 + i));
-      if (reach > 0) tick([px, py], [px + nx * reach, py + ny * reach], 8 + i, 0, 0.6);
+      if (reach > 0) tick([px, py], [px + nx * reach, py + ny * reach], 8 + i, 0, 0.6 + 0.25 * city);
     }
   }
 
@@ -340,14 +352,21 @@ export function createRoofing(input: DrawInput, sink: OpSink): Roofing {
     erase: (path) => {
       erased.push(path);
     },
+    slate: (path) => {
+      slated.push(oriented(path));
+    },
     part: (part, look, key) => {
       drawRoof(part, look, key);
     },
     commit: () => {
       if (erased.length) sink.push("ink", { t: "fill", shape: shapeOf(erased, true), rgb: hand.paperRgb, alpha: 1, erase: true });
-      if (shaded.length) sink.push("ink", { t: "fill", shape: shapeOf(shaded, true), rgb: hand.ink, alpha: SHADE_ALPHA });
+      if (slated.length) sink.push("ink", { t: "fill", shape: shapeOf(slated, true), rgb: hand.ink, alpha: SLATE_ALPHA });
+      if (shaded.length) {
+        sink.push("ink", { t: "fill", shape: shapeOf(shaded, true), rgb: hand.ink, alpha: SHADE_ALPHA + SHADE_CITY * city });
+      }
       erased = [];
       shaded = [];
+      slated = [];
       pen.flush(sink, "ink");
     },
     finish: () => {
@@ -434,37 +453,53 @@ export function partyWalls(parts: readonly { ring: readonly Point[] }[]): boolea
   );
 }
 
+/** The part grown about its own middle: at a city's height a house is drawn larger than it stands, or it is a speck. */
+export function swollen(part: BuildingPart, k: number): BuildingPart {
+  const long = longestEdge(part.ring) * k;
+  const more = long === 0 ? 0 : cityness(k) * Math.min(SWELL_MOST, SWELL_UNITS / long);
+  if (more === 0) return part;
+  const [cx, cy] = centroidOf(part.ring);
+  const grow = ([x, y]: Point): Point => [cx + (x - cx) * (1 + more), cy + (y - cy) * (1 + more)];
+  return { ...part, ring: part.ring.map(grow), ridge: [grow(part.ridge[0]), grow(part.ridge[1])] };
+}
+
 function drawBuildings(roofing: Roofing, town: TownModel): void {
-  const { sheet } = roofing.input;
+  const { sheet, hand } = roofing.input;
   const parts: { part: BuildingPart; building: TownModel["buildings"][number]; index: number }[] = [];
   for (const building of town.buildings) {
     const [cx, cy] = centroidOf(building.parts[0]?.ring ?? []);
     if (!building.parts.length || !sheet.visible(cx, cy, 16)) continue;
     building.parts.forEach((part, index) => parts.push({ part, building, index }));
   }
+  // Party walls are read from the houses as they stand, not as they are drawn.
   const skips = partyWalls(parts.map((p) => p.part));
   const k = sheet.k;
+  const city = cityness(k);
+  const inCity = city > 0.5;
 
-  parts.forEach(({ part, building, index }, i) => {
+  parts.forEach(({ part: standing, building, index }, i) => {
     const [cx, cy] = centroidOf(building.parts[0].ring);
-    const detail = detailOf(longestEdge(part.ring) * k);
+    const part = swollen(standing, k);
     const long = longestEdge(part.ring) * k;
+    const detail = detailOf(long);
     const { pigment: thatch, strength: tone } = roofTone(sheet.seed, cx, cy, building.zone, building.shade);
-    // A small roof is mostly outline: its colour is laid stronger and its line finer, or a city reads as confetti.
+    // A small roof is mostly outline: its colour is laid stronger, or a city reads as confetti.
     const small = long < MEDIUM;
-    const strength = small ? Math.min(1, tone + 0.45) : tone;
+    const strength = Math.min(1, (small ? tone + 0.45 : tone) + 0.3 * city);
     // Straw and earth roofs a few units across are lost in the worn ground; terracotta still says "house".
-    const pigment = small && thatch !== "stone" ? "roof" : thatch;
-    const weight: Weight = long >= HEAVY ? 2 : small ? 0 : 1;
+    const pigment = (small || inCity) && thatch !== "stone" ? "roof" : thatch;
+    const weight: Weight = inCity || long >= HEAVY ? 2 : small ? 0 : 1;
     const path = roofing.outline(part.ring);
     const base = flat(part.ring).map((v, n) => (n % 2 === 0 ? sheet.x(v) : sheet.y(v)));
-    roofing.shadow(part.ring, 1);
+    roofing.shadow(part.ring, 1 + 0.6 * city);
     roofing.wash(base, pigment, strength);
     roofing.erase(base);
+    if (inCity && thatch === "stone") roofing.slate([...base]);
     const key = keyAt(cx, cy, index);
     const hip = part.ring.length === 4 && rand01(sheet.seed, HIP, quantise(cx), quantise(cy), 0) < HIP_SHARE;
     roofing.part(part, { detail, hip, weight, id: "building" }, key);
-    roofing.input.pen.edges(path, true, { id: "building", weight, key, ...(small && { alpha: 0.72 }) }, skips[i]);
+    const faint = small && !inCity && hand.pen === "ruled";
+    roofing.input.pen.edges(path, true, { id: "building", weight, key, ...(faint && { alpha: 0.72 }) }, skips[i]);
   });
   roofing.commit();
 }
