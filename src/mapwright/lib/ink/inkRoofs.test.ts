@@ -184,8 +184,15 @@ describe("a house at a city's height", () => {
     // Bug: a city of roofs a few units across reads as pale specks.
     const grown = swollen(part(), 0.8);
     const xs = grown.ring.map((p) => p[0]);
-    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(14);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(13.5);
     expect((Math.max(...xs) + Math.min(...xs)) / 2).toBeCloseTo(6);
+  });
+
+  it("never swells past a sixth, or the roofs close over the street beside them", () => {
+    // Bug: at 50,000 souls the swell ate the street and the blocks read as one brown noise.
+    const grown = swollen(part(), 0.05);
+    const xs = grown.ring.map((p) => p[0]);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThanOrEqual(12 * 1.16 + 1e-9);
   });
 
   it("is drawn as it stands where it is already large on the sheet", () => {

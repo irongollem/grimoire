@@ -20,8 +20,8 @@ const STONES = stage("ink.ground.stones");
 
 /** Units a road's fill is never narrower than, by class: trail, lane, street, avenue. */
 const FILL_FLOOR = [1.2, 2.2, 3, 4.2] as const;
-/** The share of a road's width given up at a city's height. */
-const CITY_NARROW = 0.28;
+/** At a city's height the floors grow by this much: a street is a pale lane the blocks stand either side of. */
+const CITY_WIDEN = 0.7;
 const TRAIL_INK: Rgb = [86, 58, 34];
 const JUNCTION_CELL = 20;
 /** Units: where a retouch may start from a road's end, how far it may run, and how often one is tried. */
@@ -37,10 +37,10 @@ interface Run {
   units: Float32Array;
 }
 
-/** At a city's height streets are drawn narrower than they are, so the blocks and not the streets carry the map. */
+/** At a city's height streets are drawn wider than they stand, or the roofs close over them and the blocks are lost. */
 function fillWidth(input: DrawInput, cls: number): number {
-  const narrow = 1 - CITY_NARROW * cityness(input.sheet.k);
-  return Math.max(ROAD_WIDTHS[cls] * input.sheet.k, FILL_FLOOR[cls]) * narrow;
+  const floor = FILL_FLOOR[cls] * (1 + CITY_WIDEN * cityness(input.sheet.k) * (cls === 0 ? 0 : 1));
+  return Math.max(ROAD_WIDTHS[cls] * input.sheet.k, floor);
 }
 
 function edgeWidth(input: DrawInput, cls: number): number {

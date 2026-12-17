@@ -51,6 +51,10 @@ const CROWD = 1.3;
 const CROWD_SIZE = [20, 28] as const;
 /** The first road class (a street) a glyph steps back from in a crowd; lanes and trails run between the roofs. */
 const KEPT_CLEAR = 2;
+const AVENUE = 3;
+/** Sheet units of pale ground kept each side of a street's axis, and of a wall's line, at a city's height. */
+const STREET_GAP = 4.2;
+const WALL_GAP = 3.4;
 
 interface Streets {
   /** Whether a point (metres) is within the fill of a road, and a margin. */
@@ -63,7 +67,7 @@ const STREET_CELL = 32;
  * Every standing stretch of road filed by place, so a glyph only meets the roads near it. A crowd lets trails and
  * lanes run between the roofs and keeps off the streets only.
  */
-function streetsOf(town: TownModel, t: number, crowd: boolean): Streets {
+function streetsOf(town: TownModel, t: number, crowd: boolean, k: number, keptClear = KEPT_CLEAR, walls = crowd): Streets {
   interface Piece {
     a: Point;
     b: Point;
@@ -71,21 +75,32 @@ function streetsOf(town: TownModel, t: number, crowd: boolean): Streets {
   }
   const cells = new Map<string, Piece[]>();
   const cell = (v: number) => Math.floor(v / STREET_CELL);
+  const file = (a: Point, b: Point, reach: number) => {
+    const piece = { a, b, reach };
+    for (let cx = cell(Math.min(a[0], b[0]) - reach); cx <= cell(Math.max(a[0], b[0]) + reach); cx++) {
+      for (let cy = cell(Math.min(a[1], b[1]) - reach); cy <= cell(Math.max(a[1], b[1]) + reach); cy++) {
+        const key = `${cx},${cy}`;
+        const list = cells.get(key);
+        if (list) list.push(piece);
+        else cells.set(key, [piece]);
+      }
+    }
+  };
+  // From a city's height a street is a few units wide on the sheet, so houses stand back a pale gap of their own.
+  const gap = k < HEAVY_BELOW ? STREET_GAP / k : 0;
+  if (walls) {
+    // Every stone wall, the inner rings too, keeps the houses off its line so it reads between the roofs.
+    const off = WALL_GAP / k;
+    for (const wall of town.walls) {
+      for (const run of wall.runs) for (let i = 0; i + 1 < run.length; i++) file(run[i], run[i + 1], off);
+    }
+  }
   for (const road of town.roads) {
     for (let i = 0; i + 1 < road.points.length; i++) {
       let top = 0;
       for (let c = 0; c < road.since.length; c++) if (road.since[c][i] <= t && road.since[c][i + 1] <= t) top = c;
-      if (crowd && top < KEPT_CLEAR) continue;
-      const [a, b] = [road.points[i], road.points[i + 1]];
-      const piece = { a, b, reach: ROAD_WIDTHS[top] / 2 + ROAD_MARGIN };
-      for (let cx = cell(Math.min(a[0], b[0]) - piece.reach); cx <= cell(Math.max(a[0], b[0]) + piece.reach); cx++) {
-        for (let cy = cell(Math.min(a[1], b[1]) - piece.reach); cy <= cell(Math.max(a[1], b[1]) + piece.reach); cy++) {
-          const key = `${cx},${cy}`;
-          const list = cells.get(key);
-          if (list) list.push(piece);
-          else cells.set(key, [piece]);
-        }
-      }
+      if (crowd && top < keptClear) continue;
+      file(road.points[i], road.points[i + 1], Math.max(ROAD_WIDTHS[top] / 2 + ROAD_MARGIN, gap));
     }
   }
   return {
@@ -136,10 +151,11 @@ function placeHouse(
   building: Building,
   lot: Lot | undefined,
   streets: Streets,
+  never: Streets | null,
   level: MonkLevel,
   sheet: Sheet,
   wobble: number,
-): Placement {
+): Placement | null {
   const { seed, k } = sheet;
   const centre = houseCentre(building);
   const qx = quantise(centre[0]);
@@ -183,6 +199,17 @@ function placeHouse(
     return false;
   };
 
+  const onFirm = (moved: Point, s: number): boolean => {
+    const box = houseBox(specAt(moved, s));
+    for (let i = 0; i <= PROBES_X; i++) {
+      for (let j = 0; j <= PROBES_Y; j++) {
+        const m = inverse(sheet, box.x0 + ((box.x1 - box.x0) * i) / PROBES_X, box.y0 + ((box.y1 - box.y0) * j) / PROBES_Y);
+        if (never?.covers(m[0], m[1])) return true;
+      }
+    }
+    return false;
+  };
+
   let shift = 0;
   if (fit && crosses(0)) {
     const reach = 0.85 * fit.depth;
@@ -198,6 +225,8 @@ function placeHouse(
   }
   // Never out of the lot it was built on, whatever the street said.
   while (fit && lot && shift > 0 && !pointInRing(lot.ring, slid(shift)[0], slid(shift)[1])) shift = Math.max(0, shift - SLIDE_STEP);
+  // A crowd's house that will not clear an avenue or a wall is left out: they are the lines the blocks hang on.
+  if (never && fit && onFirm(slid(shift), size)) return null;
   return { spec: specAt(slid(shift), size), at: slid(shift) };
 }
 
@@ -278,7 +307,8 @@ export function standingLayout(input: DrawInput): Standing[] {
   const level = monkLevel(sheet.view.width);
   const elders = selectElders(town.buildings, level, sheet.seed);
   const lots = new Map(town.lots.map((lot) => [lot.id, lot]));
-  const streets = streetsOf(town, t, level > 0);
+  const streets = streetsOf(town, t, level > 0, sheet.k, KEPT_CLEAR, false);
+  const never = level > 0 ? streetsOf(town, t, true, sheet.k, AVENUE, true) : null;
   const out: Standing[] = [];
 
   for (const building of town.buildings) {
@@ -286,8 +316,8 @@ export function standingLayout(input: DrawInput): Standing[] {
     const [cx, cy] = houseCentre(building);
     if (!sheet.visible(cx, cy, 25)) continue;
     const lot = lots.get(building.lot);
-    const { spec, at } = placeHouse(building, lot, streets, level, sheet, input.hand.wobble);
-    out.push(houseStanding(spec, `house:${building.id}`, at));
+    const placed = placeHouse(building, lot, streets, never, level, sheet, input.hand.wobble);
+    if (placed) out.push(houseStanding(placed.spec, `house:${building.id}`, placed.at));
   }
   for (const landmark of town.landmarks) {
     if (!sheet.visible(landmark.at[0], landmark.at[1], landmark.radius + 20)) continue;

@@ -100,6 +100,14 @@ units (1600 across), not metres. What appears at which zoom is decided by `label
 the plan of the rest. Furniture is procedural stand-in art behind `furniture.ts`, for the hand-drawn glyphs to
 replace. Nothing narrows a wall to a population: `Wall.kind` decides palisade or stone.
 
-**Time**, one sheet at pixel ratio 1, in a browser on the maintainer's laptop (17 Dec 2026): generating the
-model was about 1.9 s at 20,000 souls (about 3 s since the city grew to 50,000, D17); drawing is about 0.4 s at 20,000 souls and 1 s at 50,000 in every hand. Ratio 2 is not
-measured.
+**Scale decides the weight, never the population.** The sheet scale (`sheet.k`, units per metre) is what a rule keys
+on, so the same drawing follows whatever framing `sheetFor` chose. `cityness(k)` (`lib/ink/hands.ts`) is 1 at
+a city's height and 0 from village height: roofs, walls and streets are weighted by it.
+Roofs may swell a sixth at most, or they grow over the street fills and a 50,000 city turns to noise.
+Monk stands fewer, larger houses per block and keeps them off streets, avenues and every wall ring. Woods are
+massed crowns (`inkWoods.ts`) for every hand, one stamp for the lone and orchard trees (`inkTrees.ts`).
+
+**Time**, one sheet in a browser on the maintainer's laptop (17 Dec 2026), seed 7, watercolour. Generating the
+model takes 2.7 to 2.9 s at 20,000 and 50,000 souls. Drawing on top at pixel ratio 1: 0.5 s at 20,000 and 0.85 to
+1.25 s at 50,000 (Monk the quickest, Surveyor the slowest); at ratio 2: 0.9 to 1.05 s and 1.5 to 1.75 s, the extra
+being lettering. The whole page, model and drawing, is 3.1 to 4.5 s.

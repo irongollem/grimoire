@@ -33,7 +33,7 @@ const SHADE_CITY = 0.15;
 const SLATE_ALPHA = 0.2;
 /** At a city's height a roof is drawn this many units longer than it stands, but never past this share more. */
 const SWELL_UNITS = 2.6;
-const SWELL_MOST = 0.32;
+const SWELL_MOST = 0.16;
 /** Long side in units from which a footprint wobbles as far as the hand does. */
 const WOBBLE_FULL = 14;
 const HIP_SHARE = 0.4;

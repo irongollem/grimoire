@@ -173,7 +173,34 @@ describe("a grown city", { timeout: 60_000 }, () => {
       }
     }
     expect(samples).toBeGreaterThan(50);
-    expect(blocked / samples).toBeLessThanOrEqual(0.08);
+    expect(blocked / samples).toBeLessThanOrEqual(0.06);
+  });
+
+  it("keeps every house of a crowd off every wall ring, the inner ones too", () => {
+    // Bug: the inner rings buried under the roofs of the crowd, so only the outer wall read at 50,000 souls.
+    const { town, input } = at(20000);
+    const { sheet } = input;
+    const things = standingLayout(input).filter((h) => h.kind === "house");
+    let samples = 0;
+    let buried = 0;
+    for (const wall of town.walls) {
+      if (wall.kind !== "stone") continue;
+      for (const run of wall.runs) {
+        for (let i = 0; i + 1 < run.length; i++) {
+          const [a, b] = [run[i], run[i + 1]];
+          const steps = Math.max(1, Math.floor(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6));
+          for (let s = 0; s < steps; s++) {
+            const x = sheet.x(a[0] + ((b[0] - a[0]) * s) / steps);
+            const y = sheet.y(a[1] + ((b[1] - a[1]) * s) / steps);
+            if (x < 0 || y < 0 || x > sheet.width || y > sheet.height) continue;
+            samples++;
+            if (things.some((h) => x >= h.box.x0 && x <= h.box.x1 && y >= (h.box.y0 + h.box.y1) / 2 && y <= h.box.y1)) buried++;
+          }
+        }
+      }
+    }
+    expect(samples).toBeGreaterThan(50);
+    expect(buried / samples).toBeLessThanOrEqual(0.03);
   });
 
   it("stands the great buildings a head above the houses of a crowd", () => {
