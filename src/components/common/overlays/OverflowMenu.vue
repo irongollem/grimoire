@@ -1,5 +1,5 @@
 <template>
-  <div ref="triggerRef" class="flex w-fit">
+  <div ref="triggerRef" class="flex w-fit" v-bind="$attrs">
     <AppButton
       :variant="variant ?? (text ? 'outline' : 'subtle')"
       :size="size ?? (text ? 'sm' : 'icon-sm')"
@@ -68,6 +68,9 @@ export interface OverflowMenuEntry {
   /** An on/off entry: ticked while on. Leave undefined for a plain action. */
   checked?: boolean;
 }
+
+// Two roots (the trigger and the teleported menu), so a caller's attributes are placed by hand: on the trigger.
+defineOptions({ inheritAttrs: false });
 
 const {
   label,
