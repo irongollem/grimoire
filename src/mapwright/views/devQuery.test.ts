@@ -28,6 +28,7 @@ describe("the dev page's address", () => {
       furniture: false,
       bare: true,
       grid: "sizes",
+      view: { cx: -40, cy: 12.5, width: 900 },
     };
     expect(parseDevQuery(serialiseDevQuery(state))).toEqual(state);
     expect(serialiseDevQuery(DEFAULT_STATE)).toEqual({});
@@ -61,6 +62,15 @@ describe("the dev page's address", () => {
     // Bug: "auto" read as a number, which would rule every street by 0.
     expect(parseDevQuery({ order: "auto" }).order).toBeNull();
     expect(parseDevQuery({ order: "0" }).order).toBe(0);
+  });
+});
+
+describe("the framing in the address", () => {
+  it("reads back a view and refuses a broken one", () => {
+    // Bug: a half-typed view renders a sheet of zero or NaN width.
+    const view = { cx: -40, cy: 12.5, width: 900 };
+    expect(parseDevQuery(serialiseDevQuery({ ...DEFAULT_STATE, view })).view).toEqual(view);
+    for (const broken of ["1,2", "1,2,0", "1,x,900", ""]) expect(parseDevQuery({ view: broken }).view).toBeNull();
   });
 });
 

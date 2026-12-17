@@ -5,6 +5,7 @@
 import { MAX_SOULS, MIN_SOULS, clamp } from "@/mapwright/lib/town/params";
 import { exp, ln } from "@/mapwright/lib/transcendental";
 import { HANDS, PAINTS, type Hand, type MapUnits, type Paint } from "@/mapwright/public/ink";
+import type { View } from "@/mapwright/public/types";
 
 export const GRIDS = ["hands", "sizes"] as const;
 export type Grid = (typeof GRIDS)[number];
@@ -28,6 +29,8 @@ export interface DevState {
   furniture: boolean;
   bare: boolean;
   grid: Grid | null;
+  /** The part of the map on the sheet, in metres; null is the generator's own framing. */
+  view: View | null;
 }
 
 export const DEFAULT_STATE: DevState = {
@@ -45,6 +48,7 @@ export const DEFAULT_STATE: DevState = {
   furniture: true,
   bare: false,
   grid: null,
+  view: null,
 };
 
 export const POPULATION_PRESETS: readonly number[] = [90, 600, 2800, 7200, 20000, MAX_SOULS].filter(
@@ -68,6 +72,13 @@ function number(value: QueryValue): number | null {
 function oneOf<T extends string>(value: QueryValue, allowed: readonly T[]): T | null {
   const raw = text(value);
   return allowed.find((a) => a === raw) ?? null;
+}
+
+/** "cx,cy,width". */
+function viewOf(value: QueryValue): View | null {
+  const parts = text(value)?.split(",").map(Number) ?? [];
+  const [cx, cy, width] = parts;
+  return parts.length === 3 && parts.every(Number.isFinite) && width > 0 ? { cx, cy, width } : null;
 }
 
 function unit(value: QueryValue, fallback: number): number {
@@ -102,6 +113,7 @@ export function parseDevQuery(query: Record<string, QueryValue>): DevState {
     furniture: flag(query.furniture, d.furniture),
     bare: flag(query.bare, d.bare),
     grid: oneOf(query.grid, GRIDS),
+    view: viewOf(query.view),
   };
 }
 
@@ -111,7 +123,8 @@ export function serialiseDevQuery(state: DevState): Record<string, string> {
   for (const key of Object.keys(DEFAULT_STATE) as (keyof DevState)[]) {
     const value = state[key];
     if (value === null || value === DEFAULT_STATE[key]) continue;
-    out[key] = typeof value === "boolean" ? (value ? "1" : "0") : String(value);
+    if (typeof value === "object") out[key] = [value.cx, value.cy, value.width].join(",");
+    else out[key] = typeof value === "boolean" ? (value ? "1" : "0") : String(value);
   }
   return out;
 }

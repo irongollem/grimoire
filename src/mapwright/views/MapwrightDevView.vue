@@ -258,7 +258,7 @@ function job(of: DevState, ratio: number, output: "bitmap" | "png", detail: Qual
     },
     size: { width: SHEET_WIDTH, height: SHEET_HEIGHT },
     pixelRatio: detail === "draft" ? 1 : ratio,
-    view: null,
+    view: of.view,
     output,
     quality: detail,
   };
