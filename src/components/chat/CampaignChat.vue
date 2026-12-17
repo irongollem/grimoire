@@ -35,19 +35,21 @@
     </div>
   </Teleport>
 
-  <!-- ── Right-edge tab (always visible when panel is closed, unless hideTab) ── -->
+  <!-- ── Right-edge tab (always visible when panel is closed, unless hideTab) ──
+       A full screen (`editorFocus`) has no top or bottom bar, so this is its only way into chat; there it is slim
+       enough to sit in a panel's own padding instead of over its controls. -->
   <Transition name="tab-fade">
     <button
       v-if="!appUi.chatOpen && !hideTab"
       type="button"
-      class="chat-no-print fixed right-[env(safe-area-inset-right)] z-40 flex flex-col items-center gap-1.5 px-2 py-3 rounded-l-xl border border-r-0 border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors shadow-lg select-none"
-      :class="dockOpen ? 'md:hidden' : ''"
+      class="chat-no-print fixed right-[env(safe-area-inset-right)] z-40 flex flex-col items-center gap-1.5 rounded-l-xl border border-r-0 border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors shadow-lg select-none"
+      :class="[dockOpen ? 'md:hidden' : '', appUi.editorFocus ? 'px-px py-4' : 'px-2 py-3']"
       :style="{ top: tabTop + 'px', touchAction: 'none' }"
       title="Open chat"
       @pointerdown="onTabPointerDown"
     >
       <div class="relative">
-        <IconMessage class="h-4 w-4" />
+        <IconMessage :class="appUi.editorFocus ? 'h-3 w-3' : 'h-4 w-4'" />
         <span v-if="appUi.chatHasUnread" class="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-destructive" />
       </div>
     </button>
