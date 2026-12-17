@@ -211,3 +211,36 @@ describe("inkGround as a whole", () => {
     expect(layers("flat")).toBe(layers("watercolour"));
   });
 });
+
+describe("inkGround wash keys", () => {
+  /** Every wash's key by its id, with the order of the town's lots and roads as given. */
+  function washKeys(model: TownModel, t = 1) {
+    const keys = new Map<string, number>();
+    const spec = HAND_SPECS.surveyor;
+    const sheet = makeSheet(TEST_VIEW, SIZE, TEST_SEED);
+    const brush = { wash: (_shape: unknown, stroke: { id: string; key: number }) => void keys.set(stroke.id, stroke.key), flush: () => {} };
+    inkGround({ town: townAt(model, t), t, sheet, hand: spec, pen: createPen(spec, sheet), brush, furniture: proceduralFurniture }, createOpList());
+    return [...keys.entries()].sort();
+  }
+
+  it("keys the garden and road washes by what they are, not by the first garden or road in the list", () => {
+    // Bug: the key came from the first garden (or first run of a road class) in the culled list, so a pan or a
+    // grown town that changed which came first re-tinted and shifted every garden and road.
+    const model = testTown();
+    const reversed = { ...model, lots: model.lots.slice().reverse(), roads: model.roads.slice().reverse() };
+    const before = washKeys(model);
+    expect(before.some(([id]) => id.startsWith("gardens:"))).toBe(true);
+    expect(before.some(([id]) => id.startsWith("road:"))).toBe(true);
+    expect(washKeys(reversed)).toEqual(before);
+  });
+
+  it("keeps a road class's wash key as the town grows, though its first stretch is somewhere else", () => {
+    // Bug: the key came from where the first run of the class began, which moves as the roads grow.
+    const model = testTown();
+    const early = new Map(washKeys(model, 0.35));
+    const late = new Map(washKeys(model, 1));
+    const shared = [...early.keys()].filter((id) => id.startsWith("road:") && late.has(id));
+    expect(shared.length).toBeGreaterThan(0);
+    for (const id of shared) expect(late.get(id)).toBe(early.get(id));
+  });
+});

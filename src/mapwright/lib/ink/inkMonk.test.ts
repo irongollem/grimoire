@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { proceduralFurniture } from "@/mapwright/lib/ink/furniture";
 import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
-import { inkStanding, standingLayout } from "@/mapwright/lib/ink/inkMonk";
+import { inkStanding, planTown, standingLayout } from "@/mapwright/lib/ink/inkMonk";
 import { createOpList, spyPen } from "@/mapwright/lib/ink/opList";
 import { makeSheet } from "@/mapwright/lib/ink/sheet";
 import { TEST_SEED, TEST_VIEW, testTown } from "@/mapwright/lib/ink/testTown";
 import type { Brush, DrawInput, Op, OpSink, Pen } from "@/mapwright/lib/ink/types";
 import { generateTown } from "@/mapwright/lib/town/generate";
+import { houseCentre } from "@/mapwright/lib/ink/monkSelect";
 import { pointInRing } from "@/mapwright/lib/town/geom";
 import { bornForPopulation } from "@/mapwright/lib/town/params";
 import { roadRunsAt, sheetFor, townAt } from "@/mapwright/lib/town/view";
@@ -176,6 +177,61 @@ describe("a grown city", { timeout: 60_000 }, () => {
     expect(blocked / samples).toBeLessThanOrEqual(0.06);
   });
 
+  it("keeps a pale gap between the houses of a city and its streets", () => {
+    // Bug: the gap each side of a street at a city's height gone (STREET_GAP 0), so the roofs ran right up to
+    // the road's fill. Measured at 20,000 souls over every street sample: none within 4 sheet units of a house's
+    // walls, and the gap is what keeps it so.
+    const { town, t, input } = at(20000);
+    const { sheet } = input;
+    const houses = standingLayout(input).filter((s) => s.kind === "house");
+    let samples = 0;
+    let close = 0;
+    for (const road of town.roads) {
+      for (const run of roadRunsAt(road, t)) {
+        if (ROAD_CLASSES.indexOf(run.roadClass) < 2) continue;
+        for (let i = 0; i + 1 < run.points.length; i++) {
+          const [a, b] = [run.points[i], run.points[i + 1]];
+          const steps = Math.max(1, Math.floor(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3));
+          for (let s = 0; s < steps; s++) {
+            const x = sheet.x(a[0] + ((b[0] - a[0]) * s) / steps);
+            const y = sheet.y(a[1] + ((b[1] - a[1]) * s) / steps);
+            if (x < 0 || y < 0 || x > sheet.width || y > sheet.height) continue;
+            samples++;
+            const gap = (h: (typeof houses)[number]) => Math.hypot(Math.max(h.box.x0 - x, 0, x - h.box.x1), Math.max((h.box.y0 + h.box.y1) / 2 - y, 0, y - h.box.y1));
+            if (houses.some((h) => gap(h) < 4)) close++;
+          }
+        }
+      }
+    }
+    expect(samples).toBeGreaterThan(1000);
+    expect(close / samples).toBeLessThanOrEqual(0.02);
+  });
+
+  it("stands or washes every house in view: none is left out of both", () => {
+    // Bug: an elder that would not clear an avenue or a wall was dropped from the standing houses and skipped by
+    // the wash too, so its frontage read as empty ground (seed 7: 11 of 267 at 2,800 souls, 240 of 1,535 at 50,000).
+    for (const souls of [2800, 7200, 20000]) {
+      const { town, input } = at(souls);
+      const plan = planTown(input);
+      const stands = new Set(plan.things.filter((s) => s.kind === "house").map((s) => s.id.slice("house:".length)));
+      const washed = new Set(plan.washed.map((b) => b.id));
+      const seen = town.buildings.filter((b) => input.sheet.visible(houseCentre(b)[0], houseCentre(b)[1], 25));
+      expect(seen.length).toBeGreaterThan(100);
+      expect(seen.filter((b) => !stands.has(b.id) && !washed.has(b.id))).toEqual([]);
+      expect([...stands].filter((id) => washed.has(id))).toEqual([]);
+    }
+  });
+
+  it("washes the plan of every house that does not stand, in one wash", () => {
+    // Bug: the wash under the elders gone, so a block read as a few lone roofs on bare ground.
+    const { input } = at(7200);
+    const rings: number[] = [];
+    const brush: Brush = { wash: (shape, style) => void (style.id === "standing-plan" && rings.push(shape.starts.length)), flush: () => {} };
+    inkStanding({ ...input, brush }, createOpList());
+    expect(rings).toEqual([planTown(input).washed.length]);
+    expect(rings[0]).toBeGreaterThan(300);
+  });
+
   it("keeps every house of a crowd off every wall ring, the inner ones too", () => {
     // Bug: the inner rings buried under the roofs of the crowd, so only the outer wall read at 50,000 souls.
     const { town, input } = at(20000);
@@ -230,19 +286,37 @@ describe("a grown city", { timeout: 60_000 }, () => {
     expect(nearest).toBeGreaterThan(4 * width);
   });
 
-  it("stands fewer, larger houses from a wide view than the town holds", () => {
-    // Bug: every one of thousands of houses drawn at a size nobody can see.
-    const { town, input } = at(7200);
-    const houses = standingLayout(input).filter((s) => s.kind === "house");
-    expect(input.sheet.view.width).toBeGreaterThan(760);
-    expect(houses.length).toBeGreaterThan(40);
-    // Two in three, not one in three: at the city's own frame the elders have to crowd, or the blocks read as
-    // scattered huts. Seen from farther the share falls under a third.
-    expect(houses.length).toBeLessThan((town.buildings.length * 2) / 3);
-    const widths = houses.map((h) => h.box.x1 - h.box.x0);
-    expect(Math.min(...widths)).toBeGreaterThan(18);
-    const far = inputOf(town, input.t, { ...input.sheet.view, width: 3000 }, 7);
-    expect(standingLayout(far).filter((s) => s.kind === "house").length).toBeLessThan(town.buildings.length / 3);
+  it("stands fewer, larger houses than the town holds, and a smaller share of a bigger town", () => {
+    // Bug: every one of thousands of houses drawn at a size nobody can see; or, the other way, a third of the
+    // elders not drawn so the blocks read as scattered huts (the floor), or glyphs drawn too small to crowd.
+    const share = (souls: number) => {
+      const { town, input } = at(souls);
+      return { town, houses: standingLayout(input).filter((s) => s.kind === "house") };
+    };
+    const small = share(2800);
+    const city = share(7200);
+    const big = share(20000);
+    const of = (x: { town: TownModel; houses: unknown[] }) => x.houses.length / x.town.buildings.length;
+    // Measured: 62% at 2,800, 36% at 7,200, 28% at 20,000.
+    expect(of(small)).toBeGreaterThan(0.5);
+    expect(of(small)).toBeLessThan(2 / 3);
+    expect(of(city)).toBeGreaterThan(0.25);
+    expect(of(city)).toBeLessThan(0.4);
+    expect(of(big)).toBeLessThan(of(city));
+    expect(of(big)).toBeGreaterThan(0.2);
+    expect(Math.min(...city.houses.map((h) => h.box.x1 - h.box.x0))).toBeGreaterThan(18);
+  });
+
+  it("draws the elders of a closer view as large as the crowd's size, without thinning them differently", () => {
+    // Bug: glyphs drawn too small to crowd (CROWD 0.9 for 1.3), and a level that follows the zoom. Measured:
+    // median glyph 33 units wide at this zoom, 23 with CROWD 0.9; the same houses stand either way.
+    const { town, t, view, input } = at(2800);
+    const close = standingLayout(inputOf(town, t, { ...view, width: view.width * 0.6 }, 7)).filter((s) => s.kind === "house");
+    const widths = close.map((h) => h.box.x1 - h.box.x0).sort((a, b) => a - b);
+    expect(widths[widths.length >> 1]).toBeGreaterThan(27);
+    const stood = new Set(standingLayout(input).filter((s) => s.kind === "house").map((s) => s.id));
+    const nearer = close.filter((s) => stood.has(s.id)).length;
+    expect(nearer).toBeGreaterThan(close.length * 0.8);
   });
 
   it("keeps each glyph's foot inside its own lot", () => {
@@ -263,8 +337,9 @@ describe("a grown city", { timeout: 60_000 }, () => {
     const [one, two] = [createOpList(), createOpList()];
     inkStanding(input, one);
     inkStanding(inputOf(input.town, input.t, input.sheet.view, 7), two);
-    expect(one.layers.ink.length).toBe(two.layers.ink.length);
-    expect(one.layers.ink.map((op) => op.t)).toEqual(two.layers.ink.map((op) => op.t));
+    expect(one.layers.ink.length).toBeGreaterThan(50);
+    // Every point of every op, not only their number and kind.
+    expect(one.layers.ink).toEqual(two.layers.ink);
   });
 
   it("is cheap to run", () => {

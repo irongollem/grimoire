@@ -196,12 +196,11 @@ export function inkRoads(input: DrawInput, sink: OpSink): void {
   for (const { cls, fill } of classes) {
     const ribbons = runs.filter((run) => run.cls === cls).map((run) => ribbon(run.units, fill / 2, true));
     if (ribbons.length === 0) continue;
-    const [x, y] = runs.find((run) => run.cls === cls)?.metres[0] ?? [0, 0];
     const shape = washShape(ribbons);
-    brush.wash(shape, { id: `road:${cls}`, pigment: "paper", strength: cls === 1 ? 0.9 : 1, knockout: true, key: keyAt(x, y, cls) });
+    brush.wash(shape, { id: `road:${cls}`, pigment: "paper", strength: cls === 1 ? 0.9 : 1, knockout: true, key: keyAt(0, 0, cls) });
     // A lane is earth; from a city's height every way is tinged with it, or the streets glare between the roofs.
     const warm = (cls === 1 ? 0.3 : 0) + (cls === 3 ? 0.15 : 0.3) * cityness(sheet.k);
-    if (warm > 0) brush.wash(shape, { id: `road:${cls}:warm`, pigment: "earth", strength: warm, key: keyAt(x, y, 9) });
+    if (warm > 0) brush.wash(shape, { id: `road:${cls}:warm`, pigment: "earth", strength: warm, key: keyAt(0, 0, 100 + cls) });
   }
 }
 

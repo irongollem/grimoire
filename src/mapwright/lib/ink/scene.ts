@@ -18,7 +18,7 @@ import { createPen, nullPen } from "@/mapwright/lib/ink/pen";
 import { makeSheet } from "@/mapwright/lib/ink/sheet";
 import { indexTown, momentAt, type TownIndex } from "@/mapwright/lib/ink/townIndex";
 import { LAYERS } from "@/mapwright/lib/ink/types";
-import type { DrawInput, InkScene, OpSink, Quality, TextMeasurer } from "@/mapwright/lib/ink/types";
+import type { Box, DrawInput, InkScene, OpSink, Quality, TextMeasurer } from "@/mapwright/lib/ink/types";
 import { bandOf } from "@/mapwright/lib/town/params";
 import { populationAt, townAt } from "@/mapwright/lib/town/view";
 import type { InkOptions } from "@/mapwright/public/ink";
@@ -100,9 +100,7 @@ export function buildScene(input: SceneInput): InkScene {
   if (elevation) standing = inkStanding(draw, sink).standing;
   else inkRoofs(draw, sink);
 
-  const obstacles = options.pins.flatMap((pin) =>
-    proceduralFurniture.pin(sink, pin, sheet.x(pin.x), sheet.y(pin.y), fonts, measure),
-  );
+  const obstacles: Box[] = [];
   let plan: unknown = null;
   if (options.furniture) {
     const souls = populationAt(model, t);
@@ -114,6 +112,9 @@ export function buildScene(input: SceneInput): InkScene {
     obstacles.push(...laid.boxes);
     plan = laid.plan;
   }
+  // Pins follow the furniture's layout, so a name plate can keep clear of the title, the scale bar and the compass.
+  const placed = options.pins.map((pin) => ({ pin, x: sheet.x(pin.x), y: sheet.y(pin.y) }));
+  obstacles.unshift(...proceduralFurniture.pins(sink, placed, obstacles, size, fonts, measure));
 
   // Districts are a town's way of speaking; a village is one place.
   const districts = bandOf(populationAt(model, t)) === "town" || bandOf(populationAt(model, t)) === "city";

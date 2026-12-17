@@ -9,7 +9,7 @@ import { PAINT_SPECS } from "@/mapwright/lib/ink/paints";
 import { PIGMENTS, PAPER } from "@/mapwright/lib/ink/palette";
 import { makeSheet } from "@/mapwright/lib/ink/sheet";
 import { TEST_SEED, TEST_VIEW, testTown } from "@/mapwright/lib/ink/testTown";
-import type { Furniture, Op } from "@/mapwright/lib/ink/types";
+import type { Furniture, Op, WashStroke } from "@/mapwright/lib/ink/types";
 import { townAt } from "@/mapwright/lib/town/view";
 import type { Building, TownModel } from "@/mapwright/public/town";
 import { NEVER } from "@/mapwright/public/town";
@@ -271,5 +271,29 @@ describe("roof colour", () => {
   it("uses more than one roof pigment in a zone, so a street is not one brown", () => {
     const seen = new Set(Array.from({ length: 100 }, (_, i) => roofTone(7, i * 3.7, i * 2.3, "mid", 0.5).pigment));
     expect(seen.size).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("roof wash keys", () => {
+  it("keys each wash batch by what it is, so the order houses are listed in does not retint any roof", () => {
+    // Bug: the key came from the order a batch first appeared in, so a pan or a growth step that changed the
+    // first house in view re-tinted and shifted every roof.
+    const zones: Building["zone"][] = ["core", "mid", "farm", "core", "mid", "farm"];
+    const buildings = zones.map((zone, i) => house(`b${i}`, -90 + i * 30, 40, -70 + i * 30, 55, zone));
+    const keys = (list: Building[]) => {
+      const seen = new Map<string, number>();
+      const brush = { wash: (_shape: unknown, stroke: WashStroke) => void seen.set(`${stroke.id}|${stroke.pigment}|${Math.round(stroke.strength * 5)}|${stroke.rim}|${stroke.knockout}`, stroke.key), flush: () => {} };
+      const sheet = makeSheet(TEST_VIEW, SIZE, TEST_SEED);
+      const hand = HAND_SPECS.surveyor;
+      inkRoofs(
+        { town: townAt(bare(list), 1), t: 1, sheet, hand, pen: createPen(hand, sheet), brush, furniture: proceduralFurniture, quality: "final" },
+        createOpList(),
+      );
+      return seen;
+    };
+    const a = keys(buildings);
+    const b = keys(buildings.slice().reverse());
+    expect(a.size).toBeGreaterThan(1);
+    expect([...a.entries()].sort()).toEqual([...b.entries()].sort());
   });
 });

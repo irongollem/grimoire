@@ -100,8 +100,10 @@ and `result` (the last answer).
 **Rules the drawing keeps.** `buildScene` is pure; `renderScene` plays it, in a worker on an `OffscreenCanvas`.
 A hand never changes the map, a paint never changes linework, placed labels never overlap. Weights are in sheet
 units (1600 across), not metres. What appears at which zoom is decided by `labels.ts` (`streetRules`) and
-`monkSelect.ts` (`monkLevel`). Monk draws elder houses only at town size and up (`monkSelect.ts`) and washes
-the plan of the rest. Furniture is procedural stand-in art behind `furniture.ts`, for the hand-drawn glyphs to
+`monkSelect.ts` (`monkLevel`). Monk draws elder houses only in a big town (`monkSelect.ts`) and washes
+the plan of the rest, every house in view being either standing or washed. How thin the elders stand follows the
+number of houses the town holds at t (`dwellingBorn`), never the view width, in fine nested steps, so a slider that
+grows the town only ever drops a house, a few at a time, and never brings one back. Furniture is procedural stand-in art behind `furniture.ts`, for the hand-drawn glyphs to
 replace. Nothing narrows a wall to a population: `Wall.kind` decides palisade or stone.
 
 **Scale decides the weight, never the population.** The sheet scale (`sheet.k`, units per metre) is what a rule keys

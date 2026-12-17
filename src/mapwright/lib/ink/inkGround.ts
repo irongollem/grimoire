@@ -165,17 +165,13 @@ function gardens(input: DrawInput, sink: OpSink): void {
   const { town, sheet, hand, pen, brush } = input;
   const rect = viewRect(sheet, 20);
   const draft = isDraft(input);
-  const tones: { paths: number[][]; at: Point | null }[] = [
-    { paths: [], at: null },
-    { paths: [], at: null },
-  ];
+  const tones: { paths: number[][] }[] = [{ paths: [] }, { paths: [] }];
   for (const lot of town.lots) {
     const garden = lot.garden;
     if (!garden || !touches(rect, garden.ring)) continue;
     const [x, y] = garden.ring[0];
     const tone = tones[rand01(sheet.seed, GARDEN, quantise(x), quantise(y)) < 0.5 ? 0 : 1];
     tone.paths.push(Array.from(sheet.ring(garden.ring, 0)));
-    tone.at ??= [x, y];
     // At city scale a garden is a stain of wash: an outline would be the larger part of it.
     if (sheet.k < SHOW_GARDEN_EDGE) continue;
     pen.line(sheet.ring(garden.ring, hand.wobble), true, {
@@ -195,9 +191,10 @@ function gardens(input: DrawInput, sink: OpSink): void {
       });
     }
   }
-  tones.forEach(({ paths, at }, i) => {
-    if (!at) return;
-    brush.wash(washShape(paths), { id: `gardens:${i}`, pigment: "green", strength: i === 0 ? 0.24 : 0.2, key: key(at[0], at[1], i) });
+  // Keyed by the tone, not by the first garden in view: a pan must not retint the ones that stay.
+  tones.forEach(({ paths }, i) => {
+    if (paths.length === 0) return;
+    brush.wash(washShape(paths), { id: `gardens:${i}`, pigment: "green", strength: i === 0 ? 0.24 : 0.2, key: key(0, 0, i) });
   });
   pen.flush(sink, "ink");
 }

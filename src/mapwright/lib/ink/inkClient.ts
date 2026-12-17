@@ -1,7 +1,7 @@
 /*
  * The page's end of the renderer (#1456): one long-lived worker, replies matched to requests by id, and the same
- * jobs run on the page where the browser cannot draw in a worker. There is no cancel: a later bitmap supersedes
- * an earlier one still waiting, whose promise rejects with `InkSupersededError`.
+ * jobs run on the page where the browser cannot draw in a worker. A later bitmap supersedes every earlier
+ * bitmap, running or waiting: those promises reject with `InkSupersededError` and never resolve, so no caller checks.
  */
 import type { InkPhase, InkReply, InkRequest, RenderJob, RenderResult } from "@/mapwright/lib/ink/inkJobs";
 
@@ -23,7 +23,7 @@ export interface InkClient {
 }
 
 /** Takes requests and answers each through `post`. */
-export type InkPort = (request: InkRequest) => void;
+export type InkPort = ((request: InkRequest) => void) & { dispose?(): void };
 
 interface Pending {
   job: RenderJob;
@@ -81,10 +81,22 @@ export function createInkClient(
     pending.clear();
   }
 
+  /** Stops the page's own drawing: what it queued, what it kept, and the port still being loaded. */
+  function stopPage() {
+    void page?.then(
+      (port) => port.dispose?.(),
+      () => {},
+    );
+    page = null;
+  }
+
   function sendToPage(id: number, job: RenderJob) {
     page ??= makePagePort(settle);
     page.then(
-      (port) => port({ id, job }),
+      (port) => {
+        // Rejected or superseded while the generator loaded: it must not draw.
+        if (pending.has(id)) port({ id, job });
+      },
       (error: unknown) => {
         page = null;
         pending.get(id)?.reject(error instanceof Error ? error : new Error(String(error)));
@@ -118,6 +130,14 @@ export function createInkClient(
     render(job, onPhase) {
       const id = ++lastId;
       const full: RenderJob = { ...job, kind: "render" };
+      // A bitmap is for the screen: a newer one replaces every older one, started or not.
+      if (full.output === "bitmap") {
+        for (const [olderId, older] of pending) {
+          if (older.job.output !== "bitmap") continue;
+          pending.delete(olderId);
+          older.reject(new InkSupersededError("A later drawing replaced this one."));
+        }
+      }
       return new Promise<RenderResult>((resolve, reject) => {
         pending.set(id, { job: full, onPhase, resolve, reject });
         try {
@@ -129,6 +149,9 @@ export function createInkClient(
         }
       });
     },
-    dispose: () => stop("The map worker was stopped."),
+    dispose() {
+      stop("The map worker was stopped.");
+      stopPage();
+    },
   };
 }

@@ -14,6 +14,7 @@ import { fakeMeasurer } from "@/mapwright/lib/ink/opList";
 import type { CanvasLike } from "@/mapwright/lib/ink/render";
 import { recordingCanvases } from "@/mapwright/lib/ink/testCanvas";
 import { testTown } from "@/mapwright/lib/ink/testTown";
+import type { TownModel } from "@/mapwright/public/town";
 
 const job = (over: Partial<RenderJob> = {}, options: Partial<RenderJob["options"]> = {}): RenderJob => ({
   kind: "render",
@@ -36,13 +37,19 @@ const job = (over: Partial<RenderJob> = {}, options: Partial<RenderJob["options"
   ...over,
 });
 
-function harness() {
+function harness(towns: () => TownModel = testTown, fonts: () => string[] = () => []) {
   const canvases = recordingCanvases();
   const composed: CanvasLike[] = [];
-  const generate = vi.fn(() => testTown());
+  const made: CanvasLike[] = [];
+  const generate = vi.fn(towns);
+  const loadFonts = vi.fn(async (_hand: string, _texts?: readonly string[]) => fonts());
   const env: InkEnv = {
-    makeCanvas: canvases.make,
-    loadFonts: async () => [],
+    makeCanvas: (w, h) => {
+      const canvas = canvases.make(w, h);
+      made.push(canvas);
+      return canvas;
+    },
+    loadFonts,
     measure: fakeMeasurer,
     generate,
     toBitmap: async (canvas) => {
@@ -57,12 +64,23 @@ function harness() {
     const [base, ink] = canvases.drawnOn(out);
     return { base, ink, width: out.width, height: out.height };
   };
-  return { run: createInkRunner(env), generate, latest };
+  return { run: createInkRunner(env), generate, latest, env, made, loadFonts };
 }
 
 const grownTo = (population: number) => ({ recipe: { ...job().recipe, population } });
 
 describe("the ink runner", () => {
+  it("hands the fonts every name it will letter, so a script they cannot draw is reported", async () => {
+    // Bug: loadFonts called with the hand only, so fontsMissing stays empty for a Cyrillic or CJK name.
+    const { run, loadFonts } = harness();
+    await run(
+      job({}, {
+        pins: [{ id: "a", x: 0, y: 0, label: "Крепость", state: "free" }],
+        title: { name: "城", dateLine: "Day 3" },
+      }),
+    );
+    expect(loadFonts.mock.calls[0][1]).toEqual(["城", "Day 3", "Крепость"]);
+  });
   it("generates a town once, whatever population is asked of it", async () => {
     // Bug: the population in the model's cache key, so the slider regrows the town at every step.
     const { run, generate } = harness();
@@ -116,6 +134,91 @@ describe("the ink runner", () => {
   });
 });
 
+describe("the ink runner's cache", () => {
+  it("draws a failed job's layers afresh next time", async () => {
+    // Bug: the catch block keeping a half-drawn layer, which the next picture then composes.
+    const { run, latest, env } = harness();
+    await run(job());
+    const first = latest();
+    const toBitmap = env.toBitmap;
+    env.toBitmap = async () => {
+      throw new Error("no memory");
+    };
+    await expect(run(job())).rejects.toThrow("no memory");
+    env.toBitmap = toBitmap;
+    await run(job());
+    expect(latest().base).not.toBe(first.base);
+    expect(latest().ink).not.toBe(first.ink);
+  });
+
+  it("redraws the ink when the pins change, and the base not", async () => {
+    // Bug: options.pins left out of the ink key, so a moved pin keeps its old marker.
+    const { run, latest } = harness();
+    await run(job());
+    const first = latest();
+    await run(job({}, { pins: [{ id: "a", x: 1, y: 1, label: "Inn", state: "free" }] }));
+    expect(latest().ink).not.toBe(first.ink);
+    expect(latest().base).toBe(first.base);
+  });
+
+  it("redraws both layers when the fonts that were missing change", async () => {
+    // Bug: fontsMissing left out of the keys, so a picture drawn in stand-in letters is kept after the fonts arrive.
+    let missing = ["Fell"];
+    const { run, latest } = harness(testTown, () => missing);
+    await run(job());
+    const first = latest();
+    missing = [];
+    await run(job());
+    expect(latest().base).not.toBe(first.base);
+    expect(latest().ink).not.toBe(first.ink);
+  });
+
+  it("keeps the two latest ordinary towns and lets a large one go when small ones follow", async () => {
+    // Bug: `.slice(-keep)` missing, so every town ever drawn stays; and the budget read from the new model only,
+    // so a 9,000-building town stays beside the small one that came after it (#1456 review, bug 10a).
+    const grown = (n: number): TownModel => {
+      const town = testTown();
+      return { ...town, buildings: Array.from({ length: n }, () => town.buildings[0]) };
+    };
+    const sizes = [10, 10, 10, 10];
+    let at = 0;
+    const small = harness(() => grown(sizes[at++]));
+    const withSeed = (seed: number) => job({ recipe: { ...job().recipe, seed } });
+    await small.run(withSeed(1));
+    await small.run(withSeed(2));
+    await small.run(withSeed(3));
+    expect(small.generate).toHaveBeenCalledTimes(3);
+    await small.run(withSeed(3));
+    await small.run(withSeed(2));
+    expect(small.generate).toHaveBeenCalledTimes(3);
+    await small.run(withSeed(1));
+    expect(small.generate).toHaveBeenCalledTimes(4);
+
+    const counts = [9000, 10];
+    let n = 0;
+    const mixed = harness(() => grown(counts[n++ % 2]));
+    await mixed.run(withSeed(1));
+    await mixed.run(withSeed(2));
+    await mixed.run(withSeed(1));
+    expect(mixed.generate).toHaveBeenCalledTimes(3);
+  });
+
+  it("frees what it holds when disposed, and refuses a job after", async () => {
+    // Bug: dispose freeing nothing: the models and the kept canvases stay until the page is gone.
+    const { run, latest, generate, made } = harness();
+    await run(job());
+    const kept = latest();
+    expect(kept.base.width).toBeGreaterThan(0);
+    run.dispose();
+    expect(kept.base.width).toBe(0);
+    expect(kept.base.height).toBe(0);
+    expect(kept.ink.width).toBe(0);
+    await expect(run(job())).rejects.toThrow("stopped");
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(made.length).toBeGreaterThan(0);
+  });
+});
+
 describe("the ink queue", () => {
   const result = {} as RenderResult;
 
@@ -158,5 +261,28 @@ describe("the ink queue", () => {
     await vi.waitFor(() => expect(replies).toHaveLength(2));
     expect(replies[0]).toEqual({ id: 1, ok: false, message: "too large" });
     expect(replies[1]).toEqual({ id: 2, ok: true, result });
+  });
+
+  it("drops what is queued when disposed, and answers a later request with a refusal", async () => {
+    // Bug: a disposed page still drawing every queued job on the main thread.
+    const replies: InkReply[] = [];
+    const ran: number[] = [];
+    const dispose = vi.fn();
+    const run: InkRunner = Object.assign(
+      async (asked: RenderJob) => {
+        ran.push(asked.pixelRatio);
+        return result;
+      },
+      { dispose },
+    );
+    const send = createInkQueue(run, (reply) => replies.push(reply));
+    send({ id: 1, job: job({ output: "png", pixelRatio: 1 }) });
+    send({ id: 2, job: job({ output: "png", pixelRatio: 2 }) });
+    send.dispose();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(ran).toEqual([]);
+    expect(dispose).toHaveBeenCalledOnce();
+    send({ id: 3, job: job({ output: "png" }) });
+    expect(replies).toEqual([{ id: 3, ok: false, message: "The renderer was stopped." }]);
   });
 });

@@ -4,6 +4,7 @@
  */
 import type { Box, FontSpec, TextMeasurer } from "@/mapwright/lib/ink/types";
 import { arcLengths } from "@/mapwright/lib/polyline";
+import { graphemes, needsWholeRun, runsRightToLeft, wordsOf } from "@/mapwright/lib/ink/text";
 import { direction } from "@/mapwright/lib/trig";
 import type { Point } from "@/mapwright/public/types";
 
@@ -34,6 +35,8 @@ export interface Lettering {
   advances: number[];
   /** Without the tracking after the last letter. */
   width: number;
+  /** The name as written, which `chars` may hold in laying order. */
+  text: string;
 }
 
 export function pathOf(points: readonly Point[]): Path {
@@ -41,9 +44,14 @@ export function pathOf(points: readonly Point[]): Path {
   return { points, lengths, length: lengths.length > 0 ? lengths[lengths.length - 1] : 0 };
 }
 
-/** The advances come from prefixes, so the font's kerning is kept. */
+/**
+ * The advances come from prefixes, so the font's kerning is kept. A script that joins or runs right to left is
+ * cut into whole words instead (in reading order along the path), so its shaping survives.
+ */
 export function letter(text: string, font: FontSpec, measure: TextMeasurer): Lettering {
-  const chars = Array.from(font.caps ? text.toUpperCase() : text);
+  const printed = font.caps ? text.toUpperCase() : text;
+  if (needsWholeRun(printed)) return words(printed, font, measure);
+  const chars = graphemes(printed);
   const advances: number[] = [];
   let prefix = "";
   let before = 0;
@@ -55,7 +63,16 @@ export function letter(text: string, font: FontSpec, measure: TextMeasurer): Let
     width += after - before + font.tracking;
     before = after;
   }
-  return { chars, advances, width: width - (chars.length > 0 ? font.tracking : 0) };
+  return { chars, advances, width: width - (chars.length > 0 ? font.tracking : 0), text: printed };
+}
+
+function words(text: string, font: FontSpec, measure: TextMeasurer): Lettering {
+  const ordered = wordsOf(text);
+  // The first word of a right to left name is its rightmost.
+  const chars = runsRightToLeft(text) ? ordered.reverse() : ordered;
+  const advances = chars.map((word) => measure.width(word, font) + font.tracking);
+  const width = advances.reduce((sum, a) => sum + a, 0) - (chars.length > 0 ? font.tracking : 0);
+  return { chars, advances, width, text };
 }
 
 function segmentAt(path: Path, s: number): number {

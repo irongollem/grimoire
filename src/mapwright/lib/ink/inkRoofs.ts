@@ -222,7 +222,7 @@ export function createRoofing(input: DrawInput, sink: OpSink): Roofing {
     const id = `${stroke.pigment}|${bucket}|${stroke.rim === true}|${stroke.knockout === true}`;
     let found = groups.get(id);
     if (!found) {
-      found = { paths: [], stroke: { ...stroke, id: stroke.id, key: keyAt(0, 0, groups.size + 1) } };
+      found = { paths: [], stroke: { ...stroke, id: stroke.id, key: keyAt(0, 0, stage(id)) } };
       groups.set(id, found);
     }
     return found;

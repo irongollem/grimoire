@@ -6,6 +6,7 @@ import { rand01, stage } from "@/mapwright/lib/hash";
 import { capHeight } from "@/mapwright/lib/ink/fonts";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
 import { GREEN_INK, PAPER, PIGMENTS, mix } from "@/mapwright/lib/ink/palette";
+import { graphemes, needsWholeRun } from "@/mapwright/lib/ink/text";
 import type { HandSpec } from "@/mapwright/lib/ink/hands";
 import type {
   Box,
@@ -45,7 +46,7 @@ function strokeShape(sink: OpSink, layer: LayerId, shape: Shape, rgb: Rgb, alpha
 
 /** Width the run takes, tracking between the glyphs included. */
 export function textWidth(text: string, font: FontSpec, measure: TextMeasurer): number {
-  return measure.width(text, font) + font.tracking * Math.max(0, text.length - 1);
+  return measure.width(text, font) + font.tracking * Math.max(0, graphemes(text).length - 1);
 }
 
 /** Level text centred on `centre`, sitting on `baseline`; a tracked run is set glyph by glyph. */
@@ -64,13 +65,16 @@ export function lettering(
   const y = baseline - (capHeight(font) * scale) / 2;
   const glyph = (run: string, x: number) =>
     sink.push(layer, { t: "glyph", text: run, font, x, y, cos: 1, sin: 0, scale, rgb, alpha });
-  if (font.tracking === 0) return glyph(text, centre);
+  if (font.tracking === 0 || needsWholeRun(text)) return glyph(text, centre);
   const left = centre - (textWidth(text, font, measure) * scale) / 2;
-  for (let i = 0; i < text.length; i++) {
-    const before = measure.width(text.slice(0, i), font);
-    const after = measure.width(text.slice(0, i + 1), font);
-    if (text[i] !== " ") glyph(text[i], left + ((before + after) / 2 + font.tracking * i) * scale);
-  }
+  const parts = graphemes(text);
+  let done = "";
+  parts.forEach((part, i) => {
+    const before = measure.width(done, font);
+    done += part;
+    const after = measure.width(done, font);
+    if (part !== " ") glyph(part, left + ((before + after) / 2 + font.tracking * i) * scale);
+  });
 }
 
 /** Two ruled lines round `box`, the second `gap` inside, each running past its corners as the hand does. */
@@ -157,7 +161,22 @@ export function compassRose(sink: OpSink, x: number, y: number, hand: HandSpec):
 
 const HOT: Rgb = [178, 58, 44];
 
-/** A marker with its point on x,y and the name on a plate above it. */
+/** Where a pin's marker and its name plate sit, before the plate is moved clear of anything. */
+export function pinGeometry(
+  pin: InkPin,
+  x: number,
+  y: number,
+  font: FontSpec,
+  measure: TextMeasurer,
+): { marker: Box; plate: Box } {
+  const half = textWidth(pin.label, font, measure) / 2 + 7;
+  return {
+    marker: { x0: x - 9, y0: y - 31, x1: x + 9, y1: y + 1 },
+    plate: { x0: x - half, y0: y - 53, x1: x + half, y1: y - 34 },
+  };
+}
+
+/** A marker with its point on x,y and the name on a plate above it, the plate moved by `shift` to keep clear. */
 export function pinStamp(
   sink: OpSink,
   pin: InkPin,
@@ -165,25 +184,28 @@ export function pinStamp(
   y: number,
   font: FontSpec,
   measure: TextMeasurer,
+  shift: { dx: number; dy: number },
 ): Box[] {
   const paper = PAPER.surveyor;
   const free = pin.state === "free";
   const body = free ? paper : pin.state === "hot" ? HOT : PIGMENTS.rubric;
   const edge = free ? PIGMENTS.rubric : paper;
 
+  // A pin is drawn on the overlay, above the lettering and the furniture, so nothing can hide it.
   const marker = shapeOf([[x, y - 30, x + 8, y - 20, x, y, x - 8, y - 20]], true);
-  fillShape(sink, "letters", marker, body, 1);
-  strokeShape(sink, "letters", marker, edge, 1, 1.5);
-  sink.push("letters", { t: "discs", xyr: new Float32Array([x, y - 20, 2.6]), rgb: edge, alpha: 1 });
+  fillShape(sink, "overlay", marker, body, 1);
+  strokeShape(sink, "overlay", marker, edge, 1, 1.5);
+  sink.push("overlay", { t: "discs", xyr: new Float32Array([x, y - 20, 2.6]), rgb: edge, alpha: 1 });
 
-  const half = textWidth(pin.label, font, measure) / 2 + 7;
-  const plate = { x0: x - half, y0: y - 53, x1: x + half, y1: y - 34 };
-  fillRect(sink, "letters", plate, body, 1);
-  if (free) strokeShape(sink, "letters", shapeOf([rectPath(plate)], true), edge, 1, 1);
-  lettering(sink, "letters", pin.label, font, x, y - 43.5 + capHeight(font) / 2, edge, 1, measure);
+  const geometry = pinGeometry(pin, x, y, font, measure);
+  const { plate: home } = geometry;
+  const plate = { x0: home.x0 + shift.dx, y0: home.y0 + shift.dy, x1: home.x1 + shift.dx, y1: home.y1 + shift.dy };
+  fillRect(sink, "overlay", plate, body, 1);
+  if (free) strokeShape(sink, "overlay", shapeOf([rectPath(plate)], true), edge, 1, 1);
+  lettering(sink, "overlay", pin.label, font, x + shift.dx, y - 43.5 + shift.dy + capHeight(font) / 2, edge, 1, measure);
 
   return [
-    { x0: x - 9, y0: y - 31, x1: x + 9, y1: y + 1 },
+    geometry.marker,
     { x0: plate.x0 - 1, y0: plate.y0 - 1, x1: plate.x1 + 1, y1: plate.y1 + 1 },
   ];
 }

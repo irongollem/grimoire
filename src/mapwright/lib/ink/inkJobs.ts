@@ -16,8 +16,10 @@ import type { View } from "@/mapwright/public/types";
 
 /** Device pixels a canvas may hold: past about this, browsers refuse one. */
 export const MAX_PIXELS = 16_700_000;
-/** A town with more buildings than this is large enough that only one is kept. */
-const KEEP_ONE_FROM = 4000;
+/** Buildings the kept town models may hold between them: two ordinary towns, or one large one alone. */
+const MODEL_BUDGET = 8000;
+/** Models kept at most. */
+const MODELS_KEPT = 2;
 
 export interface RenderJob {
   kind: "render";
@@ -66,7 +68,7 @@ export type InkReply =
 /** What differs between a worker, a page and a test. */
 export interface InkEnv {
   makeCanvas: MakeCanvas;
-  loadFonts(hand: Hand): Promise<string[]>;
+  loadFonts(hand: Hand, texts?: readonly string[]): Promise<string[]>;
   measure: TextMeasurer;
   generate(recipe: TownRecipe): TownModel;
   toBitmap(canvas: CanvasLike): Promise<ImageBitmap>;
@@ -102,9 +104,13 @@ export function browserEnv(makeCanvas: MakeCanvas): InkEnv {
   };
 }
 
-export type InkRunner = (job: RenderJob, onPhase?: (phase: InkPhase) => void) => Promise<RenderResult>;
+export type InkRunner = ((job: RenderJob, onPhase?: (phase: InkPhase) => void) => Promise<RenderResult>) & {
+  /** Drops the kept models and layers; a job asked for afterwards is refused. */
+  dispose?(): void;
+};
 
-export function createInkRunner(env: InkEnv): InkRunner {
+export function createInkRunner(env: InkEnv): InkRunner & { dispose(): void } {
+  let disposed = false;
   /** Most recently used last. */
   let models: { key: string; model: TownModel }[] = [];
   const cache: LayerCache = { base: null, ink: null };
@@ -113,14 +119,33 @@ export function createInkRunner(env: InkEnv): InkRunner {
   function modelFor(key: string, recipe: TownRecipe): TownModel {
     const held = models.find((entry) => entry.key === key);
     const model = held?.model ?? env.generate({ ...recipe, population: 0 });
-    const keep = model.buildings.length < KEEP_ONE_FROM ? 2 : 1;
-    models = [...models.filter((entry) => entry.key !== key), { key, model }].slice(-keep);
+    // The budget follows what is held, whichever model is new: the oldest go until the rest fit (the newest stays).
+    const kept = [...models.filter((entry) => entry.key !== key), { key, model }].slice(-MODELS_KEPT);
+    let from = 0;
+    let total = kept.reduce((sum, entry) => sum + entry.model.buildings.length, 0);
+    while (from < kept.length - 1 && total > MODEL_BUDGET) total -= kept[from++].model.buildings.length;
+    models = kept.slice(from);
     return model;
   }
 
-  return async (job, onPhase) => {
+  function release() {
+    for (const layer of [cache.base, cache.ink]) {
+      if (layer) layer.width = layer.height = 0;
+    }
+    cache.base = null;
+    cache.ink = null;
+    keys = { base: "", ink: "" };
+  }
+
+  const run: InkRunner = async (job, onPhase) => {
     const { recipe, options, size } = job;
-    const fontsMissing = await env.loadFonts(options.hand);
+    if (disposed) throw new Error("The renderer was stopped.");
+    const fontsMissing = await env.loadFonts(options.hand, [
+      options.title.name,
+      options.title.dateLine,
+      ...options.pins.map((pin) => pin.label),
+    ].filter((text): text is string => typeof text === "string"));
+    if (disposed) throw new Error("The renderer was stopped.");
     const modelKey = JSON.stringify({ ...recipe, population: 0 });
     const model = modelFor(modelKey, recipe);
     onPhase?.("model");
@@ -155,8 +180,13 @@ export function createInkRunner(env: InkEnv): InkRunner {
       const picture = renderScene(scene, cache, env.makeCanvas, ratio, onPhase);
       keys = next;
       const souls = populationAt(model, t);
+      const made = job.output === "png" ? { png: await env.toPng(picture) } : { bitmap: await env.toBitmap(picture) };
+      if (disposed) {
+        made.bitmap?.close();
+        throw new Error("The renderer was stopped.");
+      }
       return {
-        ...(job.output === "png" ? { png: await env.toPng(picture) } : { bitmap: await env.toBitmap(picture) }),
+        ...made,
         view,
         t,
         souls,
@@ -168,12 +198,17 @@ export function createInkRunner(env: InkEnv): InkRunner {
       };
     } catch (error) {
       // A half-drawn layer must not be composed into the next picture.
-      cache.base = null;
-      cache.ink = null;
-      keys = { base: "", ink: "" };
+      release();
       throw error;
     }
   };
+  return Object.assign(run, {
+    dispose() {
+      disposed = true;
+      models = [];
+      release();
+    },
+  });
 }
 
 /** Lets messages that have arrived be read before the next job starts. */
@@ -183,9 +218,15 @@ const yieldToMessages = () => new Promise<void>((resolve) => setTimeout(resolve,
  * One job at a time, in order. A bitmap is for the screen, so one overtaken by a later bitmap is skipped; a PNG
  * was asked for and is always drawn.
  */
-export function createInkQueue(run: InkRunner, post: (reply: InkReply) => void): (request: InkRequest) => void {
+export type InkQueue = ((request: InkRequest) => void) & {
+  /** Forgets what is queued, stops the runner, and ignores what is sent after. */
+  dispose(): void;
+};
+
+export function createInkQueue(run: InkRunner, post: (reply: InkReply) => void): InkQueue {
   const queue: InkRequest[] = [];
   let draining = false;
+  let disposed = false;
 
   async function drain() {
     for (;;) {
@@ -207,10 +248,21 @@ export function createInkQueue(run: InkRunner, post: (reply: InkReply) => void):
     draining = false;
   }
 
-  return (request) => {
+  const send = (request: InkRequest) => {
+    if (disposed) {
+      post({ id: request.id, ok: false, message: "The renderer was stopped." });
+      return;
+    }
     queue.push(request);
     if (draining) return;
     draining = true;
     void drain();
   };
+  return Object.assign(send, {
+    dispose() {
+      disposed = true;
+      queue.length = 0;
+      run.dispose?.();
+    },
+  });
 }

@@ -88,4 +88,51 @@ describe("the ink client", () => {
     expect(made[0].stopped).toBe(true);
     expect(made).toHaveLength(1);
   });
+
+  it("rejects every older bitmap, running or waiting, as soon as a newer one is asked for", async () => {
+    // Bug: a superseded picture that was already running still resolving, so the caller had to check it itself.
+    const { client, made } = fakeClient();
+    const running = client.render({ ...job, output: "bitmap" });
+    const waiting = client.render({ ...job, output: "bitmap" });
+    const phases: InkPhase[] = [];
+    const newest = client.render({ ...job, output: "bitmap" }, (phase) => phases.push(phase));
+    await expect(running).rejects.toBeInstanceOf(InkSupersededError);
+    await expect(waiting).rejects.toBeInstanceOf(InkSupersededError);
+    const close = vi.fn();
+    made[0].reply({ id: 1, phase: "model" });
+    made[0].reply({ id: 1, ok: true, result: { bitmap: { close } } as unknown as RenderResult });
+    expect(close).toHaveBeenCalledOnce();
+    made[0].reply({ id: 3, ok: true, result: result(3) });
+    expect((await newest).souls).toBe(3);
+  });
+
+  it("does not let a bitmap supersede a PNG, or a PNG a bitmap", async () => {
+    // Bug: a download lost because the slider moved after it.
+    const { client, made } = fakeClient();
+    const png = client.render({ ...job, output: "png" });
+    const first = client.render({ ...job, output: "bitmap" });
+    const second = client.render({ ...job, output: "png" });
+    made[0].reply({ id: 1, ok: true, result: result(1) });
+    made[0].reply({ id: 2, ok: true, result: result(2) });
+    made[0].reply({ id: 3, ok: true, result: result(3) });
+    expect((await png).souls).toBe(1);
+    expect((await first).souls).toBe(2);
+    expect((await second).souls).toBe(3);
+  });
+
+  it("stops the page's own drawing when disposed, even before its generator has loaded", async () => {
+    // Bug: dispose on the page fallback freeing nothing: jobs waiting on the import still ran after unmount.
+    let load: (port: InkPort) => void = () => {};
+    const ported = vi.fn();
+    const dispose = vi.fn();
+    const client = createInkClient(null, () => new Promise<InkPort>((resolve) => (load = resolve)));
+    const owed = client.render(job);
+    client.dispose();
+    await expect(owed).rejects.toThrow("stopped");
+    load(Object.assign(ported, { dispose }));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(ported).not.toHaveBeenCalled();
+    expect(dispose).toHaveBeenCalledOnce();
+  });
 });

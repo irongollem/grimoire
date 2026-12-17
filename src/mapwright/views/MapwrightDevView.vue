@@ -146,7 +146,7 @@ import AppRange from "@/components/common/controls/AppRange.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import { HANDS, PAINTS, SHEET_HEIGHT, SHEET_WIDTH } from "@/mapwright/public/ink";
-import { createInkClient, type RenderResult } from "@/mapwright/public/inkClient";
+import { createInkClient, InkSupersededError, type RenderResult } from "@/mapwright/public/inkClient";
 import { SLIDER_STEPS, sliderAtSouls, soulsAtSlider } from "@/mapwright/lib/town/populationScale";
 import {
   GRIDS,
@@ -271,10 +271,8 @@ const failure = ref("");
 const result = shallowRef<RenderResult | null>(null);
 const timings: Record<string, number> = {};
 let waiting: (() => void)[] = [];
-let latest = 0;
 
 async function draw() {
-  const run = ++latest;
   busy.value = true;
   failure.value = "";
   drawn.value = [];
@@ -286,15 +284,10 @@ async function draw() {
       // A layer the renderer kept sends no phase, so last time's figure must not stand.
       for (const phase of PHASES) delete timings[phase];
       const answer = await client.render(job(cell.state, screenRatio(), "bitmap", quality.value), (phase) => {
-        if (run !== latest) return;
         const now = performance.now();
         timings[phase] = now - mark;
         mark = now;
       });
-      if (run !== latest) {
-        answer.bitmap?.close();
-        return;
-      }
       const canvas = canvases[i];
       if (!answer.bitmap || !canvas) throw new Error("The renderer answered without a picture.");
       canvas.width = answer.bitmap.width;
@@ -307,7 +300,8 @@ async function draw() {
     }
     renders.value += 1;
   } catch (error) {
-    if (run !== latest) return;
+    // A newer draw has taken over and finishes the job.
+    if (error instanceof InkSupersededError) return;
     failure.value = error instanceof Error ? error.message : String(error);
   }
   busy.value = false;
@@ -404,7 +398,6 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-  latest += 1;
   delete window.__mapwright;
   client.dispose();
 });

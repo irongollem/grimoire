@@ -61,7 +61,7 @@ export function washWater(input: DrawInput): void {
       strength: WATER_STRENGTH,
       rim: true,
       knockout: true,
-      key: keyAt(rings[0][0][0], rings[0][0][1]),
+      key: keyAt(0, 0, stage(body.id)),
     });
   }
 }

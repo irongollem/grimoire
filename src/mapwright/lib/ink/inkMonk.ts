@@ -1,15 +1,15 @@
 /*
  * The monk's standing town (#1456): houses, landmarks, wall towers, gatehouses and trees, all in one painter's
  * pass sorted by the foot. Each thing lifts its footprint off the ink before it is drawn, so what stands in
- * front hides what stands behind. From a wide view only the elders of each neighbourhood stand (monkSelect),
+ * front hides what stands behind. In a big town only the elders of each neighbourhood stand (monkSelect),
  * drawn large enough to crowd one another: their walls keep off the streets, their roofs may lean over, and
- * lanes run between them.
+ * lanes run between them. Every house is either standing or in the wash under them, never neither.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import { inkWall } from "@/mapwright/lib/ink/inkWalls";
 import { TREE_STRIDE } from "@/mapwright/lib/ink/townIndex";
-import { houseCentre, MONK_RADIUS, monkLevel, selectElders, thin, type MonkLevel } from "@/mapwright/lib/ink/monkSelect";
+import { houseCentre, monkCrowd, monkLevel, monkRadius, selectElders, thin, type MonkLevel } from "@/mapwright/lib/ink/monkSelect";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
 import type { Box, DrawInput, OpSink, PenStroke, Sheet, Weight } from "@/mapwright/lib/ink/types";
 import {
@@ -153,6 +153,7 @@ function placeHouse(
   streets: Streets,
   never: Streets | null,
   level: MonkLevel,
+  crowd: number,
   sheet: Sheet,
   wobble: number,
 ): Placement | null {
@@ -163,10 +164,9 @@ function placeHouse(
   const roll = (extra: number) => rand01(seed, HOUSE, qx, qy, extra);
   const { long, area } = longSideOf(building);
   const kind: HouseKind = building.use === "farm" ? "farm" : "house";
-  let size =
-    level === 0
-      ? clamp(long * 1.25 * k * (area < 55 ? 0.85 : area > 110 ? 1.12 : 1), 11, 34)
-      : clamp(CROWD * MONK_RADIUS[level] * k, CROWD_SIZE[0], CROWD_SIZE[1]);
+  // The glyph grows from its own size to the crowd's as the town does, so a house is never redrawn at a jump.
+  const own = clamp(long * 1.25 * k * (area < 55 ? 0.85 : area > 110 ? 1.12 : 1), 11, 34);
+  let size = level === 0 ? own : own + (clamp(CROWD * monkRadius(level) * k, CROWD_SIZE[0], CROWD_SIZE[1]) - own) * crowd;
   const { shade } = building;
   const fit = lot ? lotNormal(lot) : null;
   const specAt = (moved: Point, s: number): HouseSpec => {
@@ -225,8 +225,8 @@ function placeHouse(
   }
   // Never out of the lot it was built on, whatever the street said.
   while (fit && lot && shift > 0 && !pointInRing(lot.ring, slid(shift)[0], slid(shift)[1])) shift = Math.max(0, shift - SLIDE_STEP);
-  // A crowd's house that will not clear an avenue or a wall is left out: they are the lines the blocks hang on.
-  if (never && fit && onFirm(slid(shift), size)) return null;
+  // A crowd's house that will not clear a street, an avenue or a wall goes to the wash: they are the lines the blocks hang on.
+  if (never && fit && (onFirm(slid(shift), size) || crosses(shift))) return null;
   return { spec: specAt(slid(shift), size), at: slid(shift) };
 }
 
@@ -265,7 +265,7 @@ function landmarkStanding(landmark: Landmark, sheet: Sheet, out: Standing[]): vo
 function towerStandings(owner: string, centres: readonly Point[], level: MonkLevel, sheet: Sheet, out: Standing[]): void {
   const width = clamp(8 * sheet.k, sheet.k < HEAVY_BELOW ? 11 : 5, 14);
   // Heavy towers are drawn wide, so they also keep five widths apart or a wall seen from far is all towers.
-  const apart = Math.max(MONK_RADIUS[level] * 0.6, sheet.k < HEAVY_BELOW ? (5 * width) / sheet.k : 0);
+  const apart = Math.max(monkRadius(level) * 0.6, sheet.k < HEAVY_BELOW ? (5 * width) / sheet.k : 0);
   for (const [mx, my] of thin(centres, (at) => at, apart)) {
     if (!sheet.visible(mx, my, 20)) continue;
     out.push(towerStanding(`tower:${owner}:${quantise(mx)}_${quantise(my)}`, [mx, my], sheet.x(mx), sheet.y(my), width, keyAt(mx, my, 3), sheet.k < HEAVY_BELOW));
@@ -301,23 +301,37 @@ function byFoot(a: Standing, b: Standing): number {
   return a.y - b.y || a.x - b.x || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
-/** Everything that stands, in the order it is drawn: by its foot, back to front. */
-export function standingLayout(input: DrawInput): Standing[] {
+/** What the monk stands and what it washes: every house in view is exactly one of the two. */
+export interface MonkPlan {
+  level: MonkLevel;
+  /** Everything that stands, in the order it is drawn. */
+  things: Standing[];
+  /** The houses in view that do not stand: the elders' neighbours and any elder that could not clear an avenue or a wall. */
+  washed: Building[];
+}
+
+/** Everything that stands, and the houses that are only washed, in view. */
+export function planTown(input: DrawInput): MonkPlan {
   const { town, sheet, t } = input;
-  const level = monkLevel(sheet.view.width);
+  const level = monkLevel(town.dwellingBorn.length);
+  const crowd = monkCrowd(town.dwellingBorn.length);
   const elders = selectElders(town.buildings, level, sheet.seed);
   const lots = new Map(town.lots.map((lot) => [lot.id, lot]));
   const streets = streetsOf(town, t, level > 0, sheet.k, KEPT_CLEAR, false);
   const never = level > 0 ? streetsOf(town, t, true, sheet.k, AVENUE, true) : null;
   const out: Standing[] = [];
+  const washed: Building[] = [];
 
   for (const building of town.buildings) {
-    if (elders && !elders.has(building.id)) continue;
     const [cx, cy] = houseCentre(building);
-    if (!sheet.visible(cx, cy, 25)) continue;
-    const lot = lots.get(building.lot);
-    const placed = placeHouse(building, lot, streets, never, level, sheet, input.hand.wobble);
+    const inView = sheet.visible(cx, cy, 25);
+    const placed =
+      inView && (!elders || elders.has(building.id))
+        ? placeHouse(building, lots.get(building.lot), streets, never, level, crowd, sheet, input.hand.wobble)
+        : null;
     if (placed) out.push(houseStanding(placed.spec, `house:${building.id}`, placed.at));
+    // An elder that will not clear an avenue or a wall joins the wash: left out of both, its frontage read as empty ground.
+    else if (inView || sheet.visible(building.parts[0].ring[0][0], building.parts[0].ring[0][1], 40)) washed.push(building);
   }
   for (const landmark of town.landmarks) {
     if (!sheet.visible(landmark.at[0], landmark.at[1], landmark.radius + 20)) continue;
@@ -327,25 +341,23 @@ export function standingLayout(input: DrawInput): Standing[] {
   }
   for (const wall of town.walls) wallStandings(wall, level, sheet, out);
   treeStandings(town, sheet, out);
-  return out.sort(byFoot);
+  return { level, things: out.sort(byFoot), washed };
 }
 
-/** What lies flat under the standing pass: mounds, enclosures, quays and wells. */
+/** Everything that stands, in the order it is drawn: by its foot, back to front. */
+export function standingLayout(input: DrawInput): Standing[] {
+  return planTown(input).things;
+}
+
 /** The plan of every house that does not stand, as one wash: the mass of a block under the few drawn standing. */
-function washUnstanding(input: DrawInput, level: MonkLevel): void {
-  const { town, sheet, hand, brush } = input;
-  const elders = selectElders(town.buildings, level, sheet.seed);
-  if (!elders) return;
-  const rings: Float32Array[] = [];
-  for (const building of town.buildings) {
-    const ring = building.parts[0].ring;
-    if (elders.has(building.id) || !sheet.visible(ring[0][0], ring[0][1], 40)) continue;
-    rings.push(sheet.ring(ring, hand.wobble));
-  }
+function washUnstanding(input: DrawInput, washed: readonly Building[]): void {
+  const { sheet, hand, brush } = input;
+  const rings = washed.map((building) => sheet.ring(building.parts[0].ring, hand.wobble));
   if (rings.length) brush.wash(shapeOf(rings, true), { id: "standing-plan", pigment: "earth", strength: 0.55, key: keyAt(0, 0, 8) });
 }
 
-function groundOf(input: DrawInput, sink: OpSink, level: MonkLevel): void {
+/** What lies flat under the standing pass: mounds, enclosures, quays and wells. */
+function groundOf(input: DrawInput, sink: OpSink, plan: MonkPlan): void {
   const { town, sheet, hand, pen, brush } = input;
   const weight = (w: Weight, key: number, extra: number, more: Partial<PenStroke> = {}): PenStroke => ({
     id: "standing-ground",
@@ -353,13 +365,13 @@ function groundOf(input: DrawInput, sink: OpSink, level: MonkLevel): void {
     key: key ^ extra,
     ...more,
   });
-  if (level >= 1) {
+  if (plan.level >= 1) {
     for (const block of town.blocks) {
       const [cx, cy] = ringCentroid(block.ring);
       if (!sheet.visible(cx, cy, 40)) continue;
       brush.wash(shapeOf([sheet.ring(block.ring, hand.wobble)], true), { id: "standing-block", pigment: "earth", strength: 0.35, key: keyAt(cx, cy, 6) });
     }
-    washUnstanding(input, level);
+    washUnstanding(input, plan.washed);
   }
   for (const landmark of town.landmarks) {
     const stage0 = landmark.stages[0];
@@ -423,12 +435,12 @@ function pendingGrid(): { overlaps(box: Box): boolean; add(box: Box): void; clea
  */
 export function inkStanding(input: DrawInput, sink: OpSink): { standing: number } {
   const { sheet, hand, pen, brush, furniture } = input;
-  const level = monkLevel(sheet.view.width);
+  const plan = planTown(input);
   const kit: Kit = { pen, brush, furniture, hand, seed: sheet.seed };
-  groundOf(input, sink, level);
+  groundOf(input, sink, plan);
   pen.flush(sink, "ink");
 
-  const things = standingLayout(input);
+  const { things } = plan;
   const pending = pendingGrid();
   const lift: number[][] = [];
   const flush = () => {

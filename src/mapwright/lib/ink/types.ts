@@ -199,8 +199,18 @@ export interface Furniture {
   layout(sheet: Sheet, title: TitleBlock, units: MapUnits, fonts: FontSet, measure: TextMeasurer): { boxes: Box[]; plan: unknown };
   draw(sink: OpSink, plan: unknown, hand: HandSpec, pen: Pen): void;
   tree(pen: Pen, brush: Brush, x: number, y: number, r: number, style: "disc" | "cloud" | "standing", key: number): void;
-  /** The marker and its name plate on the "letters" layer; returns their boxes. */
-  pin(sink: OpSink, pin: InkPin, x: number, y: number, fonts: FontSet, measure: TextMeasurer): Box[];
+  /**
+   * The pins' markers and name plates on the "overlay" layer, above the lettering and the furniture. A plate is
+   * moved clear of `avoid`, the other pins and the sheet's edge; returns every box drawn.
+   */
+  pins(
+    sink: OpSink,
+    pins: readonly { pin: InkPin; x: number; y: number }[],
+    avoid: readonly Box[],
+    bounds: { width: number; height: number },
+    fonts: FontSet,
+    measure: TextMeasurer,
+  ): Box[];
 }
 
 export interface InkScene {

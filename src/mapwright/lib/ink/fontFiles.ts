@@ -16,6 +16,7 @@ import fondamento400 from "@fontsource/fondamento/files/fondamento-latin-400-nor
 import fondamento400x from "@fontsource/fondamento/files/fondamento-latin-ext-400-normal.woff2?url";
 import fraktur700 from "@fontsource/unifrakturcook/files/unifrakturcook-latin-700-normal.woff2?url";
 import { FONTS } from "@/mapwright/lib/ink/fonts";
+import { parseRanges, uncoveredScripts } from "@/mapwright/lib/ink/text";
 import type { FontSpec } from "@/mapwright/lib/ink/types";
 import type { Hand } from "@/mapwright/public/ink";
 
@@ -73,10 +74,20 @@ export async function addToFontSet(face: Face): Promise<void> {
   set.add(await made.load());
 }
 
-/** A loader that remembers what it has. It resolves to the families that fell back to Georgia. */
-export function createFontLoader(add: AddFace = addToFontSet): (hand: Hand) => Promise<string[]> {
+const COVERED = [...parseRanges(LATIN), ...parseRanges(LATIN_EXT)];
+
+/** The scripts in `texts` that no loaded face draws (the browser's own fallback font does), as "<Script> script". */
+export function scriptsMissing(texts: readonly string[]): string[] {
+  return uncoveredScripts(texts, COVERED).map((script) => `${script} script`);
+}
+
+/**
+ * A loader that remembers what it has. It resolves to the families that fell back to Georgia, then the scripts
+ * of `texts` (the names to be lettered) that no loaded face can draw.
+ */
+export function createFontLoader(add: AddFace = addToFontSet): (hand: Hand, texts?: readonly string[]) => Promise<string[]> {
   const loaded = new Map<string, Promise<void>>();
-  return async (hand) => {
+  return async (hand, texts = []) => {
     const missing = new Set<string>();
     await Promise.all(
       facesFor(hand).map(async (face) => {
@@ -94,6 +105,6 @@ export function createFontLoader(add: AddFace = addToFontSet): (hand: Hand) => P
         }
       }),
     );
-    return [...missing].sort();
+    return [...[...missing].sort(), ...scriptsMissing(texts)];
   };
 }

@@ -326,7 +326,7 @@ function spread(lettering: Lettering, font: FontSpec, length: number) {
   const extra = Math.max(0, Math.min(room, SPREAD_MAX * font.size));
   const advances = lettering.advances.map((advance) => advance + extra);
   return {
-    lettering: { chars: lettering.chars, advances, width: lettering.width + extra * gaps },
+    lettering: { ...lettering, advances, width: lettering.width + extra * gaps },
     tracking: font.tracking + extra,
   };
 }
@@ -486,7 +486,7 @@ export function placeLabels(
     placed.push({
       id: candidate.id,
       kind: candidate.kind,
-      text: lettering.chars.join(""),
+      text: lettering.text,
       font: candidate.font,
       rgb: candidate.colour === "water" ? WATER_INK : candidate.colour === "rubric" ? PIGMENTS.rubric : hand.ink,
       alpha: candidate.alpha * hand.inkAlpha,

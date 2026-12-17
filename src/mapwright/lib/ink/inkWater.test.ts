@@ -137,3 +137,21 @@ describe("marks on the water", () => {
     expect(count(draw(testTown(), "quill", true).calls, "ripple:")).toBe(0);
   });
 });
+
+describe("water wash key", () => {
+  it("keys a body's wash by the body, not by where its first ring happens to start", () => {
+    // Bug: the key came from rings[0][0], which is a point the sheet's clip moves, so a pan re-tinted the lake.
+    const spec = HAND_SPECS.surveyor;
+    const keyFor = (area: Point[][]) => {
+      const keys: number[] = [];
+      const sheet = makeSheet(TEST_VIEW, SIZE, TEST_SEED);
+      const brush = { wash: (_shape: unknown, stroke: { key: number }) => void keys.push(stroke.key), flush: () => {} };
+      washWater({ town: townAt(withWater({ area }), 1), t: 1, sheet, hand: spec, pen: spyPen(), brush, furniture: proceduralFurniture });
+      return keys;
+    };
+    const ring = square(-100, -100, 100, 60);
+    const before = keyFor([ring]);
+    expect(before).toHaveLength(1);
+    expect(keyFor([[ring[2], ring[3], ring[0], ring[1], ring[2]]])).toEqual(before);
+  });
+});
