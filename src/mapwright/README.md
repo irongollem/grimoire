@@ -2,10 +2,13 @@
 
 The procedural town and land maker (epic #1456, design 12; the record is in
 [cartographer.md](../../context/features/cartographer.md#design-record-mapwright)). A second map maker beside the
-Cartographer, not a mode of it. So far this slice is the kernel, the town generator and the ink renderer: no Generate screen or schema.
+Cartographer, not a mode of it. So far this slice is the kernel, the town generator, the ink renderer, and the Generate screen that keeps a town's map on
+its place (what Keep writes is in [world-building.md](../../context/features/world-building.md), "Generate a map").
+`public/placeRecipe.ts` is the stored shape (`locations.map_recipe`) and its parser, which rebuilds the recipe field by
+field: a new field on `TownRecipe` must be read there or a reopened map loses it.
 
 `public/types.ts` holds the stored and shared shapes (seed, points, views, strokes, pins, growth time) and
-`public/town.ts` the town recipe and model. Nothing outside the slice reads them yet.
+`public/town.ts` the town recipe and model. Outside the slice, the Atlas and campaign import use `public/placeRecipe.ts`.
 
 ## Space and detail
 
@@ -72,7 +75,8 @@ dates, angles, and any number the DM put there in a pin or a lock); nothing of i
 - **Wall rings** (`WALL_RINGS`): as many as growth earns, each its own era, earlier rings kept as inner walls. A ring
   is a palisade below town size and stone from there. A gate pin bends the ring through it, or says `gate-unmet`.
 - A pin beside a great road bends it round the pin's ground; only when that fails is the road routed afresh.
-- There is no worker job for it yet: `generateTown` is pure and JSON both ways, so the screen (story 6) adds one.
+- `generateTown` is pure and JSON both ways; the screen runs it inside the ink worker (`lib/ink/inkJobs.ts`), which keeps
+  the model while only the population changes.
 
 ## Not here yet
 
