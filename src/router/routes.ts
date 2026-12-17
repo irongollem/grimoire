@@ -1331,6 +1331,13 @@ export const routes: RouteRecordRaw[] = [
           component: () => import("@/views/dev/ComponentCatalogueView.vue"),
           meta: { requiresAuth: false, title: "Component Catalogue" },
         },
+        {
+          path: "/dev/mapwright",
+          name: "mapwright-dev",
+          // Headless passes screenshot every size, hand and paint through its query params (#1456).
+          component: () => import("@/mapwright/views/MapwrightDevView.vue"),
+          meta: { requiresAuth: false, title: "Mapwright Bench" },
+        },
       ]
     : []),
 

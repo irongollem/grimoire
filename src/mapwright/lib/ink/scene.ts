@@ -1,0 +1,144 @@
+/*
+ * A town at a moment as a display list (#1456). Pure: the same model, view and options give the same ops, so
+ * everything here is tested without a canvas. `parts` leaves out what a caller already holds as pixels: the
+ * base (ground and wash) or the ink. Letters, furniture and the sheet's own paper are always listed.
+ */
+import { createBrush, nullBrush } from "@/mapwright/lib/ink/brush";
+import { FONTS } from "@/mapwright/lib/ink/fonts";
+import { proceduralFurniture } from "@/mapwright/lib/ink/furniture";
+import { fadeMask, grainTile, granulationTile, groundOps, groundWash, paperOps } from "@/mapwright/lib/ink/groundWash";
+import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
+import { inkGround } from "@/mapwright/lib/ink/inkGround";
+import { inkStanding } from "@/mapwright/lib/ink/inkMonk";
+import { inkRoofs } from "@/mapwright/lib/ink/inkRoofs";
+import { labelAvoid, labelCandidates, labelOps, placeLabels } from "@/mapwright/lib/ink/labels";
+import { createOpList } from "@/mapwright/lib/ink/opList";
+import { PAINT_SPECS } from "@/mapwright/lib/ink/paints";
+import { createPen, nullPen } from "@/mapwright/lib/ink/pen";
+import { makeSheet } from "@/mapwright/lib/ink/sheet";
+import { indexTown, momentAt, type TownIndex } from "@/mapwright/lib/ink/townIndex";
+import { LAYERS } from "@/mapwright/lib/ink/types";
+import type { DrawInput, InkScene, OpSink, Quality, TextMeasurer } from "@/mapwright/lib/ink/types";
+import { bandOf } from "@/mapwright/lib/town/params";
+import { populationAt, townAt } from "@/mapwright/lib/town/view";
+import type { InkOptions } from "@/mapwright/public/ink";
+import type { TownModel } from "@/mapwright/public/town";
+import type { Seed, View } from "@/mapwright/public/types";
+
+/** Metres beyond the sheet that a plan drawing still reads, for shadows, crowns and canopy that reach in. */
+const CULL_MARGIN = 300;
+
+export interface SceneInput {
+  model: TownModel;
+  t: number;
+  view: View;
+  size: { width: number; height: number };
+  seed: Seed;
+  options: InkOptions;
+  measure: TextMeasurer;
+  parts?: { base: boolean; ink: boolean };
+  quality?: Quality;
+}
+
+const indexes = new WeakMap<TownModel, TownIndex>();
+
+/**
+ * The town as drawn. A plan reads only what the sheet shows. A standing town is read whole, because which
+ * houses a monk draws depends on all of them, and a pan must not change the choice.
+ */
+function momentFor(input: SceneInput, elevation: boolean): TownModel {
+  const { model, t, view, size } = input;
+  if (elevation) return townAt(model, t);
+  let index = indexes.get(model);
+  if (!index) {
+    index = indexTown(model);
+    indexes.set(model, index);
+  }
+  const halfWidth = view.width / 2 + CULL_MARGIN;
+  const halfHeight = (view.width * size.height) / size.width / 2 + CULL_MARGIN;
+  return momentAt(index, t, {
+    x0: view.cx - halfWidth,
+    y0: view.cy - halfHeight,
+    x1: view.cx + halfWidth,
+    y1: view.cy + halfHeight,
+  });
+}
+
+export function buildScene(input: SceneInput): InkScene {
+  const { model, t, view, size, seed, options, measure } = input;
+  const parts = input.parts ?? { base: true, ink: true };
+  const hand = HAND_SPECS[options.hand];
+  const paint = PAINT_SPECS[options.paint];
+  const fonts = FONTS[options.hand];
+  const sheet = makeSheet(view, size, seed);
+  const elevation = hand.projection === "elevation";
+  const town = momentFor(input, elevation);
+
+  const list = createOpList();
+  const sink: OpSink = {
+    push: (layer, op) => {
+      if (!parts.ink && layer === "ink") return;
+      if (!parts.base && (layer === "ground" || layer === "wash")) return;
+      list.push(layer, op);
+    },
+  };
+  const draw: DrawInput = {
+    town,
+    t,
+    sheet,
+    hand,
+    pen: parts.ink ? createPen(hand, sheet) : nullPen,
+    brush: parts.base ? createBrush(paint, hand, sheet) : nullBrush,
+    furniture: proceduralFurniture,
+    quality: input.quality,
+  };
+
+  paperOps(sink, sheet, hand);
+  if (parts.base) groundOps(sink, town, sheet, hand, paint);
+  inkGround(draw, sink);
+  let standing = 0;
+  if (elevation) standing = inkStanding(draw, sink).standing;
+  else inkRoofs(draw, sink);
+
+  const obstacles = options.pins.flatMap((pin) =>
+    proceduralFurniture.pin(sink, pin, sheet.x(pin.x), sheet.y(pin.y), fonts, measure),
+  );
+  let plan: unknown = null;
+  if (options.furniture) {
+    const souls = populationAt(model, t);
+    const band = bandOf(souls);
+    const [named] = town.labels.find((label) => label.kind === "town")?.texts.slice(-1) ?? [];
+    const name = options.title.name ?? named?.text ?? band;
+    const title = { name, band, souls, dateLine: options.title.dateLine };
+    const laid = proceduralFurniture.layout(sheet, title, options.units, fonts, measure);
+    obstacles.push(...laid.boxes);
+    plan = laid.plan;
+  }
+
+  const lettering = options.labels
+    ? placeLabels(labelCandidates(town, t, sheet, fonts), obstacles, sheet, measure, hand, labelAvoid(town, t, sheet))
+    : { placed: [], dropped: [] };
+  // The halos cut the linework, so this follows everything else on the ink layer.
+  labelOps(lettering.placed, sink);
+  if (options.furniture) proceduralFurniture.draw(sink, plan, hand, draw.pen);
+
+  const ground = parts.base ? groundWash(town, t, sheet, paint) : null;
+  return {
+    width: size.width,
+    height: size.height,
+    layers: list.layers,
+    images: {
+      ground: ground ?? undefined,
+      fade: fadeMask(sheet, hand),
+      grain: grainTile(seed),
+      granulation: parts.base && paint.granulation ? granulationTile(seed) : undefined,
+    },
+    placed: lettering.placed,
+    dropped: lettering.dropped,
+    counts: {
+      buildings: model.buildings.reduce((count, building) => count + (building.born <= t ? 1 : 0), 0),
+      standing,
+      ops: LAYERS.reduce((count, layer) => count + list.layers[layer].length, 0),
+    },
+  };
+}

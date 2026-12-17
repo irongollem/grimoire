@@ -23,7 +23,7 @@ const CIRCLE = Array.from({ length: 12 }, (_, i) => direction((i * Math.PI) / 6)
 
 /** The faster draw a page asks for while a slider moves. `DrawInput` carries it once the seam does. */
 export function isDraft(input: DrawInput): boolean {
-  return "quality" in input && input.quality === "draft";
+  return input.quality === "draft";
 }
 
 export function signedArea(path: ArrayLike<number>): number {

@@ -178,6 +178,8 @@ export interface TitleBlock {
   dateLine?: string;
 }
 
+export type Quality = "draft" | "final";
+
 export interface DrawInput {
   /** `townAt(model, t)`. Never written to. */
   town: TownModel;
@@ -187,6 +189,8 @@ export interface DrawInput {
   pen: Pen;
   brush: Brush;
   furniture: Furniture;
+  /** "draft", while a slider is moving, leaves out the finest strokes. Absent is "final". */
+  quality?: Quality;
 }
 
 /** Everything the maintainer's hand-drawn glyph art will replace sits behind this one interface. */

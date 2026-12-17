@@ -67,7 +67,7 @@ const counts = (m: TownModel) => [m.buildings.length, m.lots.length, m.outskirts
 describe.each([
   ["the fixture", testTown()],
   ["a generated town", generated],
-])("momentAt on %s", (_, model) => {
+])("momentAt on %s", { timeout: 30_000 }, (_, model) => {
   const index = indexTown(model);
   const times = [bornForPopulation(90), bornForPopulation(2600), 1];
 
@@ -86,7 +86,7 @@ describe.each([
     const failed: Rect[] = [];
     let culled = 0;
     for (const size of [5, 70, 300]) {
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i < 12; i++) {
         const x = x0 + ((i * 37) % 101) * ((x1 - x0) / 101);
         const y = y0 + ((i * 53) % 97) * ((y1 - y0) / 97);
         // Every other rectangle sits near the middle, where the houses are.

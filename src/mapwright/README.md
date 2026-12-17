@@ -65,3 +65,17 @@ town; nothing of it is stored.
 ## Not here yet
 
 A mountain channel, and any rule for what appears at which scale.
+
+## Drawing
+
+The ink renderer (`lib/ink/`) turns a town at a moment into a display list and plays it on a canvas;
+`public/ink.ts` holds what a caller may choose (hand, paint, units, pins).
+
+**The bench** is `/dev/mapwright` (dev and preview builds, no sign-in). Every control is a query parameter, so an
+address is a picture: `seed`, `pop`, `order` (`auto` or 0 to 1), `sprawl`, `fort`, `green`, `hand`, `paint`,
+`units`, `ratio`, `labels=0`, `furniture=0`, `bare=1` (the map alone) and `grid=hands|sizes` (a contact sheet).
+Only what differs from the default is written back (`views/devQuery.ts`).
+
+For a headless browser: each canvas has `data-ready="true"` once drawn and `data-render` counts finished
+drawings; `window.__mapwright` offers `ready()`, `png(ratio?)` (a data URL), `timings` (milliseconds per phase)
+and `result` (the last answer).

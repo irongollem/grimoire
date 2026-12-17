@@ -1,0 +1,91 @@
+import { describe, expect, it, vi } from "vitest";
+import { createInkClient, InkSupersededError, type InkPort, type InkWorkerLike } from "@/mapwright/lib/ink/inkClient";
+import type { InkPhase, InkReply, InkRequest, RenderJob, RenderResult } from "@/mapwright/lib/ink/inkJobs";
+
+const job = {} as Omit<RenderJob, "kind">;
+const result = (souls: number) => ({ souls }) as RenderResult;
+
+class FakeWorker implements InkWorkerLike {
+  onmessage: InkWorkerLike["onmessage"] = null;
+  onerror: InkWorkerLike["onerror"] = null;
+  sent: InkRequest[] = [];
+  stopped = false;
+  postMessage(message: InkRequest) {
+    this.sent.push(message);
+  }
+  terminate() {
+    this.stopped = true;
+  }
+  reply(reply: InkReply) {
+    this.onmessage?.({ data: reply } as MessageEvent<InkReply>);
+  }
+}
+
+function fakeClient(page?: (post: (reply: InkReply) => void) => Promise<InkPort>) {
+  const made: FakeWorker[] = [];
+  const client = createInkClient(() => {
+    made.push(new FakeWorker());
+    return made[made.length - 1];
+  }, page);
+  return { client, made };
+}
+
+describe("the ink client", () => {
+  it("gives each caller its own phases and picture, and closes a picture nobody awaits", async () => {
+    // Bug: replies matched by arrival order, or an unclaimed bitmap held for ever.
+    const { client, made } = fakeClient();
+    const phases: InkPhase[] = [];
+    const first = client.render(job);
+    const second = client.render(job, (phase) => phases.push(phase));
+    made[0].reply({ id: 2, phase: "model" });
+    made[0].reply({ id: 2, ok: true, result: result(2) });
+    made[0].reply({ id: 1, ok: true, result: result(1) });
+    expect((await first).souls).toBe(1);
+    expect((await second).souls).toBe(2);
+    expect(phases).toEqual(["model"]);
+    const close = vi.fn();
+    made[0].reply({ id: 1, ok: true, result: { bitmap: { close } } as unknown as RenderResult });
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("tells a superseded drawing apart from a failed one", async () => {
+    // Bug: the page showing an error each time the slider overtakes a drawing.
+    const { client, made } = fakeClient();
+    const skipped = client.render(job);
+    const failed = client.render(job);
+    made[0].reply({ id: 1, ok: false, superseded: true, message: "replaced" });
+    made[0].reply({ id: 2, ok: false, message: "too large" });
+    await expect(skipped).rejects.toBeInstanceOf(InkSupersededError);
+    await expect(failed).rejects.not.toBeInstanceOf(InkSupersededError);
+    await expect(failed).rejects.toThrow("too large");
+  });
+
+  it("rejects everything owed when the worker dies, and starts afresh after", async () => {
+    // Bug: a promise that never settles, or jobs posted to a dead worker.
+    const { client, made } = fakeClient();
+    const owed = client.render(job);
+    made[0].onerror?.({ message: "boom" } as ErrorEvent);
+    await expect(owed).rejects.toThrow("boom");
+    const next = client.render(job);
+    expect(made).toHaveLength(2);
+    client.dispose();
+    await expect(next).rejects.toThrow("stopped");
+    expect(made[1].stopped).toBe(true);
+  });
+
+  it("draws on the page when the worker cannot, including what it had already been sent", async () => {
+    // Bug: an older browser getting an error instead of its map.
+    const served: number[] = [];
+    const { client, made } = fakeClient(async (post) => ({ id }: InkRequest) => {
+      served.push(id);
+      post({ id, ok: true, result: result(id) });
+    });
+    const first = client.render(job);
+    made[0].reply({ id: 1, ok: false, unsupported: true, message: "no canvas" });
+    expect((await first).souls).toBe(1);
+    expect((await client.render(job)).souls).toBe(2);
+    expect(served).toEqual([1, 2]);
+    expect(made[0].stopped).toBe(true);
+    expect(made).toHaveLength(1);
+  });
+});

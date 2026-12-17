@@ -83,6 +83,7 @@ const UNFENCED = [
   "admin",
   "sheet-calibration",
   "component-catalogue",
+  "mapwright-dev",
   "not-found",
 ];
 

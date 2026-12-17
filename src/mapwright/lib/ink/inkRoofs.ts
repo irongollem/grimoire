@@ -43,8 +43,6 @@ export function detailOf(longSide: number): Detail {
   return longSide >= BASIC ? "basic" : "mini";
 }
 
-export type DrawQuality = { quality?: "draft" | "final" };
-
 /** Positive area in the sheet's y-down frame, which is how the batches are wound. */
 export function signedArea(path: ArrayLike<number>): number {
   let sum = 0;
@@ -198,7 +196,7 @@ export interface Roofing {
   draft: boolean;
 }
 
-export function createRoofing(input: DrawInput & DrawQuality, sink: OpSink): Roofing {
+export function createRoofing(input: DrawInput, sink: OpSink): Roofing {
   const { sheet, hand, pen, brush } = input;
   const { k } = sheet;
   const draft = input.quality === "draft";
@@ -531,7 +529,7 @@ function drawTrees(roofing: Roofing, town: TownModel, sink: OpSink): void {
   roofing.commit();
 }
 
-export function inkRoofs(input: DrawInput & DrawQuality, sink: OpSink): void {
+export function inkRoofs(input: DrawInput, sink: OpSink): void {
   const roofing = createRoofing(input, sink);
   drawBuildings(roofing, input.town);
   inkLandmarks(roofing);
