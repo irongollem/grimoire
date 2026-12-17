@@ -10,6 +10,9 @@ const env = vi.hoisted(() => ({
   release: vi.fn(async () => "released"),
   error: vi.fn(),
   info: vi.fn(),
+  upload: vi.fn(async (): Promise<string | null> => "new-url"),
+  invalidate: vi.fn(),
+  readError: null as Error | null,
 }));
 
 vi.mock("@/lib/supabase", () => ({
@@ -17,7 +20,7 @@ vi.mock("@/lib/supabase", () => ({
     from: () => ({
       select: () => ({
         eq: () => ({
-          single: () => ({ overrideTypes: async () => ({ data: env.rows.shift(), error: null }) }),
+          single: () => ({ overrideTypes: async () => ({ data: env.rows.shift(), error: env.readError }) }),
         }),
       }),
       update: (values: Record<string, unknown>) => {
@@ -32,13 +35,13 @@ vi.mock("@/lib/supabase", () => ({
     }),
   },
 }));
-vi.mock("@tanstack/vue-query", () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
+vi.mock("@tanstack/vue-query", () => ({ useQueryClient: () => ({ invalidateQueries: env.invalidate }) }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: env.confirm }) }));
 vi.mock("@/composables/useToast", () => ({
   useToast: () => ({ error: env.error, info: env.info, fromError: (e: Error) => e.message }),
 }));
 vi.mock("@/composables/useImageUpload", () => ({
-  useImageUpload: () => ({ upload: async () => "new-url", uploadError: { value: null } }),
+  useImageUpload: () => ({ upload: env.upload, uploadError: { value: null } }),
 }));
 vi.mock("@/composables/locations/useLocations", () => ({ LOCATIONS_QUERY_KEY: "locations" }));
 vi.mock("@/lib/storage", () => ({ releaseStoredUrl: env.release }));
@@ -48,25 +51,28 @@ vi.mock("@/lib/observability/sentry", () => ({ reportHandledError: vi.fn() }));
 const recipe = startingRecipe({ id: "p", locationType: "town", settlementAncestorType: null, climate: null, terrain: null });
 const view = { cx: 0, cy: 0, width: 1000 };
 
-const row = (updated_at: string, over: Record<string, unknown> = {}) => ({
+const place = (over: Record<string, unknown> = {}) => ({
   id: "p",
-  updated_at,
+  name: "Ashby",
+  location_type: "town" as const,
+  is_battle_map: false,
   map_url: null,
   map_pins: [],
   map_scale: null,
   map_recipe: null,
+  map_motion: null,
+  grid_calibration: null,
+  map_layer_url: null,
+  map_layer_stand_url: null,
+  source_map_id: null,
+  plan_size: null,
   ...over,
 });
 
+const row = (updated_at: string, over: Record<string, unknown> = {}) => ({ ...place(over), updated_at });
+
 function request(over: Partial<KeepRequest> = {}): KeepRequest {
-  return {
-    place: { id: "p", name: "Ashby", map_url: null, map_recipe: null },
-    opened: null,
-    oldView: null,
-    unit: "mi",
-    draw: async () => ({ png: new Blob(["x"]), view, recipe }),
-    ...over,
-  };
+  return { place: place(), oldView: null, unit: "mi", draw: async () => ({ png: new Blob(["x"]), view, recipe }), ...over };
 }
 
 beforeEach(() => {
@@ -76,6 +82,10 @@ beforeEach(() => {
   env.confirm.mockReset().mockResolvedValue(true);
   env.release.mockClear();
   env.error.mockClear();
+  env.info.mockClear();
+  env.invalidate.mockClear();
+  env.upload.mockReset().mockResolvedValue("new-url");
+  env.readError = null;
 });
 
 describe("useKeepMap", () => {
@@ -102,37 +112,110 @@ describe("useKeepMap", () => {
     expect(env.writes[1].filters).toContainEqual(["updated_at", "t2"]);
   });
 
-  it("refuses and releases when someone else kept a map underneath, rather than painting over it", async () => {
-    env.rows = [row("t1"), row("t2", { map_recipe: { ...recipe, hand: "monk" } })];
-    env.updates = [{ data: [], error: null }];
-    expect(await useKeepMap().keep(request())).toBe(false);
-    expect(env.writes).toHaveLength(1);
-    expect(env.error).toHaveBeenCalledWith("Someone else kept a different map for this place.");
+  it.each([
+    ["picture", { map_url: "theirs" }, "This place's picture was changed elsewhere."],
+    ["recipe", { map_recipe: recipe }, "Someone else kept a different map for this place."],
+    ["pins", { map_pins: [{ location_id: "q", x: 0.5, y: 0.5 }] }, "This place was changed elsewhere."],
+    ["scale", { map_scale: { unit: "km" } }, "This place was changed elsewhere."],
+    ["battle-map flag", { is_battle_map: true }, "This place was changed elsewhere."],
+    ["Drawing", { map_layer_url: "d" }, "This place was changed elsewhere."],
+    ["type", { location_type: "region" }, "This place was changed elsewhere."],
+  ])("writes nothing when the %s changed elsewhere, though the row was not touched since it was read", async (_what, over, message) => {
+    env.rows = [row("t1", over)];
+    const keeper = useKeepMap();
+    expect(await keeper.keep(request())).toBe(false);
+    expect(env.writes).toHaveLength(0);
+    expect(keeper.changed.value).toBe(message);
     expect(env.release).toHaveBeenCalledWith("new-url");
   });
 
   it("asks before painting over a picture it did not draw, and draws nothing when refused", async () => {
     env.confirm.mockResolvedValue(false);
     const draw = vi.fn();
-    const place = { id: "p", name: "Ashby", map_url: "old", map_recipe: null };
-    expect(await useKeepMap().keep(request({ place, draw }))).toBe(false);
+    expect(await useKeepMap().keep(request({ place: place({ map_url: "old" }), draw }))).toBe(false);
     expect(env.confirm).toHaveBeenCalledTimes(1);
     expect(draw).not.toHaveBeenCalled();
   });
 
   it("does not ask when the picture there was drawn from the place's recipe", async () => {
-    const place = { id: "p", name: "Ashby", map_url: "old", map_recipe: { ...recipe } as Record<string, unknown> };
+    const kept = place({ map_url: "old", map_recipe: { ...recipe } });
     env.rows = [row("t1", { map_url: "old", map_recipe: recipe })];
     env.updates = [{ data: [{ id: "p" }], error: null }];
-    expect(await useKeepMap().keep(request({ place, opened: recipe, oldView: view }))).toBe(true);
+    expect(await useKeepMap().keep(request({ place: kept, oldView: view }))).toBe(true);
     expect(env.confirm).not.toHaveBeenCalled();
+    expect(env.invalidate).toHaveBeenCalledWith({ queryKey: ["locations"] });
   });
 
-  it("asks about a picture added while the screen was open", async () => {
-    env.confirm.mockResolvedValue(false);
-    env.rows = [row("t1", { map_url: "someone's" })];
+  it("says how many pins it moved to the edge", async () => {
+    const pins = [{ location_id: "q", x: 0.99, y: 0.5 }];
+    env.rows = [row("t1", { map_pins: pins })];
+    env.updates = [{ data: [{ id: "p" }], error: null }];
+    await useKeepMap().keep(request({ place: place({ map_pins: pins }), oldView: { cx: 0, cy: 0, width: 4000 } }));
+    expect(env.info).toHaveBeenCalledWith("1 pin was moved to the edge of the new map.");
+  });
+
+  it("keeps once for a double click", async () => {
+    env.rows = [row("t1")];
+    env.updates = [{ data: [{ id: "p" }], error: null }];
+    const keeper = useKeepMap();
+    expect(await Promise.all([keeper.keep(request()), keeper.keep(request())])).toEqual([true, false]);
+    expect(env.upload).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports a failed read instead of writing blind", async () => {
+    env.readError = new Error("offline");
     expect(await useKeepMap().keep(request())).toBe(false);
+    expect(env.error).toHaveBeenCalledWith("offline");
+    expect(env.writes).toHaveLength(0);
+  });
+
+  it("writes nothing when the upload comes back empty", async () => {
+    env.upload.mockResolvedValue(null);
+    expect(await useKeepMap().keep(request())).toBe(false);
+    expect(env.error).toHaveBeenCalledWith("The map could not be uploaded.");
+    expect(env.writes).toHaveLength(0);
+  });
+
+  it("does not save a map the DM discards while it uploads, however long the question stays open", async () => {
+    let answer!: (yes: boolean) => void;
+    let uploaded!: (url: string) => void;
+    env.upload.mockReturnValue(new Promise((resolve) => (uploaded = resolve)));
+    env.rows = [row("t1")];
+    env.updates = [{ data: [{ id: "p" }], error: null }];
+    const keeper = useKeepMap();
+    const kept = keeper.keep(request());
+    const leaving = keeper.discard(() => new Promise((resolve) => (answer = resolve)));
+    uploaded("new-url");
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(env.writes).toHaveLength(0);
+    answer(true);
+    expect(await leaving).toBe(true);
+    expect(await kept).toBe(false);
     expect(env.writes).toHaveLength(0);
     expect(env.release).toHaveBeenCalledWith("new-url");
+  });
+
+  it("saves as usual when the DM asked to leave and then stayed", async () => {
+    env.rows = [row("t1")];
+    env.updates = [{ data: [{ id: "p" }], error: null }];
+    const keeper = useKeepMap();
+    const kept = keeper.keep(request());
+    await keeper.discard(async () => false);
+    expect(await kept).toBe(true);
+  });
+
+  it("does not offer to discard a write already on its way (bug: 'Discard' answered, map saved anyway)", async () => {
+    let landed!: (r: { data: unknown[]; error: null }) => void;
+    env.rows = [row("t1")];
+    env.updates = [new Promise((resolve) => (landed = resolve)) as never];
+    const keeper = useKeepMap();
+    const kept = keeper.keep(request());
+    await vi.waitFor(() => expect(env.writes).toHaveLength(1));
+    const ask = vi.fn(async () => true);
+    const leaving = keeper.discard(ask);
+    landed({ data: [{ id: "p" }], error: null });
+    expect(await leaving).toBe(true);
+    expect(await kept).toBe(true);
+    expect(ask).not.toHaveBeenCalled();
   });
 });

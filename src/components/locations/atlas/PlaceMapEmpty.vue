@@ -27,7 +27,7 @@
           isSite
             ? "Draw the floor plan, bring a scan, or start from an empty grid."
             : offered
-              ? "Generate one, or bring a picture of it and pin what is on it."
+              ? "Roll one, or bring a picture of it and pin what is on it."
               : "Bring a picture of it and pin what is on it."
         }}
       </p>
@@ -51,7 +51,7 @@
         @click="picture.setBattleMap(false)"
       />
       <AppButton v-if="isSite" variant="primary" :icon="IconEdit" label="Draw one" :disabled="busy" @click="onDraw" />
-      <AppButton v-if="offered" variant="primary" :icon="IconDice" label="Generate a map" :disabled="busy" @click="router.push(generateMapRoute(location.id))" />
+      <AppButton v-if="offered" variant="primary" :icon="IconDice" label="Roll a map" :disabled="busy" @click="router.push(generateMapRoute(location.id))" />
       <AppButton :variant="isSite || location.is_battle_map || offered ? 'outline' : 'primary'" :icon="IconUpload" label="Bring a map" :disabled="busy" @click="fileInput?.click()" />
       <AppButton v-if="isSite" variant="outline" :icon="IconGrid" label="Blank grid" :disabled="busy" @click="onBlankGrid" />
     </div>
@@ -93,7 +93,7 @@ const BLANK_GRID = { cols: 30, rows: 20 };
 const { location, isSite } = defineProps<{
   location: Pick<
     Location,
-    "id" | "name" | "location_type" | "source_map_id" | "is_battle_map" | "map_url" | "map_motion" | "map_layer_url" | "plan_size"
+    "id" | "name" | "location_type" | "source_map_id" | "is_battle_map" | "map_url" | "map_motion" | "map_layer_url" | "plan_size" | "map_recipe"
   >;
   /** Site-tier places get the Drawing and Plan to start from; every other
    *  place brings a picture and pins what is on it, on the Map tab. */

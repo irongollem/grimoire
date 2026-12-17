@@ -1162,7 +1162,7 @@ export const routes: RouteRecordRaw[] = [
     path: "/locations/:id/generate",
     name: "place-map-generate",
     component: () => import("@/mapwright/views/GenerateMapView.vue"),
-    meta: { requiresAuth: true, title: "Generate Map", fullscreenMobile: true },
+    meta: { requiresAuth: true, title: "Roll a Map", fullscreenMobile: true },
   },
 
   // Book Nook: the list of a campaign's nooks, beside the Cartographer. Creating one opens its studio (#1142).

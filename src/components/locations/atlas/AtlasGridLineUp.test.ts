@@ -27,7 +27,7 @@ const lined: GridCalibration = { cells_per_image_width: 24, origin_x_pct: 0.1, o
 function mountLineUp(grid: GridCalibration | null) {
   return mount(AtlasGridLineUp, {
     props: {
-      location: { id: "t", map_url: "https://x/p.png", map_motion: null, is_battle_map: false, grid_calibration: grid },
+      location: { id: "t", map_url: "https://x/p.png", map_motion: null, is_battle_map: false, map_recipe: null, grid_calibration: grid },
       mapUrl: "https://x/p.png",
     },
     global: { stubs: { MapGridLineUp: true, PictureGridFields: true } },

@@ -3,7 +3,9 @@
 -- the MCP server), and a recipe left beside a picture it did not draw lets the next Keep paint over that picture
 -- without asking. No new fact is stored.
 --
--- A write that brings its own recipe keeps it: Keep stamps `keptAt`, so its recipe always differs from the stored one.
+-- A write that means to keep the recipe must send one that differs from the stored one: `stampRecipe` stamps `keptAs`
+-- with the new picture's file name. That goes for Keep, for the AI finish (#1456 story 12) and for any rewrite of
+-- the file's address alone, such as a move to another CDN; sending the unchanged recipe is the same as sending none.
 
 create function public.drop_stale_map_recipe() returns trigger
 language plpgsql

@@ -11,6 +11,14 @@ const env = vi.hoisted(() => ({
   keep: vi.fn(async () => true),
   leave: [] as ((to: unknown) => Promise<boolean>)[],
   confirm: vi.fn(async () => false),
+  jobs: [] as { recipe: Record<string, unknown>; options: Record<string, unknown> }[],
+  refetch: vi.fn(async () => {}),
+  places: [] as Record<string, unknown>[],
+  campaign: null as Record<string, unknown> | null,
+  keeping: null as null | { value: boolean },
+  changed: null as null | { value: string | null },
+  discard: vi.fn(async () => false),
+  placeRef: null as null | { value: unknown },
 }));
 
 vi.mock("vue-router", () => ({
@@ -21,18 +29,23 @@ vi.mock("vue-router", () => ({
   RouterLink: { template: "<a><slot /></a>" },
 }));
 vi.mock("@/composables/locations/useLocations", () => ({
-  useLocation: () => ({ data: ref(env.place), isPending: ref(false) }),
-  useAllLocations: () => ({ data: ref([]), isPending: ref(false) }),
+  useLocation: () => ({ data: (env.placeRef = ref(env.place)), isPending: ref(false), refetch: env.refetch }),
+  useAllLocations: () => ({ data: ref(env.places), isPending: ref(false) }),
 }));
-vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaign: null }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaign: env.campaign }) }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: env.confirm }) }));
 vi.mock("@/mapwright/composables/useKeepMap", () => ({
-  useKeepMap: () => ({ keeping: ref(false), keep: env.keep }),
+  useKeepMap: () => ({
+    keeping: (env.keeping = ref(false)),
+    changed: (env.changed = ref<string | null>(null)),
+    keep: env.keep,
+    discard: env.discard,
+  }),
 }));
 vi.mock("@/mapwright/public/inkClient", () => ({
   InkSupersededError: class extends Error {},
   createInkClient: () => ({
-    render: () => new Promise((resolve) => env.replies.push(resolve)),
+    render: (job: (typeof env.jobs)[number]) => (env.jobs.push(job), new Promise((resolve) => env.replies.push(resolve))),
     dispose: vi.fn(),
   }),
 }));
@@ -69,6 +82,11 @@ beforeEach(() => {
   env.replace.mockClear();
   env.keep.mockClear();
   env.confirm.mockClear();
+  env.jobs.length = 0;
+  env.places = [];
+  env.campaign = null;
+  env.refetch.mockClear();
+  env.discard.mockClear();
 });
 
 describe("GenerateMapView", () => {
@@ -82,7 +100,7 @@ describe("GenerateMapView", () => {
     expect(button(wrapper, "Keep this map").attributes("disabled")).toBeUndefined();
     expect(wrapper.find('input[type="range"]').attributes("disabled")).toBeUndefined();
     // The band only: a second count beside the slider's own would disagree with it by a few souls.
-    expect(wrapper.find("header p:last-child").text()).toBe("Town");
+    expect(wrapper.find("header p.italic").text()).toBe("Town");
   });
 
   it("goes back to the place after keeping, without the unsaved guard asking", async () => {
@@ -114,7 +132,109 @@ describe("GenerateMapView", () => {
     env.place = { ...town, is_battle_map: true };
     const wrapper = screen();
     await flushPromises();
-    expect(wrapper.text()).toContain("No generated map for this place");
+    expect(wrapper.text()).toContain("No rolled map for this place");
     expect(env.replies).toHaveLength(0);
+  });
+
+  const saved = {
+    maker: "town",
+    hand: "monk",
+    paint: "flat",
+    town: { seed: 77, population: 420, sprawl: 0.8, fortification: 0.1, greenery: 0.9, order: null, strokes: [], pins: [], locks: [] },
+  };
+
+  it("reopens a saved map as saved, with its unit, and carries pins from the view it was drawn with", async () => {
+    env.place = { ...town, map_url: "old", map_recipe: saved, map_scale: { unit: "km", distance: 1, a: { x: 0, y: 0 }, b: { x: 1, y: 0 } } };
+    const wrapper = screen();
+    await flushPromises();
+    expect(env.jobs[0].recipe).toMatchObject({ seed: 77, population: 420, sprawl: 0.8 });
+    expect(env.jobs[0].options).toMatchObject({ hand: "monk", paint: "flat", units: "metres" });
+    env.replies[0]({ bitmap: { width: 4, height: 3, close: vi.fn() }, view: { cx: 5, cy: 6, width: 700 }, band: "village" });
+    await flushPromises();
+    await button(wrapper, "Keep this map").trigger("click");
+    expect(env.keep).toHaveBeenCalledWith(
+      expect.objectContaining({ oldView: { cx: 5, cy: 6, width: 700 }, unit: "km", place: expect.objectContaining({ map_url: "old" }) }),
+    );
+  });
+
+  it("keeps what the DM is trying when the place is read again", async () => {
+    screen();
+    await flushPromises();
+    await land();
+    env.placeRef!.value = { ...town, name: "Ashby", notes: "edited elsewhere" };
+    await flushPromises();
+    expect(env.jobs).toHaveLength(1);
+  });
+
+  it("will not keep while a newer drawing is on its way (bug: the saved map is not the one on screen)", async () => {
+    const wrapper = screen();
+    await flushPromises();
+    await land();
+    await button(wrapper, "Reroll").trigger("click");
+    expect(button(wrapper, "Keep this map").attributes("disabled")).toBeDefined();
+    await land();
+    expect(button(wrapper, "Keep this map").attributes("disabled")).toBeUndefined();
+  });
+
+  it("leaves the controls on when a drawing fails, so the DM can change their way out", async () => {
+    const wrapper = screen();
+    await flushPromises();
+    env.replies[0]({ view: {} });
+    await flushPromises();
+    expect(wrapper.text()).toContain("could not be drawn");
+    expect(button(wrapper, "Reroll").attributes("disabled")).toBeUndefined();
+    expect(wrapper.find('input[type="range"]').attributes("disabled")).toBeUndefined();
+    expect(button(wrapper, "Keep this map").attributes("disabled")).toBeDefined();
+  });
+
+  it("locks the controls while keeping, and asks the keeper before leaving", async () => {
+    const wrapper = screen();
+    await flushPromises();
+    await land();
+    env.keeping!.value = true;
+    await flushPromises();
+    expect(button(wrapper, "Reroll").attributes("disabled")).toBeDefined();
+    expect(wrapper.find('input[type="range"]').attributes("disabled")).toBeDefined();
+    await env.leave[0]({});
+    expect(env.discard).toHaveBeenCalled();
+  });
+
+  it("says the place changed elsewhere and loads it again on request", async () => {
+    const wrapper = screen();
+    await flushPromises();
+    await land();
+    env.changed!.value = "This place's picture was changed elsewhere.";
+    await flushPromises();
+    expect(wrapper.text()).toContain("This place's picture was changed elsewhere.");
+    expect(button(wrapper, "Keep this map").attributes("disabled")).toBeDefined();
+    await button(wrapper, "Load the place again").trigger("click");
+    await flushPromises();
+    expect(env.refetch).toHaveBeenCalled();
+    expect(env.jobs).toHaveLength(2);
+    expect(wrapper.text()).not.toContain("changed elsewhere");
+  });
+
+  it("says rolling is free and uses no AI, and never says Generate", async () => {
+    const wrapper = screen();
+    await flushPromises();
+    await land();
+    expect(wrapper.text()).toContain("Free, and uses no AI.");
+    expect(wrapper.text()).not.toMatch(/generat/i);
+  });
+
+  it("opens a place whose parents loop, and ignores a climate that belongs to another campaign", async () => {
+    env.places = [
+      { id: "a", parent_id: "b", location_type: "region", climate: null, terrain: null },
+      { id: "b", parent_id: "a", location_type: "region", climate: null, terrain: null },
+    ];
+    env.place = { ...town, parent_id: "a", campaign_id: "theirs" };
+    screen();
+    await flushPromises();
+    const temperate = env.jobs[0].recipe;
+    env.jobs.length = 0;
+    env.campaign = { id: "mine", climate: "arid" };
+    screen();
+    await flushPromises();
+    expect(env.jobs[0].recipe).toEqual(temperate);
   });
 });

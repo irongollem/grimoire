@@ -2,17 +2,18 @@ import { mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
 import { useTownPreview } from "@/mapwright/composables/useTownPreview";
+import { InkSupersededError } from "@/mapwright/public/inkClient";
 import { startingRecipe } from "@/mapwright/lib/place/startingRecipe";
 
 const ink = vi.hoisted(() => ({
-  calls: [] as { job: { recipe: Record<string, unknown> }; resolve: (r: unknown) => void }[],
+  calls: [] as { job: { recipe: Record<string, unknown> }; resolve: (r: unknown) => void; reject: (e: unknown) => void }[],
   dispose: vi.fn(),
 }));
 vi.mock("@/mapwright/public/inkClient", () => ({
   InkSupersededError: class extends Error {},
   createInkClient: () => ({
     render: (job: { recipe: Record<string, unknown> }) =>
-      new Promise((resolve) => ink.calls.push({ job, resolve })),
+      new Promise((resolve, reject) => ink.calls.push({ job, resolve, reject })),
     dispose: ink.dispose,
   }),
 }));
@@ -60,6 +61,39 @@ describe("useTownPreview", () => {
     const keys = ink.calls.map((c) => JSON.stringify({ ...c.job.recipe, population: 0 }));
     expect(new Set(keys).size).toBe(1);
     expect(ink.calls.map((c) => c.job.recipe.population)).toEqual([2800, 400, 900]);
+  });
+
+  it("stays busy over a superseded drawing, which a newer one is about to replace (bug: an error shows, or Keep lights up early)", async () => {
+    const { preview } = host();
+    preview.open(recipe, { name: "Ashby", stored: false, units: "feet" });
+    preview.change({ sprawl: 0.9 });
+    ink.calls[0].reject(new InkSupersededError());
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(preview.busy.value).toBe(true);
+    expect(preview.failure.value).toBeNull();
+  });
+
+  it("shows why a drawing failed, but not for one already replaced", async () => {
+    const { preview } = host();
+    preview.open(recipe, { name: "Ashby", stored: false, units: "feet" });
+    preview.change({ sprawl: 0.9 });
+    ink.calls[0].reject(new Error("stale"));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(preview.failure.value).toBeNull();
+    ink.calls[1].reject(new Error("too many roads"));
+    await vi.waitFor(() => expect(preview.failure.value).toBe("too many roads"));
+    expect(preview.busy.value).toBe(false);
+  });
+
+  it("drops a reply that lands after the town was closed (bug: the last place's map appears on the next)", async () => {
+    const { canvas, preview } = host();
+    preview.open(recipe, { name: "Ashby", stored: false, units: "feet" });
+    preview.close();
+    const late = reply(333);
+    ink.calls[0].resolve(late);
+    await vi.waitFor(() => expect(late.bitmap.close).toHaveBeenCalled());
+    expect(preview.result.value).toBeNull();
+    expect(canvas.width).not.toBe(333);
   });
 
   it("stops the worker when the screen goes", () => {

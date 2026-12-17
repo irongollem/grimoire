@@ -32,9 +32,10 @@ const place: {
   map_url: string | null;
   map_motion: null;
   map_layer_url: string | null;
+  map_recipe: null;
   plan_size: { cols: number; rows: number } | null;
 } = {
-  id: "ash", name: "Ashmouth", location_type: "tavern", source_map_id: null, is_battle_map: false, map_url: null, map_motion: null, map_layer_url: null, plan_size: null,
+  id: "ash", name: "Ashmouth", location_type: "tavern", source_map_id: null, is_battle_map: false, map_url: null, map_motion: null, map_layer_url: null, map_recipe: null, plan_size: null,
 };
 
 function mountCard(isSite: boolean, over: Partial<typeof place> = {}) {
@@ -145,11 +146,11 @@ describe("PlaceMapEmpty", () => {
     mountCard(false, over).findAllComponents(AppButton).map((b) => [b.props("label"), b.props("variant")]);
 
   it.each(["town", "village", "city", "district"] as const)(
-    "offers a %s a generated map first, and Bring steps back (bug: no way into Mapwright from a bare town)",
+    "offers a %s a rolled map first, and Bring steps back (bug: no way into Mapwright from a bare town)",
     async (location_type) => {
-      expect(buttons({ location_type })).toEqual([["Generate a map", "primary"], ["Bring a map", "outline"]]);
+      expect(buttons({ location_type })).toEqual([["Roll a map", "primary"], ["Bring a map", "outline"]]);
       const w = mountCard(false, { location_type });
-      press(w, "Generate a map");
+      press(w, "Roll a map");
       expect(mocks.push).toHaveBeenCalledWith("/locations/ash/generate");
     },
   );
@@ -159,11 +160,18 @@ describe("PlaceMapEmpty", () => {
     ["continent", { location_type: "continent" }],
     ["town with a Drawing", { location_type: "town", map_layer_url: "https://x/d.png" }],
     ["town with a Plan", { location_type: "town", plan_size: { cols: 2, rows: 2 } }],
-  ] as const)("offers a %s only Bring, as primary (bug: a generated map over the wrong place or over work)", (_name, over) => {
+  ] as const)("offers a %s only Bring, as primary (bug: a rolled map over the wrong place or over work)", (_name, over) => {
     expect(buttons(over)).toEqual([["Bring a map", "primary"]]);
   });
 
+  it.each(["none", "search", "all"])("offers Roll a map with the campaign's AI at '%s' (bug: a free feature hidden as if it were AI)", async (ai_level) => {
+    const { useCampaignStore } = await import("@/stores/campaign");
+    useCampaignStore().$patch({ activeCampaign: { id: "c", ai_level } } as never);
+    expect(buttons({ location_type: "town" }).map(([label]) => label)).toContain("Roll a map");
+    expect(mountCard(false, { location_type: "town" }).text()).not.toMatch(/generat/i);
+  });
+
   it("offers a battle map no generator (bug: a generated town replaces a fight's map)", () => {
-    expect(buttons({ location_type: "town", is_battle_map: true }).map(([label]) => label)).not.toContain("Generate a map");
+    expect(buttons({ location_type: "town", is_battle_map: true }).map(([label]) => label)).not.toContain("Roll a map");
   });
 });

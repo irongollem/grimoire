@@ -52,7 +52,7 @@ import { DEFAULT_SQUARES_ACROSS, calibrationFor, type ImageSize } from "@/lib/ma
 import type { GridCalibration, Location } from "@/types/location.types";
 
 const { location, mapUrl } = defineProps<{
-  location: Pick<Location, "id" | "map_url" | "map_motion" | "is_battle_map" | "grid_calibration">;
+  location: Pick<Location, "id" | "map_url" | "map_motion" | "is_battle_map" | "grid_calibration" | "map_recipe">;
   /** The picture being lined up: the place's `map_url`, which the caller has already checked is there. */
   mapUrl: string;
 }>();

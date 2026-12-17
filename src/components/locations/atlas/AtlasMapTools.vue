@@ -140,11 +140,11 @@ function toggle(next: MapTool): void {
   tool.value = tool.value === next ? null : next;
 }
 
-// ── A generated map (#1456) ────────────────────────────────────────────────
+// ── A rolled map (#1456) ────────────────────────────────────────────────
 const router = useRouter();
 const generateLabel = computed(() => {
   if (!offersGeneratedMap(location)) return null;
-  return parsePlaceRecipe(location.map_recipe) ? "Change the generated map…" : "Generate a map…";
+  return parsePlaceRecipe(location.map_recipe) ? "Change the rolled map…" : "Roll a map…";
 });
 
 function generate(close: (refocus: boolean) => void): void {

@@ -5,10 +5,10 @@
 
   <div v-else-if="!place || !offered" class="flex h-dvh items-center justify-center bg-background">
     <EmptyState
-      :title="place ? 'No generated map for this place' : 'Could not open this place'"
+      :title="place ? 'No rolled map for this place' : 'Could not open this place'"
       :description="
         place
-          ? 'A map can be generated for a settlement or district that is not a battle map and has no drawing or plan.'
+          ? 'A map can be rolled for a settlement or district that is not a battle map and has no drawing or plan.'
           : 'It may have been deleted, or belong to another campaign.'
       "
     >
@@ -30,14 +30,22 @@
         height="1131"
         class="h-auto max-h-[45dvh] w-auto max-w-full shadow-lg md:landscape:max-h-full lg:max-h-full"
         role="img"
-        :aria-label="`Generated map of ${place.name}`"
+        :aria-label="`Rolled map of ${place.name}`"
       />
       <LoadingSpinner v-if="!ready && !preview.failure.value" message="Surveying the town" />
       <div v-if="ready && preview.busy.value" class="pointer-events-none absolute top-3 left-3">
         <BannerLoader class="h-8" />
       </div>
       <div
-        v-if="preview.failure.value"
+        v-if="keeper.changed.value"
+        role="alert"
+        class="absolute inset-x-3 bottom-3 z-10 flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive bg-card p-3"
+      >
+        <p class="text-body">{{ keeper.changed.value }}</p>
+        <AppButton variant="outline" size="md" label="Load the place again" @click="reload" />
+      </div>
+      <div
+        v-else-if="preview.failure.value"
         role="alert"
         class="absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive bg-card p-3"
       >
@@ -50,7 +58,7 @@
       class="flex min-h-0 flex-1 flex-col border-t border-border bg-card md:landscape:w-85 md:landscape:flex-none md:landscape:border-t-0 md:landscape:border-l lg:w-85 lg:flex-none lg:border-t-0 lg:border-l"
     >
       <!-- The right padding keeps the controls clear of the chat tab, which floats on the screen's right edge. -->
-      <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 lg:p-6">
+      <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 pr-11 lg:p-6 lg:pr-11">
         <header class="flex items-start gap-2">
           <AppButton
             :to="backTo"
@@ -63,9 +71,10 @@
             tooltip="Back to the place"
           />
           <div class="flex min-w-0 flex-col gap-1">
-            <p class="text-eyebrow text-primary">Generate a map</p>
+            <p class="text-eyebrow text-primary">Roll a map</p>
             <h1 class="text-title wrap-break-word">{{ place.name }}</h1>
             <p v-if="summary" class="text-body italic">{{ summary }}</p>
+            <p class="text-caption text-muted-foreground">Free, and uses no AI.</p>
           </div>
         </header>
 
@@ -87,7 +96,7 @@
           size="md"
           class="flex-1 justify-center"
           label="Keep this map"
-          :disabled="!ready"
+          :disabled="!canKeep"
           :loading="keeper.keeping.value"
           @click="keepMap"
         />
@@ -98,7 +107,7 @@
 
 <script setup lang="ts">
 /**
- * Generate a map (#1456, design 12 frame 05), at `/locations/:id/generate`. Full screen like Edit map. The recipe
+ * Roll a map (#1456, design 12 frame 05), at `/locations/:id/generate`. Full screen like Edit map. The recipe
  * is tried on screen and only "Keep this map" writes anything.
  */
 import { computed, onBeforeUnmount, useTemplateRef, watch } from "vue";
@@ -134,7 +143,7 @@ const appUi = useAppUiStore();
 appUi.editorFocus = true;
 
 const placeId = computed(() => (typeof route.params.id === "string" ? route.params.id : ""));
-const { data: place, isPending } = useLocation(placeId);
+const { data: place, isPending, refetch } = useLocation(placeId);
 // The place's own campaign: a place opened by link may not be in the active one.
 const { data: places, isPending: placesPending } = useAllLocations(
   () => !!place.value,
@@ -149,15 +158,20 @@ const preview = useTownPreview(() => canvas.value);
 const keeper = useKeepMap();
 
 const ready = computed(() => preview.result.value !== null);
-const locked = computed(() => !ready.value || keeper.keeping.value);
+// A drawing that failed leaves the controls on: changing them is how the DM gets out of it.
+const locked = computed(() => keeper.keeping.value || (!ready.value && !preview.failure.value));
+/** Keep saves what is on screen, so not while a newer drawing is on its way or the last one failed. */
+const canKeep = computed(
+  () => ready.value && !preview.busy.value && !preview.failure.value && !keeper.changed.value,
+);
 // The band only: the Population slider beside it says how many.
 const summary = computed(() => {
   const band = preview.result.value?.band;
   return band ? `${band.charAt(0).toUpperCase()}${band.slice(1)}` : "";
 });
 
-/** What the place held when the screen opened; keeping is refused if it holds something else by then. */
-let opened: { id: string; stored: PlaceRecipe | null; key: string } | null = null;
+/** The place as it was when the screen opened; keeping is refused if it holds something else by then. */
+let opened: { row: Location; key: string } | null = null;
 
 const keyOf = (recipe: PlaceRecipe, units: string) => JSON.stringify([storedRecipe(recipe), units]);
 
@@ -190,20 +204,25 @@ function firstRecipe(of: Location): PlaceRecipe {
 }
 
 // Opened once per place: a later refetch of the row must not undo what the DM is trying.
-watch(
-  [place, placesPending],
-  () => {
-    const of = place.value;
-    if (!of || opened?.id === of.id || !offersGeneratedMap(of)) return;
-    const stored = parsePlaceRecipe(of.map_recipe);
-    if (!stored && placesPending.value) return;
-    const recipe = stored ?? firstRecipe(of);
-    const units = parseMapScale(of.map_scale)?.unit === "km" ? "metres" : "feet";
-    opened = { id: of.id, stored, key: keyOf(recipe, units) };
-    preview.open(recipe, { name: of.name, stored: !!stored, units });
-  },
-  { immediate: true, flush: "post" },
-);
+function openPlace() {
+  const of = place.value;
+  if (!of || opened?.row.id === of.id || !offersGeneratedMap(of)) return;
+  const stored = parsePlaceRecipe(of.map_recipe);
+  if (!stored && placesPending.value) return;
+  const recipe = stored ?? firstRecipe(of);
+  const units = parseMapScale(of.map_scale)?.unit === "km" ? "metres" : "feet";
+  opened = { row: of, key: keyOf(recipe, units) };
+  preview.open(recipe, { name: of.name, stored: !!stored, units });
+}
+watch([place, placesPending], openPlace, { immediate: true, flush: "post" });
+
+async function reload() {
+  await refetch();
+  keeper.changed.value = null;
+  opened = null;
+  preview.close();
+  openPlace();
+}
 
 watch(placeId, () => {
   opened = null;
@@ -213,28 +232,37 @@ watch(placeId, () => {
 const loading = computed(() => !!placeId.value && isPending.value);
 
 const guard = useUnsavedGuard({
-  isDirty: () => !!opened && !!preview.recipe.value && keyOf(preview.recipe.value, preview.units.value) !== opened.key,
-  ask: () => confirm("This map has not been kept. Leave anyway?", { title: "Discard changes", confirmLabel: "Discard" }),
+  // A Keep in flight counts, changed or not: leaving then decides whether the map is saved.
+  isDirty: () =>
+    keeper.keeping.value ||
+    (!!opened && !!preview.recipe.value && keyOf(preview.recipe.value, preview.units.value) !== opened.key),
+  ask: async () => {
+    const leave = await keeper.discard(() =>
+      confirm("This map has not been kept. Leave anyway?", { title: "Discard changes", confirmLabel: "Discard" }),
+    );
+    if (leave) leaving = true;
+    return leave;
+  },
 });
 
-let gone = false;
+let leaving = false;
 onBeforeUnmount(() => {
-  gone = true;
+  leaving = true;
   appUi.editorFocus = false;
 });
 
 async function keepMap() {
-  const of = place.value;
-  if (!of || !opened) return;
+  if (!opened) return;
+  const { row } = opened;
   const kept = await keeper.keep({
-    place: of,
-    opened: opened.stored,
+    place: row,
     oldView: preview.storedView.value,
     unit: preview.units.value === "metres" ? "km" : "mi",
     draw: preview.png,
   });
-  if (!kept || gone) return;
+  // A DM already on their way elsewhere is not pulled back to the place.
+  if (!kept || leaving) return;
   guard.allowLeave();
-  await router.replace(placeRoute(of.id));
+  await router.replace(placeRoute(row.id));
 }
 </script>

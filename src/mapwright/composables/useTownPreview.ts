@@ -3,6 +3,7 @@
  * paints the answer. Nothing here is stored; keeping is `useKeepMap`.
  */
 import { onBeforeUnmount, ref, shallowRef } from "vue";
+import { randomSeed } from "@/lib/utils";
 import { SHEET_HEIGHT, SHEET_WIDTH, type Hand, type MapUnits, type Paint } from "@/mapwright/public/ink";
 import { createInkClient, InkSupersededError, type RenderResult } from "@/mapwright/public/inkClient";
 import type { PlaceRecipe } from "@/mapwright/public/placeRecipe";
@@ -125,7 +126,8 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
   }
 
   function reroll() {
-    change({ seed: Math.floor(Math.random() * 2 ** 32) });
+    // Drawn outside the slice: nothing in src/mapwright reads entropy (`lib/determinism.test.ts`).
+    change({ seed: randomSeed() });
   }
 
   /** The sheet as it will be kept, with the recipe and view it was drawn from. */

@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(18);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 values
@@ -76,11 +76,11 @@ select ok(
 -- The recipe describes the picture in map_url.
 update public.locations set name = 'Harmere-on-Sea' where id = '14560000-0000-4000-8000-000000000050';
 update public.locations
-  set map_url = 'https://example.invalid/kept-again.webp', map_recipe = map_recipe || '{"keptAt": "2026-12-17T12:00:00Z"}'
+  set map_url = 'https://example.invalid/kept-again.webp', map_recipe = map_recipe || '{"keptAs": "kept-again.webp"}'
   where id = '14560000-0000-4000-8000-000000000050';
 select is(
-  (select map_recipe ->> 'keptAt' from public.locations where id = '14560000-0000-4000-8000-000000000050'),
-  '2026-12-17T12:00:00Z', 'a Keep brings its own recipe with its picture, and it stays');
+  (select map_recipe ->> 'keptAs' from public.locations where id = '14560000-0000-4000-8000-000000000050'),
+  'kept-again.webp', 'a Keep brings its own recipe with its picture, and it stays');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"14560000-0000-4000-8000-000000000001","role":"authenticated"}', true);
@@ -96,6 +96,27 @@ update public.locations set map_url = null where id = '14560000-0000-4000-8000-0
 select is(
   (select map_recipe from public.locations where id = '14560000-0000-4000-8000-000000000050'),
   null::jsonb, 'and so does removing the picture');
+
+-- The rest of the shape, each through the column itself.
+update public.locations set map_recipe = null where id = '14560000-0000-4000-8000-000000000050';
+select throws_ok(
+  $$update public.locations set map_recipe = '{"maker": "town", "hand": 1, "paint": "flat", "town": {}}' where id = '14560000-0000-4000-8000-000000000050'$$,
+  '23514', null, 'a hand is a word');
+select throws_ok(
+  $$update public.locations set map_recipe = '{"maker": "town", "hand": "quill", "town": {}}' where id = '14560000-0000-4000-8000-000000000050'$$,
+  '23514', null, 'and so is a paint, which must be there');
+select throws_ok(
+  $$update public.locations set map_recipe = '{"maker": "town", "hand": "quill", "paint": "flat", "town": []}' where id = '14560000-0000-4000-8000-000000000050'$$,
+  '23514', null, 'a town is an object');
+select throws_ok(
+  $$update public.locations set map_recipe = jsonb_build_object('maker', 'town', 'hand', 'quill', 'paint', 'flat', 'town', jsonb_build_object('pad', repeat('x', 1048576))) where id = '14560000-0000-4000-8000-000000000050'$$,
+  '23514', null, 'a recipe stays under a megabyte');
+update public.locations
+  set map_url = 'https://example.invalid/first.webp', map_recipe = '{"maker": "town", "hand": "quill", "paint": "flat", "town": {"seed": 7}, "keptAs": "first.webp"}'
+  where id = '14560000-0000-4000-8000-000000000050';
+select is(
+  (select map_recipe ->> 'keptAs' from public.locations where id = '14560000-0000-4000-8000-000000000050'),
+  'first.webp', 'the first picture of a place arrives with its recipe');
 
 select * from finish();
 rollback;

@@ -3,7 +3,7 @@
 The procedural town and land maker (epic #1456, design 12; the record is in
 [cartographer.md](../../context/features/cartographer.md#design-record-mapwright)). A second map maker beside the
 Cartographer, not a mode of it. So far this slice is the kernel, the town generator, the ink renderer, and the Generate screen that keeps a town's map on
-its place (what Keep writes is in [world-building.md](../../context/features/world-building.md), "Generate a map").
+its place (what Keep writes is in [world-building.md](../../context/features/world-building.md), "Roll a map").
 `public/placeRecipe.ts` is the stored shape (`locations.map_recipe`) and its parser, which rebuilds the recipe field by
 field: a new field on `TownRecipe` must be read there or a reopened map loses it.
 

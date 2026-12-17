@@ -4,7 +4,7 @@
  */
 import { parseMapScale } from "@/lib/locations/mapScale";
 import { SHEET_HEIGHT, SHEET_WIDTH } from "@/mapwright/public/ink";
-import { parsePlaceRecipe, storedRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
+import { parsePlaceRecipe, stampRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
 import type { View } from "@/mapwright/public/types";
 import type { Json } from "@/types/database.generated";
 import type { Location, MapPin, MapScale } from "@/types/location.types";
@@ -60,9 +60,8 @@ export function keepUpdate(input: KeepInput): { update: KeepUpdate; clamped: num
       grid_calibration: null,
       map_pins: pins,
       map_scale: scaleFor(newView, unit),
-      // `keptAt` makes this recipe differ from the stored one even when no slider moved: the database drops a recipe
-      // whose picture changes underneath it. An interface has no index signature, so it does not satisfy Json.
-      map_recipe: { ...storedRecipe(recipe), keptAt: new Date().toISOString() } as unknown as Json,
+      // An interface has no index signature, so it does not satisfy Json on its own.
+      map_recipe: stampRecipe(recipe, newUrl) as unknown as Json,
     },
     clamped,
   };

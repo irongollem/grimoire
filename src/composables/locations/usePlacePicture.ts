@@ -8,9 +8,10 @@ import { reportHandledError } from "@/lib/observability/sentry";
 import { storePicture } from "@/lib/mapImport/storePicture";
 import { deleteLocalMap } from "@/lib/mapImport/localMedia";
 import { MAP_STILL_MAX_PX } from "@/lib/mapImport/mapStill";
+import { parsePlaceRecipe } from "@/mapwright/public/placeRecipe";
 import type { GridCalibration, Location } from "@/types/location.types";
 
-type PictureHost = Pick<Location, "id" | "map_url" | "map_motion" | "is_battle_map">;
+type PictureHost = Pick<Location, "id" | "map_url" | "map_motion" | "is_battle_map" | "map_recipe">;
 
 /**
  * Every write a place's Picture layer makes (#1125, frame 07): upload or replace (moving maps kept on this device),
@@ -39,6 +40,14 @@ export function usePlacePicture(place: MaybeRefOrGetter<PictureHost>) {
   function setPicture(file: File): Promise<void> {
     return run(async () => {
       const current = toValue(place);
+      // The database drops a rolled map's recipe with its picture, so say so before it goes.
+      if (parsePlaceRecipe(current.map_recipe)) {
+        const ok = await confirm(
+          "Replace this picture? The rolled map's settings go with it, so the map can no longer be changed.",
+          { confirmLabel: "Replace", danger: true },
+        );
+        if (!ok) return;
+      }
       const stored = await storePicture(file, current.id, upload);
       try {
         await update.mutateAsync({ id: current.id, update: { map_url: stored.mapUrl, map_motion: stored.motion } });
@@ -58,7 +67,8 @@ export function usePlacePicture(place: MaybeRefOrGetter<PictureHost>) {
   function removePicture(): Promise<void> {
     return run(async () => {
       const current = toValue(place);
-      const ok = await confirm("Remove this picture? Its grid goes with it.", { confirmLabel: "Remove", danger: true });
+      const settings = parsePlaceRecipe(current.map_recipe) ? " So do the rolled map's settings." : "";
+      const ok = await confirm(`Remove this picture? Its grid goes with it.${settings}`, { confirmLabel: "Remove", danger: true });
       if (!ok) return;
       await update.mutateAsync({ id: current.id, update: { map_url: null, grid_calibration: null, map_motion: null } });
       await deleteLocalMap(current.id);

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { carryPins, keepUpdate, replacesForeignPicture, scaleFor, type KeepInput } from "@/mapwright/lib/place/keepUpdate";
 import { startingRecipe } from "@/mapwright/lib/place/startingRecipe";
 import { parsePlaceRecipe } from "@/mapwright/public/placeRecipe";
@@ -59,12 +59,10 @@ describe("carryPins", () => {
     expect(out.pins.map((p) => [p.x, p.y])).toEqual([[0, 0], [1, 1], [0.5, 0.5]]);
   });
 
-  it("stamps every keep, though nothing changed (bug: the database drops an unchanged recipe on a new picture)", () => {
-    vi.useFakeTimers({ now: new Date("2026-12-17T12:00:00Z") });
-    const first = keepUpdate(input()).update.map_recipe;
-    vi.setSystemTime(new Date("2026-12-17T12:00:01Z"));
-    const second = keepUpdate(input({}, { map_recipe: first as never })).update.map_recipe;
-    vi.useRealTimers();
+  it("stamps the recipe with the new picture's file (bug: the database drops an unchanged recipe on a new picture)", () => {
+    const first = keepUpdate(input({ newUrl: "https://x/a.webp" })).update.map_recipe;
+    const second = keepUpdate(input({ newUrl: "https://x/b.webp" }, { map_recipe: first as never })).update.map_recipe;
+    expect(first).toMatchObject({ keptAs: "a.webp" });
     expect(second).not.toEqual(first);
   });
 

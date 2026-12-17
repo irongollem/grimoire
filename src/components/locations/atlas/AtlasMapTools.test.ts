@@ -142,9 +142,9 @@ describe("AtlasMapTools", () => {
     const recipe = { maker: "town", town: { seed: 3 } };
 
     it.each([
-      ["no recipe", null, "Generate a map…"],
-      ["a recipe it can draw", recipe, "Change the generated map…"],
-      ["a recipe it cannot read", { maker: "land" }, "Generate a map…"],
+      ["no recipe", null, "Roll a map…"],
+      ["a recipe it can draw", recipe, "Change the rolled map…"],
+      ["a recipe it cannot read", { maker: "land" }, "Roll a map…"],
     ] as const)("with %s offers the right way into the generator (bug: a kept map reads as a fresh one)", async (_n, map_recipe, label) => {
       await openMenu({ location_type: "town", map_recipe });
       const items = [...document.body.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent!.trim());
@@ -159,8 +159,8 @@ describe("AtlasMapTools", () => {
       ["a town with a Drawing", { location_type: "town", map_layer_url: "https://x/d.png" }],
     ])("offers %s no generator, recipe or not (bug: a generated map over the wrong place)", async (_n, over) => {
       await openMenu({ ...over, map_recipe: recipe });
-      expect(inMenu("generated map")).toBeUndefined();
-      expect(inMenu("Generate a map")).toBeUndefined();
+      expect(inMenu("rolled map")).toBeUndefined();
+      expect(inMenu("Roll a map")).toBeUndefined();
     });
   });
 });
