@@ -5,7 +5,11 @@
 import { describe, expect, it } from "vitest";
 import { generateTown, townOnGround } from "@/mapwright/lib/town/generate";
 import { pointInRing, segmentHit } from "@/mapwright/lib/town/geom";
-import { bornForPopulation, MAX_BORN } from "@/mapwright/lib/town/params";
+import { nearestOnSegment } from "@/mapwright/lib/polyline";
+import { makeGround } from "@/mapwright/lib/town/ground";
+import type { Ground } from "@/mapwright/lib/town/stageTypes";
+import { bornForPopulation, MAX_BORN, SOULS_PER_DWELLING, tune } from "@/mapwright/lib/town/params";
+import { SLIDER_STEPS, soulsAtSlider } from "@/mapwright/lib/town/populationScale";
 import { testGround } from "@/mapwright/lib/town/testGround";
 import { sheetFor, townAt } from "@/mapwright/lib/town/view";
 import { TREE_KINDS, type TownModel, type TownRecipe } from "@/mapwright/public/town";
@@ -24,16 +28,25 @@ const recipe = (over: Partial<TownRecipe> = {}): TownRecipe => ({
   ...over,
 });
 
+/** Every population the slider can stop at. */
+const SLIDER_SOULS = [...new Set(Array.from({ length: SLIDER_STEPS + 1 }, (_, i) => soulsAtSlider(i)))];
 const flat = testGround();
 const onFlat = (over: Partial<TownRecipe> = {}) => townOnGround(recipe(over), flat);
 
-/** The non-farm lots born by `t` and the outermost wall standing, as one box. */
+/**
+ * The non-farm lots born by `t` and the outermost wall standing, as one box. A house more than 80 m farther from
+ * the centre than any point of the outer ring is a suburb of its own, and not part of what the sheet must hold.
+ */
 function built(model: TownModel, t: number) {
   const farms = new Set(model.buildings.filter((b) => b.use === "farm").map((b) => b.lot));
   const walls = model.walls.filter((w) => w.born <= t);
   const outer = Math.max(...walls.map((w) => w.ring), -1);
+  const [cx, cy] = model.centre;
+  const away = (p: Point) => Math.hypot(p[0] - cx, p[1] - cy);
+  const outerPoints = model.walls.filter((w) => w.ring === 2).flatMap((w) => w.runs.flat());
+  const most = outerPoints.length > 0 ? Math.max(...outerPoints.map(away)) + 80 : Infinity;
   const points: Point[] = [
-    ...model.lots.filter((l) => l.born <= t && !farms.has(l.id)).flatMap((l) => l.frontage),
+    ...model.lots.filter((l) => l.born <= t && !farms.has(l.id) && away(l.frontage[0]) <= most).flatMap((l) => l.frontage),
     ...walls.filter((w) => w.ring === outer).flatMap((w) => w.runs.flat()),
   ];
   const xs = points.map((p) => p[0]);
@@ -68,17 +81,75 @@ describe("the sheet of a town and a city", { timeout: 120_000 }, () => {
     }
   });
 
-  it("frames a village as before, whatever the walls and the outskirts", () => {
-    // Bug: the tight frame reaching below 1,000 souls: a village at 600 souls is 2.4 * reach + 160 wide.
+  it("frames a village on its houses as before, but for easing into a house built far out", () => {
+    // Bug: the tight frame reaching below 1,000 souls, or easing that widens a village for no jump to come.
+    // A village on its own is 2.4 * reach + 160 wide; a later, wider stop is approached by 4% a step.
     const model = onFlat({ seed: 1, population: 600 });
-    const t = bornForPopulation(600);
     const farms = new Set(model.buildings.filter((b) => b.use === "farm").map((b) => b.lot));
-    let reach = 0;
-    for (const lot of model.lots) {
-      if (lot.born > t || farms.has(lot.id)) continue;
-      for (const [x, y] of lot.frontage) reach = Math.max(reach, Math.hypot(x - model.centre[0], y - model.centre[1]));
+    const stops = SLIDER_SOULS.filter((souls) => souls >= 150 && souls < 1000);
+    const alone = stops.map((souls) => {
+      let reach = 0;
+      for (const lot of model.lots) {
+        if (lot.born > bornForPopulation(souls) || farms.has(lot.id)) continue;
+        for (const [x, y] of lot.frontage) reach = Math.max(reach, Math.hypot(x - model.centre[0], y - model.centre[1]));
+      }
+      return Math.max(420, 2.4 * reach + 160);
+    });
+    let unchanged = 0;
+    stops.forEach((souls, i) => {
+      if (souls > 800) return;
+      const eased = Math.max(...alone.slice(i).map((width, k) => width / 1.04 ** k));
+      expect(sheetFor(model, bornForPopulation(souls), 1.5).width, `${souls} souls`).toBeCloseTo(eased, 6);
+      if (eased === alone[i]) unchanged++;
+    });
+    expect(unchanged).toBeGreaterThan(40);
+  });
+});
+
+describe("the sheet while the population slider is dragged", { timeout: 600_000 }, () => {
+  const towns = [
+    ["flat", 1],
+    ["flat", 5],
+    ["real", 3],
+    ["real", 7],
+  ] as const;
+  it.each(towns)("%s ground, seed %i: it only widens, a few percent a stop, and never slides away", (ground, seed) => {
+    // Bug: the map lurching while dragging: a ring widening the sheet by a quarter in one stop, the frame closing
+    // in between 1,000 and 2,000 souls, or the centre moving further than the widening uncovers.
+    const model = ground === "flat" ? onFlat({ seed }) : generateTown(recipe({ seed }));
+    for (const aspect of [0.6, 1, 1.5]) {
+      const { x0, y0, x1, y1 } = model.bounds;
+      const widest = Math.min(x1 - x0, (y1 - y0) * aspect);
+      const bad: string[] = [];
+      let last = sheetFor(model, bornForPopulation(SLIDER_SOULS[0]), aspect);
+      for (const souls of SLIDER_SOULS) {
+        const t = bornForPopulation(souls);
+        const view = sheetFor(model, t, aspect);
+        const wider = view.width - last.width;
+        if (wider < -1e-6) bad.push(`${souls}: narrows ${-wider}`);
+        if (view.width > last.width * 1.04 + 1e-6) bad.push(`${souls}: widens ${view.width / last.width}`);
+        // Each edge moves outwards or stays, so the earlier sheet lies inside the later one.
+        if (Math.abs(view.cx - last.cx) > wider / 2 + 1e-6) bad.push(`${souls}: slides in x`);
+        if (Math.abs(view.cy - last.cy) > wider / 2 / aspect + 1e-6) bad.push(`${souls}: slides in y`);
+        last = view;
+        if (souls < 2000) continue;
+        const box = built(model, t);
+        const height = view.width / aspect;
+        // A town wider than the ground it was made on cannot be held by any sheet.
+        const fits = view.width < widest - 1e-6;
+        const out = Math.max(
+          view.cx - view.width / 2 - box.x0,
+          box.x1 - view.cx - view.width / 2,
+          view.cy - height / 2 - box.y0,
+          box.y1 - view.cy - height / 2,
+        );
+        if (fits && out > 1e-6) bad.push(`${souls}: built area ${out} m off the sheet`);
+        // Below the 0.8 of a finished town: a sheet easing out to a ring a third wider shows that much country.
+        const share = Math.max((box.x1 - box.x0) / view.width, (box.y1 - box.y0) / height);
+        if (share < 0.6) bad.push(`${souls}: built area only ${share}`);
+      }
+      expect(bad.slice(0, 5), `aspect ${aspect}`).toEqual([]);
     }
-    expect(sheetFor(model, t, 1.5).width).toBeCloseTo(Math.max(420, 2.4 * reach + 160), 6);
   });
 });
 
@@ -142,16 +213,19 @@ describe("a ward's name sits on the ward's own lots", { timeout: 600_000 }, () =
       if (own.length === 0 || !label.at) continue;
       const places: Point[] = [label.at, ...(label.span ?? [])];
       // The side most of the lots are on: the one the most of them can see each other from, past no river or wall.
-      const majority = own.reduce((best, c) => {
-        const seen = own.filter((o) => !crosses(c, o)).length;
-        return seen > best.seen ? { c, seen } : best;
-      }, { c: own[0], seen: -1 }).c;
+      // A ward cut into two equal halves has two such sides, and its name may stand on either, but on one of them.
+      const seen = own.map((c) => own.filter((o) => !crosses(c, o)).length);
+      const most = Math.max(...seen);
+      const sides = own.filter((_, i) => seen[i] === most);
+      const msg = `${label.id} ${label.ref} at ${places.map((p) => p.join(",")).join(" ")}`;
       for (const p of places) {
-        const msg = `${label.id} ${label.ref} at ${p.join(",")}`;
         const gap = Math.min(...own.map((o) => Math.hypot(o[0] - p[0], o[1] - p[1])));
         expect(gap, `${msg} is far from every lot of its ward`).toBeLessThanOrEqual(NEAR);
-        expect(crosses(majority, p), `${msg} is across the river or a wall from most of its lots`).toBe(false);
       }
+      expect(
+        sides.some((c) => places.every((p) => !crosses(c, p))),
+        `${msg} is across the river or a wall from most of its lots`,
+      ).toBe(true);
       if (label.id.startsWith("district:crafts:")) craftsChecked.push(label.id);
       checked++;
     }
@@ -164,63 +238,101 @@ describe("a ward's name sits on the ward's own lots", { timeout: 600_000 }, () =
   });
 });
 
-describe("a wall ring stands round what the town has grown into", { timeout: 900_000 }, () => {
+describe("the outer ring stands round what the town has built", { timeout: 900_000 }, () => {
   const seg = (pts: Point[]) => pts.slice(1).map((b, i): [Point, Point] => [pts[i], b]);
-  /** Per ring that stands: the share of the town's non-farm home-bank lots, born by the ring, outside it, and the clearance. */
-  function measure(model: TownModel) {
-    const farms = new Set(model.buildings.filter((b) => b.use === "farm").map((b) => b.lot));
-    const river = model.water.filter((w) => w.kind === "river" && w.course).flatMap((r) => seg(r.course?.points ?? []));
-    const out: { ring: number; outside: number; clearance: number | null }[] = [];
-    // The outer ring only: the inner two are the old and middle town's walls, which the town outgrows on purpose.
-    for (const ring of [2]) {
-      const walls = model.walls.filter((w) => w.ring === ring);
-      if (walls.length === 0) continue;
-      const born = Math.min(...walls.map((w) => w.born));
-      const edges = walls.flatMap((w) => w.runs.flatMap(seg));
-      const lots = model.lots
-        .filter((l) => l.born <= born && !farms.has(l.id))
-        .map((l) => l.frontage[0])
-        // The wall is on the town's own bank only.
-        .filter((p) => !river.some(([a, b]) => segmentHit(model.centre, p, a, b) !== null));
-      let outside = 0;
-      for (const p of lots) {
-        // Outside when the straight way from the centre meets the wall (a run broken by the river is no wall).
-        if (edges.some(([a, b]) => segmentHit(model.centre, p, a, b) !== null)) outside++;
-      }
-      // The gap at the town's far edge: along the ray from the centre through the outermost lot, how far from
-      // that lot to the wall (negative when the lot is past it).
-      const centre = model.centre;
-      const far = lots.reduce((best, p) => (Math.hypot(p[0] - centre[0], p[1] - centre[1]) > Math.hypot(best[0] - centre[0], best[1] - centre[1]) ? p : best), lots[0]);
-      const reach = Math.hypot(far[0] - centre[0], far[1] - centre[1]);
-      const ahead: Point = [centre[0] + 3 * (far[0] - centre[0]), centre[1] + 3 * (far[1] - centre[1])];
-      const hits = edges.map(([a, b]) => segmentHit(centre, ahead, a, b)).filter((t): t is number => t !== null);
-      const clearance = hits.length === 0 ? null : (Math.min(...hits) * 3 - 1) * reach;
-      out.push({ ring, outside: outside / lots.length, clearance });
+  const RAYS = 96;
+  const CELL = 40;
+
+  /** Metres to the nearest of the points, looking no farther than `limit`. */
+  function nearestTo(points: readonly Point[]) {
+    const cells = new Map<string, Point[]>();
+    for (const p of points) {
+      const key = `${Math.floor(p[0] / CELL)},${Math.floor(p[1] / CELL)}`;
+      const held = cells.get(key);
+      if (held) held.push(p);
+      else cells.set(key, [p]);
     }
-    return out;
+    return (x: number, y: number, limit: number) => {
+      let best = limit;
+      const reach = Math.ceil(limit / CELL);
+      for (let i = -reach; i <= reach; i++) {
+        for (let j = -reach; j <= reach; j++) {
+          for (const p of cells.get(`${Math.floor(x / CELL) + i},${Math.floor(y / CELL) + j}`) ?? []) {
+            best = Math.min(best, Math.hypot(p[0] - x, p[1] - y));
+          }
+        }
+      }
+      return best;
+    };
   }
 
-  const cases = [1, 2, 3, 4, 5, 6].flatMap((seed) => [0.4, 0.7, 1].map((fortification) => ({ seed, fortification })));
-  const all: { ring: number; outside: number; clearance: number | null }[] = [];
-  it.each(cases)("seed $seed, fortification $fortification: under 2% of the lots a ring was built round lie outside it", (c) => {
-    // Bug: an outer ring at a fixed 1.3 (1,500 m) whatever the town had grown to when it went up.
-    const model = generateTown(recipe({ seed: c.seed, population: 50000, fortification: c.fortification }));
-    const rows = measure(model);
-    for (const row of rows) {
-      expect(row.outside, `ring ${row.ring}`).toBeLessThan(0.02);
-      all.push(row);
+  function measure(model: TownModel, ground: Ground) {
+    const outer = model.walls.find((w) => w.ring === 2);
+    if (!outer) throw new Error("no outer ring");
+    const farms = new Set(model.buildings.filter((b) => b.use === "farm").map((b) => b.lot));
+    const lots = model.lots.filter((l) => l.born <= outer.born && !farms.has(l.id));
+    const toLot = nearestTo(lots.flatMap((l) => [...l.ring, ...l.frontage]));
+    const [cx, cy] = model.centre;
+    const edges = (ring: number) => model.walls.filter((w) => w.ring === ring).flatMap((w) => w.runs.flatMap(seg));
+    const outerEdges = edges(2);
+    const middleEdges = edges(1);
+    /** How far along the ray the ring stands, or null where the ray meets none. */
+    const along = (ring: [Point, Point][], x: number, y: number) => {
+      const far: Point = [cx + x * 5000, cy + y * 5000];
+      const hits = ring.map(([p, q]) => segmentHit([cx, cy], far, p, q)).filter((t): t is number => t !== null);
+      return hits.length === 0 ? null : Math.max(...hits) * 5000;
+    };
+    const gaps: number[] = [];
+    let samples = 0;
+    let far = 0;
+    let widest = 0;
+    for (let i = 0; i < RAYS; i++) {
+      const angle = (i / RAYS) * 2 * Math.PI;
+      const [c, s] = [Math.cos(angle), Math.sin(angle)];
+      const to = along(outerEdges, c, s);
+      if (to === null) continue;
+      gaps.push(toLot(cx + c * to, cy + s * to, 600));
+      const from = along(middleEdges, c, s) ?? to;
+      // Each sample stands for its ray's wedge at that distance, so near and far ground count by area.
+      for (let d = from + 10; d < to - 10; d += 20) {
+        const x = cx + c * d;
+        const y = cy + s * d;
+        const landmark = model.landmarks.some((m) => Math.hypot(x - m.at[0], y - m.at[1]) < m.radius);
+        if (ground.waterGap(x, y) <= 0 || landmark) continue;
+        const gap = toLot(x, y, 200);
+        samples += d;
+        if (gap > 40) far += d;
+        const wall = Math.min(...[...outerEdges, ...middleEdges].map(([p, q]) => nearestOnSegment(p, q, x, y).distance));
+        widest = Math.max(widest, Math.min(gap, wall, ground.waterGap(x, y)));
+      }
     }
-  });
+    gaps.sort((a, b) => a - b);
+    return {
+      born: outer.born,
+      median: gaps[Math.floor(gaps.length / 2)],
+      ninety: gaps[Math.floor(gaps.length * 0.9)],
+      widest,
+      open: far / samples,
+    };
+  }
 
-  it("leaves the outermost lot a median of 40 to 250 m inside its ring, and three in four under 250", () => {
-    // Bug: a ring so far out the town never fills it (clearance in the hundreds of metres).
-    const gaps = all.flatMap((r) => (r.clearance === null ? [] : [r.clearance])).sort((a, b) => a - b);
-    expect(gaps.length).toBeGreaterThan(12);
-    const median = gaps[Math.floor(gaps.length / 2)];
-    expect(median).toBeGreaterThanOrEqual(40);
-    expect(median).toBeLessThanOrEqual(250);
-    // A city that walls early (fortification 1) is where a fixed edge stands furthest out: 370 m and more.
-    expect(gaps[Math.floor(gaps.length * 0.75)]).toBeLessThanOrEqual(250);
+  const cases = ["real", "flat"].flatMap((kind) => [7, 11, 21, 31].map((seed) => [kind, seed] as const));
+  it.each(cases)("%s ground, seed %i: it hugs the houses and holds no large empty ground", (kind, seed) => {
+    // Bug: a ring at a radius rather than round the built ground, enclosing a field at 50,000 souls, or one
+    // dated by the slider alone and raised before or long after the ground inside it is full.
+    const of = recipe({ seed });
+    const ground = kind === "real" ? makeGround(of) : testGround();
+    const model = townOnGround(of, ground);
+    expect(model.walls.map((w) => w.ring)).toEqual([0, 1, 2]);
+    const found = measure(model, ground);
+    expect(found.median, "median gap to the wall").toBeLessThanOrEqual(70);
+    expect(found.ninety, "90th centile gap").toBeLessThanOrEqual(150);
+    expect(found.widest, "widest empty disc").toBeLessThanOrEqual(110);
+    expect(found.open, "share farther than 40 m from a lot").toBeLessThanOrEqual(0.15);
+    // Ground that cannot hold the town the slider aims at raises the ring when it is 85% full.
+    const full = bornForPopulation(0.85 * model.dwellingBorn.length * SOULS_PER_DWELLING);
+    const tuned = Math.min(tune(of).wallBorn[2] ?? Number.NaN, full);
+    expect(Math.abs(found.born - tuned), `born ${found.born} against ${tuned}`).toBeLessThanOrEqual(0.05);
   });
 });
 

@@ -7,7 +7,7 @@ import { nearestOnPolyline, chaikin, resample } from "@/mapwright/lib/polyline";
 import { segmentHit, simplify } from "@/mapwright/lib/town/geom";
 import { idAt, lerp, radiusToRaw, rawToRadius } from "@/mapwright/lib/town/params";
 import { lineClear, routeOnGround, DRY_GAP } from "@/mapwright/lib/town/routes";
-import type { Context, RawRoad } from "@/mapwright/lib/town/stageTypes";
+import type { LandContext, RawRoad } from "@/mapwright/lib/town/stageTypes";
 import { valueNoise2 } from "@/mapwright/lib/town/valueNoise";
 import { angleOf, direction } from "@/mapwright/lib/trig";
 import type { Bridge, TownNote } from "@/mapwright/public/town";
@@ -36,7 +36,7 @@ function distance(a: Point, b: Point): number {
   return Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]));
 }
 
-export function arterials(ctx: Context): { roads: RawRoad[]; bridges: Bridge[]; notes: TownNote[] } {
+export function arterials(ctx: LandContext): { roads: RawRoad[]; bridges: Bridge[]; notes: TownNote[] } {
   const { recipe, ground, frame, claims, tuning } = ctx;
   const { seed } = recipe;
   const { bounds } = ground;

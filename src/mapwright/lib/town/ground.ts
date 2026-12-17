@@ -1,16 +1,18 @@
 /*
  * The ground a town stands on (stageTypes.ts, Ground): the kernel's terrain sampled once over the sheet at
- * lod 3, with what a town proposes on top (its river or the site's, a coast, dry footing under pins).
+ * lod 3, with what a town proposes on top (its river or the site's, the land of its recipe, a coast, dry
+ * footing under pins).
  * Everything after the one window reads it, never the terrain again.
  */
 import { rand01, randRange, stage } from "@/mapwright/lib/hash";
 import { arcLengths, chaikin, nearestOnPolyline } from "@/mapwright/lib/polyline";
 import type { Course } from "@/mapwright/lib/strokes";
 import { compileTerrain, type GroundPin, type Proposal, type Terrain, type TerrainSpec } from "@/mapwright/lib/terrain";
+import { direction } from "@/mapwright/lib/trig";
 import { clamp, lerp, quantise, smoothstep, TOWN_HALF } from "@/mapwright/lib/town/params";
 import type { Ground } from "@/mapwright/lib/town/stageTypes";
-import { BANK_MARGIN, drainPuddles, indexCourses, SITE_COAST_ID, waterBodies } from "@/mapwright/lib/town/water";
-import type { Grid, TownPinKind, TownRecipe } from "@/mapwright/public/town";
+import { BANK_MARGIN, drainPuddles, indexCourses, waterBodies } from "@/mapwright/lib/town/water";
+import type { Grid, TownLand, TownPinKind, TownRecipe } from "@/mapwright/public/town";
 import type { Point, Rect, Seed, Stroke } from "@/mapwright/public/types";
 
 const LOD = 3;
@@ -33,10 +35,33 @@ const MAIN_LENGTH = 400;
 const MAIN_CORE = 400;
 /** Metres over which a site's coast goes from the land's height to open sea. */
 const SHORE = 40;
+/** The noise each form of land is made of; lowland is what a recipe with no land has. */
+const FORMS: Record<NonNullable<TownLand["form"]>, { relief: number; bias: number }> = {
+  lowland: { relief: 10, bias: 12 },
+  hills: { relief: 38, bias: 30 },
+  mountains: { relief: 56, bias: 48 },
+};
+/** Mountains rise from a valley along the river: this much higher by VALLEY_FAR metres off its axis. */
+const VALLEY_RISE = 220;
+const VALLEY_NEAR = 800;
+const VALLEY_FAR = 2200;
+/** Ground this much below the land's usual height is fully mere on wet land. */
+const MERE_FALL = 3;
+/** No mere within this of the market (or the middle), fading in over MERE_FADE, so a town has ground to stand on. */
+const DRY_HEART = 350;
+const MERE_FADE = 100;
+const SEA_DISTANCE = 700;
+const SEA_LEAST = 150;
+/** Metres the shore runs to each side of its nearest point, past the sheet's corners. */
+const SHORE_REACH = 4000;
+const SHORE_STEP = 200;
+const SHORE_WOBBLE = 35;
 
 const RIVER_END = stage("town.ground.riverEnd");
 const RIVER_BEND = stage("town.ground.riverBend");
 const SITE_BEND = stage("town.ground.siteRiverBend");
+const SEA_BEARING = stage("town.ground.seaBearing");
+const SEA_SHORE = stage("town.ground.seaShore");
 
 /** Metres of dry ground under a pin. Docks belong on water and a gate on its wall, so they ask for none. */
 const FOOTING: Partial<Record<TownPinKind, number>> = {
@@ -101,8 +126,8 @@ function siteRiver(seed: Seed, enter: Point, leave: Point, width: number, index:
   return { id: `site-river-${index}`, kind: "river", paths: [path], radius };
 }
 
-/** Sinks the ground on the left of the coast's direction of travel. */
-function coastProposal(points: readonly Point[]): Proposal {
+/** How far a point on the left of the coast's direction of travel is off the shore; null on the land side. */
+function coastSide(points: readonly Point[]): (x: number, y: number) => number | null {
   /** Unit normal to the left of segment i; y points south, so left of east is (0, -1). */
   const normals = points.slice(1).map(([x, y], i): Point => {
     const dx = x - points[i][0];
@@ -110,7 +135,7 @@ function coastProposal(points: readonly Point[]): Proposal {
     const length = Math.sqrt(dx * dx + dy * dy);
     return length > 0 ? [dy / length, -dx / length] : [0, 0];
   });
-  return (point, x, y) => {
+  return (x, y) => {
     const hit = nearestOnPolyline(points, x, y);
     const i = hit.segment;
     let [nx, ny] = normals[i];
@@ -122,9 +147,80 @@ function coastProposal(points: readonly Point[]): Proposal {
     }
     // Any point of the segment's line will do for a point beside it; at an end it has to be that end.
     const from = points[hit.t === 1 ? i + 1 : i];
-    if ((x - from[0]) * nx + (y - from[1]) * ny <= 0) return;
-    const sunk = smoothstep(0, SHORE, hit.distance);
-    point.height = lerp(point.height, Math.min(point.height, -WATER_DEPTH), sunk);
+    return (x - from[0]) * nx + (y - from[1]) * ny > 0 ? hit.distance : null;
+  };
+}
+
+/** Sinks the sea side of a coast. */
+function coastProposal(side: (x: number, y: number) => number | null): Proposal {
+  return (point, x, y) => {
+    const off = side(x, y);
+    if (off === null) return;
+    point.height = lerp(point.height, Math.min(point.height, -WATER_DEPTH), smoothstep(0, SHORE, off));
+  };
+}
+
+/** The shore of a recipe's sea: straight, a little uneven, `distance` from the middle toward `bearing`. */
+function seaShore(seed: Seed, sea: NonNullable<TownLand["sea"]>): Point[] {
+  const bearing = sea.bearing ?? randRange(seed, SEA_BEARING, 0, 0, 0, 2 * Math.PI);
+  const distance = Math.max(SEA_LEAST, sea.distance ?? SEA_DISTANCE);
+  const [ux, uy] = direction(bearing);
+  const points: Point[] = [];
+  // Travelling (-uy, ux) puts the sea, which lies toward (ux, uy), on the left.
+  for (let along = -SHORE_REACH; along <= SHORE_REACH; along += SHORE_STEP) {
+    const off = distance + randRange(seed, SEA_SHORE, quantise(along), 0, -SHORE_WOBBLE, SHORE_WOBBLE);
+    points.push([ux * off - uy * along, uy * off + ux * along]);
+  }
+  return points;
+}
+
+/**
+ * The valley of mountain land, along the straight line from one end of the river to the other. The ends are the
+ * site's river or the seed's, never a brushed one: a brush stroke must not move the mountains far from it.
+ */
+function valleyProposal(from: Point, to: Point): Proposal {
+  const dx = to[0] - from[0];
+  const dy = to[1] - from[1];
+  const length = Math.sqrt(dx * dx + dy * dy);
+  return (point, x, y) => {
+    const off =
+      length > 0
+        ? Math.abs((x - from[0]) * dy - (y - from[1]) * dx) / length
+        : Math.sqrt((x - from[0]) * (x - from[0]) + (y - from[1]) * (y - from[1]));
+    point.height += VALLEY_RISE * smoothstep(VALLEY_NEAR, VALLEY_FAR, off);
+  };
+}
+
+/** Sinks the low ground of wet land toward mere, keeping clear of the town's heart. */
+function wetProposal(wet: number, below: number, heart: Point): Proposal {
+  return (point, x, y) => {
+    const dx = x - heart[0];
+    const dy = y - heart[1];
+    const clearOfTown = smoothstep(DRY_HEART, DRY_HEART + MERE_FADE, Math.sqrt(dx * dx + dy * dy));
+    const sunk = wet * clearOfTown * smoothstep(below, below - MERE_FALL, point.height);
+    point.height = lerp(point.height, -WATER_DEPTH, sunk);
+  };
+}
+
+/** What the recipe's land and the site's coast add to the noise, in that order: undefined when nothing. */
+function landProposal(recipe: TownRecipe, coast: ((x: number, y: number) => number | null) | null): Proposal | undefined {
+  const { seed, site, land } = recipe;
+  const parts: Proposal[] = [];
+  if (land?.form === "mountains") {
+    const river = site?.rivers?.[0];
+    const own = river ? null : seedRiver(seed).paths[0];
+    parts.push(river ? valleyProposal(river.enter, river.leave) : valleyProposal(own![0], own![own!.length - 1]));
+  }
+  if (land?.wet !== undefined && land.wet > 0) {
+    const market = recipe.pins.find((pin) => pin.kind === "market");
+    const heart: Point = market ? [market.x, market.y] : [0, 0];
+    parts.push(wetProposal(clamp(land.wet, 0, 1), FORMS[land.form ?? "lowland"].bias, heart));
+  }
+  // Last, so that the sea lies over whatever the land does there.
+  if (coast) parts.push(coastProposal(coast));
+  if (parts.length === 0) return undefined;
+  return (point, x, y, lod) => {
+    for (const part of parts) part(point, x, y, lod);
   };
 }
 
@@ -135,6 +231,8 @@ export function townTerrain(recipe: TownRecipe): {
   siteIds: Set<string>;
   /** The DM's river strokes that are never the main river. */
   brookIds: Set<string>;
+  /** Whether a point lies on the sea side of the site's coast or the recipe's sea; null with neither. */
+  seaward: ((x: number, y: number) => boolean) | null;
 } {
   const { seed, site } = recipe;
   const brushed = recipe.strokes.filter((stroke) => stroke.kind === "river");
@@ -158,17 +256,19 @@ export function townTerrain(recipe: TownRecipe): {
     if (radius !== undefined) pins.push({ x, y, radius });
   }
 
-  const coast = site?.coast && site.coast.points.length > 1 ? site.coast.points : null;
-  if (coast) siteIds.add(SITE_COAST_ID);
+  // The land the site hands over outranks the recipe's own sea.
+  const sea = recipe.land?.sea;
+  const shore =
+    site?.coast && site.coast.points.length > 1 ? site.coast.points : sea ? seaShore(seed, sea) : null;
+  const coast = shore ? coastSide(shore) : null;
 
   const spec: TerrainSpec = {
     seed,
     profile: {
       top: 9,
       bottom: 0,
-      relief: 10,
+      ...FORMS[recipe.land?.form ?? "lowland"],
       gain: 0.5,
-      bias: 12,
       waterDepth: WATER_DEPTH,
       rise: 14,
       // Scaled down: the kernel's neutral greenery is half woodland, and a town stands in open country.
@@ -178,7 +278,8 @@ export function townTerrain(recipe: TownRecipe): {
     strokes: recipe.strokes,
     pins,
   };
-  return { terrain: compileTerrain(spec, coast ? coastProposal(coast) : undefined), proposedIds, siteIds, brookIds };
+  const seaward = coast ? (x: number, y: number) => coast(x, y) !== null : null;
+  return { terrain: compileTerrain(spec, landProposal(recipe, coast)), proposedIds, siteIds, brookIds, seaward };
 }
 
 /** The widest river on the sheet, judged where each passes closest to the middle. */
@@ -207,7 +308,7 @@ function widestCourse(courses: readonly Course[], bounds: Rect): Course | null {
 }
 
 export function makeGround(recipe: TownRecipe): Ground {
-  const { terrain, proposedIds, siteIds, brookIds } = townTerrain(recipe);
+  const { terrain, proposedIds, siteIds, brookIds, seaward } = townTerrain(recipe);
   const bounds: Rect = { x0: -TOWN_HALF, y0: -TOWN_HALF, x1: TOWN_HALF, y1: TOWN_HALF };
   const window = terrain.window({ rect: bounds, lod: LOD, channels: ["height", "cover", "clear"] });
   const { step, ix0, iy0, cols, rows } = window;
@@ -305,7 +406,7 @@ export function makeGround(recipe: TownRecipe): Ground {
       return (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) >= 0 ? 1 : -1;
     },
     mainCourse,
-    water: waterBodies({ courses, window, bounds, proposedIds, siteIds, painted }),
+    water: waterBodies({ courses, window, bounds, proposedIds, siteIds, seaward, painted }),
     heightGrid: grid(height, 10),
     coverGrid: grid(cover, 100),
   };

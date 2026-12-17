@@ -13,8 +13,8 @@ import {
   NEVER,
   type Bridge,
   type Building,
-  type Gate,
   type Landmark,
+  type Gate,
   type Label,
   type Lot,
   type Road,
@@ -203,6 +203,10 @@ function splitRun(run: readonly Point[], ring: readonly Point[]): { within: Poin
 
 type LockWall = TownLock["walls"][number];
 
+/** A wall's gates as the generator lists them, so a gate put back from a lock stands where it stood in the list. */
+const inPlaceOrder = <T extends Pick<Gate, "at">>(gates: readonly T[]): T[] =>
+  [...gates].sort((a, b) => a.at[0] - b.at[0] || a.at[1] - b.at[1]);
+
 /** What a wall has inside a ring: its run pieces, its gates and its towers. */
 function clipWall(wall: Wall, ring: readonly Point[]): Pick<LockWall, "runs" | "gates" | "towers"> {
   return {
@@ -297,7 +301,7 @@ function layWalls(walls: Wall[], locks: readonly TownLock[]): Wall[] {
       return {
         ...wall,
         runs: joined([...kept, ...(mine?.runs ?? [])]),
-        gates: [...wall.gates.filter((g) => !holdsPoint(lock.ring, g.at)), ...(mine?.gates ?? [])],
+        gates: inPlaceOrder([...wall.gates.filter((g) => !holdsPoint(lock.ring, g.at)), ...(mine?.gates ?? [])]),
         towers: [...wall.towers.filter((t) => !holdsPoint(lock.ring, t)), ...(mine?.towers ?? [])],
       };
     });
@@ -307,13 +311,13 @@ function layWalls(walls: Wall[], locks: readonly TownLock[]): Wall[] {
       if (own) {
         // Another lock put the same wall here already.
         out = out.map((w) =>
-          w === own ? { ...w, runs: joined([...w.runs, ...piece.runs]), gates: [...w.gates, ...piece.gates], towers: [...w.towers, ...piece.towers] } : w,
+          w === own ? { ...w, runs: joined([...w.runs, ...piece.runs]), gates: inPlaceOrder([...w.gates, ...piece.gates]), towers: [...w.towers, ...piece.towers] } : w,
         );
         continue;
       }
       const taken = out.filter((w) => w.ring === piece.ring).length;
       const id = taken === 0 ? `w${piece.ring}` : `w${piece.ring}@lock${taken}`;
-      out = [...out, { id, ring: piece.ring, kind: piece.kind, born: piece.born, runs: joined(piece.runs), gates: [...piece.gates], towers: [...piece.towers] }];
+      out = [...out, { id, ring: piece.ring, kind: piece.kind, born: piece.born, runs: joined(piece.runs), gates: inPlaceOrder(piece.gates), towers: [...piece.towers] }];
     }
   }
   return out;

@@ -41,6 +41,7 @@ function wards(over: Partial<Parameters<typeof assignWards>[0]> = {}) {
     lots: spread,
     blocks: [],
     lockRings: [],
+    nuclei: [],
     ...over,
   });
 }
@@ -62,6 +63,17 @@ describe("assignWards", () => {
     expect(result.wards.length).toBeGreaterThan(5);
     for (const item of [...result.lots, ...result.blocks]) expect(ids.has(item.ward ?? "none")).toBe(true);
     expect([spread[0].ward, blocks[0].ward]).toEqual([null, null]);
+  });
+
+  it("makes a small centre along a road a suburb of its own", () => {
+    // Bug: a cluster far out took the name of whatever lattice seed lay nearest, or none at all.
+    const out: Lot[] = Array.from({ length: 10 }, (_, i) => lot(900 + i * 4, 900));
+    const far = lot(1150, 900);
+    const result = wards({ lots: [...spread, ...out, far], nuclei: [{ x: 910, y: 900, radius: 100 }] });
+    const home = wardOf(result, out[0].id);
+    expect([home?.kind, home?.seed, home?.born]).toEqual(["suburb", [910, 900], 0.5]);
+    // Bug: a small centre owned all the open country beyond it, and its name landed in a field.
+    expect(wardOf(result, far.id)?.id).not.toBe(home?.id);
   });
 
   it("keeps a block out of a ward that was dropped for having no lots", () => {

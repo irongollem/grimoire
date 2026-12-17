@@ -2,13 +2,18 @@
  * The houses along the roads (#1456). Both sides of every road are marched lot by lot: a house, sometimes a
  * wing, and a croft behind it. Every draw is keyed by where it is drawn, so a change to one road leaves the
  * houses of the others alone. All `born` values here are raw time.
+ *
+ * A village is its lane: the great roads' early houses and their long tofts are placed first, so no side street
+ * takes their ground, and they are dated ahead of the side streets so the clock fills the lane before them.
  */
-import { rand01, stage } from "@/mapwright/lib/hash";
+import { rand01, randInt, stage } from "@/mapwright/lib/hash";
 import { arcLengths, nearestOnPolyline } from "@/mapwright/lib/polyline";
-import { boxCorners, boxHitsSegment, type Box } from "@/mapwright/lib/town/geom";
-import { idAt, quantise } from "@/mapwright/lib/town/params";
+import { boxCorners, boxesOverlap, boxHitsSegment, pointInRing, type Box } from "@/mapwright/lib/town/geom";
+import { mainRoad } from "@/mapwright/lib/town/grading";
+import { idAt, lerp, quantise, smoothstep } from "@/mapwright/lib/town/params";
+import { NEVER_RAW } from "@/mapwright/lib/town/settlement";
 import { createBoxIndex, createSegmentIndex } from "@/mapwright/lib/town/spatial";
-import type { Context, RawBuilding, RawLot, RawRoad } from "@/mapwright/lib/town/stageTypes";
+import type { Context, Quarter, RawBuilding, RawLot, RawRoad } from "@/mapwright/lib/town/stageTypes";
 import { direction } from "@/mapwright/lib/trig";
 import type { Building, BuildingPart } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
@@ -16,11 +21,34 @@ import type { Point } from "@/mapwright/public/types";
 const MARCH = stage("town.march");
 const PLOT = stage("town.plot");
 const HOUSE = stage("town.house");
+const STEADING = stage("town.steading");
 
-/** Upper raw time of each zone at the frontage; beyond the last one is farmland. */
+/** Upper raw time of each zone at the frontage; ground the town never reaches is farmland. */
 const CORE_END = 0.3;
 const MID_END = 0.68;
-const OUTER_END = 1.24;
+
+/** Raw time under which a house is a village house; the village's ways fade out from VILLAGE_FADE. */
+const VILLAGE_END = 0.5;
+const VILLAGE_FADE = 0.38;
+/** A village plot that will not go in is tried again this far on, so the lane has no holes beside a side street. */
+const INFILL_STEP = 4;
+/** How long the village waits before it builds along its other great roads. */
+const ROAD_LAG = 0.04;
+/**
+ * No side street is built up before the village has filled its great roads: not before this raw time, and
+ * a little later the farther out, so they still fill from the middle.
+ */
+const STREET_FROM = 0.7;
+const STREET_SPREAD = 0.2;
+
+/** Farms stand in small groups round steading points, one point to a lattice cell at most. */
+const STEADING_SPACING = 260;
+const STEADING_SHARE = 0.35;
+const STEADING_REACH = 45;
+
+const GREAT_HOUSE_SHARE = 1 / 25;
+const GREAT_HOUSE_PLOT = 1.2;
+const GREAT_HOUSE_SIZE = 1.8;
 
 /** A house keeps this far from every road's line, a croft a little less. */
 const ROAD_CLEAR = 2.7;
@@ -52,33 +80,52 @@ interface Placed {
   gap: number;
   zone: Building["zone"];
   born: number;
+  /** A village house, whose croft is a long toft. */
+  early: boolean;
 }
 
 function zoneAt(s: number): Building["zone"] {
   if (s < CORE_END) return "core";
   if (s < MID_END) return "mid";
-  return s < OUTER_END ? "outer" : "farm";
+  return s < NEVER_RAW ? "outer" : "farm";
 }
 
-function plotFor(zone: Building["zone"], r1: number, r2: number, r3: number, big: number, gapScale: number): Plot {
+function plotFor(
+  zone: Building["zone"],
+  r1: number,
+  r2: number,
+  r3: number,
+  big: number,
+  gapScale: number,
+  quarter: Quarter,
+): Plot {
+  if (zone === "farm") {
+    return { width: 9 + 5 * r1, depth: 7 + 3 * r2, gap: 5 + 10 * r3, setback: 8 + 10 * r2, turn: (r1 - 0.5) * 0.6 };
+  }
+  let plot: Plot;
   if (zone === "core") {
     const gap = r3 < 0.85 ? 0.3 : 3 + 4 * r3;
-    return { width: (7 + 5 * r1) * big, depth: 9.5 + 5 * r2, gap, setback: MIN_SETBACK, turn: 0 };
+    plot = { width: (7 + 5 * r1) * big, depth: 9.5 + 5 * r2, gap, setback: MIN_SETBACK, turn: 0 };
+  } else if (zone === "mid") {
+    plot = {
+      width: (7 + 3.5 * r1) * big,
+      depth: 8 + 3.5 * r2,
+      gap: r3 < 0.5 ? 0.6 : 2 + 7 * r3,
+      setback: 3.8 + 1.5 * r2,
+      turn: (r3 - 0.5) * 0.08,
+    };
+  } else {
+    plot = { width: 6.5 + 3 * r1, depth: 7 + 3 * r2, gap: 3 + 16 * r3 * r3, setback: 4.2 + 4 * r2, turn: (r3 - 0.5) * 0.3 };
   }
-  if (zone === "farm") {
-    return { width: 9 + 5 * r1, depth: 7 + 3 * r2, gap: 40, setback: 8 + 10 * r2, turn: (r1 - 0.5) * 0.6 };
-  }
-  const plot: Plot =
-    zone === "mid"
-      ? {
-          width: (7 + 3.5 * r1) * big,
-          depth: 8 + 3.5 * r2,
-          gap: r3 < 0.5 ? 0.6 : 2 + 7 * r3,
-          setback: 3.8 + 1.5 * r2,
-          turn: (r3 - 0.5) * 0.08,
-        }
-      : { width: 6.5 + 3 * r1, depth: 7 + 3 * r2, gap: 3 + 16 * r3 * r3, setback: 4.2 + 4 * r2, turn: (r3 - 0.5) * 0.3 };
-  return { ...plot, gap: plot.gap * gapScale, setback: Math.max(MIN_SETBACK, plot.setback * gapScale) };
+  // The sprawl slider never moves the old core, so only the quarter spaces it.
+  const gaps = (zone === "core" ? 1 : gapScale) * quarter.gap;
+  return {
+    width: plot.width * quarter.plot,
+    depth: plot.depth * quarter.plot,
+    gap: plot.gap * gaps,
+    setback: Math.max(MIN_SETBACK, plot.setback * gaps),
+    turn: plot.turn,
+  };
 }
 
 /** A point of the box's own frame (x across the frontage, y away from the centre line) on the map. */
@@ -105,7 +152,7 @@ export function buildHouses(input: { ctx: Context; roads: readonly RawRoad[] }):
   buildings: RawBuilding[];
 } {
   const { ctx } = input;
-  const { ground, frame, claims, walls, tuning } = ctx;
+  const { ground, frame, claims, walls, tuning, settlement } = ctx;
   const { seed } = ctx.recipe;
   const { bounds } = ground;
   const roads = [...input.roads].sort(marchOrder);
@@ -114,6 +161,7 @@ export function buildHouses(input: { ctx: Context; roads: readonly RawRoad[] }):
   for (const road of roads) streets.add(road);
   const houses = createBoxIndex();
   const crofts = createBoxIndex();
+  const main = mainRoad(roads, frame.centre);
 
   const inBounds = ([x, y]: Point) => x >= bounds.x0 && x <= bounds.x1 && y >= bounds.y0 && y <= bounds.y1;
 
@@ -135,7 +183,15 @@ export function buildHouses(input: { ctx: Context; roads: readonly RawRoad[] }):
     if (Math.abs(along) < plaza.halfWidth + clear.plaza && Math.abs(across) < plaza.halfDepth + clear.plaza) {
       return true;
     }
-    const reach = Math.sqrt(box.halfW * box.halfW + box.halfD * box.halfD) + clear.road;
+    const radius = Math.sqrt(box.halfW * box.halfW + box.halfD * box.halfD);
+    const inOpen = settlement.openPlaces.some((place) => {
+      const apart = radius + place.radius;
+      if ((x - place.x) * (x - place.x) + (y - place.y) * (y - place.y) >= apart * apart) return false;
+      const { ring } = place.square.stages[0];
+      return pointInRing(ring, x, y) || ring.some((p, i) => boxHitsSegment(box, p, ring[(i + 1) % ring.length], 0));
+    });
+    if (inOpen) return true;
+    const reach = radius + clear.road;
     return streets
       .near(x, y, reach)
       .some(({ road, i }) => boxHitsSegment(box, road.points[i], road.points[i + 1], clear.road));
@@ -146,23 +202,59 @@ export function buildHouses(input: { ctx: Context; roads: readonly RawRoad[] }):
     const half = Math.max(box.halfW, box.halfD);
     if (boxCorners(box).some(([x, y]) => ground.waterGap(x, y) < WATER_CLEAR)) return false;
     const clear = { wall: 7.5 + 0.8 * half, reserve: 0.7 * half, plaza: 0.8 * half, road: ROAD_CLEAR };
-    if (taken(box, clear) || houses.overlaps(box)) return false;
+    if (taken(box, clear) || houses.overlaps(box) || crofts.overlaps(box)) return false;
     houses.add(box);
     return true;
   }
 
+  /** The steading point within reach of a place: its cell, and how many farm buildings it wants. */
+  function steadingAt(x: number, y: number): { key: string; size: number } | null {
+    const ci = Math.floor(x / STEADING_SPACING);
+    const cj = Math.floor(y / STEADING_SPACING);
+    for (let i = ci - 1; i <= ci + 1; i++) {
+      for (let j = cj - 1; j <= cj + 1; j++) {
+        if (rand01(seed, STEADING, i, j) >= STEADING_SHARE) continue;
+        const dx = x - (i + rand01(seed, STEADING, i, j, 1)) * STEADING_SPACING;
+        const dy = y - (j + rand01(seed, STEADING, i, j, 2)) * STEADING_SPACING;
+        if (dx * dx + dy * dy > STEADING_REACH * STEADING_REACH) continue;
+        return { key: `${i},${j}`, size: 2 + randInt(seed, STEADING, i, j, 3, 3) };
+      }
+    }
+    return null;
+  }
+
+  const steadings = new Map<string, Placed[]>();
   const placed: Placed[] = [];
 
   /** One lot's worth of frontage at (px, py); returns how far along the road the next one starts. */
-  function march(road: RawRoad, i: number, px: number, py: number, ux: number, uy: number, side: 1 | -1): number {
+  function march(
+    road: RawRoad,
+    i: number,
+    px: number,
+    py: number,
+    ux: number,
+    uy: number,
+    side: 1 | -1,
+  ): number {
     const draw = (which: number) =>
       rand01(seed, MARCH, quantise(px), quantise(py), 2 * which + (side > 0 ? 1 : 0));
-    const zone = zoneAt(frame.sAt(px, py));
+    const here = settlement.raw(px, py);
+    const zone = zoneAt(here);
+    const great = road.kind === "arterial";
     const r1 = draw(1);
     const r3 = draw(3);
-    if (zone === "farm" && r3 > 0.07) return 30 + 60 * r1;
-    const big = road.kind === "arterial" ? 1.22 : 1;
-    const plot = plotFor(zone, r1, draw(2), r3, big, tuning.gapScale);
+    const steading = zone === "farm" ? steadingAt(px, py) : null;
+    if (zone === "farm" && !steading) return 8 + 8 * r1;
+    const quarter = settlement.quarter(px, py);
+    const plot = plotFor(zone, r1, draw(2), r3, great ? 1.22 : 1, tuning.gapScale, quarter);
+    if (zone !== "farm" && quarter.plot > GREAT_HOUSE_PLOT && draw(4) < GREAT_HOUSE_SHARE) {
+      plot.width *= GREAT_HOUSE_SIZE;
+      plot.depth *= GREAT_HOUSE_SIZE;
+    }
+    const next = plot.width + plot.gap;
+    const retry = zone === "farm" ? next : Math.min(INFILL_STEP, next);
+    if (zone !== "farm" && draw(5) < quarter.open) return next;
+
     const [tc, ts] = direction(plot.turn);
     const out = plot.setback + plot.depth / 2;
     const box: Box = {
@@ -173,68 +265,94 @@ export function buildHouses(input: { ctx: Context; roads: readonly RawRoad[] }):
       halfW: plot.width / 2,
       halfD: plot.depth / 2,
     };
-    if (tryHouse(box)) {
-      const own = (which: number) => rand01(seed, HOUSE, quantise(box.x), quantise(box.y), which);
-      const r = own(0);
+    const there = zone === "farm" ? 0 : settlement.raw(box.x, box.y);
+    if (there >= NEVER_RAW || !settlement.canBuild(box.x, box.y)) return retry;
+    const group = steading ? (steadings.get(steading.key) ?? []) : null;
+    if (steading && group && group.length >= steading.size) return next;
+    if (!tryHouse(box)) return retry;
+
+    const own = (which: number) => rand01(seed, HOUSE, quantise(box.x), quantise(box.y), which);
+    const r = own(0);
+    // A segment is drawn once both its ends are reached, so the house waits for the later one.
+    const street = Math.max(road.raw[i], road.raw[i + 1]);
+    // A farm comes with its road, however far out it stands.
+    let born = street + r * 0.9;
+    let early = false;
+    if (zone !== "farm") {
+      const reached = Math.max(street, there);
       let late = r * 0.17;
       if (zone === "core") late = r * Math.sqrt(r) * 0.26;
-      if (zone === "farm") late = r * 0.9;
-      // A farm comes with its road, however far out it stands.
-      // A segment is drawn once both its ends are reached, so the house waits for the later one.
-      const street = Math.max(road.raw[i], road.raw[i + 1]);
-      const reached = zone === "farm" ? street : Math.max(street, frame.sAt(box.x, box.y));
-      let wing: Box | null = null;
-      if (zone !== "farm" && own(1) < 0.2) {
-        const halfW = box.halfW * 0.45;
-        const halfD = box.halfD * 0.6;
-        const end = own(2) < 0.5 ? -1 : 1;
-        const [x, y] = local(box, end * (box.halfW - halfW), side * (box.halfD + halfD));
-        const candidate = { x, y, cos: box.cos, sin: box.sin, halfW, halfD };
-        if (tryHouse(candidate)) wing = candidate;
+      if (zone === "outer") late = r * 0.04;
+      born = reached + late;
+      early = great && reached < VILLAGE_END;
+      const village = 1 - smoothstep(VILLAGE_FADE, VILLAGE_END, reached);
+      if (!great) {
+        born = Math.max(born, STREET_FROM + STREET_SPREAD * reached + r * 0.04);
+      } else if (village > 0) {
+        const lane = road.id === main || road.id.startsWith("art-stem");
+        // Along a great road the grain is left out, so the lane fills from the middle without holes.
+        const base = Math.max(street, frame.sBase(box.x, box.y));
+        born = lerp(born, base + (lane ? 0 : ROAD_LAG) + r * 0.04, village);
       }
-      placed.push({ box, wing, side, road: road.id, gap: plot.gap, zone, born: reached + late });
     }
-    return plot.width + plot.gap;
+    let wing: Box | null = null;
+    if (zone !== "farm" && own(1) < 0.2) {
+      const halfW = box.halfW * 0.45;
+      const halfD = box.halfD * 0.6;
+      const end = own(2) < 0.5 ? -1 : 1;
+      const [x, y] = local(box, end * (box.halfW - halfW), side * (box.halfD + halfD));
+      const candidate = { x, y, cos: box.cos, sin: box.sin, halfW, halfD };
+      if (tryHouse(candidate)) wing = candidate;
+    }
+    const house = { box, wing, side, road: road.id, gap: plot.gap, zone, born, early };
+    if (steading && group) steadings.set(steading.key, [...group, house]);
+    else placed.push(house);
+    return next;
   }
 
-  for (const road of roads) {
-    if (road.kind === "bridge") continue;
-    const lengths = arcLengths(road.points);
-    for (const side of [-1, 1] as const) {
-      const [sx, sy] = road.points[0];
-      let s = 3 + 8 * rand01(seed, MARCH, quantise(sx), quantise(sy), side > 0 ? 1 : 0);
-      for (let i = 0; i + 1 < road.points.length; i++) {
-        const length = lengths[i + 1] - lengths[i];
-        if (length < 0.5) continue;
-        const [ax, ay] = road.points[i];
-        const ux = (road.points[i + 1][0] - ax) / length;
-        const uy = (road.points[i + 1][1] - ay) / length;
-        while (s < lengths[i + 1]) {
-          const f = s - lengths[i];
-          s += march(road, i, ax + ux * f, ay + uy * f, ux, uy, side);
+  function marchRoads(chosen: readonly RawRoad[]): void {
+    for (const road of chosen) {
+      if (road.kind === "bridge") continue;
+      const lengths = arcLengths(road.points);
+      for (const side of [-1, 1] as const) {
+        const [sx, sy] = road.points[0];
+        let s = 3 + 8 * rand01(seed, MARCH, quantise(sx), quantise(sy), side > 0 ? 1 : 0);
+        for (let i = 0; i + 1 < road.points.length; i++) {
+          const length = lengths[i + 1] - lengths[i];
+          if (length < 0.5) continue;
+          const [ax, ay] = road.points[i];
+          const ux = (road.points[i + 1][0] - ax) / length;
+          const uy = (road.points[i + 1][1] - ay) / length;
+          while (s < lengths[i + 1]) {
+            const f = s - lengths[i];
+            s += march(road, i, ax + ux * f, ay + uy * f, ux, uy, side);
+          }
         }
       }
     }
   }
 
-  // Crofts come after every house, so a garden never pushes a neighbour's house away.
+  // Crofts come after every house of their pass, so a garden never pushes a neighbour's house away.
   function croftFor(house: Placed): Box | null {
     const { box, side, gap } = house;
-    const full = 13 + 17 * rand01(seed, PLOT, quantise(box.x), quantise(box.y));
-    for (const depth of [full, full / 2]) {
+    const r = rand01(seed, PLOT, quantise(box.x), quantise(box.y));
+    const full = house.early ? 22 + 12 * r : 13 + 17 * r;
+    const wide = box.halfW + Math.min(gap, 5) / 2;
+    // Shorter where a road or a house is behind, and no wider than the house where the neighbour's runs into it.
+    const tries = [full, full * 0.7, full / 2, full / 3, full / 4].flatMap((depth) =>
+      [wide, box.halfW * 0.8].map((halfW) => ({ depth, halfW })),
+    );
+    for (const { depth, halfW } of tries) {
       const [x, y] = local(box, 0, side * (box.halfD + BACK_GAP + depth / 2));
-      const croft = { x, y, cos: box.cos, sin: box.sin, halfW: box.halfW + Math.min(gap, 5) / 2, halfD: depth / 2 };
+      const croft = { x, y, cos: box.cos, sin: box.sin, halfW, halfD: depth / 2 };
       if (ground.waterGap(x, y) < depth * 0.7 + 3) continue;
+      if (!settlement.canBuild(x, y)) continue;
       const clear = { wall: 6 + depth / 2, reserve: 0.6 * depth, plaza: 0.6 * depth, road: CROFT_ROAD_CLEAR };
       if (taken(croft, clear) || crofts.overlaps(croft)) continue;
       // Its own house and wing stand against it; any other house is in the way.
       const own = [box, house.wing];
       const reach = Math.sqrt(croft.halfW * croft.halfW + croft.halfD * croft.halfD);
-      const others = createBoxIndex();
-      for (const other of houses.near(x, y, reach)) {
-        if (!own.includes(other)) others.add(other);
-      }
-      if (others.overlaps(croft)) continue;
+      if (houses.near(x, y, reach).some((other) => !own.includes(other) && boxesOverlap(croft, other))) continue;
       crofts.add(croft);
       return croft;
     }
@@ -243,9 +361,8 @@ export function buildHouses(input: { ctx: Context; roads: readonly RawRoad[] }):
 
   const lots: RawLot[] = [];
   const buildings: RawBuilding[] = [];
-  for (const house of placed) {
+  function finish(house: Placed, croft: Box | null): void {
     const { box, wing, side, road, born, zone } = house;
-    const croft = croftFor(house);
     const behind = wing ? box.halfD + 2 * wing.halfD : box.halfD;
     const back = croft ? Math.max(behind, box.halfD + BACK_GAP + 2 * croft.halfD) : behind + BACK_GAP;
     const half = croft ? croft.halfW : box.halfW;
@@ -273,6 +390,16 @@ export function buildHouses(input: { ctx: Context; roads: readonly RawRoad[] }):
       parts,
       shade: rand01(seed, HOUSE, quantise(box.x), quantise(box.y), 3),
     });
+  }
+  marchRoads(roads.filter((road) => road.kind === "arterial"));
+  // Tofts of the village before any side street house, which then keeps off them.
+  const tofts = new Map(placed.filter((house) => house.early).map((house) => [house, croftFor(house)]));
+  marchRoads(roads.filter((road) => road.kind !== "arterial"));
+  // No farm stands alone.
+  for (const group of steadings.values()) if (group.length > 1) placed.push(...group);
+  for (const house of placed) {
+    const toft = tofts.get(house);
+    finish(house, toft === undefined ? croftFor(house) : toft);
   }
   return { lots, buildings };
 }

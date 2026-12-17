@@ -20,6 +20,7 @@ const BRANCH = stage("town.branch");
 const HEADING = stage("town.heading");
 const LENGTH = stage("town.length");
 const WOBBLE = stage("town.wobble");
+const SWEEP = stage("town.sweep");
 const SPUR = stage("town.spur");
 
 const STEP = 13;
@@ -28,8 +29,9 @@ const SNAP = 13.5;
 const SHORTEST = 20;
 const WATER_GAP = 9;
 const WALL_GAP = 9;
-const EDGE_RAW = 1.28;
-const SPAWN_RAW = 1.23;
+const EDGE_RAW = 1.36;
+const SPAWN_RAW = 1.31;
+const DOUBLED_BACK = 0.15;
 const MAX_DEPTH = 12;
 const MAX_POPS = 40000;
 const SPUR_STEP = 14;
@@ -83,7 +85,7 @@ export function growStreets(input: { ctx: Context; arterials: readonly RawRoad[]
   notes: TownNote[];
 } {
   const { ctx } = input;
-  const { recipe, ground, frame, claims, tuning, walls } = ctx;
+  const { recipe, ground, frame, claims, tuning, walls, settlement } = ctx;
   const { seed } = recipe;
   const { bounds } = ground;
   const notes: TownNote[] = [];
@@ -259,16 +261,18 @@ export function growStreets(input: { ctx: Context; arterials: readonly RawRoad[]
   function queue(road: RawRoad, parentKey: number, depth: number) {
     if (road.kind === "bridge") return;
     const draw = (p: Point, extra: number, st = SPACING) => rand01(seed, st, quantise(p[0]), quantise(p[1]), extra);
+    const grain = ([x, y]: Point) => settlement.quarter(x, y).grain;
     let run = 0;
-    let next = 30 + 30 * draw(road.points[0], 0);
+    let next = (30 + 30 * draw(road.points[0], 0)) * grain(road.points[0]);
     for (let i = 1; i < road.points.length; i++) {
       const point = road.points[i];
       run += distance(road.points[i - 1], point);
       if (run < next) continue;
       run = 0;
-      next = 27 + 24 * draw(point, 1);
-      const s = frame.sAt(point[0], point[1]);
-      if (s > SPAWN_RAW) continue;
+      next = (27 + 24 * draw(point, 1)) * grain(point);
+      const s = settlement.raw(point[0], point[1]);
+      // A road that has been well beyond this ground passes its late date on; a street from nearer in fills it.
+      if (s > SPAWN_RAW || road.raw[i] - s > DOUBLED_BACK) continue;
       for (const side of [-1, 1] as const) {
         if (draw(point, side, BRANCH) >= 0.92) continue;
         const key = Math.max(parentKey, s + 0.03 * depth);
@@ -283,16 +287,17 @@ export function growStreets(input: { ctx: Context; arterials: readonly RawRoad[]
     const start = parent.points[vertex];
     const behind = parent.points[vertex - 1];
     const draw = (st: typeof HEADING) => rand01(seed, st, quantise(start[0]), quantise(start[1]), side);
-    const s = frame.sAt(start[0], start[1]);
+    const s = settlement.raw(start[0], start[1]);
+    const { grain, bend } = settlement.quarter(start[0], start[1]);
     const late = smoothstep(0.2, 0.8, s);
     // A set order straightens by half as much with growth, so 1 is ruled everywhere and 0 crooked everywhere.
-    const crooked = (1 - order) * lerp(1, tuning.order === null ? 0.22 : 0.61, late) + 0.03;
+    const crooked = (1 - order) * lerp(1, tuning.order === null ? 0.5 : 0.61, late) + 0.03;
     const base =
       angleOf(start[0] - behind[0], start[1] - behind[1]) +
       (side * Math.PI) / 2 +
-      (draw(HEADING) - 0.5) * 0.8 * crooked;
+      (draw(HEADING) - 0.5) * 0.8 * crooked * bend;
     const r = draw(LENGTH);
-    const longest = lerp(70 + 110 * r, 150 + 230 * r, smoothstep(0.3, 0.8, s));
+    const longest = lerp(70 + 110 * r, 150 + 230 * r, smoothstep(0.3, 0.8, s)) * grain;
     const salt = Math.floor(draw(WOBBLE) * 1000);
 
     const points: Point[] = [[start[0], start[1]]];
@@ -300,13 +305,17 @@ export function growStreets(input: { ctx: Context; arterials: readonly RawRoad[]
     let length = 0;
     let end: Junction | null = null;
     while (length < longest && !end) {
-      const [dx, dy] = direction(base + crooked * 0.55 * valueNoise1(seed, WOBBLE, length / 85 + salt));
+      const wobble = 0.55 * bend * valueNoise1(seed, WOBBLE, length / 85 + salt);
+      // A long slow curve on top, so a crooked street sweeps as well as jitters.
+      const sweep = 0.25 * valueNoise1(seed, SWEEP, length / 260 + salt);
+      const [dx, dy] = direction(base + crooked * (wobble + sweep));
       const q: Point = [p[0] + dx * STEP, p[1] + dy * STEP];
       if (q[0] < bounds.x0 || q[0] > bounds.x1 || q[1] < bounds.y0 || q[1] > bounds.y1) break;
-      if (frame.sBase(q[0], q[1]) > EDGE_RAW || ground.waterGap(q[0], q[1]) < WATER_GAP) break;
+      if (!settlement.canBuild(q[0], q[1]) || settlement.raw(q[0], q[1]) > EDGE_RAW) break;
+      // canBuild is only good to about 10 m, so water and reserves are asked exactly too.
+      if (ground.waterGap(q[0], q[1]) < WATER_GAP) break;
       if (claims.reserves.some((c) => distance([c.x, c.y], q) < c.r + 3) || inPlaza(q[0], q[1], 2)) break;
-      if (crossesWall(p, q) || nearWall(q)) break;
-      if (ground.clear(q[0], q[1]) > 0.5 || ground.brushedForest(q[0], q[1])) break;
+      if (settlement.open(q[0], q[1]) || crossesWall(p, q) || nearWall(q)) break;
 
       const near = length;
       const own = (seg: RoadSegment) => seg.road === parent && Math.abs(seg.i - (vertex - 1)) <= 1 && near < 20;
@@ -321,6 +330,9 @@ export function growStreets(input: { ctx: Context; arterials: readonly RawRoad[]
       let t = 0;
       for (const segment of index.near(q[0], q[1], SNAP)) {
         if (segment.road === parent && length <= 24) continue;
+        // The street from the other side of this vertex starts here, and a step is shorter than SNAP.
+        const [first] = segment.road.points;
+        if (length <= 24 && segment.i === 0 && first[0] === start[0] && first[1] === start[1]) continue;
         const found = nearestOnSegment(segment.road.points[segment.i], segment.road.points[segment.i + 1], q[0], q[1]);
         if (!beats(found.distance, segment, closest, held)) continue;
         closest = found.distance;
@@ -334,8 +346,8 @@ export function growStreets(input: { ctx: Context; arterials: readonly RawRoad[]
         joint = firstHit(p, joint.point, () => false) ?? joint;
         const to = joint.point;
         const dry = lineClear([p, to], (x, y) => ground.waterGap(x, y) >= DRY_GAP);
-        // The road snapped to may itself run over the market place.
-        if (!dry || crossesWall(p, to) || inPlaza(to[0], to[1], 0)) return;
+        // The road snapped to may itself run over the market place or an open place.
+        if (!dry || crossesWall(p, to) || inPlaza(to[0], to[1], 0) || settlement.open(to[0], to[1])) return;
         if (distance(p, to) >= 0.5) points.push(to);
         else points[points.length - 1] = to;
         end = joint;
@@ -351,7 +363,7 @@ export function growStreets(input: { ctx: Context; arterials: readonly RawRoad[]
     const raw: number[] = [];
     let most = parent.raw[vertex];
     for (const [x, y] of points) {
-      most = Math.max(most, frame.sAt(x, y));
+      most = Math.max(most, settlement.raw(x, y));
       raw.push(most);
     }
     const id = `${idAt("st", points[0][0], points[0][1])}_${quantise(points[1][0])}_${quantise(points[1][1])}`;

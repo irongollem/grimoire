@@ -257,3 +257,144 @@ describe("makeGround sampling", () => {
     expect(JSON.parse(JSON.stringify(model))).toStrictEqual(model);
   });
 });
+
+describe("makeGround land", () => {
+  const heights = (given: TownRecipe) => makeGround(given).heightGrid.values;
+  const spreadOf = (values: number[]) => {
+    const mean = values.reduce((sum, v) => sum + v, 0) / values.length;
+    return Math.sqrt(values.reduce((sum, v) => sum + (v - mean) * (v - mean), 0) / values.length);
+  };
+  /** Every corner of every house and wing the town would build. */
+  const corners = (given: TownRecipe) => {
+    const ground = makeGround(given);
+    const points = townOnGround(given, ground).buildings.flatMap((b) => b.parts.flatMap((part) => part.ring));
+    return { ground, points };
+  };
+
+  it("leaves the model as it was for a recipe with no land, or an empty or lowland one", () => {
+    // Bug: a default of the land switched on for every stored town, redrawing it.
+    const plain = townOnGround(recipe(), makeGround(recipe()));
+    for (const land of [{}, { form: "lowland" as const, wet: 0 }]) {
+      expect(townOnGround(recipe({ land }), makeGround(recipe({ land })))).toStrictEqual(plain);
+    }
+  }, 60_000);
+
+  it("rolls the ground for hills, and more for mountains, which also rise from the river's valley", () => {
+    const flat = spreadOf(heights(recipe()));
+    const hills = spreadOf(heights(recipe({ land: { form: "hills" } })));
+    expect(hills).toBeGreaterThan(2 * flat);
+    const mountains = makeGround(recipe({ land: { form: "mountains" }, site: { rivers: [] } }));
+    // 2200 m off the axis is 220 m up on the noise, which at its most moves 140 either way of its bias of 60.
+    const mean = (y: number) =>
+      [-1600, -800, 0, 800, 1600].reduce((sum, x) => sum + mountains.height(x, y), 0) / 5;
+    expect(mean(2400) - mean(0)).toBeGreaterThan(150);
+    expect(mean(-2400) - mean(0)).toBeGreaterThan(150);
+  });
+
+  it("does not move the mountains under a brushed river", () => {
+    // Bug: the valley following a brush stroke, so one mark reshapes the whole sheet.
+    const land = { form: "mountains" as const };
+    const brushed = makeGround(recipe({ land, strokes: [stroke("river", [[-1500, -200], [1500, 900]], 20)] }));
+    const plain = makeGround(recipe({ land }));
+    expect(brushed.height(-1800, -1900)).toBe(plain.height(-1800, -1900));
+  });
+
+  it("keeps houses off the mountain sides", () => {
+    // Bug: the town building up the slopes as it would on flat ground, where over a third of houses pass 0.35.
+    // The settlement's limit is 0.22 on a 20 m grid, so a house between nodes can stand a little over it.
+    const given = recipe({ population: 3000, land: { form: "mountains" } });
+    const ground = makeGround(given);
+    const buildings = townOnGround(given, ground).buildings;
+    expect(buildings.length).toBeGreaterThan(100);
+    const steep = buildings.filter(({ parts }) => {
+      const [a, , c] = parts[0].ring;
+      const x = (a[0] + c[0]) / 2;
+      const y = (a[1] + c[1]) / 2;
+      const dx = (ground.height(x + 20, y) - ground.height(x - 20, y)) / 40;
+      const dy = (ground.height(x, y + 20) - ground.height(x, y - 20)) / 40;
+      return Math.sqrt(dx * dx + dy * dy) > 0.35;
+    });
+    expect(steep.length).toBe(0);
+  }, 60_000);
+
+  it("still holds a town of some 18,000 souls among mountains", () => {
+    // Bug: relief and the slope limit leaving so little ground that a mountain town stops at 5,000.
+    const given = recipe({ population: 50000, land: { form: "mountains" } });
+    expect(townOnGround(given, makeGround(given)).capacity).toBeGreaterThan(18000);
+  }, 60_000);
+
+  it("lays meres over wet land, dry round the market, with every house clear of the water", () => {
+    const given = recipe({ population: 3000, land: { wet: 1 } });
+    const { ground, points } = corners(given);
+    const meres = ground.water.filter((body) => body.kind === "lake");
+    expect(meres.length).toBeGreaterThanOrEqual(3);
+    expect(ground.water.some((body) => body.kind === "sea")).toBe(false);
+    expect(points.length).toBeGreaterThan(0);
+    for (const [x, y] of points) expect(ground.waterGap(x, y), `${x},${y}`).toBeGreaterThan(3.4);
+  }, 60_000);
+
+  it("keeps the noise the same within 350 m of a pinned market", () => {
+    const pins = [{ id: "m", kind: "market" as const, x: 900, y: 900 }];
+    const wet = makeGround(recipe({ pins, land: { wet: 1 } }));
+    const dry = makeGround(recipe({ pins }));
+    for (const [x, y] of [[900, 900], [1150, 900], [900, 650], [1100, 1100]]) {
+      expect(wet.height(x, y), `${x},${y}`).toBe(dry.height(x, y));
+    }
+  });
+
+  it("lets the brush raise land out of a mere", () => {
+    const land = { wet: 1 };
+    const before = makeGround(recipe({ land }));
+    const at = before.water.find((body) => body.kind === "lake")!.area[0];
+    const x = at.reduce((sum, p) => sum + p[0], 0) / at.length;
+    const y = at.reduce((sum, p) => sum + p[1], 0) / at.length;
+    const after = makeGround(recipe({ land, strokes: [stroke("high", [[x, y]], 400)] }));
+    expect(after.height(x, y)).toBeGreaterThan(Math.max(0, before.height(x, y)));
+  });
+
+  it.each([
+    ["east", 0, [1, 0]],
+    ["south", Math.PI / 2, [0, 1]],
+    ["west", Math.PI, [-1, 0]],
+    ["north", -Math.PI / 2, [0, -1]],
+  ] as const)("puts the sea to the %s when that is its bearing", (_, bearing, [ux, uy]) => {
+    // Bug: the shore run the wrong way round, so the town's side floods and the far side stays dry.
+    const ground = makeGround(recipe({ site: { rivers: [] }, land: { sea: { bearing } } }));
+    expect(ground.height(ux * 1100, uy * 1100)).toBeLessThan(0);
+    expect(ground.height(-ux * 1100, -uy * 1100)).toBeGreaterThan(0);
+    const sea = ground.water.filter((body) => body.kind === "sea");
+    expect(sea).toHaveLength(1);
+    expect(sea[0].area.some((ring) => pointInRing(ring, ux * 1100, uy * 1100))).toBe(true);
+  });
+
+  it("sets the shore at the asked distance, 700 m by default and never nearer than 150", () => {
+    const shoreAt = (distance?: number) => {
+      const ground = makeGround(recipe({ site: { rivers: [] }, land: { sea: { bearing: 0, distance } } }));
+      let x = 0;
+      while (ground.height(x, 0) >= 0 && x < TOWN_HALF) x += 4;
+      return x;
+    };
+    for (const [distance, expected] of [[undefined, 700], [1200, 1200], [0, 150]] as const) {
+      expect(Math.abs(shoreAt(distance) - expected), `${distance}`).toBeLessThan(80);
+    }
+  });
+
+  it("seeds the bearing of a sea that names none", () => {
+    // Bug: a fixed default bearing, so every such town has its sea on the same side.
+    const sides = [1, 2, 3, 4, 5, 6].map((seed) => {
+      const ground = makeGround(recipe({ seed, site: { rivers: [] }, land: { sea: {} } }));
+      expect(ground.water.some((body) => body.kind === "sea")).toBe(true);
+      return Array.from({ length: 8 }, (_, i) => i).filter(
+        (i) => ground.height(1100 * Math.cos((i * Math.PI) / 4), 1100 * Math.sin((i * Math.PI) / 4)) < 0,
+      ).join();
+    });
+    expect(new Set(sides).size).toBeGreaterThan(2);
+  }, 40_000);
+
+  it("takes the site's coast over the recipe's sea", () => {
+    const coast = { points: [[-1500, 500], [1500, 500]] as Point[] };
+    const ground = makeGround(recipe({ site: { rivers: [], coast }, land: { sea: { bearing: 0, distance: 300 } } }));
+    expect(ground.height(0, 300)).toBeLessThan(0);
+    expect(ground.height(1100, 800)).toBeGreaterThan(0);
+  });
+});

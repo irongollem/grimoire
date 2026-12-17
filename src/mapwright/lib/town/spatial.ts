@@ -16,11 +16,12 @@ interface CellGrid {
 }
 
 function cellGrid(size: number): CellGrid {
-  const cells = new Map<string, number[]>();
-  function keys(x0: number, y0: number, x1: number, y1: number): string[] {
-    const out: string[] = [];
+  const cells = new Map<number, number[]>();
+  /* A number a cell, one row per 65,536: far wider than any sheet, and much cheaper to look up than text. */
+  function keys(x0: number, y0: number, x1: number, y1: number): number[] {
+    const out: number[] = [];
     for (let cx = Math.floor(x0 / size); cx <= Math.floor(x1 / size); cx++) {
-      for (let cy = Math.floor(y0 / size); cy <= Math.floor(y1 / size); cy++) out.push(`${cx},${cy}`);
+      for (let cy = Math.floor(y0 / size); cy <= Math.floor(y1 / size); cy++) out.push(cx * 65536 + cy);
     }
     return out;
   }

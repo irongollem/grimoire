@@ -7,15 +7,23 @@ import { rand01, stage, type StageKey } from "@/mapwright/lib/hash";
 import { nearestOnSegment } from "@/mapwright/lib/polyline";
 import { pointInRing, ringCentroid, segmentHit } from "@/mapwright/lib/town/geom";
 import { clamp, lerp, quantise, type Tuning, wallEdge } from "@/mapwright/lib/town/params";
+import { NEVER_RAW } from "@/mapwright/lib/town/settlement";
 import { createSegmentIndex } from "@/mapwright/lib/town/spatial";
-import type { Claims, Frame, Ground, RawBuilding, RawLot, RawRoad, ToBorn } from "@/mapwright/lib/town/stageTypes";
+import type {
+  Claims,
+  Frame,
+  Ground,
+  RawBuilding,
+  RawLot,
+  RawRoad,
+  Settlement,
+  ToBorn,
+} from "@/mapwright/lib/town/stageTypes";
 import { valueNoise2 } from "@/mapwright/lib/town/valueNoise";
 import { direction } from "@/mapwright/lib/trig";
 import { NEVER, TREE_KINDS, type Building, type Field, type Hedge, type Lot, type TreeKind } from "@/mapwright/public/town";
 import type { Point, Seed } from "@/mapwright/public/types";
 
-/** Raw time where the streets give out. */
-const BUILT_RAW = 1.31;
 const FIELD_ANGLE = stage("town.outskirts.fieldAngle");
 const FIELD_PAIR = stage("town.outskirts.fieldPair");
 const FIELD_FALLOW = stage("town.outskirts.fieldFallow");
@@ -61,6 +69,8 @@ interface Input {
   tuning: Tuning;
   ground: Ground;
   frame: Frame;
+  /** When the town arrives anywhere, suburbs and small centres included. */
+  settlement: Pick<Settlement, "raw">;
   claims: Claims;
   roads: readonly RawRoad[];
   buildings: readonly RawBuilding[];
@@ -73,11 +83,17 @@ interface Input {
 /** To a tenth of a metre; adding 0 turns -0 into 0, which JSON would not keep. */
 const tenth = (value: number): number => Math.round(value * 10) / 10 + 0;
 
-/** The land's own woods stay out of the town; the DM's brush does not ask where it is, only that it is dry. */
-const isWood = (ground: Ground, frame: Frame, from: number, x: number, y: number): boolean =>
+/**
+ * The land's own woods grow only where the town never comes; the DM's brush does not ask where it is, only that
+ * it is dry.
+ */
+const isWood = ({ ground, frame, settlement }: Input, from: number, x: number, y: number): boolean =>
   ground.brushedForest(x, y)
     ? ground.waterGap(x, y) > 4
-    : ground.cover(x, y) > 0.5 && frame.sBase(x, y) > from && ground.waterGap(x, y) > 12;
+    : ground.cover(x, y) > 0.5 &&
+      frame.sBase(x, y) > from &&
+      ground.waterGap(x, y) > 12 &&
+      settlement.raw(x, y) >= NEVER_RAW;
 
 /** Where the land's own woods begin, raw time: the canvas has them from about 1.2, and never inside the outermost wall. */
 const WOOD_RAW = 1.2;
@@ -159,7 +175,7 @@ function ringMeetsReserve(claims: Claims, ring: readonly Point[], margin: number
 }
 
 function makeFields(input: Input, houses: readonly Footprint[]): { fields: Field[]; hedges: Hedge[] } {
-  const { seed, ground, frame, claims, toBorn } = input;
+  const { seed, ground, frame, settlement, claims, toBorn } = input;
   const woods = woodFrom(input.tuning);
   const { bounds } = ground;
   const [cos, sin] = direction(rand01(seed, FIELD_ANGLE, 0, 0) * Math.PI);
@@ -205,9 +221,9 @@ function makeFields(input: Input, houses: readonly Footprint[]): { fields: Field
       if (s > 3 || rand01(seed, FIELD_FALLOW, gi, gj) < 0.14) continue;
       if (rand01(seed, FIELD_FADE, gi, gj) < (s - 1.9) * 0.6) continue;
       const born = clamp(0.36 * s - 0.32, 0, 1);
-      const reached = Math.max(0, frame.sAt(cx, cy) - 0.1);
-      // The fields past the last streets are still tilled round the finished town; only farms stand in them.
-      const tilledUntil = reached > BUILT_RAW ? NEVER : toBorn(reached);
+      const arrives = settlement.raw(cx, cy);
+      // The fields the town never reaches are still tilled round the finished town; only farms stand in them.
+      const tilledUntil = arrives >= NEVER_RAW ? NEVER : toBorn(Math.max(0, arrives - 0.1));
       if (tilledUntil <= born) continue;
 
       const a = gi + FIELD_MARGIN;
@@ -223,7 +239,7 @@ function makeFields(input: Input, houses: readonly Footprint[]): { fields: Field
       // The outline catches a river passing through; the middle catches what lies wholly inside.
       const samples: Point[] = [...ring, [cx, cy]];
       if (
-        samples.some(([x, y]) => ground.waterGap(x, y) < 14 || ground.clear(x, y) > CLEARED || isWood(ground, frame, woods, x, y)) ||
+        samples.some(([x, y]) => ground.waterGap(x, y) < 14 || ground.clear(x, y) > CLEARED || isWood(input, woods, x, y)) ||
         ringMeetsReserve(claims, ring, 8)
       ) {
         continue;
@@ -256,7 +272,7 @@ function makeFields(input: Input, houses: readonly Footprint[]): { fields: Field
 type Tree = [x: number, y: number, radius: number, born: number, gone: number, kind: number];
 
 function makeTrees(input: Input, houses: readonly Footprint[]): number[] {
-  const { seed, tuning, ground, frame, claims, roads, lots, toBorn } = input;
+  const { seed, tuning, ground, frame, settlement, claims, roads, lots, toBorn } = input;
   const woods = woodFrom(tuning);
   const { bounds } = ground;
   const { plaza } = claims;
@@ -295,7 +311,7 @@ function makeTrees(input: Input, houses: readonly Footprint[]): number[] {
       const y = iy * TREE_CELL + TREE_JITTER * rand01(seed, TREE_Y, ix, iy);
       // A brushed forest is planted at every node; the land's own woods leave one in five open.
       const open = rand01(seed, TREE_WOOD, ix, iy) >= 0.8 && !ground.brushedForest(x, y);
-      const wood = !open && isWood(ground, frame, woods, x, y);
+      const wood = !open && isWood(input, woods, x, y);
       if (!wood) {
         // The roll against the densest rate first: it spares asking the ground about nearly every node.
         const roll = rand01(seed, TREE_LONE, ix, iy);
@@ -305,7 +321,7 @@ function makeTrees(input: Input, houses: readonly Footprint[]): number[] {
       if (ground.clear(x, y) > CLEARED || taken(x, y)) continue;
       const size = rand01(seed, TREE_SIZE, ix, iy, 0) * rand01(seed, TREE_SIZE, ix, iy, 1);
       const radius = 2.6 + 3.6 * size + (wood ? 1 : 1.4);
-      plant(x, y, radius, 0, wood ? NEVER : toBorn(frame.sAt(x, y) + 0.15), wood ? "wood" : "lone");
+      plant(x, y, radius, 0, wood ? NEVER : toBorn(settlement.raw(x, y) + 0.15), wood ? "wood" : "lone");
     }
   }
 

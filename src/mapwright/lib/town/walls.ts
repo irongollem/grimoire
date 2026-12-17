@@ -1,6 +1,7 @@
 /*
- * The town walls (#1456). Each ring's line is the edge the town had at a fixed raw time, so it never depends on
- * how fortified the town is: that only says whether a ring exists and when it is built. A wall keeps off water,
+ * The town walls (#1456). The two inner rings follow the edge the town had at a fixed raw time, so they never
+ * depend on how fortified the town is: that only says whether a ring exists and when it is built. The outer ring
+ * goes round the ground the town has built on by the time it is raised. A wall keeps off water,
  * off cleared ground and round landmarks, and comes to a gate the DM pinned. Gates are cut later, where roads
  * turned out to cross.
  */
@@ -15,10 +16,10 @@ import {
   bandOf,
   quantise,
   rawToRadius,
+  SOULS_PER_DWELLING,
   soulsAtBorn,
   type Tuning,
   WALL_RINGS,
-  wallEdge,
 } from "@/mapwright/lib/town/params";
 import type {
   Corridor,
@@ -27,6 +28,7 @@ import type {
   Ground,
   RawRoad,
   Reserve,
+  Settlement,
 } from "@/mapwright/lib/town/stageTypes";
 import { angleOf, direction } from "@/mapwright/lib/trig";
 import type { Gate, TownNote } from "@/mapwright/public/town";
@@ -53,6 +55,18 @@ const ERA_REACH = 3 * PIN_REACH;
 const KEEP_ROOM = 4;
 const DETOUR_ROOM = 2;
 const DETOUR_PASSES = 4;
+/** The outer ring is drawn round a grid of this many metres, with gaps up to about three cells closed. */
+const CELL = 20;
+const WALK = 10;
+/** A ray stops at the first stretch of unbuilt ground longer than this: what bounds the empty land inside. */
+const OPEN_GAP = 70;
+const MARGIN = 30;
+/** The most one ray may reach past its neighbour: a wall does not run out along a single finger of houses. */
+const RAY_STEP = 120;
+/** The outer ring never holds more than this share of what the ground can ever take. */
+const MOST_INSIDE = 0.85;
+/** Past the last raw time the settlement builds at. */
+const LAST_RAW = 2;
 
 function distance(a: Point, b: Point): number {
   return Math.sqrt(
@@ -64,7 +78,7 @@ function distance(a: Point, b: Point): number {
 function outline(frame: Frame, raw: number, spread: number): Point[] {
   const [cx, cy] = frame.centre;
   const reach = rawToRadius(raw, spread) * 1.5;
-  let points: Point[] = [];
+  const points: Point[] = [];
   for (let i = 0; i < RAYS; i++) {
     const [c, s] = direction((i / RAYS) * 2 * Math.PI);
     let low = 20;
@@ -76,6 +90,169 @@ function outline(frame: Frame, raw: number, spread: number): Point[] {
     }
     points.push([cx + c * (low + OUTSET), cy + s * (low + OUTSET)]);
   }
+  return smoothed(points);
+}
+
+/**
+ * The raw time of the edge the outer ring goes round when it is raised at `born`: when the ground reached holds
+ * the dwellings of the town at that moment.
+ */
+export function outerRingRaw(settlement: Settlement, born: number): number {
+  const wanted = Math.min(
+    soulsAtBorn(born) / SOULS_PER_DWELLING,
+    MOST_INSIDE * settlement.dwellingsBy(LAST_RAW),
+  );
+  let low = 0;
+  let high = LAST_RAW;
+  for (let k = 0; k < 30; k++) {
+    const middle = (low + high) / 2;
+    if (settlement.dwellingsBy(middle) < wanted) low = middle;
+    else high = middle;
+  }
+  return high;
+}
+
+/** The ground built on by raw time `edge`: one piece round the centre, small gaps closed. */
+function builtGround(
+  ground: Ground,
+  frame: Frame,
+  settlement: Settlement,
+  keepOut: readonly Reserve[],
+  edge: number,
+): (x: number, y: number) => boolean {
+  const { x0, y0, x1, y1 } = ground.bounds;
+  const cols = Math.floor((x1 - x0) / CELL) + 1;
+  const rows = Math.floor((y1 - y0) / CELL) + 1;
+  const ownBank = (x: number, y: number) =>
+    ground.waterGap(x, y) > 0 &&
+    (!ground.mainCourse || ground.side(x, y) === frame.side);
+  const built = new Uint8Array(cols * rows);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = x0 + c * CELL;
+      const y = y0 + r * CELL;
+      if (settlement.raw(x, y) > edge || !ownBank(x, y)) continue;
+      // A landmark's own ground is part of the town it stands in, not open country.
+      const landmark = () => keepOut.some((d) => distance([x, y], [d.x, d.y]) < d.r);
+      built[r * cols + c] = settlement.canBuild(x, y) || landmark() ? 1 : 0;
+    }
+  }
+
+  /** 1 where any (`all` false) or every (`all` true) cell of the 3 by 3 round it is set. */
+  const sweep = (from: Uint8Array, all: boolean) => {
+    const out = new Uint8Array(cols * rows);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        let held = all;
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            const i = r + dr;
+            const j = c + dc;
+            if (i < 0 || i >= rows || j < 0 || j >= cols) continue;
+            const set = from[i * cols + j] === 1;
+            held = all ? held && set : held || set;
+          }
+        }
+        out[r * cols + c] = held ? 1 : 0;
+      }
+    }
+    return out;
+  };
+  const closed = sweep(sweep(built, false), true);
+
+  // The piece that holds the centre, or the one nearest it where the centre itself is open ground.
+  const [cx, cy] = frame.centre;
+  let start = -1;
+  let nearest = Infinity;
+  closed.forEach((set, at) => {
+    if (!set) return;
+    const d = distance([x0 + (at % cols) * CELL, y0 + Math.floor(at / cols) * CELL], [cx, cy]);
+    if (d < nearest) {
+      nearest = d;
+      start = at;
+    }
+  });
+  const town = new Uint8Array(cols * rows);
+  const queue = start < 0 ? [] : [start];
+  if (start >= 0) town[start] = 1;
+  for (let head = 0; head < queue.length; head++) {
+    const r = Math.floor(queue[head] / cols);
+    const c = queue[head] % cols;
+    for (let i = Math.max(0, r - 1); i <= Math.min(rows - 1, r + 1); i++) {
+      for (let j = Math.max(0, c - 1); j <= Math.min(cols - 1, c + 1); j++) {
+        const at = i * cols + j;
+        if (town[at] || !closed[at]) continue;
+        town[at] = 1;
+        queue.push(at);
+      }
+    }
+  }
+  return (x, y) => {
+    const c = Math.round((x - x0) / CELL);
+    const r = Math.round((y - y0) / CELL);
+    return c >= 0 && c < cols && r >= 0 && r < rows && town[r * cols + c] === 1;
+  };
+}
+
+/**
+ * The outer ring's outline, one point per ray: out from the centre as far as the built ground goes without a
+ * long break, a little beyond it, and never inside the ring before it.
+ */
+function builtOutline(
+  ground: Ground,
+  frame: Frame,
+  inTown: (x: number, y: number) => boolean,
+  inner: readonly Point[] | null,
+): Point[] {
+  const [cx, cy] = frame.centre;
+  const { x0, y0, x1, y1 } = ground.bounds;
+  const rays = Array.from({ length: RAYS }, (_, i) => {
+    const [c, s] = direction((i / RAYS) * 2 * Math.PI);
+    let last = 0;
+    // A ray the water ends says nothing about how far the town goes beside it.
+    let wet = false;
+    for (let d = 0; d - last <= OPEN_GAP; d += WALK) {
+      const x = cx + c * d;
+      const y = cy + s * d;
+      if (x < x0 || x > x1 || y < y0 || y > y1) break;
+      if (ground.waterGap(x, y) <= 0 || (ground.mainCourse && ground.side(x, y) !== frame.side)) wet = true;
+      if (inTown(x, y)) {
+        last = d;
+        wet = false;
+      }
+    }
+    return { c, s, wet, reach: last };
+  });
+  const reach = rays.map((r) => r.reach);
+  // Twice round each way carries a limit all the way past the seam.
+  for (const step of [1, -1]) {
+    for (let k = 0; k < 2 * RAYS; k++) {
+      const i = (((k * step) % RAYS) + RAYS) % RAYS;
+      const from = (i - step + RAYS) % RAYS;
+      if (!rays[from].wet) reach[i] = Math.min(reach[i], reach[from] + RAY_STEP);
+    }
+  }
+  // Toward water the outline is carried on past it, as far as the dry rays beside it go: the wall is then cut at
+  // the bank instead of being drawn in toward the centre.
+  const beside = (i: number, step: number) => {
+    for (let k = 1; k < RAYS; k++) {
+      const j = (((i + k * step) % RAYS) + RAYS) % RAYS;
+      if (!rays[j].wet) return reach[j];
+    }
+    return 0;
+  };
+  return smoothed(
+    rays.map(({ c, s, wet }, i): Point => {
+      const before = inner ? distance(inner[i], frame.centre) : 0;
+      const built = wet ? Math.max(reach[i], beside(i, 1), beside(i, -1)) : reach[i];
+      const d = Math.max(built, before) + MARGIN;
+      return [cx + c * d, cy + s * d];
+    }),
+  );
+}
+
+function smoothed(outlinePoints: Point[]): Point[] {
+  let points = outlinePoints;
   for (let pass = 0; pass < 3; pass++) {
     points = points.map((q, i): Point => {
       const p = points[(i + RAYS - 1) % RAYS];
@@ -315,6 +492,8 @@ export interface WallInput {
   tuning: Tuning;
   ground: Ground;
   frame: Frame;
+  /** Where the town has built: the outer ring follows it. */
+  settlement: Settlement;
   /** Ground the wall runs round: landmark claims and locked things. */
   keepOut?: readonly Reserve[];
   /** Gate pins: each is a constraint the wall comes to. */
@@ -322,7 +501,7 @@ export interface WallInput {
 }
 
 export function contourWalls(input: WallInput): Corridor[] {
-  const { seed, tuning, ground, frame } = input;
+  const { seed, tuning, ground, frame, settlement } = input;
   const keepOut = input.keepOut ?? [];
   const [cx, cy] = frame.centre;
   const { x0, y0, x1, y1 } = ground.bounds;
@@ -342,21 +521,16 @@ export function contourWalls(input: WallInput): Corridor[] {
   // A run carried on to the water stops short of any landmark on the way.
   const reaches = (p: Point) => bank(p) && pushedOut(p, keepOut) === p;
 
-  const rings = WALL_RINGS.flatMap(({ spacing }, ring) => {
+  const rings: { ring: number; raw: number; spacing: number; born: number; edge: Point[] }[] = [];
+  WALL_RINGS.forEach(({ raw: fixed, spacing }, ring) => {
     const born = tuning.wallBorn[ring];
-    // The edge is where the town has grown to by the time the ring is built.
-    const raw = born === null ? 0 : wallEdge(ring, born);
-    return born === null
-      ? []
-      : [
-          {
-            ring,
-            raw,
-            spacing,
-            born,
-            edge: outline(frame, raw, tuning.spread),
-          },
-        ];
+    if (born === null) return;
+    const isOuter = ring === WALL_RINGS.length - 1;
+    const raw = isOuter ? outerRingRaw(settlement, born) : fixed;
+    const edge = isOuter
+      ? builtOutline(ground, frame, builtGround(ground, frame, settlement, keepOut, raw), rings.at(-1)?.edge ?? null)
+      : outline(frame, raw, tuning.spread);
+    rings.push({ ring, raw, spacing, born, edge });
   });
 
   // Each gate pin goes to the ring it is near, else to the ring of its era, and the ring is bent to pass through it.

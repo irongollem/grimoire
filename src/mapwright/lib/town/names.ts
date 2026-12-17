@@ -243,13 +243,19 @@ function landmarkLabels(seed: Seed, landmarks: readonly Landmark[]): Label[] {
   });
 }
 
-function squareLabels(squares: readonly Square[]): Label[] {
+/**
+ * Only the market place is lettered: the many small open places would fill the map with "The Green". A square a
+ * lock holds with a name keeps it, so an older town's market place stays lettered where it was locked.
+ */
+function squareLabels(squares: readonly Square[], main: string, locked: ReadonlyMap<string, Label["texts"]>): Label[] {
   return squares.flatMap((square) => {
     const stages = square.stages.filter((s) => s.born <= MAX_BORN && s.ring.length > 0).sort((a, b) => a.born - b.born);
     if (stages.length === 0) return [];
     const at = mean(stages[0].ring);
+    const id = idAt("square:", at[0], at[1]);
+    if (square.id !== main && !locked.has(id)) return [];
     const texts = stages.map((s) => ({ born: s.born, text: s.kind === "green" ? "The Green" : "Market" }));
-    return [label(idAt("square:", at[0], at[1]), "square", 55, square.id, texts, at)];
+    return [label(id, "square", 55, square.id, texts, at)];
   });
 }
 
@@ -387,10 +393,23 @@ function beltPlace(
 
 /** Lots looked at when choosing which bank of the river a ward mostly lies on. */
 const ANCHOR_TRIES = 40;
+/** The share of its bank's lots that the one carrying a ward's name can see. */
+const SEES_MOST = 0.9;
 /** A ward's span stops this share of the way out to its outermost lots. */
 const LOT_INSET = 0.9;
 /** A span shorter than this says nothing, so the ward is named at one point. */
 const LEAST_SPAN = 30;
+
+/** The edges that could cut a line between two of the points: those whose box meets the points' own box. */
+function edgesAmong(points: readonly Point[], edges: readonly Segment[]): Segment[] {
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  return edges.filter(
+    ([p, q]) =>
+      Math.max(p[0], q[0]) >= x0 && Math.min(p[0], q[0]) <= x1 && Math.max(p[1], q[1]) >= y0 && Math.min(p[1], q[1]) <= y1,
+  );
+}
 
 /**
  * Where a ward's name goes, from the lots that make its ground (a ward's seed is only where its cell began, and
@@ -399,9 +418,11 @@ const LEAST_SPAN = 30;
  */
 function placeFromLots(
   centroids: readonly Point[],
-  barriers: readonly Segment[],
+  everyBarrier: readonly Segment[],
 ): { at: Point; span: Label["span"] } | null {
   if (centroids.length === 0) return null;
+  // Every line tested below runs between points inside the lots' own box.
+  const barriers = edgesAmong(centroids, everyBarrier);
   const sorted = [...centroids].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const every = Math.max(1, Math.floor(sorted.length / ANCHOR_TRIES));
   let anchor = sorted[0];
@@ -415,15 +436,12 @@ function placeFromLots(
   }
   const side = sorted.filter((q) => !blocked(anchor, q, barriers));
   const [mx, my] = mean(side);
-  let at = side[0];
-  let nearest = Infinity;
-  for (const q of side) {
-    const gap = (q[0] - mx) * (q[0] - mx) + (q[1] - my) * (q[1] - my);
-    if (gap < nearest) {
-      nearest = gap;
-      at = q;
-    }
-  }
+  // Being seen from the anchor is not enough: behind the corner of a wall a lot sees much less of the ward than
+  // the anchor does, so the name takes the first lot out from the mean that sees nearly all of it.
+  const gap = ([x, y]: Point) => (x - mx) * (x - mx) + (y - my) * (y - my);
+  const outward = [...side].sort((a, b) => gap(a) - gap(b));
+  const open = (from: Point) => side.filter((q) => !blocked(from, q, barriers)).length >= SEES_MOST * side.length;
+  const at = outward.slice(0, ANCHOR_TRIES).find(open) ?? outward[0];
   let sxx = 0;
   let sxy = 0;
   let syy = 0;
@@ -564,6 +582,8 @@ export function makeLabels(input: {
   stems: ReadonlyMap<string, string | null>;
   landmarks: readonly Landmark[];
   squares: readonly Square[];
+  /** The id of the market place's square, the one that is lettered. */
+  mainSquare: string;
   walls: readonly Wall[];
   wards: readonly Ward[];
   water: readonly WaterBody[];
@@ -578,7 +598,7 @@ export function makeLabels(input: {
     ...waterLabels(seed, input.water, input.riverName),
     ...streetLabels(seed, input.roads, input.stems, locked),
     ...landmarkLabels(seed, input.landmarks),
-    ...squareLabels(input.squares),
+    ...squareLabels(input.squares, input.mainSquare, locked),
     ...districtLabels(seed, input.centre, input.crossing, input.walls, input.wards, input.water, input.lots),
   ];
   for (const entry of labels) {

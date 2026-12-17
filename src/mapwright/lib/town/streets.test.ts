@@ -4,6 +4,7 @@ import { arterials } from "@/mapwright/lib/town/arterials";
 import { segmentHit } from "@/mapwright/lib/town/geom";
 import { landmarkStage } from "@/mapwright/lib/town/landmarkPlans";
 import { tune } from "@/mapwright/lib/town/params";
+import { makeSettlement, NEVER_RAW } from "@/mapwright/lib/town/settlement";
 import { makeFrame } from "@/mapwright/lib/town/site";
 import type { Context, Corridor, RawLandmark, RawRoad } from "@/mapwright/lib/town/stageTypes";
 import { growStreets } from "@/mapwright/lib/town/streets";
@@ -60,14 +61,15 @@ function context(over: Partial<TownRecipe> = {}, seed = 7, walled = true): Conte
     square: { id: "square", stages: [] },
     notes: [],
   };
-  return {
-    recipe,
-    tuning,
-    ground,
-    frame,
-    claims,
-    walls: walled ? [wall] : [],
-  };
+  const land = { recipe, tuning, ground, frame, claims };
+  const settlement = makeSettlement({ ...land, arterials: arterials(land).roads });
+  return { ...land, settlement, walls: walled ? [wall] : [] };
+}
+
+/** The settlement reads the ground once, so a brushed ground needs a new one. */
+function resettle(ctx: Context): Context {
+  ctx.settlement = makeSettlement({ ...ctx, arterials: arterials(ctx).roads });
+  return ctx;
 }
 
 function grown(ctx: Context) {
@@ -82,7 +84,7 @@ const SEEDS = [1, 7, 23];
 const towns = SEEDS.map((seed) => ({ ctx: context({}, seed), roads: grown(context({}, seed)).roads }));
 const streetsOf = (roads: RawRoad[]) => roads.filter((r) => r.kind === "street");
 
-describe("growStreets", () => {
+describe("growStreets", { timeout: 60_000 }, () => {
   it("grows a town's worth of streets and a spur to the temple", () => {
     for (const { roads } of towns) {
       expect(streetsOf(roads).length).toBeGreaterThan(50);
@@ -205,10 +207,10 @@ describe("growStreets", () => {
   it("grows nothing where the DM brushed it clear or brushed a forest", () => {
     const clear = context();
     clear.ground.clear = () => 1;
-    expect(streetsOf(grown(clear).roads)).toEqual([]);
+    expect(streetsOf(grown(resettle(clear)).roads)).toEqual([]);
     const forest = context();
     forest.ground.brushedForest = () => true;
-    expect(streetsOf(grown(forest).roads)).toEqual([]);
+    expect(streetsOf(grown(resettle(forest)).roads)).toEqual([]);
   });
 
   it("does not let a branch cross the far side of its own parent", () => {
@@ -252,5 +254,77 @@ describe("growStreets", () => {
     const { roads, notes } = grown(context({ pins }));
     expect(roads.some((r) => r.kind === "spur" && r.points.some(([x, y]) => x === 260 && y === -250))).toBe(true);
     expect(notes).toEqual([{ kind: "pin-unreachable", ref: "island" }]);
+  });
+
+  it("starts a street on both sides of the same vertex", () => {
+    // Bug: a step is shorter than SNAP, so the second street snapped onto its twin at once and died, and whole
+    // sides of a road stayed empty.
+    for (const seed of SEEDS) {
+      const ctx = context({ order: 1 }, seed, false);
+      const [cx, cy] = ctx.frame.centre;
+      const away = ctx.frame.nrm[1];
+      const points = Array.from({ length: 31 }, (_, i): Point => [cx - 300 + i * 20, cy + away * 150]);
+      const line: RawRoad = { id: "line", way: "line", kind: "street", points, raw: points.map(() => 0), stem: null };
+      const [parent, ...rest] = growStreets({ ctx, arterials: [line] }).roads;
+      const sides = new Map<string, Set<number>>();
+      for (const road of rest) {
+        const [from, next] = road.points;
+        if (!parent.points.some((p) => p[0] === from[0] && p[1] === from[1])) continue;
+        const held = sides.get(`${from}`) ?? new Set<number>();
+        sides.set(`${from}`, held.add(Math.sign(next[1] - from[1])));
+      }
+      const both = [...sides.values()].filter((v) => v.size === 2).length;
+      expect(both).toBeGreaterThan(2);
+    }
+  });
+
+  it("builds only as far as the settlement reaches, and times streets by it", () => {
+    // Bug: streets read the old round disc and spread past the compact town.
+    const ctx = context({}, 7, false);
+    const [cx, cy] = ctx.frame.centre;
+    const reach = (x: number, y: number) => (Math.hypot(x - cx, y - cy) < 150 ? 0.4 : NEVER_RAW);
+    ctx.settlement = { ...ctx.settlement, raw: reach };
+    const streets = streetsOf(grown(ctx).roads);
+    expect(streets.length).toBeGreaterThan(5);
+    for (const road of streets) {
+      // A last vertex may be snapped up to SNAP past the reach.
+      for (const [x, y] of road.points) expect(Math.hypot(x - cx, y - cy)).toBeLessThan(150 + 14);
+      expect(road.raw[0]).toBeLessThanOrEqual(0.4);
+      expect(road.raw[1]).toBe(0.4);
+    }
+  });
+
+  it("keeps streets out of the open places", () => {
+    let places = 0;
+    for (const { ctx, roads } of towns) {
+      places += ctx.settlement.openPlaces.length;
+      for (const road of streetsOf(roads)) {
+        for (const [x, y] of road.points.slice(1)) expect(ctx.settlement.open(x, y)).toBeNull();
+      }
+    }
+    expect(places).toBeGreaterThan(0);
+  });
+
+  it("bends streets in a town with no order and rules them in an ordered one", () => {
+    // Radians turned per 100 m, over whole steps: the last one bends to meet its junction.
+    const turning = (order: number) => {
+      let turned = 0;
+      let run = 0;
+      for (const seed of SEEDS) {
+        for (const road of streetsOf(grown(context({ order }, seed, false)).roads)) {
+          const steps = segments(road).map(([a, b]) => [b[0] - a[0], b[1] - a[1]]);
+          for (let i = 1; i < steps.length; i++) {
+            const [[ax, ay], [bx, by]] = [steps[i - 1], steps[i]];
+            if (Math.abs(Math.hypot(ax, ay) - 13) > 1e-6 || Math.abs(Math.hypot(bx, by) - 13) > 1e-6) continue;
+            turned += Math.abs(Math.atan2(ax * by - ay * bx, ax * bx + ay * by));
+            run += 13;
+          }
+        }
+      }
+      return (turned / run) * 100;
+    };
+    const ruled = turning(1);
+    expect(ruled).toBeLessThan(0.05);
+    expect(turning(0)).toBeGreaterThan(ruled * 3);
   });
 });

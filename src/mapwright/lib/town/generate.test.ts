@@ -54,9 +54,10 @@ const shape = (value: unknown): unknown =>
  * Where a line leaves another. A street joining a road puts a vertex in it without moving it, so lines are
  * compared by shape: every vertex of each lies on the other.
  */
+// 0.015 m: a junction and the ends of its segment are each rounded to a centimetre.
 const strays = (a: Point[], b: Point[]) => [
-  ...a.filter(([x, y]) => nearestOnPolyline(b, x, y).distance > 0.01),
-  ...b.filter(([x, y]) => nearestOnPolyline(a, x, y).distance > 0.01),
+  ...a.filter(([x, y]) => nearestOnPolyline(b, x, y).distance > 0.015),
+  ...b.filter(([x, y]) => nearestOnPolyline(a, x, y).distance > 0.015),
 ];
 const great = (model: TownModel) => model.roads.filter((r) => r.kind === "arterial" || r.kind === "bridge");
 /** The great roads that are not where they were, each with the first places it differs. */
@@ -250,13 +251,16 @@ describe("a slider changes only what it is about", { timeout: 40_000 }, () => {
     expect(b.blocks.map((block) => block.ring)).toEqual(a.blocks.map((block) => block.ring));
   });
 
-  it("keeps the site, the landmarks and the walls under order", () => {
+  it("keeps the site, the landmarks and the inner walls under order", () => {
     // Bug: the straightness of streets moving what was placed before any street.
     const a = onLand({ order: 0.1 });
     const b = onLand({ order: 0.9 });
     expect(fixed(b)).toEqual(fixed(a));
     expect(marks(b)).toEqual(marks(a));
-    expect(wallRuns(b)).toEqual(wallRuns(a));
+    // The outer ring goes round what has been built, streets and all, so only the two inner rings hold.
+    const inner = (model: TownModel) => wallRuns(model).filter((_, i) => model.walls[i].ring < 2);
+    expect(inner(a)).toHaveLength(2);
+    expect(inner(b)).toEqual(inner(a));
   });
 });
 

@@ -10,31 +10,50 @@ import { arterials } from "@/mapwright/lib/town/arterials";
 import { traceBlocks } from "@/mapwright/lib/town/blocks";
 import { buildHouses } from "@/mapwright/lib/town/buildings";
 import { rankClock } from "@/mapwright/lib/town/clock";
-import { ringCentroid } from "@/mapwright/lib/town/geom";
+import { pointInRing, ringCentroid } from "@/mapwright/lib/town/geom";
 import { gradeRoads } from "@/mapwright/lib/town/grading";
 import { makeGround } from "@/mapwright/lib/town/ground";
 import { claimLandmarks } from "@/mapwright/lib/town/landmarks";
 import { holdClaims, layLocks, lockedNames, lockedThings, lockedTrees } from "@/mapwright/lib/town/locks";
 import { makeLabels } from "@/mapwright/lib/town/names";
 import { makeOutskirts } from "@/mapwright/lib/town/outskirts";
-import { SOULS_PER_DWELLING, tune } from "@/mapwright/lib/town/params";
+import { MAX_BORN, SOULS_PER_DWELLING, tune } from "@/mapwright/lib/town/params";
+import { clearOfRuns } from "@/mapwright/lib/town/openPlaces";
+import { makeSettlement } from "@/mapwright/lib/town/settlement";
 import { makeFrame } from "@/mapwright/lib/town/site";
-import type { Claims, Context, Ground, RawBuilding, RawLot, RawRoad, Reserve, ToBorn } from "@/mapwright/lib/town/stageTypes";
+import type {
+  Claims,
+  Context,
+  Corridor,
+  Ground,
+  LandContext,
+  OpenPlace,
+  RawBuilding,
+  RawLot,
+  RawRoad,
+  Reserve,
+  Settlement,
+  ToBorn,
+} from "@/mapwright/lib/town/stageTypes";
 import { growStreets } from "@/mapwright/lib/town/streets";
-import { contourWalls, gateWalls } from "@/mapwright/lib/town/walls";
+import { contourWalls, gateWalls, outerRingRaw } from "@/mapwright/lib/town/walls";
 import { assignWards } from "@/mapwright/lib/town/wards";
 import {
   NEVER,
   type Building,
   type Grid,
   type Lot,
+  type Square,
   type TownModel,
   type TownRecipe,
   type Wall,
 } from "@/mapwright/public/town";
+import type { Point } from "@/mapwright/public/types";
 
 /** How far round a lot the paint counts the ground as built on. */
 const REACHED = 30;
+/** How far an open place stands off a wall's line. */
+const WALL_CLEARANCE = 6;
 
 /** Keys whose numbers are not metres: dates on the born clock, angles, a shade, and grids already tidied. */
 const NOT_METRES = new Set(["born", "gone", "since", "dwellingBorn", "angle", "shade", "ground", "trees", "relief"]);
@@ -75,24 +94,31 @@ export function townOnGround(recipe: TownRecipe, ground: Ground): TownModel {
   // Rounded here, ahead of everything that is drawn from them: a lock holds the landmarks as the model gave
   // them, centimetres, so a landmark generated fresh must stand on the same ones for the streets to meet it alike.
   const claims = toCentimetres(holdClaims(claimLandmarks({ recipe, ground, frame }), recipe.locks, frame), keep);
+  const land: LandContext = { recipe, tuning, ground, frame, claims };
+  const great = arterials(land);
+  const settlement = makeSettlement({ ...land, arterials: great.roads });
   const walls = contourWalls({
     seed: recipe.seed,
     tuning,
     ground,
     frame,
+    settlement,
     keepOut: wallKeepOut(claims, recipe.locks),
     pins: recipe.pins,
   });
-  const context: Context = { recipe, tuning, ground, frame, claims, walls };
+  const context: Context = { ...land, settlement, walls };
 
-  const great = arterials(context);
   const streets = growStreets({ ctx: context, arterials: great.roads });
-  const { walls: gated, notes: gateNotes } = gateWalls({ corridors: walls, roads: streets.roads, pins: recipe.pins });
   const houses = buildHouses({ ctx: context, roads: streets.roads });
 
   const clock = rankClock(houses.buildings.map((b) => ({ id: b.id, raw: b.born })));
   const { toBorn } = clock;
   const grownHouses = dated(houses.lots, houses.buildings, clock.bornOf, toBorn);
+  const { walls: gated, notes: gateNotes } = gateWalls({
+    corridors: datedOuterRing(walls, settlement, tuning.wallBorn[2], toBorn),
+    roads: streets.roads,
+    pins: recipe.pins,
+  });
 
   const graded = gradeRoads({ roads: streets.roads, toBorn, frame });
   const marks = claims.landmarks.map((mark) => ({
@@ -102,7 +128,10 @@ export function townOnGround(recipe: TownRecipe, ground: Ground): TownModel {
       return { ...s, born, parts: s.parts.map((part) => ({ ...part, born })) };
     }),
   }));
-  const squares = [{ ...claims.square, stages: claims.square.stages.map((s) => ({ ...s, born: toBorn(s.born) })) }];
+  const squares = [
+    { ...claims.square, stages: claims.square.stages.map((s) => ({ ...s, born: toBorn(s.born) })) },
+    ...openSquares(settlement.openPlaces, ground, gated.flatMap((wall) => wall.runs), recipe.locks, toBorn),
+  ];
   const crossings = great.bridges.map((bridge) => ({
     ...bridge,
     stages: bridge.stages.map((s) => ({ ...s, born: toBorn(s.born) })),
@@ -138,6 +167,7 @@ export function townOnGround(recipe: TownRecipe, ground: Ground): TownModel {
     lots: town.lots,
     blocks: traceBlocks(roads),
     lockRings: recipe.locks.map((lock) => lock.ring),
+    nuclei: settlement.nuclei,
   });
 
   const outskirts = makeOutskirts({
@@ -145,6 +175,7 @@ export function townOnGround(recipe: TownRecipe, ground: Ground): TownModel {
     tuning,
     ground,
     frame,
+    settlement,
     claims,
     roads: streets.roads,
     buildings: houses.buildings,
@@ -168,6 +199,7 @@ export function townOnGround(recipe: TownRecipe, ground: Ground): TownModel {
     stems: stemsOf(streets.roads),
     landmarks,
     squares: town.squares,
+    mainSquare: claims.square.id,
     walls: townWalls,
     wards,
     water: ground.water,
@@ -199,6 +231,17 @@ export function townOnGround(recipe: TownRecipe, ground: Ground): TownModel {
   return toCentimetres(model, keep);
 }
 
+/**
+ * The outer ring is raised when the town has in fact filled the ground it goes round, which the clock knows
+ * better than the estimate that drew it. A date too late to draw stays as fortification set it.
+ */
+export function datedOuterRing(walls: Corridor[], settlement: Settlement, target: number | null, toBorn: ToBorn): Corridor[] {
+  if (target === null) return walls;
+  const born = toBorn(outerRingRaw(settlement, target));
+  if (born >= NEVER || born > MAX_BORN - 0.03) return walls;
+  return walls.map((wall) => (wall.ring === 2 ? { ...wall, born } : wall));
+}
+
 /** The ground a wall runs round: every landmark's claim and every locked house or landmark. */
 function wallKeepOut(claims: Claims, locks: TownRecipe["locks"]): Reserve[] {
   const { rings, discs } = lockedThings(locks);
@@ -211,6 +254,30 @@ function wallKeepOut(claims: Claims, locks: TownRecipe["locks"]): Reserve[] {
       return { x, y, r: Math.max(...ring.map(([px, py]) => Math.sqrt((px - x) * (px - x) + (py - y) * (py - y)))) };
     }),
   ];
+}
+
+/**
+ * The open places as squares: none on ground brushed empty, none that a wall or a locked house stands on, none
+ * the town never reaches.
+ */
+function openSquares(
+  places: readonly OpenPlace[],
+  ground: Ground,
+  runs: readonly Point[][],
+  locks: TownRecipe["locks"],
+  toBorn: ToBorn,
+): Square[] {
+  const locked = locks.flatMap((lock) => lock.buildings.flatMap((b) => b.parts.flatMap((part) => part.ring)));
+  // One a lock holds is replaced by the lock's own copy where it stands (locks.ts), house or no house.
+  const held = new Set(locks.flatMap((lock) => lock.squares.map((square) => square.id)));
+  return clearOfRuns(places, runs, WALL_CLEARANCE)
+    // The middle and every corner, asked exactly: the settlement's 20 m grid steps over a small brush dab.
+    .filter(({ x, y, square }) => [[x, y], ...square.stages[0].ring].every(([px, py]) => ground.clear(px, py) <= 0.5))
+    .filter(({ square }) => held.has(square.id) || !locked.some(([x, y]) => pointInRing(square.stages[0].ring, x, y)))
+    .flatMap(({ square }) => {
+      const stages = square.stages.map((s) => ({ ...s, born: toBorn(s.born) })).filter((s) => s.born <= MAX_BORN);
+      return stages.length ? [{ ...square, stages }] : [];
+    });
 }
 
 /** Houses and their lots on the born clock. A house the town never grows big enough for is left out. */

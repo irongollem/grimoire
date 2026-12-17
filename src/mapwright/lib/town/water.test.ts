@@ -3,7 +3,7 @@ import { nearestOnSegment } from "@/mapwright/lib/polyline";
 import type { Course } from "@/mapwright/lib/strokes";
 import type { TerrainWindow } from "@/mapwright/lib/terrain";
 import { pointInRing } from "@/mapwright/lib/town/geom";
-import { drainPuddles, indexCourses, SITE_COAST_ID, waterBodies } from "@/mapwright/lib/town/water";
+import { drainPuddles, indexCourses, waterBodies } from "@/mapwright/lib/town/water";
 import type { Point, Stroke } from "@/mapwright/public/types";
 
 /** A window of 8 m nodes from the origin, dry (1) but for the nodes `wet` picks (-1). */
@@ -24,8 +24,12 @@ const sheetBounds = (window: TerrainWindow) => ({
   x1: (window.cols - 1) * window.step,
   y1: (window.rows - 1) * window.step,
 });
-const bodies = (window: TerrainWindow, courses: Course[] = [], siteIds: ReadonlySet<string> = none) =>
-  waterBodies({ courses, window, bounds: sheetBounds(window), proposedIds: none, siteIds, painted: [] });
+const bodies = (
+  window: TerrainWindow,
+  courses: Course[] = [],
+  seaward: ((x: number, y: number) => boolean) | null = null,
+) => waterBodies({ courses, window, bounds: sheetBounds(window), proposedIds: none, siteIds: none, seaward, painted: [] });
+const everywhere = () => true;
 
 const pond = (c: number, r: number) => c >= 3 && c <= 4 && r >= 3 && r <= 4;
 
@@ -75,6 +79,7 @@ describe("waterBodies", () => {
       bounds: sheetBounds(sheet(() => false)),
       proposedIds: new Set(["site-river-0", "proposed-river"]),
       siteIds: new Set(["site-river-0"]),
+      seaward: null,
       painted: [],
     });
     expect(out.map((body) => body.source)).toEqual(["site", "seed", "brush"]);
@@ -88,9 +93,16 @@ describe("waterBodies", () => {
 
   it("calls a shore running off a coastal sheet the sea, and a pond still a lake", () => {
     const window = sheet((c, r) => r <= 1 || (c >= 3 && c <= 4 && r >= 5 && r <= 6));
-    const kinds = bodies(window, [], new Set([SITE_COAST_ID])).map((body) => body.kind);
+    const kinds = bodies(window, [], everywhere).map((body) => body.kind);
     expect(kinds).toEqual(["sea", "lake"]);
     expect(bodies(window).map((body) => body.kind)).toEqual(["lake", "lake"]);
+  });
+
+  it("leaves a mere running off the landward edge of a coastal sheet a lake", () => {
+    // Bug: on a coast with wet land, every mere that touches the sheet's edge named and drawn as sea.
+    const window = sheet((_, r) => r <= 1 || r >= 7);
+    const north = (_: number, y: number) => y < 32;
+    expect(bodies(window, [], north).map((body) => body.kind)).toEqual(["sea", "lake"]);
   });
 });
 
@@ -118,7 +130,7 @@ describe("waterBodies area", () => {
 
   it("calls a sheet that is all sea one sea, filled", () => {
     // Bug: water with no shore on the sheet dropped as a sliver.
-    const [sea] = bodies(sheet(() => true), [], new Set([SITE_COAST_ID]));
+    const [sea] = bodies(sheet(() => true), [], everywhere);
     expect(sea.kind).toBe("sea");
     expect(filled(sea.area, 32, 32)).toBe(true);
   });

@@ -1,6 +1,6 @@
 /*
  * The water a town model carries: one river body per course, and one body for each other stretch of wet ground
- * in the sampled height window (brushed water, lakes of the noise, the sea of a site's coast), each with its
+ * in the sampled height window (brushed water, lakes of the noise and of wet land, the sea), each with its
  * shores and the rings to fill. Also the segment grid that ground.ts and this file use to find the nearest
  * course without scanning every segment.
  */
@@ -11,9 +11,6 @@ import { pointInRing, ringArea } from "@/mapwright/lib/town/geom";
 import { clamp, idAt } from "@/mapwright/lib/town/params";
 import type { WaterBody } from "@/mapwright/public/town";
 import type { Point, Rect, Stroke } from "@/mapwright/public/types";
-
-/** In `siteIds` when the site has a coast: shores that run off the window are then the sea's. */
-export const SITE_COAST_ID = "site-coast";
 
 /** A contour point this close to a river's bank is that river's shore, not a lake's. */
 export const BANK_MARGIN = 8;
@@ -482,10 +479,12 @@ export function waterBodies(input: {
   bounds: Rect;
   proposedIds: ReadonlySet<string>;
   siteIds: ReadonlySet<string>;
+  /** Null without a coast. Water that runs off the window on its sea side is the sea. */
+  seaward: ((x: number, y: number) => boolean) | null;
   /** The DM's water strokes: a shore they reach is a painted lake. */
   painted: readonly Stroke[];
 }): WaterBody[] {
-  const { courses, window, bounds, proposedIds, siteIds, painted } = input;
+  const { courses, window, bounds, proposedIds, siteIds, seaward, painted } = input;
   const taken = new Set<string>();
   const unique = (id: string): string => {
     let out = id;
@@ -508,7 +507,6 @@ export function waterBodies(input: {
   });
 
   const index = indexCourses(courses);
-  const coast = siteIds.has(SITE_COAST_ID);
   const { cols, rows, ix0, iy0, step } = window;
   /** Beyond the window: the dry border the rings were closed with. */
   const beyond = (x: number, y: number) =>
@@ -521,7 +519,7 @@ export function waterBodies(input: {
       .filter((line) => line.length >= 4);
     // A sliver with no shore worth the name. Water with no shore on the sheet at all is large.
     if (banks.length === 0 && Math.abs(ringArea(area[0])) < MIN_LAKE) return [];
-    const sea = coast && rings[0].some(([x, y]) => beyond(x, y));
+    const sea = seaward !== null && rings[0].some(([x, y]) => beyond(x, y) && seaward(x, y));
     const kind = sea ? "sea" : "lake";
     // A shore point lies up to a node beyond the last wet one.
     const brushed = !sea && rings[0].some(([x, y]) => paintedAt(painted, x, y, step));

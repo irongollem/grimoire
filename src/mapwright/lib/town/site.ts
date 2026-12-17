@@ -82,7 +82,20 @@ export function makeFrame(input: { recipe: TownRecipe; ground: Ground; tuning: T
   }
   const side = ground.side(centre[0], centre[1]);
 
+  // The last answer is kept: sAt asks for the same point its caller has just asked about, and each costs a river
+  // lookup.
+  let lastX = Number.NaN;
+  let lastY = Number.NaN;
+  let last = 0;
   function sBase(x: number, y: number): number {
+    if (x === lastX && y === lastY) return last;
+    lastX = x;
+    lastY = y;
+    last = baseAt(x, y);
+    return last;
+  }
+
+  function baseAt(x: number, y: number): number {
     const d = distance(x, y, centre[0], centre[1]);
     let s = 0;
     if (d > 0) {

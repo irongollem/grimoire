@@ -4,7 +4,7 @@ import { segmentHit } from "@/mapwright/lib/town/geom";
 import { arterials } from "@/mapwright/lib/town/arterials";
 import { tune } from "@/mapwright/lib/town/params";
 import { makeFrame } from "@/mapwright/lib/town/site";
-import type { Context, RawRoad, Reserve } from "@/mapwright/lib/town/stageTypes";
+import type { LandContext, RawRoad, Reserve } from "@/mapwright/lib/town/stageTypes";
 import { testGround } from "@/mapwright/lib/town/testGround";
 import type { TownRecipe } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
@@ -14,7 +14,7 @@ const RIVER = { y: 40, halfWidth: 15 };
 function context(
   over: Partial<TownRecipe> = {},
   options: { river?: typeof RIVER | null; reserves?: Reserve[]; seed?: number } = {},
-): Context {
+): LandContext {
   const { river = RIVER, reserves = [], seed = 7 } = options;
   const recipe: TownRecipe = {
     seed,
@@ -38,7 +38,7 @@ function context(
     square: { id: "square", stages: [] },
     notes: [],
   };
-  return { recipe, tuning, ground, frame, claims, walls: [] };
+  return { recipe, tuning, ground, frame, claims };
 }
 
 function segments(road: RawRoad): [Point, Point][] {

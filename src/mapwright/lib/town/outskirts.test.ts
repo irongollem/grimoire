@@ -3,6 +3,7 @@ import { nearestOnSegment } from "@/mapwright/lib/polyline";
 import { pointInRing } from "@/mapwright/lib/town/geom";
 import { townOnGround } from "@/mapwright/lib/town/generate";
 import { makeOutskirts } from "@/mapwright/lib/town/outskirts";
+import { NEVER_RAW } from "@/mapwright/lib/town/settlement";
 import type { Claims, Frame, Ground, RawLot, RawRoad, ToBorn } from "@/mapwright/lib/town/stageTypes";
 import { testGround } from "@/mapwright/lib/town/testGround";
 import { NEVER, TREE_KINDS, type Building, type TownRecipe } from "@/mapwright/public/town";
@@ -40,6 +41,8 @@ function claims(reserves: Claims["reserves"] = []): Claims {
 }
 
 const toBorn: ToBorn = (raw) => (raw > 1 ? NEVER : raw);
+/** Ground the town never comes to. */
+const beyond = { raw: () => NEVER_RAW };
 
 function make(over: Partial<Parameters<typeof makeOutskirts>[0]> = {}, greenery = 0.5) {
   return makeOutskirts({
@@ -47,6 +50,8 @@ function make(over: Partial<Parameters<typeof makeOutskirts>[0]> = {}, greenery 
     tuning: { order: null, spread: 1, gapScale: 1, wallBorn: [null, null, null], greenery },
     ground: ground(),
     frame: frame(),
+    // With no suburbs the town arrives where the frame says.
+    settlement: { raw: over.frame?.sAt ?? frame().sAt },
     claims: claims(),
     roads: [],
     buildings: [],
@@ -202,7 +207,7 @@ describe("makeOutskirts", { timeout: 60_000 }, () => {
 
   it("keeps fields out of the woods", () => {
     const wooded = ground({}, { cover: (x) => (x > 0 ? 1 : 0) });
-    const { fields } = make({ ground: wooded, frame: frame(1.5, 0.8) });
+    const { fields } = make({ ground: wooded, frame: frame(1.5, 0.8), settlement: beyond });
     expect(fields.length).toBeGreaterThan(20);
     expect(fields.flatMap((f) => f.ring).every(([x]) => x <= 0)).toBe(true);
   });
@@ -235,7 +240,7 @@ describe("makeOutskirts", { timeout: 60_000 }, () => {
 
   it("keeps the fields past the last streets for good", () => {
     // Bug: the ranked clock reaches far farms, so a city would lose every field round it.
-    const { fields } = make({ frame: frame(2, 2), toBorn: (raw) => raw / 4 });
+    const { fields } = make({ frame: frame(2, 2), settlement: beyond, toBorn: (raw) => raw / 4 });
     expect(fields.length).toBeGreaterThan(20);
     expect(fields.every((f) => f.gone === NEVER)).toBe(true);
   });
@@ -245,11 +250,38 @@ describe("makeOutskirts", { timeout: 60_000 }, () => {
       expect([tree.born, tree.kind]).toEqual([0, "lone"]);
       expect(tree.gone).toBeCloseTo(0.95, 9);
     }
-    const wooded = make({ ground: ground({}, { cover: () => 1 }), frame: frame(1.5, 0.8) });
+    const wooded = make({ ground: ground({}, { cover: () => 1 }), frame: frame(1.5, 0.8), settlement: beyond });
     const woods = trees(wooded.trees);
     // A 1000 m square holds about 15,600 lattice nodes of 8 m, and four in five are planted.
     expect(woods.length).toBeGreaterThan(11000);
     expect(woods.filter((t) => t.gone === NEVER && t.kind === "wood").length).toBeGreaterThan(11000);
+  });
+
+  /** A small centre out in the country, which the town's own spread (sAt) never reaches. */
+  const hamlet = { x: 200, y: 200, r: 150 };
+  const inHamlet = (x: number, y: number) => Math.hypot(x - hamlet.x, y - hamlet.y) < hamlet.r;
+  const settled = { raw: (x: number, y: number) => (inHamlet(x, y) ? 0.6 : NEVER_RAW) };
+
+  it("gives up the fields of a small centre when it is settled, and tills the country round it", () => {
+    // Bug: tilling ended by the town's distance alone, so strips stayed ploughed across a suburb.
+    const { fields } = make({ frame: frame(1.3, NEVER_RAW), settlement: settled });
+    const middle = (ring: Point[]): Point => [(ring[0][0] + ring[12][0]) / 2, (ring[0][1] + ring[12][1]) / 2];
+    const goneNear = fields.filter((f) => {
+      const [x, y] = middle(f.ring);
+      return Math.hypot(x - hamlet.x, y - hamlet.y) < hamlet.r - 60;
+    });
+    expect(goneNear.length).toBeGreaterThan(0);
+    for (const field of goneNear) expect(field.gone).toBeCloseTo(0.5, 9);
+    expect(fields.filter((f) => f.gone === NEVER).length).toBeGreaterThan(20);
+  });
+
+  it("grows no wood on the ground of a small centre", () => {
+    // Bug: woods kept off the town's own spread only, so a suburb stood in a forest.
+    const wooded = ground({}, { cover: () => 1 });
+    const found = trees(make({ ground: wooded, frame: frame(1.5, NEVER_RAW), settlement: settled }).trees);
+    const woods = found.filter((t) => t.kind === "wood");
+    expect(woods.length).toBeGreaterThan(5000);
+    expect(woods.filter((t) => inHamlet(t.x, t.y))).toEqual([]);
   });
 
   it("drops a lone tree the town had reached by the founding", () => {

@@ -67,6 +67,24 @@ export interface TownLock {
   walls: { ring: number; kind: Wall["kind"]; born: number; runs: Point[][]; gates: Gate[]; towers: Point[] }[];
 }
 
+/**
+ * The lie of the land a town is put on. Every field is optional and an absent `land` is today's ground exactly.
+ * The DM's brush and pins outrank all of it, and `site.coast` outranks `sea`.
+ */
+export interface TownLand {
+  /** Absent is lowland. */
+  form?: "lowland" | "hills" | "mountains";
+  /** 0..1, how much water lies on the land. */
+  wet?: number;
+  /** A sea on one side of the sheet. */
+  sea?: {
+    /** Radians from the sheet's centre toward the sea, 0 east, y south. Absent: the seed picks. */
+    bearing?: number;
+    /** Metres from the centre to the shore. Absent is 700; the least is 150. */
+    distance?: number;
+  };
+}
+
 /** What the generator reads. Hand and paint are not here, so they cannot reach the model. */
 export interface TownRecipe extends RecipeCore<TownStrokeKind, TownPinKind> {
   /** Chooses the moment shown. `generateTown` never reads it. */
@@ -79,6 +97,7 @@ export interface TownRecipe extends RecipeCore<TownStrokeKind, TownPinKind> {
   greenery: number;
   locks: TownLock[];
   site?: TownSite;
+  land?: TownLand;
   /** The DM's own names, by label id. */
   names?: Record<string, string>;
 }

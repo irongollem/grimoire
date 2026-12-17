@@ -2,7 +2,7 @@
  * What the stages of the town generator hand each other. `raw` is raw time (params.ts); it becomes `born` only
  * when clock.ts has ranked the dwellings. Nothing here leaves the generator.
  *
- * The stages in order: ground, site, landmarks, wall contours, arterials, streets, gates, buildings,
+ * The stages in order: ground, site, landmarks, arterials, settlement, wall contours, streets, gates, buildings,
  * then the clock, then grading, locks, blocks, wards, outskirts and names.
  */
 import type { Course } from "@/mapwright/lib/strokes";
@@ -120,12 +120,67 @@ export interface SegmentIndex {
   near(x: number, y: number, radius: number): RoadSegment[];
 }
 
-export interface Context {
+/** What is known before the great roads are laid. */
+export interface LandContext {
   recipe: TownRecipe;
   tuning: Tuning;
   ground: Ground;
   frame: Frame;
   claims: Claims;
+}
+
+/** The traits of one quarter of the town, the same all over it. */
+export interface Quarter {
+  /** Multiplies block size, 0.75 to 1.6. */
+  grain: number;
+  /** Multiplies plot size, 0.8 to 1.5. */
+  plot: number;
+  /** Multiplies the gap between houses, 0.7 to 1.6. */
+  gap: number;
+  /** Share of the ground left open, 0 to 0.25. */
+  open: number;
+  /** Multiplies how far streets bend, 0.6 to 1.8. */
+  bend: number;
+}
+
+/** A small centre out along a great road, which settles before the ground round it. */
+export interface Nucleus {
+  x: number;
+  y: number;
+  /** Raw time it is settled. */
+  raw: number;
+  /** Metres it reaches. */
+  radius: number;
+  road: string;
+}
+
+/** A churchyard, garden or lesser market that keeps its ground open. */
+export interface OpenPlace {
+  x: number;
+  y: number;
+  /** Its ring lies inside this. */
+  radius: number;
+  /** One stage, its `born` in raw time. */
+  square: Square;
+}
+
+/** Where the town may build and when it gets there. settlement.ts makes it, once, on a 20 m grid. */
+export interface Settlement {
+  /** Dry, not cleared or brushed as forest, not reserved, not too steep. Coarse: to about 10 m. */
+  canBuild(x: number, y: number): boolean;
+  /** Raw time the town arrives: frame.sAt in the middle; settlement.ts' NEVER_RAW where it never does. */
+  raw(x: number, y: number): number;
+  quarter(x: number, y: number): Quarter;
+  /** The open place the point is in. */
+  open(x: number, y: number): OpenPlace | null;
+  nuclei: Nucleus[];
+  openPlaces: OpenPlace[];
+  /** Roughly how many dwellings the ground reached by `raw` can hold. Never falls as `raw` rises. */
+  dwellingsBy(raw: number): number;
+}
+
+export interface Context extends LandContext {
+  settlement: Settlement;
   walls: Corridor[];
 }
 

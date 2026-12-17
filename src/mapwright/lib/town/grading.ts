@@ -62,7 +62,7 @@ function squared(a: Point, b: Point): number {
 }
 
 /** The village's one lane: the great road that passes nearest the centre, the lowest id if two do. */
-function mainRoad(roads: readonly RawRoad[], centre: Point): string | null {
+export function mainRoad(roads: readonly RawRoad[], centre: Point): string | null {
   let best: { id: string; near: number } | null = null;
   for (const road of roads) {
     if (road.kind !== "arterial") continue;

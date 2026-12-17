@@ -2,8 +2,18 @@
  * A moment of a fully grown town. The model holds the whole history; these cut it at a time `t` on the born
  * clock without touching it, so one generated model serves every position of the population slider.
  */
-import { SOULS_PER_DWELLING, bandOf, clamp, lerp, smoothstep, soulsAtBorn } from "@/mapwright/lib/town/params";
-import type { Road, RoadClass, TownBand, TownModel } from "@/mapwright/public/town";
+import {
+  SOULS_PER_DWELLING,
+  bandOf,
+  bornForPopulation,
+  clamp,
+  lerp,
+  smoothstep,
+  soulsAtBorn,
+  WALL_RINGS,
+} from "@/mapwright/lib/town/params";
+import { SLIDER_STEPS, soulsAtSlider } from "@/mapwright/lib/town/populationScale";
+import type { Lot, Road, RoadClass, TownBand, TownModel } from "@/mapwright/public/town";
 import { ROAD_CLASSES } from "@/mapwright/public/town";
 import type { Dated, Point, View } from "@/mapwright/public/types";
 
@@ -13,6 +23,8 @@ const WIDTH_PER_EXTENT = 2.4;
 const MARGIN = 160;
 /** How far the sheet leans from the centre to the crossing. */
 const CROSSING_LEAN = 0.35;
+
+const OUTER_RING = WALL_RINGS.length - 1;
 
 const DEFAULT_ORDER: Record<TownBand, number> = { hamlet: 0.2, village: 0.3, town: 0.4, city: 0.55 };
 
@@ -130,57 +142,200 @@ const TIGHT_FROM = 1000;
 const TIGHT_TO = 2000;
 /** The tight frame leaves this share of the built area's span as countryside on each side. */
 const BUILT_MARGIN = 0.06;
+/**
+ * The most one step of the slider widens the sheet. A step adds up to 5% souls, so up to about 2.5% of width
+ * passes straight through, and a new wall ring a quarter wider than the town is spread over six steps.
+ */
+export const MAX_WIDEN_PER_STEP = 1.04;
 
-/** The built area at `t`: the lots that are not farms and the outermost wall standing, as a box. */
-function builtBox(model: TownModel, t: number): { x0: number; y0: number; x1: number; y1: number } | null {
+interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/** What one slider step needs framed; it does not depend on the sheet's shape. */
+interface Step {
+  t: number;
+  reach: number;
+  built: Box | null;
+}
+
+/** A house this far past the outer ring's farthest point is in a suburb of its own. */
+const SUBURB_BEYOND = 80;
+
+/**
+ * The lots the frame looks at. A farm far down a road, or a suburb well beyond the outer wall, is out in the
+ * country: framing it would show the city as a patch in a wide field. Measured from the centre rather than
+ * against the ring's line, so the far bank, which no wall goes round, still counts.
+ */
+function framedLots(model: TownModel): Lot[] {
   const farms = new Set(model.buildings.filter((b) => b.use === "farm").map((b) => b.lot));
-  const standing = model.walls.filter((w) => w.born <= t);
-  const outer = standing.reduce((most, w) => Math.max(most, w.ring), -1);
-  const points: Point[] = [
-    ...model.lots.filter((lot) => lot.born <= t && !farms.has(lot.id)).flatMap((lot) => lot.frontage),
-    ...standing.filter((w) => w.ring === outer).flatMap((w) => w.runs.flat()),
-  ];
-  if (points.length === 0) return null;
-  const xs = points.map((p) => p[0]);
-  const ys = points.map((p) => p[1]);
-  return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+  const [x, y] = model.centre;
+  const away = ([px, py]: Point) => Math.sqrt((px - x) * (px - x) + (py - y) * (py - y));
+  const outer = model.walls.filter((w) => w.ring === OUTER_RING).flatMap((w) => w.runs.flat());
+  const most = outer.length > 0 ? outer.reduce((far, p) => Math.max(far, away(p)), 0) + SUBURB_BEYOND : Infinity;
+  return model.lots.filter((lot) => !farms.has(lot.id) && away(lot.frontage[0]) <= most);
+}
+
+function boxOf(points: readonly Point[], into: Box | null): Box | null {
+  let box = into;
+  for (const [x, y] of points) {
+    box = box
+      ? { x0: Math.min(box.x0, x), y0: Math.min(box.y0, y), x1: Math.max(box.x1, x), y1: Math.max(box.y1, y) }
+      : { x0: x, y0: y, x1: x, y1: y };
+  }
+  return box;
+}
+
+let sliderTimes: number[] | null = null;
+
+/** The moments the population slider can stop at. */
+function timesOfSlider(): number[] {
+  if (!sliderTimes) {
+    const souls = new Set<number>();
+    for (let position = 0; position <= SLIDER_STEPS; position++) souls.add(soulsAtSlider(position));
+    sliderTimes = [...souls].map(bornForPopulation);
+  }
+  return sliderTimes;
+}
+
+const stepsCache = new WeakMap<TownModel, { steps: Step[]; town: Box | null }>();
+
+/**
+ * The reach of the framed lots and the box of them and the outermost wall standing, at every slider step, and the
+ * box of the lots at the first size that is framed tight.
+ */
+function stepsOf(model: TownModel): { steps: Step[]; town: Box | null } {
+  const cached = stepsCache.get(model);
+  if (cached) return cached;
+  const [x, y] = model.centre;
+  const lots = framedLots(model).sort((a, b) => a.born - b.born);
+  const walls = model.walls.map((wall) => ({ born: wall.born, ring: wall.ring, points: wall.runs.flat() }));
+  let next = 0;
+  let reach = 0;
+  let lotBox: Box | null = null;
+  let town: Box | null = null;
+  const steps = timesOfSlider().map((t) => {
+    for (; next < lots.length && lots[next].born <= t; next++) {
+      for (const [px, py] of lots[next].frontage) {
+        reach = Math.max(reach, Math.sqrt((px - x) * (px - x) + (py - y) * (py - y)));
+      }
+      lotBox = boxOf(lots[next].frontage, lotBox);
+    }
+    const standing = walls.filter((w) => w.born <= t);
+    const outer = standing.reduce((most, w) => Math.max(most, w.ring), -1);
+    const built = standing.filter((w) => w.ring === outer).reduce((box, w) => boxOf(w.points, box), lotBox);
+    if (!town && soulsAtBorn(t) >= TIGHT_TO) town = lotBox;
+    return { t, reach, built };
+  });
+  // A model that never becomes a town has nothing to hold its frame to.
+  const grows = model.dwellingBorn.length * SOULS_PER_DWELLING >= TIGHT_TO;
+  const found = { steps, town: grows ? town : null };
+  stepsCache.set(model, found);
+  return found;
 }
 
 /**
- * The sheet framing the town at `t`, inside the model's bounds. `aspect` is width over height. A hamlet or
- * village is framed on the whole reach of its houses with a wide margin; from 1,000 souls to 2,000 the frame
- * closes in, by degrees so the sheet never jumps at the band edge, until it is filled by the built and walled
- * area with a modest margin and the outskirts run off the sheet.
+ * The frame one moment asks for on its own. A hamlet or village is framed on the whole reach of its houses with a
+ * wide margin; from 1,000 souls to 2,000 it closes in until it is filled by the built and walled area. The sheet
+ * never narrows, so a village's is never wider than the town it grows into needs: one house far down the lane
+ * would otherwise hold the frame wide until the town had grown out to it.
  */
-export function sheetFor(model: TownModel, t: number, aspect: number): View {
+function wanted(model: TownModel, step: Step, town: Box | null, aspect: number, ground: number): View {
   const [x, y] = model.centre;
-  let extent = 0;
-  // A farm far down a road is in the country: framing it would show every hamlet from a city's height.
-  const farms = new Set(model.buildings.filter((b) => b.use === "farm").map((b) => b.lot));
-  for (const lot of model.lots) {
-    if (lot.born > t || farms.has(lot.id)) continue;
-    for (const [px, py] of lot.frontage) {
-      extent = Math.max(extent, Math.sqrt((px - x) * (px - x) + (py - y) * (py - y)));
-    }
-  }
-  const { x0, y0, x1, y1 } = model.bounds;
-  const ground = Math.min(x1 - x0, (y1 - y0) * aspect);
-  let width = Math.min(Math.max(MIN_WIDTH, WIDTH_PER_EXTENT * extent + MARGIN), ground);
+  let width = Math.min(Math.max(MIN_WIDTH, WIDTH_PER_EXTENT * step.reach + MARGIN), ground);
   let cx = model.crossing ? lerp(x, model.crossing[0], CROSSING_LEAN) : x;
   let cy = model.crossing ? lerp(y, model.crossing[1], CROSSING_LEAN) : y;
-  const built = builtBox(model, t);
-  const tight = smoothstep(TIGHT_FROM, TIGHT_TO, soulsAtBorn(t));
+  if (town && soulsAtBorn(step.t) < TIGHT_TO) {
+    const most = Math.max(MIN_WIDTH, tightWidth(town, aspect));
+    if (width > most) {
+      width = most;
+      const height = width / aspect;
+      cx = clamp(cx, town.x1 - width / 2, town.x0 + width / 2);
+      cy = clamp(cy, town.y1 - height / 2, town.y0 + height / 2);
+    }
+  }
+  const { built } = step;
+  const tight = smoothstep(TIGHT_FROM, TIGHT_TO, soulsAtBorn(step.t));
   if (built && tight > 0) {
-    const span = Math.max(built.x1 - built.x0, (built.y1 - built.y0) * aspect);
-    const close = Math.min(Math.max(MIN_WIDTH, span * (1 + 2 * BUILT_MARGIN)), ground);
+    const close = Math.min(Math.max(MIN_WIDTH, tightWidth(built, aspect)), ground);
     width = lerp(width, close, tight);
     cx = lerp(cx, (built.x0 + built.x1) / 2, tight);
     cy = lerp(cy, (built.y0 + built.y1) / 2, tight);
   }
+  return within(model, { cx, cy, width }, aspect);
+}
+
+/** The width of a sheet filled by the box, with its margin of countryside. */
+function tightWidth(box: Box, aspect: number): number {
+  return Math.max(box.x1 - box.x0, (box.y1 - box.y0) * aspect) * (1 + 2 * BUILT_MARGIN);
+}
+
+/** The view moved onto the ground the town was made on. */
+function within(model: TownModel, view: View, aspect: number): View {
+  const { x0, y0, x1, y1 } = model.bounds;
+  const { width } = view;
   const height = width / aspect;
   return {
-    cx: clamp(cx, x0 + width / 2, x1 - width / 2),
-    cy: clamp(cy, y0 + height / 2, y1 - height / 2),
+    cx: clamp(view.cx, x0 + width / 2, x1 - width / 2),
+    cy: clamp(view.cy, y0 + height / 2, y1 - height / 2),
     width,
   };
+}
+
+/** The narrowest frame near `next` that still shows all of `held` and, once the town is framed tight, all that is built. */
+function grownToHold(model: TownModel, held: View, next: View, step: Step, aspect: number, ground: number): View {
+  const edges = (view: View): Box => {
+    const half = view.width / 2;
+    return { x0: view.cx - half, y0: view.cy - half / aspect, x1: view.cx + half, y1: view.cy + half / aspect };
+  };
+  const a = edges(held);
+  const corners: Point[] = [
+    [a.x0, a.y0],
+    [a.x1, a.y1],
+  ];
+  if (step.built && soulsAtBorn(step.t) > TIGHT_FROM) {
+    corners.push([step.built.x0, step.built.y0], [step.built.x1, step.built.y1]);
+  }
+  const b = edges(next);
+  const all = boxOf(corners, b) as Box;
+  const width = Math.min(Math.max(next.width, all.x1 - all.x0, (all.y1 - all.y0) * aspect), ground);
+  const height = width / aspect;
+  // As wide as the ground allows, not all of it may fit. Even then no edge moves inwards.
+  const room = (width - held.width) / 2;
+  const cx = clamp(clamp(next.cx, all.x1 - width / 2, all.x0 + width / 2), held.cx - room, held.cx + room);
+  const cy = clamp(clamp(next.cy, all.y1 - height / 2, all.y0 + height / 2), held.cy - room / aspect, held.cy + room / aspect);
+  return within(model, { cx, cy, width }, aspect);
+}
+
+/**
+ * The sheet framing the town at `t`, inside the model's bounds. `aspect` is width over height. Each step of the
+ * slider's frame holds the one before it, so the sheet only widens and never slides away. It widens by at most
+ * MAX_WIDEN_PER_STEP a step: the whole history is in the model, so a jump to come (a new wall ring) is eased in
+ * over the growth before it.
+ */
+export function sheetFor(model: TownModel, t: number, aspect: number): View {
+  const { x0, y0, x1, y1 } = model.bounds;
+  const ground = Math.min(x1 - x0, (y1 - y0) * aspect);
+  const { steps, town } = stepsOf(model);
+  const frames: View[] = [];
+  for (const step of steps) {
+    const own = wanted(model, step, town, aspect, ground);
+    const held = frames.length > 0 ? frames[frames.length - 1] : own;
+    frames.push(grownToHold(model, held, own, step, aspect, ground));
+  }
+  // A moment between two steps takes the later one, which shows everything born by then.
+  const found = steps.findIndex((step) => step.t >= t);
+  const at = found < 0 ? steps.length - 1 : found;
+  let eased = frames[frames.length - 1];
+  for (let i = frames.length - 2; i >= at; i--) {
+    const own = frames[i];
+    const width = Math.max(own.width, eased.width / MAX_WIDEN_PER_STEP);
+    // Part way from its own frame to the next one's, so it holds the first and lies inside the second.
+    const share = eased.width > own.width ? (width - own.width) / (eased.width - own.width) : 0;
+    eased = { cx: lerp(own.cx, eased.cx, share), cy: lerp(own.cy, eased.cy, share), width };
+  }
+  return eased;
 }

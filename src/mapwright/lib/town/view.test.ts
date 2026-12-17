@@ -318,8 +318,8 @@ describe("sheetFor", { timeout: 60_000 }, () => {
     expect(view.cy).toBeCloseTo(0);
   });
 
-  it("frames the outermost wall standing, not one not yet built", () => {
-    // Bug: a wall born later widens the frame before it exists.
+  it("eases out to a wall ring over the steps before it, and ignores it long before", () => {
+    // Bug: the sheet jumps from 672 to 1792 m in one slider step when the ring goes up, or widens far too early.
     const ring = (n: number, born: number, r: number) => ({
       id: `w${n}`,
       born,
@@ -329,9 +329,20 @@ describe("sheetFor", { timeout: 60_000 }, () => {
       gates: [],
       towers: [],
     });
-    const model = town({ lots: [lot("a", 0.1, 100)], walls: [ring(0, 0.6, 300), ring(1, 0.95, 800)] });
+    const born = bornForPopulation(20000);
+    const model = town({ lots: [lot("a", 0.1, 100)], walls: [ring(0, 0.6, 300), ring(1, born, 800)] });
+    const width = (souls: number) => sheetFor(model, bornForPopulation(souls), 1).width;
     expect(sheetFor(model, 0.8, 1).width).toBeCloseTo(600 * 1.12);
-    expect(sheetFor(model, 1, 1).width).toBeCloseTo(1600 * 1.12);
+    expect(width(20000)).toBeCloseTo(1600 * 1.12);
+    expect(width(19900)).toBeCloseTo((1600 * 1.12) / 1.04);
+    expect(width(19800)).toBeCloseTo((1600 * 1.12) / 1.04 ** 2);
+  });
+
+  it("shows a house born between two slider stops from the moment it is born", () => {
+    // Bug: a moment between stops framed as the earlier stop, which cuts the newest houses off. 2.4 * 500 + 160.
+    const born = bornForPopulation(625);
+    const model = town({ lots: [lot("a", 0.1, 100), lot("b", born, 500)] });
+    expect(sheetFor(model, born, 1).width).toBeCloseTo(1360);
   });
 
   it("closes in without a jump across the village and town band edge, and across the city edge", () => {

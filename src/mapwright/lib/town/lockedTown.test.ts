@@ -135,6 +135,9 @@ function holdsAll(lock: TownLock, model: TownModel): void {
   expect(treesIn(model.outskirts.trees, lock.ring)).toEqual(treesIn(lock.trees, lock.ring));
 }
 
+/** A town whose temple stands in a block a wall runs through, which not every seed's does. */
+const NAMED = 5;
+
 /** A block with a temple and a wall in it, and one with a wall and named streets, that are not the same. */
 function namedBlocks(model: TownModel): [Block, Block] {
   const lasting = model.blocks.filter((b) => b.gone >= NEVER);
@@ -167,11 +170,11 @@ describe("a lock just taken", { timeout: 120_000 }, () => {
 
   it("changes nothing, labels and wall pieces included, round a temple, a wall and named streets", () => {
     // Bug: a lock whose names or wall pieces differ from the generated ones even when nothing was changed.
-    const model = onFlat();
+    const model = onFlat({ seed: NAMED });
     const locks = namedBlocks(model).map((b) => lockBlock(model, b.id));
     expect(locks[0].walls.length).toBeGreaterThan(0);
     expect(Object.keys(locks[0].names).some((id) => id.startsWith("landmark:temple"))).toBe(true);
-    expect(onFlat({ locks })).toEqual(marked(model, locks));
+    expect(onFlat({ seed: NAMED, locks })).toEqual(marked(model, locks));
   });
 
   it("changes nothing round the landmarks and the square, on the town's own land", () => {
@@ -195,7 +198,8 @@ describe("a lock under another recipe", { timeout: 120_000 }, () => {
     ["a third seed, no walls to speak of", { seed: 23, sprawl: 0.2, fortification: 0.9, order: 0.1 }],
   ])("holds a temple, a wall and named streets entire, names, wall pieces and trees too (%s)", (_name, change) => {
     // Bug: a locked dedication or street name that follows the seed, or a wall that goes through the block unlocked.
-    const [one, two] = namedBlocks(source).map((b) => lockBlock(source, b.id));
+    const named = onFlat({ seed: NAMED });
+    const [one, two] = namedBlocks(named).map((b) => lockBlock(named, b.id));
     const locks = [one, two];
     expect(locks.every((lock) => lock.walls.length > 0 && Object.keys(lock.names).length > 0)).toBe(true);
     const model = onFlat({ ...change, locks });
@@ -210,7 +214,8 @@ describe("a lock under another recipe", { timeout: 120_000 }, () => {
 
   it("lets a DM rename after locking: recipe names win over locked ones", () => {
     // Bug: a locked name that cannot be renamed again.
-    const lock = namedBlocks(source).map((b) => lockBlock(source, b.id))[0];
+    const named = onFlat({ seed: NAMED });
+    const lock = namedBlocks(named).map((b) => lockBlock(named, b.id))[0];
     const [id] = Object.keys(lock.names).filter((k) => k.startsWith("landmark:temple"));
     expect(onFlat({ locks: [lock], names: { [id]: "My Temple" } }).labels.find((l) => l.id === id)?.texts.every((t) => t.text === "My Temple")).toBe(true);
   });

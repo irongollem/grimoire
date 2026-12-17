@@ -34,6 +34,7 @@ function input(over: Partial<Input> = {}): Input {
     stems: new Map(),
     landmarks: [],
     squares: [],
+    mainSquare: "sq",
     walls: [],
     wards: [],
     water: [],
@@ -226,6 +227,16 @@ describe("labels", () => {
     const labels = makeLabels(input({ water: [river(-300, 6), river(300, 12)], riverName: "The Serre" }));
     expect(texts(labels, "water:600_-1000")[0].text).toBe("The Serre");
     expect(texts(labels, "water:-600_-1000")[0].text).toMatch(/^River /);
+  });
+
+  it("letters the market place and no small open place, unless a lock holds that square's name", () => {
+    // Bug: every churchyard and garden lettered "The Green" across the map.
+    const at = (x: number): Point[] => [[x, 0], [x + 10, 0], [x + 10, 10], [x, 10]];
+    const open = (id: string, x: number) => ({ id, stages: [{ born: 0.2, kind: "green" as const, ring: at(x) }] });
+    const squares = [open("sq", 0), open("small", 100), open("held", 200)];
+    const locked = new Map([["square:410_10", [{ born: 0.2, text: "Old Cross" }]]]);
+    const labels = makeLabels(input({ squares, locked }));
+    expect(labels.filter((l) => l.kind === "square").map((l) => l.ref).sort()).toEqual(["held", "sq"]);
   });
 
   it("names each stage of a landmark and of the square", () => {

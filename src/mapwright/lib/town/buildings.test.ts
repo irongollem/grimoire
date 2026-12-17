@@ -3,8 +3,9 @@ import { nearestOnPolyline } from "@/mapwright/lib/polyline";
 import { buildHouses } from "@/mapwright/lib/town/buildings";
 import { boxHitsSegment, boxesOverlap, pointInRing, ringCentroid, type Box } from "@/mapwright/lib/town/geom";
 import { tune } from "@/mapwright/lib/town/params";
+import { NEVER_RAW } from "@/mapwright/lib/town/settlement";
 import { makeFrame } from "@/mapwright/lib/town/site";
-import type { Claims, Context, Ground, RawRoad } from "@/mapwright/lib/town/stageTypes";
+import type { Claims, Context, Ground, Quarter, RawRoad, Settlement } from "@/mapwright/lib/town/stageTypes";
 import { testGround } from "@/mapwright/lib/town/testGround";
 import type { TownRecipe } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
@@ -29,9 +30,27 @@ const noClaims: Claims = {
   notes: [],
 };
 
+const plain: Quarter = { grain: 1, plot: 1, gap: 1, open: 0, bend: 1 };
+
+/** Open flat ground reached as the frame says, one plain quarter, unless told otherwise. */
+function land(frame: Context["frame"], over: Partial<Settlement> = {}): Settlement {
+  return {
+    canBuild: () => true,
+    raw: (x, y) => frame.sAt(x, y),
+    quarter: () => plain,
+    open: () => null,
+    nuclei: [],
+    openPlaces: [],
+    dwellingsBy: () => 0,
+    ...over,
+  };
+}
+
 /** `s` fixes the raw time everywhere, which picks the zone; without it the real frame is used. */
-function context(over: Partial<Context> & { s?: number; ground?: Ground } = {}): Context {
-  const { s, ...rest } = over;
+function context(
+  over: Partial<Context> & { s?: number; ground?: Ground; settled?: Partial<Settlement> } = {},
+): Context {
+  const { s, settled, ...rest } = over;
   const ground = rest.ground ?? testGround();
   const tuning = tune(recipe);
   const frame = makeFrame({ recipe, ground, tuning });
@@ -40,6 +59,7 @@ function context(over: Partial<Context> & { s?: number; ground?: Ground } = {}):
     tuning,
     ground,
     frame: s === undefined ? frame : { ...frame, sAt: () => s },
+    settlement: land(s === undefined ? frame : { ...frame, sAt: () => s }, settled),
     claims: noClaims,
     walls: [],
     ...rest,
@@ -224,16 +244,149 @@ describe("buildHouses", () => {
     });
   });
 
-  it("dates a house from its road or its ground, whichever is later, and a farm from its road", () => {
-    // Bug: houses older than the street they front, or farms held back until the town reaches them.
-    const late = road("a", [[-2000, 0], [2000, 0]], { raw: [0.9, 0.9] });
-    const houses = run(context({ s: 0.5 }), [late]).buildings;
-    expect(houses.every((b) => b.born >= 0.9 && b.born < 0.9 + 0.17)).toBe(true);
-    const early = run(context({ s: 0.5 }), [road("a", [[-300, 0], [300, 0]])]).buildings;
-    expect(early.every((b) => b.born >= 0.5 && b.born < 0.5 + 0.17)).toBe(true);
+  it("dates a house from its road or its ground, whichever is later", () => {
+    // Bug: houses older than the street they front.
+    const late = road("a", [[-300, 0], [300, 0]], { kind: "arterial", raw: [0.9, 0.9] });
+    expect(run(context({ s: 0.5 }), [late]).buildings.every((b) => b.born >= 0.9 && b.born < 0.9 + 0.17)).toBe(true);
+    const early = run(context({ s: 0.6 }), [road("a", [[-300, 0], [300, 0]], { kind: "arterial" })]).buildings;
+    expect(early.every((b) => b.born >= 0.6 && b.born < 0.6 + 0.17)).toBe(true);
+  });
+
+  it("builds up the far suburbs over a short spell", () => {
+    // Bug: the far suburbs trickling in, so their ribbons stay gappy.
+    const far = run(context({ s: 0.9 }), [road("a", [[-300, 0], [300, 0]])]).buildings;
+    expect(far.every((b) => b.born >= 0.9 && b.born < 0.94)).toBe(true);
+  });
+
+  it("builds up no side street before the village's great roads", () => {
+    // Bug: side street houses ranked with the lane's, which leaves the lane half empty at 600 souls.
+    const { buildings } = run(context({ s: 0.2 }), [road("a", [[-300, 0], [300, 0]])]);
+    expect(buildings.length).toBeGreaterThan(20);
+    expect(buildings.every((b) => b.born >= 0.74)).toBe(true);
+  });
+
+  it("dates a village's great road houses by the plain distance, the lane first", () => {
+    // Bug: dated by the noisy ground, so the lane fills with holes; or every great road at once.
+    const base = context({ s: 0.2 });
+    const ctx = { ...base, frame: { ...base.frame, centre: [0, 0] as Point, sBase: () => 0.1 } };
+    const roads = [
+      road("a", [[0, 0], [300, 0]], { kind: "arterial" }),
+      road("b", [[0, 200], [300, 200]], { kind: "arterial" }),
+    ];
+    const { buildings, lots } = run(ctx, roads);
+    const born = (id: string) => buildings.filter((_, i) => lots[i].road === id).map((b) => b.born);
+    expect(born("a").length).toBeGreaterThan(10);
+    expect(born("a").every((b) => b >= 0.1 && b < 0.14)).toBe(true);
+    expect(born("b").every((b) => b >= 0.14 && b < 0.18)).toBe(true);
+  });
+
+  it("lays the village's long tofts before a side street's houses, which keep off them", () => {
+    // Bug: a house on the street behind taking the ground, so the lane's gardens are stubs or none.
+    const roads = [
+      road("a", [[-300, 0], [300, 0]], { kind: "arterial" }),
+      road("b", [[-300, 48], [300, 48]]),
+    ];
+    const { buildings, lots } = run(context({ s: 0.2 }), roads);
+    const tofts = lots.flatMap((l) => (l.road === "a" && l.garden ? [boxOf(l.garden.ring)] : []));
+    const behind = tofts.filter((t) => t.y > 0);
+    expect(behind.length).toBeGreaterThan(15);
+    expect(behind.filter((t) => 2 * t.halfD >= 21.9).length / behind.length).toBeGreaterThan(0.8);
+    const back = buildings.filter((_, i) => lots[i].road === "b").flatMap((b) => b.parts.map((p) => boxOf(p.ring)));
+    expect(back.length).toBeGreaterThan(10);
+    expect(back.filter((b) => tofts.some((t) => boxesOverlap(t, b)))).toEqual([]);
+  });
+
+  it("builds no house where the settlement never reaches, whatever the plain distance says", () => {
+    // Bug: houses dated by the old noisy distance, so the suburbs spread as one disc again.
+    const never: Partial<Settlement> = { raw: (_x, y) => (y > 1 ? NEVER_RAW : 0.5) };
+    const { boxes } = run(context({ s: 0.5, settled: never }), [road("a", [[-300, 0], [300, 0]])]);
+    expect(boxes.length).toBeGreaterThan(10);
+    expect(boxes.filter((b) => b.y > 0)).toEqual([]);
+  });
+
+  it("takes a house's zone from where the settlement has got to, not the plain distance", () => {
+    // Bug: a ribbon's houses zoned by distance, so an early centre out along a road is built as farmland.
+    const early = run(context({ s: 0.9, settled: { raw: () => 0.1 } }), [road("a", [[-300, 0], [300, 0]])]).buildings;
+    expect(early.length).toBeGreaterThan(10);
+    expect(early.filter((b) => b.zone !== "core")).toEqual([]);
+  });
+
+  it("builds only farms where the town never reaches, a few together round a steading and none alone", () => {
+    // Bug: farmhouses strung evenly along every road to the edge of the sheet, or houses out there.
     const ground: Ground = { ...testGround(), bounds: { x0: -3000, y0: -3000, x1: 3000, y1: 3000 } };
-    const farms = run(context({ s: 2, ground }), [road("a", [[-2900, 0], [2900, 0]], { raw: [1.1, 1.1] })]).buildings;
-    expect(farms.length).toBeGreaterThan(0);
+    const lines = [-2100, -1400, -700, 0, 700, 1400, 2100];
+    const far = lines.map((y) => road(`a${y}`, [[-2900, y], [2900, y]], { raw: [1.1, 1.1] }));
+    const farms = run(context({ s: NEVER_RAW, ground }), far).buildings;
+    expect(farms.length).toBeGreaterThan(20);
     expect(farms.every((b) => b.use === "farm" && b.born >= 1.1 && b.born < 2 && b.parts.length === 1)).toBe(true);
+    let groups = 0;
+    for (const y of lines) {
+      const at = farms
+        .map((b) => ringCentroid(b.parts[0].ring))
+        .filter(([, fy]) => Math.abs(fy - y) < 100)
+        .map(([x]) => x)
+        .sort((a, b) => a - b);
+      let group: number[] = [];
+      for (const [i, x] of at.entries()) {
+        group.push(x);
+        if (i + 1 < at.length && at[i + 1] - x < 100) continue;
+        expect(group.length, `${y} ${x}`).toBeGreaterThan(1);
+        expect(x - group[0], `${y} ${x}`).toBeLessThanOrEqual(120);
+        groups++;
+        group = [];
+      }
+    }
+    // A point to a 260 m cell, a third of them used: far fewer than one group every 100 m of road.
+    expect(groups).toBeLessThan((lines.length * 5800) / 500);
+  });
+
+  it("drops a farm that would stand alone", () => {
+    // Bug: a lone farmhouse where only one of a steading's plots would go in.
+    const ground: Ground = { ...testGround(), bounds: { x0: -3000, y0: -3000, x1: 3000, y1: 3000 } };
+    let room = 1;
+    const settled: Partial<Settlement> = { canBuild: () => room-- > 0 };
+    const out = run(context({ s: NEVER_RAW, ground, settled }), [road("a", [[-2900, 0], [2900, 0]])]);
+    expect(room).toBeLessThan(0);
+    expect(out.buildings).toEqual([]);
+  });
+
+  it("leaves ground it may not build on, and the open places, without a house", () => {
+    // Bug: houses on the steep hillside or across the churchyard.
+    const roads = [road("a", [[-300, 0], [300, 0]])];
+    // A green beside the road, which a house may not even clip with a corner.
+    const ring: Point[] = [[-150, 4], [-110, 4], [-110, 40], [-150, 40]];
+    const square = { id: "sq", stages: [{ kind: "green" as const, born: 0.5, ring }] };
+    const green = { x: -130, y: 22, radius: 28, square };
+    const settled: Partial<Settlement> = { canBuild: (x) => x < 100, openPlaces: [green] };
+    const { boxes, gardens } = run(context({ s: 0.5, settled }), roads);
+    expect(boxes.length).toBeGreaterThan(10);
+    expect([...boxes, ...gardens].filter((b) => b.x >= 100)).toEqual([]);
+    const corners = (b: Box) =>
+      [-1, 1].flatMap((i) =>
+        [-1, 1].map((j): Point => [
+          b.x + b.cos * i * b.halfW - b.sin * j * b.halfD,
+          b.y + b.sin * i * b.halfW + b.cos * j * b.halfD,
+        ]),
+      );
+    const onGreen = [...boxes, ...gardens].filter((b) => corners(b).some(([x, y]) => pointInRing(ring, x, y)));
+    expect(onGreen).toEqual([]);
+  });
+
+  it("takes plot size, spacing and open ground from the quarter, with a great house now and then", () => {
+    // Bug: every quarter alike, so the town reads as one grid.
+    const roads = [road("a", [[-2000, 0], [2000, 0]])];
+    const ground: Ground = { ...testGround(), bounds: { x0: -3000, y0: -3000, x1: 3000, y1: 3000 } };
+    const houses = (quarter: Partial<Quarter>) =>
+      run(context({ s: 0.5, ground, settled: { quarter: () => ({ ...plain, ...quarter }) } }), roads).buildings;
+    const widths = (quarter: Partial<Quarter>) => houses(quarter).map((b) => 2 * boxOf(b.parts[0].ring).halfW);
+    // Mid houses are 7 to 10.5 m wide before the quarter has its say.
+    expect(Math.max(...widths({ plot: 1.2 }))).toBeLessThanOrEqual(10.5 * 1.2 + 0.01);
+    const roomy = widths({ plot: 1.4 });
+    expect(Math.min(...roomy)).toBeGreaterThan(7 * 1.4 - 0.01);
+    const great = roomy.filter((w) => w > 10.5 * 1.4 + 0.01).length / roomy.length;
+    expect(great).toBeGreaterThan(0.01);
+    expect(great).toBeLessThan(0.09);
+    expect(houses({ gap: 1.6 }).length).toBeLessThan(houses({}).length);
+    expect(houses({ open: 0.25 }).length).toBeLessThan(houses({}).length * 0.9);
   });
 });

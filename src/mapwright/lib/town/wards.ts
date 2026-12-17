@@ -6,7 +6,7 @@ import { randRange, stage } from "@/mapwright/lib/hash";
 import { direction } from "@/mapwright/lib/trig";
 import { pointInRing, ringCentroid } from "@/mapwright/lib/town/geom";
 import { idAt, TOWN_HALF } from "@/mapwright/lib/town/params";
-import type { Frame, Ground } from "@/mapwright/lib/town/stageTypes";
+import type { Frame, Ground, Nucleus } from "@/mapwright/lib/town/stageTypes";
 import {
   NEVER,
   type Block,
@@ -21,7 +21,8 @@ import type { Point, Seed } from "@/mapwright/public/types";
 
 const LATTICE = stage("town.ward.lattice");
 
-const SPACING = 240;
+/** The lattice the wards and the quarters (settlement.ts) share. */
+export const LATTICE_SPACING = 240;
 const JITTER = 80;
 /** Residential wards stop where the town does, and stand off the special seeds. */
 const EDGE_RAW = 1.3;
@@ -48,6 +49,8 @@ interface Seeding {
   at: Point;
   /** Set for the wards that are their landmark, however few live there. */
   born: number | null;
+  /** A small centre takes only what stands this close to it; the other seeds reach as far as they are nearest. */
+  reach?: number;
 }
 
 const distance = (a: Point, b: Point) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]));
@@ -72,7 +75,12 @@ function suburbSeeds(frame: Frame, walls: readonly Wall[]): Seeding[] {
   return out;
 }
 
-function specialSeeds(frame: Frame, landmarks: readonly Landmark[], walls: readonly Wall[]): Seeding[] {
+function specialSeeds(
+  frame: Frame,
+  landmarks: readonly Landmark[],
+  walls: readonly Wall[],
+  nuclei: readonly Pick<Nucleus, "x" | "y" | "radius">[],
+): Seeding[] {
   const out: Seeding[] = [{ kind: "market", at: frame.centre, born: 0 }];
   for (const landmark of landmarks) {
     const kind = LANDMARK_WARDS[landmark.kind];
@@ -80,16 +88,25 @@ function specialSeeds(frame: Frame, landmarks: readonly Landmark[], walls: reado
     if (!kind || first >= NEVER) continue;
     out.push({ kind, at: landmark.at, born: kind === "temple" || kind === "castle" ? first : null });
   }
-  return [...out, ...suburbSeeds(frame, walls)];
+  // The small centres out along the roads are districts of their own, so they get a name.
+  const centres = nuclei.map(({ x, y, radius }): Seeding => ({ kind: "suburb", at: [x, y], born: null, reach: radius }));
+  return [...out, ...suburbSeeds(frame, walls), ...centres];
+}
+
+/** Where the lattice's site (i, j) stands. */
+export function latticeSite(seed: Seed, i: number, j: number): Point {
+  return [
+    i * LATTICE_SPACING + randRange(seed, LATTICE, i, j, -JITTER, JITTER),
+    j * LATTICE_SPACING + randRange(seed, LATTICE, i, j, -JITTER, JITTER, 1),
+  ];
 }
 
 function residentialSeeds(seed: Seed, frame: Frame, ground: Ground, special: readonly Seeding[]): Seeding[] {
   const homes: Point[] = [];
-  const span = Math.ceil(TOWN_HALF / SPACING);
+  const span = Math.ceil(TOWN_HALF / LATTICE_SPACING);
   for (let i = -span; i <= span; i++) {
     for (let j = -span; j <= span; j++) {
-      const x = i * SPACING + randRange(seed, LATTICE, i, j, -JITTER, JITTER);
-      const y = j * SPACING + randRange(seed, LATTICE, i, j, -JITTER, JITTER, 1);
+      const [x, y] = latticeSite(seed, i, j);
       const { x0, y0, x1, y1 } = ground.bounds;
       if (x < x0 || x > x1 || y < y0 || y > y1 || frame.sAt(x, y) > EDGE_RAW) continue;
       if (special.every((s) => distance(s.at, [x, y]) >= APART)) homes.push([x, y]);
@@ -115,12 +132,14 @@ function onBank<S extends { at: Point }>(seeds: readonly S[], ground: Ground): (
 }
 
 /** The first of the nearest, so the order of the seeds settles a tie. */
-function nearest<S extends { at: Point; bank: number }>(seeds: readonly S[], ground: Ground, from: Point): S {
+function nearest<S extends { at: Point; bank: number; reach?: number }>(seeds: readonly S[], ground: Ground, from: Point): S {
   const bank = ground.side(from[0], from[1]);
   let best = seeds[0];
   let least = Infinity;
   for (const s of seeds) {
-    const score = distance(from, s.at) + (s.bank === bank ? 0 : RIVER_PENALTY);
+    const away = distance(from, s.at);
+    if (s.reach !== undefined && away > s.reach) continue;
+    const score = away + (s.bank === bank ? 0 : RIVER_PENALTY);
     if (score < least) {
       best = s;
       least = score;
@@ -138,9 +157,10 @@ export function assignWards(input: {
   lots: readonly Lot[];
   blocks: readonly Block[];
   lockRings: readonly Point[][];
+  nuclei: readonly Pick<Nucleus, "x" | "y" | "radius">[];
 }): { wards: Ward[]; lots: Lot[]; blocks: Block[] } {
   const { seed, frame, ground, landmarks, walls, lockRings } = input;
-  const special = specialSeeds(frame, landmarks, walls);
+  const special = specialSeeds(frame, landmarks, walls, input.nuclei);
   const taken = new Set<string>();
   const seeds = onBank([...special, ...residentialSeeds(seed, frame, ground, special)], ground)
     .sort((a, b) => a.at[1] - b.at[1] || a.at[0] - b.at[0] || byText(a.kind, b.kind))
@@ -164,7 +184,7 @@ export function assignWards(input: {
     const own = [...(births.get(s.id) ?? [])].sort((a, b) => a - b);
     if (s.born === null && own.length === 0) return [];
     const born = s.born ?? (own.length >= WARD_LOTS ? own[WARD_LOTS - 1] : NEVER);
-    return [{ id: s.id, kind: s.kind, at: s.at, born, bank: s.bank }];
+    return [{ id: s.id, kind: s.kind, at: s.at, born, bank: s.bank, reach: s.reach }];
   });
 
   const blocks = input.blocks.map((block): Block => {
