@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { generateTown } from "@/mapwright/lib/town/generate";
-import { lockBlock } from "@/mapwright/lib/town/locks";
+import { pointInRing } from "@/mapwright/lib/town/geom";
+import { lockBlock, wallsIn } from "@/mapwright/lib/town/locks";
 import { startingRecipe } from "@/mapwright/lib/place/startingRecipe";
 import { importableRecipe, parsePlaceRecipe } from "@/mapwright/public/placeRecipe";
 
@@ -49,13 +50,16 @@ describe("a recipe from a file is bounded before the generator sees it (#1456)",
   });
 
   it("keeps every lock the generator itself captures (bug: a check too strict loses the DM's frozen blocks)", () => {
-    const model = generateTown({ ...base.town, population: 9000 });
-    const locks = model.blocks.filter((_, i) => i % 3 === 0).map((block) => lockBlock(model, block.id));
+    const model = generateTown({ ...base.town, population: 2800, fortification: 1 });
+    // A sample, as capturing is slow: a few plain blocks, and some a wall or a landmark reaches, of which there are few.
+    const walled = model.blocks.filter((block) => wallsIn(model.walls, block.ring).length > 0).slice(0, 3);
+    const marked = model.blocks.filter((block) => model.landmarks.some((mark) => pointInRing(block.ring, ...mark.at))).slice(0, 3);
+    const locks = [...model.blocks.slice(0, 6), ...walled, ...marked].map((block) => lockBlock(model, block.id));
     expect(locks.length).toBeGreaterThan(5);
     const stored = JSON.parse(JSON.stringify(locks)) as unknown;
     expect(townOf({ locks: stored }).locks).toHaveLength(locks.length);
     // A check run over empty lists would pass whatever it asked of their items.
-    for (const list of ["roads", "lots", "buildings", "walls"] as const) expect(locks.some((lock) => lock[list].length > 0)).toBe(true);
+    for (const list of ["roads", "lots", "buildings", "landmarks", "walls"] as const) expect(locks.some((lock) => lock[list].length > 0)).toBe(true);
     // A grown town takes several seconds to generate.
   }, 60_000);
 
