@@ -147,15 +147,13 @@ import SegmentedControl from "@/components/common/controls/SegmentedControl.vue"
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import { HANDS, PAINTS, SHEET_HEIGHT, SHEET_WIDTH } from "@/mapwright/public/ink";
 import { createInkClient, type RenderResult } from "@/mapwright/public/inkClient";
+import { SLIDER_STEPS, sliderAtSouls, soulsAtSlider } from "@/mapwright/lib/town/populationScale";
 import {
   GRIDS,
   POPULATION_PRESETS,
-  SLIDER_STEPS,
   UNITS,
   parseDevQuery,
   serialiseDevQuery,
-  sliderAtSouls,
-  soulsAtSlider,
   type DevState,
   type Grid,
 } from "@/mapwright/views/devQuery";
