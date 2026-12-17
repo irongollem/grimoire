@@ -1,14 +1,16 @@
 /*
- * The water a town model carries: one river body per course, and the shores of whatever else is wet in the
- * sampled height window (brushed water, lakes of the noise, the sea of a site's coast). Also the segment grid
- * that ground.ts and this file use to find the nearest course without scanning every segment.
+ * The water a town model carries: one river body per course, and one body for each other stretch of wet ground
+ * in the sampled height window (brushed water, lakes of the noise, the sea of a site's coast), each with its
+ * shores and the rings to fill. Also the segment grid that ground.ts and this file use to find the nearest
+ * course without scanning every segment.
  */
 import { nearestOnPolyline, nearestOnSegment } from "@/mapwright/lib/polyline";
 import type { Course } from "@/mapwright/lib/strokes";
 import type { TerrainWindow } from "@/mapwright/lib/terrain";
-import { idAt } from "@/mapwright/lib/town/params";
+import { pointInRing, ringArea } from "@/mapwright/lib/town/geom";
+import { clamp, idAt } from "@/mapwright/lib/town/params";
 import type { WaterBody } from "@/mapwright/public/town";
-import type { Point, Stroke } from "@/mapwright/public/types";
+import type { Point, Rect, Stroke } from "@/mapwright/public/types";
 
 /** In `siteIds` when the site has a coast: shores that run off the window are then the sea's. */
 export const SITE_COAST_ID = "site-coast";
@@ -21,6 +23,11 @@ const RUN = 16;
 const MIN_LAKE = 1500;
 /** The kernel feathers a stroke a quarter of its radius past the edge, so its water can reach that far. */
 const PAINT_REACH = 1.25;
+/** Metres between the nodes a river's outline is traced on: its narrowest half-width, within these. */
+const FINEST_TRACE = 0.5;
+const COARSEST_TRACE = 4;
+/** Nodes a lake reaches into the wet fringe of a river, so that no dry seam is filled between them. */
+const FRINGE = 2;
 
 interface Segment {
   a: Point;
@@ -174,28 +181,35 @@ export function drainPuddles(window: TerrainWindow, courses: readonly Course[], 
   }
 }
 
-interface Contour {
-  points: Point[];
-  /** Ends at the window's edge instead of closing. */
-  open: boolean;
+/** A lattice to trace water on: node (c, r) is at (x0 + c * step, y0 + r * step), wet where `value` is below 0. */
+interface Lattice {
+  x0: number;
+  y0: number;
+  step: number;
+  /** The last column and row; nodes run from -1 to one past these. */
+  cols: number;
+  rows: number;
+  value(c: number, r: number): number;
 }
 
-/** Marching squares at height 0, stitched. Closed lines repeat their first point. */
-function shores(window: TerrainWindow): Contour[] {
-  const { cols, rows, ix0, iy0, step } = window;
-  const height = window.channels.height;
-  if (!height) throw new Error("Shores need the window's height.");
+/**
+ * Marching squares at 0 over the given cells, stitched into closed rings (without a repeated point). The caller
+ * gives a dry border, so that every line closes.
+ */
+function trace(lattice: Lattice, cells: Iterable<[c: number, r: number]>): Point[][] {
+  const { x0, y0, step, value } = lattice;
+  const stride = lattice.cols + 3;
 
   /** A crossed lattice edge is keyed by its first node and its direction: 0 east, 1 south. */
   const points = new Map<number, Point>();
   const links = new Map<number, number[]>();
   const cross = (c: number, r: number, south: 0 | 1): number => {
-    const key = (r * cols + c) * 2 + south;
+    const key = ((r + 1) * stride + c + 1) * 2 + south;
     if (!points.has(key)) {
-      const h0 = height[r * cols + c];
-      const h1 = height[(r + south) * cols + c + 1 - south];
+      const h0 = value(c, r);
+      const h1 = value(c + 1 - south, r + south);
       const t = h0 / (h0 - h1);
-      points.set(key, [(ix0 + c + (south ? 0 : t)) * step, (iy0 + r + (south ? t : 0)) * step]);
+      points.set(key, [x0 + (c + (south ? 0 : t)) * step, y0 + (r + (south ? t : 0)) * step]);
     }
     return key;
   };
@@ -210,91 +224,214 @@ function shores(window: TerrainWindow): Contour[] {
     }
   };
 
-  for (let r = 0; r < rows - 1; r++) {
-    for (let c = 0; c < cols - 1; c++) {
-      const h = [height[r * cols + c], height[r * cols + c + 1], height[(r + 1) * cols + c + 1], height[(r + 1) * cols + c]];
-      const wet = h.map((value) => value < 0);
-      const crossed: number[] = [];
-      // North, east, south, west: edge i joins corner i to corner i + 1.
-      if (wet[0] !== wet[1]) crossed.push(cross(c, r, 0));
-      if (wet[1] !== wet[2]) crossed.push(cross(c + 1, r, 1));
-      if (wet[2] !== wet[3]) crossed.push(cross(c, r + 1, 0));
-      if (wet[3] !== wet[0]) crossed.push(cross(c, r, 1));
-      if (crossed.length === 2) link(crossed[0], crossed[1]);
-      else if (crossed.length === 4) {
-        // A saddle: the middle says which pair of corners is joined.
-        const middleWet = h[0] + h[1] + h[2] + h[3] < 0;
-        const [north, east, south, west] = crossed;
-        if (middleWet === wet[0]) {
-          link(north, east);
-          link(south, west);
-        } else {
-          link(west, north);
-          link(east, south);
-        }
+  for (const [c, r] of cells) {
+    const h = [value(c, r), value(c + 1, r), value(c + 1, r + 1), value(c, r + 1)];
+    const wet = h.map((height) => height < 0);
+    const crossed: number[] = [];
+    // North, east, south, west: edge i joins corner i to corner i + 1.
+    if (wet[0] !== wet[1]) crossed.push(cross(c, r, 0));
+    if (wet[1] !== wet[2]) crossed.push(cross(c + 1, r, 1));
+    if (wet[2] !== wet[3]) crossed.push(cross(c, r + 1, 0));
+    if (wet[3] !== wet[0]) crossed.push(cross(c, r, 1));
+    if (crossed.length === 2) link(crossed[0], crossed[1]);
+    else if (crossed.length === 4) {
+      // A saddle: the middle says which pair of corners is joined.
+      const middleWet = h[0] + h[1] + h[2] + h[3] < 0;
+      const [north, east, south, west] = crossed;
+      if (middleWet === wet[0]) {
+        link(north, east);
+        link(south, west);
+      } else {
+        link(west, north);
+        link(east, south);
       }
     }
   }
 
   const seen = new Set<number>();
-  const walk = (start: number): number[] => {
-    const keys = [start];
-    seen.add(start);
-    for (let at = start; ; ) {
-      const next = links.get(at)?.find((key) => !seen.has(key));
-      if (next === undefined) return keys;
-      seen.add(next);
-      keys.push(next);
-      at = next;
+  const out: Point[][] = [];
+  for (const start of [...links.keys()].sort((a, b) => a - b)) {
+    if (seen.has(start)) continue;
+    const ring: Point[] = [];
+    for (let at: number | undefined = start; at !== undefined; at = links.get(at)?.find((key) => !seen.has(key))) {
+      seen.add(at);
+      ring.push(points.get(at) as Point);
     }
-  };
-  const order = [...links.keys()].sort((a, b) => a - b);
-  const line = (keys: number[], open: boolean): Contour => ({
-    points: keys.map((key) => points.get(key) as Point),
-    open,
-  });
-  const out: Contour[] = [];
-  // Open lines first, from their ends, so none is mistaken for a loop from its middle.
-  for (const key of order) if (!seen.has(key) && links.get(key)?.length === 1) out.push(line(walk(key), true));
-  for (const key of order) {
-    if (seen.has(key)) continue;
-    const keys = walk(key);
-    out.push(line([...keys, keys[0]], false));
+    out.push(ring);
   }
   return out;
 }
 
-/** The stretches of a contour that are no river's bank. */
-function awayFromCourses({ points, open }: Contour, index: CourseIndex): Contour[] {
-  const bankPoint = points.map(([x, y]) => index.nearest(x, y).gap <= BANK_MARGIN);
-  const first = bankPoint.indexOf(true);
-  if (first < 0) return [{ points, open }];
-  // A loop is turned to start on a bank, so no stretch is cut at an arbitrary seam.
-  const order = open
-    ? points.map((_, i) => i)
-    : points.slice(1).map((_, i) => (first + i) % (points.length - 1));
-  const out: Contour[] = [];
+/** The part of a ring inside the box (Sutherland-Hodgman), tidied and closed; null when nothing is left. */
+function clipRing(ring: readonly Point[], { x0, y0, x1, y1 }: Rect): Point[] | null {
+  let current: readonly Point[] = ring;
+  for (const [axis, limit, sign] of [
+    [0, x0, 1],
+    [0, x1, -1],
+    [1, y0, 1],
+    [1, y1, -1],
+  ] as const) {
+    const next: Point[] = [];
+    for (let i = 0; i < current.length; i++) {
+      const a = current[(i + current.length - 1) % current.length];
+      const b = current[i];
+      const inA = sign * (a[axis] - limit) >= 0;
+      const inB = sign * (b[axis] - limit) >= 0;
+      if (inA !== inB) {
+        const t = (limit - a[axis]) / (b[axis] - a[axis]);
+        next.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
+      }
+      if (inB) next.push(b);
+    }
+    current = next;
+  }
+  const out: Point[] = [];
+  for (const point of current) {
+    const [x, y] = tidyPoint(point);
+    const last = out[out.length - 1];
+    if (!last || last[0] !== x || last[1] !== y) out.push([x, y]);
+  }
+  while (out.length > 1 && out[0][0] === out[out.length - 1][0] && out[0][1] === out[out.length - 1][1]) out.pop();
+  return out.length < 3 ? null : [...out, [out[0][0], out[0][1]]];
+}
+
+function clipRings(rings: readonly Point[][], bounds: Rect): Point[][] {
+  return rings.flatMap((ring) => {
+    const clipped = clipRing(ring, bounds);
+    return clipped ? [clipped] : [];
+  });
+}
+
+/**
+ * Everywhere within the course's half-width, islands as rings of their own. Traced from the distance to the
+ * course, not from its two banks, which cross themselves inside a tight bend.
+ */
+function riverArea(course: Course, bounds: Rect): Point[][] {
+  const { points, halfWidth } = course;
+  const narrowest = halfWidth.reduce((least, half) => Math.min(least, half), Infinity);
+  const step = clamp(Math.floor(narrowest * 2) / 2, FINEST_TRACE, COARSEST_TRACE);
+  const cols = Math.ceil((bounds.x1 - bounds.x0) / step);
+  const rows = Math.ceil((bounds.y1 - bounds.y0) / step);
+  const stride = cols + 3;
+  const index = indexCourses([course]);
+  const known = new Map<number, number>();
+  const value = (c: number, r: number): number => {
+    if (c < 0 || r < 0 || c > cols || r > rows) return 1;
+    const key = (r + 1) * stride + c + 1;
+    let gap = known.get(key);
+    if (gap === undefined) {
+      gap = index.nearest(bounds.x0 + c * step, bounds.y0 + r * step).gap;
+      known.set(key, gap);
+    }
+    return gap;
+  };
+
+  // Only the cells a segment's water can reach.
+  const cells = new Map<number, [number, number]>();
+  for (let i = 1; i < points.length; i++) {
+    const [ax, ay] = points[i - 1];
+    const [bx, by] = points[i];
+    const reach = Math.max(halfWidth[i - 1], halfWidth[i]) + step;
+    const fromC = Math.max(-1, Math.floor((Math.min(ax, bx) - reach - bounds.x0) / step));
+    const toC = Math.min(cols, Math.floor((Math.max(ax, bx) + reach - bounds.x0) / step));
+    const fromR = Math.max(-1, Math.floor((Math.min(ay, by) - reach - bounds.y0) / step));
+    const toR = Math.min(rows, Math.floor((Math.max(ay, by) + reach - bounds.y0) / step));
+    for (let r = fromR; r <= toR; r++) {
+      for (let c = fromC; c <= toC; c++) cells.set((r + 1) * stride + c + 1, [c, r]);
+    }
+  }
+
+  const rings = trace({ x0: bounds.x0, y0: bounds.y0, step, cols, rows, value }, cells.values());
+  return clipRings(rings, bounds);
+}
+
+/**
+ * The outlines of the wet ground that is no river's: whole shores, also where they run beside a river. A wet
+ * node within BANK_MARGIN of a river is the river's, but for the FRINGE nodes a lake reaches into it.
+ */
+function stillRings(window: TerrainWindow, index: CourseIndex): Point[][] {
+  const { cols, rows, ix0, iy0, step } = window;
+  const height = window.channels.height;
+  if (!height) throw new Error("Shores need the window's height.");
+  const gap = (at: number) => index.nearest((ix0 + (at % cols)) * step, (iy0 + Math.floor(at / cols)) * step).gap;
+
+  const lake = new Uint8Array(cols * rows);
+  let edge: number[] = [];
+  for (let at = 0; at < cols * rows; at++) {
+    if (height[at] < 0 && gap(at) > BANK_MARGIN) {
+      lake[at] = 1;
+      edge.push(at);
+    }
+  }
+  for (let ring = 0; ring < FRINGE; ring++) {
+    const grown: number[] = [];
+    for (const at of edge) {
+      const c = at % cols;
+      const r = Math.floor(at / cols);
+      for (let j = Math.max(0, r - 1); j <= Math.min(rows - 1, r + 1); j++) {
+        for (let k = Math.max(0, c - 1); k <= Math.min(cols - 1, c + 1); k++) {
+          const next = j * cols + k;
+          if (lake[next] || !(height[next] < 0) || gap(next) <= -step) continue;
+          lake[next] = 1;
+          grown.push(next);
+        }
+      }
+    }
+    edge = grown;
+  }
+
+  const value = (c: number, r: number): number => {
+    if (c < 0 || r < 0 || c >= cols || r >= rows) return 1;
+    const at = r * cols + c;
+    return lake[at] || height[at] >= 0 ? height[at] : 1;
+  };
+  const cells: [number, number][] = [];
+  for (let r = -1; r < rows; r++) for (let c = -1; c < cols; c++) cells.push([c, r]);
+  return trace({ x0: ix0 * step, y0: iy0 * step, step, cols: cols - 1, rows: rows - 1, value }, cells);
+}
+
+/** Each outer ring with the islands directly inside it. A pond on an island is an outer ring again. */
+function withIslands(rings: readonly Point[][]): Point[][][] {
+  const inside = rings.map((ring, i) =>
+    rings.flatMap((other, j) => (i !== j && pointInRing(other, ring[0][0], ring[0][1]) ? [j] : [])),
+  );
+  return rings.flatMap((ring, i) => {
+    if (inside[i].length % 2 === 1) return [];
+    const islands = rings.filter((_, j) => inside[j].length === inside[i].length + 1 && inside[j].includes(i));
+    return [[ring, ...islands]];
+  });
+}
+
+/** The stretches of a ring that are shore: not where it is `cut`. */
+function stretches(ring: readonly Point[], cut: (x: number, y: number) => boolean): Point[][] {
+  const cuts = ring.map(([x, y]) => cut(x, y));
+  const first = cuts.indexOf(true);
+  if (first < 0) return [[...ring, ring[0]]];
+  const out: Point[][] = [];
   let run: Point[] = [];
-  for (const i of order) {
-    if (!bankPoint[i]) run.push(points[i]);
+  // Turned to start on a cut, so no stretch is broken at an arbitrary seam.
+  for (let n = 1; n <= ring.length; n++) {
+    const i = (first + n) % ring.length;
+    if (!cuts[i]) run.push(ring[i]);
     else if (run.length > 0) {
-      out.push({ points: run, open });
+      out.push(run);
       run = [];
     }
   }
-  if (run.length > 0) out.push({ points: run, open });
   return out;
 }
 
 export function waterBodies(input: {
   courses: readonly Course[];
   window: TerrainWindow;
+  /** The sheet: what `area` is clipped to. */
+  bounds: Rect;
   proposedIds: ReadonlySet<string>;
   siteIds: ReadonlySet<string>;
   /** The DM's water strokes: a shore they reach is a painted lake. */
   painted: readonly Stroke[];
 }): WaterBody[] {
-  const { courses, window, proposedIds, siteIds, painted } = input;
+  const { courses, window, bounds, proposedIds, siteIds, painted } = input;
   const taken = new Set<string>();
   const unique = (id: string): string => {
     let out = id;
@@ -312,27 +449,40 @@ export function waterBodies(input: {
       source,
       course: { points: course.points.map(tidyPoint), halfWidth: course.halfWidth.map(tidy) },
       banks: [bank(course, -1), bank(course, 1)],
+      area: riverArea(course, bounds),
     };
   });
 
   const index = indexCourses(courses);
   const coast = siteIds.has(SITE_COAST_ID);
-  const still = shores(window)
-    .flatMap((contour) => awayFromCourses(contour, index))
-    .filter((contour) => contour.points.length >= 4)
-    .map(({ points, open }): WaterBody => {
-      const sea = coast && open;
-      const kind = sea ? "sea" : "lake";
-      // A shore point lies up to a node beyond the last wet one.
-      const brushed = !sea && points.some(([x, y]) => paintedAt(painted, x, y, window.step));
-      return {
-        id: unique(idAt(`${kind}-`, points[0][0], points[0][1])),
+  const { cols, rows, ix0, iy0, step } = window;
+  /** Beyond the window: the dry border the rings were closed with. */
+  const beyond = (x: number, y: number) =>
+    x < ix0 * step || x > (ix0 + cols - 1) * step || y < iy0 * step || y > (iy0 + rows - 1) * step;
+  const still = withIslands(stillRings(window, index)).flatMap((rings): WaterBody[] => {
+    const area = clipRings(rings, bounds);
+    if (area.length === 0) return [];
+    const banks = rings
+      .flatMap((ring) => stretches(ring, (x, y) => beyond(x, y) || index.nearest(x, y).gap <= BANK_MARGIN))
+      .filter((line) => line.length >= 4);
+    // A sliver with no shore worth the name. Water with no shore on the sheet at all is large.
+    if (banks.length === 0 && Math.abs(ringArea(area[0])) < MIN_LAKE) return [];
+    const sea = coast && rings[0].some(([x, y]) => beyond(x, y));
+    const kind = sea ? "sea" : "lake";
+    // A shore point lies up to a node beyond the last wet one.
+    const brushed = !sea && rings[0].some(([x, y]) => paintedAt(painted, x, y, step));
+    const [x, y] = banks.length > 0 ? banks[0][0] : area[0][0];
+    return [
+      {
+        id: unique(idAt(`${kind}-`, x, y)),
         kind,
         source: sea ? "site" : brushed ? "brush" : "seed",
         course: null,
-        banks: [points.map(tidyPoint)],
-      };
-    });
+        banks: banks.map((line) => line.map(tidyPoint)),
+        area,
+      },
+    ];
+  });
 
   return [...rivers, ...still];
 }

@@ -14,20 +14,12 @@ export interface Clock {
   capacity: number;
 }
 
-export function rankClock(
-  dwellings: readonly { id: string; raw: number }[],
-  fixedBorn: readonly number[] = [],
-): Clock {
+export function rankClock(dwellings: readonly { id: string; raw: number }[]): Clock {
   const ranked = [...dwellings].sort((a, b) => a.raw - b.raw || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  // Locked houses keep their own dates, so they take no rank, but their people still count toward the most
-  // a town holds.
-  const fixed = fixedBorn.filter((born) => born < NEVER);
   const births = ranked.map((_, k) =>
-    (fixed.length + k + 1) * SOULS_PER_DWELLING > MAX_SOULS
-      ? NEVER
-      : bornForPopulation((k + 1) * SOULS_PER_DWELLING),
+    (k + 1) * SOULS_PER_DWELLING > MAX_SOULS ? NEVER : bornForPopulation((k + 1) * SOULS_PER_DWELLING),
   );
-  const dwellingBorn = [...fixed, ...births.filter((born) => born < NEVER)].sort((a, b) => a - b);
+  const dwellingBorn = births.filter((born) => born < NEVER);
 
   // The first dwelling at least as late as `raw`, so that nothing is born after the first house it serves.
   const toBorn: ToBorn = (raw) => {

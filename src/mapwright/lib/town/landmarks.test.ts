@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { townOnGround } from "@/mapwright/lib/town/generate";
+import { LANDMARK_RADIUS } from "@/mapwright/lib/town/landmarkPlans";
 import { claimLandmarks } from "@/mapwright/lib/town/landmarks";
-import { tune } from "@/mapwright/lib/town/params";
+import { bornForPopulation, tune } from "@/mapwright/lib/town/params";
 import { makeFrame } from "@/mapwright/lib/town/site";
 import type { Claims, Ground } from "@/mapwright/lib/town/stageTypes";
 import { testGround } from "@/mapwright/lib/town/testGround";
@@ -85,6 +87,106 @@ describe("pinned landmarks", () => {
     const free = claimsOn(ground);
     const pinned = claimsOn(ground, { pins: [pin("far", "place", 900, 900)] });
     expect(pinned.landmarks).toEqual(free.landmarks);
+  });
+});
+
+const PINNABLE: LandmarkKind[] = ["temple", "keep", "hall", "guildhall", "mill", "docks", "well"];
+const pinEach = PINNABLE.map((kind, i) => pin(`p-${kind}`, kind, -300 + 100 * i, -200));
+
+/** What a landmark is made of, without its dates, which follow each town's own growth. */
+const shapeOf = (town: ReturnType<typeof townOnGround>) =>
+  town.landmarks
+    .filter((l) => l.pin !== null)
+    .map(({ stages, ...mark }) => ({
+      ...mark,
+      stages: stages.map((form) => ({ ...form, born: 0, parts: form.parts.map((part) => ({ ...part, born: 0 })) })),
+    }));
+
+/** The flat ground with discs brushed "nothing here". */
+function brushed(at: readonly (readonly number[])[], r: number): Ground {
+  const clear = (x: number, y: number) => (at.some((p) => Math.hypot(x - p[0], y - p[1]) < r) ? 1 : 0);
+  return { ...testGround({ river: RIVER }), clear };
+}
+
+describe("a pinned landmark's content", () => {
+  it("is the same whatever the seed and the sliders", () => {
+    // Bug: a footprint turned by a draw from the seed, or by the seed's plaza, centre or river.
+    const ground = testGround({ river: RIVER });
+    const first = shapeOf(townOnGround(recipe({ seed: 1, pins: pinEach }), ground));
+    expect(first.map((l) => l.kind)).toEqual(PINNABLE);
+    for (const seed of [7, 1456]) {
+      const over = { seed, pins: pinEach, sprawl: 1, fortification: 1, greenery: 0, order: 1 };
+      expect(shapeOf(townOnGround(recipe(over), ground))).toEqual(first);
+    }
+    // The centre follows a market pin; nothing pinned may turn with it.
+    const moved = [...pinEach, pin("m", "market", 150, -120)];
+    expect(shapeOf(townOnGround(recipe({ seed: 1, pins: moved }), ground))).toEqual(first);
+  }, 30_000);
+
+  it("is shown from the founding, in its earliest form", () => {
+    // Bug: a pinned keep that is invisible in a town of 90 souls.
+    const town = townOnGround(recipe({ pins: pinEach }), testGround({ river: RIVER }));
+    for (const mark of town.landmarks.filter((l) => l.pin !== null)) {
+      expect(mark.stages[0].born, mark.kind).toBeLessThanOrEqual(bornForPopulation(90));
+    }
+    const keep = town.landmarks.find((l) => l.pin === "p-keep");
+    expect(keep?.stages.map((s) => s.form)).toEqual(["motte", "keep"]);
+    expect(keep?.stages[1].born).toBeGreaterThan(bornForPopulation(90));
+  });
+
+  it("turns a mill's water side to a river the DM drew beside it", () => {
+    // Bug: the wheel of a mill on a brushed river turned inland.
+    const river = { id: "s", kind: "river" as const, radius: 10, paths: [[[-500, 0], [500, 0]] as [number, number][]] };
+    for (const y of [-20, 20]) {
+      const claims = claimsOn(testGround({ river: RIVER }), { strokes: [river], pins: [pin("a", "mill", 90, y)] });
+      const [mill] = of(claims, "mill");
+      expect(Math.cos(mill.angle) * -Math.sign(y)).toBeCloseTo(1, 6);
+    }
+  });
+});
+
+describe("ground brushed empty", () => {
+  it("leaves a pinned landmark out, with a note", () => {
+    // Bug: a pin outranking the brush, so a keep stands where the DM painted nothing.
+    // On the middle of the pin, then only on the rim: the footprint counts, not the point.
+    for (const off of [() => 0, (kind: LandmarkKind) => LANDMARK_RADIUS[kind] + 2]) {
+      const discs = pinEach.map((p, i) => [p.x, p.y - off(PINNABLE[i])]);
+      const town = townOnGround(recipe({ pins: pinEach }), brushed(discs, 6));
+      expect(town.landmarks).toEqual(town.landmarks.filter((l) => l.pin === null));
+      expect(town.landmarks.map((l) => l.kind).filter((k) => PINNABLE.includes(k))).toEqual([]);
+      for (const p of pinEach) expect(town.notes).toContainEqual({ kind: "pin-unreachable", ref: p.id });
+    }
+  }, 30_000);
+
+  it("is claimed by no generated landmark", () => {
+    // Bug: a candidate accepted without asking the brush.
+    for (const seed of [1, 1456]) {
+      const free = townOnGround(recipe({ seed }), testGround({ river: RIVER }));
+      expect(free.landmarks.map((l) => l.kind).sort()).toEqual([...PINNABLE].sort());
+      const discs = free.landmarks.map((l) => l.at);
+      const town = townOnGround(recipe({ seed }), brushed(discs, 25));
+      // Moved elsewhere, not merely dropped.
+      expect(town.landmarks.length).toBeGreaterThanOrEqual(4);
+      for (const l of town.landmarks) {
+        for (const at of discs) expect(apart(l.at, at), `${seed} ${l.kind}`).toBeGreaterThanOrEqual(25 + l.radius - 1);
+      }
+    }
+  }, 30_000);
+
+  it("holds no keep when the whole ring is brushed, not even the fallback", () => {
+    // Bug: the keep of last resort built without asking.
+    const ground: Ground = { ...testGround(), clear: (x, y) => (Math.hypot(x, y) > 120 ? 1 : 0) };
+    const town = townOnGround(recipe(), ground);
+    expect(town.landmarks.filter((l) => l.kind === "keep")).toEqual([]);
+  });
+
+  it("gets no market square", () => {
+    // Bug: a green and stalls inside a clear disc, including one that only bites a corner of the plaza.
+    for (const at of [[0, -95], [27, -76]]) {
+      const town = townOnGround(recipe({ pins: [pin("m", "market", 0, -95)] }), brushed([at], 4));
+      expect(town.squares.flatMap((s) => s.stages)).toEqual([]);
+      expect(town.notes).toContainEqual({ kind: "pin-unreachable", ref: "m" });
+    }
   });
 });
 

@@ -5,7 +5,7 @@
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { Heap } from "@/mapwright/lib/heap";
 import { chaikin, nearestOnSegment, resample } from "@/mapwright/lib/polyline";
-import { pointInRing, segmentHit } from "@/mapwright/lib/town/geom";
+import { segmentHit } from "@/mapwright/lib/town/geom";
 import { idAt, lerp, quantise, smoothstep } from "@/mapwright/lib/town/params";
 import { DRY_GAP, lineClear, routeOnGround } from "@/mapwright/lib/town/routes";
 import { createSegmentIndex } from "@/mapwright/lib/town/spatial";
@@ -28,8 +28,8 @@ const SNAP = 13.5;
 const SHORTEST = 20;
 const WATER_GAP = 9;
 const WALL_GAP = 9;
-const EDGE_RAW = 1.2;
-const SPAWN_RAW = 1.02;
+const EDGE_RAW = 1.28;
+const SPAWN_RAW = 1.23;
 const MAX_DEPTH = 12;
 const MAX_POPS = 40000;
 const SPUR_STEP = 14;
@@ -75,9 +75,7 @@ function beats(value: number, segment: RoadSegment, best: number, held: RoadSegm
 }
 
 function copy(road: RawRoad): RawRoad {
-  const out: RawRoad = { ...road, points: road.points.map(([x, y]): Point => [x, y]), raw: [...road.raw] };
-  if (road.since) out.since = [[...road.since[0]], [...road.since[1]], [...road.since[2]], [...road.since[3]]];
-  return out;
+  return { ...road, points: road.points.map(([x, y]): Point => [x, y]), raw: [...road.raw] };
 }
 
 export function growStreets(input: { ctx: Context; arterials: readonly RawRoad[] }): {
@@ -85,7 +83,7 @@ export function growStreets(input: { ctx: Context; arterials: readonly RawRoad[]
   notes: TownNote[];
 } {
   const { ctx } = input;
-  const { recipe, ground, frame, claims, locks, tuning, walls } = ctx;
+  const { recipe, ground, frame, claims, tuning, walls } = ctx;
   const { seed } = recipe;
   const { bounds } = ground;
   const notes: TownNote[] = [];
@@ -97,7 +95,6 @@ export function growStreets(input: { ctx: Context; arterials: readonly RawRoad[]
     roads.push(road);
     index.add(road);
   };
-  for (const road of locks.roads) addRoad(copy(road));
   for (const road of [...input.arterials].sort((a, b) => (a.id < b.id ? -1 : 1))) addRoad(copy(road));
 
   const corridors = createSegmentIndex();
@@ -107,8 +104,6 @@ export function growStreets(input: { ctx: Context; arterials: readonly RawRoad[]
       corridors.add({ id, way: id, kind: "street", points, raw: [], stem: null });
     });
   });
-
-  const locked = (x: number, y: number) => locks.rings.some((ring) => pointInRing(ring, x, y));
 
   const [plazaCos, plazaSin] = direction(-claims.plaza.angle);
   function inPlaza(x: number, y: number, margin: number): boolean {
@@ -216,8 +211,7 @@ export function growStreets(input: { ctx: Context; arterials: readonly RawRoad[]
     const reserves = claims.reserves.filter(
       (r) => distance([r.x, r.y], door.at) >= r.r && distance([r.x, r.y], bp) >= r.r,
     );
-    const blocked = (x: number, y: number) =>
-      locked(x, y) || reserves.some((r) => distance([r.x, r.y], [x, y]) < r.r);
+    const blocked = (x: number, y: number) => reserves.some((r) => distance([r.x, r.y], [x, y]) < r.r);
     const ok = (x: number, y: number) => ground.waterGap(x, y) >= DRY_GAP && !blocked(x, y);
 
     let line: Point[];
@@ -312,7 +306,7 @@ export function growStreets(input: { ctx: Context; arterials: readonly RawRoad[]
       if (frame.sBase(q[0], q[1]) > EDGE_RAW || ground.waterGap(q[0], q[1]) < WATER_GAP) break;
       if (claims.reserves.some((c) => distance([c.x, c.y], q) < c.r + 3) || inPlaza(q[0], q[1], 2)) break;
       if (crossesWall(p, q) || nearWall(q)) break;
-      if (ground.clear(q[0], q[1]) > 0.5 || ground.brushedForest(q[0], q[1]) || locked(q[0], q[1])) break;
+      if (ground.clear(q[0], q[1]) > 0.5 || ground.brushedForest(q[0], q[1])) break;
 
       const near = length;
       const own = (seg: RoadSegment) => seg.road === parent && Math.abs(seg.i - (vertex - 1)) <= 1 && near < 20;
@@ -341,7 +335,7 @@ export function growStreets(input: { ctx: Context; arterials: readonly RawRoad[]
         const to = joint.point;
         const dry = lineClear([p, to], (x, y) => ground.waterGap(x, y) >= DRY_GAP);
         // The road snapped to may itself run over the market place.
-        if (!dry || crossesWall(p, to) || locked(to[0], to[1]) || inPlaza(to[0], to[1], 0)) return;
+        if (!dry || crossesWall(p, to) || inPlaza(to[0], to[1], 0)) return;
         if (distance(p, to) >= 0.5) points.push(to);
         else points[points.length - 1] = to;
         end = joint;
@@ -379,7 +373,6 @@ export function growStreets(input: { ctx: Context; arterials: readonly RawRoad[]
     for (const { i, point } of junctions) {
       road.points.splice(i + 1, 0, point);
       road.raw.splice(i + 1, 0, Math.max(road.raw[i], road.raw[i + 1]));
-      for (const dates of road.since ?? []) dates.splice(i + 1, 0, Math.max(dates[i], dates[i + 1]));
     }
   }
 

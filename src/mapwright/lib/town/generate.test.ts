@@ -6,12 +6,11 @@
 import { describe, expect, it } from "vitest";
 import { generateTown, townOnGround } from "@/mapwright/lib/town/generate";
 import { makeGround } from "@/mapwright/lib/town/ground";
-import { lockBlock } from "@/mapwright/lib/town/locks";
-import { bornForPopulation } from "@/mapwright/lib/town/params";
+import { bornForPopulation, MAX_BORN, MAX_SOULS, SOULS_PER_DWELLING } from "@/mapwright/lib/town/params";
 import { nearestOnPolyline } from "@/mapwright/lib/polyline";
 import { testGround } from "@/mapwright/lib/town/testGround";
-import { roadRunsAt, townAt } from "@/mapwright/lib/town/view";
-import { pointInRing, ringCentroid } from "@/mapwright/lib/town/geom";
+import { populationAt, roadRunsAt, sheetFor, townAt } from "@/mapwright/lib/town/view";
+import { ringCentroid } from "@/mapwright/lib/town/geom";
 import { NEVER, type Road, type TownModel, type TownRecipe } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
 
@@ -312,32 +311,6 @@ describe("the DM's hand", { timeout: 40_000 }, () => {
     );
     expect(wet.map((b) => b.id)).toEqual([]);
   });
-
-  it("holds a locked block exactly under another seed and other sliders", () => {
-    // Bug: a lock regrown, redated or built over.
-    const source = onFlat();
-    const inside = (ring: Point[], model: TownModel) =>
-      model.buildings.filter((b) => pointInRing(ring, ...ringCentroid(b.parts[0].ring)));
-    const fromCentre = (ring: Point[]) => {
-      const [x, y] = ringCentroid(ring);
-      return Math.sqrt((x - source.centre[0]) ** 2 + (y - source.centre[1]) ** 2);
-    };
-    // A block of the town itself, not a field corner out by the edge of the sheet.
-    const block = source.blocks.find((b) => b.gone >= NEVER && fromCentre(b.ring) < 250 && inside(b.ring, source).length >= 3);
-    if (!block) throw new Error("no lasting block with three houses near the centre");
-    const lock = lockBlock(source, block.id);
-    expect(lock.roads.length).toBeGreaterThan(0);
-    const held = onFlat({ seed: 11, sprawl: 0.8, fortification: 0.2, order: 0.9, locks: [lock] });
-    const byId = <T extends { id: string }>(list: T[]) => [...list].sort((a, b) => (a.id < b.id ? -1 : 1));
-    expect(byId(inside(lock.ring, held))).toEqual(byId(lock.buildings));
-    // Two roads of one id cannot be told apart by anything that refers to them.
-    expect(new Set(held.roads.map((r) => r.id)).size).toBe(held.roads.length);
-    for (const road of lock.roads) {
-      const same = held.roads.filter((r) => r.id === `${road.id}@lock`);
-      expect(same, `roads called ${road.id}`).toHaveLength(1);
-      expect(strays(road.points, same[0].points), road.id).toEqual([]);
-    }
-  });
 });
 
 describe("the model as data", { timeout: 40_000 }, () => {
@@ -347,10 +320,102 @@ describe("the model as data", { timeout: 40_000 }, () => {
     expect(JSON.parse(JSON.stringify(model))).toEqual(model);
   });
 
-  it("makes a city in a few seconds", () => {
+  it("makes a city of 50,000 in a few seconds", () => {
     // Bug: a quadratic search slipping into a stage.
     const start = performance.now();
     generateTown(recipe({ seed: 31, population: 20000 }));
-    expect(performance.now() - start).toBeLessThan(8000);
+    expect(performance.now() - start).toBeLessThan(12000);
+  });
+});
+
+/** Every number under a key of the given names, wherever it sits in the model. */
+function underKeys(value: unknown, names: ReadonlySet<string>, out: number[] = [], inside = false): number[] {
+  if (typeof value === "number") {
+    if (inside) out.push(value);
+  } else if (Array.isArray(value)) {
+    for (const entry of value) underKeys(entry, names, out, inside);
+  } else if (value !== null && typeof value === "object") {
+    for (const [key, entry] of Object.entries(value)) underKeys(entry, names, out, inside || names.has(key));
+  }
+  return out;
+}
+
+describe("a city of 50,000", { timeout: 60_000 }, () => {
+  it("grows past 20,000 souls on flat ground, up to the largest town", () => {
+    // Bug: the spatial limits (streets, houses, sheet) stop the town where 20,000 souls once ended.
+    const model = onFlat();
+    expect(model.capacity).toBeGreaterThan(45000);
+    expect(model.capacity).toBeLessThanOrEqual(MAX_SOULS);
+    expect(model.dwellingBorn).toHaveLength(Math.round(model.capacity / SOULS_PER_DWELLING));
+    expect(model.dwellingBorn.filter((born) => born > 1).length).toBeGreaterThan(3000);
+    expect(populationAt(model, MAX_BORN)).toBeGreaterThan(45000);
+  });
+
+  it("is framed whole by the sheet, and the sheet is no wider than the ground", () => {
+    // Bug: a sheet sized for 20,000 souls, so the city's far streets sit outside the frame or the sheet leaves the ground.
+    const model = onFlat();
+    const view = sheetFor(model, MAX_BORN, 16 / 9);
+    const { x0, x1 } = model.bounds;
+    expect(view.width).toBeGreaterThan(2500);
+    expect(view.cx - view.width / 2).toBeGreaterThanOrEqual(x0);
+    expect(view.cx + view.width / 2).toBeLessThanOrEqual(x1);
+    const far = Math.max(...model.lots.map((lot) => Math.hypot(lot.frontage[0][0] - view.cx, lot.frontage[0][1] - view.cy)));
+    expect(far).toBeLessThan(view.width);
+  });
+
+  it("grows past 20,000 souls on its own land too, river and woods in the way", () => {
+    // Bug: water and woods eat the room that the flat test has, and the city stops short.
+    const model = onLand({ seed: 11 });
+    expect(model.capacity).toBeGreaterThan(40000);
+  });
+
+  it("dates nothing past the end of the born clock, bar what never happens", () => {
+    // Bug: a date above MAX_BORN that is not NEVER, or a check against 1 that drops what is born after 20,000.
+    const model = onFlat({ fortification: 1 });
+    const dates = underKeys(model, new Set(["born", "gone", "since", "dwellingBorn"]));
+    expect(dates.length).toBeGreaterThan(10000);
+    expect(dates.filter((date) => date > MAX_BORN && date !== NEVER)).toEqual([]);
+    expect(Math.max(...dates.filter((date) => date !== NEVER))).toBeGreaterThan(1.2);
+  });
+
+  it("keeps the ring of walls and the names born after 20,000", () => {
+    // Bug: names and grading that read "born > 1" as never, so a late street has no name or class.
+    const model = onFlat({ fortification: 1, seed: 11 });
+    const late = model.roads.flatMap((road) => road.since.flat()).filter((date) => date > 1 && date < NEVER);
+    expect(late.length).toBeGreaterThan(0);
+    const outer = model.walls.find((wall) => wall.ring === 2);
+    expect(outer && outer.born).toBeGreaterThan(1);
+    expect(outer && outer.born).toBeLessThanOrEqual(MAX_BORN);
+    const named = model.labels.filter((label) => label.kind === "street" && label.texts.some((t) => t.born > 1));
+    expect(named.length).toBeGreaterThan(0);
+  });
+});
+
+describe("the model's lengths", { timeout: 60_000 }, () => {
+  /** Metres, as the model keeps them: not a date, an angle, a shade or a grid already tidied. */
+  const NOT_METRES = new Set(["born", "gone", "since", "dwellingBorn", "angle", "shade", "ground", "trees", "relief"]);
+  function lengths(value: unknown, out: number[] = []): number[] {
+    if (typeof value === "number") out.push(value);
+    else if (Array.isArray(value)) for (const entry of value) lengths(entry, out);
+    else if (value !== null && typeof value === "object") {
+      for (const [key, entry] of Object.entries(value)) if (!NOT_METRES.has(key)) lengths(entry, out);
+    }
+    return out;
+  }
+
+  it("are rounded to a centimetre, and a second pass moves nothing", () => {
+    // Bug: a model ten megabytes the heavier for coordinates nobody can see, or a rounding that is not stable.
+    const model = onFlat();
+    const all = lengths(model);
+    expect(all.length).toBeGreaterThan(100000);
+    expect(all.filter((v) => Math.abs(v * 100 - Math.round(v * 100)) > 1e-6)).toEqual([]);
+    expect(all.some((v) => Object.is(v, -0))).toBe(false);
+  });
+
+  it("leave a pin where the DM put it", () => {
+    // Bug: a pin held exactly is rounded with the rest, and the gate drifts off it.
+    const model = onFlat({ pins: [{ id: "g1", kind: "gate", x: -158.12261081631507, y: 271.4290503730494 }] });
+    const gates = model.walls.flatMap((wall) => wall.gates).filter((gate) => gate.pin === "g1");
+    expect(gates.map((gate) => gate.at)).toEqual([[-158.12261081631507, 271.4290503730494]]);
   });
 });

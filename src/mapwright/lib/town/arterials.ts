@@ -4,7 +4,7 @@
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { nearestOnPolyline, chaikin, resample } from "@/mapwright/lib/polyline";
-import { pointInRing, segmentHit, simplify } from "@/mapwright/lib/town/geom";
+import { segmentHit, simplify } from "@/mapwright/lib/town/geom";
 import { idAt, lerp, radiusToRaw, rawToRadius } from "@/mapwright/lib/town/params";
 import { lineClear, routeOnGround, DRY_GAP } from "@/mapwright/lib/town/routes";
 import type { Context, RawRoad } from "@/mapwright/lib/town/stageTypes";
@@ -37,7 +37,7 @@ function distance(a: Point, b: Point): number {
 }
 
 export function arterials(ctx: Context): { roads: RawRoad[]; bridges: Bridge[]; notes: TownNote[] } {
-  const { recipe, ground, frame, claims, locks, tuning } = ctx;
+  const { recipe, ground, frame, claims, tuning } = ctx;
   const { seed } = recipe;
   const { bounds } = ground;
   const order = tuning.order ?? 0.35;
@@ -45,12 +45,10 @@ export function arterials(ctx: Context): { roads: RawRoad[]; bridges: Bridge[]; 
   const bridges: Bridge[] = [];
   const notes: TownNote[] = [];
 
-  const locked = (x: number, y: number) => locks.rings.some((ring) => pointInRing(ring, x, y));
-
-  /** Reserves and locks, but not a reserve the road starts inside of. */
+  /** The reserves, but not one the road starts inside of. */
   function blockedFrom(start: Point): (x: number, y: number) => boolean {
     const reserves = claims.reserves.filter((r) => distance([r.x, r.y], start) >= r.r);
-    return (x, y) => locked(x, y) || reserves.some((r) => distance([r.x, r.y], [x, y]) < r.r);
+    return (x, y) => reserves.some((r) => distance([r.x, r.y], [x, y]) < r.r);
   }
 
   const clearFor = (start: Point) => {
@@ -225,10 +223,10 @@ export function arterials(ctx: Context): { roads: RawRoad[]; bridges: Bridge[]; 
   /** A spoke from `from` inward to `start`, ordered from the inner end outward; null when there is no way. */
   function inward(from: Point, start: Point): Point[] | null {
     const ok = clearFor(start);
-    const open = (x: number, y: number) => ground.waterGap(x, y) >= DRY_GAP && !locked(x, y);
+    const open = (x: number, y: number) => ground.waterGap(x, y) >= DRY_GAP;
     // First as if no ground were reserved, bent round it afterwards; only if that fails, routed round it.
     return (
-      attempt(from, start, ok, locked, open, (line) => bent(line, start)) ??
+      attempt(from, start, ok, () => false, open, (line) => bent(line, start)) ??
       attempt(from, start, ok, blockedFrom(start), ok, (line) => line)
     );
   }

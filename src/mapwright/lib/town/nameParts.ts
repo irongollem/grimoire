@@ -37,6 +37,9 @@ export const GUILDS = [
   "Goldsmiths'", "Bakers'", "Carpenters'",
 ] as const;
 
+/** The belts between wall rings, by the number of the ring that closes them, from ring 1 out. */
+export const BELT_NAMES = ["Inner City", "Outer City", "New City", "Far City"] as const;
+
 /** A district's name by the kind of ward. */
 export const WARD_NAMES = {
   temple: ["Temple Ward", "Minster Ward", "The Precinct", "Bellside"],

@@ -49,16 +49,24 @@ Cartographer, not a mode of it. So far this slice is the kernel, the town genera
 ## The town generator (`lib/town/`)
 
 `generateTown(recipe)` (`generate.ts`) returns the whole history of a town as plain data; `view.ts` cuts the
-moment a population shows (`townAt`, `sheetFor`, `roadRunsAt`). About 1 s and 7 MB of JSON for a fully grown
-town; nothing of it is stored.
+moment a population shows (`townAt`, `sheetFor`, `roadRunsAt`). About 3 s and 14 MB of JSON for a fully grown
+city of 50,000 souls (about 7,600 dwellings; measured in node, 15 recipes), before: 1 s and 7 MB at 20,000 souls.
+Every length in the model is rounded to a centimetre (`generate.ts`, a pass over the finished model that spares
+dates, angles, and any number the DM put there in a pin or a lock); nothing of it is stored.
 
 - **It never reads `recipe.population`.** So growing cannot move anything.
 - **Two clocks.** Stages work in raw time, which is spatial (when the town's edge gets there). `clock.ts` turns it
-  into `born` once, by ranking the houses: `born` is the same population for every town, 20,000 souls at 1.
+  into `born` once, by ranking the houses: `born` is the same population for every town, 20,000 souls at 1 and 50,000
+  at `MAX_BORN` (1.3, `params.ts`); anything later than that is `NEVER`, and nothing compares a date against a bare 1.
 - **Roads carry their dates per vertex** (`since`). The great roads climb to avenue; every other road gets at most
   one class more than it was laid with. An upgrade changes the class, never the line (the maintainer, 16 Dec 2026).
-- **Locks are a geometry snapshot** (`locks.ts`, `lockBlock`). They hold blocks, lots, houses and road stretches;
-  not yet a landmark, square or ward inside the block.
+- **Locks are laid over the finished town** (`locks.ts`, `lockBlock`, `layLocks`). A lock holds everything inside its
+  ring: blocks, lots, houses, road stretches, landmarks, squares and trees. The town grows exactly as if there were no
+  locks and the locks are laid on afterwards, so a lock taken from a model gives that model back (`lockedTown.test.ts`
+  compares the whole model) and nothing outside it moves. Walls, water and landmarks keep out of locked things.
+  What a lock does not store: seeded text (a locked temple's dedication follows the seed), and wall pieces.
+- **Wall rings** (`WALL_RINGS`): as many as growth earns, each its own era, earlier rings kept as inner walls. A ring
+  is a palisade below town size and stone from there. A gate pin bends the ring through it, or says `gate-unmet`.
 - A pin beside a great road bends it round the pin's ground; only when that fails is the road routed afresh.
 - There is no worker job for it yet: `generateTown` is pure and JSON both ways, so the screen (story 6) adds one.
 
@@ -88,5 +96,5 @@ the plan of the rest. Furniture is procedural stand-in art behind `furniture.ts`
 replace. Nothing narrows a wall to a population: `Wall.kind` decides palisade or stone.
 
 **Time**, one sheet at pixel ratio 1, in a browser on the maintainer's laptop (17 Dec 2026): generating the
-model is about 1.9 s; drawing is about 0.4 s at 20,000 souls and 1 s at 50,000 in every hand. Ratio 2 is not
+model was about 1.9 s at 20,000 souls (about 3 s since the city grew to 50,000, D17); drawing is about 0.4 s at 20,000 souls and 1 s at 50,000 in every hand. Ratio 2 is not
 measured.

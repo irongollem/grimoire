@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { rankClock } from "@/mapwright/lib/town/clock";
-import { bornForPopulation } from "@/mapwright/lib/town/params";
+import { bornForPopulation, MAX_BORN } from "@/mapwright/lib/town/params";
 import { NEVER } from "@/mapwright/public/town";
 
 /** 37 is coprime with any count used here, so this visits every dwelling once, far from rank order. */
@@ -37,27 +37,23 @@ describe("rankClock", () => {
   });
 
   it("never builds the house that would pass the largest town", () => {
-    // 20000 / 6.6 = 3030.3, so 3030 households fit and the 3031st does not.
-    const clock = rankClock(houses(3100));
+    // 50000 / 6.6 = 7575.7, so 7575 households fit and the 7576th does not.
+    const clock = rankClock(houses(7650));
+    expect(clock.bornOf.get("h7574")).toBeLessThanOrEqual(MAX_BORN);
+    expect(clock.bornOf.get("h7575")).toBe(NEVER);
+    expect(clock.dwellingBorn).toHaveLength(7575);
+    expect(clock.capacity).toBe(49995);
+    expect(clock.toBorn(7600 / 7650)).toBe(NEVER);
+  });
+
+  it("runs the born clock on past 20,000 souls, up to MAX_BORN at 50,000", () => {
+    // Bug: houses past the 3030th dropped as never built, so a city stops at 20,000, or a date above MAX_BORN.
+    const clock = rankClock(houses(7650));
+    // The 3031st household (20,001.. souls) is still built, and after the 3030th.
+    expect(clock.bornOf.get("h3030")).toBe(bornForPopulation(3031 * 6.6));
+    expect(clock.bornOf.get("h3030")).toBeGreaterThan(1);
     expect(clock.bornOf.get("h3029")).toBeLessThanOrEqual(1);
-    expect(clock.bornOf.get("h3030")).toBe(NEVER);
-    expect(clock.dwellingBorn).toHaveLength(3030);
-    expect(clock.toBorn(3090 / 3100)).toBe(NEVER);
-  });
-
-  it("merges locked houses at their own dates without ranking them", () => {
-    // Bug: a locked house shifts the new ones' ranks, is dropped, or an unbuilt one is counted.
-    const list = Array.from({ length: 6 }, (_, i) => ({ id: `h${i}`, raw: i }));
-    const clock = rankClock(list, [0.9, NEVER, 0.01]);
-    expect(clock.bornOf.get("h5")).toBe(bornForPopulation(6 * 6.6));
-    expect(clock.dwellingBorn).toHaveLength(8);
-    expect(clock.dwellingBorn).toContain(0.01);
-    expect(clock.dwellingBorn.at(-1)).toBe(0.9);
-    expect(clock.capacity).toBe(53);
-  });
-
-  it("counts locked houses toward the largest town", () => {
-    const clock = rankClock(houses(3100), [0.5, 0.5]);
-    expect(clock.dwellingBorn).toHaveLength(3030);
+    expect(clock.dwellingBorn[clock.dwellingBorn.length - 1]).toBeLessThanOrEqual(MAX_BORN);
+    expect(Math.max(...clock.dwellingBorn)).toBeGreaterThan(1.29);
   });
 });

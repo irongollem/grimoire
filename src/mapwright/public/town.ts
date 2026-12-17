@@ -14,8 +14,12 @@ export const ROAD_WIDTHS = [1.3, 4.2, 5.6, 8.2] as const;
 export const TOWN_BANDS = ["hamlet", "village", "town", "city"] as const;
 export type TownBand = (typeof TOWN_BANDS)[number];
 
-/** A `born` or `gone` above 1 never happens. JSON has no Infinity. */
+/** A `born` or `gone` of NEVER never happens (JSON has no Infinity). `born` passes 1 only for a city past 20,000. */
 export const NEVER = 2;
+
+/** Indexed by a tree's sixth number. */
+export const TREE_KINDS = ["wood", "lone", "orchard"] as const;
+export type TreeKind = (typeof TREE_KINDS)[number];
 
 export const TOWN_PIN_KINDS = [
   "market",
@@ -42,13 +46,17 @@ export interface TownSite {
   name?: string;
 }
 
-/** A frozen block: its geometry, so it holds whatever the sliders and the seed do. */
+/** A frozen block: everything inside its ring, so it holds whatever the sliders and the seed do. */
 export interface TownLock {
   id: string;
   ring: Point[];
-  roads: { id: string; kind: Road["kind"]; points: Point[]; since: Road["since"] }[];
+  roads: { id: string; way: string; kind: Road["kind"]; points: Point[]; since: Road["since"] }[];
   lots: Lot[];
   buildings: Building[];
+  landmarks: Landmark[];
+  squares: Square[];
+  /** As outskirts.trees: six numbers a tree. */
+  trees: number[];
 }
 
 /** What the generator reads. Hand and paint are not here, so they cannot reach the model. */
@@ -159,8 +167,10 @@ export interface Gate {
 
 export interface Wall extends Dated {
   id: string;
-  /** 0 is innermost. */
+  /** 0 is innermost. There are as many rings as the town's growth earned. */
   ring: number;
+  /** A palisade (timber and a ditch) below town size; stone, with towers and gatehouses, from there. */
+  kind: "palisade" | "stone";
   runs: Point[][];
   gates: Gate[];
   towers: Point[];
@@ -182,6 +192,8 @@ export interface WaterBody {
   course: { points: Point[]; halfWidth: number[] } | null;
   /** Shore lines; closed ones repeat their first point. */
   banks: Point[][];
+  /** What to fill: closed rings (first point repeated), clipped to the sheet. */
+  area: Point[][];
 }
 
 export interface Field extends Dated {
@@ -215,10 +227,14 @@ export interface Label {
   along: Point[] | null;
   /** The higher one survives a collision. */
   priority: number;
+  /** The id of the way, landmark, water, ward or square named (a wall for the town inside it); "town" for the town. */
+  ref: string;
+  /** District labels only: the two ends the capitals are spaced along. */
+  span: [Point, Point] | null;
 }
 
 export interface TownNote {
-  kind: "pin-unreachable" | "pin-in-water" | "road-dropped" | "below-capacity";
+  kind: "pin-unreachable" | "pin-in-water" | "road-dropped" | "gate-unmet" | "lock-in-water";
   ref: string;
 }
 
@@ -244,7 +260,7 @@ export interface TownModel {
   outskirts: {
     fields: Field[];
     hedges: Hedge[];
-    /** Five numbers a tree: x, y, radius, born, gone. */
+    /** Six numbers a tree: x, y, radius, born, gone, kind (an index into TREE_KINDS). */
     trees: number[];
     /** Four numbers a hachure: x, y, x of its foot, y of its foot. */
     relief: number[];

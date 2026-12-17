@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { lockBlock, lockSet } from "@/mapwright/lib/town/locks";
-import type { Building, Lot, Road, TownLock, TownModel } from "@/mapwright/public/town";
+import { lockBlock, lockedThings, lockedTrees } from "@/mapwright/lib/town/locks";
+import type { Building, Landmark, Lot, Road, Square, TownModel } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
 
 const square = (x: number, y: number, r: number): Point[] => [
@@ -20,10 +20,10 @@ const house = (id: string, x: number, y: number): Building => ({
   shade: 0.5,
 });
 
-const lot = (id: string): Lot => ({
+const lot = (id: string, x = 50): Lot => ({
   id,
   born: 0.3,
-  ring: square(50, 50, 5),
+  ring: square(x, 50, 5),
   frontage: [[45, 45], [55, 45]],
   road: "in",
   block: null,
@@ -36,11 +36,26 @@ const road = (id: string, points: Point[]): Road => {
   return { id, way: id, kind: "street", points, since: [dates(0.1), dates(0.2), dates(0.3), dates(0.4)] };
 };
 
+const mark = (id: string, x: number, y: number): Landmark => ({
+  id,
+  kind: "temple",
+  at: [x, y],
+  angle: 0,
+  radius: 14,
+  pin: null,
+  stages: [],
+});
+
+const plaza = (id: string, x: number, y: number): Square => ({
+  id,
+  stages: [{ born: 0, kind: "green", ring: square(x, y, 5) }],
+});
+
 const model = (): TownModel =>
   ({
     blocks: [{ id: "b1", born: 0, gone: 2, parent: null, ward: null, locked: false, ring: square(50, 50, 50) }],
     buildings: [house("in", 50, 50), house("out", 150, 50)],
-    lots: [lot("lot-in"), lot("lot-out")],
+    lots: [lot("lot-in"), lot("lot-out", 150)],
     roads: [
       // Comes in from outside, runs along the top edge, and leaves.
       road("edge", [[-40, 0], [0, 0], [60, 0], [100, 0], [140, 0]]),
@@ -48,6 +63,9 @@ const model = (): TownModel =>
       road("loop", [[20, 20], [80, 20], [130, 50], [80, 80], [20, 80]]),
       road("far", [[200, 0], [300, 0]]),
     ],
+    landmarks: [mark("temple-in", 30, 30), mark("temple-out", 300, 30)],
+    squares: [plaza("sq-in", 70, 70), plaza("sq-out", 300, 300)],
+    outskirts: { trees: [10, 10, 2, 0, 2, 0, 200, 10, 2, 0, 2, 1, 90, 90, 3, 0.1, 0.5, 2] },
   }) as unknown as TownModel;
 
 describe("lockBlock", () => {
@@ -59,20 +77,36 @@ describe("lockBlock", () => {
     expect(lock.lots.map((l) => l.id)).toEqual(["lot-in"]);
   });
 
+  it("takes the landmarks, squares and trees inside the ring", () => {
+    // Bug: a lock that leaves what stands on the block to be redrawn.
+    const lock = lockBlock(model(), "b1");
+    expect(lock.landmarks.map((l) => l.id)).toEqual(["temple-in"]);
+    expect(lock.squares.map((q) => q.id)).toEqual(["sq-in"]);
+    expect(lock.trees).toEqual([10, 10, 2, 0, 2, 0, 90, 90, 3, 0.1, 0.5, 2]);
+  });
+
+  it("takes a house whose lot alone is centred in the ring", () => {
+    // Bug: a house the overlay drops (its lot is inside) that the lock never took.
+    const town = model();
+    town.buildings[0] = house("in", 50, 104);
+    town.lots[0] = { ...lot("lot-in"), ring: square(50, 96, 5) };
+    expect(lockBlock(town, "b1").buildings.map((b) => b.id)).toEqual(["in"]);
+  });
+
   it("cuts the roads to what runs on the ring or inside it, with each vertex's dates", () => {
-    // Bug: whole roads kept, dates shifted against their vertices, or two pieces under one id.
+    // Bug: whole roads kept, dates shifted against their vertices, or or the way lost.
     const { roads } = lockBlock(model(), "b1");
     expect(roads.map((r) => r.points)).toEqual([
       [[0, 0], [60, 0], [100, 0]],
-      [[20, 20], [80, 20]],
-      [[80, 80], [20, 80]],
+      // The stretch that leaves through the side and comes back is partly inside, so it comes whole.
+      [[20, 20], [80, 20], [130, 50], [80, 80], [20, 80]],
     ]);
     expect(roads[0].id).toBe("edge");
     // Vertices 1 to 3 of the road, copied rather than worked out again.
     const [, lane, , avenue] = model().roads[0].since;
+    expect(roads[0].way).toBe("edge");
     expect(roads[0].since[1]).toEqual(lane.slice(1, 4));
     expect(roads[0].since[3]).toEqual(avenue.slice(1, 4));
-    expect(new Set(roads.map((r) => r.id)).size).toBe(3);
   });
 
   it("drops a segment that joins two points of the ring from outside", () => {
@@ -101,48 +135,20 @@ describe("lockBlock", () => {
   });
 });
 
-describe("lockSet", () => {
-  const lock = (id: string, x: number): TownLock => ({
-    id,
-    ring: square(x, 0, 10),
-    roads: [
-      { id: `road-${id}`, kind: "street", points: [[x, 0], [x + 5, 0]], since: [[0.1, 0.2], [0.3, 0.4], [2, 2], [2, 2]] },
-      { id: "shared", kind: "arterial", points: [[0, 9], [9, 9]], since: [[0, 0], [0, 0], [0, 0], [0, 0]] },
-    ],
-    lots: [lot(`lot-${id}`)],
-    buildings: [house(id, x, 0)],
+describe("what later stages ask of locks", () => {
+  it("gives the ground the locked houses and landmarks stand on", () => {
+    // Bug: a wall or a lake laid across a locked house.
+    const things = lockedThings([lockBlock(model(), "b1")]);
+    expect(things.rings).toEqual([square(50, 50, 3)]);
+    expect(things.discs).toEqual([{ x: 30, y: 30, r: 14 }]);
   });
 
-  it("keeps each road's dates, at raw time 0, in lock id order", () => {
-    // Bug: locked roads graded afresh, or an order that follows the recipe's array.
-    const set = lockSet([lock("b", 100), lock("a", 0)]);
-    expect(set.roads[0]).toEqual({
-      id: "road-a@lock",
-      way: "road-a",
-      kind: "street",
-      points: [[0, 0], [5, 0]],
-      raw: [0, 0],
-      stem: null,
-      since: [[0.1, 0.2], [0.3, 0.4], [2, 2], [2, 2]],
-    });
-    expect(set.rings.map((r) => r[0][0])).toEqual([-10, 90]);
-    expect(set.buildings.map((b) => b.id)).toEqual(["a", "b"]);
-    expect(set.lots.map((l) => l.id)).toEqual(["lot-a", "lot-b"]);
-  });
-
-  it("puts a street two locks share in once", () => {
-    // Bug: the same road twice in the model, under one id.
-    expect(lockSet([lock("a", 0), lock("b", 100)]).roads.map((r) => r.id)).toEqual(["road-a@lock", "shared@lock", "road-b@lock"]);
-  });
-
-  it("copies, so the generator cannot write into the recipe", () => {
-    // Bug: a stage mutating a locked road and so the stored lock.
-    const stored = lock("a", 0);
-    const set = lockSet([stored]);
-    set.rings[0][0][0] = 999;
-    set.roads[0].points[0][0] = 999;
-    set.roads[0].since![0][0] = 999;
-    set.buildings[0].parts[0].ring[0][0] = 999;
-    expect(stored).toEqual(lock("a", 0));
+  it("swaps the trees inside the ring for the locked ones, in planting order", () => {
+    // Bug: a regrown wood over a locked block, or a tree kept twice where two locks hold it.
+    const lock = lockBlock(model(), "b1");
+    const now = [5, 5, 2, 0, 2, 0, 400, 5, 2, 0, 2, 0];
+    expect(lockedTrees(now, [lock, { ...lock, id: "b2" }])).toEqual([
+      400, 5, 2, 0, 2, 0, 10, 10, 2, 0, 2, 0, 90, 90, 3, 0.1, 0.5, 2,
+    ]);
   });
 });

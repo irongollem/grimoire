@@ -5,7 +5,7 @@
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { arcLengths, nearestOnPolyline } from "@/mapwright/lib/polyline";
-import { boxCorners, boxHitsSegment, pointInRing, type Box } from "@/mapwright/lib/town/geom";
+import { boxCorners, boxHitsSegment, type Box } from "@/mapwright/lib/town/geom";
 import { idAt, quantise } from "@/mapwright/lib/town/params";
 import { createBoxIndex, createSegmentIndex } from "@/mapwright/lib/town/spatial";
 import type { Context, RawBuilding, RawLot, RawRoad } from "@/mapwright/lib/town/stageTypes";
@@ -20,7 +20,7 @@ const HOUSE = stage("town.house");
 /** Upper raw time of each zone at the frontage; beyond the last one is farmland. */
 const CORE_END = 0.3;
 const MID_END = 0.68;
-const OUTER_END = 1.03;
+const OUTER_END = 1.24;
 
 /** A house keeps this far from every road's line, a croft a little less. */
 const ROAD_CLEAR = 2.7;
@@ -86,33 +86,11 @@ function local(box: Box, x: number, y: number): Point {
   return [box.x + box.cos * x - box.sin * y, box.y + box.sin * x + box.cos * y];
 }
 
-/** The box round a ring, turned like its first side. */
-function boxOfRing(ring: readonly Point[]): Box {
-  const [ax, ay] = ring[0];
-  const [bx, by] = ring[1];
-  const length = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
-  const cos = length > 0 ? (bx - ax) / length : 1;
-  const sin = length > 0 ? (by - ay) / length : 0;
-  const along = ring.map(([x, y]) => (x - ax) * cos + (y - ay) * sin);
-  const across = ring.map(([x, y]) => (y - ay) * cos - (x - ax) * sin);
-  const u = (Math.min(...along) + Math.max(...along)) / 2;
-  const v = (Math.min(...across) + Math.max(...across)) / 2;
-  return {
-    x: ax + cos * u - sin * v,
-    y: ay + sin * u + cos * v,
-    cos,
-    sin,
-    halfW: (Math.max(...along) - Math.min(...along)) / 2,
-    halfD: (Math.max(...across) - Math.min(...across)) / 2,
-  };
-}
-
-/** Arterials first, then by id; the first point settles pieces of one locked road. */
+/** Arterials first, then by id. */
 function marchOrder(a: RawRoad, b: RawRoad): number {
   const rank = Number(b.kind === "arterial") - Number(a.kind === "arterial");
   if (rank !== 0) return rank;
-  if (a.id !== b.id) return a.id < b.id ? -1 : 1;
-  return a.points[0][0] - b.points[0][0] || a.points[0][1] - b.points[0][1];
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
 function partOf(box: Box, born: number, role: string): BuildingPart {
@@ -127,7 +105,7 @@ export function buildHouses(input: { ctx: Context; roads: readonly RawRoad[] }):
   buildings: RawBuilding[];
 } {
   const { ctx } = input;
-  const { ground, frame, claims, walls, locks, tuning } = ctx;
+  const { ground, frame, claims, walls, tuning } = ctx;
   const { seed } = ctx.recipe;
   const { bounds } = ground;
   const roads = [...input.roads].sort(marchOrder);
@@ -136,12 +114,6 @@ export function buildHouses(input: { ctx: Context; roads: readonly RawRoad[] }):
   for (const road of roads) streets.add(road);
   const houses = createBoxIndex();
   const crofts = createBoxIndex();
-  for (const building of locks.buildings) {
-    for (const part of building.parts) houses.add(boxOfRing(part.ring));
-  }
-  for (const lot of locks.lots) {
-    if (lot.garden) crofts.add(boxOfRing(lot.garden.ring));
-  }
 
   const inBounds = ([x, y]: Point) => x >= bounds.x0 && x <= bounds.x1 && y >= bounds.y0 && y <= bounds.y1;
 
@@ -163,11 +135,6 @@ export function buildHouses(input: { ctx: Context; roads: readonly RawRoad[] }):
     if (Math.abs(along) < plaza.halfWidth + clear.plaza && Math.abs(across) < plaza.halfDepth + clear.plaza) {
       return true;
     }
-    const locked = locks.rings.some(
-      (ring) =>
-        pointInRing(ring, x, y) || ring.some((a, i) => boxHitsSegment(box, a, ring[(i + 1) % ring.length], 0)),
-    );
-    if (locked) return true;
     const reach = Math.sqrt(box.halfW * box.halfW + box.halfD * box.halfD) + clear.road;
     return streets
       .near(x, y, reach)
@@ -179,8 +146,7 @@ export function buildHouses(input: { ctx: Context; roads: readonly RawRoad[] }):
     const half = Math.max(box.halfW, box.halfD);
     if (boxCorners(box).some(([x, y]) => ground.waterGap(x, y) < WATER_CLEAR)) return false;
     const clear = { wall: 7.5 + 0.8 * half, reserve: 0.7 * half, plaza: 0.8 * half, road: ROAD_CLEAR };
-    // The only crofts filed this early are the locked ones, which may reach past their block's ring.
-    if (taken(box, clear) || houses.overlaps(box) || crofts.overlaps(box)) return false;
+    if (taken(box, clear) || houses.overlaps(box)) return false;
     houses.add(box);
     return true;
   }

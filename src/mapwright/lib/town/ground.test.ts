@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { townOnGround } from "@/mapwright/lib/town/generate";
+import { pointInRing } from "@/mapwright/lib/town/geom";
 import { makeGround, townTerrain } from "@/mapwright/lib/town/ground";
+import { TOWN_HALF } from "@/mapwright/lib/town/params";
 import type { TownRecipe } from "@/mapwright/public/town";
 import type { Point, Stroke, TownStrokeKind } from "@/mapwright/public/types";
 
@@ -40,6 +43,36 @@ describe("makeGround rivers", () => {
     expect(water.map((body) => body.source)).toEqual(["brush"]);
   });
 
+  it("adds a brushed brook far out to the land and moves nothing of the town's river", () => {
+    // Bug: any river stroke dropping the seed's river, so the town moves to the brook.
+    const brook: Stroke<"river"> = { id: "brook", kind: "river", paths: [[[-1400, -1100], [1400, -1150]]], radius: 3 };
+    const before = makeGround(recipe());
+    const after = makeGround(recipe({ strokes: [brook] }));
+    expect(after.mainCourse).toEqual(before.mainCourse);
+    expect(after.water.filter((body) => body.kind === "river").map((body) => body.source)).toEqual(["seed", "brush"]);
+    expect(after.waterGap(0, -1123)).toBeLessThanOrEqual(0);
+    for (const [x, y] of [[0, 0], [200, -300], [-600, 500], [900, 900]]) {
+      expect(after.height(x, y)).toBe(before.height(x, y));
+    }
+    expect(townOnGround(recipe({ strokes: [brook] }), after).centre).toEqual(townOnGround(recipe(), before).centre);
+  }, 40_000);
+
+  it.each([
+    ["a wide river far from the town", [[-1400, -900], [1400, -900]] as Point[], 40],
+    ["a narrow one through the town", [[-1400, 0], [1400, 0]] as Point[], 8],
+    ["a short wide stub in the town", [[-100, 0], [100, 0]] as Point[], 20],
+  ])("keeps its own river as the main one beside %s", (_, path, radius) => {
+    // Bug: one of the three tests for a main river dropped.
+    const ground = makeGround(recipe({ strokes: [stroke("river", path, radius)] }));
+    expect(ground.mainCourse?.strokeId).toBe("proposed-river");
+  });
+
+  it("does not take a brook for the main river where the land has none", () => {
+    // Bug: the only river on the sheet taken as main, so the town goes to sit on a brook.
+    const brook = stroke("river", [[-1400, -900], [1400, -900]], 3);
+    expect(makeGround(recipe({ strokes: [brook], site: { rivers: [] } })).mainCourse).toBeNull();
+  });
+
   it("has no river when the site says there is none", () => {
     const ground = makeGround(recipe({ site: { rivers: [] } }));
     expect(ground.mainCourse).toBeNull();
@@ -48,11 +81,11 @@ describe("makeGround rivers", () => {
   });
 
   it("runs a site's river from where it enters to where it leaves", () => {
-    const rivers = [{ enter: [-1420, 300] as Point, leave: [1420, -200] as Point, width: 40 }];
+    const rivers = [{ enter: [-TOWN_HALF, 300] as Point, leave: [TOWN_HALF, -200] as Point, width: 40 }];
     const ground = makeGround(recipe({ site: { rivers } }));
     const points = ground.mainCourse!.points;
-    expect(points[0]).toEqual([-1420, 300]);
-    expect(points[points.length - 1]).toEqual([1420, -200]);
+    expect(points[0]).toEqual([-TOWN_HALF, 300]);
+    expect(points[points.length - 1]).toEqual([TOWN_HALF, -200]);
     // 40 m wide where it crosses the middle; the kernel's taper left in gives a half-width near 16.
     const middle = points.reduce((best, [x], i) => (Math.abs(x) < Math.abs(points[best][0]) ? i : best), 0);
     expect(Math.abs(ground.mainCourse!.halfWidth[middle] - 20)).toBeLessThan(1);
@@ -96,7 +129,7 @@ describe("makeGround water and footing", () => {
 
   it("drops the noise's puddles from the water, the gap and the heights", () => {
     const given = recipe({ seed: 16, site: { rivers: [] } });
-    const rect = { x0: -1420, y0: -1420, x1: 1420, y1: 1420 };
+    const rect = { x0: -TOWN_HALF, y0: -TOWN_HALF, x1: TOWN_HALF, y1: TOWN_HALF };
     const raw = townTerrain(given).terrain.window({ rect, lod: 3 });
     const at = raw.channels.height!.findIndex((h) => h < 0);
     expect(at).toBeGreaterThanOrEqual(0);
@@ -115,7 +148,7 @@ describe("makeGround water and footing", () => {
   });
 
   it("raises dry footing under a keep standing in water, but not under docks", () => {
-    const rivers = [{ enter: [300, -1420] as Point, leave: [300, 1420] as Point, width: 120 }];
+    const rivers = [{ enter: [300, -TOWN_HALF] as Point, leave: [300, TOWN_HALF] as Point, width: 120 }];
     const course = makeGround(recipe({ site: { rivers } })).mainCourse!;
     const [x, y] = course.points[Math.floor(course.points.length / 2)];
     const under = (kind: "keep" | "docks") =>
@@ -141,6 +174,61 @@ describe("makeGround coast", () => {
     // East of the hairpin: left of the first leg taken alone, but outside the turn.
     expect(ground.height(104, -24)).toBeGreaterThan(0);
     expect(ground.height(-400, -80)).toBeLessThan(0);
+  });
+});
+
+describe("makeGround water areas", () => {
+  const coast = { points: [[-1500, 500], [1500, 500]] as Point[] };
+  const pool = stroke("water", [[-600, -600]], 70);
+  const pond = { ...stroke("water", [[700, -700]], 30), id: "dm-pond" };
+  const cases = [
+    ["the seed's river", recipe(), "river"],
+    ["a brushed lake and pond", recipe({ strokes: [pool, pond], site: { rivers: [] } }), "lake"],
+    ["a lake against the river", recipe({ strokes: [stroke("water", [[0, -100]], 90), eastward] }), "lake"],
+    ["a site's sea", recipe({ site: { rivers: [], coast } }), "sea"],
+  ] as const;
+
+  it.each(cases)("fills what is water and only that: %s", (_, given, kind) => {
+    // Bug: rings left open, trimmed where a river runs, past the sheet, or filling dry ground.
+    const ground = makeGround(given);
+    const bodies = ground.water.filter((body) => body.kind === kind);
+    expect(bodies.length).toBeGreaterThan(0);
+    for (const ring of ground.water.flatMap((body) => body.area)) {
+      expect(ring[ring.length - 1]).toEqual(ring[0]);
+      expect(Math.max(...ring.flat().map(Math.abs))).toBeLessThanOrEqual(TOWN_HALF);
+    }
+    let wet = 0;
+    let dry = 0;
+    for (let x = -TOWN_HALF + 5; x < TOWN_HALF; x += 37) {
+      for (let y = -TOWN_HALF + 5; y < TOWN_HALF; y += 37) {
+        const inside = ground.water.some(
+          (body) => body.area.filter((ring) => pointInRing(ring, x, y)).length % 2 === 1,
+        );
+        const gap = ground.waterGap(x, y);
+        // Within a node or two of the edge the two ways of measuring may differ.
+        // Still water reads exactly 0 between wet nodes, a river less than 0.
+        if (gap === 0 || gap <= -2) {
+          expect(inside, `${x},${y} is ${gap}`).toBe(true);
+          wet++;
+        } else if (gap > 16) {
+          expect(inside, `${x},${y} is ${gap}`).toBe(false);
+          dry++;
+        }
+        if (inside) expect(gap, `${x},${y}`).toBeLessThan(10);
+      }
+    }
+    expect(wet).toBeGreaterThan(0);
+    expect(dry).toBeGreaterThan(0);
+  });
+
+  it("keeps a lake whole where the river cuts into it", () => {
+    const lake = stroke("water", [[0, -100]], 90);
+    const ground = makeGround(recipe({ strokes: [lake, eastward] }));
+    const body = ground.water.find((w) => w.kind === "lake");
+    // 30 m from the river's edge the shore is trimmed to 8 m, but the fill reaches the river.
+    for (const y of [-80, -40, -24]) {
+      expect(body!.area.filter((ring) => pointInRing(ring, 0, y)).length % 2, `${y}`).toBe(1);
+    }
   });
 });
 

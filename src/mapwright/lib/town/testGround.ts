@@ -46,6 +46,15 @@ export function testGround(
         points.map(([x, y]): Point => [x, y - river.halfWidth]),
         points.map(([x, y]): Point => [x, y + river.halfWidth]),
       ],
+      area: [
+        [
+          [-TOWN_HALF, river.y - river.halfWidth],
+          [TOWN_HALF, river.y - river.halfWidth],
+          [TOWN_HALF, river.y + river.halfWidth],
+          [-TOWN_HALF, river.y + river.halfWidth],
+          [-TOWN_HALF, river.y - river.halfWidth],
+        ],
+      ],
     });
   }
 

@@ -160,6 +160,7 @@ describe("assignWards", () => {
     // Bug: a suburb inside the gate, at an inner gate, or on the centre's bank.
     const wall = (ring: number, x: number): Wall => ({
       id: `w${ring}`,
+      kind: "stone",
       ring,
       born: 0.5,
       runs: [],

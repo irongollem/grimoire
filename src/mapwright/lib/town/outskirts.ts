@@ -1,20 +1,21 @@
 /*
  * The country round a town (#1456): a warped patchwork of strip fields, woods and lone trees, orchard trees in
- * the crofts, and hachures on the slopes. Fields and trees give way as the town reaches them.
+ * the crofts, and hachures on the slopes. Fields and trees give way as the town reaches them, and always before a
+ * house stands on them. A brushed forest is woodland wherever it is.
  */
 import { rand01, stage, type StageKey } from "@/mapwright/lib/hash";
 import { nearestOnSegment } from "@/mapwright/lib/polyline";
-import { pointInRing, ringCentroid } from "@/mapwright/lib/town/geom";
+import { pointInRing, ringCentroid, segmentHit } from "@/mapwright/lib/town/geom";
 import { clamp, lerp, quantise, type Tuning } from "@/mapwright/lib/town/params";
 import { createSegmentIndex } from "@/mapwright/lib/town/spatial";
 import type { Claims, Frame, Ground, RawBuilding, RawLot, RawRoad, ToBorn } from "@/mapwright/lib/town/stageTypes";
 import { valueNoise2 } from "@/mapwright/lib/town/valueNoise";
 import { direction } from "@/mapwright/lib/trig";
-import { NEVER, type Field, type Hedge } from "@/mapwright/public/town";
+import { NEVER, TREE_KINDS, type Building, type Field, type Hedge, type Lot, type TreeKind } from "@/mapwright/public/town";
 import type { Point, Seed } from "@/mapwright/public/types";
 
 /** Raw time where the streets give out. */
-const BUILT_RAW = 1.1;
+const BUILT_RAW = 1.31;
 const FIELD_ANGLE = stage("town.outskirts.fieldAngle");
 const FIELD_PAIR = stage("town.outskirts.fieldPair");
 const FIELD_FALLOW = stage("town.outskirts.fieldFallow");
@@ -64,14 +65,75 @@ interface Input {
   roads: readonly RawRoad[];
   buildings: readonly RawBuilding[];
   lots: readonly RawLot[];
+  /** Locked houses and their lots, already on the born clock: a field never covers one. */
+  kept: { buildings: readonly Building[]; lots: readonly Lot[] };
   toBorn: ToBorn;
 }
 
 /** To a tenth of a metre; adding 0 turns -0 into 0, which JSON would not keep. */
 const tenth = (value: number): number => Math.round(value * 10) / 10 + 0;
 
+/** The land's own woods stay out of the town; the DM's brush does not ask where it is, only that it is dry. */
 const isWood = (ground: Ground, frame: Frame, x: number, y: number): boolean =>
-  ground.cover(x, y) > 0.5 && frame.sBase(x, y) > 1.2 && ground.waterGap(x, y) > 12;
+  ground.brushedForest(x, y)
+    ? ground.waterGap(x, y) > 4
+    : ground.cover(x, y) > 0.5 && frame.sBase(x, y) > 1.3 && ground.waterGap(x, y) > 12;
+
+/** Ground a house or its plot takes, from the moment `born`. */
+interface Footprint {
+  ring: readonly Point[];
+  born: number;
+}
+
+const FOOT_CELL = 32;
+
+/** Footprints bucketed by the cells their bounding boxes cross. */
+function fileFootprints(footprints: readonly Footprint[]) {
+  const cells = new Map<string, Footprint[]>();
+  function visit(ring: readonly Point[], at: (key: string) => void) {
+    const xs = ring.map(([x]) => Math.floor(x / FOOT_CELL));
+    const ys = ring.map(([, y]) => Math.floor(y / FOOT_CELL));
+    for (let ix = Math.min(...xs); ix <= Math.max(...xs); ix++) {
+      for (let iy = Math.min(...ys); iy <= Math.max(...ys); iy++) at(`${ix},${iy}`);
+    }
+  }
+  for (const footprint of footprints) {
+    visit(footprint.ring, (key) => {
+      const held = cells.get(key);
+      if (held) held.push(footprint);
+      else cells.set(key, [footprint]);
+    });
+  }
+  /** When the first footprint touching the ring (or the lone point) is born; NEVER when none does. */
+  return function firstBorn(ring: readonly Point[]): number {
+    let first: number = NEVER;
+    visit(ring, (key) => {
+      for (const other of cells.get(key) ?? []) {
+        if (other.born < first && overlaps(ring, other.ring)) first = other.born;
+      }
+    });
+    return first;
+  };
+}
+
+function overlaps(a: readonly Point[], b: readonly Point[]): boolean {
+  return (
+    a.some(([x, y]) => pointInRing(b, x, y)) ||
+    b.some(([x, y]) => pointInRing(a, x, y)) ||
+    a.some((p, i) => b.some((r, j) => segmentHit(p, a[(i + 1) % a.length], r, b[(j + 1) % b.length]) !== null))
+  );
+}
+
+/** The houses' parts, born no later than generate.ts dates them (a tie in raw time can only make it earlier). */
+function houseFootprints({ buildings, toBorn }: Input): Footprint[] {
+  return buildings.flatMap((building) => {
+    const born = toBorn(building.born);
+    return building.parts.map((part, i) => ({
+      ring: part.ring,
+      born: i === 0 ? born : Math.max(born, toBorn(part.born)),
+    }));
+  });
+}
 
 function inReserve(claims: Claims, x: number, y: number, margin: number): boolean {
   return claims.reserves.some((r) => (x - r.x) * (x - r.x) + (y - r.y) * (y - r.y) < (r.r + margin) * (r.r + margin));
@@ -86,7 +148,7 @@ function ringMeetsReserve(claims: Claims, ring: readonly Point[], margin: number
   );
 }
 
-function makeFields(input: Input): { fields: Field[]; hedges: Hedge[] } {
+function makeFields(input: Input, houses: readonly Footprint[]): { fields: Field[]; hedges: Hedge[] } {
   const { seed, ground, frame, claims, toBorn } = input;
   const { bounds } = ground;
   const [cos, sin] = direction(rand01(seed, FIELD_ANGLE, 0, 0) * Math.PI);
@@ -110,6 +172,13 @@ function makeFields(input: Input): { fields: Field[]; hedges: Hedge[] } {
   const tall = Math.max(Math.abs(bounds.y0), Math.abs(bounds.y1));
   const span = Math.ceil(Math.sqrt(far * far + tall * tall) / FIELD_CELL) + 2;
 
+  const plots = input.lots.map((lot) => ({ ring: lot.ring, born: input.toBorn(lot.born) }));
+  const kept = [
+    ...input.kept.buildings.flatMap((b) => b.parts.map((part) => ({ ring: part.ring, born: part.born }))),
+    ...input.kept.lots.map((lot) => ({ ring: lot.ring, born: lot.born })),
+  ];
+  const firstBuilt = fileFootprints([...houses, ...plots, ...kept]);
+
   const fields: Field[] = [];
   const hedges: Hedge[] = [];
   for (let gi = -span; gi <= span; gi++) {
@@ -127,8 +196,8 @@ function makeFields(input: Input): { fields: Field[]; hedges: Hedge[] } {
       const born = clamp(0.36 * s - 0.32, 0, 1);
       const reached = Math.max(0, frame.sAt(cx, cy) - 0.1);
       // The fields past the last streets are still tilled round the finished town; only farms stand in them.
-      const gone = reached > BUILT_RAW ? NEVER : toBorn(reached);
-      if (gone <= born) continue;
+      const tilledUntil = reached > BUILT_RAW ? NEVER : toBorn(reached);
+      if (tilledUntil <= born) continue;
 
       const a = gi + FIELD_MARGIN;
       const b = u1 - FIELD_MARGIN;
@@ -148,6 +217,9 @@ function makeFields(input: Input): { fields: Field[]; hedges: Hedge[] } {
       ) {
         continue;
       }
+      // A field goes before the first plot or house anywhere in it, wherever its middle is.
+      const gone = Math.min(tilledUntil, firstBuilt(ring));
+      if (gone <= born) continue;
 
       const alongU = paired || rand01(seed, FIELD_ALONG, gi, gj) < 0.5;
       const across = alongU ? FIELD_CELL : (u1 - gi) * FIELD_CELL;
@@ -160,17 +232,19 @@ function makeFields(input: Input): { fields: Field[]; hedges: Hedge[] } {
           ? line([a + 0.02, gj + f], [b - 0.02, gj + f])
           : line([lerp(gi, u1, f), top + 0.02], [lerp(gi, u1, f), bottom - 0.02]);
         strips.push(strip);
-        if (li % every === 0) hedges.push({ born, gone, points: strip });
       }
+      // A small brushed forest can sit wholly inside the outline, so the strips are asked too.
+      if (strips.some((strip) => strip.some(([x, y]) => ground.brushedForest(x, y)))) continue;
+      for (let li = every; li < count; li += every) hedges.push({ born, gone, points: strips[li - 1] });
       fields.push({ born, gone, ring, strips, shade: rand01(seed, FIELD_SHADE, gi, gj) });
     }
   }
   return { fields, hedges };
 }
 
-type Tree = [x: number, y: number, radius: number, born: number, gone: number];
+type Tree = [x: number, y: number, radius: number, born: number, gone: number, kind: number];
 
-function makeTrees(input: Input): number[] {
+function makeTrees(input: Input, houses: readonly Footprint[]): number[] {
   const { seed, tuning, ground, frame, claims, roads, lots, toBorn } = input;
   const { bounds } = ground;
   const { plaza } = claims;
@@ -194,8 +268,12 @@ function makeTrees(input: Input): number[] {
   }
 
   const trees: Tree[] = [];
-  const plant = (x: number, y: number, radius: number, born: number, gone: number) => {
-    if (gone > born) trees.push([tenth(x), tenth(y), tenth(radius), born, gone]);
+  const firstBuilt = fileFootprints(houses);
+  /** Every tree is felled before a house stands on its spot. */
+  const plant = (x: number, y: number, radius: number, born: number, gone: number, kind: TreeKind) => {
+    const at: Point = [tenth(x), tenth(y)];
+    const felled = Math.min(gone, firstBuilt([at]));
+    if (felled > born) trees.push([...at, tenth(radius), born, felled, TREE_KINDS.indexOf(kind)]);
   };
 
   const green = 0.5 + tuning.greenery;
@@ -203,7 +281,9 @@ function makeTrees(input: Input): number[] {
     for (let iy = Math.ceil(bounds.y0 / TREE_CELL); iy <= bounds.y1 / TREE_CELL; iy++) {
       const x = ix * TREE_CELL + TREE_JITTER * rand01(seed, TREE_X, ix, iy);
       const y = iy * TREE_CELL + TREE_JITTER * rand01(seed, TREE_Y, ix, iy);
-      const wood = rand01(seed, TREE_WOOD, ix, iy) < 0.8 && isWood(ground, frame, x, y);
+      // A brushed forest is planted at every node; the land's own woods leave one in five open.
+      const open = rand01(seed, TREE_WOOD, ix, iy) >= 0.8 && !ground.brushedForest(x, y);
+      const wood = !open && isWood(ground, frame, x, y);
       if (!wood) {
         // The roll against the densest rate first: it spares asking the ground about nearly every node.
         const roll = rand01(seed, TREE_LONE, ix, iy);
@@ -213,7 +293,7 @@ function makeTrees(input: Input): number[] {
       if (ground.clear(x, y) > CLEARED || taken(x, y)) continue;
       const size = rand01(seed, TREE_SIZE, ix, iy, 0) * rand01(seed, TREE_SIZE, ix, iy, 1);
       const radius = 2.6 + 3.6 * size + (wood ? 1 : 1.4);
-      plant(x, y, radius, 0, wood ? NEVER : toBorn(frame.sAt(x, y) + 0.15));
+      plant(x, y, radius, 0, wood ? NEVER : toBorn(frame.sAt(x, y) + 0.15), wood ? "wood" : "lone");
     }
   }
 
@@ -239,11 +319,11 @@ function makeTrees(input: Input): number[] {
       const [bx, by] = ring[(side + 1) % ring.length];
       const x = cx + ((ax - cx) * u + (bx - cx) * v) * 0.8;
       const y = cy + ((ay - cy) * u + (by - cy) * v) * 0.8;
-      if (!taken(x, y)) plant(x, y, 2 + 1.1 * rand01(seed, TREE_SPREAD, kx, ky, 4 * n + 3), born, NEVER);
+      if (!taken(x, y)) plant(x, y, 2 + 1.1 * rand01(seed, TREE_SPREAD, kx, ky, 4 * n + 3), born, NEVER, "orchard");
     }
   }
 
-  trees.sort((a, b) => a[1] - b[1] || a[0] - b[0] || a[2] - b[2] || a[3] - b[3] || a[4] - b[4]);
+  trees.sort((a, b) => a[1] - b[1] || a[0] - b[0] || a[2] - b[2] || a[3] - b[3] || a[4] - b[4] || a[5] - b[5]);
   return trees.flat();
 }
 
@@ -272,5 +352,6 @@ export function makeOutskirts(input: Input): {
   trees: number[];
   relief: number[];
 } {
-  return { ...makeFields(input), trees: makeTrees(input), relief: makeRelief(input) };
+  const houses = houseFootprints(input);
+  return { ...makeFields(input, houses), trees: makeTrees(input, houses), relief: makeRelief(input) };
 }

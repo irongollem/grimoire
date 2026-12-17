@@ -24,7 +24,7 @@ const LATTICE = stage("town.ward.lattice");
 const SPACING = 240;
 const JITTER = 80;
 /** Residential wards stop where the town does, and stand off the special seeds. */
-const EDGE_RAW = 1.2;
+const EDGE_RAW = 1.3;
 const APART = 150;
 const OUTSIDE_GATE = 40;
 const ACROSS_BRIDGE = 120;
@@ -109,13 +109,18 @@ function residentialSeeds(seed: Seed, frame: Frame, ground: Ground, special: rea
 /** Code unit order, the same on every machine. */
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
+/** A seed with the bank of the river it stands on, worked out once: every lot asks for every seed's. */
+function onBank<S extends { at: Point }>(seeds: readonly S[], ground: Ground): (S & { bank: number })[] {
+  return seeds.map((s) => ({ ...s, bank: ground.side(s.at[0], s.at[1]) }));
+}
+
 /** The first of the nearest, so the order of the seeds settles a tie. */
-function nearest<S extends { at: Point }>(seeds: readonly S[], ground: Ground, from: Point): S {
+function nearest<S extends { at: Point; bank: number }>(seeds: readonly S[], ground: Ground, from: Point): S {
   const bank = ground.side(from[0], from[1]);
   let best = seeds[0];
   let least = Infinity;
   for (const s of seeds) {
-    const score = distance(from, s.at) + (ground.side(s.at[0], s.at[1]) === bank ? 0 : RIVER_PENALTY);
+    const score = distance(from, s.at) + (s.bank === bank ? 0 : RIVER_PENALTY);
     if (score < least) {
       best = s;
       least = score;
@@ -137,7 +142,7 @@ export function assignWards(input: {
   const { seed, frame, ground, landmarks, walls, lockRings } = input;
   const special = specialSeeds(frame, landmarks, walls);
   const taken = new Set<string>();
-  const seeds = [...special, ...residentialSeeds(seed, frame, ground, special)]
+  const seeds = onBank([...special, ...residentialSeeds(seed, frame, ground, special)], ground)
     .sort((a, b) => a.at[1] - b.at[1] || a.at[0] - b.at[0] || byText(a.kind, b.kind))
     .map((s) => {
       const base = idAt("w", s.at[0], s.at[1]);
@@ -159,7 +164,7 @@ export function assignWards(input: {
     const own = [...(births.get(s.id) ?? [])].sort((a, b) => a - b);
     if (s.born === null && own.length === 0) return [];
     const born = s.born ?? (own.length >= WARD_LOTS ? own[WARD_LOTS - 1] : NEVER);
-    return [{ id: s.id, kind: s.kind, at: s.at, born }];
+    return [{ id: s.id, kind: s.kind, at: s.at, born, bank: s.bank }];
   });
 
   const blocks = input.blocks.map((block): Block => {

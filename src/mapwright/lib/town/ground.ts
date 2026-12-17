@@ -21,6 +21,16 @@ const RIVER_REACH = 3200;
 const RIVER_SPACING = 400;
 const RIVER_DRIFT = 220;
 const RIVER_JITTER = 300;
+/*
+ * A brushed river stands in for the town's own only when it could be the main river: a mouth radius of at least
+ * MAIN_RADIUS (so it is at least about half as wide as the seed's river where it passes the town), at least
+ * MAIN_LENGTH long (not a stub), and within MAIN_CORE of the middle of the sheet, where the town stands. The
+ * core is wide enough that the seed's own river always lies in it. Any other river stroke is a brook: it is
+ * added to the land and the town takes no notice of it.
+ */
+const MAIN_RADIUS = 0.6 * RIVER_HALF;
+const MAIN_LENGTH = 400;
+const MAIN_CORE = 400;
 /** Metres over which a site's coast goes from the land's height to open sea. */
 const SHORE = 40;
 
@@ -49,6 +59,13 @@ function mouthRadius(path: readonly Point[], half: number): number {
   const { segment, t } = nearestOnPolyline(path, 0, 0);
   const middle = lerp(along[segment], along[segment + 1], t);
   return half / (0.35 + 0.65 * Math.sqrt(middle / along[along.length - 1]));
+}
+
+function isMainRiver({ paths, radius }: Stroke): boolean {
+  const line = paths.flat();
+  if (radius < MAIN_RADIUS || line.length === 0) return false;
+  const along = arcLengths(line);
+  return along[along.length - 1] >= MAIN_LENGTH && nearestOnPolyline(line, 0, 0).distance <= MAIN_CORE;
 }
 
 /** The town's own river, when nothing else says where the water runs: west to east across the sheet. */
@@ -116,8 +133,12 @@ export function townTerrain(recipe: TownRecipe): {
   terrain: Terrain;
   proposedIds: Set<string>;
   siteIds: Set<string>;
+  /** The DM's river strokes that are never the main river. */
+  brookIds: Set<string>;
 } {
   const { seed, site } = recipe;
+  const brushed = recipe.strokes.filter((stroke) => stroke.kind === "river");
+  const brookIds = new Set(brushed.filter((stroke) => !isMainRiver(stroke)).map((stroke) => stroke.id));
   const proposed: Stroke[] = [];
   const siteIds = new Set<string>();
   if (site?.rivers) {
@@ -126,7 +147,7 @@ export function townTerrain(recipe: TownRecipe): {
       proposed.push(stroke);
       siteIds.add(stroke.id);
     });
-  } else if (!recipe.strokes.some((stroke) => stroke.kind === "river")) {
+  } else if (brushed.length === brookIds.size) {
     proposed.push(seedRiver(seed));
   }
   const proposedIds = new Set(proposed.map((stroke) => stroke.id));
@@ -157,7 +178,7 @@ export function townTerrain(recipe: TownRecipe): {
     strokes: recipe.strokes,
     pins,
   };
-  return { terrain: compileTerrain(spec, coast ? coastProposal(coast) : undefined), proposedIds, siteIds };
+  return { terrain: compileTerrain(spec, coast ? coastProposal(coast) : undefined), proposedIds, siteIds, brookIds };
 }
 
 /** The widest river on the sheet, judged where each passes closest to the middle. */
@@ -186,7 +207,7 @@ function widestCourse(courses: readonly Course[], bounds: Rect): Course | null {
 }
 
 export function makeGround(recipe: TownRecipe): Ground {
-  const { terrain, proposedIds, siteIds } = townTerrain(recipe);
+  const { terrain, proposedIds, siteIds, brookIds } = townTerrain(recipe);
   const bounds: Rect = { x0: -TOWN_HALF, y0: -TOWN_HALF, x1: TOWN_HALF, y1: TOWN_HALF };
   const window = terrain.window({ rect: bounds, lod: LOD, channels: ["height", "cover", "clear"] });
   const { step, ix0, iy0, cols, rows } = window;
@@ -249,7 +270,10 @@ export function makeGround(recipe: TownRecipe): Ground {
   }
   const still = stillWater(height);
 
-  const mainCourse = widestCourse(courses, bounds);
+  const mainCourse = widestCourse(
+    courses.filter((course) => !brookIds.has(course.strokeId)),
+    bounds,
+  );
   const mainLine = indexCourses(
     mainCourse ? [{ ...mainCourse, halfWidth: mainCourse.points.map(() => 0) }] : [],
   );
@@ -281,7 +305,7 @@ export function makeGround(recipe: TownRecipe): Ground {
       return (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) >= 0 ? 1 : -1;
     },
     mainCourse,
-    water: waterBodies({ courses, window, proposedIds, siteIds, painted }),
+    water: waterBodies({ courses, window, bounds, proposedIds, siteIds, painted }),
     heightGrid: grid(height, 10),
     coverGrid: grid(cover, 100),
   };

@@ -36,11 +36,11 @@ function fold(model: TownModel): number {
 describe("a stored town draws as it did", { timeout: 40_000 }, () => {
   it("on flat ground, apart from the kernel's noise", () => {
     // Bug: an innocent refactor of a stage.
-    expect(fold(townOnGround(recipe, testGround({ river: { y: 60, halfWidth: 12 } })))).toBe(846485940);
+    expect(fold(townOnGround(recipe, testGround({ river: { y: 60, halfWidth: 12 } })))).toBe(1174715752);
   });
 
   it("on its own land", () => {
     // Bug: the same in the ground, the water or the kernel under it.
-    expect(fold(generateTown(recipe))).toBe(3917321682);
+    expect(fold(generateTown(recipe))).toBe(3758565859);
   });
 });

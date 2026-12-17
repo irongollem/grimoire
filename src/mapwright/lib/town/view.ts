@@ -61,9 +61,16 @@ export function townAt(model: TownModel, t: number): TownModel {
   const standing = (entry: Dated & { gone: number }) => entry.born <= t && t < entry.gone;
   const { trees } = model.outskirts;
   const grown: number[] = [];
-  for (let i = 0; i < trees.length; i += 5) {
-    if (standing({ born: trees[i + 3], gone: trees[i + 4] })) grown.push(...trees.slice(i, i + 5));
+  for (let i = 0; i < trees.length; i += 6) {
+    if (standing({ born: trees[i + 3], gone: trees[i + 4] })) grown.push(...trees.slice(i, i + 6));
   }
+  const wards = model.wards.filter(born);
+  const live = new Set(wards.map((ward) => ward.id));
+  // A house can be older than the ward it will belong to; until then it belongs to none.
+  const inLiveWard = <T extends { ward: string | null }>(entry: T): T => ({
+    ...entry,
+    ward: entry.ward !== null && live.has(entry.ward) ? entry.ward : null,
+  });
   return {
     ...model,
     dwellingBorn: model.dwellingBorn.filter((when) => when <= t),
@@ -71,9 +78,10 @@ export function townAt(model: TownModel, t: number): TownModel {
     bridges: model.bridges
       .map((bridge) => ({ ...bridge, stages: latest(bridge.stages, t) }))
       .filter((bridge) => bridge.stages.length > 0),
-    blocks: model.blocks.filter(standing),
+    blocks: model.blocks.filter(standing).map(inLiveWard),
     lots: model.lots
       .filter(born)
+      .map(inLiveWard)
       .map((lot) => ({ ...lot, garden: lot.garden && born(lot.garden) ? lot.garden : null })),
     buildings: model.buildings.filter(born).map((building) => ({ ...building, parts: building.parts.filter(born) })),
     landmarks: model.landmarks
@@ -83,7 +91,7 @@ export function townAt(model: TownModel, t: number): TownModel {
       .map((square) => ({ ...square, stages: latest(square.stages, t) }))
       .filter((square) => square.stages.length > 0),
     walls: model.walls.filter(born),
-    wards: model.wards.filter(born),
+    wards,
     outskirts: {
       ...model.outskirts,
       fields: model.outskirts.fields.filter(standing),

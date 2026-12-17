@@ -17,10 +17,14 @@ const BORN_AT: readonly (readonly [souls: number, born: number])[] = [
   [1000, 0.38],
   [5000, 0.78],
   [20000, 1],
+  // Past 20,000 the clock keeps counting: a city of 50,000 is born 1.3. Up to 20,000 nothing moved (#1456, D17).
+  [50000, 1.3],
 ];
 
 export const MIN_SOULS = BORN_AT[0][0];
 export const MAX_SOULS = BORN_AT[BORN_AT.length - 1][0];
+/** The last moment of the born clock; a date above it is NEVER. Born 1 is 20,000 souls, as it always was. */
+export const MAX_BORN = BORN_AT[BORN_AT.length - 1][1];
 
 /** Raw time to metres from the centre, before the outline's own shape. */
 const RADIUS_AT: readonly (readonly [raw: number, metres: number])[] = [
@@ -29,8 +33,21 @@ const RADIUS_AT: readonly (readonly [raw: number, metres: number])[] = [
   [0.38, 200],
   [0.78, 470],
   [1, 790],
-  [1.2, 990],
-  [3, 2400],
+  // A 50,000-soul city (about 7,600 dwellings, #1456 D17) fills out to about 1.35 km, and its third wall ring,
+  // raw 1.3, stands at 1.5 km. Until D17 these rows read 1.2 -> 990 m and 3 -> 2,400 m; everything up to raw 1
+  // is as it was, so a town of up to 20,000 souls keeps its shape.
+  [1.3, 1500],
+  [3, 5500],
+];
+
+/**
+ * The wall rings a town can earn, inner first: the raw time of the edge each follows and the metres between its
+ * vertices. Ring k exists only when the town grows to it and fortification pays for it (tune()).
+ */
+export const WALL_RINGS: readonly { raw: number; spacing: number }[] = [
+  { raw: 0.36, spacing: 44 },
+  { raw: 0.8, spacing: 60 },
+  { raw: 1.3, spacing: 80 },
 ];
 
 /** Sprawl widens or narrows the town beyond this raw time; the old core never moves. */
@@ -98,7 +115,7 @@ export function idAt(prefix: string, x: number, y: number): string {
 }
 
 /** The sheet the town is generated on, the same whatever the sliders say. */
-export const TOWN_HALF = 1420;
+export const TOWN_HALF = 2500;
 
 export interface Tuning {
   /** Null is the default: crooked in the middle, straighter outward. */
@@ -107,8 +124,11 @@ export interface Tuning {
   spread: number;
   /** Multiplies gaps and setbacks outside the core. */
   gapScale: number;
-  /** When each wall ring is built, on the born clock; null is no wall. Ring 0 is the inner. */
-  wallBorn: [inner: number | null, outer: number | null];
+  /**
+   * When each wall ring of WALL_RINGS is built, on the born clock (0 to MAX_BORN); null is no ring. Inner first,
+   * and an earlier ring stays standing inside the later ones.
+   */
+  wallBorn: [inner: number | null, middle: number | null, outer: number | null];
   /** 0..1, 0.5 neutral. */
   greenery: number;
 }
@@ -122,6 +142,8 @@ export function tune(recipe: TownRecipe): Tuning {
     wallBorn: [
       fortification >= 0.15 ? 0.68 - 0.36 * fortification : null,
       fortification >= 0.4 ? 1.06 - 0.36 * fortification : null,
+      // Only a heavily fortified city earns a third ring, and it goes up near the end of the clock.
+      fortification >= 0.7 ? 1.3 - 0.1 * fortification : null,
     ],
     greenery: clamp(recipe.greenery, 0, 1),
   };

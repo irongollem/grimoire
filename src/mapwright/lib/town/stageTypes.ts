@@ -2,8 +2,8 @@
  * What the stages of the town generator hand each other. `raw` is raw time (params.ts); it becomes `born` only
  * when clock.ts has ranked the dwellings. Nothing here leaves the generator.
  *
- * The stages in order: ground, site, landmarks, wall contours, locks, arterials, streets, gates, buildings,
- * then the clock, then grading, blocks, wards, outskirts and names.
+ * The stages in order: ground, site, landmarks, wall contours, arterials, streets, gates, buildings,
+ * then the clock, then grading, locks, blocks, wards, outskirts and names.
  */
 import type { Course } from "@/mapwright/lib/strokes";
 import type { Tuning } from "@/mapwright/lib/town/params";
@@ -92,6 +92,8 @@ export interface Corridor {
   ring: number;
   born: number;
   runs: Point[][];
+  /** The gate pins this ring was bent to pass through, each a vertex of a run. */
+  gatePins?: { pin: string; at: Point }[];
 }
 
 export interface RawRoad {
@@ -103,8 +105,6 @@ export interface RawRoad {
   raw: number[];
   /** A name the site or the generator already gave it: "High", "Bridge", a road in from the land. */
   stem: string | null;
-  /** Set only on a locked road: its dates are kept, not graded. */
-  since?: Road["since"];
 }
 
 /** The segments of the roads, for streets and houses to keep clear of each other. spatial.ts makes it. */
@@ -127,15 +127,6 @@ export interface Context {
   frame: Frame;
   claims: Claims;
   walls: Corridor[];
-  locks: LockSet;
-}
-
-/** What the recipe's locks keep: roads that go in before anything grows, and rings nothing new may enter. */
-export interface LockSet {
-  roads: RawRoad[];
-  rings: Point[][];
-  lots: Lot[];
-  buildings: Building[];
 }
 
 /** A lot before the clock: `born` and the garden's `born` are raw time; `block` and `ward` are still null. */
@@ -144,7 +135,7 @@ export type RawLot = Lot;
 /** A house before the clock: `born` and each part's `born` are raw time. */
 export type RawBuilding = Building & { parts: BuildingPart[] };
 
-/** Where the great roads cross the walls. */
+/** A wall with its gates cut where roads cross it and where the DM pinned one. */
 export interface GatedWall extends Omit<Wall, "id"> {
   gates: Gate[];
 }

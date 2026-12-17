@@ -1,16 +1,27 @@
 import { describe, expect, it } from "vitest";
+import { generateTown, townOnGround } from "@/mapwright/lib/town/generate";
+import { segmentHit } from "@/mapwright/lib/town/geom";
 import { tune } from "@/mapwright/lib/town/params";
 import { makeFrame } from "@/mapwright/lib/town/site";
-import type { Corridor, Frame, Ground, RawRoad } from "@/mapwright/lib/town/stageTypes";
+import type {
+  Corridor,
+  Frame,
+  Ground,
+  RawRoad,
+} from "@/mapwright/lib/town/stageTypes";
 import { testGround } from "@/mapwright/lib/town/testGround";
 import { contourWalls, gateWalls } from "@/mapwright/lib/town/walls";
-import type { TownRecipe } from "@/mapwright/public/town";
+import type { TownModel, TownRecipe } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
 
 const SEEDS = [1, 42, 1456, 31337];
 const RIVER = { y: 0, halfWidth: 10 };
 
-function wallsOn(ground: Ground, over: Partial<TownRecipe> = {}) {
+function wallsOn(
+  ground: Ground,
+  over: Partial<TownRecipe> = {},
+  keepOut: { x: number; y: number; r: number }[] = [],
+) {
   const recipe: TownRecipe = {
     seed: 1456,
     strokes: [],
@@ -25,10 +36,17 @@ function wallsOn(ground: Ground, over: Partial<TownRecipe> = {}) {
   };
   const tuning = tune(recipe);
   const frame = makeFrame({ recipe, ground, tuning });
-  return contourWalls({ seed: recipe.seed, tuning, ground, frame });
+  return contourWalls({
+    seed: recipe.seed,
+    tuning,
+    ground,
+    frame,
+    keepOut,
+    pins: recipe.pins,
+  });
 }
 
-describe("contourWalls", () => {
+describe("contourWalls", { timeout: 60_000 }, () => {
   it("draws the same line however fortified the town is, and only adds the outer ring", () => {
     // Bug: fortification moving a wall that was already standing.
     const low = wallsOn(testGround(), { fortification: 0.39 });
@@ -38,6 +56,21 @@ describe("contourWalls", () => {
     expect(high[0].runs).toEqual(low[0].runs);
     expect(high[0].born).toBeCloseTo(0.68 - 0.36 * 0.41, 9);
     expect(wallsOn(testGround(), { fortification: 0 })).toEqual([]);
+  });
+
+  it("earns a third ring only with high fortification, built last and inside the clock", () => {
+    // Bug: a third ring for a lightly fortified town, or one born past the end of the clock.
+    const some = wallsOn(testGround(), { fortification: 0.69 });
+    const most = wallsOn(testGround(), { fortification: 0.71 });
+    expect(some.map((c) => c.ring)).toEqual([0, 1]);
+    expect(most.map((c) => c.ring)).toEqual([0, 1, 2]);
+    expect(most[2].born).toBeGreaterThan(most[1].born);
+    for (const f of [0.7, 1]) {
+      for (const c of wallsOn(testGround(), { fortification: f }))
+        expect(c.born).toBeLessThanOrEqual(1.3);
+    }
+    // The inner rings stay where they were.
+    expect(most[1].runs).toEqual(some[1].runs);
   });
 
   it("closes a ring that nothing interrupts", () => {
@@ -55,13 +88,20 @@ describe("contourWalls", () => {
       const corridors = wallsOn(ground, { seed });
       const points = corridors.flatMap((c) => c.runs.flat());
       expect(points.length).toBeGreaterThan(20);
-      expect(points.filter(([, y]) => y > -15)).toEqual([]);
+      // Only the end of a run, carried on to the bank, may stand closer than 5 m.
+      const inland = corridors.flatMap((c) =>
+        c.runs.flatMap((run) => run.slice(1, -1)),
+      );
+      expect(inland.filter(([, y]) => y > -15)).toEqual([]);
     }
   });
 
   /** A town whose edge is a true circle, so the water can be laid right along the wall. */
   function roundWall(dry: (metres: number) => boolean): Point[] {
-    const ground: Ground = { ...testGround(), waterGap: (x, y) => (dry(Math.hypot(x, y)) ? 100 : 0) };
+    const ground: Ground = {
+      ...testGround(),
+      waterGap: (x, y) => (dry(Math.hypot(x, y)) ? 100 : 0),
+    };
     const frame: Frame = {
       centre: [0, 0],
       crossing: null,
@@ -71,7 +111,13 @@ describe("contourWalls", () => {
       sBase: (x, y) => Math.hypot(x, y) / 500,
       sAt: (x, y) => Math.hypot(x, y) / 500,
     };
-    const tuning = { order: null, spread: 1, gapScale: 1, wallBorn: [0.4, null] as [number, null], greenery: 0.5 };
+    const tuning = {
+      order: null,
+      spread: 1,
+      gapScale: 1,
+      wallBorn: [0.4, null, null] as [number, null, null],
+      greenery: 0.5,
+    };
     return contourWalls({ seed: 1456, tuning, ground, frame })[0].runs.flat();
   }
 
@@ -93,7 +139,10 @@ describe("contourWalls", () => {
 
   it("keeps a run over the first ray in one piece", () => {
     // Bug: a wall open to the west cut in two again due east.
-    const ground: Ground = { ...testGround(), waterGap: (x) => (x < 0 ? 0 : 100) };
+    const ground: Ground = {
+      ...testGround(),
+      waterGap: (x) => (x < 0 ? 0 : 100),
+    };
     expect(wallsOn(ground)[0].runs).toHaveLength(1);
   });
 
@@ -106,17 +155,35 @@ describe("contourWalls", () => {
     expect(wallsOn(ground).flatMap((c) => c.runs)).toEqual([]);
   });
 
+  it("keeps out of ground the brush cleared", () => {
+    // Bug: a wall marching through a patch the DM painted "nothing here".
+    const [x, y] = wallsOn(testGround())[0].runs[0][5];
+    const patch = { x, y, r: 80 };
+    const ground: Ground = { ...testGround(), clear: (x, y) => (Math.hypot(x - patch.x, y - patch.y) < patch.r ? 1 : 0) };
+    const points = wallsOn(ground).flatMap((c) => c.runs.flat());
+    expect(points.length).toBeGreaterThan(20);
+    expect(points.filter(([x, y]) => Math.hypot(x - patch.x, y - patch.y) < patch.r)).toEqual([]);
+  });
+
   it("stops at the edge of the sheet", () => {
     // Bug: walls drawn off the map.
-    const ground: Ground = { ...testGround(), bounds: { x0: -100, y0: -200, x1: 100, y1: 0 } };
+    const ground: Ground = {
+      ...testGround(),
+      bounds: { x0: -100, y0: -200, x1: 100, y1: 0 },
+    };
     const points = wallsOn(ground).flatMap((c) => c.runs.flat());
-    expect(points.filter(([x, y]) => Math.abs(x) > 108 || y < -208 || y > 8)).toEqual([]);
+    expect(
+      points.filter(([x, y]) => Math.abs(x) > 108 || y < -208 || y > 8),
+    ).toEqual([]);
   });
 });
 
 /** A square of side 2 * half round the origin, a vertex every 50 m, closed. */
 function square(half: number): Point[] {
-  const steps = Array.from({ length: (2 * half) / 50 }, (_, i) => -half + 50 * i);
+  const steps = Array.from(
+    { length: (2 * half) / 50 },
+    (_, i) => -half + 50 * i,
+  );
   return [
     ...steps.map((v): Point => [v, -half]),
     ...steps.map((v): Point => [half, v]),
@@ -135,60 +202,297 @@ function road(id: string, kind: RawRoad["kind"], points: Point[]): RawRoad {
   return { id, way: id, kind, points, raw: points.map(() => 0), stem: null };
 }
 
-const gatePin = (id: string, x: number, y: number) => ({ id, kind: "gate", x, y });
+const gatePin = (id: string, x: number, y: number) => ({
+  id,
+  kind: "gate",
+  x,
+  y,
+});
 
-describe("gateWalls", () => {
-  it("opens one gate per ring where an arterial crosses, and none for a street", () => {
-    // Bug: streets piercing the wall, or the gate left off a ring.
-    const walls = gateWalls({
+describe("gateWalls", { timeout: 60_000 }, () => {
+  it("opens a gate where an arterial or a street crosses, in every ring, and none for a bridge", () => {
+    // Bug: roads other than the arterials piercing the wall, a bridge gated, or the gate left off a ring.
+    const { walls } = gateWalls({
       corridors,
-      roads: [road("a", "arterial", [[0, 20], [300, 20]]), road("s", "street", [[0, 0], [0, 300]])],
+      roads: [
+        road("a", "arterial", [
+          [0, 20],
+          [300, 20],
+        ]),
+        road("s", "spur", [
+          [-20, 0],
+          [-20, 300],
+        ]),
+        road("b", "bridge", [
+          [0, -20],
+          [0, -300],
+        ]),
+      ],
       pins: [],
     });
-    expect(walls.map((w) => w.gates.map((g) => [g.at, g.road, g.pin]))).toEqual([
-      [[[100, 20], "a", null]],
-      [[[200, 20], "a", null]],
-    ]);
+    expect(walls.map((w) => w.gates.map((g) => [g.at, g.road, g.pin]))).toEqual(
+      [
+        [
+          [[-20, 100], "s", null],
+          [[100, 20], "a", null],
+        ],
+        [
+          [[-20, 200], "s", null],
+          [[200, 20], "a", null],
+        ],
+      ],
+    );
     expect(walls.map((w) => w.born)).toEqual([0.4, 0.8]);
-    expect(Math.abs(walls[0].gates[0].angle)).toBeCloseTo(Math.PI / 2, 9);
+    expect(Math.abs(walls[0].gates[1].angle)).toBeCloseTo(Math.PI / 2, 9);
   });
 
   it("makes one gate of a road through a corner of the wall", () => {
     // Bug: both segments that meet at the vertex counting their own gate.
-    const [inner] = gateWalls({ corridors, roads: [road("a", "arterial", [[0, 0], [150, 0]])], pins: [] });
+    const [inner] = gateWalls({
+      corridors,
+      roads: [
+        road("a", "arterial", [
+          [0, 0],
+          [150, 0],
+        ]),
+      ],
+      pins: [],
+    }).walls;
     expect(inner.gates).toHaveLength(1);
   });
 
   it("leaves no tower within 16 m of a gate, and no tower twice", () => {
     // Bug: a tower standing in the gateway, or a closed run's first vertex towered twice.
-    const [inner] = gateWalls({ corridors, roads: [road("a", "arterial", [[0, 15], [150, 15]])], pins: [] });
+    const [inner] = gateWalls({
+      corridors,
+      roads: [
+        road("a", "arterial", [
+          [0, 15],
+          [150, 15],
+        ]),
+      ],
+      pins: [],
+    }).walls;
     expect(inner.towers).not.toContainEqual([100, 0]);
     expect(inner.towers).toContainEqual([100, 50]);
     // 16 vertices round the square, one of them taken by the gate.
     expect(inner.towers).toHaveLength(15);
   });
 
-  it("puts a pinned gate in the outermost wall only, and only within 120 m", () => {
-    // Bug: the pin opening every ring, or reaching across the whole map.
-    const [inner, outer] = gateWalls({
-      corridors,
-      roads: [road("a", "arterial", [[0, 20], [300, 20]])],
-      pins: [gatePin("near", 30, 150), gatePin("far", 600, 600)],
-    });
-    expect(inner.gates.map((g) => g.pin)).toEqual([null]);
-    expect(outer.gates.map((g) => [g.pin, g.at, g.road])).toEqual([
-      [null, [200, 20], "a"],
-      ["near", [30, 200], "a"],
-    ]);
+  it("is a palisade below town size and stone from it", () => {
+    // Bug: a village walling itself in stone, or a city in timber.
+    const rings: Corridor[] = [
+      { ring: 0, born: 0.3, runs: [square(100)] },
+      { ring: 1, born: 0.5, runs: [square(200)] },
+    ];
+    expect(
+      gateWalls({ corridors: rings, roads: [], pins: [] }).walls.map(
+        (w) => w.kind,
+      ),
+    ).toEqual(["palisade", "stone"]);
   });
 
-  it("gives the road's own gate to a pin beside it", () => {
-    // Bug: two gates side by side, or the crossing moved off its road.
-    const outer = gateWalls({
+  it("notes a gate pin no ring was bent to", () => {
+    // Bug: a pin that cannot be kept dropped without a word.
+    const { notes } = gateWalls({
       corridors,
-      roads: [road("a", "arterial", [[0, 20], [300, 20]])],
-      pins: [gatePin("g", 210, 28)],
-    })[1];
-    expect(outer.gates.map((g) => [g.at, g.pin])).toEqual([[[200, 20], "g"]]);
+      roads: [],
+      pins: [gatePin("g", 10, 10), { id: "m", kind: "market", x: 0, y: 0 }],
+    });
+    expect(notes).toEqual([{ kind: "gate-unmet", ref: "g" }]);
   });
+});
+
+/** The pin's own gate on whichever wall of the model has it. */
+function gateAt(model: TownModel, id: string) {
+  return model.walls.flatMap((w) => w.gates).find((g) => g.pin === id);
+}
+
+describe("a gate pin", { timeout: 60_000 }, () => {
+  const base: TownRecipe = {
+    seed: 1456,
+    strokes: [],
+    pins: [],
+    population: 20000,
+    order: null,
+    sprawl: 0.5,
+    fortification: 0.5,
+    greenery: 0.5,
+    locks: [],
+  };
+
+  it.each(SEEDS)(
+    "has the gate at the pin and the wall through it, in the ring it is near (seed %i)",
+    (seed) => {
+      // Bug: the gate left on the wall a long way off the pin, or only the outermost ring honoured.
+      const plain = townOnGround({ ...base, seed }, testGround());
+      const ring = plain.walls[0];
+      // A point 60 m outside the inner ring, which is far from the outer one.
+      const [x, y] = ring.runs[0][Math.floor(ring.runs[0].length / 3)];
+      const length = Math.sqrt(
+        (x - plain.centre[0]) ** 2 + (y - plain.centre[1]) ** 2,
+      );
+      const pin = {
+        id: "g1",
+        kind: "gate" as const,
+        x: x + ((x - plain.centre[0]) / length) * 60,
+        y: y + ((y - plain.centre[1]) / length) * 60,
+      };
+      const model = townOnGround({ ...base, seed, pins: [pin] }, testGround());
+      const gate = gateAt(model, "g1");
+      expect(gate?.at).toEqual([pin.x, pin.y]);
+      const holder = model.walls.find((w) =>
+        w.gates.some((g) => g.pin === "g1"),
+      );
+      expect(holder?.ring).toBe(0);
+      expect(holder?.runs.flat()).toContainEqual([pin.x, pin.y]);
+      expect(model.notes.filter((n) => n.kind === "gate-unmet")).toEqual([]);
+    },
+  );
+
+  it("is noted when it stands in water, off the sheet, or in a town with no wall", () => {
+    // Bug: a constraint that cannot be kept vanishing silently.
+    const river = testGround({ river: { y: 0, halfWidth: 10 } });
+    const inWater = townOnGround(
+      { ...base, pins: [{ id: "w", kind: "gate", x: 0, y: 0 }] },
+      river,
+    );
+    expect(inWater.notes).toContainEqual({ kind: "gate-unmet", ref: "w" });
+    const off = townOnGround(
+      { ...base, pins: [{ id: "o", kind: "gate", x: 5000, y: 0 }] },
+      testGround(),
+    );
+    expect(off.notes).toContainEqual({ kind: "gate-unmet", ref: "o" });
+    const bare = townOnGround(
+      {
+        ...base,
+        fortification: 0,
+        pins: [{ id: "n", kind: "gate", x: 150, y: 0 }],
+      },
+      testGround(),
+    );
+    expect(bare.notes).toContainEqual({ kind: "gate-unmet", ref: "n" });
+    expect(bare.walls).toEqual([]);
+  });
+});
+
+describe("the walls of a whole town", { timeout: 60_000 }, () => {
+  const MODEL_SEEDS = [1, 7, 31];
+  const recipe = (seed: number): TownRecipe => ({
+    seed,
+    strokes: [],
+    pins: [],
+    population: 20000,
+    order: null,
+    sprawl: 0.5,
+    fortification: 1,
+    greenery: 0.5,
+    locks: [],
+  });
+  const models = new Map<number, TownModel>();
+  const modelOf = (seed: number) => {
+    const known = models.get(seed);
+    if (known) return known;
+    const made = generateTown(recipe(seed));
+    models.set(seed, made);
+    return made;
+  };
+
+  it.each(MODEL_SEEDS)(
+    "has a gate wherever a road but a bridge crosses a wall (seed %i)",
+    (seed) => {
+      // Bug: a spur or a street driving through a wall with no gate.
+      const model = modelOf(seed);
+      const bare: string[] = [];
+      for (const wall of model.walls) {
+        const segments = wall.runs.flatMap((run) =>
+          run.slice(1).map((b, i): [Point, Point] => [run[i], b]),
+        );
+        for (const r of model.roads.filter((x) => x.kind !== "bridge")) {
+          for (let i = 1; i < r.points.length; i++) {
+            for (const [a, b] of segments) {
+              const t = segmentHit(r.points[i - 1], r.points[i], a, b);
+              if (t === null) continue;
+              const at = [
+                r.points[i - 1][0] + (r.points[i][0] - r.points[i - 1][0]) * t,
+                r.points[i - 1][1] + (r.points[i][1] - r.points[i - 1][1]) * t,
+              ];
+              if (
+                !wall.gates.some(
+                  (g) => Math.hypot(g.at[0] - at[0], g.at[1] - at[1]) <= 12,
+                )
+              )
+                bare.push(`${wall.id}:${r.id}`);
+            }
+          }
+        }
+      }
+      expect(bare).toEqual([]);
+    },
+  );
+
+  it.each(MODEL_SEEDS)(
+    "runs round every landmark, never through one (seed %i)",
+    (seed) => {
+      // Bug: a wall cutting through a mill, a motte or a keep.
+      const model = modelOf(seed);
+      const inside: string[] = [];
+      for (const wall of model.walls) {
+        for (const run of wall.runs) {
+          for (let i = 1; i < run.length; i++) {
+            for (let k = 0; k <= 4; k++) {
+              const p = [
+                run[i - 1][0] + ((run[i][0] - run[i - 1][0]) * k) / 4,
+                run[i - 1][1] + ((run[i][1] - run[i - 1][1]) * k) / 4,
+              ];
+              for (const mark of model.landmarks) {
+                if (
+                  Math.hypot(p[0] - mark.at[0], p[1] - mark.at[1]) < mark.radius
+                )
+                  inside.push(`${wall.id}:${mark.id}`);
+              }
+            }
+          }
+        }
+      }
+      expect(inside).toEqual([]);
+    },
+  );
+
+  it.each(MODEL_SEEDS)(
+    "ends a broken run at the water's edge (seed %i)",
+    (seed) => {
+      // Bug: a wall stopping 5 to 41 m short of the river or the sea.
+      const model = modelOf(seed);
+      const gaps: number[] = [];
+      const wet = (x: number, y: number) =>
+        Math.min(
+          ...model.water.flatMap((w) =>
+            w.banks.flatMap((bank) =>
+              bank.map(([bx, by]) => Math.hypot(bx - x, by - y)),
+            ),
+          ),
+        );
+      for (const wall of model.walls) {
+        for (const run of wall.runs) {
+          if (
+            run[0][0] === run[run.length - 1][0] &&
+            run[0][1] === run[run.length - 1][1]
+          )
+            continue;
+          for (const end of [run[0], run[run.length - 1]]) {
+            const near = wet(end[0], end[1]);
+            // A run that stops for a landmark on the bank is not stopping for the water.
+            const byMark = model.landmarks.some(
+              (m) =>
+                Math.hypot(end[0] - m.at[0], end[1] - m.at[1]) < m.radius + 40,
+            );
+            if (near < 60 && !byMark) gaps.push(near);
+          }
+        }
+      }
+      // Bank points are a few metres apart, so the nearest one is within a couple of metres of the true edge.
+      expect(gaps.filter((g) => g > 12)).toEqual([]);
+    },
+  );
 });

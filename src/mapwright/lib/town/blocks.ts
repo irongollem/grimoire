@@ -8,7 +8,7 @@
  */
 import { angleOf } from "@/mapwright/lib/trig";
 import { ringArea, ringCentroid } from "@/mapwright/lib/town/geom";
-import { idAt } from "@/mapwright/lib/town/params";
+import { bornForPopulation, idAt } from "@/mapwright/lib/town/params";
 import { NEVER, type Block, type Road } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
 
@@ -19,6 +19,8 @@ const ON = 1;
 /** Smaller faces are slivers between streets, not ground to build on. */
 const MIN_AREA = 60;
 const OUTER = 0;
+/** No block stands before the town era (1,000 souls): until then a place has trails and houses, not blocks. */
+export const FIRST_BLOCKS = bornForPopulation(1000);
 
 interface Spot {
   x: number;
@@ -63,14 +65,15 @@ function addSegment(into: Map<string, Segment>, p: Spot, q: Spot, born: number):
   else if (born < had.born) had.born = born;
 }
 
-function roadSegments(roads: readonly Road[]): Segment[] {
+function roadSegments(roads: readonly Road[], firstBlocks: number): Segment[] {
   const found = new Map<string, Segment>();
   for (const road of roads) {
     const trail = road.since[0];
     for (let i = 0; i + 1 < road.points.length; i++) {
-      const born = Math.max(trail[i], trail[i + 1]);
-      if (born >= NEVER) continue;
-      addSegment(found, spot(road.points[i]), spot(road.points[i + 1]), born);
+      const laid = Math.max(trail[i], trail[i + 1]);
+      if (laid >= NEVER) continue;
+      // Every older track counts as laid at the start of the town era, so the first blocks appear then, together.
+      addSegment(found, spot(road.points[i]), spot(road.points[i + 1]), Math.max(laid, firstBlocks));
     }
   }
   return [...found.values()];
@@ -198,8 +201,9 @@ function draft(ring: Point[], gone: number): Draft {
   return { ring, born: NEVER, gone, parent: null, ward: null, locked: false };
 }
 
-export function traceBlocks(roads: readonly Road[]): Block[] {
-  const graph = buildGraph(split(roadSegments(roads)));
+/** `firstBlocks` is the earliest a block can stand; the tests of the tracing itself turn it off with 0. */
+export function traceBlocks(roads: readonly Road[], firstBlocks = FIRST_BLOCKS): Block[] {
+  const graph = buildGraph(split(roadSegments(roads, firstBlocks)));
   const faceOf: number[] = [];
   /* Per face, and after merging per class root: its area, its block and the darts of its leaf faces. */
   const area: number[] = [0];

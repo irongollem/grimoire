@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { rankClock } from "@/mapwright/lib/town/clock";
+import { generateTown } from "@/mapwright/lib/town/generate";
 import { bornForPopulation } from "@/mapwright/lib/town/params";
 import { defaultOrderFor, populationAt, roadRunsAt, sheetFor, townAt } from "@/mapwright/lib/town/view";
 import { NEVER } from "@/mapwright/public/town";
@@ -59,7 +60,7 @@ const lot = (id: string, born: number, x: number, garden: Lot["garden"] = null):
   garden,
 });
 
-describe("populationAt", () => {
+describe("populationAt", { timeout: 60_000 }, () => {
   const { dwellingBorn } = rankClock(Array.from({ length: 3100 }, (_, i) => ({ id: `h${i}`, raw: i })));
   const model = town({ dwellingBorn });
 
@@ -78,7 +79,7 @@ describe("populationAt", () => {
   });
 });
 
-describe("townAt", () => {
+describe("townAt", { timeout: 60_000 }, () => {
   it("keeps what is born and not yet gone", () => {
     // Bug: `gone` ignored, or a split block outliving its children's birth.
     const block = (id: string, born: number, gone: number) => ({
@@ -96,7 +97,7 @@ describe("townAt", () => {
       outskirts: {
         fields: [{ born: 0.1, gone: 0.5, ring: [], strips: [], shade: 0 }],
         hedges: [dated(0.1, 0.5), dated(0.1, NEVER)],
-        trees: [1, 1, 2, 0.1, 0.5, 2, 2, 2, 0.5, NEVER, 3, 3, 2, NEVER, NEVER],
+        trees: [1, 1, 2, 0.1, 0.5, 0, 2, 2, 2, 0.5, NEVER, 1, 3, 3, 2, NEVER, NEVER, 2],
         relief: [1, 2, 3, 4],
       },
     });
@@ -104,7 +105,7 @@ describe("townAt", () => {
     expect(now.blocks.map((b) => b.id)).toEqual(["child"]);
     expect(now.outskirts.fields).toEqual([]);
     expect(now.outskirts.hedges).toEqual([dated(0.1, NEVER)]);
-    expect(now.outskirts.trees).toEqual([2, 2, 2, 0.5, NEVER]);
+    expect(now.outskirts.trees).toEqual([2, 2, 2, 0.5, NEVER, 1]);
     expect(now.outskirts.relief).toEqual([1, 2, 3, 4]);
   });
 
@@ -145,6 +146,8 @@ describe("townAt", () => {
         {
           id: "town",
           kind: "town",
+          ref: "town",
+          span: null,
           at: null,
           along: null,
           priority: 1,
@@ -153,7 +156,7 @@ describe("townAt", () => {
             { born: 0.4, text: "Bridgeford" },
           ],
         },
-        { id: "w", kind: "water", at: null, along: null, priority: 1, texts: [{ born: 0.9, text: "Mere" }] },
+        { id: "w", kind: "water", ref: "w", span: null, at: null, along: null, priority: 1, texts: [{ born: 0.9, text: "Mere" }] },
       ],
     });
     const now = townAt(model, 0.5);
@@ -175,7 +178,15 @@ describe("townAt", () => {
       shade: 0,
       parts: [part(born, "house"), part(0.8, "wing")],
     });
-    const wall = (id: string, born: number) => ({ id, born, ring: 0, runs: [], gates: [], towers: [] });
+    const wall = (id: string, born: number) => ({
+      id,
+      born,
+      ring: 0,
+      kind: "stone" as const,
+      runs: [],
+      gates: [],
+      towers: [],
+    });
     const model = town({
       dwellingBorn: [0.1, 0.9],
       lots: [lot("a", 0.1, 0, { ring: [], born: 0.8 }), lot("b", 0.9, 0), lot("never", NEVER, 0)],
@@ -193,6 +204,39 @@ describe("townAt", () => {
     expect(now.wards.map((w) => w.id)).toEqual(["old"]);
     expect(now.dwellingBorn).toEqual([0.1]);
     expect(townAt(model, 1).lots.map((l) => l.id)).toEqual(["a", "b"]);
+  });
+
+  it("never points a lot or a block at a ward that is not there yet", () => {
+    // Bug: houses older than their ward keep its id, so a reader of the moment finds no such ward.
+    const model = generateTown({
+      seed: 7,
+      strokes: [],
+      pins: [],
+      population: 2600,
+      order: null,
+      sprawl: 0.5,
+      fortification: 0.5,
+      greenery: 0.5,
+      locks: [],
+    });
+    let unborn = 0;
+    let dangling = 0;
+    let lost = 0;
+    for (let step = 0; step <= 40; step++) {
+      const t = step / 40;
+      const now = townAt(model, t);
+      const live = new Set(now.wards.map((w) => w.id));
+      const full = new Map([...model.lots, ...model.blocks].map((e) => [e.id, e.ward]));
+      for (const entry of [...now.lots, ...now.blocks]) {
+        if (entry.ward !== null && !live.has(entry.ward)) dangling++;
+        const own = full.get(entry.id);
+        if (own && !live.has(own)) unborn++;
+        if (own && live.has(own) && entry.ward !== own) lost++;
+      }
+    }
+    expect({ dangling, lost }).toEqual({ dangling: 0, lost: 0 });
+    // The town does have houses older than their wards, or this proves nothing.
+    expect(unborn).toBeGreaterThan(0);
   });
 
   it("splits a road where a stretch is not yet built and drops lone points", () => {
@@ -221,7 +265,7 @@ describe("townAt", () => {
   });
 });
 
-describe("roadRunsAt", () => {
+describe("roadRunsAt", { timeout: 60_000 }, () => {
   it("classes a stretch by what both its ends have reached and merges neighbours", () => {
     // Bug: one end's class used for the segment, runs not merged, or unbuilt ground drawn.
     const built = [0.1, 0.1, 0.1, 0.1, 0.9, 0.1, 0.1];
@@ -236,7 +280,7 @@ describe("roadRunsAt", () => {
   });
 });
 
-describe("sheetFor", () => {
+describe("sheetFor", { timeout: 60_000 }, () => {
   const lots = [lot("near", 0.1, 300), lot("far", 0.9, -600)];
 
   it("frames the lots that exist, never narrower than a hamlet's sheet", () => {
@@ -269,7 +313,7 @@ describe("sheetFor", () => {
   });
 });
 
-describe("defaultOrderFor", () => {
+describe("defaultOrderFor", { timeout: 60_000 }, () => {
   it.each([
     [149, 0.2],
     [150, 0.3],

@@ -42,7 +42,6 @@ function context(over: Partial<Context> & { s?: number; ground?: Ground } = {}):
     frame: s === undefined ? frame : { ...frame, sAt: () => s },
     claims: noClaims,
     walls: [],
-    locks: { roads: [], rings: [], lots: [], buildings: [] },
     ...rest,
   };
 }
@@ -156,27 +155,6 @@ describe("buildHouses", () => {
     const { boxes } = run(context({ s: 0.5, walls: [{ ring: 0, born: 0.5, runs: [line] }] }));
     expect(boxes.length).toBeGreaterThan(20);
     expect(boxes.filter((b) => nearestOnPolyline(line, b.x, b.y).distance < 7.5 + 0.8 * half(b) - 0.01)).toEqual([]);
-  });
-
-  it("builds nothing in or across a lock ring", () => {
-    // Bug: new houses inside a frozen block.
-    const ring: Point[] = [[-120, -40], [-40, -40], [-40, 40], [-120, 40]];
-    const { boxes } = run(context({ s: 0.5, locks: { roads: [], rings: [ring], lots: [], buildings: [] } }));
-    const zone: Box = { x: -80, y: 0, cos: 1, sin: 0, halfW: 40, halfD: 40 };
-    expect(boxes.filter((b) => pointInRing(ring, b.x, b.y) || boxesOverlap(b, zone))).toEqual([]);
-  });
-
-  it("builds nothing on a locked house or croft", () => {
-    // Bug: a new house drawn over a kept one that stands outside its own block ring.
-    const first = run(context({ s: 0.5 }));
-    const locks = { roads: [], rings: [], lots: first.lots, buildings: first.buildings };
-    const again = run(context({ s: 0.5, locks }));
-    const onKept = again.boxes.filter((a) => first.boxes.some((b) => boxesOverlap(a, b)));
-    expect(onKept).toEqual([]);
-    expect(again.gardens.filter((a) => first.gardens.some((b) => boxesOverlap(a, b)))).toEqual([]);
-    // A kept garden can reach past its block's ring; no new house may stand on it.
-    const gardensOnly = run(context({ s: 0.5, locks: { ...locks, buildings: [] } }));
-    expect(gardensOnly.boxes.filter((a) => first.gardens.some((b) => boxesOverlap(a, b)))).toEqual([]);
   });
 
   it("builds nothing where the DM brushed the ground clear", () => {

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { TRADES } from "@/mapwright/lib/town/nameParts";
+import { generateTown } from "@/mapwright/lib/town/generate";
 import { makeLabels } from "@/mapwright/lib/town/names";
-import type { Label, Road, Wall, Ward, WaterBody } from "@/mapwright/public/town";
-import type { Point } from "@/mapwright/public/types";
+import type { Label, Landmark, Road, Wall, Ward, WaterBody } from "@/mapwright/public/town";
+import type { Point, Seed } from "@/mapwright/public/types";
 
 type Input = Parameters<typeof makeLabels>[0];
 
@@ -53,6 +54,7 @@ const river = (x: number, half: number): WaterBody => ({
   kind: "river",
   source: "seed",
   banks: [],
+  area: [],
   course: {
     points: [
       [x, -500],
@@ -64,6 +66,7 @@ const river = (x: number, half: number): WaterBody => ({
 
 const wall = (ring: number, born: number, x: number): Wall => ({
   id: `wall${ring}`,
+  kind: "stone",
   ring,
   born,
   gates: [],
@@ -81,6 +84,34 @@ const wall = (ring: number, born: number, x: number): Wall => ({
 const ward = (kind: Ward["kind"], x: number, born: number): Ward => ({ id: `w${x}`, kind, seed: [x, 0], born });
 
 describe("labels", () => {
+
+  it("names what is born between 20,000 and 50,000 souls, and nothing born after the clock ends", () => {
+    // Bug: a "born <= 1" that drops a street, landmark, square, belt or ward the city only gets past 20,000.
+    const late: Landmark = {
+      id: "temple1",
+      kind: "temple",
+      at: [30, 30],
+      angle: 0,
+      radius: 10,
+      pin: null,
+      stages: [{ born: 1.2, form: "shrine", parts: [] }],
+    };
+    const after: Landmark = { ...late, id: "temple2", at: [60, 30], stages: [{ born: NEVER, form: "shrine", parts: [] }] };
+    const labels = makeLabels(
+      input({
+        roads: [road("r1", "w1", [0, 0], [1.2, NEVER, NEVER, NEVER]), road("r2", "w2", [0, 50], [NEVER, NEVER, NEVER, NEVER])],
+        landmarks: [late, after],
+        squares: [{ id: "sq", stages: [{ born: 1.25, kind: "green", ring: [[0, 0], [10, 0], [10, 10]] }] }],
+        walls: [wall(0, 0.5, 0), wall(1, 1.2, 50)],
+        wards: [ward("slums", 90, 1.1), ward("docks", -90, NEVER)],
+      }),
+    );
+    const born = (kind: Label["kind"]) => labels.filter((l) => l.kind === kind).flatMap((l) => l.texts.map((t) => t.born));
+    expect(born("street")).toEqual([1.2]);
+    expect(born("landmark")).toEqual([1.2]);
+    expect(born("square")).toEqual([1.25]);
+    expect(born("district").sort()).toEqual([0.5, 1.1, 1.2]);
+  });
   it("does not depend on the order of the inputs", () => {
     // Bug: a pick or a collision decided by array order, so the same recipe letters differently.
     const roads = Array.from({ length: 40 }, (_, i) =>
@@ -217,6 +248,7 @@ describe("labels", () => {
       }),
     );
     expect(labels.filter((l) => l.kind === "district").map((l) => l.id)).toEqual([
+      "district:belt:1",
       "district:bridgefoot",
       "district:old-town",
       "district:temple:140_0",
@@ -230,5 +262,147 @@ describe("labels", () => {
     // Bug: 0 / 0 putting NaN in the model.
     const labels = makeLabels(input({ crossing: [0, 0] }));
     expect(labels.map((l) => l.id)).toEqual(["town"]);
+  });
+
+  /** A square ring of half-size `r` round the origin. */
+  const square = (ring: number, born: number, r: number): Wall => ({
+    ...wall(ring, born, 0),
+    runs: [
+      [
+        [-r, -r],
+        [r, -r],
+        [r, r],
+        [-r, r],
+      ],
+    ],
+  });
+
+  it("names every belt between wall rings, born with the wall that closes it", () => {
+    // Bug: only the old town lettered, a belt dated by the wrong wall, or its name outside the belt.
+    const walls = [square(2, 0.9, 300), square(0, 0.4, 100), square(1, 0.6, 200)];
+    const labels = makeLabels(input({ walls }));
+    expect(labels.filter((l) => l.kind === "district").map((l) => [l.id, l.ref, l.texts])).toEqual([
+      ["district:belt:1", "wall1", [{ born: 0.6, text: "Inner City" }]],
+      ["district:belt:2", "wall2", [{ born: 0.9, text: "Outer City" }]],
+      ["district:old-town", "wall0", [{ born: 0.4, text: "Old Town" }]],
+    ]);
+    const chebyshev = ([x, y]: Point) => Math.max(Math.abs(x), Math.abs(y));
+    for (const [id, inner, outer] of [
+      ["district:belt:1", 100, 200],
+      ["district:belt:2", 200, 300],
+    ] as const) {
+      const { at, span } = find(labels, id);
+      if (!at || !span) throw new Error("no place");
+      for (const p of [at, ...span]) {
+        expect(chebyshev(p)).toBeGreaterThan(inner);
+        expect(chebyshev(p)).toBeLessThan(outer);
+      }
+      expect(span[0][0]).toBeLessThanOrEqual(span[1][0]);
+      expect(Math.hypot(span[1][0] - span[0][0], span[1][1] - span[0][1])).toBeGreaterThan(80);
+    }
+  });
+
+  it("lets the DM rename a belt", () => {
+    // Bug: belt labels added after the overrides are applied.
+    const labels = makeLabels(
+      input({ walls: [square(0, 0.4, 100), square(1, 0.6, 200)], overrides: { "district:belt:1": "Eelmarket" } }),
+    );
+    expect(texts(labels, "district:belt:1")).toEqual([{ born: 0.6, text: "Eelmarket" }]);
+  });
+
+  it("spaces a ward's name along its long axis, between its neighbours, reading left to right", () => {
+    // Bug: a span that stays level whatever the shape, runs into the next ward, or reads backwards.
+    const at = (id: string, x: number, y: number, kind: Ward["kind"]): Ward => ({ id, kind, seed: [x, y], born: 0.5 });
+    const labels = makeLabels(
+      input({
+        wards: [
+          at("mid", 0, 0, "slums"),
+          // Halfway lines at x = -30 and x = 30: the ward is tall and narrow.
+          at("west", -60, 0, "residential"),
+          at("east", 60, 0, "residential"),
+        ],
+      }),
+    );
+    const { span } = find(labels, "district:slums:0_0");
+    if (!span) throw new Error("no span");
+    const [a, b] = span;
+    expect(a[0]).toBeLessThanOrEqual(b[0]);
+    for (const [x, y] of span) {
+      expect(Math.abs(x)).toBeLessThan(30);
+      expect(Math.hypot(x, y)).toBeLessThan(120);
+    }
+    expect(Math.abs(b[1] - a[1])).toBeGreaterThan(150);
+  });
+
+  it("keeps a ward's name on its own side of the river", () => {
+    // Bug: capitals spaced across the water.
+    const course = {
+      points: [
+        [-500, 20],
+        [500, 20],
+      ] as Point[],
+      halfWidth: [5, 5],
+    };
+    const water: WaterBody[] = [{ ...river(0, 5), course }];
+    const labels = makeLabels(input({ water, wards: [ward("docks", 0, 0.5), ward("residential", 60, 0.5)] }));
+    const { span } = find(labels, "district:docks:0_0");
+    for (const [, y] of span ?? []) expect(y).toBeLessThan(20);
+    expect(span).not.toBeNull();
+  });
+});
+
+describe("labels of a generated town", () => {
+  it("keeps a pinned landmark's name when the seed changes", () => {
+    const named = (seed: number) =>
+      ["a", "b", "c", "d"].map((pin, i) => {
+        const at: Point = [i * 100, 0];
+        const mark: Landmark = {
+          id: `guildhall:${pin}`,
+          kind: "guildhall",
+          at,
+          angle: 0,
+          radius: 10,
+          pin,
+          stages: [{ born: 0, form: "guildhall", parts: [] }],
+        };
+        const labels = makeLabels(input({ seed: seed as Seed, landmarks: [mark] }));
+        return labels.find((l) => l.ref === mark.id)?.texts[0].text;
+      });
+    expect(named(1)).toEqual(named(2));
+  });
+
+  const model = generateTown({
+    seed: 7,
+    strokes: [],
+    pins: [],
+    population: 2600,
+    order: null,
+    sprawl: 0.5,
+    fortification: 0.8,
+    greenery: 0.5,
+    locks: [],
+  });
+
+  it("all name something in the model", () => {
+    // Bug: a ref that is the label's own id, or one kind of feature left unresolvable.
+    const found: Record<Label["kind"], string[]> = {
+      town: ["town"],
+      water: model.water.map((w) => w.id),
+      street: model.roads.map((r) => r.way),
+      landmark: model.landmarks.map((l) => l.id),
+      district: [...model.wards, ...model.walls].map((w) => w.id),
+      square: model.squares.map((s) => s.id),
+    };
+    expect(model.labels.filter((l) => !found[l.kind].includes(l.ref)).map((l) => l.id)).toEqual([]);
+    expect(new Set(model.labels.map((l) => l.kind)).size).toBe(6);
+  });
+
+  it("gives district labels, and only those, a span that reads left to right", () => {
+    // Bug: a district with nothing to space its capitals by, or another kind spaced out like one.
+    for (const l of model.labels) {
+      if (l.kind !== "district") expect(l.span).toBeNull();
+      else expect(l.span && l.span[0][0] <= l.span[1][0], l.id).toBe(true);
+    }
+    expect(model.labels.some((l) => l.id === "district:belt:1")).toBe(true);
   });
 });

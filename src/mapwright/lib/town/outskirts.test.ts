@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { nearestOnSegment } from "@/mapwright/lib/polyline";
 import { pointInRing } from "@/mapwright/lib/town/geom";
+import { townOnGround } from "@/mapwright/lib/town/generate";
 import { makeOutskirts } from "@/mapwright/lib/town/outskirts";
 import type { Claims, Frame, Ground, RawLot, RawRoad, ToBorn } from "@/mapwright/lib/town/stageTypes";
 import { testGround } from "@/mapwright/lib/town/testGround";
-import { NEVER } from "@/mapwright/public/town";
+import { NEVER, TREE_KINDS, type Building, type TownRecipe } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
 
 const HALF = 500;
@@ -43,23 +44,24 @@ const toBorn: ToBorn = (raw) => (raw > 1 ? NEVER : raw);
 function make(over: Partial<Parameters<typeof makeOutskirts>[0]> = {}, greenery = 0.5) {
   return makeOutskirts({
     seed: 1456,
-    tuning: { order: null, spread: 1, gapScale: 1, wallBorn: [null, null], greenery },
+    tuning: { order: null, spread: 1, gapScale: 1, wallBorn: [null, null, null], greenery },
     ground: ground(),
     frame: frame(),
     claims: claims(),
     roads: [],
     buildings: [],
     lots: [],
+    kept: { buildings: [], lots: [] },
     toBorn,
     ...over,
   });
 }
 
 function trees(flat: number[]) {
-  const out: { x: number; y: number; radius: number; born: number; gone: number }[] = [];
-  for (let i = 0; i < flat.length; i += 5) {
-    const [x, y, radius, born, gone] = flat.slice(i, i + 5);
-    out.push({ x, y, radius, born, gone });
+  const out: { x: number; y: number; radius: number; born: number; gone: number; kind: string }[] = [];
+  for (let i = 0; i < flat.length; i += 6) {
+    const [x, y, radius, born, gone, kind] = flat.slice(i, i + 6);
+    out.push({ x, y, radius, born, gone, kind: TREE_KINDS[kind] });
   }
   return out;
 }
@@ -76,7 +78,114 @@ const road: RawRoad = {
   stem: null,
 };
 
-describe("makeOutskirts", () => {
+const recipe: TownRecipe = {
+  seed: 7,
+  strokes: [],
+  pins: [],
+  population: 2600,
+  order: null,
+  sprawl: 0.5,
+  fortification: 0.5,
+  greenery: 0.5,
+  locks: [],
+};
+/** From hamlet to past the last dwelling. */
+const MOMENTS = [0.02, 0.05, 0.1, 0.18, 0.3, 0.45, 0.6, 0.8, 1, 1.3];
+const alive = (item: { born: number; gone?: number }, t: number) => item.born <= t && t < (item.gone ?? NEVER);
+
+/** Hash cells of 100 m, so a test asks only what is near a thing: a city has thousands of houses and fields. */
+const CELL = 100;
+const cellsOf = (x0: number, y0: number, x1: number, y1: number) => {
+  const keys: string[] = [];
+  for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++) {
+    for (let cy = Math.floor(y0 / CELL); cy <= Math.floor(y1 / CELL); cy++) keys.push(`${cx},${cy}`);
+  }
+  return keys;
+};
+function filed<T>(items: readonly T[], where: (item: T) => [number, number][]): Map<string, T[]> {
+  const grid = new Map<string, T[]>();
+  for (const item of items) {
+    for (const [x, y] of where(item)) {
+      const key = cellsOf(x, y, x, y)[0];
+      const held = grid.get(key);
+      if (!held) grid.set(key, [item]);
+      else if (held[held.length - 1] !== item) held.push(item);
+    }
+  }
+  return grid;
+}
+const nearby = <T,>(grid: Map<string, T[]>, ring: readonly [number, number][]): Set<T> => {
+  const xs = ring.map((p) => p[0]);
+  const ys = ring.map((p) => p[1]);
+  const found = new Set<T>();
+  for (const key of cellsOf(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys))) {
+    for (const item of grid.get(key) ?? []) found.add(item);
+  }
+  return found;
+};
+
+describe("the country round a generated town", { timeout: 60_000 }, () => {
+  const town = townOnGround(recipe, testGround());
+  const all = trees(town.outskirts.trees);
+  const treeGrid = filed(all, (tree) => [[tree.x, tree.y]]);
+  const houseGrid = filed(town.buildings, (b) => b.parts.flatMap((p) => p.ring));
+
+  it("stands no tree in a standing house", () => {
+    // Bug: lone and croft trees outlived the ground they stood on being built over.
+    const stuck: string[] = [];
+    for (const t of MOMENTS) {
+      for (const building of town.buildings) {
+        for (const part of building.parts.filter((p) => alive(building, t) && alive(p, t))) {
+          for (const { x, y, ...tree } of nearby(treeGrid, part.ring)) {
+            if (alive(tree, t) && pointInRing(part.ring, x, y)) stuck.push(`${t} ${building.id} ${x},${y}`);
+          }
+        }
+      }
+    }
+    expect(stuck).toEqual([]);
+  });
+
+  it("stands no house in a field still tilled", () => {
+    // Bug: a field was dated by its middle, so the streets built into its near edge first.
+    const stuck: string[] = [];
+    for (const t of MOMENTS) {
+      for (const field of town.outskirts.fields.filter((f) => alive(f, t))) {
+        for (const building of nearby(houseGrid, field.ring)) {
+          if (!alive(building, t)) continue;
+          const inside = building.parts.some((p) => p.ring.some(([x, y]) => pointInRing(field.ring, x, y)));
+          if (inside) stuck.push(`${t} ${building.id}`);
+        }
+      }
+    }
+    expect(stuck).toEqual([]);
+  });
+
+  it("fills a forest brushed inside the town with trees", () => {
+    // Bug: woods were only planted past the streets, so a brushed forest in town got a handful of lone trees.
+    const disc = { x: 90, y: 90, r: 84 };
+    const flat = testGround();
+    const forest = { ...flat, brushedForest: (x: number, y: number) => Math.hypot(x - disc.x, y - disc.y) <= disc.r };
+    const woods = trees(townOnGround(recipe, forest).outskirts.trees).filter(
+      (tree) => tree.kind === "wood" && alive(tree, 0) && Math.hypot(tree.x - disc.x, tree.y - disc.y) <= disc.r - 9,
+    );
+    // A 75 m disc holds about 276 nodes of 8 m; roads and reserves take some.
+    expect(woods.length).toBeGreaterThan(180);
+  });
+});
+
+describe("makeOutskirts", { timeout: 60_000 }, () => {
+  it("ends the tilling of a field a locked house stands in, on its own date", () => {
+    // Bug: a locked house standing inside a field that is ploughed on for ever.
+    const bare = make({ frame: frame(1.5, 0.8) }).fields.filter((f) => f.gone > 0.2);
+    const field = bare[Math.floor(bare.length / 2)];
+    const [x, y] = field.ring[0].map((v, i) => (v + field.ring[2][i]) / 2);
+    const ring: Point[] = [[x - 4, y - 4], [x + 4, y - 4], [x + 4, y + 4], [x - 4, y + 4]];
+    const house = { id: "h", lot: "l", born: 0.2, parts: [{ born: 0.2, ring, ridge: [ring[0], ring[1]], role: "house" }] } as unknown as Building;
+    const kept = make({ frame: frame(1.5, 0.8), kept: { buildings: [house], lots: [] } });
+    const same = kept.fields.find((f) => pointInRing(f.ring, x, y));
+    expect(same === undefined || same.gone <= 0.2).toBe(true);
+  });
+
   it("lays no field over water, a reserve or cleared ground", () => {
     const cleared = (x: number, y: number) => (Math.abs(x - 200) < 100 && Math.abs(y + 200) < 100 ? 1 : 0);
     const { fields } = make({ ground: ground({ river: RIVER }, { clear: cleared }), claims: claims([WELL]) });
@@ -133,14 +242,14 @@ describe("makeOutskirts", () => {
 
   it("clears a lone tree when the town arrives and leaves the woods standing", () => {
     for (const tree of trees(make().trees)) {
-      expect(tree.born).toBe(0);
+      expect([tree.born, tree.kind]).toEqual([0, "lone"]);
       expect(tree.gone).toBeCloseTo(0.95, 9);
     }
     const wooded = make({ ground: ground({}, { cover: () => 1 }), frame: frame(1.5, 0.8) });
     const woods = trees(wooded.trees);
     // A 1000 m square holds about 15,600 lattice nodes of 8 m, and four in five are planted.
     expect(woods.length).toBeGreaterThan(11000);
-    expect(woods.filter((t) => t.gone === NEVER).length).toBeGreaterThan(11000);
+    expect(woods.filter((t) => t.gone === NEVER && t.kind === "wood").length).toBeGreaterThan(11000);
   });
 
   it("drops a lone tree the town had reached by the founding", () => {
@@ -191,7 +300,7 @@ describe("makeOutskirts", () => {
     expect(found.length / 3).toBeGreaterThan(8);
     expect(found.length / 3).toBeLessThan(26);
     for (const tree of found) {
-      expect([tree.born, tree.gone]).toEqual([0.2, NEVER]);
+      expect([tree.born, tree.gone, tree.kind]).toEqual([0.2, NEVER, "orchard"]);
       expect(lots.some((lot) => pointInRing(lot.ring, tree.x, tree.y))).toBe(true);
     }
   });
@@ -208,6 +317,17 @@ describe("makeOutskirts", () => {
       expect(relief[i + 3]).toBe(relief[i + 1]);
     }
     expect(make({ ground: ground({ heightAt: (x) => 0.1 * x }, { waterGap: () => 0 }) }).relief).toEqual([]);
+  });
+
+  it("lays no field over a brushed forest smaller than the field", () => {
+    // Bug: a brush inside one field's outline was drawn under standing crops.
+    const { fields } = make();
+    // A point out on a strip, well clear of the outline and the middle.
+    const [x, y] = fields[0].strips[1][1];
+    const forest = ground({}, { brushedForest: (px, py) => Math.hypot(px - x, py - y) < 1 });
+    const inside = (found: { ring: Point[] }[]) => found.filter((f) => pointInRing(f.ring, x, y)).length;
+    expect(inside(fields)).toBe(1);
+    expect(inside(make({ ground: forest }).fields)).toBe(0);
   });
 
   it("writes only numbers that survive JSON", () => {

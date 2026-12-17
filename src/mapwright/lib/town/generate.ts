@@ -4,7 +4,7 @@
  * picks the moment that is drawn (view.ts). Pure and serialisable both ways, so it can run in a worker.
  *
  * Everything spatial is worked out in raw time first; the clock ranks the houses once, near the end, and every
- * other date follows from that.
+ * other date follows from that. Locked blocks are laid over the finished town (locks.ts).
  */
 import { arterials } from "@/mapwright/lib/town/arterials";
 import { traceBlocks } from "@/mapwright/lib/town/blocks";
@@ -14,12 +14,12 @@ import { ringCentroid } from "@/mapwright/lib/town/geom";
 import { gradeRoads } from "@/mapwright/lib/town/grading";
 import { makeGround } from "@/mapwright/lib/town/ground";
 import { claimLandmarks } from "@/mapwright/lib/town/landmarks";
-import { lockSet } from "@/mapwright/lib/town/locks";
+import { holdClaims, layLocks, lockedThings, lockedTrees } from "@/mapwright/lib/town/locks";
 import { makeLabels } from "@/mapwright/lib/town/names";
 import { makeOutskirts } from "@/mapwright/lib/town/outskirts";
-import { tune } from "@/mapwright/lib/town/params";
+import { SOULS_PER_DWELLING, tune } from "@/mapwright/lib/town/params";
 import { makeFrame } from "@/mapwright/lib/town/site";
-import type { Context, Ground, RawBuilding, RawLot, RawRoad, ToBorn } from "@/mapwright/lib/town/stageTypes";
+import type { Claims, Context, Ground, RawBuilding, RawLot, RawRoad, Reserve, ToBorn } from "@/mapwright/lib/town/stageTypes";
 import { growStreets } from "@/mapwright/lib/town/streets";
 import { contourWalls, gateWalls } from "@/mapwright/lib/town/walls";
 import { assignWards } from "@/mapwright/lib/town/wards";
@@ -36,35 +36,66 @@ import {
 /** How far round a lot the paint counts the ground as built on. */
 const REACHED = 30;
 
+/** Keys whose numbers are not metres: dates on the born clock, angles, a shade, and grids already tidied. */
+const NOT_METRES = new Set(["born", "gone", "since", "dwellingBorn", "angle", "shade", "ground", "trees", "relief"]);
+
+/** Every number inside a value, for the ones the rounding must leave alone. */
+function numbersIn(value: unknown, into: Set<number>): Set<number> {
+  if (typeof value === "number") into.add(value);
+  else if (Array.isArray(value)) for (const entry of value) numbersIn(entry, into);
+  else if (value !== null && typeof value === "object") for (const entry of Object.values(value)) numbersIn(entry, into);
+  return into;
+}
+
+/**
+ * A copy with every length rounded to a centimetre, which nobody can see on a map of a town and which takes
+ * about a third off the model's size. Ids and structure are untouched, and a value already on a centimetre
+ * stays where it is. A number the DM put there (a pin, a locked town) is not rounded either: those hold exactly.
+ */
+function toCentimetres<T>(value: T, keep: ReadonlySet<number>): T {
+  if (typeof value === "number") return ((keep.has(value) ? value : Math.round(value * 100) / 100) + 0) as T;
+  if (Array.isArray(value)) return value.map((entry) => toCentimetres(entry, keep)) as T;
+  if (value !== null && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [name, entry] of Object.entries(value)) out[name] = NOT_METRES.has(name) ? entry : toCentimetres(entry, keep);
+    return out as T;
+  }
+  return value;
+}
+
 export function generateTown(recipe: TownRecipe): TownModel {
   return townOnGround(recipe, makeGround(recipe));
 }
 
 /** The generator on ground already made: tests give it a flat one. */
 export function townOnGround(recipe: TownRecipe, ground: Ground): TownModel {
+  const keep = numbersIn([recipe.pins, recipe.locks], new Set());
   const tuning = tune(recipe);
   const frame = makeFrame({ recipe, ground, tuning });
-  const claims = claimLandmarks({ recipe, ground, frame });
-  const walls = contourWalls({ seed: recipe.seed, tuning, ground, frame });
-  const locks = lockSet(recipe.locks);
-  const context: Context = { recipe, tuning, ground, frame, claims, walls, locks };
+  // Rounded here, ahead of everything that is drawn from them: a lock holds the landmarks as the model gave
+  // them, centimetres, so a landmark generated fresh must stand on the same ones for the streets to meet it alike.
+  const claims = toCentimetres(holdClaims(claimLandmarks({ recipe, ground, frame }), recipe.locks, frame), keep);
+  const walls = contourWalls({
+    seed: recipe.seed,
+    tuning,
+    ground,
+    frame,
+    keepOut: wallKeepOut(claims, recipe.locks),
+    pins: recipe.pins,
+  });
+  const context: Context = { recipe, tuning, ground, frame, claims, walls };
 
   const great = arterials(context);
   const streets = growStreets({ ctx: context, arterials: great.roads });
-  const gated = gateWalls({ corridors: walls, roads: streets.roads, pins: recipe.pins });
+  const { walls: gated, notes: gateNotes } = gateWalls({ corridors: walls, roads: streets.roads, pins: recipe.pins });
   const houses = buildHouses({ ctx: context, roads: streets.roads });
 
-  const clock = rankClock(
-    houses.buildings.map((b) => ({ id: b.id, raw: b.born })),
-    locks.buildings.map((b) => b.born),
-  );
+  const clock = rankClock(houses.buildings.map((b) => ({ id: b.id, raw: b.born })));
   const { toBorn } = clock;
-  const { lots: newLots, buildings: newBuildings } = dated(houses.lots, houses.buildings, clock.bornOf, toBorn);
-  const allLots = [...locks.lots, ...newLots];
-  const buildings = [...locks.buildings, ...newBuildings];
+  const grownHouses = dated(houses.lots, houses.buildings, clock.bornOf, toBorn);
 
-  const roads = gradeRoads({ roads: streets.roads, toBorn, frame });
-  const landmarks = claims.landmarks.map((mark) => ({
+  const graded = gradeRoads({ roads: streets.roads, toBorn, frame });
+  const marks = claims.landmarks.map((mark) => ({
     ...mark,
     stages: mark.stages.map((s) => {
       const born = toBorn(s.born);
@@ -72,11 +103,31 @@ export function townOnGround(recipe: TownRecipe, ground: Ground): TownModel {
     }),
   }));
   const squares = [{ ...claims.square, stages: claims.square.stages.map((s) => ({ ...s, born: toBorn(s.born) })) }];
-  const bridges = great.bridges.map((bridge) => ({
+  const crossings = great.bridges.map((bridge) => ({
     ...bridge,
     stages: bridge.stages.map((s) => ({ ...s, born: toBorn(s.born) })),
   }));
-  const townWalls: Wall[] = gated.map((wall) => ({ ...wall, id: `w${wall.ring}` }));
+  const { town, notes: lockNotes } = layLocks({
+    locks: recipe.locks,
+    ground,
+    // Rounded before the locks are laid over it: a lock was taken from a rounded model, and must meet the
+    // town it is laid on as it met it then, not 5 mm off.
+    town: toCentimetres(
+      {
+        roads: graded,
+        bridges: crossings,
+        lots: grownHouses.lots,
+        buildings: grownHouses.buildings,
+        landmarks: marks,
+        squares,
+        walls: gated.map((wall): Wall => ({ ...wall, id: `w${wall.ring}` })),
+      },
+      keep,
+    ),
+  });
+  const { roads, bridges, buildings, landmarks, walls: townWalls } = town;
+  // The souls are those of the houses that stand, locked ones included.
+  const dwellingBorn = buildings.map((b) => b.born).sort((a, b) => a - b);
 
   const { wards, lots, blocks } = assignWards({
     seed: recipe.seed,
@@ -84,9 +135,9 @@ export function townOnGround(recipe: TownRecipe, ground: Ground): TownModel {
     ground,
     landmarks,
     walls: townWalls,
-    lots: allLots,
+    lots: town.lots,
     blocks: traceBlocks(roads),
-    lockRings: locks.rings,
+    lockRings: recipe.locks.map((lock) => lock.ring),
   });
 
   const outskirts = makeOutskirts({
@@ -98,6 +149,10 @@ export function townOnGround(recipe: TownRecipe, ground: Ground): TownModel {
     roads: streets.roads,
     buildings: houses.buildings,
     lots: houses.lots,
+    kept: {
+      buildings: recipe.locks.flatMap((lock) => lock.buildings),
+      lots: recipe.locks.flatMap((lock) => lock.lots),
+    },
     toBorn,
   });
 
@@ -111,34 +166,49 @@ export function townOnGround(recipe: TownRecipe, ground: Ground): TownModel {
     roads,
     stems: stemsOf(streets.roads),
     landmarks,
-    squares,
+    squares: town.squares,
     walls: townWalls,
     wards,
     water: ground.water,
   });
 
-  return {
+  const model: TownModel = {
     metresPerUnit: 1,
     bounds: ground.bounds,
     centre: frame.centre,
     crossing: frame.crossing,
-    dwellingBorn: clock.dwellingBorn,
-    capacity: clock.capacity,
+    dwellingBorn,
+    capacity: Math.round(dwellingBorn.length * SOULS_PER_DWELLING),
     roads,
     bridges,
     blocks,
     lots,
     buildings,
     landmarks,
-    squares,
+    squares: town.squares,
     walls: townWalls,
     wards,
     water: ground.water,
-    outskirts,
+    outskirts: { ...outskirts, trees: lockedTrees(outskirts.trees, recipe.locks) },
     ground: { reach: reachGrid(ground.heightGrid, lots), height: ground.heightGrid, cover: ground.coverGrid },
     labels,
-    notes: [...claims.notes, ...great.notes, ...streets.notes],
+    notes: [...claims.notes, ...great.notes, ...streets.notes, ...gateNotes, ...lockNotes],
   };
+  return toCentimetres(model, keep);
+}
+
+/** The ground a wall runs round: every landmark's claim and every locked house or landmark. */
+function wallKeepOut(claims: Claims, locks: TownRecipe["locks"]): Reserve[] {
+  const { rings, discs } = lockedThings(locks);
+  return [
+    ...claims.reserves,
+    ...claims.landmarks.map((m): Reserve => ({ x: m.at[0], y: m.at[1], r: m.radius })),
+    ...discs,
+    ...rings.map((ring): Reserve => {
+      const [x, y] = ringCentroid(ring);
+      return { x, y, r: Math.max(...ring.map(([px, py]) => Math.sqrt((px - x) * (px - x) + (py - y) * (py - y)))) };
+    }),
+  ];
 }
 
 /** Houses and their lots on the born clock. A house the town never grows big enough for is left out. */

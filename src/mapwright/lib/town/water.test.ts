@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { nearestOnSegment } from "@/mapwright/lib/polyline";
 import type { Course } from "@/mapwright/lib/strokes";
 import type { TerrainWindow } from "@/mapwright/lib/terrain";
+import { pointInRing } from "@/mapwright/lib/town/geom";
 import { drainPuddles, indexCourses, SITE_COAST_ID, waterBodies } from "@/mapwright/lib/town/water";
 import type { Point, Stroke } from "@/mapwright/public/types";
 
@@ -17,8 +18,14 @@ function course(strokeId: string, points: Point[], half: number): Course {
 }
 
 const none = new Set<string>();
+const sheetBounds = (window: TerrainWindow) => ({
+  x0: 0,
+  y0: 0,
+  x1: (window.cols - 1) * window.step,
+  y1: (window.rows - 1) * window.step,
+});
 const bodies = (window: TerrainWindow, courses: Course[] = [], siteIds: ReadonlySet<string> = none) =>
-  waterBodies({ courses, window, proposedIds: none, siteIds, painted: [] });
+  waterBodies({ courses, window, bounds: sheetBounds(window), proposedIds: none, siteIds, painted: [] });
 
 const pond = (c: number, r: number) => c >= 3 && c <= 4 && r >= 3 && r <= 4;
 
@@ -65,6 +72,7 @@ describe("waterBodies", () => {
     const out = waterBodies({
       courses,
       window: sheet(() => false),
+      bounds: sheetBounds(sheet(() => false)),
       proposedIds: new Set(["site-river-0", "proposed-river"]),
       siteIds: new Set(["site-river-0"]),
       painted: [],
@@ -83,6 +91,53 @@ describe("waterBodies", () => {
     const kinds = bodies(window, [], new Set([SITE_COAST_ID])).map((body) => body.kind);
     expect(kinds).toEqual(["sea", "lake"]);
     expect(bodies(window).map((body) => body.kind)).toEqual(["lake", "lake"]);
+  });
+});
+
+const filled = (area: Point[][], x: number, y: number) => area.filter((ring) => pointInRing(ring, x, y)).length % 2 === 1;
+
+describe("waterBodies area", () => {
+  it("keeps an island in a lake dry and gives the lake both its rings", () => {
+    // Bug: the island's shore taken for a second lake, so the fill covers the island.
+    const ring = (c: number, r: number) => c >= 2 && c <= 8 && r >= 2 && r <= 8 && !(c >= 4 && c <= 6 && r >= 4 && r <= 6);
+    const [lake, ...rest] = bodies(sheet(ring, 11));
+    expect(rest).toEqual([]);
+    expect(lake.area).toHaveLength(2);
+    expect(filled(lake.area, 24, 24)).toBe(true);
+    expect(filled(lake.area, 40, 40)).toBe(false);
+  });
+
+  it("fills a pond on the sheet's corner out to the corner, and nothing past the sheet", () => {
+    // Bug: the ring left open at the edge (a straight chord cuts the corner off), or run past the sheet.
+    const [lake] = bodies(sheet((c, r) => c <= 3 && r <= 3));
+    expect(filled(lake.area, 1, 1)).toBe(true);
+    const all = lake.area.flat();
+    expect(Math.min(...all.map(([x]) => x))).toBe(0);
+    expect(Math.min(...all.map(([, y]) => y))).toBe(0);
+  });
+
+  it("calls a sheet that is all sea one sea, filled", () => {
+    // Bug: water with no shore on the sheet dropped as a sliver.
+    const [sea] = bodies(sheet(() => true), [], new Set([SITE_COAST_ID]));
+    expect(sea.kind).toBe("sea");
+    expect(filled(sea.area, 32, 32)).toBe(true);
+  });
+
+  it("fills a river through a bend tighter than its width, without holes", () => {
+    // Bug: the area made from the two banks, which cross inside a tight bend and leave an even-odd hole.
+    const bend = course("r", [[10, 20], [40, 20], [40, 30], [10, 30]], 12);
+    const [river] = bodies(sheet(() => false), [bend]);
+    for (const [x, y] of [[25, 20], [25, 25], [25, 30], [38, 22], [38, 28], [45, 25]]) {
+      expect(filled(river.area, x, y), `${x},${y}`).toBe(true);
+    }
+    expect(filled(river.area, 25, 50)).toBe(false);
+  });
+
+  it("fills a river narrower than the height nodes", () => {
+    // Bug: a brook traced on a coarse lattice and lost between its nodes.
+    const [brook] = bodies(sheet(() => false), [course("b", [[3, 3], [61, 57]], 1.2)]);
+    expect(filled(brook.area, 32, 30)).toBe(true);
+    expect(filled(brook.area, 36, 26)).toBe(false);
   });
 });
 

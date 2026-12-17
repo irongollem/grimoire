@@ -1,8 +1,10 @@
 /*
  * The ground the landmarks claim before any street is laid (#1456): the plaza and its square, then temple,
  * keep, mill, well, hall, guildhall and docks. A pin of a kind stands exactly where the DM put it and replaces
- * the generated one; generated ones give way to every pin and to each other. Every draw is keyed by a position
- * or a fixed salt, so moving a pin changes another landmark only when that one has to get out of its way.
+ * the generated one; generated ones give way to every pin and to each other. Nothing is claimed where the DM
+ * brushed "nothing here". A generated draw is keyed by a position or a fixed salt, so moving a pin changes
+ * another landmark only when that one has to get out of its way. A pinned one is keyed by its pin and never by
+ * the seed, so it holds when the map is redrawn.
  */
 import { rand01, randRange, stage } from "@/mapwright/lib/hash";
 import { nearestOnPolyline } from "@/mapwright/lib/polyline";
@@ -11,7 +13,7 @@ import { LANDMARK_RADIUS, landmarkStage } from "@/mapwright/lib/town/landmarkPla
 import { idAt, quantise } from "@/mapwright/lib/town/params";
 import type { Claims, Frame, Ground, Plaza, RawLandmark, Reserve } from "@/mapwright/lib/town/stageTypes";
 import { angleOf, direction } from "@/mapwright/lib/trig";
-import type { LandmarkKind, TownNote, TownPinKind, TownRecipe } from "@/mapwright/public/town";
+import type { LandmarkKind, Square, TownNote, TownPinKind, TownRecipe } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
 
 const ANGLE = stage("town.landmarkAngle");
@@ -24,6 +26,12 @@ const GUILDHALL = stage("town.guildhall");
 const PLAZA_HALF_WIDTH = 27;
 const PLAZA_HALF_DEPTH = 19;
 const PLACE_RADIUS = 12;
+/** More "nothing here" than this and nothing is built, as for the houses and streets. */
+const CLEARED = 0.5;
+/** How far from a river the DM drew a pinned mill or docks still turns its water side to it. */
+const PIN_WATER_REACH = 40;
+/** Fractions of a half side, to feel the whole plaza for brushed ground. */
+const SPAN = [-1, -0.5, 0, 0.5, 1] as const;
 const TURN = 2 * Math.PI;
 
 /** Each landmark's forms in order, with the raw time of each. */
@@ -79,6 +87,14 @@ export function claimLandmarks(input: { recipe: TownRecipe; ground: Ground; fram
   const reserves: Reserve[] = [];
   const notes: TownNote[] = [];
 
+  const isCleared = (x: number, y: number) => ground.clear(x, y) > CLEARED;
+  /** Whether any of the disc is brushed empty: its middle, its rim and halfway. */
+  const touchesCleared = (at: Point, radius: number) =>
+    isCleared(at[0], at[1]) ||
+    [radius / 2, radius].some((metres) =>
+      Array.from({ length: 16 }, (_, i) => along(at, (i / 16) * TURN, metres)).some(([x, y]) => isCleared(x, y)),
+    );
+
   function claim(kind: LandmarkKind, at: Point, angle: number, pin: string | null): void {
     const radius = LANDMARK_RADIUS[kind];
     landmarks.push({
@@ -88,12 +104,16 @@ export function claimLandmarks(input: { recipe: TownRecipe; ground: Ground; fram
       angle,
       radius,
       pin,
-      stages: STAGES[kind].map(([form, raw]) => landmarkStage(kind, form, at, angle, raw)),
+      // A pinned one stands from the founding, in its earliest form: the DM asked to see it.
+      stages: STAGES[kind].map(([form, raw], i) =>
+        landmarkStage(kind, form, at, angle, pin !== null && i === 0 ? 0 : raw),
+      ),
     });
     reserves.push({ x: at[0], y: at[1], r: radius });
   }
 
-  const isFree = (at: Point, radius: number) => reserves.every((r) => distance(at, [r.x, r.y]) >= radius + r.r);
+  const isFree = (at: Point, radius: number) =>
+    reserves.every((r) => distance(at, [r.x, r.y]) >= radius + r.r) && !touchesCleared(at, radius);
   const onTownSide = (at: Point) => ground.side(at[0], at[1]) === side;
   const isDry = (at: Point, gap: number) => ground.waterGap(at[0], at[1]) >= gap;
   const inBounds = ([x, y]: Point, margin: number) => {
@@ -115,25 +135,49 @@ export function claimLandmarks(input: { recipe: TownRecipe; ground: Ground; fram
     randRange(seed, ANGLE, quantise(at[0]), quantise(at[1]), low, high);
   const towardCentre = (at: Point) => facing(centre[0] - at[0], centre[1] - at[1]);
 
-  /** The angle a pinned landmark takes, from where it stands. */
-  function pinnedAngle(kind: LandmarkKind, at: Point): number {
-    if (kind === "temple") return angleAt(at, -0.25, 0.25);
-    if (kind === "keep") return angleAt(at, 0, TURN);
-    if (kind === "hall") return plaza.angle;
-    if (kind === "guildhall") return towardCentre(at);
-    if (kind === "well" || !course) return 0;
-    const hit = nearestOnPolyline(course.points, at[0], at[1]);
-    const a = course.points[hit.segment];
-    const b = course.points[hit.segment + 1] ?? a;
-    return facing(a[0] + hit.t * (b[0] - a[0]) - at[0], a[1] + hit.t * (b[1] - a[1]) - at[1]);
+  /** The point of the nearest river the DM drew, when it is close enough to turn to. */
+  function drawnWater([x, y]: Point): Point | null {
+    let best: Point | null = null;
+    let bestGap = PIN_WATER_REACH;
+    for (const stroke of recipe.strokes) {
+      if (stroke.kind !== "river") continue;
+      for (const path of stroke.paths) {
+        const hit = nearestOnPolyline(path, x, y);
+        const gap = hit.distance - stroke.radius;
+        if (!(gap < bestGap)) continue;
+        const a = path[hit.segment];
+        const b = path[hit.segment + 1] ?? a;
+        best = [a[0] + hit.t * (b[0] - a[0]), a[1] + hit.t * (b[1] - a[1])];
+        bestGap = gap;
+      }
+    }
+    return best;
   }
 
-  // Pins first, so everything generated can get out of their way.
+  /**
+   * The angle a pinned landmark takes. Drawn from the pin's id alone, because the centre, the plaza and the
+   * proposed river all move with the seed. Only water the DM drew outranks that, for what stands on a bank.
+   */
+  function pinnedAngle(kind: LandmarkKind, at: Point, id: string): number {
+    if (kind === "well") return 0;
+    const water = kind === "mill" || kind === "docks" ? drawnWater(at) : null;
+    if (water) return facing(water[0] - at[0], water[1] - at[1]);
+    // A church still looks roughly east.
+    const spread = kind === "temple" ? 0.25 : Math.PI;
+    return randRange(stage(id), ANGLE, 0, 0, -spread, spread);
+  }
+
+  // Pins first, so everything generated can get out of their way. The brush outranks them.
   for (const pin of recipe.pins) {
     const { kind } = pin;
     const at: Point = [pin.x, pin.y];
-    if (isLandmark(kind)) claim(kind, at, pinnedAngle(kind, at), pin.id);
-    else if (kind === "place") reserves.push({ x: pin.x, y: pin.y, r: PLACE_RADIUS });
+    if (isLandmark(kind)) {
+      if (touchesCleared(at, LANDMARK_RADIUS[kind])) {
+        notes.push({ kind: "pin-unreachable", ref: pin.id });
+        continue;
+      }
+      claim(kind, at, pinnedAngle(kind, at, pin.id), pin.id);
+    } else if (kind === "place") reserves.push({ x: pin.x, y: pin.y, r: PLACE_RADIUS });
     else continue;
     if (ground.waterGap(pin.x, pin.y) <= 0) notes.push({ kind: "pin-in-water", ref: pin.id });
   }
@@ -163,8 +207,9 @@ export function claimLandmarks(input: { recipe: TownRecipe; ground: Ground; fram
         bestHeight = height;
       }
     }
-    const at: Point = best ?? [centre[0] + nrm[0] * 230, centre[1] + nrm[1] * 230];
-    claim("keep", at, angleAt(at, 0, TURN), null);
+    const fallback: Point = [centre[0] + nrm[0] * 230, centre[1] + nrm[1] * 230];
+    const at = best ?? (touchesCleared(fallback, LANDMARK_RADIUS.keep) ? null : fallback);
+    if (at) claim("keep", at, angleAt(at, 0, TURN), null);
   }
 
   /** The bank points of the course whose distance from the crossing is in range, on the town's side. */
@@ -250,12 +295,27 @@ export function claimLandmarks(input: { recipe: TownRecipe; ground: Ground; fram
     halfW: plaza.halfWidth,
     halfD: plaza.halfDepth,
   });
-  const square = {
+  // The plaza itself cannot move, the roads meet there, so brushed ground leaves it without a square.
+  const bare = SPAN.some((u) =>
+    SPAN.some((v) => {
+      const dx = u * plaza.halfWidth;
+      const dy = v * plaza.halfDepth;
+      return isCleared(plaza.x + cos * dx - sin * dy, plaza.y + sin * dx + cos * dy);
+    }),
+  );
+  if (bare) {
+    for (const pin of recipe.pins) {
+      if (pin.kind === "market") notes.push({ kind: "pin-unreachable", ref: pin.id });
+    }
+  }
+  const square: Square = {
     id: idAt("square", plaza.x, plaza.y),
-    stages: [
-      { born: 0.22, kind: "green" as const, ring },
-      { born: 0.5, kind: "market" as const, ring },
-    ],
+    stages: bare
+      ? []
+      : [
+          { born: 0.22, kind: "green", ring },
+          { born: 0.5, kind: "market", ring },
+        ],
   };
 
   return { landmarks, plaza, reserves, square, notes };

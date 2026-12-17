@@ -30,7 +30,7 @@ function context(over: Partial<TownRecipe> = {}, seed = 7, walled = true): Conte
   const tuning = tune(recipe);
   const frame = makeFrame({ recipe, ground, tuning });
   const [cx, cy] = frame.centre;
-  const at: Point = [cx + 150, cy - 90];
+  const at: Point = [cx + 150, cy - 60];
   const temple: RawLandmark = {
     id: "temple",
     kind: "temple",
@@ -67,7 +67,6 @@ function context(over: Partial<TownRecipe> = {}, seed = 7, walled = true): Conte
     frame,
     claims,
     walls: walled ? [wall] : [],
-    locks: { roads: [], rings: [], lots: [], buildings: [] },
   };
 }
 
@@ -151,18 +150,30 @@ describe("growStreets", () => {
   it("makes every junction a vertex of both roads", () => {
     for (const { roads } of towns) {
       const lines = roads.filter((r) => r.kind !== "bridge");
-      for (const road of lines.filter((r) => r.kind !== "arterial")) {
+      // A road's box, so that only roads near each other are compared segment by segment: at 50,000 souls there
+      // are thousands of them.
+      const boxes = lines.map((r) => ({
+        x0: Math.min(...r.points.map((p) => p[0])) - 1,
+        x1: Math.max(...r.points.map((p) => p[0])) + 1,
+        y0: Math.min(...r.points.map((p) => p[1])) - 1,
+        y1: Math.max(...r.points.map((p) => p[1])) + 1,
+      }));
+      const apart = (i: number, j: number) =>
+        boxes[i].x1 < boxes[j].x0 || boxes[j].x1 < boxes[i].x0 || boxes[i].y1 < boxes[j].y0 || boxes[j].y1 < boxes[i].y0;
+      lines.forEach((road, i) => {
+        if (road.kind === "arterial") return;
         for (const end of [road.points[0], road.points[road.points.length - 1]]) {
-          for (const other of lines) {
-            if (other === road) continue;
+          lines.forEach((other, j) => {
+            if (j === i || apart(i, j)) return;
             const touches = segments(other).some(([a, b]) => nearestOnSegment(a, b, end[0], end[1]).distance < 1e-6);
             if (touches) expect(other.points).toContainEqual(end);
-          }
+          });
         }
-      }
+      });
       // And nothing crosses anywhere else.
       for (let i = 0; i < lines.length; i++) {
         for (let j = i + 1; j < lines.length; j++) {
+          if (apart(i, j)) continue;
           for (const [p, q] of segments(lines[i])) {
             for (const [u, v] of segments(lines[j])) {
               const t = segmentHit(p, q, u, v);
@@ -191,36 +202,6 @@ describe("growStreets", () => {
     expect(grown(ctx).roads).toEqual(towns[1].roads);
   });
 
-  it("keeps locked roads first, with a date for every vertex it adds", () => {
-    const ctx = context({}, 7, false);
-    const [cx, cy] = ctx.frame.centre;
-    const points: Point[] = [
-      [cx - 200, cy - 60],
-      [cx + 100, cy - 60],
-    ];
-    const lock: RawRoad = {
-      id: "lock",
-      way: "lock",
-      kind: "street",
-      points,
-      raw: [0, 0],
-      stem: null,
-      since: [
-        [0, 0],
-        [0.2, 0.4],
-        [2, 2],
-        [2, 2],
-      ],
-    };
-    ctx.locks.roads.push(lock);
-    const road = grown(ctx).roads[0];
-    expect(road.id).toBe("lock");
-    expect(road.points.length).toBeGreaterThan(2);
-    for (const dates of road.since ?? []) expect(dates).toHaveLength(road.points.length);
-    expect(road.since?.[1][1]).toBe(0.4);
-    expect(lock.points).toHaveLength(2);
-  });
-
   it("grows nothing where the DM brushed it clear or brushed a forest", () => {
     const clear = context();
     clear.ground.clear = () => 1;
@@ -228,19 +209,6 @@ describe("growStreets", () => {
     const forest = context();
     forest.ground.brushedForest = () => true;
     expect(streetsOf(grown(forest).roads)).toEqual([]);
-  });
-
-  it("grows nothing new inside a locked ring", () => {
-    const ctx = context();
-    const [cx, cy] = ctx.frame.centre;
-    const ring: Point[] = [
-      [cx - 2000, cy - 2000],
-      [cx + 2000, cy - 2000],
-      [cx + 2000, cy + 2000],
-      [cx - 2000, cy + 2000],
-    ];
-    ctx.locks.rings.push(ring);
-    expect(streetsOf(growStreets({ ctx, arterials: arterials(context()).roads }).roads)).toEqual([]);
   });
 
   it("does not let a branch cross the far side of its own parent", () => {
@@ -261,8 +229,7 @@ describe("growStreets", () => {
         raw: points.map(() => 0),
         stem: null,
       };
-      ctx.locks.roads.push(hairpin);
-      const roads = growStreets({ ctx, arterials: [] }).roads;
+      const roads = growStreets({ ctx, arterials: [hairpin] }).roads;
       const parent = roads[0];
       for (const road of roads.slice(1)) {
         for (const [p, q] of segments(road)) {

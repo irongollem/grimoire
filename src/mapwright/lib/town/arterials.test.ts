@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { nearestOnSegment } from "@/mapwright/lib/polyline";
-import { pointInRing, segmentHit } from "@/mapwright/lib/town/geom";
+import { segmentHit } from "@/mapwright/lib/town/geom";
 import { arterials } from "@/mapwright/lib/town/arterials";
 import { tune } from "@/mapwright/lib/town/params";
 import { makeFrame } from "@/mapwright/lib/town/site";
@@ -38,7 +38,7 @@ function context(
     square: { id: "square", stages: [] },
     notes: [],
   };
-  return { recipe, tuning, ground, frame, claims, walls: [], locks: { roads: [], rings: [], lots: [], buildings: [] } };
+  return { recipe, tuning, ground, frame, claims, walls: [] };
 }
 
 function segments(road: RawRoad): [Point, Point][] {
@@ -47,7 +47,7 @@ function segments(road: RawRoad): [Point, Point][] {
 
 const has = (road: RawRoad, p: Point) => road.points.some((q) => q[0] === p[0] && q[1] === p[1]);
 
-describe("arterials", () => {
+describe("arterials", { timeout: 60_000 }, () => {
   it("crosses the river on the bridge and nowhere else, fording until born 0.30", () => {
     for (const seed of [1, 7, 23]) {
       const { roads, bridges } = arterials(context({}, { seed }));
@@ -144,22 +144,6 @@ describe("arterials", () => {
     expect(stem.points[stem.points.length - 1]).toEqual(roads[1].points[0]);
     for (const [a, b] of segments(stem)) {
       expect(nearestOnSegment(a, b, reserve.x, reserve.y).distance).toBeGreaterThan(reserve.r - 2);
-    }
-  });
-
-  it("goes round a locked ring", () => {
-    const ctx = context({}, { river: null });
-    const [cx, cy] = ctx.frame.centre;
-    const [x0, y0, x1, y1] = [cx + 100, cy - 400, cx + 200, cy + 400];
-    const ring: Point[] = [
-      [x0, y0],
-      [x1, y0],
-      [x1, y1],
-      [x0, y1],
-    ];
-    ctx.locks.rings.push(ring);
-    for (const road of arterials(ctx).roads) {
-      for (const [x, y] of road.points) expect(pointInRing(ring, x, y)).toBe(false);
     }
   });
 

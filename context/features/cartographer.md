@@ -1666,6 +1666,6 @@ More decisions by the maintainer on 16 Dec 2026, settled while the kernel and th
 
 In the built town generator, on top of the above:
 
-- **The sheet and the largest town:** the generator works on a square 2.84 km a side whatever the sliders say, and `sheetFor` frames the part in use. Fully grown is up to 20,000 souls; some seeds run out of ground a little before that.
+- **The sheet and the largest town:** the generator works on a square 5 km a side (`TOWN_HALF` 2,500 m) whatever the sliders say, and `sheetFor` frames the part in use. Fully grown is up to 50,000 souls (about 7,600 dwellings; D17, 17 Dec 2026): the born clock keeps its meaning up to 20,000 (born 1) and runs on to `MAX_BORN` 1.3 at 50,000, and the raw-time-to-metres table was extended past raw 1 (1 is 790 m as before, 1.3 is 1.5 km, where the outermost wall ring stands, a little over half the sheet's half-width). Streets spawn to raw 1.23 and houses to 1.24, so a seed on hard ground (a wide river, woods) still reaches about 46,000 and most reach the full 50,000. Before D17 the rows read 1.2 is 990 m and 3 is 2.4 km, the sheet was 2.84 km and the town stopped at 20,000 (about 3,000 dwellings). The finished model rounds every length to a centimetre.
 
 Known limits of the canvas slices, so they are not mistaken for decisions: one fixed sheet size, which caps the "city" near 7,000 souls; roads that hug rivers closely; no brushing or pinning on the land; no deserts or ice brushed by hand; compass, trees and the title plate are stand-ins for hand-drawn art from the `/glyph` pipeline.
