@@ -1,0 +1,77 @@
+-- #1456: a generated map's recipe (locations.map_recipe) holds the DM's pins, locks and the names of places the party
+-- may not have found, so no player path carries it, and the shape check refuses what the screen could not read back.
+
+begin;
+
+create extension if not exists pgtap with schema extensions;
+select plan(10);
+
+insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
+values
+  ('14560000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'issue1456-dm@example.invalid', '', '{}'::jsonb, '{}'::jsonb),
+  ('14560000-0000-4000-8000-000000000002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'issue1456-player@example.invalid', '', '{}'::jsonb, '{}'::jsonb),
+  ('14560000-0000-4000-8000-000000000003', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'issue1456-codm@example.invalid', '', '{}'::jsonb, '{}'::jsonb);
+
+insert into public.campaigns (id, user_id, name, game_system)
+values ('14560000-0000-4000-8000-000000000010', '14560000-0000-4000-8000-000000000001', 'Mapwright campaign', 'dnd5e-2014');
+
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset)
+values ('14560000-0000-4000-8000-000000000020', '14560000-0000-4000-8000-000000000001', '14560000-0000-4000-8000-000000000002', '14560000-0000-4000-8000-000000000010', 'Nessa', '2014');
+
+insert into public.campaign_members (campaign_id, user_id, role, display_name, party_member_id) values
+  ('14560000-0000-4000-8000-000000000010', '14560000-0000-4000-8000-000000000001', 'dm', 'DM', null),
+  ('14560000-0000-4000-8000-000000000010', '14560000-0000-4000-8000-000000000002', 'player', 'Player', '14560000-0000-4000-8000-000000000020'),
+  ('14560000-0000-4000-8000-000000000010', '14560000-0000-4000-8000-000000000003', 'dm', 'Co-DM', null)
+on conflict (campaign_id, user_id) do update set role = excluded.role, party_member_id = excluded.party_member_id;
+
+insert into public.locations (id, user_id, campaign_id, name, location_type, map_url, is_map_shared, audience, map_recipe) values
+  ('14560000-0000-4000-8000-000000000050', '14560000-0000-4000-8000-000000000001', '14560000-0000-4000-8000-000000000010',
+   'Harmere', 'town', 'https://example.invalid/harmere.webp', true, 'party',
+   '{"maker": "town", "hand": "quill", "paint": "flat", "town": {"seed": 7, "names": {"temple": "Secret shrine"}}}'::jsonb);
+
+select throws_ok(
+  $$update public.locations set map_recipe = '[]'::jsonb where id = '14560000-0000-4000-8000-000000000050'$$,
+  '23514', null, 'a recipe is an object');
+select throws_ok(
+  $$update public.locations set map_recipe = '{"hand": "quill", "paint": "flat", "town": {}}'::jsonb where id = '14560000-0000-4000-8000-000000000050'$$,
+  '23514', null, 'a recipe with no maker is refused, not passed on NULL');
+select throws_ok(
+  $$update public.locations set map_recipe = '{"maker": "castle", "hand": "quill", "paint": "flat", "town": {}}'::jsonb where id = '14560000-0000-4000-8000-000000000050'$$,
+  '23514', null, 'an unknown maker is refused');
+select throws_ok(
+  $$update public.locations set map_recipe = '{"maker": "town", "hand": "quill", "paint": "flat"}'::jsonb where id = '14560000-0000-4000-8000-000000000050'$$,
+  '23514', null, 'a town recipe without its town is refused');
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"14560000-0000-4000-8000-000000000002","role":"authenticated"}', true);
+
+select is(
+  (select map_url from public.get_player_visible_locations('14560000-0000-4000-8000-000000000010', '14560000-0000-4000-8000-000000000050')),
+  'https://example.invalid/harmere.webp',
+  'a player still reads the place and its published picture');
+select is(
+  (select map_recipe from public.get_player_visible_locations('14560000-0000-4000-8000-000000000010', '14560000-0000-4000-8000-000000000050')),
+  null::jsonb,
+  'but never the recipe, though the map is shared');
+select is_empty(
+  $$select map_recipe from public.locations where id = '14560000-0000-4000-8000-000000000050'$$,
+  'and cannot read the row directly');
+
+select set_config('request.jwt.claims', '{"sub":"14560000-0000-4000-8000-000000000003","role":"authenticated"}', true);
+select is(
+  (select map_recipe ->> 'maker' from public.locations where id = '14560000-0000-4000-8000-000000000050'),
+  'town', 'a co-DM reads the recipe');
+
+reset role;
+select is(
+  (select map_recipe -> 'town' ->> 'seed' from public.locations where id = '14560000-0000-4000-8000-000000000050'),
+  '7', 'the refused writes left the recipe as it was');
+
+insert into public.open_books (campaign_id, slug, title) values ('14560000-0000-4000-8000-000000000010', 'ob-test-1456', 'Harmere');
+select ok(
+  private.open_book_snapshot('14560000-0000-4000-8000-000000000010')::text ~ 'harmere.webp'
+    and private.open_book_snapshot('14560000-0000-4000-8000-000000000010')::text !~ 'Secret shrine',
+  'the published book carries the picture and nothing from the recipe');
+
+select * from finish();
+rollback;

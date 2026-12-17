@@ -72,7 +72,8 @@ begin
     l.book_nook_id,                                                            -- book_nook_id (#1142): the picture a visible place shows
     l.audience,                                           -- audience (#1292 6b): nobody, the party or members; a later joiner is in 'party' without a write
     '{}'::uuid[],                                         -- audience_members: the other characters' ids are not the reader's to see
-    null::text                                            -- name_culture_id (#1449): a DM setting for naming people
+    null::text,                                           -- name_culture_id (#1449): a DM setting for naming people
+    null::jsonb                                           -- map_recipe (#1456): the DM's pins, locks and names of places; a player gets the published picture only
   from locations l
   where l.campaign_id is not null
     and (p_campaign_id is null or l.campaign_id = p_campaign_id)
