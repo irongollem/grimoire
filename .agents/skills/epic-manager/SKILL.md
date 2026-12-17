@@ -89,6 +89,14 @@ to confirm it). It reads the design record and the frame, checks the diff agains
 them and against AGENTS.md, and runs `/test-discipline review` on the tests. It
 reports findings ranked, each with file:line and a failure scenario.
 
+**Nothing disappears unasked.** A redesign's board keeps a "Removed or merged" table:
+every control, section or piece of information that exists today and the design drops.
+Before the first building round, the manager asks the maintainer whether each removal
+is right (17 Dec 2026). A frame that merely does not draw something is not a decision
+to remove it: the thing stays. Every review also lists what its diff removed, moved or
+hid, with the extra taps, and the manager takes that list to the maintainer before the
+push, because a missing detail is the one thing they will not spot themselves.
+
 ### 4. Fix and verify
 
 Send the findings to the orchestrator (`session_send` as a prompt). When it reports
