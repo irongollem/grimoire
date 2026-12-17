@@ -49,7 +49,8 @@
     <aside
       class="flex min-h-0 flex-1 flex-col border-t border-border bg-card md:landscape:w-85 md:landscape:flex-none md:landscape:border-t-0 md:landscape:border-l lg:w-85 lg:flex-none lg:border-t-0 lg:border-l"
     >
-      <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 lg:p-6">
+      <!-- The right padding keeps the controls clear of the chat tab, which floats on the screen's right edge. -->
+      <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 pr-11 lg:p-6 lg:pr-11">
         <header class="flex items-start gap-2">
           <AppButton
             :to="backTo"
@@ -149,10 +150,10 @@ const keeper = useKeepMap();
 
 const ready = computed(() => preview.result.value !== null);
 const locked = computed(() => !ready.value || keeper.keeping.value);
+// The band only: the Population slider beside it says how many.
 const summary = computed(() => {
-  const r = preview.result.value;
-  if (!r) return "";
-  return `${r.band.charAt(0).toUpperCase()}${r.band.slice(1)}, ${Math.round(r.souls).toLocaleString("en-US")} souls`;
+  const band = preview.result.value?.band;
+  return band ? `${band.charAt(0).toUpperCase()}${band.slice(1)}` : "";
 });
 
 /** What the place held when the screen opened; keeping is refused if it holds something else by then. */

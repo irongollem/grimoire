@@ -81,7 +81,8 @@ describe("GenerateMapView", () => {
     await land();
     expect(button(wrapper, "Keep this map").attributes("disabled")).toBeUndefined();
     expect(wrapper.find('input[type="range"]').attributes("disabled")).toBeUndefined();
-    expect(wrapper.text()).toContain("Town, 2,800 souls");
+    // The band only: a second count beside the slider's own would disagree with it by a few souls.
+    expect(wrapper.find("header p:last-child").text()).toBe("Town");
   });
 
   it("goes back to the place after keeping, without the unsaved guard asking", async () => {
