@@ -55,6 +55,9 @@ const DOM_TEST_FILES = [
   "src/illuminator/paint/components/**/*.{test,spec}.ts",
   "src/illuminator/public/components/**/*.{test,spec}.ts",
   "src/quickCreate/public/components/**/*.{test,spec}.ts",
+  "src/mapwright/components/**/*.{test,spec}.ts",
+  "src/mapwright/views/**/*.{test,spec}.ts",
+  "src/mapwright/composables/**/*.{test,spec}.ts",
 ];
 
 export default defineConfig({

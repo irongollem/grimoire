@@ -1,0 +1,146 @@
+/**
+ * The picture on the Generate screen (#1456): holds the recipe being tried, draws it through the ink client and
+ * paints the answer. Nothing here is stored; keeping is `useKeepMap`.
+ */
+import { onBeforeUnmount, ref, shallowRef } from "vue";
+import { SHEET_HEIGHT, SHEET_WIDTH, type Hand, type MapUnits, type Paint } from "@/mapwright/public/ink";
+import { createInkClient, InkSupersededError, type RenderResult } from "@/mapwright/public/inkClient";
+import type { PlaceRecipe } from "@/mapwright/public/placeRecipe";
+import type { TownRecipe } from "@/mapwright/public/town";
+import type { View } from "@/mapwright/public/types";
+
+type Quality = "draft" | "final";
+
+const KEEP_PIXEL_RATIO = 2;
+
+export interface PreviewOpening {
+  /** The place's name: lettered on the map, never stored in the recipe. */
+  name: string;
+  /** The recipe came from the place, so its first picture shows the view the current map was drawn with. */
+  stored: boolean;
+  units: MapUnits;
+}
+
+export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
+  const client = createInkClient();
+  const recipe = shallowRef<PlaceRecipe | null>(null);
+  const units = ref<MapUnits>("feet");
+  /** The last picture that landed; null until the first one. */
+  const result = shallowRef<RenderResult | null>(null);
+  const storedView = shallowRef<View | null>(null);
+  const busy = ref(false);
+  const failure = ref<string | null>(null);
+  let name = "";
+  let wantsStoredView = false;
+  let latest = 0;
+
+  function job(of: PlaceRecipe, output: "bitmap" | "png", quality: Quality) {
+    const screenRatio = Math.min(window.devicePixelRatio || 1, 2);
+    return {
+      recipe: { ...of.town, site: { ...of.town.site, name } },
+      options: {
+        hand: of.hand,
+        paint: of.paint,
+        units: units.value,
+        labels: true,
+        furniture: true,
+        pins: [],
+        title: { name },
+      },
+      size: { width: SHEET_WIDTH, height: SHEET_HEIGHT },
+      pixelRatio: output === "png" ? KEEP_PIXEL_RATIO : quality === "draft" ? 1 : screenRatio,
+      view: null,
+      output,
+      quality,
+    };
+  }
+
+  async function draw(quality: Quality = "final"): Promise<void> {
+    const of = recipe.value;
+    if (!of) return;
+    const run = ++latest;
+    busy.value = true;
+    failure.value = null;
+    try {
+      const answer = await client.render(job(of, "bitmap", quality));
+      if (run !== latest) {
+        answer.bitmap?.close();
+        return;
+      }
+      const target = canvas();
+      if (!answer.bitmap || !target) {
+        answer.bitmap?.close();
+        throw new Error("The map was drawn, but there was no picture to show.");
+      }
+      target.width = answer.bitmap.width;
+      target.height = answer.bitmap.height;
+      target.getContext("2d")?.drawImage(answer.bitmap, 0, 0);
+      answer.bitmap.close();
+      if (wantsStoredView) {
+        storedView.value = answer.view;
+        wantsStoredView = false;
+      }
+      result.value = answer;
+    } catch (error) {
+      if (error instanceof InkSupersededError || run !== latest) return;
+      failure.value = error instanceof Error ? error.message : String(error);
+    }
+    busy.value = false;
+  }
+
+  /** Forgets the town; a reply still on its way is dropped. */
+  function close() {
+    latest += 1;
+    recipe.value = null;
+    result.value = null;
+    storedView.value = null;
+    busy.value = false;
+    failure.value = null;
+  }
+
+  function open(next: PlaceRecipe, opening: PreviewOpening) {
+    close();
+    name = opening.name;
+    wantsStoredView = opening.stored;
+    units.value = opening.units;
+    recipe.value = next;
+    void draw();
+  }
+
+  function change(patch: Partial<TownRecipe>, quality: Quality = "final") {
+    if (!recipe.value) return;
+    recipe.value = { ...recipe.value, town: { ...recipe.value.town, ...patch } };
+    void draw(quality);
+  }
+
+  function restyle(patch: { hand?: Hand; paint?: Paint }) {
+    if (!recipe.value) return;
+    recipe.value = { ...recipe.value, ...patch };
+    void draw();
+  }
+
+  function setUnits(next: MapUnits) {
+    units.value = next;
+    void draw();
+  }
+
+  function reroll() {
+    change({ seed: Math.floor(Math.random() * 2 ** 32) });
+  }
+
+  /** The sheet as it will be kept, with the recipe and view it was drawn from. */
+  async function png(): Promise<{ png: Blob; view: View; recipe: PlaceRecipe }> {
+    const of = recipe.value;
+    if (!of) throw new Error("There is no map to keep yet.");
+    const answer = await client.render(job(of, "png", "final"));
+    if (!answer.png) throw new Error("The map could not be saved as a picture.");
+    return { png: answer.png, view: answer.view, recipe: of };
+  }
+
+  onBeforeUnmount(() => {
+    latest += 1;
+    client.dispose();
+  });
+
+  return { recipe, units, result, storedView, busy, failure, open, close, draw, change, restyle, setUnits, reroll, png };
+}
