@@ -122,16 +122,17 @@ export function scaleBar(sink: OpSink, x: number, y: number, length: number, hei
   strokeShape(sink, "furniture", frame, hand.ink, hand.inkAlpha, 1);
 }
 
-export const COMPASS_RADIUS = 30;
+export const COMPASS_RADIUS = 44;
 
 /** An eight-pointed rose, each point half inked and half light, the four winds longest. */
 export function compassRose(sink: OpSink, x: number, y: number, hand: HandSpec): void {
   const quill = hand.pen === "quill";
   const accent = quill ? mix(PIGMENTS.rubric, PIGMENTS.roof, 0.2) : mix(PIGMENTS.roof, PIGMENTS.straw, 0.5);
   const tilt = quill ? 0.03 : 0;
+  const unit = COMPASS_RADIUS / 30;
   const at = (angle: number, r: number) => {
     const [cos, sin] = direction(angle + tilt);
-    return [x + cos * r, y + sin * r];
+    return [x + cos * r * unit, y + sin * r * unit];
   };
   sink.push("furniture", { t: "discs", xyr: new Float32Array([x, y, COMPASS_RADIUS]), rgb: hand.paperRgb, alpha: 0.72 });
 
@@ -230,6 +231,13 @@ export function treeStamp(
     return;
   }
 
+  const trunk = (from: number, to: number, weight: 1 | 2) =>
+    pen.tick(x, from, x + r * 0.08, to, { ...ink, weight, key: key ^ 1 });
+  // The shaded side of a crown: a curve just inside its lower right.
+  const shading = (cy: number) => {
+    if (r > 3.2) pen.line(arc(x, cy, r * 0.62, 10, 110, 2), false, { ...ink, weight: 0, alpha: 0.6, key: key ^ 3 });
+  };
+
   if (style === "disc") {
     const off = r * 0.4;
     brush.wash(shapeOf([arc(x + off, y + off * 1.2, r, 0, 360, 3)], true), {
@@ -238,9 +246,11 @@ export function treeStamp(
       strength: 0.16,
       key,
     });
-    const crown = arc(x, y, r, 0, 360, r > 7 ? 2 : 3);
+    const crown = lobedCrown(x, y, r, h);
+    if (r > 3.2) trunk(y + r * 0.75, y + r * 1.4, r > 7 ? 2 : 1);
     brush.wash(shapeOf([crown], true), green);
-    pen.line(crown.slice(0, -2), true, { ...ink, weight: 1, alpha: 0.75, key });
+    pen.line(crown, true, { ...ink, weight: 1, alpha: 0.85, key });
+    shading(y);
     return;
   }
 
@@ -254,9 +264,9 @@ export function treeStamp(
   ];
   const centre = (i: number) => (i === 1 ? x + sway : x + lobes[i][0] * r);
 
-  if (standing || h < 0.4) {
+  if (standing || r > 3.2) {
     const foot = y + r * 1.55;
-    pen.tick(x, cy + r * 0.5, x + r * 0.1, foot, { ...ink, weight: standing && r > 3.2 ? 2 : 1, key: key ^ 1 });
+    trunk(cy + r * 0.5, foot, standing && r > 3.2 ? 2 : 1);
     if (standing) pen.tick(x + r * 0.1, foot, x + r * 0.9, foot - r * 0.1, { ...ink, weight: 0, alpha: 0.6, key: key ^ 2 });
   }
   brush.wash(
@@ -268,8 +278,18 @@ export function treeStamp(
   );
   const outline = lobes.flatMap(([, dy, size, from, to], i) => arc(centre(i), cy + dy * r, size * r, from, to, 3));
   pen.line(outline, false, { ...ink, weight: 1, alpha: 0.85, key });
-  if (r > 3.2) {
-    pen.tick(x + r * 0.25, cy + r * 0.45, x + r * 0.7, cy + r * 0.2, { ...ink, weight: 0, alpha: 0.55, key: key ^ 3 });
-    pen.tick(x + r * 0.05, cy + r * 0.5, x + r * 0.4, cy + r * 0.3, { ...ink, weight: 0, alpha: 0.55, key: key ^ 4 });
+  shading(cy);
+}
+
+/** A round crown scalloped into six lobes, turned by `turn` (0..1) so neighbours differ. */
+function lobedCrown(x: number, y: number, r: number, turn: number): number[] {
+  const swell = [0.84, 1.02, 1.1, 1.02];
+  const offset = Math.floor(turn * 36);
+  const out: number[] = [];
+  for (let i = 0; i < 24; i++) {
+    const [cos, sin] = UNIT[(offset + Math.floor(i * 1.5)) % 36];
+    const rr = r * swell[i % 4];
+    out.push(x + cos * rr, y + sin * rr);
   }
+  return out;
 }

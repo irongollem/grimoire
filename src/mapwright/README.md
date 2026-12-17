@@ -2,7 +2,7 @@
 
 The procedural town and land maker (epic #1456, design 12; the record is in
 [cartographer.md](../../context/features/cartographer.md#design-record-mapwright)). A second map maker beside the
-Cartographer, not a mode of it. So far this slice is the kernel and the town generator: no drawing, screen or schema.
+Cartographer, not a mode of it. So far this slice is the kernel, the town generator and the ink renderer: no Generate screen or schema.
 
 `public/types.ts` holds the stored and shared shapes (seed, points, views, strokes, pins, growth time) and
 `public/town.ts` the town recipe and model. Nothing outside the slice reads them yet.
@@ -64,7 +64,7 @@ town; nothing of it is stored.
 
 ## Not here yet
 
-A mountain channel, and any rule for what appears at which scale.
+A mountain channel.
 
 ## Drawing
 
@@ -79,3 +79,14 @@ Only what differs from the default is written back (`views/devQuery.ts`).
 For a headless browser: each canvas has `data-ready="true"` once drawn and `data-render` counts finished
 drawings; `window.__mapwright` offers `ready()`, `png(ratio?)` (a data URL), `timings` (milliseconds per phase)
 and `result` (the last answer).
+
+**Rules the drawing keeps.** `buildScene` is pure; `renderScene` plays it, in a worker on an `OffscreenCanvas`.
+A hand never changes the map, a paint never changes linework, placed labels never overlap. Weights are in sheet
+units (1600 across), not metres. What appears at which zoom is decided by `labels.ts` (`streetRules`) and
+`monkSelect.ts` (`monkLevel`). Monk draws elder houses only at town size and up (`monkSelect.ts`) and washes
+the plan of the rest. Furniture is procedural stand-in art behind `furniture.ts`, for the hand-drawn glyphs to
+replace. Nothing narrows a wall to a population: `Wall.kind` decides palisade or stone.
+
+**Time**, one sheet at pixel ratio 1, in a browser on the maintainer's laptop (17 Dec 2026): generating the
+model is about 1.9 s; drawing is about 0.4 s at 20,000 souls and 1 s at 50,000 in every hand. Ratio 2 is not
+measured.

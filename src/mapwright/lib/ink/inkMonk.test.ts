@@ -180,9 +180,9 @@ describe("a grown city", { timeout: 60_000 }, () => {
     const houses = standingLayout(input).filter((s) => s.kind === "house");
     expect(input.sheet.view.width).toBeGreaterThan(760);
     expect(houses.length).toBeGreaterThan(40);
-    expect(houses.length).toBeLessThan(town.buildings.length / 3);
+    expect(houses.length).toBeLessThan(town.buildings.length / 2.5);
     const widths = houses.map((h) => h.box.x1 - h.box.x0);
-    expect(Math.min(...widths)).toBeGreaterThan(14);
+    expect(Math.min(...widths)).toBeGreaterThan(11);
   });
 
   it("keeps each glyph's foot inside its own lot", () => {

@@ -30,6 +30,8 @@ const STARVE = 0.08;
 const BLOT_RADIUS = 0.75;
 const DOT_RADIUS = 0.7;
 const DOT_SPACING = 3.2;
+/** Numbers in one filled path before another is begun: a canvas fills many small paths far faster than one huge one. */
+const PATH_FULL = 6000;
 const D = Math.SQRT1_2;
 /** Wound the same way as a ribbon, so that under the nonzero rule a blot never punches a hole in it. */
 const OCTAGON = [1, 0, D, -D, 0, -1, -D, -D, -1, 0, -D, D, 0, 1, D, D];
@@ -100,7 +102,12 @@ export function createPen(hand: HandSpec, sheet: Sheet): Pen {
   function fillBatch(rgb: Rgb, alpha: number): FillBatch {
     const id = `f${rgb[0]},${rgb[1]},${rgb[2]},${alpha}`;
     const found = batches.get(id);
-    if (found?.t === "fill") return found;
+    if (found?.t === "fill") {
+      if (found.points.length < PATH_FULL) return found;
+      // Set it aside under a name of its own; it is still drawn at the flush.
+      batches.delete(id);
+      batches.set(`${id}#${batches.size}`, found);
+    }
     const made: FillBatch = { t: "fill", rgb, alpha, points: [], starts: [] };
     batches.set(id, made);
     return made;

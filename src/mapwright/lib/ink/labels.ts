@@ -21,7 +21,7 @@ import {
   slicePath,
 } from "@/mapwright/lib/ink/textPath";
 import type { LaidGlyph, Lettering, Path } from "@/mapwright/lib/ink/textPath";
-import type { Box, FontSpec, OpSink, PlacedLabel, Sheet, TextMeasurer } from "@/mapwright/lib/ink/types";
+import type { Box, FontSpec, OpSink, PlacedLabel, Rgb, Sheet, TextMeasurer } from "@/mapwright/lib/ink/types";
 import { rand01, stage } from "@/mapwright/lib/hash";
 import type { StageKey } from "@/mapwright/lib/hash";
 import { chaikin } from "@/mapwright/lib/polyline";
@@ -39,11 +39,20 @@ const ST_SCALE = stage("ink.label.scale");
 /** Units nothing is lettered within, and the share of the sheet a street or river name keeps from its edge. */
 export const SHEET_INSET_UNITS = 22;
 const LINE_INSET = 0.06;
-export const HALO_WIDTH = 3.4;
+export const HALO_WIDTH = 4.4;
 const HALO_ALPHA = 0.9;
+/** The paper laid softly behind a name that sits on roofs: a wide faint pass, then a closer one. */
+const SOFT_HALO = [
+  { width: 12, alpha: 0.28 },
+  { width: 6.5, alpha: 0.62 },
+] as const;
 /** Units kept between two halos; street names, which run side by side, keep more. */
 const CLEARANCE = 2;
 const STREET_CLEARANCE = 6;
+/** Units two names of features keep apart, so a market's landmarks do not read as one paragraph. */
+const FEATURE_CLEARANCE = 9;
+/** What wins when names compete: a place over the district around it, both over any street. */
+const RANK: Record<Label["kind"], number> = { town: 0, water: 1, landmark: 2, district: 3, square: 4, street: 5 };
 /** A name fills at most this much of its window. */
 const FILL = 0.92;
 /** Below this many units a metre a lane or track is named only where it runs well past its name. */
@@ -55,13 +64,23 @@ const WATER_WINDOWS = [0.6, 0.4, 0.75, 0.25];
 const STRETCHES = 3;
 /** Units. */
 const FILL_FLOORS = [0, 2.2, 3, 4.2];
-const DISTRICT_ALPHA = 0.7;
+const DISTRICT_ALPHA = 0.85;
 /** The most a district's capitals are pushed apart to fill its span, in ems on top of the font's own. */
-const SPREAD_MAX = 2;
+const SPREAD_MAX = 0.18;
 /** Metres. */
 const WALL_HALF = 2.2;
 /** What crossing each costs: no number of roads or landmarks outweighs a wall. */
 const COST = { wall: 1000, landmark: 10, road: 1 } as const;
+
+/**
+ * How many streets a sheet names, by how far it is seen from: a village all of them, a town its streets and
+ * lanes with room between, a city only a handful of its avenues and main streets. `gap` is in units between names.
+ */
+export function streetRules(k: number): { minClass: number; most: number; gap: number } {
+  if (k < 0.8) return { minClass: 2, most: 11, gap: 190 };
+  if (k < 1.8) return { minClass: 1, most: 18, gap: 120 };
+  return { minClass: 0, most: Infinity, gap: 0 };
+}
 
 interface LinePath {
   path: Path;
@@ -172,6 +191,7 @@ export function labelCandidates(town: TownModel, t: number, sheet: Sheet, fonts:
       const stretches = stretchesOf(ways.get(ref) ?? [], t);
       if (stretches.length === 0) continue;
       const top = Math.max(...stretches.map((s) => s.top));
+      if (top < streetRules(sheet.k).minClass) continue;
       const lines = stretches
         .flatMap((s) => {
           const fill = Math.max(FILL_FLOORS[s.top], sheet.len(ROAD_WIDTHS[s.top]));
@@ -352,7 +372,7 @@ function* spots(candidate: Candidate, lettering: Lettering): Generator<LaidGlyph
     const close = { lettering, tracking: font.tracking };
     for (const set of wide.tracking > close.tracking ? [wide, close] : [close]) {
       for (const dx of [0, -0.75, 0.75]) {
-        for (const rows of [0, 1, -1, 2, -2]) {
+        for (const rows of [0, 1, -1, 2, -2, 3, -3]) {
           const [along, down] = [dx * lettering.width, rows * line];
           const x = place.x + place.cos * along - place.sin * down;
           const y = place.y + place.sin * along + place.cos * down;
@@ -414,23 +434,35 @@ export function placeLabels(
   hand: HandSpec,
   avoid: Avoid,
 ): { placed: PlacedLabel[]; dropped: string[] } {
-  const taken = boxGrid<{ box: Box; street: boolean }>();
-  for (const box of obstacles) taken.add(box, { box, street: false });
+  const taken = boxGrid<{ box: Box; street: boolean; feature: boolean }>();
+  for (const box of obstacles) taken.add(box, { box, street: false, feature: false });
   const inside = grown({ x0: 0, y0: 0, x1: sheet.width, y1: sheet.height }, -SHEET_INSET_UNITS);
 
   const free = (box: Box, street: boolean) => {
     if (box.x0 < inside.x0 || box.y0 < inside.y0 || box.x1 > inside.x1 || box.y1 > inside.y1) return false;
-    return taken.hits(grown(box, STREET_CLEARANCE)).every((other) => {
-      return !overlaps(grown(box, street && other.street ? STREET_CLEARANCE : CLEARANCE), other.box);
+    return taken.hits(grown(box, FEATURE_CLEARANCE)).every((other) => {
+      const keep = street && other.street ? STREET_CLEARANCE : !street && other.feature ? FEATURE_CLEARANCE : CLEARANCE;
+      return !overlaps(grown(box, keep), other.box);
     });
   };
+  const rules = streetRules(sheet.k);
+  const streets: { x: number; y: number; text: string }[] = [];
+  const crowded = (x: number, y: number) =>
+    streets.some((s) => (s.x - x) * (s.x - x) + (s.y - y) * (s.y - y) < rules.gap * rules.gap);
 
   const placed: PlacedLabel[] = [];
   const dropped: string[] = [];
-  const order = [...candidates].sort((a, b) => b.priority - a.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const order = [...candidates].sort(
+    (a, b) => RANK[a.kind] - RANK[b.kind] || b.priority - a.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
   for (const candidate of order) {
     const lettering = letter(candidate.text, candidate.font, measure);
     const street = candidate.kind === "street";
+    // Past the sheet's share of street names, or saying one already written somewhere.
+    if (street && (streets.length >= rules.most || (rules.gap > 0 && streets.some((s) => s.text === candidate.text)))) {
+      dropped.push(candidate.id);
+      continue;
+    }
     let best: { glyphs: ReturnType<typeof jittered>; boxes: Box[]; cost: number } | null = null;
     for (const spot of spots(candidate, lettering)) {
       if (!spot) continue;
@@ -438,7 +470,8 @@ export function placeLabels(
       const boxes = glyphs.map((g) =>
         grown(turnedBox(g.x, g.y, g.cos, g.sin, g.half * g.scale, (candidate.font.size / 2) * g.scale), HALO_WIDTH / 2),
       );
-      if (!boxes.every((box) => free(box, street))) continue;
+      const middle = glyphs[Math.floor(glyphs.length / 2)];
+      if (!boxes.every((box) => free(box, street)) || (street && crowded(middle.x, middle.y))) continue;
       const cost = crossing(avoid, candidate, boxes);
       if (!best || cost < best.cost) best = { glyphs, boxes, cost };
       if (cost === 0) break;
@@ -447,7 +480,9 @@ export function placeLabels(
       dropped.push(candidate.id);
       continue;
     }
-    for (const box of best.boxes) taken.add(box, { box, street });
+    for (const box of best.boxes) taken.add(box, { box, street, feature: !street });
+    const middle = best.glyphs[Math.floor(best.glyphs.length / 2)];
+    if (street) streets.push({ x: middle.x, y: middle.y, text: candidate.text });
     placed.push({
       id: candidate.id,
       kind: candidate.kind,
@@ -466,14 +501,29 @@ export function placeLabels(
 
 /**
  * The halo lifts the linework on the "ink" layer, so call this after everything else drawn there; the paint
- * carries on behind the letters, which go on "letters".
+ * carries on behind the letters, which go on "letters". District and landmark names also get a soft bed of
+ * paper there, since lifting the ink alone leaves roof colour under them.
  */
-export function labelOps(placed: readonly PlacedLabel[], sink: OpSink): void {
+export function labelOps(placed: readonly PlacedLabel[], sink: OpSink, paper: Rgb): void {
+  const glyphsOf = (label: PlacedLabel) =>
+    label.glyphs.map(({ ch, x, y, cos, sin, scale }) => ({
+      t: "glyph" as const,
+      text: ch,
+      font: label.font,
+      x,
+      y,
+      cos,
+      sin,
+      scale,
+      rgb: label.rgb,
+    }));
   for (const label of placed) {
-    for (const { ch, x, y, cos, sin, scale } of label.glyphs) {
-      const glyph = { t: "glyph" as const, text: ch, font: label.font, x, y, cos, sin, scale, rgb: label.rgb };
-      sink.push("ink", { ...glyph, alpha: HALO_ALPHA, halo: HALO_WIDTH, erase: true });
-      sink.push("letters", { ...glyph, alpha: label.alpha });
+    for (const glyph of glyphsOf(label)) sink.push("ink", { ...glyph, alpha: HALO_ALPHA, halo: HALO_WIDTH, erase: true });
+    if (label.kind !== "district" && label.kind !== "landmark") continue;
+    for (const { width, alpha } of SOFT_HALO) {
+      for (const glyph of glyphsOf(label)) sink.push("letters", { ...glyph, rgb: paper, alpha, halo: width });
     }
   }
+  // After every bed of paper, so one name's halo never washes over another's letters.
+  for (const label of placed) for (const glyph of glyphsOf(label)) sink.push("letters", { ...glyph, alpha: label.alpha });
 }

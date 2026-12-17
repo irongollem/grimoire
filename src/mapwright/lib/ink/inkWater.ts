@@ -16,6 +16,8 @@ import type { Rect } from "@/mapwright/public/types";
 import type { Point } from "@/mapwright/public/types";
 
 const RIPPLE = stage("ink.water.ripple");
+/** Units of width below which a river is left plain. */
+const NARROW = 24;
 
 const WATER_STRENGTH = 0.92;
 /** Metres between the places a ripple may start along a river. */
@@ -223,6 +225,8 @@ function ripples(input: DrawInput, body: WaterBody): void {
     const ux = (bx - ax) / length;
     const uy = (by - ay) / length;
     const half = lerp(course.halfWidth[segment], course.halfWidth[segment + 1] ?? course.halfWidth[segment], f);
+    // Between banks this close, ripples and bank lines twist into one rope.
+    if (sheet.len(2 * half) < NARROW) continue;
     const qx = quantise(cx);
     const qy = quantise(cy);
     LANES.forEach((lane, index) => {

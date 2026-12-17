@@ -9,7 +9,7 @@
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { chaikinClosed, cornered, gridAt, isDraft, nestedWinding, touches, viewRect, washShape } from "@/mapwright/lib/ink/inkGeometry";
-import { keyAt } from "@/mapwright/lib/ink/inkNoise";
+import { keyAt, vertexJitter } from "@/mapwright/lib/ink/inkNoise";
 import { inkBridges, inkRoads } from "@/mapwright/lib/ink/inkRoads";
 import { inkWalls } from "@/mapwright/lib/ink/inkWalls";
 import { inkWater, washWater } from "@/mapwright/lib/ink/inkWater";
@@ -24,15 +24,21 @@ export { inkTowers, inkWall, inkWalls, wallStyleOf } from "@/mapwright/lib/ink/i
 export type { WallStyle } from "@/mapwright/lib/ink/inkWalls";
 
 const GARDEN = stage("ink.ground.garden");
+const HACHURE = stage("ink.ground.hachure");
 
 const FIELD_DASH = [4.2, 3.2] as const;
 const HEDGE_DASH = [5.5, 2.4] as const;
 /** A hachure shorter than this many units is stubble, not slope. */
-const SHORTEST_HACHURE = 2;
+const SHORTEST_HACHURE = 3;
+/** Share of the slope's hachures that are drawn: all of them read as stubble on every field. */
+const HACHURE_SHARE = 0.4;
 const FURROW_SPACING = 3.2;
 const FURROW_INSET = 1.5;
 /** Contour level of the woods in the cover grid. */
 const WOOD_LEVEL = 0.4;
+/** Units between the lobes of a wood's edge, and how far one strays. */
+const WOOD_LOBE = 13;
+const WOOD_STRAY = 5;
 /** Units per metre below which a garden is wash only. */
 const SHOW_GARDEN_EDGE = 0.55;
 
@@ -42,10 +48,13 @@ function key(x: number, y: number, extra = 0): number {
 
 function relief(input: DrawInput, sink: OpSink): void {
   const { town, t, sheet, hand, pen } = input;
+  // From a city's height a hill is its wash; the strokes would only be grain.
+  if (sheet.k < 0.8) return;
   const marks = town.outskirts.relief;
   for (let i = 0; i + 3 < marks.length; i += 4) {
     const [x, y, fx, fy] = [marks[i], marks[i + 1], marks[i + 2], marks[i + 3]];
     if (!sheet.visible(x, y, 20) || gridAt(town.ground.reach, x, y) <= t) continue;
+    if (rand01(sheet.seed, HACHURE, quantise(x), quantise(y)) >= HACHURE_SHARE) continue;
     if (sheet.len(Math.sqrt((fx - x) * (fx - x) + (fy - y) * (fy - y))) < SHORTEST_HACHURE) continue;
     pen.line(
       sheet.ring(
@@ -56,7 +65,7 @@ function relief(input: DrawInput, sink: OpSink): void {
         hand.wobble,
       ),
       false,
-      { id: idAt("relief:", x, y), weight: 0, alpha: 0.32, taper: true, key: key(x, y) },
+      { id: idAt("relief:", x, y), weight: 0, alpha: 0.24, taper: true, key: key(x, y) },
     );
   }
   pen.flush(sink, "ink");
@@ -300,6 +309,43 @@ function contours(values: ArrayLike<number>, cols: number, rows: number, level: 
   return loops;
 }
 
+/** The mean of each node and its neighbours, so a wood's outline does not follow the grid's squares. */
+function softened(values: readonly number[], cols: number, rows: number): number[] {
+  return values.map((_, i) => {
+    const c = i % cols;
+    const r = (i - c) / cols;
+    let sum = 0;
+    let count = 0;
+    for (let y = Math.max(0, r - 1); y <= Math.min(rows - 1, r + 1); y++) {
+      for (let x = Math.max(0, c - 1); x <= Math.min(cols - 1, c + 1); x++) {
+        const weight = (x === c ? 2 : 1) * (y === r ? 2 : 1);
+        sum += values[y * cols + x] * weight;
+        count += weight;
+      }
+    }
+    return sum / count;
+  });
+}
+
+/** A closed outline stepped off every `step` metres and pushed about, so the edge is lobed like foliage. */
+function lobed(loop: readonly Point[], step: number, stray: number, seed: number): Point[] {
+  const out: Point[] = [];
+  let left = 0;
+  for (let i = 0; i < loop.length; i++) {
+    const [ax, ay] = loop[i];
+    const [bx, by] = loop[(i + 1) % loop.length];
+    const span = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
+    for (; left < span; left += step) {
+      const x = ax + ((bx - ax) * left) / span;
+      const y = ay + ((by - ay) * left) / span;
+      const [jx, jy] = vertexJitter(seed, x, y);
+      out.push([x + jx * stray, y + jy * stray]);
+    }
+    left -= span;
+  }
+  return out.length >= 3 ? chaikinClosed(out, 2) : [...loop];
+}
+
 /** The woods as one wash with a pooled rim: the cover grid's outline, softened, clearings left open. */
 function canopy(input: DrawInput): void {
   const { town, t, sheet, brush } = input;
@@ -310,15 +356,16 @@ function canopy(input: DrawInput): void {
     const y = cover.y0 + Math.floor(i / cover.cols) * cover.step;
     return v > 0 ? v * (1 - worn(x, y)) : 0;
   });
+  const smooth = softened(values, cover.cols, cover.rows);
   const rect = viewRect(sheet, 80);
-  const loops = contours(values, cover.cols, cover.rows, WOOD_LEVEL)
+  const loops = contours(smooth, cover.cols, cover.rows, WOOD_LEVEL)
     .map((loop) => loop.map(([gx, gy]): Point => [cover.x0 + gx * cover.step, cover.y0 + gy * cover.step]))
-    .map((loop) => chaikinClosed(loop, 3));
+    .map((loop) => lobed(chaikinClosed(loop, 2), WOOD_LOBE / sheet.k, WOOD_STRAY / sheet.k, sheet.seed));
   const seen = nestedWinding(loops).filter((loop) => touches(rect, loop));
   if (seen.length === 0) return;
   const [x, y] = seen[0][0];
   const shape = shapeOf(seen.map((loop) => sheet.ring(loop, 0)), true);
-  brush.wash(shape, { id: "canopy", pigment: "green", strength: 0.5, rim: true, key: key(x, y) });
+  brush.wash(shape, { id: "canopy", pigment: "green", strength: 0.3, rim: true, key: key(x, y) });
 }
 
 function squares(input: DrawInput, sink: OpSink): void {

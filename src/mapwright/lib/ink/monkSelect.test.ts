@@ -21,9 +21,9 @@ const SEED = 7;
 const bornOf = new Map(model.buildings.map((b) => [b.id, b.born]));
 
 describe("monkLevel", () => {
-  it("reads metres, in four steps", () => {
+  it("reads metres, in steps", () => {
     // Bug: levels chosen from pixels, so a bigger canvas would thin the same town differently.
-    expect([400, 760, 761, 1400, 1401, 2600, 2601, 6000].map(monkLevel)).toEqual([0, 0, 1, 1, 2, 2, 3, 3]);
+    expect([400, 760, 761, 1100, 1101, 2400, 3800, 6000].map(monkLevel)).toEqual([0, 0, 1, 1, 2, 3, 4, 5]);
   });
 });
 
@@ -61,12 +61,13 @@ describe("selectElders", () => {
       const kept = model.buildings.filter((b) => elders?.has(b.id));
       const centres = kept.map(houseCentre);
       const r = MONK_RADIUS[level];
+      let nearest = Infinity;
       for (let i = 0; i < centres.length; i++) {
         for (let j = i + 1; j < centres.length; j++) {
-          const d = Math.hypot(centres[i][0] - centres[j][0], centres[i][1] - centres[j][1]);
-          expect(d).toBeGreaterThanOrEqual(r);
+          nearest = Math.min(nearest, Math.hypot(centres[i][0] - centres[j][0], centres[i][1] - centres[j][1]));
         }
       }
+      expect(nearest).toBeGreaterThanOrEqual(r);
     }
   });
 

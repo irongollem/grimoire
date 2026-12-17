@@ -49,39 +49,39 @@ const sans = (size: number, weight: number, options: Options = {}) => font("Aleg
 const written = (size: number, tracking = 0) => font("Fondamento", 400, size, { tracking });
 
 const print: FontSet = {
-  title: font("Cinzel", 600, 25, { caps: true, tracking: 0.08 }),
+  title: font("Cinzel", 600, 38, { caps: true, tracking: 0.07 }),
   initial: null,
-  subtitle: sans(10, 700, { caps: true, tracking: 0.12 }),
-  date: serif(12),
-  street: { trail: serif(11), lane: serif(11.5), street: serif(12), avenue: serif(13) },
-  water: serif(15, 400, 0.28),
-  landmark: serif(12.5, 700),
-  square: serif(12),
-  district: sans(10, 500, { caps: true, tracking: 0.3 }),
-  scale: sans(10, 500),
-  north: font("Cinzel", 600, 11),
-  pin: sans(12, 700),
+  subtitle: sans(15, 700, { caps: true, tracking: 0.12 }),
+  date: serif(16.5),
+  street: { trail: serif(14), lane: serif(14.5), street: serif(15.5), avenue: serif(17) },
+  water: serif(20, 400, 0.28),
+  landmark: serif(17, 700),
+  square: serif(16),
+  district: sans(15.5, 700, { caps: true, tracking: 0.28 }),
+  scale: sans(14, 500),
+  north: font("Cinzel", 600, 16),
+  pin: sans(15, 700),
 };
 
 const hand: FontSet = {
-  title: written(30),
-  initial: written(38),
-  subtitle: written(13.5),
-  date: written(13.5),
-  street: { trail: written(12), lane: written(12.5), street: written(13), avenue: written(13.5) },
-  water: written(16.5, 0.25),
-  landmark: written(14),
-  square: written(12.5),
-  district: written(12.5, 0.22),
-  scale: written(12),
-  north: written(15),
-  pin: written(12.5),
+  title: written(42),
+  initial: written(54),
+  subtitle: written(18),
+  date: written(17),
+  street: { trail: written(15), lane: written(15.5), street: written(16.5), avenue: written(17.5) },
+  water: written(21, 0.25),
+  landmark: written(18),
+  square: written(16.5),
+  district: written(18.5, 0.2),
+  scale: written(16),
+  north: written(20),
+  pin: written(15.5),
 };
 
 export const FONTS: Record<Hand, FontSet> = {
   surveyor: print,
   quill: hand,
-  monk: { ...hand, initial: font("UnifrakturCook", 700, 40) },
+  monk: { ...hand, initial: font("UnifrakturCook", 700, 56) },
 };
 
 /*

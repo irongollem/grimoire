@@ -12,17 +12,17 @@ import type { Point, Seed } from "@/mapwright/public/types";
 
 const ELDER = stage("ink.monk.elder");
 
-export type MonkLevel = 0 | 1 | 2 | 3;
+export type MonkLevel = 0 | 1 | 2 | 3 | 4 | 5;
 
 /** Metres within which a younger house gives way to an elder, by level. Level 0 keeps every house. */
-export const MONK_RADIUS: Readonly<Record<MonkLevel, number>> = { 0: 0, 1: 26, 2: 44, 3: 70 };
+export const MONK_RADIUS: Readonly<Record<MonkLevel, number>> = { 0: 0, 1: 12, 2: 16, 3: 22, 4: 30, 5: 42 };
 
-/** Width of the view in metres: up to 760 every house stands. */
+/** The widest view in metres each level serves. Each radius is about 15 sheet units at the middle of its range, which keeps glyphs a street apart. */
+const MONK_WIDEST = [760, 1100, 1600, 2400, 3800] as const;
+
 export function monkLevel(viewWidthMetres: number): MonkLevel {
-  if (viewWidthMetres <= 760) return 0;
-  if (viewWidthMetres <= 1400) return 1;
-  if (viewWidthMetres <= 2600) return 2;
-  return 3;
+  const level = MONK_WIDEST.findIndex((widest) => viewWidthMetres <= widest);
+  return (level < 0 ? 5 : level) as MonkLevel;
 }
 
 /** Where the house stands: the centre of its first part. */
@@ -73,7 +73,7 @@ export function selectElders(buildings: readonly Building[], level: MonkLevel, s
     return { id: building.id, born: building.born, roll: rand01(seed, ELDER, quantise(at[0]), quantise(at[1])), at };
   });
   survivors.sort((a, b) => a.born - b.born || a.roll - b.roll || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  for (const step of [1, 2, 3] as const) {
+  for (const step of [1, 2, 3, 4, 5] as const) {
     if (step > level) break;
     survivors = thin(survivors, (house) => house.at, MONK_RADIUS[step]);
   }

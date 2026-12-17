@@ -182,7 +182,7 @@ describe("inkGround ground and gardens", () => {
       return wood && !(x >= 0 && x <= 40 && y >= -100 && y <= -60) ? 0.9 : 0;
     });
     const { list } = drawn({ model, t: 0.05, paint: "flat" });
-    const wood = list.layers.wash.find((op) => op.t === "fill" && op.rgb[1] === PIGMENTS.green[1] && op.alpha === 0.5);
+    const wood = list.layers.wash.find((op) => op.t === "fill" && op.rgb[1] === PIGMENTS.green[1] && op.alpha === 0.3);
     if (!wood || wood.t !== "fill") throw new Error("expected a canopy");
     const paths = subpathsOf(wood.shape);
     expect(paths.length).toBe(2);

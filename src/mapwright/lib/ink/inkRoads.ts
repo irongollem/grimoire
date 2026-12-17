@@ -40,7 +40,8 @@ function fillWidth(input: DrawInput, cls: number): number {
 
 function edgeWidth(input: DrawInput, cls: number): number {
   const { sheet, hand } = input;
-  const weight = cls === 1 ? 1 : 2;
+  // From a city's height every line is one step finer, or the casings read as a net laid over the houses.
+  const weight = sheet.k < 0.8 ? (cls === 3 ? 2 : cls === 2 ? 1 : 0) : cls > 1 ? 2 : 1;
   return sheet.weight(weight) * hand.weightScale[weight];
 }
 
@@ -165,7 +166,7 @@ export function inkRoads(input: DrawInput, sink: OpSink): void {
       t: "stroke",
       shape: shapeOf(chains, false),
       rgb: hand.ink,
-      alpha: (cls === 1 ? 0.7 : 1) * hand.inkAlpha,
+      alpha: (cls === 1 ? (sheet.k < 0.8 ? 0.45 : 0.7) : 1) * hand.inkAlpha,
       width: fill + 2 * edgeWidth(input, cls),
       cap: "round",
       join: "round",

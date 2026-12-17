@@ -6,7 +6,7 @@
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
-import { treeKindOf } from "@/mapwright/lib/ink/inkRoofs";
+import { FAR_EDGE_SHARE, FAR_HEART_SHARE, isFar, treeKindOf } from "@/mapwright/lib/ink/inkRoofs";
 import { inkWall, wallStyleOf } from "@/mapwright/lib/ink/inkWalls";
 import { TREE_STRIDE } from "@/mapwright/lib/ink/townIndex";
 import { houseCentre, MONK_RADIUS, monkLevel, selectElders, thin, type MonkLevel } from "@/mapwright/lib/ink/monkSelect";
@@ -33,12 +33,13 @@ import { ROAD_WIDTHS } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
 
 const HOUSE = stage("ink.monk.house");
+const FAR = stage("ink.tree.far");
 
 /** Metres kept between a glyph and the edge of a road's fill. */
 const ROAD_MARGIN = 0.6;
 const SLIDE_STEP = 0.75;
 /** How a glyph that will not clear the street is made smaller, one step at a time. */
-const SHRINKS = [0.75, 0.8];
+const SHRINKS = [0.85, 0.9];
 /** Probes across a glyph's box for a street under it. */
 const PROBES_X = 7;
 const PROBES_Y = 5;
@@ -142,7 +143,7 @@ function placeHouse(
   let size =
     level === 0
       ? clamp(long * 1.25 * k * (area < 55 ? 0.85 : area > 110 ? 1.12 : 1), 11, 34)
-      : clamp(0.72 * MONK_RADIUS[level] * k, 15, 30);
+      : clamp(0.9 * MONK_RADIUS[level] * k, 15, 19);
   const { shade } = building;
   const fit = lot ? lotNormal(lot) : null;
   const specAt = (moved: Point, s: number): HouseSpec => {
@@ -273,8 +274,12 @@ function treeStandings(town: TownModel, sheet: Sheet, out: Standing[]): void {
       const [cos, sin] = direction((d * Math.PI) / 4);
       edge = !woodNear(x + cos * PROBE * r, y + sin * PROBE * r, r * 1.1, i);
     }
-    if (rs < CROWN && !edge) continue;
-    const mode: TreeMode = rs < CROWN && kind === "lone" ? "speck" : edge ? "whole" : "inner";
+    if (kind === "wood" && isFar(rs, sheet.k)) {
+      // From far off a wood is its wash, a scatter of crowns along its edge and a very few within.
+      // Standing crowns carry a trunk and a shadow, so far fewer of them than of a plan's.
+      if (rand01(sheet.seed, FAR, quantise(x), quantise(y)) >= (edge ? FAR_EDGE_SHARE : FAR_HEART_SHARE) / 3) continue;
+    }
+    const mode: TreeMode = rs < CROWN && kind === "lone" ? "speck" : edge || isFar(rs, sheet.k) ? "whole" : "inner";
     out.push(treeStanding(`tree:${quantise(x)}_${quantise(y)}`, [x, y], sheet.x(x), sheet.y(y), rs, keyAt(x, y, 5), mode));
   }
 }
@@ -312,6 +317,20 @@ export function standingLayout(input: DrawInput): Standing[] {
 }
 
 /** What lies flat under the standing pass: mounds, enclosures, quays and wells. */
+/** The plan of every house that does not stand, as one wash: the mass of a block under the few drawn standing. */
+function washUnstanding(input: DrawInput, level: MonkLevel): void {
+  const { town, sheet, hand, brush } = input;
+  const elders = selectElders(town.buildings, level, sheet.seed);
+  if (!elders) return;
+  const rings: Float32Array[] = [];
+  for (const building of town.buildings) {
+    const ring = building.parts[0].ring;
+    if (elders.has(building.id) || !sheet.visible(ring[0][0], ring[0][1], 40)) continue;
+    rings.push(sheet.ring(ring, hand.wobble));
+  }
+  if (rings.length) brush.wash(shapeOf(rings, true), { id: "standing-plan", pigment: "roof", strength: 0, key: keyAt(0, 0, 8) });
+}
+
 function groundOf(input: DrawInput, sink: OpSink, level: MonkLevel): void {
   const { town, sheet, hand, pen, brush } = input;
   const weight = (w: Weight, key: number, extra: number, more: Partial<PenStroke> = {}): PenStroke => ({
@@ -326,6 +345,7 @@ function groundOf(input: DrawInput, sink: OpSink, level: MonkLevel): void {
       if (!sheet.visible(cx, cy, 40)) continue;
       brush.wash(shapeOf([sheet.ring(block.ring, hand.wobble)], true), { id: "standing-block", pigment: "earth", strength: 0.35, key: keyAt(cx, cy, 6) });
     }
+    washUnstanding(input, level);
   }
   for (const landmark of town.landmarks) {
     const stage0 = landmark.stages[0];

@@ -142,7 +142,7 @@ export function groundWash(town: TownModel, t: number, sheet: Sheet, paint: Pain
     const my = sheet.view.cy + (y - sheet.height / 2) / sheet.k;
     let tone = mix(PIGMENTS.straw, LUSH, valueNoise2(seed, TONE, mx / 240, my / 240) * 1.3 - 0.15);
     tone = mix(tone, WATERSIDE, exp(-water[at] / WATER_REACH) * 0.7);
-    tone = mix(tone, WOOD, sample(cover, mx, my) * 0.6);
+    tone = mix(tone, WOOD, sample(cover, mx, my) * 0.32);
     const worn = 1 - smoothstep(t - 0.12, t + 0.06, sample(reach, mx, my));
     tone = mix(tone, PIGMENTS.earth, worn * 0.85);
 
@@ -198,7 +198,7 @@ export function grainTile(seed: Seed): RasterImage {
 export function granulationTile(seed: Seed): RasterImage {
   return tile(GRANULE_TONE, (x, y) => {
     const v = rand01(seed, GRANULE, x >> 1, y >> 1) * 0.6 + rand01(seed, GRANULE, x, y, 1) * 0.4;
-    return v > 0.62 ? (v - 0.62) * 150 : 0;
+    return v > 0.62 ? (v - 0.62) * 140 : 0;
   });
 }
 
@@ -227,9 +227,9 @@ function blooms(sink: OpSink, sheet: Sheet, paper: Rgb, most: number): void {
         r0: r * 0.1,
         r1: r,
         stops: [
-          [0, paper, 0.3],
-          [0.75, paper, 0.13],
-          [0.9, BLOOM_EDGE, 0.07],
+          [0, paper, 0.36],
+          [0.75, paper, 0.15],
+          [0.9, BLOOM_EDGE, 0.13],
           [1, BLOOM_EDGE, 0],
         ],
       });

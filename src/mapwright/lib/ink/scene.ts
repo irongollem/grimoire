@@ -107,19 +107,22 @@ export function buildScene(input: SceneInput): InkScene {
   if (options.furniture) {
     const souls = populationAt(model, t);
     const band = bandOf(souls);
-    const [named] = town.labels.find((label) => label.kind === "town")?.texts.slice(-1) ?? [];
-    const name = options.title.name ?? named?.text ?? band;
+    const [titled] = town.labels.find((label) => label.kind === "town")?.texts.slice(-1) ?? [];
+    const name = options.title.name ?? titled?.text ?? band;
     const title = { name, band, souls, dateLine: options.title.dateLine };
     const laid = proceduralFurniture.layout(sheet, title, options.units, fonts, measure);
     obstacles.push(...laid.boxes);
     plan = laid.plan;
   }
 
+  // Districts are a town's way of speaking; a village is one place.
+  const districts = bandOf(populationAt(model, t)) === "town" || bandOf(populationAt(model, t)) === "city";
+  const named = () => labelCandidates(town, t, sheet, fonts).filter((c) => districts || c.kind !== "district");
   const lettering = options.labels
-    ? placeLabels(labelCandidates(town, t, sheet, fonts), obstacles, sheet, measure, hand, labelAvoid(town, t, sheet))
+    ? placeLabels(named(), obstacles, sheet, measure, hand, labelAvoid(town, t, sheet))
     : { placed: [], dropped: [] };
   // The halos cut the linework, so this follows everything else on the ink layer.
-  labelOps(lettering.placed, sink);
+  labelOps(lettering.placed, sink, hand.paperRgb);
   if (options.furniture) proceduralFurniture.draw(sink, plan, hand, draw.pen);
 
   const ground = parts.base ? groundWash(town, t, sheet, paint) : null;

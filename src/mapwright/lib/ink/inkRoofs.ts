@@ -18,6 +18,7 @@ import type { Point } from "@/mapwright/public/types";
 const TONE = stage("ink.roof.tone");
 const HIP = stage("ink.roof.hip");
 const HATCH = stage("ink.roof.hatch");
+const FAR = stage("ink.tree.far");
 
 /** Points toward the light, which is in the north west. */
 const LIGHT: readonly [number, number] = [-0.62, -0.78];
@@ -30,11 +31,25 @@ const SHADE_ALPHA = 0.22;
 /** Long side in units from which a footprint wobbles as far as the hand does. */
 const WOBBLE_FULL = 14;
 const HIP_SHARE = 0.4;
+/** Long side in units from which a roof has room for hatching, and a footprint for a heavy or medium outline. */
+const HATCHED = 8;
+const HEAVY = 12;
+const MEDIUM = 7.5;
 const TREE_CELL = 16;
 /** A crown this small on the sheet is a dot, and a wood is only its edge. */
 const TINY_CROWN = 1.6;
 const REACH_FOR_EDGE = 2.4;
 const ORCHARD_CROWN = 0.8;
+/** A wood seen from far off is drawn with these shares of its crowns, or it is a sheet of stipple. */
+export const FAR_EDGE_SHARE = 0.32;
+export const FAR_HEART_SHARE = 0.05;
+const FAR_CROWN = 5;
+const FAR_SHEET = 0.8;
+
+/** Whether a wood is seen from too far for each of its trees: a small crown, or a city's height. */
+export function isFar(crown: number, k: number): boolean {
+  return crown < FAR_CROWN || k < FAR_SHEET;
+}
 
 export type Detail = "full" | "basic" | "mini";
 
@@ -299,7 +314,7 @@ export function createRoofing(input: DrawInput, sink: OpSink): Roofing {
       if (shade.length >= 3) shaded.push(oriented(project(shade)));
       return;
     }
-    if (hand.roof !== "hatch" || draft) return;
+    if (hand.roof !== "hatch" || draft || longestEdge(ring) * k < HATCHED) return;
     const dx = ridgeB[0] - ridgeA[0];
     const dy = ridgeB[1] - ridgeA[1];
     const span = Math.sqrt(dx * dx + dy * dy);
@@ -451,7 +466,14 @@ function drawBuildings(roofing: Roofing, town: TownModel): void {
   parts.forEach(({ part, building, index }, i) => {
     const [cx, cy] = centroidOf(building.parts[0].ring);
     const detail = detailOf(longestEdge(part.ring) * k);
-    const { pigment, strength } = roofTone(sheet.seed, cx, cy, building.zone, building.shade);
+    const long = longestEdge(part.ring) * k;
+    const { pigment: thatch, strength: tone } = roofTone(sheet.seed, cx, cy, building.zone, building.shade);
+    // A small roof is mostly outline: its colour is laid stronger and its line finer, or a city reads as confetti.
+    const small = long < MEDIUM;
+    const strength = small ? Math.min(1, tone + 0.45) : tone;
+    // Straw and earth roofs a few units across are lost in the worn ground; terracotta still says "house".
+    const pigment = small && thatch !== "stone" ? "roof" : thatch;
+    const weight: Weight = long >= HEAVY ? 2 : small ? 0 : 1;
     const path = roofing.outline(part.ring);
     const base = flat(part.ring).map((v, n) => (n % 2 === 0 ? sheet.x(v) : sheet.y(v)));
     roofing.shadow(part.ring, 1);
@@ -459,8 +481,8 @@ function drawBuildings(roofing: Roofing, town: TownModel): void {
     roofing.erase(base);
     const key = keyAt(cx, cy, index);
     const hip = part.ring.length === 4 && rand01(sheet.seed, HIP, quantise(cx), quantise(cy), 0) < HIP_SHARE;
-    roofing.part(part, { detail, hip, weight: 2, id: "building" }, key);
-    roofing.input.pen.edges(path, true, { id: "building", weight: detail === "mini" ? 1 : 2, key }, skips[i]);
+    roofing.part(part, { detail, hip, weight, id: "building" }, key);
+    roofing.input.pen.edges(path, true, { id: "building", weight, key, ...(small && { alpha: 0.72 }) }, skips[i]);
   });
   roofing.commit();
 }
@@ -516,6 +538,9 @@ function drawTrees(roofing: Roofing, town: TownModel, sink: OpSink): void {
     const sr = r * k * (orchard ? ORCHARD_CROWN : 1);
     const key = keyAt(x, y, 7);
     const style = orchard ? "disc" : hand.tree;
+    if (kinds[i] === "wood" && isFar(sr, k)) {
+      if (rand01(sheet.seed, FAR, quantise(x), quantise(y)) >= (inside ? FAR_HEART_SHARE : FAR_EDGE_SHARE)) continue;
+    }
     const stamp = () => furniture.tree(pen, roofing.brush, sheet.x(x), sheet.y(y), sr, style, !inside, key);
     if (sr >= TINY_CROWN) {
       if (!inside || !roofing.draft) stamp();

@@ -20,13 +20,13 @@ import type { MapUnits } from "@/mapwright/public/ink";
 import type { Seed } from "@/mapwright/public/types";
 
 const PLATE_INSET = 28;
-const PLATE_PAD = 15;
-const PLATE_MIN = 232;
+const PLATE_PAD = 20;
+const PLATE_MIN = 310;
 /** A longer title is set smaller rather than covering the town. */
-const TITLE_MAX = 560;
+const TITLE_MAX = 640;
 /** Outer and inner rule of the sheet, units in from the edge. */
 const BORDER = { inset: 9, gap: 4.5, strip: 20 };
-const SCALE = { x: 30, up: 34, height: 5, longest: 400 };
+const SCALE = { x: 34, up: 40, height: 7.5, longest: 430 };
 const METRES_PER_FOOT = 0.3048;
 
 const ROUND: Record<MapUnits, readonly number[]> = {
@@ -97,17 +97,17 @@ function titleRuns(title: TitleBlock, fonts: FontSet, measure: TextMeasurer): { 
     scale,
   });
   const runs: Run[] = [];
-  if (fonts.initial) runs.push(run(initial, fonts.initial, left, top + 40, true, fit));
-  if (rest) runs.push(run(rest, fonts.title, left + initialWidth * fit, top + 40, false, fit));
-  runs.push(run(subtitle, fonts.subtitle, left, top + 58, true));
-  if (title.dateLine) runs.push(run(title.dateLine, fonts.date, left, top + 74, false));
+  if (fonts.initial) runs.push(run(initial, fonts.initial, left, top + 56, true, fit));
+  if (rest) runs.push(run(rest, fonts.title, left + initialWidth * fit, top + 56, false, fit));
+  runs.push(run(subtitle, fonts.subtitle, left, top + 82, true));
+  if (title.dateLine) runs.push(run(title.dateLine, fonts.date, left, top + 104, false));
 
   const widest = Math.max(...runs.map((r) => r.x + (textWidth(r.text, r.font, measure) * r.scale) / 2 - left));
   const plate = {
     x0: PLATE_INSET,
     y0: top,
     x1: PLATE_INSET + Math.max(PLATE_MIN, widest + 2 * PLATE_PAD),
-    y1: runs[runs.length - 1].baseline + 10,
+    y1: runs[runs.length - 1].baseline + 15,
   };
   return { runs, plate };
 }
@@ -115,7 +115,7 @@ function titleRuns(title: TitleBlock, fonts: FontSet, measure: TextMeasurer): { 
 function scaleRuns(sheet: Sheet, units: MapUnits, fonts: FontSet, measure: TextMeasurer): Plan["scale"] & { box: Box } {
   const { value, length } = scaleFor(sheet.k, units);
   const y = sheet.height - SCALE.up;
-  const baseline = y - 5;
+  const baseline = y - 7;
   const runs = [
     { text: "0", at: 0 },
     { text: grouped(value / 2), at: 0.5 },
@@ -136,9 +136,9 @@ export const proceduralFurniture: Furniture = {
     const { width, height } = sheet;
     const { runs, plate } = titleRuns(title, fonts, measure);
     const { box: scaleBox, ...scale } = scaleRuns(sheet, units, fonts, measure);
-    const x = width - 54;
-    const y = height - 58;
-    const north: Run = { text: "N", font: fonts.north, x, baseline: y - 34 + capHeight(fonts.north) / 2, rubric: false, scale: 1 };
+    const x = width - 70;
+    const y = height - 76;
+    const north: Run = { text: "N", font: fonts.north, x, baseline: y - COMPASS_RADIUS - 6 + capHeight(fonts.north) / 2 - 3, rubric: false, scale: 1 };
 
     const plan: Plan = {
       seed: sheet.seed,
@@ -157,7 +157,7 @@ export const proceduralFurniture: Furniture = {
       // Room for the rules running past the plate's corners.
       { x0: plate.x0 - 8, y0: plate.y0 - 8, x1: plate.x1 + 8, y1: plate.y1 + 8 },
       scaleBox,
-      { x0: x - COMPASS_RADIUS - 2, y0: y - 34 - fonts.north.size, x1: x + COMPASS_RADIUS + 2, y1: y + COMPASS_RADIUS + 2 },
+      { x0: x - COMPASS_RADIUS - 2, y0: y - COMPASS_RADIUS - 9 - fonts.north.size, x1: x + COMPASS_RADIUS + 2, y1: y + COMPASS_RADIUS + 2 },
       { x0: 0, y0: 0, x1: width, y1: strip },
       { x0: 0, y0: height - strip, x1: width, y1: height },
       { x0: 0, y0: 0, x1: strip, y1: height },

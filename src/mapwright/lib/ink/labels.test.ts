@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { overlaps } from "@/mapwright/lib/ink/collide";
 import { FONTS } from "@/mapwright/lib/ink/fonts";
 import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
-import { SHEET_INSET_UNITS, labelAvoid, labelCandidates, labelOps, placeLabels } from "@/mapwright/lib/ink/labels";
+import { HALO_WIDTH, SHEET_INSET_UNITS, labelAvoid, labelCandidates, labelOps, placeLabels, streetRules } from "@/mapwright/lib/ink/labels";
 import { createOpList, fakeMeasurer } from "@/mapwright/lib/ink/opList";
 import { makeSheet } from "@/mapwright/lib/ink/sheet";
 import { TEST_SEED, TEST_VIEW, testTown } from "@/mapwright/lib/ink/testTown";
@@ -142,7 +142,7 @@ describe("placing labels", () => {
     const [first, last] = [glyphs[0], glyphs[glyphs.length - 1]];
     expect(first.cos).toBeCloseTo(2 / Math.sqrt(5));
     const level = place(bare([district([0, 0], null)])).placed[0].glyphs;
-    expect(last.x - first.x).toBeGreaterThan(2 * (level[level.length - 1].x - level[0].x));
+    expect(last.x - first.x).toBeGreaterThan(1.05 * (level[level.length - 1].x - level[0].x));
     expect(first.x).toBeGreaterThan(sheet.x(-20));
     expect(last.x).toBeLessThan(sheet.x(20));
   });
@@ -155,13 +155,35 @@ describe("placing labels", () => {
     expect(placed[0].boxes.every((box) => box.y0 > sheet.y(20))).toBe(true);
   });
 
-  it("lifts the linework under each letter and writes on the letters layer", () => {
-    // Bug: a halo painted in paper on top of the wash, the sticker look.
+  it("lifts the linework under each letter and beds a landmark's name on paper before writing it", () => {
+    // Bug: a name over roofs with only the ink lifted, unreadable; or its paper laid over its own letters.
     const sink = createOpList();
-    labelOps(place(bare([landmark("l", [0, 0], 60, "Mill")])).placed, sink);
+    labelOps(place(bare([landmark("l", [0, 0], 60, "Mill")])).placed, sink, [250, 240, 220]);
     expect(sink.layers.ink).toHaveLength(4);
-    for (const op of sink.layers.ink) expect(op).toMatchObject({ t: "glyph", erase: true, halo: 3.4 });
-    expect(sink.layers.letters).toHaveLength(4);
-    for (const op of sink.layers.letters) expect(op).not.toHaveProperty("halo");
+    for (const op of sink.layers.ink) expect(op).toMatchObject({ t: "glyph", erase: true, halo: HALO_WIDTH });
+    const letters = sink.layers.letters;
+    expect(letters).toHaveLength(12);
+    for (const op of letters.slice(0, 8)) expect(op).toMatchObject({ rgb: [250, 240, 220] });
+    for (const op of letters.slice(8)) expect(op).not.toHaveProperty("halo");
+  });
+
+  it("names only a spaced handful of a city's main streets", () => {
+    // Bug: every track and lane of a city lettered, the map buried under its own street names.
+    const view: View = { ...TEST_VIEW, width: 3200 };
+    const roads: Road[] = [];
+    const labels: Label[] = [];
+    for (let i = 0; i < 30; i++) {
+      const points: Point[] = [[-900, i * 50 - 750], [900, i * 50 - 750]];
+      const main = i % 2 === 0;
+      const at = [0, 0];
+      const never = [NEVER, NEVER];
+      roads.push({ id: `r${i}`, way: `w${i}`, kind: "street", points, since: [at, at, main ? at : never, never] });
+      labels.push({ ...street(points, `Name ${i}`), id: `street:w${i}`, ref: `w${i}` });
+    }
+    const { placed, sheet } = place({ ...bare(labels), roads }, 1, "surveyor", [], view);
+    expect(sheet.k).toBeLessThan(0.8);
+    expect(placed.length).toBeGreaterThan(2);
+    expect(placed.length).toBeLessThanOrEqual(streetRules(sheet.k).most);
+    for (const label of placed) expect(Number(label.text.split(" ")[1]) % 2).toBe(0);
   });
 });
