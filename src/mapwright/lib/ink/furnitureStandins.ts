@@ -1,0 +1,275 @@
+/*
+ * The procedural art standing in for the maintainer's hand-drawn glyphs (#1456): border, plates, scale bar,
+ * compass, pin and tree stamps. Only furniture.ts imports this, so swapping the art is a change to these two.
+ */
+import { rand01, stage } from "@/mapwright/lib/hash";
+import { capHeight } from "@/mapwright/lib/ink/fonts";
+import { shapeOf } from "@/mapwright/lib/ink/opList";
+import { GREEN_INK, PAPER, PIGMENTS, mix } from "@/mapwright/lib/ink/palette";
+import type { HandSpec } from "@/mapwright/lib/ink/hands";
+import type {
+  Box,
+  Brush,
+  FontSpec,
+  LayerId,
+  OpSink,
+  Pen,
+  Rgb,
+  Shape,
+  TextMeasurer,
+} from "@/mapwright/lib/ink/types";
+import { direction } from "@/mapwright/lib/trig";
+import type { InkPin } from "@/mapwright/public/ink";
+import type { Seed } from "@/mapwright/public/types";
+
+const RULE = stage("ink.furniture.rule");
+const TREE = stage("ink.furniture.tree");
+
+const RADIANS = Math.PI / 180;
+
+function rectPath({ x0, y0, x1, y1 }: Box): number[] {
+  return [x0, y0, x1, y0, x1, y1, x0, y1];
+}
+
+export function fillShape(sink: OpSink, layer: LayerId, shape: Shape, rgb: Rgb, alpha: number): void {
+  sink.push(layer, { t: "fill", shape, rgb, alpha });
+}
+
+export function fillRect(sink: OpSink, layer: LayerId, box: Box, rgb: Rgb, alpha: number): void {
+  fillShape(sink, layer, shapeOf([rectPath(box)], true), rgb, alpha);
+}
+
+function strokeShape(sink: OpSink, layer: LayerId, shape: Shape, rgb: Rgb, alpha: number, width: number): void {
+  sink.push(layer, { t: "stroke", shape, rgb, alpha, width, cap: "round", join: "round" });
+}
+
+/** Width the run takes, tracking between the glyphs included. */
+export function textWidth(text: string, font: FontSpec, measure: TextMeasurer): number {
+  return measure.width(text, font) + font.tracking * Math.max(0, text.length - 1);
+}
+
+/** Level text centred on `centre`, sitting on `baseline`; a tracked run is set glyph by glyph. */
+export function lettering(
+  sink: OpSink,
+  layer: LayerId,
+  text: string,
+  font: FontSpec,
+  centre: number,
+  baseline: number,
+  rgb: Rgb,
+  alpha: number,
+  measure: TextMeasurer,
+  scale = 1,
+): void {
+  const y = baseline - (capHeight(font) * scale) / 2;
+  const glyph = (run: string, x: number) =>
+    sink.push(layer, { t: "glyph", text: run, font, x, y, cos: 1, sin: 0, scale, rgb, alpha });
+  if (font.tracking === 0) return glyph(text, centre);
+  const left = centre - (textWidth(text, font, measure) * scale) / 2;
+  for (let i = 0; i < text.length; i++) {
+    const before = measure.width(text.slice(0, i), font);
+    const after = measure.width(text.slice(0, i + 1), font);
+    if (text[i] !== " ") glyph(text[i], left + ((before + after) / 2 + font.tracking * i) * scale);
+  }
+}
+
+/** Two ruled lines round `box`, the second `gap` inside, each running past its corners as the hand does. */
+export function doubleRule(
+  sink: OpSink,
+  box: Box,
+  gap: number,
+  widths: readonly [outer: number, inner: number],
+  hand: HandSpec,
+  seed: Seed,
+  salt: number,
+): void {
+  const over = hand.borderOvershoot;
+  const waver = hand.pen === "quill" ? 0.65 : 0;
+  widths.forEach((width, line) => {
+    const inset = line * gap;
+    const x0 = box.x0 + inset;
+    const y0 = box.y0 + inset;
+    const x1 = box.x1 - inset;
+    const y1 = box.y1 - inset;
+    const sides = [
+      [x0 - over, y0, x1 + over, y0],
+      [x1, y0 - over, x1, y1 + over],
+      [x1 + over, y1, x0 - over, y1],
+      [x0, y1 + over, x0, y0 - over],
+    ];
+    const paths = sides.map(([ax, ay, bx, by], side) => {
+      const steps = waver > 0 ? 14 : 1;
+      const path: number[] = [];
+      for (let i = 0; i <= steps; i++) {
+        const f = i / steps;
+        const jx = (rand01(seed, RULE, salt + line * 4 + side, i, 0) * 2 - 1) * waver;
+        const jy = (rand01(seed, RULE, salt + line * 4 + side, i, 1) * 2 - 1) * waver;
+        path.push(ax + (bx - ax) * f + jx, ay + (by - ay) * f + jy);
+      }
+      return path;
+    });
+    strokeShape(sink, "furniture", shapeOf(paths, false), hand.ink, hand.inkAlpha, width);
+  });
+}
+
+/** Four bars, the first and third inked. */
+export function scaleBar(sink: OpSink, x: number, y: number, length: number, height: number, hand: HandSpec): void {
+  const quarter = length / 4;
+  const bar = (i: number) => rectPath({ x0: x + i * quarter, y0: y, x1: x + (i + 1) * quarter, y1: y + height });
+  fillShape(sink, "furniture", shapeOf([bar(1), bar(3)], true), hand.paperRgb, 1);
+  fillShape(sink, "furniture", shapeOf([bar(0), bar(2)], true), hand.ink, hand.inkAlpha);
+  const frame = shapeOf([rectPath({ x0: x, y0: y, x1: x + length, y1: y + height })], true);
+  strokeShape(sink, "furniture", frame, hand.ink, hand.inkAlpha, 1);
+}
+
+export const COMPASS_RADIUS = 30;
+
+/** An eight-pointed rose, each point half inked and half light, the four winds longest. */
+export function compassRose(sink: OpSink, x: number, y: number, hand: HandSpec): void {
+  const quill = hand.pen === "quill";
+  const accent = quill ? mix(PIGMENTS.rubric, PIGMENTS.roof, 0.2) : mix(PIGMENTS.roof, PIGMENTS.straw, 0.5);
+  const tilt = quill ? 0.03 : 0;
+  const at = (angle: number, r: number) => {
+    const [cos, sin] = direction(angle + tilt);
+    return [x + cos * r, y + sin * r];
+  };
+  sink.push("furniture", { t: "discs", xyr: new Float32Array([x, y, COMPASS_RADIUS]), rgb: hand.paperRgb, alpha: 0.72 });
+
+  for (const long of [false, true]) {
+    const dark: number[][] = [];
+    const light: number[][] = [];
+    for (let i = long ? 0 : 1; i < 8; i += 2) {
+      const angle = (i * Math.PI) / 4;
+      const tip = at(angle, long ? 25 : 14);
+      dark.push([x, y, ...at(angle - 0.3, 6), ...tip]);
+      light.push([x, y, ...tip, ...at(angle + 0.3, 6)]);
+    }
+    fillShape(sink, "furniture", shapeOf(dark, true), long ? hand.ink : accent, hand.inkAlpha);
+    fillShape(sink, "furniture", shapeOf(light, true), hand.paperRgb, 1);
+    strokeShape(sink, "furniture", shapeOf([...dark, ...light], true), hand.ink, hand.inkAlpha, 0.8);
+  }
+
+  const ring: number[] = [];
+  for (let i = 0; i < 40; i++) ring.push(...at((i * Math.PI) / 20, 16));
+  strokeShape(sink, "furniture", shapeOf([ring], true), hand.ink, 0.5, 0.6);
+}
+
+const HOT: Rgb = [178, 58, 44];
+
+/** A marker with its point on x,y and the name on a plate above it. */
+export function pinStamp(
+  sink: OpSink,
+  pin: InkPin,
+  x: number,
+  y: number,
+  font: FontSpec,
+  measure: TextMeasurer,
+): Box[] {
+  const paper = PAPER.surveyor;
+  const free = pin.state === "free";
+  const body = free ? paper : pin.state === "hot" ? HOT : PIGMENTS.rubric;
+  const edge = free ? PIGMENTS.rubric : paper;
+
+  const marker = shapeOf([[x, y - 30, x + 8, y - 20, x, y, x - 8, y - 20]], true);
+  fillShape(sink, "letters", marker, body, 1);
+  strokeShape(sink, "letters", marker, edge, 1, 1.5);
+  sink.push("letters", { t: "discs", xyr: new Float32Array([x, y - 20, 2.6]), rgb: edge, alpha: 1 });
+
+  const half = textWidth(pin.label, font, measure) / 2 + 7;
+  const plate = { x0: x - half, y0: y - 53, x1: x + half, y1: y - 34 };
+  fillRect(sink, "letters", plate, body, 1);
+  if (free) strokeShape(sink, "letters", shapeOf([rectPath(plate)], true), edge, 1, 1);
+  lettering(sink, "letters", pin.label, font, x, y - 43.5 + capHeight(font) / 2, edge, 1, measure);
+
+  return [
+    { x0: x - 9, y0: y - 31, x1: x + 9, y1: y + 1 },
+    { x0: plate.x0 - 1, y0: plate.y0 - 1, x1: plate.x1 + 1, y1: plate.y1 + 1 },
+  ];
+}
+
+const UNIT = Array.from({ length: 36 }, (_, i) => direction(i * 10 * RADIANS));
+
+/** Points on a circle from `from` to `to` degrees (clockwise on screen), in steps of `step` tens of degrees. */
+function arc(cx: number, cy: number, r: number, from: number, to: number, step: number): number[] {
+  const out: number[] = [];
+  const last = Math.round(to / 10);
+  for (let i = Math.round(from / 10); ; i = Math.min(i + step, last)) {
+    const [cos, sin] = UNIT[i % 36];
+    out.push(cx + cos * r, cy + sin * r);
+    if (i === last) return out;
+  }
+}
+
+/** Below this radius in units a crown is too small to have a shape of its own. */
+const SPECK = 1.6;
+
+export function treeStamp(
+  pen: Pen,
+  brush: Brush,
+  x: number,
+  y: number,
+  r: number,
+  style: "disc" | "cloud" | "standing",
+  edge: boolean,
+  key: number,
+): void {
+  const h = rand01(0, TREE, key, 0);
+  const h2 = rand01(0, TREE, key, 1);
+  const ink = { id: "tree", rgb: GREEN_INK, breaks: false };
+  const green = { id: "tree", pigment: "green" as const, strength: 0.72 + 0.2 * h2, key };
+
+  // Inside a wood the canopy wash already says "trees"; a few ticks keep it from reading as a flat stain.
+  if (!edge) {
+    if (h < 0.35) pen.tick(x - r * 0.3, y, x + r * 0.25, y - r * 0.3, { ...ink, weight: 0, alpha: 0.6, key });
+    return;
+  }
+
+  if (r < SPECK) {
+    brush.wash(shapeOf([arc(x, y, r, 0, 360, 6)], true), green);
+    pen.tick(x - r, y, x, y + r * 0.8, { ...ink, weight: 0, alpha: 0.7, key });
+    return;
+  }
+
+  if (style === "disc") {
+    const off = r * 0.4;
+    brush.wash(shapeOf([arc(x + off, y + off * 1.2, r, 0, 360, 3)], true), {
+      id: "tree-shadow",
+      pigment: "shadow",
+      strength: 0.16,
+      key,
+    });
+    const crown = arc(x, y, r, 0, 360, r > 7 ? 2 : 3);
+    brush.wash(shapeOf([crown], true), green);
+    pen.line(crown.slice(0, -2), true, { ...ink, weight: 1, alpha: 0.75, key });
+    return;
+  }
+
+  const standing = style === "standing";
+  const cy = standing ? y - r * 0.35 : y;
+  const sway = (h - 0.5) * r * 0.3;
+  const lobes: [dx: number, dy: number, size: number, from: number, to: number][] = [
+    [-0.42, 0.12, 0.62, 70, 250],
+    [0, -0.38, 0.66, 190, 350],
+    [0.42, 0.1, 0.6, 300, 440],
+  ];
+  const centre = (i: number) => (i === 1 ? x + sway : x + lobes[i][0] * r);
+
+  if (standing || h < 0.4) {
+    const foot = y + r * 1.55;
+    pen.tick(x, cy + r * 0.5, x + r * 0.1, foot, { ...ink, weight: standing && r > 3.2 ? 2 : 1, key: key ^ 1 });
+    if (standing) pen.tick(x + r * 0.1, foot, x + r * 0.9, foot - r * 0.1, { ...ink, weight: 0, alpha: 0.6, key: key ^ 2 });
+  }
+  brush.wash(
+    shapeOf(
+      lobes.map(([, dy, size], i) => arc(centre(i), cy + dy * r, size * r, 0, 360, 4)),
+      true,
+    ),
+    green,
+  );
+  const outline = lobes.flatMap(([, dy, size, from, to], i) => arc(centre(i), cy + dy * r, size * r, from, to, 3));
+  pen.line(outline, false, { ...ink, weight: 1, alpha: 0.85, key });
+  if (r > 3.2) {
+    pen.tick(x + r * 0.25, cy + r * 0.45, x + r * 0.7, cy + r * 0.2, { ...ink, weight: 0, alpha: 0.55, key: key ^ 3 });
+    pen.tick(x + r * 0.05, cy + r * 0.5, x + r * 0.4, cy + r * 0.3, { ...ink, weight: 0, alpha: 0.55, key: key ^ 4 });
+  }
+}

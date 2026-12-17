@@ -235,6 +235,7 @@ export function testTown(): TownModel {
         id: "wall0",
         born: 0.5,
         ring: 0,
+        kind: "stone",
         runs: [
           [
             [-120, -6],
@@ -282,6 +283,13 @@ export function testTown(): TownModel {
           river.map(([x, y], i): Point => [x, y - halfWidth[i]]),
           river.map(([x, y], i): Point => [x, y + halfWidth[i]]),
         ],
+        area: [
+          [
+            ...river.map(([x, y], i): Point => [x, y - halfWidth[i]]),
+            ...river.map(([x, y], i): Point => [x, y + halfWidth[i]]).reverse(),
+            [river[0][0], river[0][1] - halfWidth[0]],
+          ],
+        ],
       },
     ],
     outskirts: {
@@ -314,8 +322,8 @@ export function testTown(): TownModel {
           ],
         },
       ],
-      // x, y, radius, born, gone. A clump of three and one alone.
-      trees: [150, -110, 4, 0, NEVER, 157, -108, 4, 0, NEVER, 153, -102, 3.5, 0, NEVER, -60, 130, 3, 0, NEVER],
+      // x, y, radius, born, gone, kind. A clump of three and one alone.
+      trees: [150, -110, 4, 0, NEVER, 0, 157, -108, 4, 0, NEVER, 0, 153, -102, 3.5, 0, NEVER, 0, -60, 130, 3, 0, NEVER, 1],
       // x, y, foot x, foot y.
       relief: [168, -132, 172, -122, 180, -136, 185, -126, 192, -130, 196, -120],
     },
@@ -325,11 +333,13 @@ export function testTown(): TownModel {
       cover: grid((x, y) => (x > 120 && y < -80 ? 0.8 : 0)),
     },
     labels: [
-      { id: "town", kind: "town", priority: 100, at: [0, 0], along: null, texts: [{ born: 0, text: "Ashford" }] },
-      { id: "water:river1", kind: "water", priority: 80, at: null, along: river, texts: [{ born: 0, text: "The Wend" }] },
-      { id: "street:high", kind: "street", priority: 50, at: null, along: high, texts: [{ born: 0.1, text: "High Street" }] },
+      { id: "town", ref: "town", span: null, kind: "town", priority: 100, at: [0, 0], along: null, texts: [{ born: 0, text: "Ashford" }] },
+      { id: "water:river1", ref: "river1", span: null, kind: "water", priority: 80, at: null, along: river, texts: [{ born: 0, text: "The Wend" }] },
+      { id: "street:high", ref: "high", span: null, kind: "street", priority: 50, at: null, along: high, texts: [{ born: 0.1, text: "High Street" }] },
       {
         id: "landmark:temple1",
+        ref: "temple1",
+        span: null,
         kind: "landmark",
         priority: 70,
         at: templeAt,
@@ -339,8 +349,8 @@ export function testTown(): TownModel {
           { born: 0.45, text: "Temple of the Ford" },
         ],
       },
-      { id: "district:w1", kind: "district", priority: 40, at: [-70, 40], along: null, texts: [{ born: 0, text: "Market Side" }] },
-      { id: "square:sq1", kind: "square", priority: 60, at: [15, -17], along: null, texts: [{ born: 0.2, text: "Corn Market" }] },
+      { id: "district:w1", ref: "wall0", span: null, kind: "district", priority: 40, at: [-70, 40], along: null, texts: [{ born: 0, text: "Market Side" }] },
+      { id: "square:sq1", ref: "sq1", span: null, kind: "square", priority: 60, at: [15, -17], along: null, texts: [{ born: 0.2, text: "Corn Market" }] },
     ],
     notes: [],
   };

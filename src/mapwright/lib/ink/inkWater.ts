@@ -1,0 +1,266 @@
+/*
+ * Rivers, lakes and shores (#1456): the wash that fills a river or a closed shore, the banks (heavy where the
+ * ground faces away from the light in the north west, fine where it faces it), and the life on the water:
+ * three dashed waterlines for the ruled hand, scattered ripples (dense near the banks) for the quill.
+ */
+import { rand01, stage } from "@/mapwright/lib/hash";
+import { insideRings, isDraft, nestedWinding, openRing, touches, viewRect } from "@/mapwright/lib/ink/inkGeometry";
+import { keyAt } from "@/mapwright/lib/ink/inkNoise";
+import { shapeOf } from "@/mapwright/lib/ink/opList";
+import { WATER_INK } from "@/mapwright/lib/ink/palette";
+import type { DrawInput, OpSink, Weight } from "@/mapwright/lib/ink/types";
+import { arcLengths, chaikin } from "@/mapwright/lib/polyline";
+import { lerp, quantise } from "@/mapwright/lib/town/params";
+import type { WaterBody } from "@/mapwright/public/town";
+import type { Rect } from "@/mapwright/public/types";
+import type { Point } from "@/mapwright/public/types";
+
+const RIPPLE = stage("ink.water.ripple");
+
+const WATER_STRENGTH = 0.92;
+/** Metres between the places a ripple may start along a river. */
+const RIPPLE_STEP = 13;
+/** Lateral place of a ripple as a fraction of the half width, and how likely one is there. */
+const LANES: readonly { at: number; edge: boolean }[] = [
+  { at: -0.78, edge: true },
+  { at: -0.5, edge: true },
+  { at: -0.25, edge: false },
+  { at: 0, edge: false },
+  { at: 0.25, edge: false },
+  { at: 0.5, edge: true },
+  { at: 0.78, edge: true },
+];
+const LANE_CHANCE = { edge: 0.58, mid: 0.3 };
+/** The three waterlines: where between the banks, dash and gap in metres, alpha. */
+const WATERLINES: readonly { at: number; dash: readonly [number, number]; alpha: number }[] = [
+  { at: 0.25, dash: [22, 4], alpha: 0.6 },
+  { at: 0.5, dash: [12, 7], alpha: 0.45 },
+  { at: 0.75, dash: [6, 10], alpha: 0.3 },
+];
+
+/** The rings to fill: closed without the repeat, islands wound against the water round them. */
+export function waterArea(body: WaterBody): Point[][] {
+  return nestedWinding(body.area.map(openRing).filter((ring) => ring.length >= 3));
+}
+
+/** The wash of every water body: pigment pooled at its edge, and a knockout so no ground shows through. */
+export function washWater(input: DrawInput): void {
+  const { town, sheet, brush } = input;
+  const rect = viewRect(sheet, 60);
+  for (const body of town.water) {
+    const rings = waterArea(body);
+    if (!rings.some((ring) => touches(rect, ring))) continue;
+    // Not smoothed: a ring clipped to the sheet has long straight edges, and cutting their corners would
+    // show paper in the corners of a sea.
+    const shape = shapeOf(rings.map((ring) => sheet.ring(ring, 0)), true);
+    brush.wash(shape, {
+      id: `water:${body.id}`,
+      pigment: "water",
+      strength: WATER_STRENGTH,
+      rim: true,
+      knockout: true,
+      key: keyAt(rings[0][0][0], rings[0][0][1]),
+    });
+  }
+}
+
+/** Metres within which a point counts as lying on the sheet's edge, where water was clipped. */
+const CLIP_SLACK = 0.25;
+/** Metres to the side of a shore at which to look for the water. */
+const PROBE = 1.5;
+
+function onClip([ax, ay]: Point, [bx, by]: Point, bounds: Rect): boolean {
+  const near = (a: number, b: number, edge: number) => Math.abs(a - edge) < CLIP_SLACK && Math.abs(b - edge) < CLIP_SLACK;
+  return near(ax, bx, bounds.x0) || near(ax, bx, bounds.x1) || near(ay, by, bounds.y0) || near(ay, by, bounds.y1);
+}
+
+/** The outline of the rings as open lines, leaving out where the sheet's edge cut them. */
+function shoresOf(rings: readonly Point[][], bounds: Rect): Point[][] {
+  return rings.flatMap((ring) => {
+    const n = ring.length;
+    const cut = ring.findIndex((point, i) => onClip(point, ring[(i + 1) % n], bounds));
+    if (cut < 0) return [[...ring, ring[0]]];
+    const lines: Point[][] = [];
+    let run: Point[] = [];
+    for (let step = 1; step <= n; step++) {
+      const i = (cut + step) % n;
+      const next = ring[(i + 1) % n];
+      if (onClip(ring[i], next, bounds)) {
+        if (run.length > 1) lines.push(run);
+        run = [];
+      } else {
+        if (run.length === 0) run.push(ring[i]);
+        run.push(next);
+      }
+    }
+    if (run.length > 1) lines.push(run);
+    return lines;
+  });
+}
+
+interface Piece {
+  weight: Weight;
+  points: Point[];
+}
+
+/**
+ * A shore cut into stretches by how it faces the light. `outward` turns the way the line runs into the way the
+ * land lies. Heavy on the shadow side (south east), fine on the lit side, medium where it turns.
+ */
+function gradedPieces(points: readonly Point[], outward: (ux: number, uy: number) => [number, number]): Piece[] {
+  const n = points.length - 1;
+  if (n < 1) return [];
+  const raw: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const dx = points[i + 1][0] - points[i][0];
+    const dy = points[i + 1][1] - points[i][1];
+    const length = Math.sqrt(dx * dx + dy * dy) || 1;
+    const [ox, oy] = outward(dx / length, dy / length);
+    raw.push((ox + oy) * Math.SQRT1_2);
+  }
+  const weights = raw.map((_, i): Weight => {
+    let sum = 0;
+    let count = 0;
+    for (let j = Math.max(0, i - 2); j <= Math.min(n - 1, i + 2); j++) {
+      sum += raw[j];
+      count++;
+    }
+    const light = sum / count;
+    return light > 0.3 ? 3 : light > -0.3 ? 2 : 1;
+  });
+  const pieces: Piece[] = [];
+  let open: Piece | null = null;
+  for (let i = 0; i < n; i++) {
+    if (open && open.weight === weights[i]) {
+      open.points.push(points[i + 1]);
+    } else {
+      open = { weight: weights[i], points: [points[i], points[i + 1]] };
+      pieces.push(open);
+    }
+  }
+  return pieces;
+}
+
+/**
+ * Which side of the shore is land: looked for once, beside its middle, as a shore keeps one side. Looked for
+ * from the unsmoothed shore, which lies on the water's outline; the smoothed line cuts into the water at bends.
+ */
+function landSide(line: readonly Point[], area: readonly Point[][]): (ux: number, uy: number) => [number, number] {
+  const i = Math.max(0, Math.floor(line.length / 2) - 1);
+  const [ax, ay] = line[i];
+  const [bx, by] = line[i + 1];
+  const length = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)) || 1;
+  const left: Point = [(ax + bx) / 2 + ((by - ay) / length) * PROBE, (ay + by) / 2 - ((bx - ax) / length) * PROBE];
+  const sign = insideRings(area, left) ? -1 : 1;
+  return (ux, uy) => [uy * sign, -ux * sign];
+}
+
+/**
+ * A river's shores are the outline of its water (its banks cross themselves in a tight bend); a lake's or the
+ * sea's are its own, which leave out where a river runs in.
+ */
+function bankLines(input: DrawInput, body: WaterBody): void {
+  const { town, sheet, hand, pen } = input;
+  const rect = viewRect(sheet, 30);
+  const area = waterArea(body);
+  const lines = body.kind === "river" ? shoresOf(area, town.bounds) : body.banks;
+  lines.forEach((bank, index) => {
+    if (bank.length < 2 || !touches(rect, bank)) return;
+    const line = chaikin(bank, 2);
+    for (const piece of gradedPieces(line, landSide(bank, area))) {
+      if (!touches(rect, piece.points)) continue;
+      const [x, y] = piece.points[0];
+      pen.line(sheet.ring(piece.points, hand.wobble), false, {
+        id: `bank:${body.id}:${index}:${quantise(x)}_${quantise(y)}`,
+        weight: piece.weight,
+        breaks: piece.weight === 1,
+        key: keyAt(x, y, piece.weight),
+      });
+    }
+  });
+}
+
+function waterlines(input: DrawInput, body: WaterBody): void {
+  const { sheet, hand, pen } = input;
+  const [a, b] = body.banks;
+  // The banks are laid point for point with the course, so a line between them runs parallel to both.
+  if (!a || !b || a.length !== b.length) return;
+  const rect = viewRect(sheet, 30);
+  WATERLINES.forEach(({ at, dash, alpha }, index) => {
+    const between = a.map(([x, y], i): Point => [lerp(x, b[i][0], at), lerp(y, b[i][1], at)]);
+    const line = chaikin(between, 2);
+    if (!touches(rect, line)) return;
+    pen.line(sheet.ring(line, hand.wobble), false, {
+      id: `waterline:${body.id}:${index}`,
+      weight: 0,
+      rgb: WATER_INK,
+      alpha,
+      dash: dash.map((metres) => Math.max(1.5, sheet.len(metres))),
+      key: keyAt(line[0][0], line[0][1], index),
+    });
+  });
+}
+
+function ripples(input: DrawInput, body: WaterBody): void {
+  const { sheet, pen } = input;
+  const course = body.course;
+  if (!course || course.points.length < 2) return;
+  const lengths = arcLengths(course.points);
+  const total = lengths[lengths.length - 1];
+  const count = Math.max(1, Math.floor(total / RIPPLE_STEP));
+  let segment = 0;
+  for (let s = 0; s < count; s++) {
+    const at = (total * (s + 0.5)) / count;
+    while (segment < course.points.length - 2 && lengths[segment + 1] < at) segment++;
+    const [ax, ay] = course.points[segment];
+    const [bx, by] = course.points[segment + 1];
+    const span = lengths[segment + 1] - lengths[segment] || 1;
+    const f = (at - lengths[segment]) / span;
+    const cx = lerp(ax, bx, f);
+    const cy = lerp(ay, by, f);
+    if (!sheet.visible(cx, cy, 30)) continue;
+    const length = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)) || 1;
+    const ux = (bx - ax) / length;
+    const uy = (by - ay) / length;
+    const half = lerp(course.halfWidth[segment], course.halfWidth[segment + 1] ?? course.halfWidth[segment], f);
+    const qx = quantise(cx);
+    const qy = quantise(cy);
+    LANES.forEach((lane, index) => {
+      const roll = (extra: number) => rand01(sheet.seed, RIPPLE, qx, qy, index * 5 + extra);
+      if (roll(0) >= (lane.edge ? LANE_CHANCE.edge : LANE_CHANCE.mid)) return;
+      const lateral = lane.at * half * (0.9 + 0.2 * roll(1));
+      const slide = (roll(2) - 0.5) * RIPPLE_STEP * 0.8;
+      const mx = cx - uy * lateral + ux * slide;
+      const my = cy + ux * lateral + uy * slide;
+      const wavelength = (3.2 + 3.8 * roll(3)) * (0.75 + 0.5 * sheet.closeness);
+      const sway = 1.1 + 0.5 * roll(4);
+      const px = sheet.x(mx);
+      const py = sheet.y(my);
+      const points: number[] = [];
+      for (let j = -2; j <= 2; j++) {
+        const bend = j % 2 === 0 ? 0 : j < 0 ? sway : -sway;
+        points.push(px + ux * (j / 2) * wavelength - uy * bend, py + uy * (j / 2) * wavelength + ux * bend);
+      }
+      pen.line(points, false, {
+        id: `ripple:${lane.edge ? "edge" : "mid"}:${qx}_${qy}_${index}`,
+        weight: 0,
+        rgb: WATER_INK,
+        alpha: 0.62,
+        key: keyAt(mx, my, index),
+      });
+    });
+  }
+}
+
+/** Bank lines and the marks on the water; the pen is flushed to the ink layer at the end. */
+export function inkWater(input: DrawInput, sink: OpSink): void {
+  const { town, hand, pen } = input;
+  const draft = isDraft(input);
+  for (const body of town.water) {
+    bankLines(input, body);
+    if (body.kind !== "river" || !body.course) continue;
+    if (hand.water === "waterlines") waterlines(input, body);
+    else if (!draft) ripples(input, body);
+  }
+  pen.flush(sink, "ink");
+}
