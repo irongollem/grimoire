@@ -108,11 +108,22 @@ export function routeLength(points: readonly ImagePoint[], scale: MapScale, size
   return pixels * perPixel;
 }
 
+/** Below these a tenth of the unit says nothing, so the length reads in the small unit the map's scale bar uses. */
+const SHORT: Record<DistanceUnit, { below: number; per: number; unit: string }> = {
+  mi: { below: 0.2, per: 5280, unit: "ft" },
+  km: { below: 0.3, per: 1000, unit: "m" },
+};
+
 /**
- * "84 mi", "12.5 km". One decimal under ten (a short hop is worth the detail),
- * whole numbers above (a 400-mile route is not accurate to the tenth).
+ * "84 mi", "12.5 km", "530 ft". One decimal under ten (a short hop is worth the detail), whole numbers above (a
+ * 400-mile route is not accurate to the tenth), and feet or metres, to the nearest ten, inside a town.
  */
 export function formatDistance(distance: number, unit: DistanceUnit): string {
+  const short = SHORT[unit];
+  if (distance > 0 && distance < short.below) {
+    const small = Math.max(10, Math.round((distance * short.per) / 10) * 10);
+    return `${small.toLocaleString("en-US")} ${short.unit}`;
+  }
   const rounded = distance < 10 ? Math.round(distance * 10) / 10 : Math.round(distance);
   return `${rounded.toLocaleString("en-US")} ${unit}`;
 }
