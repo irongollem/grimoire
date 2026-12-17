@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fadeMask, granulationTile, groundOps, groundWash, paperOps } from "@/mapwright/lib/ink/groundWash";
 import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
-import { createOpList } from "@/mapwright/lib/ink/opList";
+import { createOpList, subpathsOf } from "@/mapwright/lib/ink/opList";
 import { PAINT_SPECS } from "@/mapwright/lib/ink/paints";
 import { makeSheet } from "@/mapwright/lib/ink/sheet";
 import { TEST_SEED, TEST_VIEW, testTown } from "@/mapwright/lib/ink/testTown";
@@ -115,7 +115,21 @@ describe("groundOps", () => {
     expect(ground("flat").map((op) => op.t)).toEqual(["image"]);
     const wet = ground("watercolour");
     expect(wet.filter((op) => op.t === "image")).toHaveLength(2);
-    expect(wet.filter((op) => op.t === "stroke")).toHaveLength(PAINT_SPECS.watercolour.bleed.length);
+    expect(wet.filter((op) => op.t === "stroke" && !op.shape.closed)).toHaveLength(PAINT_SPECS.watercolour.bleed.length);
+  });
+
+  it("rims a bloom raggedly, never as a compass circle", () => {
+    // Bug: blooms were discs with a dark rim, which read as rings left by a cup.
+    const rims = ground("watercolour").flatMap((op) => (op.t === "stroke" && op.shape.closed ? subpathsOf(op.shape) : []));
+    expect(rims.length).toBeGreaterThan(0);
+    for (const rim of rims) {
+      const xs = Array.from(rim.filter((_, i) => i % 2 === 0));
+      const ys = Array.from(rim.filter((_, i) => i % 2 === 1));
+      const cx = xs.reduce((sum, v) => sum + v, 0) / xs.length;
+      const cy = ys.reduce((sum, v) => sum + v, 0) / ys.length;
+      const radii = xs.map((x, i) => Math.hypot(x - cx, ys[i] - cy));
+      expect(Math.max(...radii) / Math.min(...radii)).toBeGreaterThan(1.15);
+    }
   });
 
   it("keeps the blooms few at any scale", () => {

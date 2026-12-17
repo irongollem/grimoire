@@ -202,6 +202,30 @@ export function granulationTile(seed: Seed): RasterImage {
   });
 }
 
+/** A bloom's outline: points round it, and how many of them one swell of the edge spans. */
+const RIM = 48;
+const SWELL = 6;
+/** Cosine and sine of one RIM-th of a turn. */
+const TURN_COS = 0.9914448613738104;
+const TURN_SIN = 0.13052619222005157;
+
+/** Water creeping into a drying wash leaves a scalloped edge: swells, with a fine crinkle on them. */
+function bloomRim(x: number, y: number, r: number, roll: (extra: number) => number): number[] {
+  const rim: number[] = [];
+  const swells = RIM / SWELL;
+  let ux = 1;
+  let uy = 0;
+  for (let i = 0; i < RIM; i += 1) {
+    const from = Math.floor(i / SWELL);
+    const f = smoothstep(0, 1, (i % SWELL) / SWELL);
+    const swell = roll(8 + from) * (1 - f) + roll(8 + ((from + 1) % swells)) * f;
+    const reach = r * (0.62 + 0.55 * swell + 0.14 * roll(16 + i));
+    rim.push(x + ux * reach, y + uy * reach);
+    [ux, uy] = [ux * TURN_COS - uy * TURN_SIN, ux * TURN_SIN + uy * TURN_COS];
+  }
+  return rim;
+}
+
 /** One bloom to a cell of a lattice on the map, the cell doubling as the view widens so there are never more. */
 function blooms(sink: OpSink, sheet: Sheet, paper: Rgb, most: number): void {
   const wide = sheet.width / sheet.k;
@@ -218,21 +242,24 @@ function blooms(sink: OpSink, sheet: Sheet, paper: Rgb, most: number): void {
   for (let iy = Math.floor(top / cell); iy * cell < top + tall; iy += 1) {
     for (let ix = Math.floor(left / cell); ix * cell < left + wide; ix += 1) {
       if (laid === most) return;
-      const roll = (extra: number) => rand01(sheet.seed, BLOOM, ix, iy, octave * 4 + extra);
+      const roll = (extra: number) => rand01(sheet.seed, BLOOM, ix, iy, octave * 64 + extra);
       const r = sheet.len(cell * (0.3 + 0.45 * roll(2)));
+      const x = sheet.x((ix + roll(0)) * cell);
+      const y = sheet.y((iy + roll(1)) * cell);
+      const shape = shapeOf([bloomRim(x, y, r, roll)], true);
       sink.push("ground", {
         t: "radial",
-        x: sheet.x((ix + roll(0)) * cell),
-        y: sheet.y((iy + roll(1)) * cell),
+        x,
+        y,
         r0: r * 0.1,
-        r1: r,
+        r1: r * 0.8,
         stops: [
-          [0, paper, 0.36],
-          [0.75, paper, 0.15],
-          [0.9, BLOOM_EDGE, 0.13],
-          [1, BLOOM_EDGE, 0],
+          [0, paper, 0.32],
+          [1, paper, 0],
         ],
       });
+      sink.push("ground", { t: "fill", shape, rgb: paper, alpha: 0.1 });
+      sink.push("ground", { t: "stroke", shape, rgb: BLOOM_EDGE, alpha: 0.09, width: 2.2, cap: "round", join: "round" });
       laid += 1;
     }
   }
