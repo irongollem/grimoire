@@ -1,0 +1,155 @@
+import { describe, expect, it } from "vitest";
+import { generatorFor, mapRecipePlaces, parsePlaceRecipe, storedRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
+
+const stroke = { id: "s", kind: "river", paths: [[[0, 0], [1, 1]]], radius: 4 };
+const pin = { id: "p", kind: "temple", x: 1, y: 2, locationId: "loc-a" };
+const lock = {
+  id: "l",
+  ring: [[0, 0], [1, 0], [1, 1]],
+  roads: [],
+  lots: [],
+  buildings: [],
+  landmarks: [],
+  squares: [],
+  trees: [],
+  names: {},
+  walls: [],
+};
+const site = {
+  rivers: [{ enter: [0, 0], leave: [1, 1], width: 5 }],
+  roads: [{ bearing: 1 }],
+  coast: { points: [[0, 0]] },
+  name: "Oakford",
+};
+
+const stored = (town: object = {}, rest: object = {}) => ({
+  maker: "town",
+  hand: "quill",
+  paint: "flat",
+  town: { seed: 7, ...town },
+  ...rest,
+});
+const parsed = (town: object = {}) => parsePlaceRecipe(stored(town))!.town;
+
+describe("parsePlaceRecipe", () => {
+  it.each([
+    ["null", null],
+    ["a string", "town"],
+    ["an unknown maker", stored({}, { maker: "land" })],
+    ["no town", stored({}, { town: undefined })],
+    ["no seed", stored({ seed: undefined })],
+    ["a seed that is not a number", stored({ seed: "7" })],
+    ["a NaN seed", stored({ seed: NaN })],
+  ])("reads %s as no map (bug: a malformed column reaches the generator as NaN or crashes it)", (_name, raw) => {
+    expect(parsePlaceRecipe(raw)).toBeNull();
+  });
+
+  it("keeps a whole recipe as written (bug: a guard so strict it silently drops the DM's strokes, pins or locks)", () => {
+    const town = {
+      strokes: [stroke],
+      pins: [pin],
+      population: 900,
+      order: 0.2,
+      sprawl: 0.1,
+      fortification: 0.9,
+      greenery: 0,
+      locks: [lock],
+      site,
+      names: { w1: "High Street" },
+    };
+    expect(parsePlaceRecipe(stored(town))).toEqual(stored(town));
+  });
+
+  it("fills what is missing (bug: a slider reads undefined or NaN and the town comes out empty)", () => {
+    expect(parsePlaceRecipe(stored({ sprawl: NaN, population: -5, order: "x" }, { hand: "crayon", paint: 3 }))).toEqual({
+      maker: "town",
+      hand: "surveyor",
+      paint: "watercolour",
+      town: {
+        seed: 7,
+        strokes: [],
+        pins: [],
+        population: 2800,
+        order: null,
+        sprawl: 0.5,
+        fortification: 0.5,
+        greenery: 0.5,
+        locks: [],
+      },
+    });
+  });
+
+  it("drops broken list entries (bug: one bad stroke, pin or lock throws inside the generator)", () => {
+    const town = parsed({
+      strokes: [stroke, { ...stroke, paths: [[[0, "1"]]] }, { ...stroke, kind: "sea" }, { ...stroke, radius: null }, 4],
+      pins: [pin, { ...pin, x: null }, { ...pin, kind: "tavern" }],
+      locks: [lock, { ...lock, lots: undefined }, { ...lock, ring: [[0]] }],
+      names: { a: "A", b: 2 },
+    });
+    expect([town.strokes, town.pins, town.locks, town.names]).toEqual([[stroke], [pin], [lock], { a: "A" }]);
+  });
+
+  it("drops broken site entries (bug: a river without ends crashes the ground stage)", () => {
+    const town = parsed({
+      site: {
+        rivers: [{ width: 3 }, { leave: [1, 1], width: 3 }, { enter: [0, 0], width: 3 }, { enter: [0, 0], leave: [1, 1] }],
+        roads: [{}],
+        coast: { points: [[0, 0], [1]] },
+      },
+    });
+    expect(town.site).toEqual({ rivers: [], roads: [], coast: { points: [[0, 0]] } });
+  });
+
+  it("keeps no river apart from an unstated one (bug: a desert town grows a river on reload)", () => {
+    expect(parsed({ site: { rivers: [] } }).site).toEqual({ rivers: [] });
+    expect(parsed({ site: {} }).site).toEqual({});
+  });
+});
+
+describe("storedRecipe", () => {
+  const recipe = (s: object | undefined) => parsePlaceRecipe(stored({ site: s }))!;
+
+  it("drops the town's name and nothing else (bug: the name is stored twice and goes stale on rename)", () => {
+    const input = recipe(site);
+    const { name: _name, ...rest } = site;
+    expect(storedRecipe(input).town.site).toEqual(rest);
+    expect(input.town.site?.name).toBe("Oakford");
+  });
+
+  it("drops a site that held only the name (bug: an empty site object is left behind)", () => {
+    expect("site" in storedRecipe(recipe({ name: "Oakford" })).town).toBe(false);
+  });
+
+  it("keeps an empty river list (bug: stripping the name also forgets there is no river)", () => {
+    expect(storedRecipe(recipe({ name: "Oakford", rivers: [] })).town.site).toEqual({ rivers: [] });
+  });
+});
+
+describe("mapRecipePlaces", () => {
+  const to = (id: string) => (id === "loc-a" ? "new-a" : null);
+
+  it("renames and drops place links (bug: a restored campaign's pins point into the old one)", () => {
+    const raw = stored({ pins: [pin, { ...pin, id: "q", locationId: "gone" }, { id: "r" }] });
+    const out = mapRecipePlaces(raw, to) as PlaceRecipe;
+    expect(out.town.pins).toStrictEqual([
+      { ...pin, locationId: "new-a" },
+      { id: "q", kind: "temple", x: 1, y: 2 },
+      { id: "r" },
+    ]);
+    expect(raw.town).toHaveProperty("pins.0.locationId", "loc-a");
+  });
+
+  it.each([null, "x", { maker: "land", town: { pins: [pin] } }, stored(), stored({ pins: "p" })])(
+    "leaves %j alone (bug: an import rewrites or throws on a recipe it does not know)",
+    (raw) => {
+      expect(mapRecipePlaces(raw, to)).toBe(raw);
+    },
+  );
+});
+
+describe("generatorFor", () => {
+  it("offers the town maker to settlements and districts only (bug: a tavern or a continent gets a town)", () => {
+    const types = ["village", "town", "city", "district", "tavern", "region", "room", "other"] as const;
+    expect(types.map(generatorFor)).toEqual(["town", "town", "town", "town", null, null, null, null]);
+  });
+});

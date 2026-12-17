@@ -244,6 +244,7 @@ export type Location = Omit<
   | "map_live"
   | "map_scale"
   | "map_motion"
+  | "map_recipe"
   | "plan_size"
   | "ai_provenance"
   | "setting_source"
@@ -260,6 +261,8 @@ export type Location = Omit<
   map_live: MapLive | null;
   map_scale: MapScale | null;
   map_motion: MapMotion | null;
+  /** A generated map's recipe (#1456), DM-only; read it with `parsePlaceRecipe`. Not the generated `Json`: unwrapping one more recursive column through `ref<Location>` is too deep for the checker. */
+  map_recipe: Record<string, unknown> | null;
   plan_size: { cols: number; rows: number } | null;
   setting_source?: string | null;
   ai_provenance?: AiProvenance | null;
