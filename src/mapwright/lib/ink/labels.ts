@@ -8,6 +8,7 @@ import { boxGrid, grown, overlaps, turnedBox } from "@/mapwright/lib/ink/collide
 import type { BoxGrid } from "@/mapwright/lib/ink/collide";
 import { capHeight } from "@/mapwright/lib/ink/fonts";
 import type { FontSet } from "@/mapwright/lib/ink/fonts";
+import { cityness } from "@/mapwright/lib/ink/hands";
 import type { HandSpec } from "@/mapwright/lib/ink/hands";
 import { PIGMENTS, WATER_INK } from "@/mapwright/lib/ink/palette";
 import {
@@ -46,6 +47,8 @@ const SOFT_HALO = [
   { width: 12, alpha: 0.28 },
   { width: 6.5, alpha: 0.62 },
 ] as const;
+/** At a city's height the bed grows: each pass is this much wider and denser, and a third, closest pass joins. */
+const CITY_HALO = { widen: 0.9, denser: 0.3, core: { width: 3.4, alpha: 0.8 } } as const;
 /** Units kept between two halos; street names, which run side by side, keep more. */
 const CLEARANCE = 2;
 const STREET_CLEARANCE = 6;
@@ -80,6 +83,16 @@ export function streetRules(k: number): { minClass: number; most: number; gap: n
   if (k < 0.8) return { minClass: 2, most: 11, gap: 190 };
   if (k < 1.8) return { minClass: 1, most: 18, gap: 120 };
   return { minClass: 0, most: Infinity, gap: 0 };
+}
+
+/**
+ * How many ward names a sheet carries and how far apart they stand, in units: a town all of them; a city only
+ * the wards that matter, spread out so no stretch of roofs holds two lettered names side by side.
+ */
+export function wardRules(k: number): { most: number; gap: number } {
+  const city = cityness(k);
+  if (city < 0.3) return { most: Infinity, gap: 0 };
+  return { most: 7, gap: 230 * city };
 }
 
 interface LinePath {
@@ -447,6 +460,8 @@ export function placeLabels(
   };
   const rules = streetRules(sheet.k);
   const streets: { x: number; y: number; text: string }[] = [];
+  const wards = wardRules(sheet.k);
+  const named: { x: number; y: number; text: string }[] = [];
   const crowded = (x: number, y: number) =>
     streets.some((s) => (s.x - x) * (s.x - x) + (s.y - y) * (s.y - y) < rules.gap * rules.gap);
 
@@ -463,6 +478,14 @@ export function placeLabels(
       dropped.push(candidate.id);
       continue;
     }
+    const ward = candidate.kind === "district";
+    // A ward is named once, and in a city only the few that matter, well apart.
+    if (ward && (named.length >= wards.most || named.some((w) => w.text === candidate.text))) {
+      dropped.push(candidate.id);
+      continue;
+    }
+    const apart = (x: number, y: number) =>
+      !ward || named.every((w) => (w.x - x) * (w.x - x) + (w.y - y) * (w.y - y) >= wards.gap * wards.gap);
     let best: { glyphs: ReturnType<typeof jittered>; boxes: Box[]; cost: number } | null = null;
     for (const spot of spots(candidate, lettering)) {
       if (!spot) continue;
@@ -471,7 +494,7 @@ export function placeLabels(
         grown(turnedBox(g.x, g.y, g.cos, g.sin, g.half * g.scale, (candidate.font.size / 2) * g.scale), HALO_WIDTH / 2),
       );
       const middle = glyphs[Math.floor(glyphs.length / 2)];
-      if (!boxes.every((box) => free(box, street)) || (street && crowded(middle.x, middle.y))) continue;
+      if (!boxes.every((box) => free(box, street)) || (street && crowded(middle.x, middle.y)) || !apart(middle.x, middle.y)) continue;
       const cost = crossing(avoid, candidate, boxes);
       if (!best || cost < best.cost) best = { glyphs, boxes, cost };
       if (cost === 0) break;
@@ -483,6 +506,7 @@ export function placeLabels(
     for (const box of best.boxes) taken.add(box, { box, street, feature: !street });
     const middle = best.glyphs[Math.floor(best.glyphs.length / 2)];
     if (street) streets.push({ x: middle.x, y: middle.y, text: candidate.text });
+    if (ward) named.push({ x: middle.x, y: middle.y, text: candidate.text });
     placed.push({
       id: candidate.id,
       kind: candidate.kind,
@@ -504,7 +528,14 @@ export function placeLabels(
  * carries on behind the letters, which go on "letters". District and landmark names also get a soft bed of
  * paper there, since lifting the ink alone leaves roof colour under them.
  */
-export function labelOps(placed: readonly PlacedLabel[], sink: OpSink, paper: Rgb): void {
+export function labelOps(placed: readonly PlacedLabel[], sink: OpSink, paper: Rgb, city = 0): void {
+  const beds = [
+    ...SOFT_HALO.map(({ width, alpha }) => ({
+      width: width * (1 + CITY_HALO.widen * city),
+      alpha: Math.min(0.95, alpha * (1 + CITY_HALO.denser * city)),
+    })),
+    ...(city > 0 ? [{ width: CITY_HALO.core.width + 2 * city, alpha: CITY_HALO.core.alpha * city }] : []),
+  ];
   const glyphsOf = (label: PlacedLabel) =>
     label.glyphs.map(({ ch, x, y, cos, sin, scale }) => ({
       t: "glyph" as const,
@@ -520,7 +551,7 @@ export function labelOps(placed: readonly PlacedLabel[], sink: OpSink, paper: Rg
   for (const label of placed) {
     for (const glyph of glyphsOf(label)) sink.push("ink", { ...glyph, alpha: HALO_ALPHA, halo: HALO_WIDTH, erase: true });
     if (label.kind !== "district" && label.kind !== "landmark") continue;
-    for (const { width, alpha } of SOFT_HALO) {
+    for (const { width, alpha } of beds) {
       for (const glyph of glyphsOf(label)) sink.push("letters", { ...glyph, rgb: paper, alpha, halo: width });
     }
   }

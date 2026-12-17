@@ -7,7 +7,7 @@ import { createBrush, nullBrush } from "@/mapwright/lib/ink/brush";
 import { FONTS } from "@/mapwright/lib/ink/fonts";
 import { proceduralFurniture } from "@/mapwright/lib/ink/furniture";
 import { fadeMask, grainTile, granulationTile, groundOps, groundWash, paperOps } from "@/mapwright/lib/ink/groundWash";
-import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
+import { HAND_SPECS, cityness } from "@/mapwright/lib/ink/hands";
 import { inkGround } from "@/mapwright/lib/ink/inkGround";
 import { inkStanding } from "@/mapwright/lib/ink/inkMonk";
 import { inkRoofs } from "@/mapwright/lib/ink/inkRoofs";
@@ -123,7 +123,7 @@ export function buildScene(input: SceneInput): InkScene {
     ? placeLabels(named(), obstacles, sheet, measure, hand, labelAvoid(town, t, sheet))
     : { placed: [], dropped: [] };
   // The halos cut the linework, so this follows everything else on the ink layer.
-  labelOps(lettering.placed, sink, hand.paperRgb);
+  labelOps(lettering.placed, sink, hand.paperRgb, cityness(sheet.k));
   if (options.furniture) proceduralFurniture.draw(sink, plan, hand, draw.pen);
 
   const ground = parts.base ? groundWash(town, t, sheet, paint) : null;

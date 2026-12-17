@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { overlaps } from "@/mapwright/lib/ink/collide";
 import { FONTS } from "@/mapwright/lib/ink/fonts";
 import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
-import { HALO_WIDTH, SHEET_INSET_UNITS, labelAvoid, labelCandidates, labelOps, placeLabels, streetRules } from "@/mapwright/lib/ink/labels";
+import { HALO_WIDTH, SHEET_INSET_UNITS, labelAvoid, labelCandidates, labelOps, placeLabels, streetRules, wardRules } from "@/mapwright/lib/ink/labels";
 import { createOpList, fakeMeasurer } from "@/mapwright/lib/ink/opList";
 import { makeSheet } from "@/mapwright/lib/ink/sheet";
 import { TEST_SEED, TEST_VIEW, testTown } from "@/mapwright/lib/ink/testTown";
@@ -190,5 +190,41 @@ describe("placing labels", () => {
     expect(placed.length).toBeGreaterThan(2);
     expect(placed.length).toBeLessThanOrEqual(streetRules(sheet.k).most);
     for (const label of placed) expect(Number(label.text.split(" ")[1]) % 2).toBe(0);
+  });
+  it("names a ward once, and a city only a spread handful of wards", () => {
+    // Bug: a city's roofs lettered with a dozen ward names, one of them twice, crowding each other unreadable.
+    const view: View = { ...TEST_VIEW, width: 3200 };
+    const wards = Array.from({ length: 12 }, (_, i) => ({
+      ...district([(i % 4) * 500 - 750, Math.floor(i / 4) * 500 - 500], null, i === 11 ? "Ward 0" : `Ward ${i}`),
+      id: `district:w${i}`,
+      ref: `w${i}`,
+    }));
+    const { placed, sheet } = place(bare(wards), 1, "surveyor", [], view);
+    const rules = wardRules(sheet.k);
+    expect(rules.most).toBeLessThan(12);
+    expect(placed.length).toBeGreaterThan(1);
+    expect(placed.length).toBeLessThanOrEqual(rules.most);
+    expect(new Set(placed.map((l) => l.text)).size).toBe(placed.length);
+    for (const a of placed) {
+      for (const b of placed) {
+        if (a === b) continue;
+        const [ma, mb] = [a.glyphs[a.glyphs.length >> 1], b.glyphs[b.glyphs.length >> 1]];
+        expect(Math.hypot(ma.x - mb.x, ma.y - mb.y)).toBeGreaterThanOrEqual(rules.gap);
+      }
+    }
+  });
+
+  it("beds a ward's name deeper on paper the further the city is seen from", () => {
+    // Bug: city-scale ward names given the same thin bed as a town's, lost among roofs.
+    const placed = place(bare([district([0, 0], null)])).placed;
+    const beds = (city: number) => {
+      const sink = createOpList();
+      labelOps(placed, sink, [250, 240, 220], city);
+      return sink.layers.letters.filter((op) => op.t === "glyph" && op.halo !== undefined);
+    };
+    const [town, city] = [beds(0), beds(1)];
+    expect(city.length).toBeGreaterThan(town.length);
+    const widest = (ops: typeof town) => Math.max(...ops.map((op) => (op.t === "glyph" ? (op.halo ?? 0) : 0)));
+    expect(widest(city)).toBeGreaterThan(widest(town));
   });
 });
