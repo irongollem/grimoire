@@ -140,6 +140,11 @@ ALTER TABLE ONLY public.locations
     ADD CONSTRAINT locations_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: locations locations_drop_stale_map_recipe; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER locations_drop_stale_map_recipe BEFORE UPDATE ON public.locations FOR EACH ROW WHEN (((new.map_url IS DISTINCT FROM old.map_url) AND (NOT (new.map_recipe IS DISTINCT FROM old.map_recipe)))) EXECUTE FUNCTION public.drop_stale_map_recipe();
+
+--
 -- Name: locations locations_enforce_quota; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER locations_enforce_quota BEFORE INSERT ON public.locations FOR EACH ROW EXECUTE FUNCTION public.enforce_quota();

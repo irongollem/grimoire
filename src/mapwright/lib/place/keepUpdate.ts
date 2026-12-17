@@ -60,8 +60,9 @@ export function keepUpdate(input: KeepInput): { update: KeepUpdate; clamped: num
       grid_calibration: null,
       map_pins: pins,
       map_scale: scaleFor(newView, unit),
-      // An interface has no index signature, so it does not satisfy Json on its own.
-      map_recipe: storedRecipe(recipe) as unknown as Json,
+      // `keptAt` makes this recipe differ from the stored one even when no slider moved: the database drops a recipe
+      // whose picture changes underneath it. An interface has no index signature, so it does not satisfy Json.
+      map_recipe: { ...storedRecipe(recipe), keptAt: new Date().toISOString() } as unknown as Json,
     },
     clamped,
   };

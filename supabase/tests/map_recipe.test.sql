@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(13);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 values
@@ -72,6 +72,30 @@ select ok(
   private.open_book_snapshot('14560000-0000-4000-8000-000000000010')::text ~ 'harmere.webp'
     and private.open_book_snapshot('14560000-0000-4000-8000-000000000010')::text !~ 'Secret shrine',
   'the published book carries the picture and nothing from the recipe');
+
+-- The recipe describes the picture in map_url.
+update public.locations set name = 'Harmere-on-Sea' where id = '14560000-0000-4000-8000-000000000050';
+update public.locations
+  set map_url = 'https://example.invalid/kept-again.webp', map_recipe = map_recipe || '{"keptAt": "2026-12-17T12:00:00Z"}'
+  where id = '14560000-0000-4000-8000-000000000050';
+select is(
+  (select map_recipe ->> 'keptAt' from public.locations where id = '14560000-0000-4000-8000-000000000050'),
+  '2026-12-17T12:00:00Z', 'a Keep brings its own recipe with its picture, and it stays');
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"14560000-0000-4000-8000-000000000001","role":"authenticated"}', true);
+update public.locations set map_url = 'https://example.invalid/my-own.webp' where id = '14560000-0000-4000-8000-000000000050';
+select is(
+  (select map_recipe from public.locations where id = '14560000-0000-4000-8000-000000000050'),
+  null::jsonb, 'a picture written over a generated map takes the recipe with it');
+reset role;
+
+update public.locations set map_recipe = '{"maker": "town", "hand": "quill", "paint": "flat", "town": {"seed": 7}}'
+  where id = '14560000-0000-4000-8000-000000000050';
+update public.locations set map_url = null where id = '14560000-0000-4000-8000-000000000050';
+select is(
+  (select map_recipe from public.locations where id = '14560000-0000-4000-8000-000000000050'),
+  null::jsonb, 'and so does removing the picture');
 
 select * from finish();
 rollback;
