@@ -83,6 +83,7 @@
           :recipe="preview.recipe.value"
           :units="preview.units.value"
           :disabled="locked"
+          :standing="preview.busy.value || preview.failure.value ? null : preview.result.value?.souls"
           @change="preview.change"
           @restyle="preview.restyle"
           @units="preview.setUnits"

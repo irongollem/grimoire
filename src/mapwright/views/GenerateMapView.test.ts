@@ -214,6 +214,19 @@ describe("GenerateMapView", () => {
     expect(wrapper.text()).not.toContain("changed elsewhere");
   });
 
+  it("says how many the ground holds when the slider asks for more, and not while a drawing is on its way", async () => {
+    env.place = { ...town, location_type: "city" };
+    const wrapper = screen();
+    await flushPromises();
+    await land();
+    expect(wrapper.text()).toContain("This ground holds about 2,800 souls.");
+    await button(wrapper, "Reroll").trigger("click");
+    expect(wrapper.text()).not.toContain("This ground holds");
+    env.replies.at(-1)?.({ bitmap: { width: 4, height: 3, close: vi.fn() }, view: {}, band: "city", souls: 11_900 });
+    await flushPromises();
+    expect(wrapper.text()).not.toContain("This ground holds");
+  });
+
   it("says rolling is free and uses no AI, and never says Generate", async () => {
     const wrapper = screen();
     await flushPromises();

@@ -11,6 +11,7 @@
       @input="(at) => $emit('change', { population: soulsAtSlider(at) }, 'draft')"
       @commit="(at) => $emit('change', { population: soulsAtSlider(at) }, 'final')"
     />
+    <p v-if="holds" class="-mt-2 text-caption text-muted-foreground" role="status">{{ holds }}</p>
 
     <div class="flex flex-col items-start gap-1">
       <RecipeSlider
@@ -68,10 +69,12 @@ import type { PlaceRecipe } from "@/mapwright/public/placeRecipe";
 import type { TownRecipe } from "@/mapwright/public/town";
 import { SLIDER_STEPS, sliderAtSouls, soulsAtSlider } from "@/mapwright/lib/town/populationScale";
 
-const { recipe, units, disabled = false } = defineProps<{
+const { recipe, units, disabled = false, standing = null } = defineProps<{
   recipe: PlaceRecipe;
   units: MapUnits;
   disabled?: boolean;
+  /** The souls standing on the drawing of this recipe; null while there is none to speak of. */
+  standing?: number | null;
 }>();
 
 const emit = defineEmits<{
@@ -91,6 +94,13 @@ const SHAPE_SLIDERS = [
 
 const percent = (share: number) => Math.round(share * 100);
 const soulsText = (at: number) => `${soulsAtSlider(at).toLocaleString("en-US")} souls`;
+
+/** Rough land holds fewer than the slider asks. A few dwellings short is rounding, not a full map. */
+const holds = computed(() => {
+  const asked = recipe.town.population;
+  if (standing === null || standing >= asked - Math.max(50, asked * 0.05)) return null;
+  return `This ground holds about ${(Math.round(standing / 100) * 100).toLocaleString("en-US")} souls.`;
+});
 
 function orderText(at: number): string {
   if (recipe.town.order === null && at === percent(UNSET_ORDER)) return "The town chooses";

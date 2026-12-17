@@ -57,4 +57,17 @@ describe("startingRecipe", () => {
     const recipe = startingRecipe({ ...place, terrain: "desert" });
     expect(parsePlaceRecipe(recipe)).toEqual(recipe);
   });
+
+  it.each([
+    ["mountains", { form: "mountains" }],
+    ["hills", { form: "hills" }],
+    ["coast", { sea: {} }],
+    ["wetland", { wet: 1 }],
+    ["plains", undefined],
+    ["forest", undefined],
+    ["desert", undefined],
+    [null, undefined],
+  ] as const)("puts a %s town on its ground (bug: a coastal or mountain town opens on a flat inland sheet)", (terrain, land) => {
+    expect(town({ terrain }).land).toEqual(land);
+  });
 });

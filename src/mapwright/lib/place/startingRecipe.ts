@@ -10,6 +10,7 @@ import {
   DEFAULT_SLIDER,
   type TownMapRecipe,
 } from "@/mapwright/public/placeRecipe";
+import type { TownLand } from "@/mapwright/public/town";
 import type { Climate, Terrain } from "@/types/calendar.types";
 import type { LocationType } from "@/types/location.types";
 
@@ -29,6 +30,13 @@ export interface StartingPlace {
   terrain: Terrain | null;
 }
 
+/** What the place's terrain does to the ground; plains, forest, desert and none leave today's ground. */
+function landFor(terrain: Terrain | null): TownLand | undefined {
+  if (terrain === "mountains" || terrain === "hills") return { form: terrain };
+  if (terrain === "coast") return { sea: {} };
+  return terrain === "wetland" ? { wet: 1 } : undefined;
+}
+
 function greeneryFor(climate: Climate | null, terrain: Terrain | null): number {
   // Dry and frozen outrank wooded: a polar forest is still thin.
   if (terrain === "desert" || climate === "arid" || climate === "polar") return BARE;
@@ -39,6 +47,7 @@ export function startingRecipe(place: StartingPlace): TownMapRecipe {
   const { id, locationType, settlementAncestorType, climate, terrain } = place;
   const sizedBy = locationType === "district" ? settlementAncestorType : locationType;
   const dry = terrain === "desert" || climate === "arid";
+  const land = landFor(terrain);
   return {
     maker: "town",
     hand: DEFAULT_HAND,
@@ -54,6 +63,7 @@ export function startingRecipe(place: StartingPlace): TownMapRecipe {
       greenery: greeneryFor(climate, terrain),
       locks: [],
       ...(dry && { site: { rivers: [] } }),
+      ...(land && { land }),
     },
   };
 }

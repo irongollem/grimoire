@@ -4,8 +4,8 @@
 import { tierOf } from "@/lib/locations/tiers";
 import { MAX_SOULS, MIN_SOULS, clamp } from "@/mapwright/lib/town/params";
 import { HANDS, PAINTS, type Hand, type Paint } from "@/mapwright/public/ink";
-import { MAX_TEXT, isCoord, isLock, isNumber, isPoint, isText } from "@/mapwright/public/lockShape";
-import { TOWN_PIN_KINDS, type TownRecipe, type TownSite } from "@/mapwright/public/town";
+import { MAX_COORD, MAX_TEXT, isCoord, isLock, isNumber, isPoint, isText } from "@/mapwright/public/lockShape";
+import { TOWN_PIN_KINDS, type TownLand, type TownRecipe, type TownSite } from "@/mapwright/public/town";
 import { TOWN_STROKES, type Pin, type Stroke } from "@/mapwright/public/types";
 import type { Location, LocationType } from "@/types/location.types";
 
@@ -34,6 +34,7 @@ const MAX_RIVERS = 8;
 const MAX_RIVER_WIDTH = 500;
 const MAX_ROADS = 32;
 const MAX_COAST_POINTS = 200;
+const MIN_SEA_DISTANCE = 150;
 const MAX_NAMES = 2_000;
 /** Any angle, however many turns it was written with. */
 const MAX_BEARING = 100;
@@ -101,6 +102,24 @@ function parseSite(raw: unknown): TownSite | undefined {
   return site;
 }
 
+const LAND_FORMS = ["lowland", "hills", "mountains"] as const;
+
+function parseLand(raw: unknown): TownLand | undefined {
+  if (!isObject(raw)) return undefined;
+  const land: TownLand = {};
+  if (isOneOf(raw.form, LAND_FORMS)) land.form = raw.form;
+  if (isNumber(raw.wet)) land.wet = Math.min(1, Math.max(0, raw.wet));
+  // An empty sea is a statement (a coast, on a side the seed picks), so it is kept.
+  if (isObject(raw.sea)) {
+    const { bearing, distance } = raw.sea;
+    land.sea = {
+      ...(isNumber(bearing) && Math.abs(bearing) <= MAX_BEARING && { bearing }),
+      ...(isNumber(distance) && { distance: clamp(distance, MIN_SEA_DISTANCE, MAX_COORD) }),
+    };
+  }
+  return land;
+}
+
 function parseNames(raw: unknown): Record<string, string> | undefined {
   if (!isObject(raw)) return undefined;
   const texts = Object.entries(raw).filter((e): e is [string, string] => typeof e[1] === "string");
@@ -115,6 +134,7 @@ export function parsePlaceRecipe(raw: unknown): PlaceRecipe | null {
   const slider = (v: unknown) => (isNumber(v) ? clamp(v, 0, 1) : DEFAULT_SLIDER);
   const site = parseSite(town.site);
   const names = parseNames(town.names);
+  const land = parseLand(town.land);
   return {
     maker: "town",
     hand: isOneOf(raw.hand, HANDS) ? raw.hand : DEFAULT_HAND,
@@ -130,6 +150,7 @@ export function parsePlaceRecipe(raw: unknown): PlaceRecipe | null {
       greenery: slider(town.greenery),
       locks: listOf(town.locks, isLock, MAX_LOCKS),
       ...(site && { site }),
+      ...(land && { land }),
       ...(names && { names }),
     },
   };

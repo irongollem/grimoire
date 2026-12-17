@@ -106,6 +106,24 @@ describe("parsePlaceRecipe", () => {
   });
 });
 
+describe("the land field", () => {
+  const land = { form: "hills", wet: 0.5, sea: { bearing: 1.5, distance: 900 } };
+
+  it("survives a store and reload (bug: a reopened coastal town has lost its sea)", () => {
+    const kept = storedRecipe(parsePlaceRecipe(stored({ land }))!);
+    expect(parsePlaceRecipe(JSON.parse(JSON.stringify(kept)))!.town.land).toEqual(land);
+  });
+
+  it("keeps an empty sea (bug: a coast with no side given reloads inland)", () => {
+    expect(parsed({ land: { sea: {} } }).land).toEqual({ sea: {} });
+  });
+
+  it("drops broken values (bug: a NaN shore or an unknown form reaches the generator)", () => {
+    expect(parsed({ land: { form: "cliffs", wet: 7, sea: { bearing: "west", distance: null } } }).land).toEqual({ wet: 1, sea: {} });
+    expect(parsed({ land: "coast" }).land).toBeUndefined();
+  });
+});
+
 describe("storedRecipe", () => {
   const recipe = (s: object | undefined) => parsePlaceRecipe(stored({ site: s }))!;
 
