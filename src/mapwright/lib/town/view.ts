@@ -12,6 +12,7 @@ import {
   soulsAtBorn,
   WALL_RINGS,
 } from "@/mapwright/lib/town/params";
+import { servedOf } from "@/mapwright/lib/town/served";
 import { SLIDER_STEPS, soulsAtSlider } from "@/mapwright/lib/town/populationScale";
 import type { Lot, Road, RoadClass, TownBand, TownModel } from "@/mapwright/public/town";
 import { ROAD_CLASSES } from "@/mapwright/public/town";
@@ -48,22 +49,22 @@ function latest<T extends Dated>(entries: readonly T[], t: number): T[] {
   return entries.filter((entry) => entry.born <= t).slice(-1);
 }
 
-/** The stretches of the road that exist at `t`. The first keeps the road's id, so what refers to it still does. */
-function roadPiecesAt(road: Road, t: number): Road[] {
-  const spans: [from: number, to: number][] = [];
-  let from = 0;
-  for (let i = 0; i <= road.points.length; i++) {
-    if (i < road.points.length && road.since[0][i] <= t) continue;
-    if (i - from >= 2) spans.push([from, i]);
-    from = i + 1;
+/** The stretches of the road drawn at `t`. The first keeps the road's id, so what refers to it still does. */
+function roadPiecesAt(road: Road, from: Float64Array, t: number): Road[] {
+  const spans: [start: number, end: number][] = [];
+  let start = 0;
+  for (let i = 0; i <= from.length; i++) {
+    if (i < from.length && from[i] <= t) continue;
+    if (i > start) spans.push([start, i + 1]);
+    start = i + 1;
   }
-  return spans.map(([start, end], n) => {
+  return spans.map(([first, end], n) => {
     const [trail, lane, street, avenue] = road.since;
     return {
       ...road,
       id: n === 0 ? road.id : `${road.id}:${n}`,
-      points: road.points.slice(start, end),
-      since: [trail.slice(start, end), lane.slice(start, end), street.slice(start, end), avenue.slice(start, end)],
+      points: road.points.slice(first, end),
+      since: [trail.slice(first, end), lane.slice(first, end), street.slice(first, end), avenue.slice(first, end)],
     };
   });
 }
@@ -79,6 +80,8 @@ export function townAt(model: TownModel, t: number): TownModel {
   const wards = model.wards.filter(born);
   const live = new Set(wards.map((ward) => ward.id));
   // A house can be older than the ward it will belong to; until then it belongs to none.
+  const served = servedOf(model);
+  const shown = (date: number | undefined) => date === undefined || date <= t;
   const inLiveWard = <T extends { ward: string | null }>(entry: T): T => ({
     ...entry,
     ward: entry.ward !== null && live.has(entry.ward) ? entry.ward : null,
@@ -86,11 +89,11 @@ export function townAt(model: TownModel, t: number): TownModel {
   return {
     ...model,
     dwellingBorn: model.dwellingBorn.filter((when) => when <= t),
-    roads: model.roads.flatMap((road) => roadPiecesAt(road, t)),
+    roads: model.roads.flatMap((road) => roadPiecesAt(road, served.roads.get(road) as Float64Array, t)),
     bridges: model.bridges
       .map((bridge) => ({ ...bridge, stages: latest(bridge.stages, t) }))
       .filter((bridge) => bridge.stages.length > 0),
-    blocks: model.blocks.filter(standing).map(inLiveWard),
+    blocks: model.blocks.filter((block) => standing(block) && shown(served.blocks.get(block.id))).map(inLiveWard),
     lots: model.lots
       .filter(born)
       .map(inLiveWard)
@@ -100,6 +103,7 @@ export function townAt(model: TownModel, t: number): TownModel {
       .map((landmark) => ({ ...landmark, stages: latest(landmark.stages, t) }))
       .filter((landmark) => landmark.stages.length > 0),
     squares: model.squares
+      .filter((square) => shown(served.greens.get(square.id)))
       .map((square) => ({ ...square, stages: latest(square.stages, t) }))
       .filter((square) => square.stages.length > 0),
     walls: model.walls.filter(born),
@@ -111,6 +115,11 @@ export function townAt(model: TownModel, t: number): TownModel {
       trees: grown,
     },
     labels: model.labels
+      .filter((label) => {
+        if (label.kind === "street") return shown(served.streetNames.get(label.ref));
+        if (label.kind === "district") return shown(served.quarterNames.get(label.id));
+        return label.kind !== "square" || shown(served.greens.get(label.ref));
+      })
       .map((label) => ({ ...label, texts: latest(label.texts, t) }))
       .filter((label) => label.texts.length > 0),
   };

@@ -3,7 +3,9 @@
  * later moment never changes what an earlier one showed. Each part of the model has a date, so a bug that drops or
  * edits one only at a large population (a ward past 20,000 souls, a lot born late) is invisible on a small town:
  * these towns grow to 50,000 and every part is compared at every band, against a cut written here from the
- * model's own dates and not from view.ts.
+ * model's own dates and not from view.ts. Roads, blocks, greens and names are also held back until something
+ * needs them (served.ts): of those the cut by date is the most that may show, the great roads show all of it,
+ * and a street a house fronts onto may never be held back.
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import { generateTown, townOnGround } from "@/mapwright/lib/town/generate";
@@ -35,7 +37,12 @@ const riverPins: Pin[] = [
   { id: "mill", kind: "mill", x: -300, y: 75 },
   { id: "docks", kind: "docks", x: 120, y: 75 },
 ];
-const flatRiver = () => testGround({ river: { y: 60, halfWidth: 12 } });
+/** The flat test ground, with a height grid as fine as real ground's, which the reach grid takes its step from. */
+function flatRiver() {
+  const ground = testGround({ river: { y: 60, halfWidth: 12 } });
+  const cols = 313;
+  return { ...ground, heightGrid: { x0: -2496, y0: -2496, step: 16, cols, rows: cols, values: Array<number>(cols * cols).fill(5) } };
+}
 const site = { rivers: [{ enter: [-1500, 40] as [number, number], leave: [1500, 90] as [number, number], width: 24 }] };
 
 const SEEDS: { name: string; make: () => TownModel }[] = [
@@ -109,6 +116,53 @@ function cut(m: TownModel, t: number): TownModel {
     },
     labels: m.labels.map((l) => ({ ...l, texts: lastBorn(l.texts, t) })).filter((l) => l.texts.length),
   };
+}
+
+/** The parts a moment may hold back for want of a house, checked one by one instead of as a whole. */
+const HELD_BACK = new Set<keyof TownModel>(["roads", "blocks", "squares", "labels"]);
+
+const through = (r: Road) => r.kind === "arterial" || r.kind === "bridge";
+const edgesOf = (roads: readonly Road[]) =>
+  roads.flatMap((r) =>
+    r.points
+      .slice(1)
+      .map((p, i) => `${r.id.split(":")[0]} ${r.points[i]} ${p} ${r.since.map((s) => `${s[i]},${s[i + 1]}`)}`),
+  );
+
+/** What of the moment breaks the bounds the dates set on what may be held back. */
+function beyond(m: TownModel, shown: TownModel, wanted: TownModel, t: number): string[] {
+  const out: string[] = [];
+  const dated = new Set(edgesOf(wanted.roads));
+  const drawn = new Set(edgesOf(shown.roads));
+  for (const e of drawn) if (!dated.has(e)) out.push(`road edge ${e} shows before its date`);
+  for (const e of edgesOf(wanted.roads.filter(through))) if (!drawn.has(e)) out.push(`great road edge ${e} is held back`);
+  for (const key of ["blocks", "squares", "labels"] as const) {
+    const allowed = new Set(wanted[key].map((x) => JSON.stringify(x)));
+    for (const x of shown[key]) if (!allowed.has(JSON.stringify(x))) out.push(`${key} ${x.id} is not the dated one`);
+  }
+
+  // A lot's frontage lies on its street, so the stretch of that street in front of it must be drawn.
+  const roads = new Map(m.roads.map((r) => [r.id, r]));
+  const points = new Set(shown.roads.flatMap((r) => r.points.map((p) => `${r.id.split(":")[0]} ${p}`)));
+  for (const lot of m.lots) {
+    const road = roads.get(lot.road);
+    if (lot.born > t || !road) continue;
+    const [[ax, ay], [bx, by]] = lot.frontage;
+    const [x, y] = [(ax + bx) / 2, (ay + by) / 2];
+    let best = 14;
+    let at = -1;
+    for (let i = 0; i + 1 < road.points.length; i++) {
+      const [[px, py], [qx, qy]] = [road.points[i], road.points[i + 1]];
+      const share = Math.max(0, Math.min(1, ((x - px) * (qx - px) + (y - py) * (qy - py)) / ((qx - px) ** 2 + (qy - py) ** 2 || 1)));
+      const gap = Math.hypot(x - px - share * (qx - px), y - py - share * (qy - py));
+      if (gap < best) [best, at] = [gap, i];
+    }
+    if (at < 0 || Math.max(road.since[0][at], road.since[0][at + 1]) > t) continue;
+    if (!points.has(`${road.id} ${road.points[at]}`) || !points.has(`${road.id} ${road.points[at + 1]}`)) {
+      out.push(`lot ${lot.id} fronts an undrawn stretch of ${road.id}`);
+    }
+  }
+  return out;
 }
 
 // ---- What a later moment may not change ----
@@ -264,17 +318,18 @@ describe.each(SEEDS)("growth is identity: $name", ({ make }) => {
     expect(model.capacity).toBeGreaterThan(49000);
   });
 
-  it("shows, at every population, exactly the full model cut at that moment", () => {
+  it("shows, at every population, the full model cut at that moment, less only what nothing needs yet", () => {
     const failures: string[] = [];
     for (const p of POPULATIONS) {
       const t = bornForPopulation(p);
       const shown = townAt(model, t);
       const wanted = cut(model, t);
       for (const key of Object.keys(wanted) as (keyof TownModel)[]) {
-        if (!same(shown[key], wanted[key])) failures.push(`${p} souls: ${key} differs from the cut`);
+        if (!HELD_BACK.has(key) && !same(shown[key], wanted[key])) failures.push(`${p} souls: ${key} differs from the cut`);
       }
+      for (const lapse of beyond(model, shown, wanted, t)) failures.push(`${p} souls: ${lapse}`);
     }
-    expect(failures).toEqual([]);
+    expect(failures.slice(0, 20)).toEqual([]);
   }, 120_000);
 
   it("never changes or loses at a later population what an earlier one showed", () => {

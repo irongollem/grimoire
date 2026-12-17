@@ -9,6 +9,8 @@ import type { Point } from "@/mapwright/public/types";
 
 function town(over: Partial<TownModel> = {}): TownModel {
   const grid = { x0: 0, y0: 0, step: 1, cols: 0, rows: 0, values: [] };
+  // Houses everywhere from the start, so nothing is held back for want of them (served.test.ts has that rule).
+  const reach = { x0: -1000, y0: -1000, step: 100, cols: 21, rows: 21, values: Array<number>(441).fill(0) };
   return {
     metresPerUnit: 1,
     bounds: { x0: -1000, y0: -1000, x1: 1000, y1: 1000 },
@@ -27,7 +29,7 @@ function town(over: Partial<TownModel> = {}): TownModel {
     wards: [],
     water: [],
     outskirts: { fields: [], hedges: [], trees: [], relief: [] },
-    ground: { reach: grid, height: grid, cover: grid },
+    ground: { reach, height: grid, cover: grid },
     labels: [],
     notes: [],
     ...over,
@@ -36,8 +38,9 @@ function town(over: Partial<TownModel> = {}): TownModel {
 
 const along = (count: number): Point[] => Array.from({ length: count }, (_, i) => [i, 0]);
 
+// A great road, so it is drawn whether or not anyone lives beside it (served.test.ts has the rest).
 function road(since: Road["since"]): Road {
-  return { id: "r", way: "w", kind: "street", points: along(since[0].length), since };
+  return { id: "r", way: "w", kind: "arterial", points: along(since[0].length), since };
 }
 
 /** A road whose vertices are trails from these dates and never more. */
@@ -86,7 +89,11 @@ describe("townAt", { timeout: 60_000 }, () => {
       id,
       born,
       gone,
-      ring: [],
+      ring: [
+        [0, 0],
+        [200, 0],
+        [200, 200],
+      ] as Point[],
       parent: null,
       ward: null,
       locked: false,
