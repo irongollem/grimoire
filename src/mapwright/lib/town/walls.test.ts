@@ -52,25 +52,31 @@ describe("contourWalls", { timeout: 60_000 }, () => {
     const low = wallsOn(testGround(), { fortification: 0.39 });
     const high = wallsOn(testGround(), { fortification: 0.41 });
     expect(low.map((c) => c.ring)).toEqual([0]);
-    expect(high.map((c) => c.ring)).toEqual([0, 1]);
+    expect(high.map((c) => c.ring)).toEqual([0, 1, 2]);
     expect(high[0].runs).toEqual(low[0].runs);
     expect(high[0].born).toBeCloseTo(0.68 - 0.36 * 0.41, 9);
     expect(wallsOn(testGround(), { fortification: 0 })).toEqual([]);
   });
 
-  it("earns a third ring only with high fortification, built last and inside the clock", () => {
-    // Bug: a third ring for a lightly fortified town, or one born past the end of the clock.
-    const some = wallsOn(testGround(), { fortification: 0.69 });
-    const most = wallsOn(testGround(), { fortification: 0.71 });
-    expect(some.map((c) => c.ring)).toEqual([0, 1]);
+  it("earns a third ring from ordinary fortification, built last and inside the clock", () => {
+    // Bug: a third ring only for a heavily fortified town, so a grown city at the default shows two; or one born past the clock.
+    const some = wallsOn(testGround(), { fortification: 0.39 });
+    const most = wallsOn(testGround(), { fortification: 0.41 });
+    const more = wallsOn(testGround(), { fortification: 1 });
+    expect(some.map((c) => c.ring)).toEqual([0]);
     expect(most.map((c) => c.ring)).toEqual([0, 1, 2]);
     expect(most[2].born).toBeGreaterThan(most[1].born);
-    for (const f of [0.7, 1]) {
-      for (const c of wallsOn(testGround(), { fortification: f }))
-        expect(c.born).toBeLessThanOrEqual(1.3);
+    expect(more[2].born).toBeGreaterThan(more[1].born);
+    for (const f of [0.4, 0.5, 1]) {
+      for (const c of wallsOn(testGround(), { fortification: f })) expect(c.born).toBeLessThanOrEqual(1.3);
     }
-    // The inner rings stay where they were.
-    expect(most[1].runs).toEqual(some[1].runs);
+    // The two inner rings stay where they were whatever the fortification.
+    expect(most[1].runs).toEqual(more[1].runs);
+    // The outer ring goes up round what has grown by the time it is built: built earlier, it is smaller.
+    // Bug: a fixed outer edge, round empty ground in a city that walls early.
+    const mean = (c: (typeof most)[number]) => c.runs.flat().reduce((sum, [x, y]) => sum + Math.hypot(x, y), 0) / c.runs.flat().length;
+    expect(more[2].born).toBeLessThan(most[2].born);
+    expect(mean(more[2])).toBeLessThan(mean(most[2]));
   });
 
   it("closes a ring that nothing interrupts", () => {

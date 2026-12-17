@@ -18,6 +18,7 @@ import {
   soulsAtBorn,
   type Tuning,
   WALL_RINGS,
+  wallEdge,
 } from "@/mapwright/lib/town/params";
 import type {
   Corridor,
@@ -341,8 +342,10 @@ export function contourWalls(input: WallInput): Corridor[] {
   // A run carried on to the water stops short of any landmark on the way.
   const reaches = (p: Point) => bank(p) && pushedOut(p, keepOut) === p;
 
-  const rings = WALL_RINGS.flatMap(({ raw, spacing }, ring) => {
+  const rings = WALL_RINGS.flatMap(({ spacing }, ring) => {
     const born = tuning.wallBorn[ring];
+    // The edge is where the town has grown to by the time the ring is built.
+    const raw = born === null ? 0 : wallEdge(ring, born);
     return born === null
       ? []
       : [

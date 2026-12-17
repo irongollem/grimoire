@@ -6,7 +6,7 @@
 import { rand01, stage, type StageKey } from "@/mapwright/lib/hash";
 import { nearestOnSegment } from "@/mapwright/lib/polyline";
 import { pointInRing, ringCentroid, segmentHit } from "@/mapwright/lib/town/geom";
-import { clamp, lerp, quantise, type Tuning } from "@/mapwright/lib/town/params";
+import { clamp, lerp, quantise, type Tuning, wallEdge } from "@/mapwright/lib/town/params";
 import { createSegmentIndex } from "@/mapwright/lib/town/spatial";
 import type { Claims, Frame, Ground, RawBuilding, RawLot, RawRoad, ToBorn } from "@/mapwright/lib/town/stageTypes";
 import { valueNoise2 } from "@/mapwright/lib/town/valueNoise";
@@ -74,10 +74,20 @@ interface Input {
 const tenth = (value: number): number => Math.round(value * 10) / 10 + 0;
 
 /** The land's own woods stay out of the town; the DM's brush does not ask where it is, only that it is dry. */
-const isWood = (ground: Ground, frame: Frame, x: number, y: number): boolean =>
+const isWood = (ground: Ground, frame: Frame, from: number, x: number, y: number): boolean =>
   ground.brushedForest(x, y)
     ? ground.waterGap(x, y) > 4
-    : ground.cover(x, y) > 0.5 && frame.sBase(x, y) > 1.3 && ground.waterGap(x, y) > 12;
+    : ground.cover(x, y) > 0.5 && frame.sBase(x, y) > from && ground.waterGap(x, y) > 12;
+
+/** Where the land's own woods begin, raw time: the canvas has them from about 1.2, and never inside the outermost wall. */
+const WOOD_RAW = 1.2;
+/** A wall is smoothed and jittered off its contour; woods start this far past it so none strays inside. */
+const WOOD_BEYOND_WALL = 0.05;
+
+function woodFrom(tuning: Tuning): number {
+  const born = tuning.wallBorn[2];
+  return born === null ? WOOD_RAW : Math.max(WOOD_RAW, wallEdge(2, born) + WOOD_BEYOND_WALL);
+}
 
 /** Ground a house or its plot takes, from the moment `born`. */
 interface Footprint {
@@ -150,6 +160,7 @@ function ringMeetsReserve(claims: Claims, ring: readonly Point[], margin: number
 
 function makeFields(input: Input, houses: readonly Footprint[]): { fields: Field[]; hedges: Hedge[] } {
   const { seed, ground, frame, claims, toBorn } = input;
+  const woods = woodFrom(input.tuning);
   const { bounds } = ground;
   const [cos, sin] = direction(rand01(seed, FIELD_ANGLE, 0, 0) * Math.PI);
 
@@ -212,7 +223,7 @@ function makeFields(input: Input, houses: readonly Footprint[]): { fields: Field
       // The outline catches a river passing through; the middle catches what lies wholly inside.
       const samples: Point[] = [...ring, [cx, cy]];
       if (
-        samples.some(([x, y]) => ground.waterGap(x, y) < 14 || ground.clear(x, y) > CLEARED || isWood(ground, frame, x, y)) ||
+        samples.some(([x, y]) => ground.waterGap(x, y) < 14 || ground.clear(x, y) > CLEARED || isWood(ground, frame, woods, x, y)) ||
         ringMeetsReserve(claims, ring, 8)
       ) {
         continue;
@@ -246,6 +257,7 @@ type Tree = [x: number, y: number, radius: number, born: number, gone: number, k
 
 function makeTrees(input: Input, houses: readonly Footprint[]): number[] {
   const { seed, tuning, ground, frame, claims, roads, lots, toBorn } = input;
+  const woods = woodFrom(tuning);
   const { bounds } = ground;
   const { plaza } = claims;
   const [cos, sin] = direction(plaza.angle);
@@ -283,7 +295,7 @@ function makeTrees(input: Input, houses: readonly Footprint[]): number[] {
       const y = iy * TREE_CELL + TREE_JITTER * rand01(seed, TREE_Y, ix, iy);
       // A brushed forest is planted at every node; the land's own woods leave one in five open.
       const open = rand01(seed, TREE_WOOD, ix, iy) >= 0.8 && !ground.brushedForest(x, y);
-      const wood = !open && isWood(ground, frame, x, y);
+      const wood = !open && isWood(ground, frame, woods, x, y);
       if (!wood) {
         // The roll against the densest rate first: it spares asking the ground about nearly every node.
         const roll = rand01(seed, TREE_LONE, ix, iy);

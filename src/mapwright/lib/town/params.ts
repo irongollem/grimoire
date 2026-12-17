@@ -41,14 +41,32 @@ const RADIUS_AT: readonly (readonly [raw: number, metres: number])[] = [
 ];
 
 /**
- * The wall rings a town can earn, inner first: the raw time of the edge each follows and the metres between its
- * vertices. Ring k exists only when the town grows to it and fortification pays for it (tune()).
+ * The wall rings a town can earn, inner first: the metres between its vertices, `raw` its outermost possible
+ * edge, and `edge`, the raw time of the edge it follows for each moment it can be built (born, raw), rising in
+ * both. The two inner rings are the old and the middle town's walls: they follow one edge whatever the
+ * fortification, so a slider that only moves when a ring goes up never moves where it stands (and the town is
+ * free to outgrow them, which is what the belts outside them are). The outer ring is the city's: it goes up
+ * round what the town has grown into by then plus about 140 m, so one built early is small and one built late is
+ * large; it was a fixed 1.3 (1,500 m) before, round empty ground in a city that walled early. Calibrated by
+ * measuring, over six seeds on real and flat ground and fortification 0.4 to 1, the raw time of the outermost
+ * non-farm lot born by the ring's born (about 1.17 to 1.28 on real ground) and adding 0.06. Ring k exists only
+ * when the town grows to it and fortification pays for it (tune()).
  */
-export const WALL_RINGS: readonly { raw: number; spacing: number }[] = [
-  { raw: 0.36, spacing: 44 },
-  { raw: 0.8, spacing: 60 },
-  { raw: 1.3, spacing: 80 },
-];
+export const WALL_RINGS: readonly { raw: number; spacing: number; edge: readonly (readonly [born: number, raw: number])[] }[] =
+  [
+    { raw: 0.36, spacing: 44, edge: [[0, 0.36]] },
+    { raw: 0.8, spacing: 60, edge: [[0, 0.8]] },
+    {
+      raw: 1.3,
+      spacing: 80,
+      edge: [
+        [1.04, 1.23],
+        [1.1, 1.255],
+        [1.16, 1.275],
+        [1.22, 1.29],
+      ],
+    },
+  ];
 
 /** Sprawl widens or narrows the town beyond this raw time; the old core never moves. */
 const CORE_RAW = 0.38;
@@ -63,6 +81,11 @@ function interpolate(rows: readonly (readonly [number, number])[], x: number, fr
     if (x <= b[from]) return a[to] + ((x - a[from]) / (b[from] - a[from])) * (b[to] - a[to]);
   }
   return rows[rows.length - 1][to];
+}
+
+/** The raw time ring `ring` of WALL_RINGS follows when it is built at `born`; the ends hold beyond the table. */
+export function wallEdge(ring: number, born: number): number {
+  return interpolate(WALL_RINGS[ring].edge, born, 0);
 }
 
 export function bornForPopulation(souls: number): number {
@@ -142,8 +165,9 @@ export function tune(recipe: TownRecipe): Tuning {
     wallBorn: [
       fortification >= 0.15 ? 0.68 - 0.36 * fortification : null,
       fortification >= 0.4 ? 1.06 - 0.36 * fortification : null,
-      // Only a heavily fortified city earns a third ring, and it goes up near the end of the clock.
-      fortification >= 0.7 ? 1.3 - 0.1 * fortification : null,
+      // Growth earns the third ring from ordinary fortification (0.4): it goes up late on the clock, and the more
+      // fortified the earlier, but always after the middle ring (1.22 to 1.04 against 0.92 to 0.70).
+      fortification >= 0.4 ? 1.34 - 0.3 * fortification : null,
     ],
     greenery: clamp(recipe.greenery, 0, 1),
   };

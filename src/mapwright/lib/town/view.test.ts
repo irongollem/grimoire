@@ -281,20 +281,69 @@ describe("roadRunsAt", { timeout: 60_000 }, () => {
 });
 
 describe("sheetFor", { timeout: 60_000 }, () => {
-  const lots = [lot("near", 0.1, 300), lot("far", 0.9, -600)];
+  // Both in the village band (born 0.3 is about 720 souls), where the frame is the wide one.
+  const lots = [lot("near", 0.1, 300), lot("far", 0.3, -600)];
 
-  it("frames the lots that exist, never narrower than a hamlet's sheet", () => {
-    // Bug: unbuilt lots widen the sheet. 2.4 * 300 + 160 = 880 and 2.4 * 600 + 160 = 1600.
+  it("frames a village on the lots that exist, never narrower than a hamlet's sheet", () => {
+    // Bug: unbuilt lots widen the sheet, or the village frame changed. 2.4 * 300 + 160 = 880 and 2.4 * 600 + 160 = 1600.
     const model = town({ lots });
     expect(sheetFor(model, 0, 1).width).toBe(420);
-    expect(sheetFor(model, 0.5, 1).width).toBeCloseTo(880);
-    expect(sheetFor(model, 1, 1).width).toBeCloseTo(1600);
+    expect(sheetFor(model, 0.2, 1).width).toBeCloseTo(880);
+    expect(sheetFor(model, 0.3, 1).width).toBeCloseTo(1600);
   });
 
   it("does not widen for a farm far out", () => {
     // Bug: one farm down a road shows a hamlet from a city's height.
     const farm = { id: "h", lot: "far", use: "farm" as const, zone: "farm" as const, parts: [], shade: 0, born: 0 };
-    expect(sheetFor(town({ lots, buildings: [farm] }), 1, 1).width).toBeCloseTo(880);
+    expect(sheetFor(town({ lots, buildings: [farm] }), 0.3, 1).width).toBeCloseTo(880);
+  });
+
+  it("fills a city's sheet with the built and walled area, a little countryside round it", () => {
+    // Bug: the sheet keeps the wide frame, so the city is half of it. The lots span 1000 x 600 m and the wall
+    // reaches 700 m out in x: the box is 1400 x 600, and a 1.5 sheet needs max(1400, 900) * 1.12 = 1568.
+    const wall = {
+      id: "w",
+      born: 0.5,
+      ring: 1,
+      kind: "stone" as const,
+      runs: [[[-700, 0], [700, 0]]] as Point[][],
+      gates: [],
+      towers: [],
+    };
+    const tall = (id: string, x: number, y: number): Lot => ({ ...lot(id, 0.5, x), frontage: [[x, y], [x, y]] });
+    const model = town({ lots: [tall("a", -500, -300), tall("b", 500, 300)], walls: [wall] });
+    const view = sheetFor(model, 0.9, 1.5);
+    expect(view.width).toBeCloseTo(1568);
+    expect(view.cx).toBeCloseTo(0);
+    expect(view.cy).toBeCloseTo(0);
+  });
+
+  it("frames the outermost wall standing, not one not yet built", () => {
+    // Bug: a wall born later widens the frame before it exists.
+    const ring = (n: number, born: number, r: number) => ({
+      id: `w${n}`,
+      born,
+      ring: n,
+      kind: "stone" as const,
+      runs: [[[-r, 0], [r, 0]]] as Point[][],
+      gates: [],
+      towers: [],
+    });
+    const model = town({ lots: [lot("a", 0.1, 100)], walls: [ring(0, 0.6, 300), ring(1, 0.95, 800)] });
+    expect(sheetFor(model, 0.8, 1).width).toBeCloseTo(600 * 1.12);
+    expect(sheetFor(model, 1, 1).width).toBeCloseTo(1600 * 1.12);
+  });
+
+  it("closes in without a jump across the village and town band edge, and across the city edge", () => {
+    // Bug: a switch of frame at 1,000 souls, so the picture jumps as the slider passes it.
+    const lotsAt = Array.from({ length: 40 }, (_, i) => lot(`l${i}`, 0.05 + i * 0.02, 20 * i));
+    const model = town({ lots: lotsAt });
+    for (const souls of [1000, 5000]) {
+      const before = sheetFor(model, bornForPopulation(souls - 1), 1.5);
+      const after = sheetFor(model, bornForPopulation(souls + 1), 1.5);
+      expect(Math.abs(after.width - before.width) / before.width).toBeLessThan(0.01);
+      expect(Math.abs(after.cx - before.cx)).toBeLessThan(5);
+    }
   });
 
   it("leans 35% of the way to the crossing", () => {

@@ -14,7 +14,7 @@ import { ringCentroid } from "@/mapwright/lib/town/geom";
 import { gradeRoads } from "@/mapwright/lib/town/grading";
 import { makeGround } from "@/mapwright/lib/town/ground";
 import { claimLandmarks } from "@/mapwright/lib/town/landmarks";
-import { holdClaims, layLocks, lockedThings, lockedTrees } from "@/mapwright/lib/town/locks";
+import { holdClaims, layLocks, lockedNames, lockedThings, lockedTrees } from "@/mapwright/lib/town/locks";
 import { makeLabels } from "@/mapwright/lib/town/names";
 import { makeOutskirts } from "@/mapwright/lib/town/outskirts";
 import { SOULS_PER_DWELLING, tune } from "@/mapwright/lib/town/params";
@@ -161,6 +161,7 @@ export function townOnGround(recipe: TownRecipe, ground: Ground): TownModel {
     siteName: recipe.site?.name,
     riverName: recipe.site?.rivers?.[0]?.name,
     overrides: recipe.names,
+    locked: lockedNames(recipe.locks),
     centre: frame.centre,
     crossing: frame.crossing,
     roads,
@@ -170,6 +171,7 @@ export function townOnGround(recipe: TownRecipe, ground: Ground): TownModel {
     walls: townWalls,
     wards,
     water: ground.water,
+    lots,
   });
 
   const model: TownModel = {

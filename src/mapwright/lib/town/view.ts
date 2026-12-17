@@ -2,7 +2,7 @@
  * A moment of a fully grown town. The model holds the whole history; these cut it at a time `t` on the born
  * clock without touching it, so one generated model serves every position of the population slider.
  */
-import { SOULS_PER_DWELLING, bandOf, clamp, lerp } from "@/mapwright/lib/town/params";
+import { SOULS_PER_DWELLING, bandOf, clamp, lerp, smoothstep, soulsAtBorn } from "@/mapwright/lib/town/params";
 import type { Road, RoadClass, TownBand, TownModel } from "@/mapwright/public/town";
 import { ROAD_CLASSES } from "@/mapwright/public/town";
 import type { Dated, Point, View } from "@/mapwright/public/types";
@@ -125,7 +125,33 @@ export function roadRunsAt(road: Road, t: number): { points: Point[]; roadClass:
   return runs;
 }
 
-/** The sheet framing the town at `t`, inside the model's bounds. `aspect` is width over height. */
+/** Souls over which a town's frame goes from the wide one to the tight one: the first stretch of the town band. */
+const TIGHT_FROM = 1000;
+const TIGHT_TO = 2000;
+/** The tight frame leaves this share of the built area's span as countryside on each side. */
+const BUILT_MARGIN = 0.06;
+
+/** The built area at `t`: the lots that are not farms and the outermost wall standing, as a box. */
+function builtBox(model: TownModel, t: number): { x0: number; y0: number; x1: number; y1: number } | null {
+  const farms = new Set(model.buildings.filter((b) => b.use === "farm").map((b) => b.lot));
+  const standing = model.walls.filter((w) => w.born <= t);
+  const outer = standing.reduce((most, w) => Math.max(most, w.ring), -1);
+  const points: Point[] = [
+    ...model.lots.filter((lot) => lot.born <= t && !farms.has(lot.id)).flatMap((lot) => lot.frontage),
+    ...standing.filter((w) => w.ring === outer).flatMap((w) => w.runs.flat()),
+  ];
+  if (points.length === 0) return null;
+  const xs = points.map((p) => p[0]);
+  const ys = points.map((p) => p[1]);
+  return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+}
+
+/**
+ * The sheet framing the town at `t`, inside the model's bounds. `aspect` is width over height. A hamlet or
+ * village is framed on the whole reach of its houses with a wide margin; from 1,000 souls to 2,000 the frame
+ * closes in, by degrees so the sheet never jumps at the band edge, until it is filled by the built and walled
+ * area with a modest margin and the outskirts run off the sheet.
+ */
 export function sheetFor(model: TownModel, t: number, aspect: number): View {
   const [x, y] = model.centre;
   let extent = 0;
@@ -138,10 +164,20 @@ export function sheetFor(model: TownModel, t: number, aspect: number): View {
     }
   }
   const { x0, y0, x1, y1 } = model.bounds;
-  const width = Math.min(Math.max(MIN_WIDTH, WIDTH_PER_EXTENT * extent + MARGIN), x1 - x0, (y1 - y0) * aspect);
+  const ground = Math.min(x1 - x0, (y1 - y0) * aspect);
+  let width = Math.min(Math.max(MIN_WIDTH, WIDTH_PER_EXTENT * extent + MARGIN), ground);
+  let cx = model.crossing ? lerp(x, model.crossing[0], CROSSING_LEAN) : x;
+  let cy = model.crossing ? lerp(y, model.crossing[1], CROSSING_LEAN) : y;
+  const built = builtBox(model, t);
+  const tight = smoothstep(TIGHT_FROM, TIGHT_TO, soulsAtBorn(t));
+  if (built && tight > 0) {
+    const span = Math.max(built.x1 - built.x0, (built.y1 - built.y0) * aspect);
+    const close = Math.min(Math.max(MIN_WIDTH, span * (1 + 2 * BUILT_MARGIN)), ground);
+    width = lerp(width, close, tight);
+    cx = lerp(cx, (built.x0 + built.x1) / 2, tight);
+    cy = lerp(cy, (built.y0 + built.y1) / 2, tight);
+  }
   const height = width / aspect;
-  const cx = model.crossing ? lerp(x, model.crossing[0], CROSSING_LEAN) : x;
-  const cy = model.crossing ? lerp(y, model.crossing[1], CROSSING_LEAN) : y;
   return {
     cx: clamp(cx, x0 + width / 2, x1 - width / 2),
     cy: clamp(cy, y0 + height / 2, y1 - height / 2),

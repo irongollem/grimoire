@@ -37,6 +37,7 @@ function input(over: Partial<Input> = {}): Input {
     walls: [],
     wards: [],
     water: [],
+    lots: [],
     ...over,
   };
 }
@@ -197,6 +198,29 @@ describe("labels", () => {
     expect(texts(labels, "town")).toEqual([{ born: 0, text: "Ashby" }]);
   });
 
+  it("holds a locked name in every stage, over the generated one and under the DM's own", () => {
+    // Bug: a lock whose names follow the seed, or one that overrules a rename the DM made after locking.
+    const roads = [road("a", "w", [0, 0], [0.1, 0.3, NEVER, NEVER])];
+    const locked = new Map([["street:w", [{ born: 0.5, text: "Old Lane" }, { born: 0.9, text: "Old Street" }]]]);
+    const held = makeLabels(input({ roads, stems: new Map([["w", "Salt"]]), locked }));
+    expect(texts(held, "street:w")).toEqual([{ born: 0.5, text: "Old Lane" }, { born: 0.9, text: "Old Street" }]);
+    const renamed = makeLabels(input({ roads, locked, overrides: { "street:w": "The Shambles" } }));
+    expect(texts(renamed, "street:w")).toEqual([{ born: 0.5, text: "The Shambles" }, { born: 0.9, text: "The Shambles" }]);
+  });
+
+  it("letters a locked short way, and gives a generated way that would take its stem the next word", () => {
+    // Bug: a locked name left off a way too short to be named, or two ways with one stem.
+    const long = road("z", "gen", [0, 300], [0.1, NEVER, NEVER, NEVER]);
+    const stub: Road = { ...road("s", "stub", [0, 0], [0.1, NEVER, NEVER, NEVER]), points: [[0, 0], [30, 0]] };
+    const stem = "Cobbler";
+    const clash = makeLabels(input({ roads: [long], stems: new Map([["gen", stem]]) }));
+    expect(texts(clash, "street:gen")[0].text).toBe("Cobbler Track");
+    const locked = new Map([["street:stub", [{ born: 0.1, text: "Cobbler Track" }]]]);
+    const labels = makeLabels(input({ roads: [stub, long], stems: new Map([["gen", stem]]), locked }));
+    expect(texts(labels, "street:stub")).toEqual([{ born: 0.1, text: "Cobbler Track" }]);
+    expect(texts(labels, "street:gen")[0].text).not.toBe("Cobbler Track");
+  });
+
   it("gives the site's river name to the widest river only", () => {
     // Bug: the first river in the array taking the name.
     const labels = makeLabels(input({ water: [river(-300, 6), river(300, 12)], riverName: "The Serre" }));
@@ -256,6 +280,17 @@ describe("labels", () => {
     expect(find(labels, "district:old-town")).toMatchObject({ at: [5, 0], texts: [{ born: 0.5, text: "Old Town" }] });
     // 60 m further along the 3-4-5 line from the centre through the crossing.
     expect(find(labels, "district:bridgefoot")).toMatchObject({ at: [66, 88], texts: [{ born: 0.7, text: "Bridgefoot" }] });
+  });
+
+  it("names Bridgefoot on its own bank of the river, with both ends of its span", () => {
+    // Bug: Bridgefoot attached to the nearest ward across the water, or its span running over the river.
+    const labels = makeLabels(
+      input({ crossing: [30, 40], water: [river(60, 4)], wards: [ward("market", 50, 0.2), ward("residential", 120, 0.2)] }),
+    );
+    const foot = find(labels, "district:bridgefoot");
+    expect(foot.ref).toBe("w120");
+    if (!foot.span) throw new Error("no span");
+    for (const [x] of foot.span) expect(x).toBeGreaterThan(60);
   });
 
   it("has no Bridgefoot when the centre is on the crossing", () => {

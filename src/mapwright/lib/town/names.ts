@@ -5,7 +5,7 @@
  */
 import { rand01, randInt, stage, type StageKey } from "@/mapwright/lib/hash";
 import { arcLengths } from "@/mapwright/lib/polyline";
-import { segmentHit } from "@/mapwright/lib/town/geom";
+import { ringCentroid, segmentHit } from "@/mapwright/lib/town/geom";
 import {
   BELT_NAMES,
   DEDICATIONS,
@@ -18,7 +18,7 @@ import {
 } from "@/mapwright/lib/town/nameParts";
 import { idAt, MAX_BORN, quantise } from "@/mapwright/lib/town/params";
 import { direction } from "@/mapwright/lib/trig";
-import type { Label, Landmark, Road, Square, Wall, Ward, WaterBody } from "@/mapwright/public/town";
+import type { Label, Landmark, Lot, Road, Square, Wall, Ward, WaterBody } from "@/mapwright/public/town";
 import type { Point, Seed } from "@/mapwright/public/types";
 
 const ST_TOWN = stage("town.names.town");
@@ -139,10 +139,28 @@ function freshStem(seed: Seed, at: Point, used: ReadonlySet<string>, taken: bool
   return stem;
 }
 
-function streetLabels(seed: Seed, roads: readonly Road[], stems: ReadonlyMap<string, string | null>): Label[] {
-  const used = new Set<string>();
-  const out: Label[] = [];
-  for (const way of waysOf(roads)) {
+const stemOf = (text: string) => text.slice(0, Math.max(0, text.lastIndexOf(" ")));
+
+/** One pass over the ways: each takes its stem, and a locked way is taken as given. */
+function lettered(
+  seed: Seed,
+  ways: readonly Way[],
+  stems: ReadonlyMap<string, string | null>,
+  locked: ReadonlyMap<string, Label["texts"]>,
+  reserved: ReadonlySet<string>,
+): { labels: Label[]; stemOfWay: Map<string, string> } {
+  const used = new Set<string>(reserved);
+  const labels: Label[] = [];
+  const stemOfWay = new Map<string, string>();
+  for (const way of ways) {
+    const highest = way.reached[way.reached.length - 1].highest;
+    const held = locked.get(`street:${way.id}`);
+    if (held) {
+      // Its own words, in every stage; the stem is spent so that no later way takes it.
+      used.add(stemOf(held[held.length - 1].text));
+      labels.push(label(`street:${way.id}`, "street", 40 + 5 * highest, way.id, held, null, way.main.points));
+      continue;
+    }
     const given = stems.get(way.id) ?? null;
     if (given === null && way.length < NAMED_LENGTH) continue;
     const at = way.main.points[0];
@@ -150,11 +168,30 @@ function streetLabels(seed: Seed, roads: readonly Road[], stems: ReadonlyMap<str
     if (given !== null && (FIXED_STEMS.has(given) || !used.has(given))) stem = given;
     else stem = freshStem(seed, at, used, given !== null);
     used.add(stem);
-    const texts = way.reached.map(({ born, highest }) => ({ born, text: `${stem} ${SUFFIXES[highest]}` }));
-    const highest = way.reached[way.reached.length - 1].highest;
-    out.push(label(`street:${way.id}`, "street", 40 + 5 * highest, way.id, texts, null, way.main.points));
+    stemOfWay.set(way.id, stem);
+    const texts = way.reached.map(({ born, highest: top }) => ({ born, text: `${stem} ${SUFFIXES[top]}` }));
+    labels.push(label(`street:${way.id}`, "street", 40 + 5 * highest, way.id, texts, null, way.main.points));
   }
-  return out;
+  return { labels, stemOfWay };
+}
+
+function streetLabels(
+  seed: Seed,
+  roads: readonly Road[],
+  stems: ReadonlyMap<string, string | null>,
+  locked: ReadonlyMap<string, Label["texts"]>,
+): Label[] {
+  const ways = waysOf(roads);
+  if (![...locked.keys()].some((id) => id.startsWith("street:"))) return lettered(seed, ways, stems, locked, new Set()).labels;
+  // A locked stem the generator would not have given its way is new to the town: no other way takes it. One the
+  // generator gives anyway is left to the pass as it was, so a lock just taken disturbs nothing.
+  const base = lettered(seed, ways, stems, new Map(), new Set()).stemOfWay;
+  const introduced = new Set<string>();
+  for (const [id, texts] of locked) {
+    if (!id.startsWith("street:")) continue;
+    for (const { text } of texts) if (stemOf(text) !== base.get(id.slice("street:".length))) introduced.add(stemOf(text));
+  }
+  return lettered(seed, ways, stems, locked, introduced).labels;
 }
 
 function waterLabels(seed: Seed, water: readonly WaterBody[], riverName: string | undefined): Label[] {
@@ -262,9 +299,14 @@ function spanThrough(from: Point, edges: readonly Segment[]): [Point, Point] | n
 
 /**
  * The bounds of a ward's name: the halfway lines to the other seeds (the wards are nearest-seed cells), a
- * circle where no neighbour closes the cell, and the river.
+ * circle where no neighbour closes the cell, and the barriers (the river and the walls), which a name never
+ * crosses: it stays on its ward's own bank and inside its own wall.
  */
-function wardEdges(ward: Ward, wards: readonly Ward[], water: readonly WaterBody[]): Segment[] {
+function wardEdges(
+  ward: Ward,
+  wards: readonly Ward[],
+  barriers: readonly Segment[],
+): Segment[] {
   const [x, y] = ward.seed;
   const edges = edgesOf(
     Array.from({ length: 2 * AXES }, (_, i): Point => {
@@ -287,12 +329,24 @@ function wardEdges(ward: Ward, wards: readonly Ward[], water: readonly WaterBody
       [mx + ux, my + uy],
     ]);
   }
-  for (const body of water) {
-    if (body.kind !== "river" || !body.course) continue;
-    const { points } = body.course;
-    for (let i = 1; i < points.length; i++) edges.push([points[i - 1], points[i]]);
-  }
+  edges.push(...barriers);
   return edges;
+}
+
+/** The river's centreline and banks and every wall, as edges a district's name keeps to one side of. */
+function barriersOf(walls: readonly Wall[], water: readonly WaterBody[]): Segment[] {
+  const lines: Point[][] = walls.flatMap((w) => w.runs);
+  for (const body of water) {
+    if (body.kind !== "river") continue;
+    if (body.course) lines.push(body.course.points);
+    lines.push(...body.banks);
+  }
+  return lines.flatMap((line) => line.slice(1).map((b, i): Segment => [line[i], b]));
+}
+
+/** Whether the straight way from `a` to `b` meets any of the edges. */
+function blocked(a: Point, b: Point, edges: readonly Segment[]): boolean {
+  return edges.some(([p, q]) => segmentHit(a, b, p, q) !== null);
 }
 
 /** Where the belt between two rings is widest as seen from the centre, and a span along it. */
@@ -331,6 +385,89 @@ function beltPlace(
   return { at, span: leftToRight([at[0] - dy * half, at[1] + dx * half], [at[0] + dy * half, at[1] - dx * half]) };
 }
 
+/** Lots looked at when choosing which bank of the river a ward mostly lies on. */
+const ANCHOR_TRIES = 40;
+/** A ward's span stops this share of the way out to its outermost lots. */
+const LOT_INSET = 0.9;
+/** A span shorter than this says nothing, so the ward is named at one point. */
+const LEAST_SPAN = 30;
+
+/**
+ * Where a ward's name goes, from the lots that make its ground (a ward's seed is only where its cell began, and
+ * the cell is not what got built): the lots on the bank most of them are on, the name on the one nearest their
+ * mean and a span along their long axis out to the outermost of them. Null when the ward has no lots.
+ */
+function placeFromLots(
+  centroids: readonly Point[],
+  barriers: readonly Segment[],
+): { at: Point; span: Label["span"] } | null {
+  if (centroids.length === 0) return null;
+  const sorted = [...centroids].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const every = Math.max(1, Math.floor(sorted.length / ANCHOR_TRIES));
+  let anchor = sorted[0];
+  let most = -1;
+  for (let i = 0; i < sorted.length; i += every) {
+    const reachable = sorted.filter((q) => !blocked(sorted[i], q, barriers)).length;
+    if (reachable > most) {
+      most = reachable;
+      anchor = sorted[i];
+    }
+  }
+  const side = sorted.filter((q) => !blocked(anchor, q, barriers));
+  const [mx, my] = mean(side);
+  let at = side[0];
+  let nearest = Infinity;
+  for (const q of side) {
+    const gap = (q[0] - mx) * (q[0] - mx) + (q[1] - my) * (q[1] - my);
+    if (gap < nearest) {
+      nearest = gap;
+      at = q;
+    }
+  }
+  let sxx = 0;
+  let sxy = 0;
+  let syy = 0;
+  for (const [x, y] of side) {
+    sxx += (x - mx) * (x - mx);
+    sxy += (x - mx) * (y - my);
+    syy += (y - my) * (y - my);
+  }
+  // The long axis of a 2 by 2 spread: the eigenvector of the larger root, level when there is no spread.
+  const half = (sxx - syy) / 2;
+  const big = (sxx + syy) / 2 + Math.sqrt(half * half + sxy * sxy);
+  let ax = sxy !== 0 ? sxy : sxx >= syy ? 1 : 0;
+  let ay = sxy !== 0 ? big - sxx : sxx >= syy ? 0 : 1;
+  const length = Math.sqrt(ax * ax + ay * ay);
+  if (length === 0) return { at: [at[0], at[1]], span: null };
+  ax /= length;
+  ay /= length;
+  let lo = at;
+  let hi = at;
+  let low = 0;
+  let high = 0;
+  for (const q of side) {
+    const t = (q[0] - at[0]) * ax + (q[1] - at[1]) * ay;
+    if (t < low) {
+      low = t;
+      lo = q;
+    }
+    if (t > high) {
+      high = t;
+      hi = q;
+    }
+  }
+  if (high - low < LEAST_SPAN) return { at: [at[0], at[1]], span: null };
+  // Each end a little in from the outermost lot, shortened until it is not cut off from the name's own point.
+  let ends: [Point, Point] = [lo, hi];
+  let share = LOT_INSET;
+  for (let tries = 0; tries < 8; tries++) {
+    ends = [lo, hi].map((q): Point => [at[0] + (q[0] - at[0]) * share, at[1] + (q[1] - at[1]) * share]) as [Point, Point];
+    if (!ends.some((end) => blocked(at, end, barriers))) break;
+    share *= 0.7;
+  }
+  return { at: [at[0], at[1]], span: leftToRight(ends[0], ends[1]) };
+}
+
 function districtLabels(
   seed: Seed,
   centre: Point,
@@ -338,8 +475,10 @@ function districtLabels(
   walls: readonly Wall[],
   wards: readonly Ward[],
   water: readonly WaterBody[],
+  lots: readonly Lot[],
 ): Label[] {
   const out: Label[] = [];
+  const barriers = barriersOf(walls, water);
   const add = (id: string, born: number, text: string, ref: string, at: Point, span: Label["span"]) => {
     if (born <= MAX_BORN) out.push(label(id, "district", 30, ref, [{ born, text }], at, null, span));
   };
@@ -374,12 +513,21 @@ function districtLabels(
       const at: Point = [crossing[0] + dx * k, crossing[1] + dy * k];
       const gap = (w: Ward) => (w.seed[0] - at[0]) * (w.seed[0] - at[0]) + (w.seed[1] - at[1]) * (w.seed[1] - at[1]);
       // It is no ward of its own, so it names a part of the one it lies in.
-      const home = [...wards].sort((a, b) => gap(a) - gap(b) || byText(a.id, b.id))[0];
+      // The nearest on its own side of the river and inside the same wall, else simply the nearest.
+      const byGap = [...wards].sort((a, b) => gap(a) - gap(b) || byText(a.id, b.id));
+      const home = byGap.find((w) => !blocked(w.seed, at, barriers)) ?? byGap[0];
       // Along the bank, across the road over the bridge.
       const hx = (-dy / length) * BRIDGEFOOT_HALF_SPAN;
       const hy = (dx / length) * BRIDGEFOOT_HALF_SPAN;
       if (home) {
-        const span = leftToRight([at[0] - hx, at[1] - hy], [at[0] + hx, at[1] + hy]);
+        // Shortened until neither end is cut off from the name's own point by the river or a wall.
+        let reach = 1;
+        for (let tries = 0; tries < 8; tries++) {
+          const ends: Point[] = [[at[0] - hx * reach, at[1] - hy * reach], [at[0] + hx * reach, at[1] + hy * reach]];
+          if (!ends.some((end) => blocked(at, end, barriers) || blocked(home.seed, end, barriers))) break;
+          reach *= 0.6;
+        }
+        const span = leftToRight([at[0] - hx * reach, at[1] - hy * reach], [at[0] + hx * reach, at[1] + hy * reach]);
         add("district:bridgefoot", BRIDGEFOOT_BORN, "Bridgefoot", home.id, at, span);
       }
     }
@@ -389,7 +537,10 @@ function districtLabels(
     if (ward.kind === "market" || ward.kind === "residential") continue;
     const id = idAt(`district:${ward.kind}:`, ward.seed[0], ward.seed[1]);
     const text = pick<string>(WARD_NAMES[ward.kind], seed, ST_WARD, ward.seed);
-    add(id, ward.born, text, ward.id, ward.seed, spanThrough(ward.seed, wardEdges(ward, wards, water)));
+    const own = lots.filter((lot) => lot.ward === ward.id).map((lot) => ringCentroid(lot.ring));
+    const placed = placeFromLots(own, barriers);
+    if (placed) add(id, ward.born, text, ward.id, placed.at, placed.span);
+    else add(id, ward.born, text, ward.id, ward.seed, spanThrough(ward.seed, wardEdges(ward, wards, barriers)));
   }
   return out;
 }
@@ -405,6 +556,8 @@ export function makeLabels(input: {
   siteName?: string;
   riverName?: string;
   overrides?: Record<string, string>;
+  /** The names locks hold, by label id (lockedNames). Under overrides, over generated text. */
+  locked?: ReadonlyMap<string, Label["texts"]>;
   centre: Point;
   crossing: Point | null;
   roads: readonly Road[];
@@ -414,17 +567,24 @@ export function makeLabels(input: {
   walls: readonly Wall[];
   wards: readonly Ward[];
   water: readonly WaterBody[];
+  /** The final lots, so a ward is named where it was built. */
+  lots: readonly Lot[];
 }): Label[] {
   const { seed, overrides } = input;
+  const locked = input.locked ?? new Map<string, Label["texts"]>();
   const name = input.siteName ?? townName(seed);
   const labels = [
     label("town", "town", 100, "town", [{ born: 0, text: name }], input.centre),
     ...waterLabels(seed, input.water, input.riverName),
-    ...streetLabels(seed, input.roads, input.stems),
+    ...streetLabels(seed, input.roads, input.stems, locked),
     ...landmarkLabels(seed, input.landmarks),
     ...squareLabels(input.squares),
-    ...districtLabels(seed, input.centre, input.crossing, input.walls, input.wards, input.water),
+    ...districtLabels(seed, input.centre, input.crossing, input.walls, input.wards, input.water, input.lots),
   ];
+  for (const entry of labels) {
+    const held = locked.get(entry.id);
+    if (held) entry.texts = held.map(({ born, text }) => ({ born, text }));
+  }
   if (overrides) {
     for (const entry of labels) {
       if (!Object.hasOwn(overrides, entry.id)) continue;

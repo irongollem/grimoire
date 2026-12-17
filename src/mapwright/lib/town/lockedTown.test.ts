@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { nearestOnPolyline } from "@/mapwright/lib/polyline";
 import { generateTown, townOnGround } from "@/mapwright/lib/town/generate";
 import { pointInRing, ringCentroid } from "@/mapwright/lib/town/geom";
-import { lockBlock } from "@/mapwright/lib/town/locks";
+import { lockBlock, namesIn, wallsIn } from "@/mapwright/lib/town/locks";
 import { testGround } from "@/mapwright/lib/town/testGround";
 import { NEVER, type Block, type TownLock, type TownModel, type TownRecipe } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
@@ -114,6 +114,43 @@ function holds(lock: TownLock, model: TownModel): void {
   expect(broken(model)).toEqual([]);
 }
 
+const sorted = <T>(items: T[]) => items.map((i) => JSON.stringify(i)).sort();
+
+/** Trees (six numbers each) whose centre is in the ring, as one string a tree. */
+function treesIn(trees: readonly number[], ring: Point[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < trees.length; i += 6) {
+    if (pointInRing(ring, trees[i], trees[i + 1])) out.push(trees.slice(i, i + 6).join());
+  }
+  return out.sort();
+}
+
+/** Everything a lock holds, text and wall pieces and trees included, as the model has it now. */
+function holdsAll(lock: TownLock, model: TownModel): void {
+  holds(lock, model);
+  expect(namesIn(model, lock.ring)).toEqual(lock.names);
+  // A gate's road is renamed when the road it stood on was cut, so only the road is left out.
+  const bare = (walls: TownLock["walls"]) => walls.map((w) => ({ ...w, gates: w.gates.map((g) => ({ ...g, road: "" })) }));
+  expect(sorted(bare(wallsIn(model.walls, lock.ring)))).toEqual(sorted(bare(lock.walls)));
+  expect(treesIn(model.outskirts.trees, lock.ring)).toEqual(treesIn(lock.trees, lock.ring));
+}
+
+/** A block with a temple and a wall in it, and one with a wall and named streets, that are not the same. */
+function namedBlocks(model: TownModel): [Block, Block] {
+  const lasting = model.blocks.filter((b) => b.gone >= NEVER);
+  const temple = lasting.find(
+    (b) => wallsIn(model.walls, b.ring).length > 0 && model.landmarks.some((l) => l.kind === "temple" && pointInRing(b.ring, ...l.at)),
+  );
+  const street = lasting.find(
+    (b) =>
+      b !== temple &&
+      wallsIn(model.walls, b.ring).length > 0 &&
+      Object.keys(namesIn(model, b.ring)).some((id) => id.startsWith("street:st")),
+  );
+  if (!temple || !street) throw new Error("no block with a temple and a wall, or none with a wall and a street name");
+  return [temple, street];
+}
+
 describe("a lock just taken", { timeout: 120_000 }, () => {
   it.each([7, 11, 23])("changes nothing but the block's mark, one block or two neighbours (seed %i)", (seed) => {
     // Bug: a lock that reshuffles the town round it, or doubles the road two neighbours share.
@@ -126,6 +163,15 @@ describe("a lock just taken", { timeout: 120_000 }, () => {
       expect(set.every((b) => again.blocks.find((x) => x.id === b.id)?.locked)).toBe(true);
       expect(again).toEqual(marked(model, locks));
     }
+  });
+
+  it("changes nothing, labels and wall pieces included, round a temple, a wall and named streets", () => {
+    // Bug: a lock whose names or wall pieces differ from the generated ones even when nothing was changed.
+    const model = onFlat();
+    const locks = namedBlocks(model).map((b) => lockBlock(model, b.id));
+    expect(locks[0].walls.length).toBeGreaterThan(0);
+    expect(Object.keys(locks[0].names).some((id) => id.startsWith("landmark:temple"))).toBe(true);
+    expect(onFlat({ locks })).toEqual(marked(model, locks));
   });
 
   it("changes nothing round the landmarks and the square, on the town's own land", () => {
@@ -143,6 +189,31 @@ describe("a lock under another recipe", { timeout: 120_000 }, () => {
   const source = onFlat();
   const pair = neighbours(source).map((b) => lockBlock(source, b.id));
   const other: Partial<TownRecipe> = { seed: 11, sprawl: 0.8, fortification: 0.2, order: 0.9 };
+
+  it.each([
+    ["another seed and sliders", other],
+    ["a third seed, no walls to speak of", { seed: 23, sprawl: 0.2, fortification: 0.9, order: 0.1 }],
+  ])("holds a temple, a wall and named streets entire, names, wall pieces and trees too (%s)", (_name, change) => {
+    // Bug: a locked dedication or street name that follows the seed, or a wall that goes through the block unlocked.
+    const [one, two] = namedBlocks(source).map((b) => lockBlock(source, b.id));
+    const locks = [one, two];
+    expect(locks.every((lock) => lock.walls.length > 0 && Object.keys(lock.names).length > 0)).toBe(true);
+    const model = onFlat({ ...change, locks });
+    for (const lock of locks) holdsAll(lock, model);
+    // The names are the ones the original had, not what the new seed would say.
+    const temple = Object.entries(one.names).find(([id]) => id.startsWith("landmark:temple"));
+    if (!temple) throw new Error("no temple name");
+    expect(model.labels.find((l) => l.id === temple[0])?.texts).toEqual(temple[1]);
+    expect(onFlat({ ...change, locks: [] }).labels.find((l) => l.id === temple[0])?.texts).not.toEqual(temple[1]);
+    expect(model.labels.map((l) => l.id)).toEqual([...new Set(model.labels.map((l) => l.id))]);
+  });
+
+  it("lets a DM rename after locking: recipe names win over locked ones", () => {
+    // Bug: a locked name that cannot be renamed again.
+    const lock = namedBlocks(source).map((b) => lockBlock(source, b.id))[0];
+    const [id] = Object.keys(lock.names).filter((k) => k.startsWith("landmark:temple"));
+    expect(onFlat({ locks: [lock], names: { [id]: "My Temple" } }).labels.find((l) => l.id === id)?.texts.every((t) => t.text === "My Temple")).toBe(true);
+  });
 
   it("holds two neighbours exactly and leaves a sound model", () => {
     // Bug: a locked block regrown, built over, or a lot left naming a road that was cut away.

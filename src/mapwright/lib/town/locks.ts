@@ -13,7 +13,9 @@ import {
   NEVER,
   type Bridge,
   type Building,
+  type Gate,
   type Landmark,
+  type Label,
   type Lot,
   type Road,
   type Square,
@@ -142,7 +144,179 @@ export function lockBlock(model: TownModel, blockId: string): TownLock {
     landmarks: model.landmarks.filter((mark) => holds(mark.at)),
     squares: model.squares.filter((square) => centred(square.stages[square.stages.length - 1].ring)),
     trees: grown,
+    names: namesIn(model, ring),
+    walls: wallsIn(model.walls, ring),
   });
+}
+
+/** Round to a centimetre, so a clip point is the same whether the model or the town being laid over is clipped. */
+const cm = (v: number) => Math.round(v * 100) / 100 + 0;
+
+/** Whether a point is inside the ring or on its edge. */
+function holdsPoint(ring: readonly Point[], [x, y]: Point): boolean {
+  return pointInRing(ring, x, y) || nearestOnPolyline([...ring, ring[0]], x, y).distance <= ON_RING;
+}
+
+/**
+ * Pieces of a polyline: for each segment, the given spans of it, joined where one runs on into the next.
+ * `spansOf` says which parts of segment i are wanted.
+ */
+function piecesOf(run: readonly Point[], spansOf: (a: Point, b: Point) => [number, number][]): Point[][] {
+  const out: Point[][] = [];
+  let open: Point[] | null = null;
+  for (let i = 0; i + 1 < run.length; i++) {
+    const [a, b] = [run[i], run[i + 1]];
+    let ended = true;
+    for (const [from, to] of spansOf(a, b)) {
+      const start: Point = from === 0 ? a : ([cm(between(a, b, from)[0]), cm(between(a, b, from)[1])] as Point);
+      const end: Point = to === 1 ? b : ([cm(between(a, b, to)[0]), cm(between(a, b, to)[1])] as Point);
+      if (!open || from > 0) {
+        open = [start];
+        out.push(open);
+      }
+      open.push(end);
+      ended = to < 1;
+    }
+    if (ended) open = null;
+  }
+  return out;
+}
+
+/** The parts of a run inside the ring, and the parts outside it, each as polylines. */
+function splitRun(run: readonly Point[], ring: readonly Point[]): { within: Point[][]; outside: Point[][] } {
+  const within = piecesOf(run, (a, b) => inside(a, b, ring).sort((x, y) => x[0] - y[0]));
+  const outside = piecesOf(run, (a, b) => {
+    const gone = inside(a, b, ring).sort((x, y) => x[0] - y[0]);
+    const length = distance(a, b);
+    if (gone.length === 0) return [[0, 1]];
+    const left: [number, number][] = [];
+    let at = 0;
+    for (const [from, to] of gone) {
+      if ((from - at) * length > SLIVER) left.push([at, from]);
+      at = Math.max(at, to);
+    }
+    if ((1 - at) * length > SLIVER) left.push([at, 1]);
+    return left;
+  });
+  return { within, outside };
+}
+
+type LockWall = TownLock["walls"][number];
+
+/** What a wall has inside a ring: its run pieces, its gates and its towers. */
+function clipWall(wall: Wall, ring: readonly Point[]): Pick<LockWall, "runs" | "gates" | "towers"> {
+  return {
+    runs: wall.runs.flatMap((run) => splitRun(run, ring).within),
+    gates: wall.gates.filter((gate) => holdsPoint(ring, gate.at)),
+    towers: wall.towers.filter((tower) => holdsPoint(ring, tower)),
+  };
+}
+
+export function wallsIn(walls: readonly Wall[], ring: readonly Point[]): LockWall[] {
+  return walls.flatMap((wall) => {
+    const own = clipWall(wall, ring);
+    if (own.runs.length === 0 && own.gates.length === 0 && own.towers.length === 0) return [];
+    return [{ ring: wall.ring, kind: wall.kind, born: wall.born, ...own }];
+  });
+}
+
+/** The label texts of everything the ring holds, by label id: landmarks, squares and street ways. */
+export function namesIn(model: TownModel, ring: readonly Point[]): TownLock["names"] {
+  const holds = ([x, y]: Point) => pointInRing(ring, x, y);
+  const refs = new Set<string>();
+  for (const mark of model.landmarks) if (holds(mark.at)) refs.add(`landmark:${mark.id}`);
+  for (const square of model.squares) {
+    if (holds(ringCentroid(square.stages[square.stages.length - 1].ring))) refs.add(`square:${square.id}`);
+  }
+  for (const road of model.roads) if (stretches(road, ring).length > 0) refs.add(`street:${road.way}`);
+  const names: TownLock["names"] = {};
+  for (const label of model.labels) {
+    if (label.kind !== "landmark" && label.kind !== "square" && label.kind !== "street") continue;
+    if (refs.has(`${label.kind}:${label.ref}`)) names[label.id] = label.texts;
+  }
+  return names;
+}
+
+/** The locked names of all locks by label id; where two locks name one thing, the lower lock id wins. */
+export function lockedNames(locks: readonly TownLock[]): Map<string, Label["texts"]> {
+  const out = new Map<string, Label["texts"]>();
+  for (const lock of copy(inOrder(locks))) {
+    for (const [id, texts] of Object.entries(lock.names)) if (!out.has(id)) out.set(id, texts);
+  }
+  return out;
+}
+
+const sameGate = (a: Gate, b: Gate) => a.angle === b.angle && a.pin === b.pin && pointKey(a.at) === pointKey(b.at);
+/** Whether the pieces a wall has in a ring are the ones the lock holds (a gate's road is renamed later). */
+function sameWall(one: Pick<LockWall, "runs" | "gates" | "towers">, two: Pick<LockWall, "runs" | "gates" | "towers">) {
+  return (
+    JSON.stringify(one.runs) === JSON.stringify(two.runs) &&
+    JSON.stringify(one.towers) === JSON.stringify(two.towers) &&
+    one.gates.length === two.gates.length &&
+    one.gates.every((gate, i) => sameGate(gate, two.gates[i]))
+  );
+}
+
+/** Runs end to end where they meet exactly, so a locked piece continues the wall it was cut from. */
+function joined(runs: Point[][]): Point[][] {
+  const out = runs.map((run) => [...run]);
+  for (let again = true; again; ) {
+    again = false;
+    for (let i = 0; i < out.length && !again; i++) {
+      for (let j = 0; j < out.length && !again; j++) {
+        if (i === j || out[i].length < 2 || out[j].length < 2) continue;
+        const last = out[i][out[i].length - 1];
+        if (pointKey(last) !== pointKey(out[j][0])) continue;
+        // A run that closes on itself is left whole.
+        if (pointKey(out[i][0]) === pointKey(last)) continue;
+        out[i].push(...out[j].slice(1));
+        out.splice(j, 1);
+        again = true;
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * The locked wall pieces laid over the town's walls: what a wall has inside a lock ring is cut away and the
+ * locked pieces put in, unless they are the same. A wall of a ring the town lacks, or of another kind or date,
+ * stands as a wall of its own.
+ */
+function layWalls(walls: Wall[], locks: readonly TownLock[]): Wall[] {
+  let out = walls;
+  for (const lock of locks) {
+    const matched = new Set<LockWall>();
+    out = out.map((wall) => {
+      const mine = lock.walls.find((w) => w.ring === wall.ring && w.kind === wall.kind && w.born === wall.born);
+      const generated = clipWall(wall, lock.ring);
+      const none = generated.runs.length === 0 && generated.gates.length === 0 && generated.towers.length === 0;
+      if (mine) matched.add(mine);
+      if (mine ? sameWall(generated, mine) : none) return wall;
+      const kept = wall.runs.flatMap((run) => splitRun(run, lock.ring).outside);
+      return {
+        ...wall,
+        runs: joined([...kept, ...(mine?.runs ?? [])]),
+        gates: [...wall.gates.filter((g) => !holdsPoint(lock.ring, g.at)), ...(mine?.gates ?? [])],
+        towers: [...wall.towers.filter((t) => !holdsPoint(lock.ring, t)), ...(mine?.towers ?? [])],
+      };
+    });
+    for (const piece of lock.walls) {
+      if (matched.has(piece)) continue;
+      const own = out.find((w) => w.id.includes("@lock") && w.ring === piece.ring && w.kind === piece.kind && w.born === piece.born);
+      if (own) {
+        // Another lock put the same wall here already.
+        out = out.map((w) =>
+          w === own ? { ...w, runs: joined([...w.runs, ...piece.runs]), gates: [...w.gates, ...piece.gates], towers: [...w.towers, ...piece.towers] } : w,
+        );
+        continue;
+      }
+      const taken = out.filter((w) => w.ring === piece.ring).length;
+      const id = taken === 0 ? `w${piece.ring}` : `w${piece.ring}@lock${taken}`;
+      out = [...out, { id, ring: piece.ring, kind: piece.kind, born: piece.born, runs: joined(piece.runs), gates: [...piece.gates], towers: [...piece.towers] }];
+    }
+  }
+  return out;
 }
 
 /** The ground locked things stand on, which later stages keep out of. */
@@ -593,7 +767,7 @@ export function layLocks(input: { locks: readonly TownLock[]; ground: Ground; to
     const road = onRoad(bridge.road, between(bridge.a, bridge.b, 0.5));
     return road === null ? [] : [{ ...bridge, road }];
   });
-  const walls = town.walls.map((wall) => ({
+  const walls = layWalls(town.walls, locks).map((wall) => ({
     ...wall,
     gates: wall.gates.map((gate) => {
       const road = onRoad(gate.road, gate.at) ?? nearest(roads, gate.at)?.road.id;
@@ -601,9 +775,15 @@ export function layLocks(input: { locks: readonly TownLock[]; ground: Ground; to
     }),
   }));
 
-  const replace = <T extends { id: string }>(generated: readonly T[], kept: readonly T[]) => {
+  // A generated landmark or square standing in a lock ring that the lock does not hold has no place there.
+  const replace = <T extends { id: string }>(generated: readonly T[], kept: readonly T[], at: (item: T) => Point) => {
     const by = new Map(kept.map((item) => [item.id, item]));
-    const out = generated.map((item) => by.get(item.id) ?? item);
+    const out = generated.flatMap((item) => {
+      const own = by.get(item.id);
+      if (own) return [own];
+      const [x, y] = at(item);
+      return rings.some((ring) => pointInRing(ring, x, y)) ? [] : [item];
+    });
     const there = new Set(generated.map((item) => item.id));
     return [...out, ...[...by.values()].filter((item) => !there.has(item.id))];
   };
@@ -619,8 +799,10 @@ export function layLocks(input: { locks: readonly TownLock[]; ground: Ground; to
       bridges,
       lots: rehomed,
       buildings,
-      landmarks: replace(town.landmarks, locks.flatMap((lock) => lock.landmarks)),
-      squares: replace(town.squares, locks.flatMap((lock) => lock.squares)),
+      landmarks: replace(town.landmarks, locks.flatMap((lock) => lock.landmarks), (mark) => mark.at),
+      squares: replace(town.squares, locks.flatMap((lock) => lock.squares), (square) =>
+        ringCentroid(square.stages[square.stages.length - 1].ring),
+      ),
       walls,
     },
     notes,

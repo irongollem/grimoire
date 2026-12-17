@@ -105,9 +105,24 @@ export function arterials(ctx: Context): { roads: RawRoad[]; bridges: Bridge[]; 
     return far ? unspread * 1.25 + 0.12 : unspread;
   }
 
+  /** The vertices a road from `start` may join, found once for the roads as they stand, not at every step of a search. */
+  let joinable: { start: Point; roads: number; points: Point[] } | null = null;
+  function joinablePoints(start: Point) {
+    if (joinable && joinable.start === start && joinable.roads === roads.length) return joinable;
+    const side = ground.side(start[0], start[1]);
+    const points: Point[] = [];
+    for (const road of roads) {
+      if (road.kind !== "arterial") continue;
+      for (const p of road.points) {
+        if (ground.side(p[0], p[1]) === side && unspreadRaw(p[0], p[1]) < JOIN_RAW) points.push(p);
+      }
+    }
+    joinable = { start, roads: roads.length, points };
+    return joinable;
+  }
+
   /** Where a road from `start` may end if it has got to (x, y): the start, or a vertex of an earlier road. */
   function joinAt(x: number, y: number, start: Point, ok: (x: number, y: number) => boolean): Point | null {
-    const side = ground.side(start[0], start[1]);
     const here: Point = [x, y];
     let best: Point | null = null;
     let bestDistance = Infinity;
@@ -120,12 +135,9 @@ export function arterials(ctx: Context): { roads: RawRoad[]; bridges: Bridge[]; 
       bestDistance = d;
     };
     offer(start);
-    for (const road of roads) {
-      if (road.kind !== "arterial") continue;
-      for (const p of road.points) {
-        if (distance(here, p) > ARRIVE) continue;
-        if (ground.side(p[0], p[1]) === side && unspreadRaw(p[0], p[1]) < JOIN_RAW) offer(p);
-      }
+    for (const p of joinablePoints(start).points) {
+      if (distance(here, p) > ARRIVE) continue;
+      offer(p);
     }
     return best;
   }

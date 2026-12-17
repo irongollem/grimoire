@@ -4,7 +4,7 @@
  * shores and the rings to fill. Also the segment grid that ground.ts and this file use to find the nearest
  * course without scanning every segment.
  */
-import { nearestOnPolyline, nearestOnSegment } from "@/mapwright/lib/polyline";
+import { nearestOnPolyline } from "@/mapwright/lib/polyline";
 import type { Course } from "@/mapwright/lib/strokes";
 import type { TerrainWindow } from "@/mapwright/lib/terrain";
 import { pointInRing, ringArea } from "@/mapwright/lib/town/geom";
@@ -19,6 +19,9 @@ export const SITE_COAST_ID = "site-coast";
 export const BANK_MARGIN = 8;
 /** Segments under one box. */
 const RUN = 16;
+/** Metres across a cell of the candidate lists in the course index. */
+const CELL = 32;
+const CELL_LIMIT = 100000;
 /** Square metres: a wet patch of the noise smaller than this is a puddle, not a lake. */
 const MIN_LAKE = 1500;
 /** The kernel feathers a stroke a quarter of its radius past the edge, so its water can reach that far. */
@@ -84,33 +87,84 @@ export function indexCourses(courses: readonly Course[]): CourseIndex {
   };
   const floors = new Float64Array(boxes.length);
 
+  // The running answer of one query: kept out here so that no closure is made for each of the many queries.
+  let gap = Infinity;
+  let found = -1;
+  /** One box's segments, nearest wins, a tie goes to the earlier segment. Hot loop: no object a segment. */
+  function scan(box: Box, x: number, y: number): void {
+    for (let index = box.from; index < box.to; index++) {
+      const { a, b, halfA, halfB } = segments[index];
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const lengthSq = dx * dx + dy * dy;
+      const t = lengthSq > 0 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / lengthSq)) : 0;
+      const ex = x - (a[0] + t * dx);
+      const ey = y - (a[1] + t * dy);
+      const value = Math.sqrt(ex * ex + ey * ey) - (halfA + t * (halfB - halfA));
+      if (value < gap || (value === gap && index < found)) {
+        gap = value;
+        found = index;
+      }
+    }
+  }
+
+  /** The nearest segment among the given boxes (all of them for null). */
+  function scanBoxes(x: number, y: number, only: ArrayLike<number> | null) {
+    gap = Infinity;
+    found = -1;
+    // The most promising box first, so that it bounds the others out.
+    const count = only ? only.length : boxes.length;
+    let first = -1;
+    for (let i = 0; i < count; i++) {
+      floors[i] = floor(boxes[only ? only[i] : i], x, y);
+      if (first < 0 || floors[i] < floors[first]) first = i;
+    }
+    if (first >= 0) scan(boxes[only ? only[first] : first], x, y);
+    for (let i = 0; i < count; i++) {
+      if (i !== first && floors[i] <= gap) scan(boxes[only ? only[i] : i], x, y);
+    }
+    const segment = found < 0 ? null : segments[found];
+    return { gap, a: segment ? segment.a : null, b: segment ? segment.b : null };
+  }
+
+  // How fast the gap can change per metre moved: the distance moves at 1, the half-width at its own slope.
+  let slope = 0;
+  for (const { a, b, halfA, halfB } of segments) {
+    const length = Math.sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]));
+    slope = Math.max(slope, length > 0 ? Math.abs(halfB - halfA) / length : 0);
+  }
+  const lipschitz = 1 + slope;
+  const half = CELL / 2;
+  // Per cell, the boxes that can hold the answer for any point in it: the others are further than the gap
+  // already found at the cell's middle plus all the cell can move it. The answer is the same as scanning them
+  // all, only without the boxes that could not win.
+  const candidates = new Map<number, Int32Array>();
+  const candidatesFor = (x: number, y: number): Int32Array | null => {
+    const column = Math.floor(x / CELL);
+    const row = Math.floor(y / CELL);
+    if (Math.abs(column) > CELL_LIMIT || Math.abs(row) > CELL_LIMIT) return null;
+    const key = (column + CELL_LIMIT) * (2 * CELL_LIMIT + 1) + row + CELL_LIMIT;
+    let list = candidates.get(key);
+    if (!list) {
+      const mx = column * CELL + half;
+      const my = row * CELL + half;
+      const reach = scanBoxes(mx, my, null).gap + lipschitz * half * Math.SQRT2 + 1e-6;
+      const kept: number[] = [];
+      for (let i = 0; i < boxes.length; i++) {
+        const box = boxes[i];
+        const dx = Math.max(0, box.x0 - column * CELL - CELL, column * CELL - box.x1);
+        const dy = Math.max(0, box.y0 - row * CELL - CELL, row * CELL - box.y1);
+        if (Math.sqrt(dx * dx + dy * dy) - box.half <= reach) kept.push(i);
+      }
+      list = Int32Array.from(kept);
+      candidates.set(key, list);
+    }
+    return list;
+  };
+
   return {
     nearest(x, y) {
-      let gap = Infinity;
-      let found = -1;
-      const scan = ({ from, to }: Box) => {
-        for (let index = from; index < to; index++) {
-          const segment = segments[index];
-          const hit = nearestOnSegment(segment.a, segment.b, x, y);
-          const value = hit.distance - (segment.halfA + hit.t * (segment.halfB - segment.halfA));
-          if (value < gap || (value === gap && index < found)) {
-            gap = value;
-            found = index;
-          }
-        }
-      };
-      // The most promising box first, so that it bounds the others out.
-      let first = -1;
-      for (let i = 0; i < boxes.length; i++) {
-        floors[i] = floor(boxes[i], x, y);
-        if (first < 0 || floors[i] < floors[first]) first = i;
-      }
-      if (first >= 0) scan(boxes[first]);
-      for (let i = 0; i < boxes.length; i++) {
-        if (i !== first && floors[i] <= gap) scan(boxes[i]);
-      }
-      const segment = found < 0 ? null : segments[found];
-      return { gap, a: segment ? segment.a : null, b: segment ? segment.b : null };
+      return boxes.length === 0 ? scanBoxes(x, y, null) : scanBoxes(x, y, candidatesFor(x, y));
     },
   };
 }

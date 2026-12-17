@@ -64,7 +64,11 @@ dates, angles, and any number the DM put there in a pin or a lock); nothing of i
   ring: blocks, lots, houses, road stretches, landmarks, squares and trees. The town grows exactly as if there were no
   locks and the locks are laid on afterwards, so a lock taken from a model gives that model back (`lockedTown.test.ts`
   compares the whole model) and nothing outside it moves. Walls, water and landmarks keep out of locked things.
-  What a lock does not store: seeded text (a locked temple's dedication follows the seed), and wall pieces.
+  A lock also holds the label texts of what it holds (`names`, by label id: its landmarks, squares and every street
+  way with a stretch in the ring; applied over generated text and under the DM's `recipe.names`, and a generated way
+  never takes a stem a lock introduced) and the wall pieces in or cut by its ring (`walls`, clipped at the ring with
+  their gates and towers; a wall of another kind or date, or of a ring the town lacks, stands as a wall of its own).
+  A generated landmark or square the lock does not hold is dropped from inside the ring.
 - **Wall rings** (`WALL_RINGS`): as many as growth earns, each its own era, earlier rings kept as inner walls. A ring
   is a palisade below town size and stone from there. A gate pin bends the ring through it, or says `gate-unmet`.
 - A pin beside a great road bends it round the pin's ground; only when that fails is the road routed afresh.

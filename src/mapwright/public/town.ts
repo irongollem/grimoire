@@ -57,6 +57,14 @@ export interface TownLock {
   squares: Square[];
   /** As outskirts.trees: six numbers a tree. */
   trees: number[];
+  /**
+   * The full text history of every label whose subject the lock holds, by Label.id (the key recipe.names uses):
+   * its landmarks and squares, and every street way with a stretch in the ring. Applied over generated text and
+   * under the DM's own names, so a lock holds names too.
+   */
+  names: Record<string, { born: number; text: string }[]>;
+  /** The pieces of wall inside or cut by the ring, clipped at it, with the gates and towers inside. */
+  walls: { ring: number; kind: Wall["kind"]; born: number; runs: Point[][]; gates: Gate[]; towers: Point[] }[];
 }
 
 /** What the generator reads. Hand and paint are not here, so they cannot reach the model. */

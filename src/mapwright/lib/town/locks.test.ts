@@ -66,9 +66,26 @@ const model = (): TownModel =>
     landmarks: [mark("temple-in", 30, 30), mark("temple-out", 300, 30)],
     squares: [plaza("sq-in", 70, 70), plaza("sq-out", 300, 300)],
     outskirts: { trees: [10, 10, 2, 0, 2, 0, 200, 10, 2, 0, 2, 1, 90, 90, 3, 0.1, 0.5, 2] },
+    walls: [],
+    labels: [
+      lettering("landmark:in", "landmark", "temple-in"),
+      lettering("landmark:out", "landmark", "temple-out"),
+      lettering("square:in", "square", "sq-in"),
+      lettering("square:out", "square", "sq-out"),
+      lettering("street:edge", "street", "edge"),
+      lettering("street:far", "street", "far"),
+      lettering("town", "town", "town"),
+    ],
   }) as unknown as TownModel;
 
+const lettering = (id: string, kind: string, ref: string) => ({ id, kind, ref, texts: [{ born: 0, text: `name of ${id}` }] });
+
 describe("lockBlock", () => {
+  it("takes the names of what it holds: its landmarks, squares and the ways that run through it", () => {
+    // Bug: a lock that holds a temple but not its dedication, or names a way it has no stretch of.
+    expect(Object.keys(lockBlock(model(), "b1").names).sort()).toEqual(["landmark:in", "square:in", "street:edge"]);
+  });
+
   it("takes the houses inside the ring and their lots, and nothing else", () => {
     // Bug: the neighbours frozen too.
     const lock = lockBlock(model(), "b1");
