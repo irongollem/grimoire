@@ -5,6 +5,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { useMapImportStore } from "@/stores/mapImport";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import PlaceMapEmpty from "./PlaceMapEmpty.vue";
+import type { LocationType } from "@/types/location.types";
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
@@ -22,7 +23,19 @@ vi.mock("@/composables/locations/usePlacePicture", () => ({
 }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: mocks.toastError, fromError: (e: unknown) => String(e) }) }));
 
-const place = { id: "ash", name: "Ashmouth", source_map_id: null, is_battle_map: false, map_url: null, map_motion: null };
+const place: {
+  id: string;
+  name: string;
+  location_type: LocationType;
+  source_map_id: string | null;
+  is_battle_map: boolean;
+  map_url: string | null;
+  map_motion: null;
+  map_layer_url: string | null;
+  plan_size: { cols: number; rows: number } | null;
+} = {
+  id: "ash", name: "Ashmouth", location_type: "tavern", source_map_id: null, is_battle_map: false, map_url: null, map_motion: null, map_layer_url: null, plan_size: null,
+};
 
 function mountCard(isSite: boolean, over: Partial<typeof place> = {}) {
   return mount(PlaceMapEmpty, { props: { location: { ...place, ...over }, isSite } });
@@ -126,5 +139,31 @@ describe("PlaceMapEmpty", () => {
   it("offers an ordinary place neither battle-map action, and no editor", () => {
     const labels = mountCard(false).findAllComponents(AppButton).map((b) => b.props("label"));
     expect(labels).toEqual(["Bring a map"]);
+  });
+
+  const buttons = (over: Partial<typeof place>) =>
+    mountCard(false, over).findAllComponents(AppButton).map((b) => [b.props("label"), b.props("variant")]);
+
+  it.each(["town", "village", "city", "district"] as const)(
+    "offers a %s a generated map first, and Bring steps back (bug: no way into Mapwright from a bare town)",
+    async (location_type) => {
+      expect(buttons({ location_type })).toEqual([["Generate a map", "primary"], ["Bring a map", "outline"]]);
+      const w = mountCard(false, { location_type });
+      press(w, "Generate a map");
+      expect(mocks.push).toHaveBeenCalledWith("/locations/ash/generate");
+    },
+  );
+
+  it.each([
+    ["tavern", {}],
+    ["continent", { location_type: "continent" }],
+    ["town with a Drawing", { location_type: "town", map_layer_url: "https://x/d.png" }],
+    ["town with a Plan", { location_type: "town", plan_size: { cols: 2, rows: 2 } }],
+  ] as const)("offers a %s only Bring, as primary (bug: a generated map over the wrong place or over work)", (_name, over) => {
+    expect(buttons(over)).toEqual([["Bring a map", "primary"]]);
+  });
+
+  it("offers a battle map no generator (bug: a generated town replaces a fight's map)", () => {
+    expect(buttons({ location_type: "town", is_battle_map: true }).map(([label]) => label)).not.toContain("Generate a map");
   });
 });

@@ -33,6 +33,7 @@ import { localDateString } from "@/composables/calendar/useLocalToday";
 import { remapMentionIds as rMention } from "@/lib/campaign/mentionRemap";
 import { remapBooksForImport } from "@/scriptorium/public/lib/bookTransfer";
 import type { JSONContent } from "@tiptap/core";
+import { mapRecipePlaces } from "@/mapwright/public/placeRecipe";
 import { disposeHomebrewAndDeleteCampaign } from "@/composables/campaign/useCampaigns";
 import { downloadBlob } from "@/lib/downloadBlob";
 import { isGameSystemKey } from "@/systems/registry";
@@ -797,6 +798,7 @@ export async function executeImport(
         npc_owner_id: r(loc.npc_owner_id, idMap),
         name_culture_id: restoredNameCulture(loc.name_culture_id, idMap, true),
         map_pins: remapMapPins(loc.map_pins, idMap),
+        map_recipe: mapRecipePlaces(loc.map_recipe, (id) => remapOrNull(id, idMap)),
         description: rMention(loc.description, idMap),
       })),
     );

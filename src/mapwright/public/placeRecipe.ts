@@ -5,7 +5,7 @@ import { tierOf } from "@/lib/locations/tiers";
 import { HANDS, PAINTS, type Hand, type Paint } from "@/mapwright/public/ink";
 import { TOWN_PIN_KINDS, type TownLock, type TownRecipe, type TownSite } from "@/mapwright/public/town";
 import { TOWN_STROKES, type Pin, type Point, type Stroke } from "@/mapwright/public/types";
-import type { LocationType } from "@/types/location.types";
+import type { Location, LocationType } from "@/types/location.types";
 
 export interface TownMapRecipe {
   maker: "town";
@@ -146,4 +146,12 @@ export function mapRecipePlaces(raw: unknown, to: (id: string) => string | null)
 export function generatorFor(type: LocationType): "town" | null {
   const tier = tierOf(type);
   return tier === "settlement" || tier === "district" ? "town" : null;
+}
+
+/** Whether a place is offered a generated map: a type a generator draws, and no battle map, Drawing or Plan to lose. */
+export function offersGeneratedMap(
+  place: Pick<Location, "location_type" | "is_battle_map" | "map_layer_url" | "source_map_id" | "plan_size">,
+): boolean {
+  if (generatorFor(place.location_type) === null || place.is_battle_map) return false;
+  return place.map_layer_url === null && place.source_map_id === null && place.plan_size === null;
 }

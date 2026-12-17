@@ -1081,3 +1081,17 @@ describe("a bundle's name culture pins (#1449)", () => {
     expect(remapSpeciesForImport({ id: "s2", name: "Kenku", name_culture_id: own }, ctx).name_culture_id).toBeNull();
   });
 });
+
+describe("a bundle's generated map recipe (#1456)", () => {
+  // Bug caught: an imported recipe pin still linking to the exporter's place.
+  it("keeps the pin and drops its place link", async () => {
+    auth.user = { id: "importer" };
+    fake.reset();
+    fake.seed("campaigns", [{ id: "camp-new", game_system: "dnd5e-2014" }]);
+    const map_recipe = { maker: "town", town: { seed: 1, pins: [{ id: "a", kind: "temple", locationId: "l1" }] } };
+    const bundle = emptyBundle({ locations: [{ id: "l1", name: "Town", map_recipe }] });
+    await executeImport({ bundle, includeTypes: new Set(["locations"]), campaignId: "camp-new" });
+    const [row] = fake.rows("locations");
+    expect((row.map_recipe as { town: { pins: unknown[] } }).town.pins).toEqual([{ id: "a", kind: "temple" }]);
+  });
+});

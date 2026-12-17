@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generatorFor, mapRecipePlaces, parsePlaceRecipe, storedRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
+import { generatorFor, mapRecipePlaces, offersGeneratedMap, parsePlaceRecipe, storedRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
 
 const stroke = { id: "s", kind: "river", paths: [[[0, 0], [1, 1]]], radius: 4 };
 const pin = { id: "p", kind: "temple", x: 1, y: 2, locationId: "loc-a" };
@@ -151,5 +151,26 @@ describe("generatorFor", () => {
   it("offers the town maker to settlements and districts only (bug: a tavern or a continent gets a town)", () => {
     const types = ["village", "town", "city", "district", "tavern", "region", "room", "other"] as const;
     expect(types.map(generatorFor)).toEqual(["town", "town", "town", "town", null, null, null, null]);
+  });
+});
+
+describe("offersGeneratedMap", () => {
+  const bare = { location_type: "town", is_battle_map: false, map_layer_url: null, source_map_id: null, plan_size: null } as const;
+
+  it("offers a bare settlement or district (bug: the offer never appears)", () => {
+    for (const location_type of ["town", "village", "city", "district"] as const) {
+      expect(offersGeneratedMap({ ...bare, location_type }), location_type).toBe(true);
+    }
+  });
+
+  it.each([
+    ["a tavern", { location_type: "tavern" }],
+    ["a continent", { location_type: "continent" }],
+    ["a battle map", { is_battle_map: true }],
+    ["a place with a Drawing", { map_layer_url: "https://x/d.png" }],
+    ["a place with a drawn source map", { source_map_id: "m1" }],
+    ["a place with a Plan", { plan_size: { cols: 3, rows: 2 } }],
+  ] as const)("does not offer %s (bug: a generated map over work it would hide or replace)", (_name, over) => {
+    expect(offersGeneratedMap({ ...bare, ...over })).toBe(false);
   });
 });

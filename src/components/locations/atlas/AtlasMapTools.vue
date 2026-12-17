@@ -48,6 +48,17 @@
       </template>
       <template #default="{ close }">
         <AppButton
+          v-if="generateLabel"
+          variant="menu"
+          size="md"
+          block
+          class="rounded-none"
+          :icon="IconDice"
+          :label="generateLabel"
+          role="menuitem"
+          @click="generate(close)"
+        />
+        <AppButton
           variant="menu"
           size="md"
           block
@@ -102,18 +113,24 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import { useRouter } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import MenuPopover from "@/components/common/overlays/MenuPopover.vue";
 import { usePlacePicture } from "@/composables/locations/usePlacePicture";
-import { IconDelete, IconFolder, IconHash, IconPin, IconRuler, IconUpload } from "@/lib/icons";
+import { IconDelete, IconDice, IconFolder, IconHash, IconPin, IconRuler, IconUpload } from "@/lib/icons";
 import type { MapTool } from "@/lib/locations/mapTool";
+import { generateMapRoute } from "@/lib/locations/placeRoute";
 import { PICTURE_ACCEPT } from "@/lib/mapImport/bringFile";
+import { offersGeneratedMap, parsePlaceRecipe } from "@/mapwright/public/placeRecipe";
 import type { Location } from "@/types/location.types";
 
 const { location } = defineProps<{
-  location: Pick<Location, "id" | "map_url" | "map_motion" | "is_battle_map">;
+  location: Pick<
+    Location,
+    "id" | "location_type" | "map_url" | "map_motion" | "is_battle_map" | "map_layer_url" | "source_map_id" | "plan_size" | "map_recipe"
+  >;
 }>();
 
 /** The tool that is on; clicking its own button turns it off. */
@@ -121,6 +138,18 @@ const tool = defineModel<MapTool | null>("tool", { required: true });
 
 function toggle(next: MapTool): void {
   tool.value = tool.value === next ? null : next;
+}
+
+// ── A generated map (#1456) ────────────────────────────────────────────────
+const router = useRouter();
+const generateLabel = computed(() => {
+  if (!offersGeneratedMap(location)) return null;
+  return parsePlaceRecipe(location.map_recipe) ? "Change the generated map…" : "Generate a map…";
+});
+
+function generate(close: (refocus: boolean) => void): void {
+  close(false);
+  void router.push(generateMapRoute(location.id));
 }
 
 // ── The picture's writes: the same ones the site workbench makes ────────────

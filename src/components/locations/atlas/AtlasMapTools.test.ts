@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AtlasMapTools from "./AtlasMapTools.vue";
 import type { MapTool } from "@/lib/locations/mapTool";
 
-const mocks = vi.hoisted(() => ({ setPicture: vi.fn(), removePicture: vi.fn(), setBattleMap: vi.fn() }));
+const mocks = vi.hoisted(() => ({ push: vi.fn(), setPicture: vi.fn(), removePicture: vi.fn(), setBattleMap: vi.fn() }));
+vi.mock("vue-router", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("@/composables/locations/usePlacePicture", () => ({
   usePlacePicture: () => ({
     busy: ref(false),
@@ -14,8 +15,23 @@ vi.mock("@/composables/locations/usePlacePicture", () => ({
   }),
 }));
 
-const base: { id: string; map_url: string | null; map_motion: string | null; is_battle_map: boolean } = {
+const base: {
+  id: string;
+  location_type: string;
+  map_url: string | null;
+  map_motion: string | null;
+  is_battle_map: boolean;
+  map_layer_url: string | null;
+  source_map_id: string | null;
+  plan_size: null;
+  map_recipe: Record<string, unknown> | null;
+} = {
   id: "t",
+  location_type: "tavern",
+  map_layer_url: null,
+  source_map_id: null,
+  plan_size: null,
+  map_recipe: null,
   map_url: "https://x/p.png",
   map_motion: null,
   is_battle_map: false,
@@ -121,6 +137,30 @@ describe("AtlasMapTools", () => {
       expect(box.checked).toBe(false);
       box.click();
       expect(mocks.setBattleMap).toHaveBeenCalledWith(true);
+    });
+
+    const recipe = { maker: "town", town: { seed: 3 } };
+
+    it.each([
+      ["no recipe", null, "Generate a map…"],
+      ["a recipe it can draw", recipe, "Change the generated map…"],
+      ["a recipe it cannot read", { maker: "land" }, "Generate a map…"],
+    ] as const)("with %s offers the right way into the generator (bug: a kept map reads as a fresh one)", async (_n, map_recipe, label) => {
+      await openMenu({ location_type: "town", map_recipe });
+      const items = [...document.body.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent!.trim());
+      expect(items.filter((t) => t.includes("map…"))).toEqual([label]);
+      inMenu(label)!.click();
+      expect(mocks.push).toHaveBeenCalledWith("/locations/t/generate");
+    });
+
+    it.each([
+      ["a tavern", {}],
+      ["a town that is a battle map", { location_type: "town", is_battle_map: true }],
+      ["a town with a Drawing", { location_type: "town", map_layer_url: "https://x/d.png" }],
+    ])("offers %s no generator, recipe or not (bug: a generated map over the wrong place)", async (_n, over) => {
+      await openMenu({ ...over, map_recipe: recipe });
+      expect(inMenu("generated map")).toBeUndefined();
+      expect(inMenu("Generate a map")).toBeUndefined();
     });
   });
 });

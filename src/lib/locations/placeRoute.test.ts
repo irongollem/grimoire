@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { exploreRoute, mapEditorRoute, placeRoute, startLayer } from "./placeRoute";
+import { exploreRoute, generateMapRoute, mapEditorRoute, placeRoute, startLayer } from "./placeRoute";
 
 describe("placeRoute", () => {
   it("opens the place selected in the Atlas", () => {
@@ -29,6 +29,13 @@ describe("placeRoute", () => {
 describe("exploreRoute", () => {
   it("escapes an id so it cannot add path segments", () => {
     expect(exploreRoute("a/b?x=1")).toBe("/locations/a%2Fb%3Fx%3D1/explore");
+  });
+});
+
+describe("generateMapRoute", () => {
+  it("opens the place's generator, escaping the id (bug: an id adds path segments)", () => {
+    expect(generateMapRoute("abc")).toBe("/locations/abc/generate");
+    expect(generateMapRoute("a/b")).toBe("/locations/a%2Fb/generate");
   });
 });
 

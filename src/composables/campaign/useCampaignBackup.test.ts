@@ -1435,3 +1435,27 @@ describe("restoring what is placed on the Atlas (#1450)", () => {
     expect(only("location_roads").roll_table_id).toBeNull();
   });
 });
+
+describe("executeImport a generated map's recipe (#1456)", () => {
+  beforeEach(() => {
+    inserted.length = 0;
+    fake.reset();
+  });
+
+  // Bug caught: a restored recipe's pin pointing at the source campaign's place (or one that is gone).
+  it("moves the pins' place links onto the restored places and drops a dangling one", async () => {
+    const town = { seed: 1, pins: [{ id: "a", kind: "temple", locationId: "loc-inn" }, { id: "b", kind: "temple", locationId: "loc-gone" }] };
+    const backup = backupWith({
+      locations: [
+        { id: "loc-town", name: "Town", parent_id: null, map_recipe: { maker: "town", town } },
+        { id: "loc-inn", name: "Inn", parent_id: "loc-town" },
+      ],
+    });
+    await executeImport(backup, "Restored");
+    const rows = inserted.find((i) => i.table === "locations")!.rows;
+    const inn = rows.find((r) => r.name === "Inn")!;
+    const recipe = rows.find((r) => r.name === "Town")!.map_recipe as { town: { pins: Record<string, unknown>[] } };
+    expect(recipe.town.pins[0].locationId).toBe(inn.id);
+    expect(recipe.town.pins[1]).not.toHaveProperty("locationId");
+  });
+});
