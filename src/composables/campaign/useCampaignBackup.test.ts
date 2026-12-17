@@ -1458,4 +1458,12 @@ describe("executeImport a generated map's recipe (#1456)", () => {
     expect(recipe.town.pins[0].locationId).toBe(inn.id);
     expect(recipe.town.pins[1]).not.toHaveProperty("locationId");
   });
+
+  // Bug caught: one recipe the column refuses fails the insert of every place in the backup.
+  it("drops a recipe the column would refuse and still restores the place", async () => {
+    await executeImport(backupWith({ locations: [{ id: "loc-town", name: "Town", parent_id: null, map_recipe: { maker: "town" } }] }), "Restored");
+    const [town] = inserted.find((i) => i.table === "locations")!.rows;
+    expect(town.name).toBe("Town");
+    expect(town.map_recipe ?? null).toBeNull();
+  });
 });
