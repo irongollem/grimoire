@@ -2,9 +2,11 @@
  * What a place keeps of a generated map (#1456): the recipe in `locations.map_recipe`, never the picture alone.
  */
 import { tierOf } from "@/lib/locations/tiers";
+import { MAX_SOULS, MIN_SOULS, clamp } from "@/mapwright/lib/town/params";
 import { HANDS, PAINTS, type Hand, type Paint } from "@/mapwright/public/ink";
-import { TOWN_PIN_KINDS, type TownLock, type TownRecipe, type TownSite } from "@/mapwright/public/town";
-import { TOWN_STROKES, type Pin, type Point, type Stroke } from "@/mapwright/public/types";
+import { MAX_TEXT, isCoord, isLock, isNumber, isPoint, isText } from "@/mapwright/public/lockShape";
+import { TOWN_PIN_KINDS, type TownRecipe, type TownSite } from "@/mapwright/public/town";
+import { TOWN_STROKES, type Pin, type Stroke } from "@/mapwright/public/types";
 import type { Location, LocationType } from "@/types/location.types";
 
 export interface TownMapRecipe {
@@ -20,75 +22,89 @@ export const DEFAULT_PAINT: Paint = "watercolour";
 export const DEFAULT_SLIDER = 0.5;
 export const DEFAULT_POPULATION = 2800;
 
+// Bounds no DM meets, so that a recipe from an import or a hand-edited file cannot hang or exhaust the generator.
+const MAX_SEED = 4_294_967_295;
+const MAX_STROKES = 500;
+const MAX_STROKE_POINTS = 20_000;
+const MAX_PATHS = 64;
+const MAX_STROKE_RADIUS = 2_000;
+const MAX_PINS = 500;
+const MAX_LOCKS = 5_000;
+const MAX_RIVERS = 8;
+const MAX_RIVER_WIDTH = 500;
+const MAX_ROADS = 32;
+const MAX_COAST_POINTS = 200;
+const MAX_NAMES = 2_000;
+/** Any angle, however many turns it was written with. */
+const MAX_BEARING = 100;
+
 type Fields = Record<string, unknown>;
 
 function isObject(v: unknown): v is Fields {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-function isNumber(v: unknown): v is number {
-  return typeof v === "number" && Number.isFinite(v);
-}
-
-function isPoint(v: unknown): v is Point {
-  return Array.isArray(v) && v.length === 2 && isNumber(v[0]) && isNumber(v[1]);
-}
-
 function isOneOf<T extends string>(v: unknown, list: readonly T[]): v is T {
   return (list as readonly unknown[]).includes(v);
 }
 
-function listOf<T>(v: unknown, is: (item: unknown) => item is T): T[] {
-  return Array.isArray(v) ? v.filter(is) : [];
+function listOf<T>(v: unknown, is: (item: unknown) => item is T, max: number): T[] {
+  return Array.isArray(v) ? v.filter(is).slice(0, max) : [];
 }
+
+const isRadius = (v: unknown, max: number): v is number => isNumber(v) && v > 0 && v <= max;
 
 function isStroke(v: unknown): v is Stroke<TownRecipe["strokes"][number]["kind"]> {
   return (
     isObject(v) &&
-    typeof v.id === "string" &&
+    isText(v.id) &&
     isOneOf(v.kind, TOWN_STROKES) &&
-    isNumber(v.radius) &&
+    isRadius(v.radius, MAX_STROKE_RADIUS) &&
     Array.isArray(v.paths) &&
-    v.paths.every((path) => Array.isArray(path) && path.every(isPoint))
+    v.paths.length <= MAX_PATHS &&
+    v.paths.every((path) => Array.isArray(path) && path.length <= MAX_STROKE_POINTS && path.every(isPoint))
   );
 }
 
-function isPin(v: unknown): v is Pin<TownRecipe["pins"][number]["kind"]> {
-  return isObject(v) && typeof v.id === "string" && isOneOf(v.kind, TOWN_PIN_KINDS) && isNumber(v.x) && isNumber(v.y);
+/** Strokes in order until their points together reach the budget. */
+function parseStrokes(raw: unknown) {
+  let left = MAX_STROKE_POINTS;
+  return listOf(raw, isStroke, MAX_STROKES).filter((stroke) => {
+    left -= stroke.paths.reduce((sum, path) => sum + path.length, 0);
+    return left >= 0;
+  });
 }
 
-// A lock is machine-written and deep; the outline and the lists the generator walks are what is checked.
-function isLock(v: unknown): v is TownLock {
-  if (!isObject(v) || typeof v.id !== "string" || !Array.isArray(v.ring) || !v.ring.every(isPoint)) return false;
-  const lists = ["roads", "lots", "buildings", "landmarks", "squares", "trees", "walls"];
-  return lists.every((key) => Array.isArray(v[key])) && isObject(v.names);
+function isPin(v: unknown): v is Pin<TownRecipe["pins"][number]["kind"]> {
+  return isObject(v) && isText(v.id) && isOneOf(v.kind, TOWN_PIN_KINDS) && isCoord(v.x) && isCoord(v.y);
 }
 
 type River = NonNullable<TownSite["rivers"]>[number];
 type SiteRoad = NonNullable<TownSite["roads"]>[number];
 
 function isRiver(v: unknown): v is River {
-  return isObject(v) && isPoint(v.enter) && isPoint(v.leave) && isNumber(v.width);
+  return isObject(v) && isPoint(v.enter) && isPoint(v.leave) && isRadius(v.width, MAX_RIVER_WIDTH);
 }
 
 function isSiteRoad(v: unknown): v is SiteRoad {
-  return isObject(v) && isNumber(v.bearing);
+  return isObject(v) && isNumber(v.bearing) && Math.abs(v.bearing) <= MAX_BEARING;
 }
 
 function parseSite(raw: unknown): TownSite | undefined {
   if (!isObject(raw)) return undefined;
   const site: TownSite = {};
   // An empty list is a statement (no river), so it is kept apart from an absent one.
-  if (Array.isArray(raw.rivers)) site.rivers = raw.rivers.filter(isRiver);
-  if (Array.isArray(raw.roads)) site.roads = raw.roads.filter(isSiteRoad);
-  if (isObject(raw.coast) && Array.isArray(raw.coast.points)) site.coast = { points: raw.coast.points.filter(isPoint) };
-  if (typeof raw.name === "string") site.name = raw.name;
+  if (Array.isArray(raw.rivers)) site.rivers = listOf(raw.rivers, isRiver, MAX_RIVERS);
+  if (Array.isArray(raw.roads)) site.roads = listOf(raw.roads, isSiteRoad, MAX_ROADS);
+  if (isObject(raw.coast) && Array.isArray(raw.coast.points)) site.coast = { points: listOf(raw.coast.points, isPoint, MAX_COAST_POINTS) };
+  if (typeof raw.name === "string") site.name = raw.name.slice(0, MAX_TEXT);
   return site;
 }
 
 function parseNames(raw: unknown): Record<string, string> | undefined {
   if (!isObject(raw)) return undefined;
-  return Object.fromEntries(Object.entries(raw).filter((e): e is [string, string] => typeof e[1] === "string"));
+  const texts = Object.entries(raw).filter((e): e is [string, string] => typeof e[1] === "string");
+  return Object.fromEntries(texts.slice(0, MAX_NAMES).map(([id, text]) => [id, text.slice(0, MAX_TEXT)]));
 }
 
 /** A `locations.map_recipe` value, or null when it is absent or not a map this app can draw again. */
@@ -96,7 +112,7 @@ export function parsePlaceRecipe(raw: unknown): PlaceRecipe | null {
   if (!isObject(raw) || raw.maker !== "town" || !isObject(raw.town)) return null;
   const town = raw.town;
   if (!isNumber(town.seed)) return null;
-  const slider = (v: unknown) => (isNumber(v) ? v : DEFAULT_SLIDER);
+  const slider = (v: unknown) => (isNumber(v) ? clamp(v, 0, 1) : DEFAULT_SLIDER);
   const site = parseSite(town.site);
   const names = parseNames(town.names);
   return {
@@ -104,15 +120,15 @@ export function parsePlaceRecipe(raw: unknown): PlaceRecipe | null {
     hand: isOneOf(raw.hand, HANDS) ? raw.hand : DEFAULT_HAND,
     paint: isOneOf(raw.paint, PAINTS) ? raw.paint : DEFAULT_PAINT,
     town: {
-      seed: town.seed,
-      strokes: listOf(town.strokes, isStroke),
-      pins: listOf(town.pins, isPin),
-      population: isNumber(town.population) && town.population > 0 ? town.population : DEFAULT_POPULATION,
-      order: isNumber(town.order) ? town.order : null,
+      seed: clamp(Math.trunc(town.seed), 0, MAX_SEED),
+      strokes: parseStrokes(town.strokes),
+      pins: listOf(town.pins, isPin, MAX_PINS),
+      population: isNumber(town.population) && town.population > 0 ? clamp(town.population, MIN_SOULS, MAX_SOULS) : DEFAULT_POPULATION,
+      order: isNumber(town.order) ? clamp(town.order, 0, 1) : null,
       sprawl: slider(town.sprawl),
       fortification: slider(town.fortification),
       greenery: slider(town.greenery),
-      locks: listOf(town.locks, isLock),
+      locks: listOf(town.locks, isLock, MAX_LOCKS),
       ...(site && { site }),
       ...(names && { names }),
     },
@@ -125,6 +141,30 @@ export function storedRecipe(recipe: PlaceRecipe): PlaceRecipe {
   if (site?.name === undefined) return recipe;
   const { name: _name, ...rest } = site;
   return { ...recipe, town: Object.keys(rest).length > 0 ? { ...town, site: rest } : town };
+}
+
+/**
+ * The recipe as a write of a new picture sends it. The database drops a recipe that does not change while `map_url`
+ * does (`locations_drop_stale_map_recipe`), so whatever keeps it (Keep, a later AI finish, a move of the file to
+ * another address) stamps it with the new picture's file name.
+ */
+export function stampRecipe(recipe: PlaceRecipe, pictureUrl: string): PlaceRecipe & { keptAs: string } {
+  return { ...storedRecipe(recipe), keptAs: pictureUrl.slice(pictureUrl.lastIndexOf("/") + 1) };
+}
+
+/** jsonb text is longer than JSON's by a space after each separator; this stays under the column's 1 MB check. */
+const MAX_STORED_BYTES = 1_000_000;
+
+/**
+ * A recipe from a backup or a bundle as it may be inserted: read through the parser, its places renamed, or null.
+ * A raw value the column refuses would fail the whole batch of places.
+ */
+export function importableRecipe(raw: unknown, to: (id: string) => string | null): PlaceRecipe | null {
+  const parsed = parsePlaceRecipe(raw);
+  if (!parsed) return null;
+  const renamed = mapRecipePlaces(parsed, to) as PlaceRecipe;
+  const spaced = JSON.stringify(renamed).replace(/[,:]/g, "$& ");
+  return new TextEncoder().encode(spaced).length <= MAX_STORED_BYTES ? renamed : null;
 }
 
 /**

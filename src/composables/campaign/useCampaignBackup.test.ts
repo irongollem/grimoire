@@ -1444,7 +1444,7 @@ describe("executeImport a generated map's recipe (#1456)", () => {
 
   // Bug caught: a restored recipe's pin pointing at the source campaign's place (or one that is gone).
   it("moves the pins' place links onto the restored places and drops a dangling one", async () => {
-    const town = { seed: 1, pins: [{ id: "a", kind: "temple", locationId: "loc-inn" }, { id: "b", kind: "temple", locationId: "loc-gone" }] };
+    const town = { seed: 1, pins: [{ id: "a", kind: "temple", x: 1, y: 2, locationId: "loc-inn" }, { id: "b", kind: "temple", x: 3, y: 4, locationId: "loc-gone" }] };
     const backup = backupWith({
       locations: [
         { id: "loc-town", name: "Town", parent_id: null, map_recipe: { maker: "town", town } },

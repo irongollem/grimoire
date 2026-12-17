@@ -5,7 +5,7 @@ import { upgradeLegacyInfusions } from "@/lib/campaign/legacyInfusions";
 import { upgradeItemArmor, upgradeItemCharges, upgradeItemRation, upgradeItemWornSlot } from "@/lib/campaign/legacyItems";
 import { stripRetiredQuestColumns } from "@/lib/quests/retiredQuestColumns";
 import { CHAPTER_EXPORT_STRIP, remapBooksForImport } from "@/scriptorium/public/lib/bookTransfer";
-import { mapRecipePlaces } from "@/mapwright/public/placeRecipe";
+import { importableRecipe } from "@/mapwright/public/placeRecipe";
 import { ref } from "vue";
 import type { Ref } from "vue";
 import { computed } from "vue";
@@ -952,7 +952,7 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
       name_culture_id: restoredNameCulture(loc.name_culture_id, idMap, false),
       map_pins: [],
       // The recipe's pins link to the exporter's places, as the map pins above do.
-      map_recipe: mapRecipePlaces(loc.map_recipe, () => null),
+      map_recipe: importableRecipe(loc.map_recipe, () => null),
     })));
     if (bundle.store_items?.length) {
       await batchInsert("store_items", bundle.store_items.map((si) => ({
