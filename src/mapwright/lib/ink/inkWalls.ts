@@ -38,11 +38,6 @@ const PALISADE_GATE_CLEAR = 3.6;
 /** Units the corridor erase reaches beyond a wall's stroke. */
 const HALO = 1;
 
-/** The one place a wall's kind is read: never decide it from the population, the band or the time. */
-export function wallStyleOf(wall: Wall): WallStyle {
-  return wall.kind;
-}
-
 export interface WallPlan {
   id: string;
   /** Open runs, or one ring when `closed`. */
@@ -255,7 +250,7 @@ export function inkWalls(input: DrawInput, sink: OpSink): void {
   const { town } = input;
   const walls = town.walls.slice().sort((a, b) => a.ring - b.ring);
   for (const wall of walls) {
-    const style = wallStyleOf(wall);
+    const style = wall.kind;
     inkWall(input, sink, { id: `wall:${wall.ring}`, runs: wall.runs, closed: false, centre: town.centre }, style);
     inkGate(input, sink, wall, style);
     if (style === "stone") inkTowers(input, sink, `wall:${wall.ring}:tower`, wall.towers);

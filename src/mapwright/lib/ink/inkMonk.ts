@@ -6,8 +6,8 @@
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
-import { FAR_EDGE_SHARE, FAR_HEART_SHARE, isFar, treeKindOf } from "@/mapwright/lib/ink/inkRoofs";
-import { inkWall, wallStyleOf } from "@/mapwright/lib/ink/inkWalls";
+import { FAR_EDGE_SHARE, FAR_HEART_SHARE, isFar } from "@/mapwright/lib/ink/inkTrees";
+import { inkWall } from "@/mapwright/lib/ink/inkWalls";
 import { TREE_STRIDE } from "@/mapwright/lib/ink/townIndex";
 import { houseCentre, MONK_RADIUS, monkLevel, selectElders, thin, type MonkLevel } from "@/mapwright/lib/ink/monkSelect";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
@@ -28,7 +28,7 @@ import { nearestOnSegment } from "@/mapwright/lib/polyline";
 import { pointInRing, ringArea, ringCentroid } from "@/mapwright/lib/town/geom";
 import { clamp, quantise } from "@/mapwright/lib/town/params";
 import { direction } from "@/mapwright/lib/trig";
-import type { Building, Landmark, Lot, TownModel, Wall } from "@/mapwright/public/town";
+import { TREE_KINDS, type Building, type Landmark, type Lot, type TownModel, type Wall } from "@/mapwright/public/town";
 import { ROAD_WIDTHS } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
 
@@ -228,7 +228,7 @@ function towerStandings(owner: string, centres: readonly Point[], level: MonkLev
 
 /** A palisade has neither towers nor gatehouses: its stakes and posts are the ground pass's. */
 function wallStandings(wall: Wall, level: MonkLevel, sheet: Sheet, out: Standing[]): void {
-  if (wallStyleOf(wall) !== "stone") return;
+  if (wall.kind !== "stone") return;
   towerStandings(wall.id, wall.towers, level, sheet, out);
   const gate = clamp(23 * sheet.k, 15, 44);
   for (const gateAt of wall.gates) {
@@ -245,7 +245,7 @@ function treeStandings(town: TownModel, sheet: Sheet, out: Standing[]): void {
   const cells = new Map<string, number[]>();
   const cellOf = (v: number) => Math.floor(v / CELL);
   for (const i of near) {
-    if (treeKindOf(trees[i + 5]) !== "wood") continue;
+    if (TREE_KINDS[trees[i + 5]] !== "wood") continue;
     const key = `${cellOf(trees[i])},${cellOf(trees[i + 1])}`;
     const list = cells.get(key);
     if (list) list.push(i);
@@ -268,7 +268,7 @@ function treeStandings(town: TownModel, sheet: Sheet, out: Standing[]): void {
     const [x, y, r] = [trees[i], trees[i + 1], trees[i + 2]];
     const rs = r * sheet.k;
     // A tree of a wood is an edge tree when any side of it is open; lone trees and orchard trees stand alone.
-    const kind = treeKindOf(trees[i + 5]);
+    const kind = TREE_KINDS[trees[i + 5]];
     let edge = kind !== "wood";
     for (let d = 0; d < 8 && !edge; d++) {
       const [cos, sin] = direction((d * Math.PI) / 4);

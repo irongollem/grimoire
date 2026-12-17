@@ -20,7 +20,7 @@ import { chaikin } from "@/mapwright/lib/polyline";
 import { idAt, quantise, smoothstep } from "@/mapwright/lib/town/params";
 import type { Point } from "@/mapwright/public/types";
 
-export { inkTowers, inkWall, inkWalls, wallStyleOf } from "@/mapwright/lib/ink/inkWalls";
+export { inkTowers, inkWall, inkWalls } from "@/mapwright/lib/ink/inkWalls";
 export type { WallStyle } from "@/mapwright/lib/ink/inkWalls";
 
 const GARDEN = stage("ink.ground.garden");

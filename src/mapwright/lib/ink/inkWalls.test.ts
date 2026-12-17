@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createBrush } from "@/mapwright/lib/ink/brush";
 import { proceduralFurniture } from "@/mapwright/lib/ink/furniture";
 import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
-import { inkWalls, wallStyleOf } from "@/mapwright/lib/ink/inkWalls";
+import { inkWalls } from "@/mapwright/lib/ink/inkWalls";
 import { createOpList, spyPen } from "@/mapwright/lib/ink/opList";
 import { PAINT_SPECS } from "@/mapwright/lib/ink/paints";
 import { makeSheet } from "@/mapwright/lib/ink/sheet";
@@ -84,12 +84,6 @@ describe("stone walls", () => {
 });
 
 describe("palisades", () => {
-  it("is drawn from the wall's kind alone", () => {
-    // Bug: guessing from the ring, the time or the population.
-    expect(wallStyleOf(ringAt(0, 1, "palisade"))).toBe("palisade");
-    expect(wallStyleOf(ringAt(3, 1, "stone"))).toBe("stone");
-  });
-
   it("has stakes and a ditch, no towers and no pale core", () => {
     // Bug: a palisade given stone's towers or double line.
     const { ink, calls } = draw(withWalls(ringAt(0, 1, "palisade")));
