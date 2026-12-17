@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createBrush } from "@/mapwright/lib/ink/brush";
 import { proceduralFurniture } from "@/mapwright/lib/ink/furniture";
 import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
-import { inkWalls, stoneWidths } from "@/mapwright/lib/ink/inkWalls";
+import { haloOf, inkWalls, stoneWidths } from "@/mapwright/lib/ink/inkWalls";
 import { createOpList, spyPen } from "@/mapwright/lib/ink/opList";
 import { PAINT_SPECS } from "@/mapwright/lib/ink/paints";
 import { makeSheet } from "@/mapwright/lib/ink/sheet";
@@ -129,5 +129,16 @@ describe("palisades", () => {
         .replace(/function inkGate\([\s\S]*?\n}\n/, "");
       expect(code, name).not.toMatch(/"palisade"/);
     }
+  });
+});
+
+describe("walls at a city's height", () => {
+  it("weighs a stone wall heavier and keeps a wider paper keyline at city scale than at town scale", () => {
+    // Bug: the outer wall is a hairline at 20,000 souls and vanishes among the roofs.
+    const town = draw(withWalls(ringAt(0, 1)), "quill", { cx: 0, cy: 0, width: 640 });
+    const city = draw(withWalls(ringAt(0, 1)), "quill", { cx: 0, cy: 0, width: 2857 });
+    expect(city.sheet.k).toBeLessThan(town.sheet.k);
+    expect(stoneWidths(city.sheet, city.spec).outer).toBeGreaterThan(9);
+    expect(haloOf(city.sheet)).toBeGreaterThan(haloOf(town.sheet) + 0.5);
   });
 });

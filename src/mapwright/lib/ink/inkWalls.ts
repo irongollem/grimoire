@@ -45,6 +45,15 @@ const POST_OFFSET = 3.4;
 const PALISADE_GATE_CLEAR = 3.6;
 /** Units the corridor erase reaches beyond a wall's stroke. */
 const HALO = 1;
+/** Extra weight a wall takes at a city's height (by `cityness`): its faces' share, units of body, and units of paper keyline beside it. */
+const CITY_EDGE = 0.7;
+const CITY_BODY = 3;
+const CITY_KEYLINE = 1.4;
+
+/** Units the corridor erase reaches beyond a wall's stroke: a paper keyline that grows with the city. */
+export function haloOf(sheet: Sheet): number {
+  return HALO + CITY_KEYLINE * cityness(sheet.k);
+}
 
 export interface WallPlan {
   id: string;
@@ -97,15 +106,15 @@ function room(sheet: Sheet): number {
 export function stoneWidths(sheet: Sheet, hand: HandSpec): { outer: number; edge: number } {
   const city = cityness(sheet.k);
   const share = CROWDED_SHARE + (1 - CROWDED_SHARE) * room(sheet);
-  const edge = sheet.weight(3) * hand.weightScale[3] * (1 + 0.25 * city) * share;
-  return { outer: Math.max(sheet.len(STONE_THICKNESS), 2 * edge + 1.4 * share) + 1.2 * city * share, edge };
+  const edge = sheet.weight(3) * hand.weightScale[3] * (1 + CITY_EDGE * city) * share;
+  return { outer: Math.max(sheet.len(STONE_THICKNESS), 2 * edge + 1.4 * share) + CITY_BODY * city * share, edge };
 }
 
 function stone(input: DrawInput, sink: OpSink, plan: WallPlan, lines: Float32Array[], cornersM: Point[][]): void {
   const { sheet, hand, brush, pen } = input;
   const { outer, edge } = stoneWidths(sheet, hand);
   const core = outer - 2 * edge;
-  eraseStroke(sink, input, lines, plan.closed, outer + 2 * HALO);
+  eraseStroke(sink, input, lines, plan.closed, outer + 2 * haloOf(sheet));
   sink.push("ink", {
     t: "stroke",
     shape: shapeOf(lines, plan.closed),
@@ -170,7 +179,7 @@ function stone(input: DrawInput, sink: OpSink, plan: WallPlan, lines: Float32Arr
 function palisade(input: DrawInput, sink: OpSink, plan: WallPlan, lines: Float32Array[]): void {
   const { sheet, hand, brush, pen } = input;
   const width = sheet.weight(2) * hand.weightScale[2];
-  eraseStroke(sink, input, lines, plan.closed, width + 2 * HALO);
+  eraseStroke(sink, input, lines, plan.closed, width + 2 * haloOf(sheet));
   const ditch = Math.max(sheet.len(DITCH_OFFSET), 5);
   const step = Math.max(sheet.len(STAKE_SPACING), hand.projection === "plan" ? width * 2.4 : 2.6);
   const radius = Math.max(0.9, width * 0.95);
