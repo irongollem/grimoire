@@ -551,10 +551,17 @@ function districtLabels(
     }
   }
 
-  for (const ward of wards) {
+  // No name is printed twice. Oldest first, so a later ward never renames an earlier one; a kind with no
+  // name left goes unnamed.
+  const used = new Set<string>();
+  for (const ward of [...wards].sort((a, b) => a.born - b.born || byText(a.id, b.id))) {
     if (ward.kind === "market" || ward.kind === "residential") continue;
     const id = idAt(`district:${ward.kind}:`, ward.seed[0], ward.seed[1]);
-    const text = pick<string>(WARD_NAMES[ward.kind], seed, ST_WARD, ward.seed);
+    const names: readonly string[] = WARD_NAMES[ward.kind];
+    const first = names.indexOf(pick<string>(names, seed, ST_WARD, ward.seed));
+    const text = names.map((_, k) => names[(first + k) % names.length]).find((name) => !used.has(name));
+    if (text === undefined) continue;
+    used.add(text);
     const own = lots.filter((lot) => lot.ward === ward.id).map((lot) => ringCentroid(lot.ring));
     const placed = placeFromLots(own, barriers);
     if (placed) add(id, ward.born, text, ward.id, placed.at, placed.span);

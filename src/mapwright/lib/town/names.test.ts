@@ -273,6 +273,21 @@ describe("labels", () => {
     ]);
   });
 
+  it("prints no ward name twice, and an older ward keeps its name", () => {
+    const suburbs = (count: number) =>
+      Array.from({ length: count }, (_, i) => ward("suburb", 100 * (i + 1), 0.1 + i / 100));
+    const named = (count: number) =>
+      makeLabels(input({ wards: suburbs(count) }))
+        .filter((l) => l.id.startsWith("district:suburb:"))
+        .map((l) => [l.ref, l.texts[0].text]);
+    const many = named(9);
+    const texts = many.map(([, text]) => text);
+    expect(new Set(texts).size).toBe(texts.length);
+    // Six suburb names exist, so three of the nine go unnamed.
+    expect(texts).toHaveLength(6);
+    for (const entry of named(4)) expect(many).toContainEqual(entry);
+  });
+
   it("places the districts", () => {
     // Bug: Old Town on the outer wall, Bridgefoot on the near bank, or a ward that never comes being lettered.
     const labels = makeLabels(
