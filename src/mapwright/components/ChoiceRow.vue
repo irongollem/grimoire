@@ -1,0 +1,28 @@
+<template>
+  <div class="flex flex-col gap-1.5">
+    <span class="text-label-lg">{{ row.label }}</span>
+    <SegmentedControl
+      :model-value="row.value"
+      :options="row.options"
+      :aria-label="row.label"
+      :disabled="disabled"
+      size="md"
+      block
+      @update:model-value="row.pick"
+    />
+  </div>
+</template>
+
+<script setup lang="ts">
+/** One labelled choice of the roll screen: a name over a segmented control (#1456). */
+import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
+
+export interface Choice {
+  label: string;
+  value: string;
+  options: { value: string; label: string }[];
+  pick: (value: string) => void;
+}
+
+defineProps<{ row: Choice; disabled?: boolean }>();
+</script>

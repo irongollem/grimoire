@@ -4,7 +4,7 @@
  * base (ground and wash) or the ink. Letters, furniture and the sheet's own paper are always listed.
  */
 import { createBrush, nullBrush } from "@/mapwright/lib/ink/brush";
-import { FONTS } from "@/mapwright/lib/ink/fonts";
+import { fontsFor } from "@/mapwright/lib/ink/fonts";
 import { proceduralFurniture } from "@/mapwright/lib/ink/furniture";
 import { fadeMask, grainTile, granulationTile, groundOps, groundWash, paperOps } from "@/mapwright/lib/ink/groundWash";
 import { HAND_SPECS, cityness } from "@/mapwright/lib/ink/hands";
@@ -76,7 +76,7 @@ export function buildScene(input: SceneInput): InkScene {
   // Everything draws from the mood's hand: the sheet's own with the light's paper and ink.
   const { hand } = mood;
   const paint = PAINT_SPECS[options.paint];
-  const fonts = FONTS[options.hand];
+  const fonts = fontsFor(options.hand, options.culture);
   const sheet = makeSheet(view, size, seed);
   const elevation = hand.projection === "elevation";
   const town = momentFor(input, elevation);
@@ -95,6 +95,7 @@ export function buildScene(input: SceneInput): InkScene {
     sheet,
     hand,
     mood,
+    culture: options.culture,
     pen: parts.ink ? createPen(hand, sheet) : nullPen,
     brush: parts.base ? createBrush(paint, mood, sheet) : nullBrush,
     furniture: proceduralFurniture,

@@ -13,12 +13,14 @@ import {
   textWidth,
   treeStamp,
 } from "@/mapwright/lib/ink/furnitureStandins";
+import { cultureBorder, culturePlateRule } from "@/mapwright/lib/ink/furnitureCultureFrames";
+import { cultureCompass, cultureScaleBar } from "@/mapwright/lib/ink/furnitureCultureMarks";
 import { capHeight, type FontSet } from "@/mapwright/lib/ink/fonts";
 import { placePins } from "@/mapwright/lib/ink/furniturePins";
 import { PIGMENTS } from "@/mapwright/lib/ink/palette";
 import { firstGrapheme, graphemes } from "@/mapwright/lib/ink/text";
 import type { Box, FontSpec, Furniture, Sheet, TextMeasurer, TitleBlock } from "@/mapwright/lib/ink/types";
-import type { MapUnits } from "@/mapwright/public/ink";
+import type { Culture, MapUnits } from "@/mapwright/public/ink";
 import type { Seed } from "@/mapwright/public/types";
 
 const PLATE_INSET = 28;
@@ -70,6 +72,7 @@ interface Run {
 }
 
 interface Plan {
+  culture: Culture;
   seed: Seed;
   width: number;
   height: number;
@@ -174,6 +177,7 @@ export const proceduralFurniture: Furniture = {
     const north: Run = { text: "N", font: fonts.north, x, baseline: y - COMPASS_RADIUS - 6 + capHeight(fonts.north) / 2 - 3, rubric: false, scale: 1 };
 
     const plan: Plan = {
+      culture: fonts.culture,
       seed: sheet.seed,
       width,
       height,
@@ -217,19 +221,24 @@ export const proceduralFurniture: Furniture = {
 
     const { inset, gap } = BORDER;
     const sheetBox = { x0: inset, y0: inset, x1: plan.width - inset, y1: plan.height - inset };
-    doubleRule(sink, sheetBox, gap, plan.borderWidths, hand, plan.seed, 0);
+    const { culture } = plan;
+    if (culture === "human") doubleRule(sink, sheetBox, gap, plan.borderWidths, hand, plan.seed, 0);
+    else cultureBorder(sink, culture, sheetBox, plan.borderWidths, hand, plan.seed, rubric);
 
     fillRect(sink, "furniture", plan.plate, hand.paperRgb, 0.96);
-    doubleRule(sink, plan.plate, 3.5, plan.plateWidths, hand, plan.seed, 100);
+    if (culture === "human") doubleRule(sink, plan.plate, 3.5, plan.plateWidths, hand, plan.seed, 100);
+    else culturePlateRule(sink, culture, plan.plate, plan.plateWidths, hand, plan.seed, rubric);
     plan.titles.forEach(write);
 
     if (plan.scale) {
       fillRect(sink, "furniture", plan.scale.backing, hand.paperRgb, 0.72);
-      scaleBar(sink, SCALE.x, plan.scale.y, plan.scale.length, SCALE.height, hand);
+      if (culture === "human") scaleBar(sink, SCALE.x, plan.scale.y, plan.scale.length, SCALE.height, hand);
+      else cultureScaleBar(sink, culture, SCALE.x, plan.scale.y, plan.scale.length, SCALE.height, hand);
       plan.scale.runs.forEach(write);
     }
 
-    compassRose(sink, plan.compass.x, plan.compass.y, hand, rubric);
+    if (culture === "human") compassRose(sink, plan.compass.x, plan.compass.y, hand, rubric);
+    else cultureCompass(sink, culture, plan.compass.x, plan.compass.y, hand, rubric);
     write(plan.compass.north);
   },
 
@@ -237,7 +246,7 @@ export const proceduralFurniture: Furniture = {
 
   pins(sink, pins, avoid, bounds, fonts, measure, tones) {
     return placePins(pins, avoid, bounds, fonts.pin, measure).flatMap(({ pin, x, y, dx, dy }) =>
-      pinStamp(sink, pin, x, y, fonts.pin, measure, { dx, dy }, tones),
+      pinStamp(sink, pin, x, y, fonts.pin, measure, { dx, dy }, tones, fonts.culture),
     );
   },
 };

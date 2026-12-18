@@ -21,7 +21,8 @@ import type {
   TextMeasurer,
 } from "@/mapwright/lib/ink/types";
 import { direction } from "@/mapwright/lib/trig";
-import type { InkPin } from "@/mapwright/public/ink";
+import { platePath } from "@/mapwright/lib/ink/furnitureCultureShapes";
+import type { Culture, InkPin } from "@/mapwright/public/ink";
 import type { Seed } from "@/mapwright/public/types";
 
 const RULE = stage("ink.furniture.rule");
@@ -29,7 +30,7 @@ const TREE = stage("ink.furniture.tree");
 
 const RADIANS = Math.PI / 180;
 
-function rectPath({ x0, y0, x1, y1 }: Box): number[] {
+export function rectPath({ x0, y0, x1, y1 }: Box): number[] {
   return [x0, y0, x1, y0, x1, y1, x0, y1];
 }
 
@@ -41,7 +42,7 @@ export function fillRect(sink: OpSink, layer: LayerId, box: Box, rgb: Rgb, alpha
   fillShape(sink, layer, shapeOf([rectPath(box)], true), rgb, alpha);
 }
 
-function strokeShape(sink: OpSink, layer: LayerId, shape: Shape, rgb: Rgb, alpha: number, width: number): void {
+export function strokeShape(sink: OpSink, layer: LayerId, shape: Shape, rgb: Rgb, alpha: number, width: number): void {
   sink.push(layer, { t: "stroke", shape, rgb, alpha, width, cap: "round", join: "round" });
 }
 
@@ -129,10 +130,15 @@ export function scaleBar(sink: OpSink, x: number, y: number, length: number, hei
 
 export const COMPASS_RADIUS = 44;
 
+/** The second ink of a compass rose: the quill's warmer, the print's straw. */
+export function accentOf(hand: HandSpec, rubric: Rgb): Rgb {
+  return hand.pen === "quill" ? mix(rubric, PIGMENTS.roof, 0.2) : mix(PIGMENTS.roof, PIGMENTS.straw, 0.5);
+}
+
 /** An eight-pointed rose, each point half inked and half light, the four winds longest. */
 export function compassRose(sink: OpSink, x: number, y: number, hand: HandSpec, rubric: Rgb = PIGMENTS.rubric): void {
   const quill = hand.pen === "quill";
-  const accent = quill ? mix(rubric, PIGMENTS.roof, 0.2) : mix(PIGMENTS.roof, PIGMENTS.straw, 0.5);
+  const accent = accentOf(hand, rubric);
   const tilt = quill ? 0.03 : 0;
   const unit = COMPASS_RADIUS / 30;
   const at = (angle: number, r: number) => {
@@ -185,6 +191,7 @@ export function pinStamp(
   measure: TextMeasurer,
   shift: { dx: number; dy: number },
   tones: { rubric: Rgb; hot: Rgb } = { rubric: PIGMENTS.rubric, hot: [178, 58, 44] },
+  culture: Culture = "human",
 ): Box[] {
   const paper = PAPER.surveyor;
   const free = pin.state === "free";
@@ -200,8 +207,9 @@ export function pinStamp(
   const geometry = pinGeometry(pin, x, y, font, measure);
   const { plate: home } = geometry;
   const plate = { x0: home.x0 + shift.dx, y0: home.y0 + shift.dy, x1: home.x1 + shift.dx, y1: home.y1 + shift.dy };
-  fillRect(sink, "overlay", plate, body, 1);
-  if (free) strokeShape(sink, "overlay", shapeOf([rectPath(plate)], true), edge, 1, 1);
+  const outline = shapeOf([platePath(plate, culture)], true);
+  fillShape(sink, "overlay", outline, body, 1);
+  if (free) strokeShape(sink, "overlay", outline, edge, 1, 1);
   lettering(sink, "overlay", pin.label, font, x + shift.dx, y - 43.5 + shift.dy + capHeight(font) / 2, edge, 1, measure);
 
   return [

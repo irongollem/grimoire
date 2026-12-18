@@ -45,7 +45,7 @@ function inputFor({ hand = "surveyor", cliffs = EAST, model = testTown(), view =
   const sheet = makeSheet(view, SIZE, TEST_SEED);
   const pen = spyPen();
   const brush = createBrush(PAINT_SPECS.flat, moodSpec(DEFAULT_MOOD, spec), sheet);
-  const input: DrawInput = { town: townAt(model, t), t, sheet, hand: spec, mood: moodSpec(DEFAULT_MOOD, spec), pen, brush, furniture: proceduralFurniture, cliffs };
+  const input: DrawInput = { town: townAt(model, t), t, sheet, hand: spec, mood: moodSpec(DEFAULT_MOOD, spec), culture: "human", pen, brush, furniture: proceduralFurniture, cliffs };
   return { input, pen, sheet, brush };
 }
 

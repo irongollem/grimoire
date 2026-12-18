@@ -38,7 +38,7 @@ function draw(model: TownModel, hand: Hand = "surveyor", draft = false) {
   const sheet = makeSheet(TEST_VIEW, SIZE, TEST_SEED);
   const pen = spyPen();
   const brush = createBrush(PAINT_SPECS.flat, moodSpec(DEFAULT_MOOD, spec), sheet);
-  const base: DrawInput = { town: townAt(model, 1), t: 1, sheet, hand: spec, mood: moodSpec(DEFAULT_MOOD, spec), pen, brush, furniture: proceduralFurniture };
+  const base: DrawInput = { town: townAt(model, 1), t: 1, sheet, hand: spec, mood: moodSpec(DEFAULT_MOOD, spec), culture: "human", pen, brush, furniture: proceduralFurniture };
   const input = draft ? Object.assign({}, base, { quality: "draft" }) : base;
   const list = createOpList();
   washWater(input);
@@ -148,7 +148,7 @@ describe("water wash key", () => {
       const keys: number[] = [];
       const sheet = makeSheet(TEST_VIEW, SIZE, TEST_SEED);
       const brush = { wash: (_shape: unknown, stroke: { key: number }) => void keys.push(stroke.key), flush: () => {} };
-      washWater({ town: townAt(withWater({ area }), 1), t: 1, sheet, hand: spec, mood: moodSpec(DEFAULT_MOOD, spec), pen: spyPen(), brush, furniture: proceduralFurniture });
+      washWater({ town: townAt(withWater({ area }), 1), t: 1, sheet, hand: spec, mood: moodSpec(DEFAULT_MOOD, spec), culture: "human", pen: spyPen(), brush, furniture: proceduralFurniture });
       return keys;
     };
     const ring = square(-100, -100, 100, 60);

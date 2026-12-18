@@ -2,6 +2,7 @@
  * The trees that stand alone in plan (#1456): the lone tree drawn whole and the orchard's small round crowns.
  * The woods are `inkWoods.ts`.
  */
+import { crownScale } from "@/mapwright/lib/ink/cultureBuildings";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import type { Roofing } from "@/mapwright/lib/ink/inkRoofs";
 import { TREE_STRIDE } from "@/mapwright/lib/ink/townIndex";
@@ -12,7 +13,7 @@ import { TREE_KINDS, type TownModel } from "@/mapwright/public/town";
 const TINY_CROWN = 1.6;
 const ORCHARD_CROWN = 0.8;
 export function inkTrees(roofing: Roofing, town: TownModel, sink: OpSink): void {
-  const { sheet, hand, pen, furniture, mood } = roofing.input;
+  const { sheet, hand, pen, furniture, mood, culture } = roofing.input;
   const { trees } = town.outskirts;
   const count = Math.floor(trees.length / TREE_STRIDE);
   if (!count) return;
@@ -27,7 +28,7 @@ export function inkTrees(roofing: Roofing, town: TownModel, sink: OpSink): void 
     if (kind === "wood" || !sheet.visible(x, y, r + 4)) continue;
     // An orchard is kept: small round crowns, where a wild tree takes the hand's own shape.
     const orchard = kind === "orchard";
-    const sr = r * k * (orchard ? ORCHARD_CROWN : 1);
+    const sr = r * k * (orchard ? ORCHARD_CROWN : 1) * crownScale(culture, sheet.seed, x, y);
     if (sr >= TINY_CROWN) {
       furniture.tree(pen, roofing.brush, sheet.x(x), sheet.y(y), sr, orchard ? "disc" : hand.tree, keyAt(x, y, 7), mood);
     } else {

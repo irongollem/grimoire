@@ -7,6 +7,9 @@
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
+import { HEAVY_BELOW, KEPT_CLEAR, streetsOf, type Streets } from "@/mapwright/lib/ink/inkStreets";
+import { yardStandings } from "@/mapwright/lib/ink/cultureYard";
+import { crownScale } from "@/mapwright/lib/ink/cultureBuildings";
 import { inkWall } from "@/mapwright/lib/ink/inkWalls";
 import { TREE_STRIDE } from "@/mapwright/lib/ink/townIndex";
 import { houseCentre, monkCrowd, monkLevel, monkRadius, selectElders, thin, type MonkLevel } from "@/mapwright/lib/ink/monkSelect";
@@ -26,18 +29,15 @@ import {
   type Standing,
   type TreeMode,
 } from "@/mapwright/lib/ink/standing";
-import { nearestOnSegment } from "@/mapwright/lib/polyline";
 import { pointInRing, ringArea, ringCentroid } from "@/mapwright/lib/town/geom";
 import { clamp, quantise } from "@/mapwright/lib/town/params";
 import { direction } from "@/mapwright/lib/trig";
 import { TREE_KINDS, type Building, type Landmark, type Lot, type TownModel, type Wall } from "@/mapwright/public/town";
-import { ROAD_WIDTHS } from "@/mapwright/public/town";
+import type { Culture } from "@/mapwright/public/ink";
 import type { Point } from "@/mapwright/public/types";
 
 const HOUSE = stage("ink.monk.house");
 
-/** Metres kept between a glyph and the edge of a road's fill. */
-const ROAD_MARGIN = 0.6;
 const SLIDE_STEP = 0.75;
 /** How a glyph that will not clear the street is made smaller, one step at a time. */
 const SHRINKS = [0.85, 0.9];
@@ -46,69 +46,10 @@ const PROBES_X = 7;
 const PROBES_Y = 5;
 /** Below this many units a tree has no crown to speak of. */
 const CROWN = 1.6;
-/** Below this many units a metre the sheet is a town or a city seen from above, and everything is drawn heavier. */
-const HEAVY_BELOW = 2.5;
 /** A standing town's glyph, in sheet units: this many times its neighbourhood's radius, within these ends. */
 const CROWD = 1.3;
 const CROWD_SIZE = [20, 28] as const;
-/** The first road class (a street) a glyph steps back from in a crowd; lanes and trails run between the roofs. */
-const KEPT_CLEAR = 2;
 const AVENUE = 3;
-/** Sheet units of pale ground kept each side of a street's axis, and of a wall's line, at a city's height. */
-const STREET_GAP = 4.2;
-const WALL_GAP = 3.4;
-
-interface Streets {
-  /** Whether a point (metres) is within the fill of a road, and a margin. */
-  covers(x: number, y: number): boolean;
-}
-
-const STREET_CELL = 32;
-
-/**
- * Every standing stretch of road filed by place, so a glyph only meets the roads near it. A crowd lets trails and
- * lanes run between the roofs and keeps off the streets only.
- */
-function streetsOf(town: TownModel, t: number, crowd: boolean, k: number, keptClear = KEPT_CLEAR, walls = crowd): Streets {
-  interface Piece {
-    a: Point;
-    b: Point;
-    reach: number;
-  }
-  const cells = new Map<string, Piece[]>();
-  const cell = (v: number) => Math.floor(v / STREET_CELL);
-  const file = (a: Point, b: Point, reach: number) => {
-    const piece = { a, b, reach };
-    for (let cx = cell(Math.min(a[0], b[0]) - reach); cx <= cell(Math.max(a[0], b[0]) + reach); cx++) {
-      for (let cy = cell(Math.min(a[1], b[1]) - reach); cy <= cell(Math.max(a[1], b[1]) + reach); cy++) {
-        const key = `${cx},${cy}`;
-        const list = cells.get(key);
-        if (list) list.push(piece);
-        else cells.set(key, [piece]);
-      }
-    }
-  };
-  // From a city's height a street is a few units wide on the sheet, so houses stand back a pale gap of their own.
-  const gap = k < HEAVY_BELOW ? STREET_GAP / k : 0;
-  if (walls) {
-    // Every stone wall, the inner rings too, keeps the houses off its line so it reads between the roofs.
-    const off = WALL_GAP / k;
-    for (const wall of town.walls) {
-      for (const run of wall.runs) for (let i = 0; i + 1 < run.length; i++) file(run[i], run[i + 1], off);
-    }
-  }
-  for (const road of town.roads) {
-    for (let i = 0; i + 1 < road.points.length; i++) {
-      let top = 0;
-      for (let c = 0; c < road.since.length; c++) if (road.since[c][i] <= t && road.since[c][i + 1] <= t) top = c;
-      if (crowd && top < keptClear) continue;
-      file(road.points[i], road.points[i + 1], Math.max(ROAD_WIDTHS[top] / 2 + ROAD_MARGIN, gap));
-    }
-  }
-  return {
-    covers: (x, y) => (cells.get(`${cell(x)},${cell(y)}`) ?? []).some((p) => nearestOnSegment(p.a, p.b, x, y).distance < p.reach),
-  };
-}
 
 /** Metres of a sheet position. */
 function inverse(sheet: Sheet, x: number, y: number): Point {
@@ -158,6 +99,7 @@ function placeHouse(
   crowd: number,
   sheet: Sheet,
   wobble: number,
+  culture: Culture,
 ): Placement | null {
   const { seed, k } = sheet;
   const centre = houseCentre(building);
@@ -186,6 +128,7 @@ function placeHouse(
       door: roll(2) * 2 - 1,
       chimney: roll(3) < 1 / 7,
       heavy: k < HEAVY_BELOW,
+      culture,
     };
   };
   const slid = (shift: number): Point => (fit ? [centre[0] + fit.n[0] * shift, centre[1] + fit.n[1] * shift] : centre);
@@ -234,7 +177,7 @@ function placeHouse(
 
 const LANDMARK_KIND: Record<string, HouseKind | undefined> = { temple: "church", keep: "keep", mill: "mill", hall: "hall", guildhall: "hall" };
 
-function landmarkStanding(landmark: Landmark, sheet: Sheet, out: Standing[]): void {
+function landmarkStanding(landmark: Landmark, sheet: Sheet, culture: Culture, out: Standing[]): void {
   const stage0 = landmark.stages[0];
   const kind = LANDMARK_KIND[landmark.kind];
   if (!kind) return;
@@ -259,6 +202,7 @@ function landmarkStanding(landmark: Landmark, sheet: Sheet, out: Standing[]): vo
     door: 0,
     chimney: false,
     heavy,
+    culture,
   };
   out.push(houseStanding(spec, `landmark:${landmark.id}`, centre, true));
 }
@@ -287,13 +231,13 @@ function wallStandings(wall: Wall, level: MonkLevel, sheet: Sheet, out: Standing
 }
 
 /** The trees that stand alone; the woods are massed with the ground, in every hand (`inkWoods`). */
-function treeStandings(town: TownModel, sheet: Sheet, out: Standing[]): void {
+function treeStandings(town: TownModel, sheet: Sheet, culture: Culture, out: Standing[]): void {
   const { trees } = town.outskirts;
   for (let i = 0; i < trees.length; i += TREE_STRIDE) {
     const [x, y] = [trees[i], trees[i + 1]];
     const kind = TREE_KINDS[trees[i + 5]];
     if (kind === "wood" || !sheet.visible(x, y, 12)) continue;
-    const rs = trees[i + 2] * sheet.k;
+    const rs = trees[i + 2] * sheet.k * crownScale(culture, sheet.seed, x, y);
     const mode: TreeMode = rs < CROWN && kind === "lone" ? "speck" : "whole";
     out.push(treeStanding(`tree:${quantise(x)}_${quantise(y)}`, [x, y], sheet.x(x), sheet.y(y), rs, keyAt(x, y, 5), mode));
   }
@@ -323,26 +267,31 @@ export function planTown(input: DrawInput): MonkPlan {
   const never = level > 0 ? streetsOf(town, t, true, sheet.k, AVENUE, true) : null;
   const out: Standing[] = [];
   const washed: Building[] = [];
+  const housed: { building: Building; size: number }[] = [];
 
   for (const building of town.buildings) {
     const [cx, cy] = houseCentre(building);
     const inView = sheet.visible(cx, cy, 25);
     const placed =
       inView && (!elders || elders.has(building.id))
-        ? placeHouse(building, lots.get(building.lot), streets, never, level, crowd, sheet, input.hand.wobble)
+        ? placeHouse(building, lots.get(building.lot), streets, never, level, crowd, sheet, input.hand.wobble, input.culture)
         : null;
-    if (placed) out.push(houseStanding(placed.spec, `house:${building.id}`, placed.at));
+    if (placed) {
+      out.push(houseStanding(placed.spec, `house:${building.id}`, placed.at));
+      housed.push({ building, size: placed.spec.size });
+    }
     // An elder that will not clear an avenue or a wall joins the wash: left out of both, its frontage read as empty ground.
     else if (inView || sheet.visible(building.parts[0].ring[0][0], building.parts[0].ring[0][1], 40)) washed.push(building);
   }
   for (const landmark of town.landmarks) {
     if (!sheet.visible(landmark.at[0], landmark.at[1], landmark.radius + 20)) continue;
-    landmarkStanding(landmark, sheet, out);
+    landmarkStanding(landmark, sheet, input.culture, out);
     const fence = landmark.stages[0].enclosure;
     if (fence?.kind === "curtain") towerStandings(landmark.id, fence.towers, level, sheet, out);
   }
   for (const wall of town.walls) wallStandings(wall, level, sheet, out);
-  treeStandings(town, sheet, out);
+  treeStandings(town, sheet, input.culture, out);
+  yardStandings(input, housed, out);
   return { level, things: out.sort(byFoot), washed };
 }
 

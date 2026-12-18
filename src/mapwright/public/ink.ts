@@ -25,6 +25,16 @@ export interface Mood {
 /** What a recipe without a mood draws: the drawing before moods existed. */
 export const DEFAULT_MOOD: Mood = { light: "day", season: "summer", water: "water" };
 
+/**
+ * The builders' culture: what the lettering, frame, compass, scale bar and buildings look like. A word on screen
+ * and a way to draw, never a rule and never a game species. The first set is fantasy peoples.
+ */
+export const CULTURES = ["human", "dwarven", "elven", "halfling"] as const;
+export type Culture = (typeof CULTURES)[number];
+
+/** What a recipe without a culture draws: the drawing before cultures existed. */
+export const DEFAULT_CULTURE: Culture = "human";
+
 export type MapUnits = "feet" | "metres";
 
 export interface InkPin {
@@ -39,6 +49,7 @@ export interface InkOptions {
   hand: Hand;
   paint: Paint;
   mood: Mood;
+  culture: Culture;
   units: MapUnits;
   labels: boolean;
   furniture: boolean;

@@ -1,7 +1,17 @@
 import { mount } from "@vue/test-utils";
-import { describe, expect, it } from "vitest";
+import { ref } from "vue";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import GenerateMapPanel from "@/mapwright/components/GenerateMapPanel.vue";
 import { startingRecipe } from "@/mapwright/lib/place/startingRecipe";
+
+const phone = vi.hoisted(() => ({ on: false }));
+vi.mock("@/composables/useBreakpoint", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/composables/useBreakpoint")>()),
+  useIsMobile: () => ref(phone.on),
+}));
+beforeEach(() => {
+  phone.on = false;
+});
 
 const recipe = startingRecipe({ id: "p", locationType: "town", settlementAncestorType: null, climate: null, terrain: null });
 const panel = () => mount(GenerateMapPanel, { props: { recipe, units: "feet" as const } });
@@ -49,5 +59,52 @@ describe("GenerateMapPanel", () => {
     expect(wrapper.findAll("[aria-checked='true'], [aria-pressed='true']").map((b) => b.text())).toEqual(
       expect.arrayContaining(["Night", "Winter", "Lava"]),
     );
+  });
+
+  it("picks the culture of the builders and shows the one chosen (bug: a culture row that emits nothing or the wrong patch)", async () => {
+    const wrapper = panel();
+    expect(wrapper.text()).toContain("Culture");
+    await wrapper.findAll("button").find((b) => b.text() === "Dwarven")?.trigger("click");
+    expect(wrapper.emitted("restyle")).toEqual([[{ culture: "dwarven" }]]);
+    await wrapper.setProps({ recipe: { ...recipe, culture: "halfling" } });
+    expect(wrapper.findAll("[aria-checked='true'], [aria-pressed='true']").map((b) => b.text())).toContain("Halfling");
+  });
+});
+
+describe("GenerateMapPanel's Look section", () => {
+  const body = (wrapper: ReturnType<typeof panel>) => wrapper.find("[class*='border-t']").element as HTMLElement;
+  const header = (wrapper: ReturnType<typeof panel>) => wrapper.findAll("button").find((b) => b.text() === "Look")!;
+
+  it("holds hand, paint, culture and the mood, and leaves the units outside (bug: a row left out of the group, or the units hidden with it)", () => {
+    const wrapper = panel();
+    const inside = body(wrapper).textContent ?? "";
+    for (const label of ["Hand", "Paint", "Culture", "Light", "Season", "Water"]) expect(inside).toContain(label);
+    expect(inside).not.toContain("Units");
+    expect(wrapper.text()).toContain("Units");
+  });
+
+  it("is open on a desk or a tablet (bug: the choices hidden from a DM with room to show them)", () => {
+    const wrapper = panel();
+    expect(header(wrapper).attributes("aria-expanded")).toBe("true");
+    expect(body(wrapper).style.display).not.toBe("none");
+  });
+
+  it("is shut on a phone and opens when asked (bug: six rows pushing the sliders off a phone, or a header that opens nothing)", async () => {
+    phone.on = true;
+    const wrapper = panel();
+    expect(header(wrapper).attributes("aria-expanded")).toBe("false");
+    expect(body(wrapper).style.display).toBe("none");
+    await header(wrapper).trigger("click");
+    expect(header(wrapper).attributes("aria-expanded")).toBe("true");
+    expect(body(wrapper).style.display).not.toBe("none");
+    await header(wrapper).trigger("click");
+    expect(body(wrapper).style.display).toBe("none");
+  });
+
+  it("keeps the units reachable while Look is shut (bug: units inside the drawer)", async () => {
+    phone.on = true;
+    const wrapper = panel();
+    await wrapper.findAll("button").find((b) => b.text() === "Metres")?.trigger("click");
+    expect(wrapper.emitted("units")).toEqual([["metres"]]);
   });
 });

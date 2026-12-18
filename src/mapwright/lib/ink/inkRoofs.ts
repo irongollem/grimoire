@@ -5,6 +5,8 @@
  * Everything is batched: shadows, roof washes and shade are a handful of ops however many dwellings stand.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
+import { culturePart, frameAt, leafVeins, ringFrame, slabOf } from "@/mapwright/lib/ink/cultureBuildings";
+import { inkCultureYards } from "@/mapwright/lib/ink/cultureYard";
 import { cityness } from "@/mapwright/lib/ink/hands";
 import { inkLandmarks } from "@/mapwright/lib/ink/inkLandmarks";
 import { inkTrees } from "@/mapwright/lib/ink/inkTrees";
@@ -13,6 +15,7 @@ import { shapeOf, subpathsOf } from "@/mapwright/lib/ink/opList";
 import type { Brush, DrawInput, OpSink, Pigment, Shape, WashStroke, Weight } from "@/mapwright/lib/ink/types";
 import { quantise } from "@/mapwright/lib/town/params";
 import { type BuildingPart, type TownModel } from "@/mapwright/public/town";
+import type { Culture } from "@/mapwright/public/ink";
 import type { Point } from "@/mapwright/public/types";
 
 const TONE = stage("ink.roof.tone");
@@ -176,6 +179,8 @@ export interface PartLook {
   detail: Detail;
   hip: boolean;
   weight: Weight;
+  /** The builders' culture: absent is the human roof. */
+  culture?: Culture;
   skip?: boolean[];
   /** Id of the pen strokes, so a test and the monk can tell a landmark from a house. */
   id: string;
@@ -184,8 +189,8 @@ export interface PartLook {
 export interface Roofing {
   input: DrawInput;
   sink: OpSink;
-  /** Metres to sheet units, with the hand's wobble and corner jitter. */
-  outline(ring: readonly Point[]): number[];
+  /** Metres to sheet units, with the hand's wobble and corner jitter; `crisp` has neither (dwarven stone). */
+  outline(ring: readonly Point[], crisp?: boolean): number[];
   wash(path: number[], pigment: Pigment, strength: number): void;
   /** The brush for things that wash for themselves (trees): batched with everything else. */
   brush: Brush;
@@ -237,7 +242,8 @@ export function createRoofing(input: DrawInput, sink: OpSink): Roofing {
   };
 
   /** A small footprint has less room to stray: a hand wobbles a barn more than a hovel. */
-  const outline = (ring: readonly Point[]) => {
+  const outline = (ring: readonly Point[], crisp = false) => {
+    if (crisp) return project(ring);
     const room = Math.min(1, (longestEdge(ring) * k) / WOBBLE_FULL);
     const out = Array.from(sheet.ring(ring, hand.wobble * room));
     if (hand.cornerJitter > 0) {
@@ -251,6 +257,23 @@ export function createRoofing(input: DrawInput, sink: OpSink): Roofing {
     return out;
   };
   const project = (points: readonly Point[]) => points.flatMap(([x, y]) => [sheet.x(x), sheet.y(y)]);
+
+  /** A dwarven roof is a flat slab: a parapet round its rim, a step on a large one and the stone's courses. */
+  function drawSlab(part: BuildingPart, look: PartLook, key: number, axis: Axis): void {
+    const { ring } = part;
+    const g = ringFrame(ring);
+    const stroke = (extra: number, alpha: number) => ({ id: `${look.id}-roof`, weight: 0 as Weight, alpha, key: key + extra });
+    const seg = (a: Point, b: Point, extra: number, alpha: number) => pen.tick(sheet.x(a[0]), sheet.y(a[1]), sheet.x(b[0]), sheet.y(b[1]), stroke(extra, alpha));
+    if (look.detail === "basic") return seg(frameAt(g, 0, -g.hs * 0.7), frameAt(g, 0, g.hs * 0.7), 1, 0.7);
+    const slab = slabOf(ring, k, sheet.seed, draft);
+    pen.edges(project(slab.parapet), true, stroke(30, 0.8));
+    if (slab.step.length) pen.edges(project(slab.step), true, stroke(31, 0.8));
+    slab.courses.forEach(([a, b], i) => seg(a, b, 40 + i, 0.55));
+    if (hand.roof === "shade") {
+      const shade = shadedHalf(ring, axis);
+      if (shade.length >= 3) shaded.push(oriented(project(shade)));
+    }
+  }
 
   function drawRoof(part: BuildingPart, look: PartLook, key: number): void {
     const { ring, ridge } = part;
@@ -266,6 +289,7 @@ export function createRoofing(input: DrawInput, sink: OpSink): Roofing {
       pen.tick(sheet.x(a[0]), sheet.y(a[1]), sheet.x(b[0]), sheet.y(b[1]), stroke(extra, weight, alpha));
 
     if (look.detail === "mini") return;
+    if (look.culture === "dwarven") return drawSlab(part, look, key, axis);
     if (look.detail === "basic") return tick(axis.a, axis.b, 1, 0);
 
     const [r0, r1] = [axis.a, axis.b];
@@ -303,6 +327,9 @@ export function createRoofing(input: DrawInput, sink: OpSink): Roofing {
       shade = shadedHalf(ring, axis);
     }
     tick(ridgeA, ridgeB, 0, ridgeWeight);
+    if (look.culture === "elven" && !draft && look.detail === "full") {
+      leafVeins(ring, ridgeB[0] - ridgeA[0], ridgeB[1] - ridgeA[1]).forEach(([a, b], i) => tick(a, b, 60 + i, 0, 0.5));
+    }
 
     if (hand.roof === "shade") {
       if (shade.length >= 3) shaded.push(oriented(project(shade)));
@@ -463,6 +490,14 @@ export function swollen(part: BuildingPart, k: number): BuildingPart {
   return { ...part, ring: part.ring.map(grow), ridge: [grow(part.ridge[0]), grow(part.ridge[1])] };
 }
 
+/** The roof's pigment under a culture, whether it is stone (slate over it in a city) and how much of its colour is laid: dwarves roof in stone, halflings in thatch, elves keep a pale human tone beside their green. */
+function cultureRoof(culture: Culture, human: Pigment, thatch: Pigment): { pigment: Pigment; stone: boolean; soften: number } {
+  if (culture === "dwarven") return { pigment: "stone", stone: true, soften: 1 };
+  if (culture === "elven") return { pigment: human, stone: false, soften: 0.75 };
+  if (culture === "halfling") return { pigment: "straw", stone: false, soften: 1 };
+  return { pigment: human, stone: thatch === "stone", soften: 1 };
+}
+
 function drawBuildings(roofing: Roofing, town: TownModel): void {
   const { sheet, hand } = roofing.input;
   const parts: { part: BuildingPart; building: TownModel["buildings"][number]; index: number }[] = [];
@@ -477,29 +512,33 @@ function drawBuildings(roofing: Roofing, town: TownModel): void {
   const city = cityness(k);
   const inCity = city > 0.5;
 
+  const culture = roofing.input.culture;
   parts.forEach(({ part: standing, building, index }, i) => {
     const [cx, cy] = centroidOf(building.parts[0].ring);
-    const part = swollen(standing, k);
-    const long = longestEdge(part.ring) * k;
+    const swell = swollen(standing, k);
+    const long = longestEdge(swell.ring) * k;
     const detail = detailOf(long);
+    // Each culture draws the same footprint in its own shape; the human ring is the model's own.
+    const part = culturePart(culture, swell, long);
     const { pigment: thatch, strength: tone } = roofTone(sheet.seed, cx, cy, building.zone, building.shade);
     // A small roof is mostly outline: its colour is laid stronger, or a city reads as confetti.
     const small = long < MEDIUM;
     const strength = Math.min(1, (small ? tone + 0.45 : tone) + 0.3 * city);
     // Straw and earth roofs a few units across are lost in the worn ground; terracotta still says "house".
-    const pigment = (small || inCity) && thatch !== "stone" ? "roof" : thatch;
+    const human = (small || inCity) && thatch !== "stone" ? "roof" : thatch;
+    const { pigment, stone, soften } = cultureRoof(culture, human, thatch);
     const weight: Weight = inCity || long >= HEAVY ? 2 : small ? 0 : 1;
-    const path = roofing.outline(part.ring);
+    const path = roofing.outline(part.ring, culture === "dwarven");
     const base = flat(part.ring).map((v, n) => (n % 2 === 0 ? sheet.x(v) : sheet.y(v)));
     roofing.shadow(part.ring, 1 + 0.6 * city);
-    roofing.wash(base, pigment, strength);
+    roofing.wash(base, pigment, strength * soften);
     roofing.erase(base);
-    if (inCity && thatch === "stone") roofing.slate([...base]);
+    if (inCity && stone) roofing.slate([...base]);
     const key = keyAt(cx, cy, index);
     const hip = part.ring.length === 4 && rand01(sheet.seed, HIP, quantise(cx), quantise(cy), 0) < HIP_SHARE;
-    roofing.part(part, { detail, hip, weight, id: "building" }, key);
+    roofing.part(part, { detail, hip, weight, id: "building", ...(culture !== "human" && { culture }) }, key);
     const faint = small && !inCity && hand.pen === "ruled";
-    roofing.input.pen.edges(path, true, { id: "building", weight, key, ...(faint && { alpha: 0.72 }) }, skips[i]);
+    roofing.input.pen.edges(path, true, { id: "building", weight, key, ...(faint && { alpha: 0.72 }) }, part.ring.length === skips[i].length ? skips[i] : undefined);
   });
   roofing.commit();
 }
@@ -509,5 +548,6 @@ export function inkRoofs(input: DrawInput, sink: OpSink): void {
   drawBuildings(roofing, input.town);
   inkLandmarks(roofing);
   inkTrees(roofing, input.town, sink);
+  inkCultureYards(roofing, input.town, input.t);
   roofing.finish();
 }

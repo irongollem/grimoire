@@ -21,7 +21,7 @@ const SIZE = { width: 1600, height: 1131 };
 const noBrush: Brush = { wash: () => {}, flush: () => {} };
 
 function inputOf(town: TownModel, t: number, view: View, seed: number, pen: Pen = spyPen(), brush: Brush = noBrush): DrawInput {
-  return { town, t, sheet: makeSheet(view, SIZE, seed), hand: HAND_SPECS.monk, mood: moodSpec(DEFAULT_MOOD, HAND_SPECS.monk), pen, brush, furniture: proceduralFurniture };
+  return { town, t, sheet: makeSheet(view, SIZE, seed), hand: HAND_SPECS.monk, mood: moodSpec(DEFAULT_MOOD, HAND_SPECS.monk), culture: "human", pen, brush, furniture: proceduralFurniture };
 }
 
 /** The shared fixture with what the standing pass reads made explicit: six numbers a tree, a kind on every wall. */

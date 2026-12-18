@@ -4,6 +4,10 @@
  */
 import alegreya400 from "@fontsource/alegreya/files/alegreya-latin-400-italic.woff2?url";
 import alegreya400x from "@fontsource/alegreya/files/alegreya-latin-ext-400-italic.woff2?url";
+import alegreyaRoman500 from "@fontsource/alegreya/files/alegreya-latin-500-normal.woff2?url";
+import alegreyaRoman500x from "@fontsource/alegreya/files/alegreya-latin-ext-500-normal.woff2?url";
+import alegreyaRoman700 from "@fontsource/alegreya/files/alegreya-latin-700-normal.woff2?url";
+import alegreyaRoman700x from "@fontsource/alegreya/files/alegreya-latin-ext-700-normal.woff2?url";
 import alegreya700 from "@fontsource/alegreya/files/alegreya-latin-700-italic.woff2?url";
 import alegreya700x from "@fontsource/alegreya/files/alegreya-latin-ext-700-italic.woff2?url";
 import sans500 from "@fontsource/alegreya-sans/files/alegreya-sans-latin-500-normal.woff2?url";
@@ -12,13 +16,19 @@ import sans700 from "@fontsource/alegreya-sans/files/alegreya-sans-latin-700-nor
 import sans700x from "@fontsource/alegreya-sans/files/alegreya-sans-latin-ext-700-normal.woff2?url";
 import cinzel600 from "@fontsource/cinzel/files/cinzel-latin-600-normal.woff2?url";
 import cinzel600x from "@fontsource/cinzel/files/cinzel-latin-ext-600-normal.woff2?url";
+import cinzel800 from "@fontsource/cinzel/files/cinzel-latin-800-normal.woff2?url";
+import cinzel800x from "@fontsource/cinzel/files/cinzel-latin-ext-800-normal.woff2?url";
+import cormorant500i from "@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-italic.woff2?url";
+import cormorant500ix from "@fontsource/cormorant-garamond/files/cormorant-garamond-latin-ext-500-italic.woff2?url";
+import cormorant600 from "@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff2?url";
+import cormorant600x from "@fontsource/cormorant-garamond/files/cormorant-garamond-latin-ext-600-normal.woff2?url";
 import fondamento400 from "@fontsource/fondamento/files/fondamento-latin-400-normal.woff2?url";
 import fondamento400x from "@fontsource/fondamento/files/fondamento-latin-ext-400-normal.woff2?url";
 import fraktur700 from "@fontsource/unifrakturcook/files/unifrakturcook-latin-700-normal.woff2?url";
-import { FONTS } from "@/mapwright/lib/ink/fonts";
+import { fontsFor } from "@/mapwright/lib/ink/fonts";
 import { parseRanges, uncoveredScripts } from "@/mapwright/lib/ink/text";
 import type { FontSpec } from "@/mapwright/lib/ink/types";
-import type { Hand } from "@/mapwright/public/ink";
+import type { Culture, Hand } from "@/mapwright/public/ink";
 
 /** The ranges of the packages' own CSS, so a name in one script never fetches the other's file. */
 export const LATIN =
@@ -47,12 +57,19 @@ export const FACES: readonly Face[] = [
   ...faces("Cinzel", 600, "normal", cinzel600, cinzel600x),
   ...faces("Fondamento", 400, "normal", fondamento400, fondamento400x),
   ...faces("UnifrakturCook", 700, "normal", fraktur700),
+  // The builders' cultures (#1456): Cinzel's heavy cut for the dwarves, Cormorant Garamond for the elves,
+  // Alegreya upright for the halflings. Each is a weight of a package the app already ships.
+  ...faces("Cinzel", 800, "normal", cinzel800, cinzel800x),
+  ...faces("Cormorant Garamond", 600, "normal", cormorant600, cormorant600x),
+  ...faces("Cormorant Garamond", 500, "italic", cormorant500i, cormorant500ix),
+  ...faces("Alegreya", 500, "normal", alegreyaRoman500, alegreyaRoman500x),
+  ...faces("Alegreya", 700, "normal", alegreyaRoman700, alegreyaRoman700x),
 ];
 
 /** The faces a hand's roles are set in. */
-export function facesFor(hand: Hand): Face[] {
-  const specs: FontSpec[] = Object.values(FONTS[hand]).flatMap((role) => {
-    if (!role) return [];
+export function facesFor(hand: Hand, culture: Culture): Face[] {
+  const specs: FontSpec[] = Object.values(fontsFor(hand, culture)).flatMap((role) => {
+    if (!role || typeof role === "string") return [];
     return "family" in role ? [role as FontSpec] : Object.values(role as Record<string, FontSpec>);
   });
   return FACES.filter((face) =>
@@ -85,12 +102,12 @@ export function scriptsMissing(texts: readonly string[]): string[] {
  * A loader that remembers what it has. It resolves to the families that fell back to Georgia, then the scripts
  * of `texts` (the names to be lettered) that no loaded face can draw.
  */
-export function createFontLoader(add: AddFace = addToFontSet): (hand: Hand, texts?: readonly string[]) => Promise<string[]> {
+export function createFontLoader(add: AddFace = addToFontSet): (hand: Hand, culture: Culture, texts?: readonly string[]) => Promise<string[]> {
   const loaded = new Map<string, Promise<void>>();
-  return async (hand, texts = []) => {
+  return async (hand, culture, texts = []) => {
     const missing = new Set<string>();
     await Promise.all(
-      facesFor(hand).map(async (face) => {
+      facesFor(hand, culture).map(async (face) => {
         let load = loaded.get(face.url);
         if (!load) {
           load = add(face);

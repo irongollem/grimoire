@@ -30,7 +30,7 @@ const job = (over: Partial<RenderJob> = {}, options: Partial<RenderJob["options"
     greenery: 0.5,
     locks: [],
   },
-  options: { hand: "surveyor", paint: "flat", mood: DEFAULT_MOOD, units: "feet", labels: true, furniture: true, pins: [], title: {}, ...options },
+  options: { hand: "surveyor", paint: "flat", mood: DEFAULT_MOOD, culture: "human", units: "feet", labels: true, furniture: true, pins: [], title: {}, ...options },
   size: { width: 400, height: 283 },
   pixelRatio: 2,
   view: { cx: 0, cy: 0, width: 420 },
@@ -43,7 +43,7 @@ function harness(towns: () => TownModel = testTown, fonts: () => string[] = () =
   const composed: CanvasLike[] = [];
   const made: CanvasLike[] = [];
   const generate = vi.fn(towns);
-  const loadFonts = vi.fn(async (_hand: string, _texts?: readonly string[]) => fonts());
+  const loadFonts = vi.fn(async (_hand: string, _culture: string, _texts?: readonly string[]) => fonts());
   const env: InkEnv = {
     makeCanvas: (w, h) => {
       const canvas = canvases.make(w, h);
@@ -130,7 +130,7 @@ describe("the ink runner", () => {
         title: { name: "城", dateLine: "Day 3" },
       }),
     );
-    expect(loadFonts.mock.calls[0][1]).toEqual(["城", "Day 3", "Крепость"]);
+    expect(loadFonts.mock.calls[0][2]).toEqual(["城", "Day 3", "Крепость"]);
   });
   it("generates a town once, whatever population is asked of it", async () => {
     // Bug: the population in the model's cache key, so the slider regrows the town at every step.
@@ -175,6 +175,19 @@ describe("the ink runner", () => {
       await run(job({}, { mood }));
       expect(latest().base).not.toBe(first.base);
       expect(latest().ink).not.toBe(first.ink);
+    }
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
+
+  it("redraws both layers for a new culture, and never regrows the town (bug: a dwarven picture served from the human cache, or a culture rebuilding the model)", async () => {
+    const { run, latest, generate, loadFonts } = harness();
+    for (const culture of ["dwarven", "elven", "halfling"] as const) {
+      await run(job());
+      const first = latest();
+      await run(job({}, { culture }));
+      expect(latest().base).not.toBe(first.base);
+      expect(latest().ink).not.toBe(first.ink);
+      expect(loadFonts.mock.calls[loadFonts.mock.calls.length - 1].slice(0, 2)).toEqual(["surveyor", culture]);
     }
     expect(generate).toHaveBeenCalledTimes(1);
   });

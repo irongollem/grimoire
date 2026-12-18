@@ -135,6 +135,15 @@ describe("useTownPreview", () => {
     expect([job.options.mood, job.options.hand, job.options.paint]).toEqual([mood, "quill", "ink"]);
   });
 
+  it("keeps the map in its culture, in the picture and in the lock (bug: a kept dwarven map drawn as a human one)", () => {
+    const { preview } = host();
+    preview.open({ ...recipe, culture: "dwarven" }, { name: "Oakford", units: "feet" });
+    void preview.png();
+    void preview.takeLock("l", [[0, 0], [9, 0], [9, 9]]);
+    const cultures = ink.calls.map((c) => (c.job as unknown as { options: { culture: unknown } }).options.culture);
+    expect(cultures).toEqual(["dwarven", "dwarven", "dwarven"]);
+  });
+
   it("stops the worker when the screen goes", () => {
     const { wrapper } = host();
     wrapper.unmount();
@@ -175,5 +184,13 @@ describe("useTownPreview marks", () => {
     preview.restyle({ mood: { light: "night" } });
     expect(preview.recipe.value?.mood).toEqual({ light: "night", season: "winter", water: "ice" });
     expect((ink.calls[ink.calls.length - 1].job as unknown as { options: { mood: unknown } }).options.mood).toEqual({ light: "night", season: "winter", water: "ice" });
+  });
+
+  it("restyles the culture alone (bug: choosing Elven resets the hand, the paint or the mood)", () => {
+    const { preview } = host();
+    preview.open({ ...recipe, hand: "quill", mood: { light: "night", season: "winter", water: "ice" } }, { name: "Oakford", units: "feet" });
+    preview.restyle({ culture: "elven" });
+    expect(preview.recipe.value).toMatchObject({ culture: "elven", hand: "quill", mood: { light: "night", season: "winter", water: "ice" } });
+    expect((ink.calls[ink.calls.length - 1].job as unknown as { options: { culture: unknown } }).options.culture).toBe("elven");
   });
 });

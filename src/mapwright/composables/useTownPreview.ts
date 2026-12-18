@@ -4,7 +4,7 @@
  */
 import { onBeforeUnmount, ref, shallowRef } from "vue";
 import { randomSeed } from "@/lib/utils";
-import { SHEET_HEIGHT, SHEET_WIDTH, type Hand, type MapUnits, type Mood, type Paint } from "@/mapwright/public/ink";
+import { SHEET_HEIGHT, SHEET_WIDTH, type Culture, type Hand, type MapUnits, type Mood, type Paint } from "@/mapwright/public/ink";
 import { createInkClient, InkSupersededError, type RenderResult } from "@/mapwright/public/inkClient";
 import type { PlaceRecipe } from "@/mapwright/public/placeRecipe";
 import type { TownLock, TownRecipe } from "@/mapwright/public/town";
@@ -41,6 +41,7 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
         hand: of.hand,
         paint: of.paint,
         mood: of.mood,
+        culture: of.culture,
         units: units.value,
         labels: true,
         furniture: true,
@@ -111,7 +112,7 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
     void draw(quality);
   }
 
-  function restyle(patch: { hand?: Hand; paint?: Paint; mood?: Partial<Mood> }) {
+  function restyle(patch: { hand?: Hand; paint?: Paint; culture?: Culture; mood?: Partial<Mood> }) {
     if (!recipe.value) return;
     const { mood, ...rest } = patch;
     recipe.value = { ...recipe.value, ...rest, mood: { ...recipe.value.mood, ...mood } };

@@ -55,7 +55,7 @@ const draw = (
 ): InkScene => {
   const t = bornForPopulation(souls);
   const options: InkOptions = {
-    hand, paint, mood: { ...DEFAULT_MOOD, ...mood }, units: "feet", labels: true, furniture: true, pins, title: {},
+    hand, paint, mood: { ...DEFAULT_MOOD, ...mood }, culture: "human", units: "feet", labels: true, furniture: true, pins, title: {},
   };
   return buildScene({ model, t, view: sheetFor(model, t, SIZE.width / SIZE.height), size: SIZE, seed: 7, options, measure: fakeMeasurer });
 };
@@ -79,7 +79,7 @@ function lightsOf(model: TownModel, t: number, mood: Partial<Mood>, seed = TEST_
   const spec = moodSpec({ ...DEFAULT_MOOD, ...mood }, HAND_SPECS.surveyor);
   const sheet = makeSheet(TEST_VIEW, SIZE, seed);
   const list = createOpList();
-  inkLights({ town: model, t, sheet, hand: spec.hand, mood: spec, pen: createPen(spec.hand, sheet), brush: createBrush(PAINT_SPECS.flat, spec, sheet), furniture: proceduralFurniture }, list);
+  inkLights({ town: model, t, sheet, hand: spec.hand, mood: spec, pen: createPen(spec.hand, sheet), brush: createBrush(PAINT_SPECS.flat, spec, sheet), furniture: proceduralFurniture, culture: "human" }, list);
   return { ink: list.layers.ink };
 }
 
@@ -246,7 +246,7 @@ describe("water", () => {
       const list = createOpList();
       const pen = createPen(spec.hand, sheet);
       inkBridges(
-        { town: townAt(testTown(), 1), t: 1, sheet, hand: spec.hand, mood: spec, pen, brush: createBrush(PAINT_SPECS.flat, spec, sheet), furniture: proceduralFurniture },
+        { town: townAt(testTown(), 1), t: 1, sheet, hand: spec.hand, mood: spec, pen, brush: createBrush(PAINT_SPECS.flat, spec, sheet), furniture: proceduralFurniture, culture: "human" },
         list,
       );
       return list.layers;

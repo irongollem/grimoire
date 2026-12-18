@@ -39,7 +39,7 @@ function kitOf(): { kit: Kit; pen: SpyPen; brush: ReturnType<typeof recordingBru
 const KINDS: HouseKind[] = ["house", "farm", "hall", "church", "keep", "mill"];
 
 function spec(kind: HouseKind, over: Partial<HouseSpec> = {}): HouseSpec {
-  return { kind, x: 100, y: 200, size: 30, side: 1, key: 77, tone: 0.5, roof: "roof", door: 0.3, chimney: false, heavy: false, ...over };
+  return { kind, x: 100, y: 200, size: 30, side: 1, key: 77, tone: 0.5, roof: "roof", door: 0.3, chimney: false, heavy: false, culture: "human", ...over };
 }
 
 function pointsOf(pen: SpyPen, brush: { washes: Wash[] }): [number, number][] {

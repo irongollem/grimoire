@@ -102,6 +102,7 @@
       <section class="flex flex-col gap-3">
         <SegmentedControl :model-value="state.hand" :options="handOptions" block @update:model-value="(hand) => commit({ hand })" />
         <SegmentedControl :model-value="state.paint" :options="paintOptions" block @update:model-value="(paint) => commit({ paint })" />
+        <SegmentedControl :model-value="state.culture" :options="cultureOptions" block @update:model-value="(culture) => commit({ culture })" />
         <SegmentedControl :model-value="state.light" :options="lightOptions" block @update:model-value="(light) => commit({ light })" />
         <SegmentedControl :model-value="state.season" :options="seasonOptions" block @update:model-value="(season) => commit({ season })" />
         <SegmentedControl :model-value="state.water" :options="waterOptions" block @update:model-value="(water) => commit({ water })" />
@@ -148,7 +149,7 @@ import AppInput from "@/components/common/controls/AppInput.vue";
 import AppRange from "@/components/common/controls/AppRange.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
-import { HANDS, LIGHTS, PAINTS, SEASONS, SHEET_HEIGHT, SHEET_WIDTH, WATER_KINDS } from "@/mapwright/public/ink";
+import { CULTURES, HANDS, LIGHTS, PAINTS, SEASONS, SHEET_HEIGHT, SHEET_WIDTH, WATER_KINDS } from "@/mapwright/public/ink";
 import { createInkClient, InkSupersededError, type RenderResult } from "@/mapwright/public/inkClient";
 import { SLIDER_STEPS, sliderAtSouls, soulsAtSlider } from "@/mapwright/lib/town/populationScale";
 import {
@@ -175,6 +176,7 @@ const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 const options = <T extends string>(values: readonly T[]) => values.map((value) => ({ value, label: capital(value) }));
 const handOptions = options(HANDS);
 const paintOptions = options(PAINTS);
+const cultureOptions = options(CULTURES);
 const lightOptions = options(LIGHTS);
 const seasonOptions = options(SEASONS);
 const waterOptions = options(WATER_KINDS);
@@ -254,6 +256,7 @@ function job(of: DevState, ratio: number, output: "bitmap" | "png", detail: Qual
     options: {
       hand: of.hand,
       paint: of.paint,
+      culture: of.culture,
       mood: { light: of.light, season: of.season, water: of.water },
       units: of.units,
       labels: of.labels,

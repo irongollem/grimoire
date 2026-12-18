@@ -21,7 +21,7 @@ describe("hands and paints", () => {
   it("never asks the written face for a weight or slant it lacks", () => {
     // Bug: a bold or italic Fondamento, which the browser fakes by smearing or shearing the letters.
     const written = [FONTS.quill, FONTS.monk]
-      .flatMap((set) => Object.values(set).flatMap((v) => (v && "family" in v ? [v] : v ? Object.values(v) : [])))
+      .flatMap((set) => Object.values(set).flatMap((v) => (!v || typeof v === "string" ? [] : "family" in v ? [v] : Object.values(v))))
       .filter((spec) => spec.family === "Fondamento");
     expect(written.length).toBeGreaterThan(20);
     expect(written.filter((spec) => spec.weight !== 400 || spec.style !== "normal")).toEqual([]);

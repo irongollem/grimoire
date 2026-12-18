@@ -23,7 +23,7 @@ function draw(model: TownModel, hand: Hand = "surveyor", view: View = TEST_VIEW)
   const sheet = makeSheet(view, SIZE, TEST_SEED);
   const pen = spyPen();
   const brush = createBrush(PAINT_SPECS.watercolour, moodSpec(DEFAULT_MOOD, spec), sheet);
-  const input: DrawInput = { town: townAt(model, 1), t: 1, sheet, hand: spec, mood: moodSpec(DEFAULT_MOOD, spec), pen, brush, furniture: proceduralFurniture };
+  const input: DrawInput = { town: townAt(model, 1), t: 1, sheet, hand: spec, mood: moodSpec(DEFAULT_MOOD, spec), culture: "human", pen, brush, furniture: proceduralFurniture };
   const list = createOpList();
   inkWalls(input, list);
   return { ink: list.layers.ink, calls: pen.calls, sheet, spec };

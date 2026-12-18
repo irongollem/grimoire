@@ -36,7 +36,7 @@ describe("names the loaded faces cannot draw", () => {
   });
 
   it("carries them in the loader's result after the failed families", async () => {
-    const result = await createFontLoader(async () => {})("quill", ["Δελφοί"]);
+    const result = await createFontLoader(async () => {})("quill", "human", ["Δελφοί"]);
     expect(result).toEqual(["Greek script"]);
   });
 });

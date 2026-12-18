@@ -37,7 +37,7 @@ function drawn(options: Options = {}) {
     t,
     sheet,
     hand: spec,
-    mood: moodSpec(DEFAULT_MOOD, spec),
+    mood: moodSpec(DEFAULT_MOOD, spec), culture: "human",
     pen: options.pen ?? createPen(spec, sheet),
     brush: createBrush(PAINT_SPECS[paint], moodSpec(DEFAULT_MOOD, spec), sheet),
     furniture: proceduralFurniture,
@@ -169,7 +169,7 @@ describe("inkGround squares and bridges", () => {
     const sheet = makeSheet(TEST_VIEW, SIZE, TEST_SEED);
     watch.bind(() => list.layers.ink.length);
     inkGround(
-      { town: townAt(testTown(), 1), t: 1, sheet, hand: spec, mood: moodSpec(DEFAULT_MOOD, spec), pen: watch.pen, brush: createBrush(PAINT_SPECS.flat, moodSpec(DEFAULT_MOOD, spec), sheet), furniture: proceduralFurniture },
+      { town: townAt(testTown(), 1), t: 1, sheet, hand: spec, mood: moodSpec(DEFAULT_MOOD, spec), culture: "human", pen: watch.pen, brush: createBrush(PAINT_SPECS.flat, moodSpec(DEFAULT_MOOD, spec), sheet), furniture: proceduralFurniture },
       list,
     );
     const outline = watch.pen.calls.findIndex((call) => call.stroke.id.startsWith("square:"));
@@ -222,7 +222,7 @@ describe("inkGround wash keys", () => {
     const spec = HAND_SPECS.surveyor;
     const sheet = makeSheet(TEST_VIEW, SIZE, TEST_SEED);
     const brush = { wash: (_shape: unknown, stroke: { id: string; key: number }) => void keys.set(stroke.id, stroke.key), flush: () => {} };
-    inkGround({ town: townAt(model, t), t, sheet, hand: spec, mood: moodSpec(DEFAULT_MOOD, spec), pen: createPen(spec, sheet), brush, furniture: proceduralFurniture }, createOpList());
+    inkGround({ town: townAt(model, t), t, sheet, hand: spec, mood: moodSpec(DEFAULT_MOOD, spec), culture: "human", pen: createPen(spec, sheet), brush, furniture: proceduralFurniture }, createOpList());
     return [...keys.entries()].sort();
   }
 

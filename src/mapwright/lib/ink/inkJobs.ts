@@ -12,7 +12,7 @@ import { cliffEdges } from "@/mapwright/lib/strokes";
 import { generateTown } from "@/mapwright/lib/town/generate";
 import { bandOf, bornForPopulation } from "@/mapwright/lib/town/params";
 import { populationAt, sheetFor } from "@/mapwright/lib/town/view";
-import type { Hand, InkOptions } from "@/mapwright/public/ink";
+import type { Culture, Hand, InkOptions } from "@/mapwright/public/ink";
 import type { TownBand, TownLock, TownModel, TownNote, TownRecipe } from "@/mapwright/public/town";
 import type { Point, View } from "@/mapwright/public/types";
 
@@ -73,7 +73,7 @@ export type InkReply =
 /** What differs between a worker, a page and a test. */
 export interface InkEnv {
   makeCanvas: MakeCanvas;
-  loadFonts(hand: Hand, texts?: readonly string[]): Promise<string[]>;
+  loadFonts(hand: Hand, culture: Culture, texts?: readonly string[]): Promise<string[]>;
   measure: TextMeasurer;
   generate(recipe: TownRecipe): TownModel;
   toBitmap(canvas: CanvasLike): Promise<ImageBitmap>;
@@ -145,7 +145,7 @@ export function createInkRunner(env: InkEnv): InkRunner & { dispose(): void } {
   const run: InkRunner = async (job, onPhase) => {
     const { recipe, options, size } = job;
     if (disposed) throw new Error("The renderer was stopped.");
-    const fontsMissing = await env.loadFonts(options.hand, [
+    const fontsMissing = await env.loadFonts(options.hand, options.culture, [
       options.title.name,
       options.title.dateLine,
       ...options.pins.map((pin) => pin.label),
@@ -178,7 +178,7 @@ export function createInkRunner(env: InkEnv): InkRunner & { dispose(): void } {
     const ratio = Math.min(wanted, Math.sqrt(MAX_PIXELS / (size.width * size.height)));
 
     // Hand and mood change every layer; paint colours the base only; what is lettered or pinned cuts the ink only.
-    const drawn = [modelKey, t, view, size, ratio, job.quality ?? "final", options.hand, options.mood, fontsMissing];
+    const drawn = [modelKey, t, view, size, ratio, job.quality ?? "final", options.hand, options.mood, options.culture, fontsMissing];
     const next = {
       base: JSON.stringify([drawn, options.paint]),
       ink: JSON.stringify([drawn, options.labels, options.furniture, options.units, options.pins, options.title]),

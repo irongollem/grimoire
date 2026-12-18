@@ -43,33 +43,33 @@
       @commit="(at) => $emit('change', { [slider.key]: at / 100 }, 'final')"
     />
 
-    <div v-for="row in choices" :key="row.label" class="flex flex-col gap-1.5">
-      <span class="text-label-lg">{{ row.label }}</span>
-      <SegmentedControl
-        :model-value="row.value"
-        :options="row.options"
-        :aria-label="row.label"
-        :disabled="disabled"
-        size="md"
-        block
-        @update:model-value="row.pick"
-      />
-    </div>
+    <!-- Open on a desk or a tablet, shut on a phone: six rows of choices are a screen of their own up there. -->
+    <AccordionSection v-model:open="lookOpen" title="Look">
+      <div class="flex flex-col gap-4">
+        <ChoiceRow v-for="row in lookRows" :key="row.label" :row="row" :disabled="disabled" />
+      </div>
+    </AccordionSection>
+
+    <ChoiceRow :row="unitsRow" :disabled="disabled" />
   </div>
 </template>
 
 <script setup lang="ts">
 /** The controls that shape a town (#1456, design 12 frame 05). It holds nothing: every change is an event. */
-import { computed } from "vue";
+import { computed, ref } from "vue";
+import { useIsMobile } from "@/composables/useBreakpoint";
 import AppButton from "@/components/common/controls/AppButton.vue";
-import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
+import AccordionSection from "@/components/common/AccordionSection.vue";
+import ChoiceRow, { type Choice } from "@/mapwright/components/ChoiceRow.vue";
 import RecipeSlider from "@/mapwright/components/RecipeSlider.vue";
 import {
+  CULTURES,
   HANDS,
   LIGHTS,
   PAINTS,
   SEASONS,
   WATER_KINDS,
+  type Culture,
   type Hand,
   type Light,
   type MapUnits,
@@ -92,7 +92,7 @@ const { recipe, units, disabled = false, standing = null } = defineProps<{
 
 const emit = defineEmits<{
   change: [patch: Partial<TownRecipe>, quality: "draft" | "final"];
-  restyle: [patch: { hand?: Hand; paint?: Paint; mood?: Partial<Mood> }];
+  restyle: [patch: { hand?: Hand; paint?: Paint; culture?: Culture; mood?: Partial<Mood> }];
   units: [units: MapUnits];
 }>();
 
@@ -127,7 +127,10 @@ const options = <T extends string>(values: readonly T[]) => values.map((value) =
 const PAINT_LABELS: Record<Paint, string> = { watercolour: "Watercolour", flat: "Flat", ink: "Ink only" };
 const paintOptions = PAINTS.map((value) => ({ value, label: PAINT_LABELS[value] }));
 
-const choices = computed(() => [
+const isMobile = useIsMobile();
+const lookOpen = ref(!isMobile.value);
+
+const lookRows = computed<Choice[]>(() => [
   {
     label: "Hand",
     value: recipe.hand as string,
@@ -139,6 +142,12 @@ const choices = computed(() => [
     value: recipe.paint as string,
     options: paintOptions as { value: string; label: string }[],
     pick: (value: string) => emit("restyle", { paint: value as Paint }),
+  },
+  {
+    label: "Culture",
+    value: recipe.culture as string,
+    options: options<string>(CULTURES),
+    pick: (value: string) => emit("restyle", { culture: value as Culture }),
   },
   {
     label: "Light",
@@ -158,11 +167,12 @@ const choices = computed(() => [
     options: options<string>(WATER_KINDS),
     pick: (value: string) => emit("restyle", { mood: { water: value as WaterKind } }),
   },
-  {
-    label: "Units",
-    value: units as string,
-    options: options<string>(["feet", "metres"]),
-    pick: (value: string) => emit("units", value as MapUnits),
-  },
 ]);
+
+const unitsRow = computed<Choice>(() => ({
+  label: "Units",
+  value: units as string,
+  options: options<string>(["feet", "metres"]),
+  pick: (value: string) => emit("units", value as MapUnits),
+}));
 </script>

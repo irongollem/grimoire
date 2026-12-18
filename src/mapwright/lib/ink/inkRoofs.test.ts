@@ -49,7 +49,7 @@ function run(over: Partial<Run> = {}) {
   const pen = o.real ? createPen(hand, sheet) : spy;
   const brush = o.real ? createBrush(PAINT_SPECS[o.paint], moodSpec(DEFAULT_MOOD, hand), sheet) : nullBrush;
   const list = createOpList();
-  inkRoofs({ town: townAt(o.town, o.t), t: o.t, sheet, hand, mood: moodSpec(DEFAULT_MOOD, hand), pen, brush, furniture: o.furniture, quality: o.quality }, list);
+  inkRoofs({ town: townAt(o.town, o.t), t: o.t, sheet, hand, mood: moodSpec(DEFAULT_MOOD, hand), culture: "human", pen, brush, furniture: o.furniture, quality: o.quality }, list);
   return { list, spy, sheet };
 }
 
@@ -288,7 +288,7 @@ describe("roof wash keys", () => {
       const sheet = makeSheet(TEST_VIEW, SIZE, TEST_SEED);
       const hand = HAND_SPECS.surveyor;
       inkRoofs(
-        { town: townAt(bare(list), 1), t: 1, sheet, hand, mood: moodSpec(DEFAULT_MOOD, hand), pen: createPen(hand, sheet), brush, furniture: proceduralFurniture, quality: "final" },
+        { town: townAt(bare(list), 1), t: 1, sheet, hand, mood: moodSpec(DEFAULT_MOOD, hand), culture: "human", pen: createPen(hand, sheet), brush, furniture: proceduralFurniture, quality: "final" },
         createOpList(),
       );
       return seen;
