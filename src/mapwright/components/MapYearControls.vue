@@ -82,6 +82,7 @@ const said = computed(() => {
 const foundedFrom = computed(() => {
   if (timeline.source === "atlas") return "The place's start year in the Atlas.";
   if (timeline.source === "chosen") return "The slider stops here.";
+  if (timeline.source === "first") return "The calendar's first year. A place with a start year in the Atlas uses that.";
   return `Proposed from its size. A place with a start year in the Atlas uses that.`;
 });
 

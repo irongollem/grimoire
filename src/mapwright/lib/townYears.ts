@@ -27,8 +27,8 @@ const GROWN: Record<Growth, (x: number) => number> = {
 export interface Timeline {
   today: number;
   founded: number;
-  /** Where the founding year came from. */
-  source: "chosen" | "atlas" | "proposed";
+  /** Where the founding year came from; "first" is a proposal held at the calendar's year 1. */
+  source: "chosen" | "atlas" | "proposed" | "first";
   growth: Growth;
   /** The year the decline began; it only means something while the place declines. */
   since: number;
@@ -46,12 +46,15 @@ export interface TimelineInput {
 }
 
 export function timelineOf(of: TimelineInput): Timeline {
-  const stated = of.founded ?? of.eraStart ?? of.today - FOUNDED_AGO[bandOf(of.peak)];
-  const founded = Math.min(of.today, stated);
+  const said = of.founded ?? of.eraStart;
+  const proposed = of.today - FOUNDED_AGO[bandOf(of.peak)];
+  // No calendar says it has years before 1, and a new campaign starts at 1; one already dated earlier does.
+  const first = said === null && of.today >= 1 && proposed < 1;
+  const founded = Math.min(of.today, said ?? (first ? 1 : proposed));
   return {
     today: of.today,
     founded,
-    source: of.founded !== undefined ? "chosen" : of.eraStart !== null ? "atlas" : "proposed",
+    source: of.founded !== undefined ? "chosen" : of.eraStart !== null ? "atlas" : first ? "first" : "proposed",
     growth: of.growth ?? "steady",
     since: clamp(of.declineSince ?? of.today - DECLINING_FOR, founded, of.today),
   };

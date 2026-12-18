@@ -45,6 +45,11 @@ describe("MapYearControls", () => {
     expect(controls({ recipe: { ...recipe, decline: "ruined" } }).text()).toContain("About 1,060 souls live here today.");
   });
 
+  it("says why the proposed year is the calendar's first", () => {
+    const first = timelineOf({ today: 100, eraStart: null, peak: 2800 });
+    expect(controls({ timeline: first }).text()).toContain("The calendar's first year.");
+  });
+
   it("treats the slider at its far end as today (bug: today looked at as a past year)", async () => {
     const wrapper = controls();
     const slider = wrapper.getComponent({ name: "RecipeSlider" });

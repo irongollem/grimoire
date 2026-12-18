@@ -23,6 +23,16 @@ describe("timelineOf", () => {
     expect(timelineOf({ today: 1492, eraStart: null, peak: 90, declineSince: 1000 }).since).toBe(1452);
   });
 
+  it("proposes the calendar's first year rather than one before it (bug: a town founded in -199)", () => {
+    expect(timelineOf({ today: 1, eraStart: null, peak: 2800 })).toMatchObject({ founded: 1, source: "first" });
+    expect(timelineOf({ today: 201, eraStart: null, peak: 2800 })).toMatchObject({ founded: 1, source: "proposed" });
+  });
+
+  it("leaves a year before 1 where the campaign is already dated before it, or somebody said it", () => {
+    expect(timelineOf({ today: -50, eraStart: null, peak: 90 })).toMatchObject({ founded: -90, source: "proposed" });
+    expect(timelineOf({ today: 100, eraStart: -30, peak: 2800 })).toMatchObject({ founded: -30, source: "atlas" });
+  });
+
   it("dates an undated decline twenty years back", () => {
     expect(timelineOf({ today: 1492, eraStart: null, peak: 2800 }).since).toBe(1472);
   });
