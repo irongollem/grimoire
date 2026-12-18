@@ -13,6 +13,11 @@ export const HAMLET_FULL = 20_000;
 /** Fields appear below this width, from none, and are all there by `FIELDS_FULL`. */
 export const FIELDS_WIDTH = 60_000;
 export const FIELDS_FULL = 12_000;
+/** Brooks below the base land's brook size begin to appear under this width, from none, and are all there by `BROOKS_FULL`. */
+export const BROOKS_WIDTH = 120_000;
+export const BROOKS_FULL = 20_000;
+/** The least gathered flow (the canvas's units, a cell of average rain is about 1) a brook is drawn from at `BROOKS_FULL`. */
+export const BROOKS_FLOOR = 1.5;
 /** A hamlet is placed in each cell of this side (a little over 3 km), at most one. */
 export const HAMLET_CELL = 3072;
 /** A hamlet keeps this far from a settlement of the base land and from the sheet's edge. */

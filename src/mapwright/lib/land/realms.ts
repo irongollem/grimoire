@@ -25,6 +25,9 @@ const LETTER_RIDGE = 30;
 /** A border shorter than this many segments is a crumb of coast, not a line. */
 const LEAST_SEGMENTS = 4;
 const FAR = 1e6;
+/** Passes of pulling a border's corners together, and how far, in nodes, a corner may leave the lattice's line. */
+const RELAX_PASSES = 8;
+const RELAX_REACH = 0.7;
 
 /** The seats: every capital, then the cities farthest from the seats so far, up to `MAX_REALMS`. */
 export function seatsOf(settlements: readonly LandSettlement[]): LandSettlement[] {
@@ -106,10 +109,39 @@ export function bordersOf(grid: LandGrid, realms: readonly LandRealm[]): LandBor
     const born = Math.max(realms[lo]?.born ?? 0, realms[hi]?.born ?? 0);
     chainDuals(byPair.get(pair) as Dual[]).forEach((line, n) => {
       if (line.length - 1 < LEAST_SEGMENTS) return;
-      borders.push({ id: `border-${lo}-${hi}-${n}`, points: chaikin(line.map(point), 2), born, between: [lo, hi] });
+      const closed = line[0] === line[line.length - 1];
+      const relaxed = relax(line.map(point), grid.step * RELAX_REACH, closed);
+      borders.push({ id: `border-${lo}-${hi}-${n}`, points: chaikin(relaxed, 2), born, between: [lo, hi] });
     });
   }
   return borders;
+}
+
+/**
+ * A border read off the lattice is a staircase at the nodes' spacing. Each corner is pulled towards the middle of its
+ * neighbours, a few times over, and never further than `reach` from where the lattice put it, so the line stays where
+ * the two realms meet. The ends are held where they are, so borders still meet at their junctions and the coast.
+ */
+function relax(line: readonly Point[], reach: number, closed: boolean): Point[] {
+  let points = line.map((p): Point => [p[0], p[1]]);
+  const n = points.length;
+  for (let pass = 0; pass < RELAX_PASSES; pass++) {
+    const next = points.map((p): Point => [p[0], p[1]]);
+    for (let i = closed ? 0 : 1; i < n - 1; i++) {
+      const before = points[i === 0 ? n - 2 : i - 1];
+      const after = points[i + 1];
+      const x = 0.5 * points[i][0] + 0.25 * (before[0] + after[0]);
+      const y = 0.5 * points[i][1] + 0.25 * (before[1] + after[1]);
+      const dx = x - line[i][0];
+      const dy = y - line[i][1];
+      const away = Math.sqrt(dx * dx + dy * dy);
+      const k = away > reach ? reach / away : 1;
+      next[i] = [line[i][0] + dx * k, line[i][1] + dy * k];
+    }
+    if (closed) next[n - 1] = next[0];
+    points = next;
+  }
+  return points;
 }
 
 /** Segments joined end to end into lines, from the ends and junctions first, then the rings that are left. */

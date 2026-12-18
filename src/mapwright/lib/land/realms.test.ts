@@ -56,8 +56,8 @@ describe("the realms of a land", () => {
         expect(model.realms.some((r) => r.id === b)).toBe(true);
         const middle = border.points[Math.floor(border.points.length / 2)];
         const around = new Set<number>();
-        for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-          around.add(grid.realm[nodeOf(grid, middle[0] + (dx * grid.step) / 2, middle[1] + (dy * grid.step) / 2)]);
+        for (const [dx, dy] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) {
+          around.add(grid.realm[nodeOf(grid, middle[0] + dx * grid.step, middle[1] + dy * grid.step)]);
         }
         expect(around.has(a) && around.has(b)).toBe(true);
         const onLand = border.points.filter(([x, y]) => heightAt(grid, x, y) > 0).length;
@@ -67,6 +67,57 @@ describe("the realms of a land", () => {
         expect(border.born).toBeGreaterThanOrEqual(Math.max(model.realms[a].born, model.realms[b].born));
       }
     }
+  });
+
+  it("run as smooth lines at region zoom, not as a staircase of the lattice", () => {
+    // Bug: a border kept as the stair-step of the 2 km nodes, which a 60 km view shows as a saw.
+    let measured = 0;
+    for (const model of models) {
+      for (const border of model.borders) {
+        const p = border.points;
+        let worst = 1;
+        let bend = 0;
+        let turns = 0;
+        for (let i = 1; i < p.length - 1; i++) {
+          const ax = p[i][0] - p[i - 1][0];
+          const ay = p[i][1] - p[i - 1][1];
+          const bx = p[i + 1][0] - p[i][0];
+          const by = p[i + 1][1] - p[i][1];
+          const along = Math.sqrt(ax * ax + ay * ay) * Math.sqrt(bx * bx + by * by);
+          if (along === 0) continue;
+          const cos = (ax * bx + ay * by) / along;
+          worst = Math.min(worst, cos);
+          bend += 1 - cos;
+          turns++;
+        }
+        if (turns < 20) continue;
+        measured++;
+        expect(worst, border.id).toBeGreaterThan(0.9);
+        expect(bend / turns, border.id).toBeLessThan(0.005);
+      }
+    }
+    expect(measured).toBeGreaterThan(2);
+  });
+
+  it("still part the realms they claim: every point has both realms in the nodes round it", () => {
+    // Bug: smoothing that drifts a border off the line where the realms meet, so it parts nothing.
+    let checked = 0;
+    for (const model of models) {
+      const { grid } = model;
+      for (const border of model.borders) {
+        const [a, b] = border.between;
+        // The last segments at each end are where it meets the coast or another border.
+        for (const [x, y] of border.points.slice(8, -8)) {
+          const seen = new Set<number>();
+          for (const [dx, dy] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) {
+            seen.add(grid.realm[nodeOf(grid, x + dx * grid.step, y + dy * grid.step)]);
+          }
+          expect(seen.has(a) && seen.has(b), `${border.id} at ${x},${y}`).toBe(true);
+          checked++;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(500);
   });
 
   it("measure the edge from the shore and from a border", () => {

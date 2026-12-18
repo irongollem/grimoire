@@ -25,7 +25,7 @@ const BROOK_CELLS = 3;
 /** How far a vertex may stray from its cell's node, as a fraction of the step, each way. */
 const JITTER = 0.35;
 /** Passes of corner cutting a river gets (each doubles its points). */
-const SMOOTHING = 3;
+export const SMOOTHING = 3;
 /** The rivers that are given a name, the biggest first, and how many cells a river must run to be named. */
 const NAMED = 12;
 const NAMED_CELLS = 18;
@@ -35,7 +35,7 @@ const EPSILON = 0.05;
  * A bowl deeper than this (metres below its spill level) holds water the grid has no way to draw: a river that runs
  * into one ends there, and the stream that leaves it begins at the spill. Without this a river would climb out.
  */
-const SINK_DEPTH = 50;
+export const SINK_DEPTH = 50;
 /** How far into the sea a mouth runs past the coast, as a share of the last step. */
 const MOUTH_RUN = 0.2;
 
@@ -191,8 +191,18 @@ function chainsOf(grid: LandGrid, drainage: Drainage): Chain[] {
   return chains;
 }
 
+/** Where a river's vertex through `cell` lies: the node, nudged by the position hash. */
+export function riverVertex(grid: LandGrid, seed: Seed, cell: number): Point {
+  const gx = grid.ix0 + (cell % grid.cols);
+  const gy = grid.iy0 + (cell - (cell % grid.cols)) / grid.cols;
+  return [
+    gx * grid.step + (rand01(seed, JITTER_STAGE, gx, gy, 0) - 0.5) * 2 * JITTER * grid.step,
+    gy * grid.step + (rand01(seed, JITTER_STAGE, gx, gy, 1) - 0.5) * 2 * JITTER * grid.step,
+  ];
+}
+
 /** Corner cutting that carries a number along with each vertex, the ends pinned. */
-function smoothWithFlow(points: Point[], flows: number[], times: number): { points: Point[]; flow: number[] } {
+export function smoothWithFlow(points: Point[], flows: number[], times: number): { points: Point[]; flow: number[] } {
   let p = points;
   let f = flows;
   for (let pass = 0; pass < times && p.length > 1; pass++) {
@@ -212,14 +222,37 @@ function smoothWithFlow(points: Point[], flows: number[], times: number): { poin
   return { points: p, flow: f };
 }
 
+/** (Not `nodes.ts`, which reads this file.) */
+function cellX(grid: LandGrid, cell: number): number {
+  return (grid.ix0 + (cell % grid.cols)) * grid.step;
+}
+
+function cellY(grid: LandGrid, cell: number): number {
+  return (grid.iy0 + (cell - (cell % grid.cols)) / grid.cols) * grid.step;
+}
+
+/** Where a stream meets the sea: where the height reaches 0 between the last land node and the sea node, and a little past it. */
+export function mouthOf(grid: LandGrid, before: number, cell: number): Point {
+  const { height } = grid;
+  const hb = height[before];
+  const hs = height[cell];
+  let reach = Math.min(1, hb / (hb - hs) + MOUTH_RUN);
+  const at = (t: number): Point => [
+    cellX(grid, before) + (cellX(grid, cell) - cellX(grid, before)) * t,
+    cellY(grid, before) + (cellY(grid, cell) - cellY(grid, before)) * t,
+  ];
+  // On a diagonal step the height between the four nodes can still be land: go on until it is water.
+  while (reach < 1 && heightAt(grid, at(reach)[0], at(reach)[1]) > 0) reach = Math.min(1, reach + MOUTH_RUN);
+  return at(reach);
+}
+
 export function riversOf(grid: LandGrid, drainage: Drainage, seed: Seed): LandRiver[] {
-  const { cols, step, ix0, iy0, height } = grid;
   const { flow, sea } = drainage;
   const chains = chainsOf(grid, drainage);
   const rivers: LandRiver[] = [];
 
-  const nodeX = (cell: number): number => (ix0 + (cell % cols)) * step;
-  const nodeY = (cell: number): number => (iy0 + (cell - (cell % cols)) / cols) * step;
+  const nodeX = (cell: number): number => cellX(grid, cell);
+  const nodeY = (cell: number): number => cellY(grid, cell);
   const idOf = (index: number): string => `${chains[index].brook ? "brook" : "river"}-${index}`;
 
   chains.forEach((chain, index) => {
@@ -231,26 +264,12 @@ export function riversOf(grid: LandGrid, drainage: Drainage, seed: Seed): LandRi
       const cell = cells[k];
       const last = k === cells.length - 1;
       if (sea[cell]) {
-        // The mouth: where the height reaches 0 between the last land node and this one, and a little past it.
-        const before = cells[k - 1];
-        const hb = height[before];
-        const hs = height[cell];
-        let reach = Math.min(1, hb / (hb - hs) + MOUTH_RUN);
-        const at = (t: number): Point => [
-          nodeX(before) + (nodeX(cell) - nodeX(before)) * t,
-          nodeY(before) + (nodeY(cell) - nodeY(before)) * t,
-        ];
-        // On a diagonal step the height between the four nodes can still be land: go on until it is water.
-        while (reach < 1 && heightAt(grid, at(reach)[0], at(reach)[1]) > 0) reach = Math.min(1, reach + MOUTH_RUN);
-        points.push(at(reach));
+        points.push(mouthOf(grid, cells[k - 1], cell));
         flows.push(carried);
         continue;
       }
       carried = flow[cell];
-      const gx = ix0 + (cell % cols);
-      const gy = iy0 + (cell - (cell % cols)) / cols;
-      let x = nodeX(cell) + (rand01(seed, JITTER_STAGE, gx, gy, 0) - 0.5) * 2 * JITTER * step;
-      let y = nodeY(cell) + (rand01(seed, JITTER_STAGE, gx, gy, 1) - 0.5) * 2 * JITTER * step;
+      let [x, y] = riverVertex(grid, seed, cell);
       // The cell a tributary runs into is its mouth: it ends on the node, and is snapped to the other river below.
       if (last) {
         x = nodeX(cell);

@@ -236,4 +236,11 @@ export interface LandDetail {
   /** A track from each hamlet to the nearest road or settlement. */
   tracks: LandRoad[];
   fields: LandField[];
+  /**
+   * Brooks below the base land's brook size, from the same drainage: more of them as the view narrows. Each ends
+   * where it flows into `joins`, a base river or brook or another of these (which itself ends in one), or, with `sea`
+   * true and no `joins`, into the sea; `brook` is always true. Keyed by position: the same brook is the same line in
+   * every window.
+   */
+  brooks: LandRiver[];
 }

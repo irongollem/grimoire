@@ -17,6 +17,7 @@ import {
   HAMLET_SPACING,
   WINDOW_NODES,
 } from "@/mapwright/lib/land/detailParams";
+import { brooksOf } from "@/mapwright/lib/land/detailBrooks";
 import { fieldsOf } from "@/mapwright/lib/land/detailFields";
 import { groundOf } from "@/mapwright/lib/land/grid";
 import { landGround, type LandGround } from "@/mapwright/lib/land/ground";
@@ -29,7 +30,7 @@ import { LAND_SHEET, type LandDetail, type LandModel, type LandRecipe, type Land
 
 import type { Rect, View } from "@/mapwright/public/types";
 
-export { DETAIL_LOD, DETAIL_WIDTH, FIELDS_FULL, FIELDS_WIDTH, HAMLET_CELL, HAMLET_FULL, HAMLET_SPACING } from "@/mapwright/lib/land/detailParams";
+export { BROOKS_FULL, BROOKS_WIDTH, DETAIL_LOD, DETAIL_WIDTH, FIELDS_FULL, FIELDS_WIDTH, HAMLET_CELL, HAMLET_FULL, HAMLET_SPACING } from "@/mapwright/lib/land/detailParams";
 
 const SPOT = stage("land.hamlet.spot");
 const THRESHOLD = stage("land.hamlet.threshold");
@@ -45,7 +46,7 @@ function rectOf(view: View): Rect {
 }
 
 export function landDetail(model: LandModel, recipe: LandRecipe, view: View): LandDetail {
-  if (!(view.width <= DETAIL_WIDTH)) return { lod: model.grid.lod, grid: model.grid, hamlets: [], tracks: [], fields: [] };
+  if (!(view.width <= DETAIL_WIDTH)) return { lod: model.grid.lod, grid: model.grid, hamlets: [], tracks: [], fields: [], brooks: [] };
   const ground = landGround(recipe);
   const rect = rectOf(view);
   const lod = windowLod(view.width);
@@ -55,7 +56,8 @@ export function landDetail(model: LandModel, recipe: LandRecipe, view: View): La
   const hamlets = hamletsOf(model, ground, riverFlow, recipe.seed, view.width, rect);
   const tracks = tracksOf(model, ground, riverFlow, hamlets);
   const fields = fieldsOf(model, ground, hamlets, view.width, rect, recipe.seed);
-  return { lod, grid, hamlets, tracks, fields };
+  const brooks = brooksOf(model.grid, model.rivers, recipe.seed, view.width, rect);
+  return { lod, grid, hamlets, tracks, fields, brooks };
 }
 
 /** The channels that are not the ground's own (shore, edge, realm) are the base grid's, so a window never disagrees. */

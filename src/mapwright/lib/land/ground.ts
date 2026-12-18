@@ -41,8 +41,12 @@ const RIDGE_SHARP = 2.1;
 const EDGE_FADE = 0.12;
 const EDGE_DROP = 1.0;
 const EDGE_WANDER = 0.05;
-/** The share of the sheet's width, from its edge, over which the ground comes up from RIM_SEA: no land on the rim. */
+/**
+ * The share of the sheet's width, from its edge, that is sea whatever the seed says (the frame keeps a margin of
+ * water), and the share over which the ground then comes up from RIM_SEA to what the seed made.
+ */
 const RIM = 0.04;
+const RIM_RISE = 0.04;
 const RIM_SEA = -0.3;
 
 /** What the land knows about one point, the brush included. */
@@ -95,8 +99,8 @@ export function landGround(recipe: LandRecipe): LandGround {
       shape.radial * away +
       0.3 * (dirX * ux + dirY * uy) -
       EDGE_DROP * fade;
-    // Whatever the sliders and the fade came to, the sheet's own rim is sea.
-    const ground = lerp(RIM_SEA, raised, smoothstep(0, RIM, inset));
+    // Whatever the sliders and the fade came to, the rim of the sheet is sea.
+    const ground = lerp(RIM_SEA, raised, smoothstep(RIM, RIM + RIM_RISE, inset));
 
     const line = clamp(RIDGE_SHARP * fbm(seed, RIDGE, x, y, RIDGE_SPEC, lod), -1, 1);
     const spine = 1 - Math.abs(line);
