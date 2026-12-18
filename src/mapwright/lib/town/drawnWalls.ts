@@ -3,8 +3,13 @@
  * nothing else of the ring moves: the stretch it spans is cut out of the ring at the points nearest its ends and the
  * rest of the ring keeps every point it had.
  *
- * - A closed wall takes the place of the generated ring it hugs best (the least mean distance from the ring's points
- *   to the wall, within ENCLOSE_NEAR). It is that ring's number, so the belts and the frame go on reading it.
+ * - A closed wall is the DM's version of one whole circuit (the maintainer's ruling, 18 Dec 2026), and takes the
+ *   place of the generated ring it follows WHOLE: no point of that ring stays standing, however far from the old line
+ *   the DM drew (one wall, never two side by side). This is a written exception to the locality rule above: the
+ *   ring it follows is the one that runs nearest it on average (the least mean distance from the ring's points to the
+ *   wall, within FOLLOW_NEAR; rings lie 250 m or more apart, so the nearest is unambiguous at that reach). It takes
+ *   that ring's number, so the belts and the frame go on reading it, and every other ring is untouched. A closed wall
+ *   that follows no ring is added as a circuit of its own.
  * - An open wall whose two ends both lie within ENDS_NEAR of one run of a ring replaces the stretch between them.
  *   It is a wall of its own (ring DRAWN_RING_BASE + its place in the list) so it keeps its own material, and it
  *   follows the date the ring it stands in is given.
@@ -20,8 +25,8 @@ import type { DrawnWall, Point } from "@/mapwright/public/types";
 
 /** An open wall replaces a stretch of a ring only when both its ends are this near the ring. */
 export const ENDS_NEAR = 120;
-/** A closed wall replaces the ring it hugs when the ring's points are on average this near it. */
-export const ENCLOSE_NEAR = 150;
+/** A closed wall follows (and replaces whole) the nearest ring whose points are on average this near it. */
+export const FOLLOW_NEAR = 350;
 /** The most a drawn wall's effect on the generated ring reaches from the drawn line: the cut points lie this near an end. */
 export const WALL_REACH = ENDS_NEAR + 30;
 /** Rings from here are drawn walls that stand beside the generated ones. */
@@ -130,7 +135,7 @@ export function layDrawnWalls(corridors: readonly Corridor[], walls: readonly Dr
           const samples = c.runs.flatMap((run) => resample(run, 40));
           return { c, mean: samples.reduce((sum, [x, y]) => sum + nearestOnPolyline(ring, x, y).distance, 0) / samples.length };
         })
-        .filter(({ mean }) => mean <= ENCLOSE_NEAR)
+        .filter(({ mean }) => mean <= FOLLOW_NEAR)
         .sort((x, y) => x.mean - y.mean || x.c.ring - y.c.ring)[0];
       if (!hugged) return void laid.push(alone());
       out = out.filter((c) => c !== hugged.c);

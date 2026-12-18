@@ -35,7 +35,9 @@ export function holdDistricts(laid: Laid, districts: readonly DrawnDistrict[]): 
   const lots = laid.lots.map((lot): Lot => {
     const at = takenBy(lot.ring);
     if (at < 0) return lot;
-    joined.set(districts[at].id, [...(joined.get(districts[at].id) ?? []), lot.born]);
+    const held = joined.get(districts[at].id);
+    if (held) held.push(lot.born);
+    else joined.set(districts[at].id, [lot.born]);
     return { ...lot, ward: districtWardId(districts[at].id) };
   });
   const homes = districts.filter((d) => joined.has(d.id));

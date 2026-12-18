@@ -19,6 +19,7 @@ import {
 } from "@/mapwright/lib/town/nameParts";
 import { idAt, MAX_BORN, quantise, WALL_RINGS } from "@/mapwright/lib/town/params";
 import { direction } from "@/mapwright/lib/trig";
+import { segmentIndex } from "@/mapwright/lib/town/segmentIndex";
 import type { Label, Landmark, Lot, Road, Square, Wall, Ward, WaterBody } from "@/mapwright/public/town";
 import type { DrawnDistrict, Point, Seed } from "@/mapwright/public/types";
 
@@ -468,24 +469,26 @@ function placeFromLots(
   if (centroids.length === 0) return null;
   // Every line tested below runs between points inside the lots' own box.
   const barriers = edgesAmong(centroids, everyBarrier);
+  // A whole city's lots against its thousands of barriers: only the barriers a line passes are tested (segmentIndex.ts).
+  const { blocked } = segmentIndex(barriers);
   const sorted = [...centroids].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const every = Math.max(1, Math.floor(sorted.length / ANCHOR_TRIES));
   let anchor = sorted[0];
   let most = -1;
   for (let i = 0; i < sorted.length; i += every) {
-    const reachable = sorted.filter((q) => !blocked(sorted[i], q, barriers)).length;
+    const reachable = sorted.filter((q) => !blocked(sorted[i], q)).length;
     if (reachable > most) {
       most = reachable;
       anchor = sorted[i];
     }
   }
-  const side = sorted.filter((q) => !blocked(anchor, q, barriers));
+  const side = sorted.filter((q) => !blocked(anchor, q));
   const [mx, my] = mean(side);
   // Being seen from the anchor is not enough: behind the corner of a wall a lot sees much less of the ward than
   // the anchor does, so the name takes the first lot out from the mean that sees nearly all of it.
   const gap = ([x, y]: Point) => (x - mx) * (x - mx) + (y - my) * (y - my);
   const outward = [...side].sort((a, b) => gap(a) - gap(b));
-  const open = (from: Point) => side.filter((q) => !blocked(from, q, barriers)).length >= SEES_MOST * side.length;
+  const open = (from: Point) => side.filter((q) => !blocked(from, q)).length >= SEES_MOST * side.length;
   const at = outward.slice(0, ANCHOR_TRIES).find(open) ?? outward[0];
   let sxx = 0;
   let sxy = 0;
@@ -525,7 +528,7 @@ function placeFromLots(
   let share = LOT_INSET;
   for (let tries = 0; tries < 8; tries++) {
     ends = [lo, hi].map((q): Point => [at[0] + (q[0] - at[0]) * share, at[1] + (q[1] - at[1]) * share]) as [Point, Point];
-    if (!ends.some((end) => blocked(at, end, barriers))) break;
+    if (!ends.some((end) => blocked(at, end))) break;
     share *= 0.7;
   }
   return { at: [at[0], at[1]], span: leftToRight(ends[0], ends[1]) };
