@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { momentAt, soulsSaid, timelineOf } from "@/mapwright/lib/townYears";
+import { MAX_YEAR, momentAt, soulsSaid, timelineOf } from "@/mapwright/lib/townYears";
+import { startingRecipe } from "@/mapwright/lib/place/startingRecipe";
+import { parsePlaceRecipe } from "@/mapwright/public/placeRecipe";
+
+const PLACE = { id: "p", locationType: "town", settlementAncestorType: null, climate: null, terrain: null } as const;
 
 const line = timelineOf({ today: 1492, eraStart: null, peak: 2800, founded: 1290, declineSince: 1472 });
 
@@ -75,5 +79,13 @@ describe("soulsSaid", () => {
     expect(soulsSaid(2790, "ruined")).toBe(1060);
     expect(soulsSaid(2790, "abandoned")).toBe(220);
     expect(soulsSaid(60, "waning")).toBe(48);
+  });
+});
+
+describe("MAX_YEAR", () => {
+  it("is the farthest year the recipe's reader keeps (bug: a typed year dropped on reload)", () => {
+    const stored = (founded: number) => parsePlaceRecipe({ ...startingRecipe(PLACE), founded })?.founded;
+    expect(stored(-MAX_YEAR)).toBe(-MAX_YEAR);
+    expect(stored(-MAX_YEAR - 1)).toBeUndefined();
   });
 });

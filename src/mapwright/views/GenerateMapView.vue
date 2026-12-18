@@ -251,7 +251,9 @@ const asking = shallowRef<PlaceTarget | null>(null);
 async function askAt(at: Point, slop: number) {
   try {
     // Bare ground answers null, which also closes a card already open.
-    asking.value = await preview.hitAt(at, slop);
+    const hit = await preview.hitAt(at, slop);
+    // One already a place is chosen instead of being offered again.
+    asking.value = hit && pins.alreadyPlace(hit) ? null : hit;
   } catch (error) {
     toast.error(toast.fromError(error));
   }

@@ -60,9 +60,13 @@ export function useRollSession({ keeper, offers }: { keeper: RollKeeper; offers:
   const loading = computed(() => !!placeId.value && isPending.value);
   const offered = computed(() => !!place.value && offers(place.value));
   const backTo = computed(() => (place.value ? placeRoute(placeId.value) : "/locations"));
-  const children = computed<ChildPlace[]>(() =>
-    getPinnableDescendants(placeId.value, places.value ?? []).sort((a, b) => a.name.localeCompare(b.name)),
-  );
+  // A district is a place of its own and also holds places: one made inside it has its pin on this map.
+  const children = computed<ChildPlace[]>(() => {
+    const all = places.value ?? [];
+    const own = getPinnableDescendants(placeId.value, all);
+    const inDistricts = own.filter((child) => child.location_type === "district").flatMap((ward) => getPinnableDescendants(ward.id, all));
+    return [...own, ...inDistricts].sort((a, b) => a.name.localeCompare(b.name));
+  });
 
   /** The place as it was when the screen opened; keeping is refused if it holds something else by then. */
   let opened: { row: Location; key: string } | null = null;

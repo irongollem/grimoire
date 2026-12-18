@@ -4,6 +4,7 @@
  * kept picture, as a fraction of the sheet. A pin the Atlas put on the picture is carried as it is until the DM
  * moves it here.
  */
+import { pointInRing } from "@/mapwright/lib/town/geom";
 import { MAX_COORD } from "@/mapwright/public/lockShape";
 import { SHEET_HEIGHT, SHEET_WIDTH } from "@/mapwright/public/ink";
 import type { TownPinKind } from "@/mapwright/public/town";
@@ -71,6 +72,26 @@ export function shownPins(input: {
     if (name !== undefined) shown.set(placeId, { placeId, name, at: [pin.x, pin.y] });
   }
   return [...shown.values()];
+}
+
+/** Metres: how far a landmark's own pin may stand from the middle of what was tapped. */
+const ON_IT = 2;
+
+/**
+ * The place a tapped building or landmark already is: one whose pin stands on it. A district's pin stands among
+ * buildings without being any of them.
+ */
+export function placeOn(
+  target: { at: Point; rings: readonly Point[][] },
+  pins: readonly ShownPin[],
+  places: readonly ChildPlace[],
+): string | null {
+  const districts = new Set(places.filter((place) => place.location_type === "district").map((place) => place.id));
+  const on = ({ at: [x, y] }: ShownPin) => {
+    const [dx, dy] = [x - target.at[0], y - target.at[1]];
+    return dx * dx + dy * dy <= ON_IT * ON_IT || target.rings.some((ring) => pointInRing(ring, x, y));
+  };
+  return pins.find((pin) => !districts.has(pin.placeId) && on(pin))?.placeId ?? null;
 }
 
 /** The recipe's pins with this child at this spot: its own moved, or a new one. */

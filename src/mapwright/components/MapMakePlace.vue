@@ -2,7 +2,7 @@
   <section ref="box" class="flex scroll-mt-20 flex-col gap-3" aria-labelledby="make-place-title">
     <div class="flex items-center justify-between gap-2">
       <h2 id="make-place-title" class="text-label-lg">Make this a place</h2>
-      <AppButton variant="ghost" fill="muted" size="sm" label="Cancel" @click="emit('cancel')" />
+      <AppButton variant="link" size="sm" label="Cancel" @click="emit('cancel')" />
     </div>
 
     <canvas
@@ -50,7 +50,7 @@
 
     <div class="flex flex-col gap-1">
       <label for="make-place-since" class="text-label-lg">Stands since</label>
-      <AppInput id="make-place-since" v-model="since" type="number" size="md" />
+      <AppInput id="make-place-since" v-model="since" type="number" size="md" @change="boundSince" />
       <p class="text-caption text-muted-foreground">Leave empty if it has always been here.</p>
     </div>
 
@@ -81,6 +81,7 @@ import AppInput from "@/components/common/controls/AppInput.vue";
 import { IconDice, IconLocation } from "@/lib/icons";
 import { randomSeed } from "@/lib/utils";
 import { MADE_PLACE_TYPES, rollPlaceName, type MadePlaceType, type PlaceTarget } from "@/mapwright/lib/place/madePlace";
+import { MAX_YEAR } from "@/mapwright/lib/townYears";
 import type { Point, View } from "@/mapwright/public/types";
 import { LOCATION_TYPE_LABELS } from "@/types/location.types";
 
@@ -128,8 +129,15 @@ function choose(next: MadePlaceType) {
   if (!typed.value && !target.name) rollName();
 }
 
+/** The nearest year that can be stored: the column is a 32-bit integer and the calendar far smaller. */
+const storedYear = (typed: string | number) => Math.max(-MAX_YEAR, Math.min(MAX_YEAR, Math.trunc(Number(typed))));
+
+function boundSince() {
+  if (since.value !== "") since.value = storedYear(since.value);
+}
+
 function make() {
-  const year = since.value === "" ? Number.NaN : Math.trunc(Number(since.value));
+  const year = since.value === "" ? Number.NaN : storedYear(since.value);
   emit("make", { name: name.value.trim(), location_type: type.value, era_start: Number.isFinite(year) ? year : null });
 }
 

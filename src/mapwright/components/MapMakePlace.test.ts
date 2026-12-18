@@ -51,6 +51,14 @@ describe("the make-a-place card", () => {
     expect(dated.made()).toMatchObject({ era_start: 1488 });
   });
 
+  it("holds a year the database cannot take to the farthest it can (bug: the whole Keep failing)", async () => {
+    const { wrapper, press, made } = await card(temple);
+    await wrapper.get("#make-place-since").setValue("99999999999");
+    expect(wrapper.get<HTMLInputElement>("#make-place-since").element.value).toBe("1000000");
+    await press("Make it a place");
+    expect(made()).toMatchObject({ era_start: 1000000 });
+  });
+
   it("will not make a place with a blank name", async () => {
     const { wrapper, press, made } = await card(temple);
     await wrapper.get("#make-place-name").setValue("   ");

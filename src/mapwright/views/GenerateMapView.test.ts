@@ -426,6 +426,19 @@ describe("GenerateMapView", () => {
     expect(wrapper.text()).not.toContain("The Cellar");
   });
 
+  it("offers a district's own places too, so one made inside it is found again (bug: its pin with no place)", async () => {
+    env.places = [
+      { ...inn, id: "ward", name: "Low Ward", location_type: "district" },
+      { ...inn, id: "smithy", name: "Ward Smithy", location_type: "building", parent_id: "ward" },
+    ];
+    const wrapper = screen();
+    await flushPromises();
+    await landWithView();
+    await button(wrapper, "Places").trigger("click");
+    expect(wrapper.text()).toContain("Low Ward");
+    expect(wrapper.text()).toContain("Ward Smithy");
+  });
+
   it("forgets what was taken off once the place is loaded again", async () => {
     env.place = { ...town, map_pins: [mill] };
     const wrapper = screen();
@@ -653,6 +666,16 @@ describe("making a tapped building a place", () => {
     await flushPromises();
     await env.leave.at(-1)?.({});
     expect(env.discard).toHaveBeenCalled();
+  });
+
+  it("opens no card on a building that is already a place (bug: one building made two places)", async () => {
+    // Kept earlier: the inn's pin stands 200 m east of the tap, on the roof of what was tapped.
+    env.places = [{ id: "inn", name: "The Gull", location_type: "inn", image_url: null, parent_id: "p" }];
+    env.place = { ...town, map_pins: [{ child_location_id: "inn", child_name: "The Gull", child_type: "inn", child_image_url: null, x: 0.75, y: 0.5, visible_to_players: true }] };
+    const roof = [[-250, -50], [250, -50], [250, 50], [-250, 50]];
+    const wrapper = await tapped({ ...house, rings: [roof] });
+    expect(env.jobs.at(-1)).toMatchObject({ output: "hit" });
+    expect(wrapper.text()).not.toContain("Make this a place");
   });
 
   it("shows no card on bare ground, and drops an open one with the tool", async () => {

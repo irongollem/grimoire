@@ -5,8 +5,8 @@
  * drafts here until Keep writes them. The rules of what is shown and kept are `lib/place/pins.ts`.
  */
 import { computed, ref, shallowRef } from "vue";
-import { landmarkPinFor, type MadePlace } from "@/mapwright/lib/place/madePlace";
-import { PIN_RADIUS, placedAt, shownPins, withoutPlace, type ChildPlace, type ShownPin } from "@/mapwright/lib/place/pins";
+import { landmarkPinFor, type MadePlace, type PlaceTarget } from "@/mapwright/lib/place/madePlace";
+import { PIN_RADIUS, placeOn, placedAt, shownPins, withoutPlace, type ChildPlace, type ShownPin } from "@/mapwright/lib/place/pins";
 import type { TownPinKind } from "@/mapwright/public/town";
 import type { Pin, Point, View } from "@/mapwright/public/types";
 import type { MapPin } from "@/types/location.types";
@@ -134,9 +134,17 @@ export function usePlacePins(inputs: PlacePinsInputs) {
     }
   }
 
+  /** A building that already is a place is chosen rather than offered again. */
+  function alreadyPlace(target: PlaceTarget): boolean {
+    const found = placeOn(target, shown.value, places.value);
+    if (found) chosen.value = found;
+    return found !== null;
+  }
+
   /** A new place from what was tapped. A landmark's pin goes into the recipe, so the town keeps it there. */
   function make(place: MadePlace): void {
     cancel();
+    if (alreadyPlace(place.target)) return;
     history.value = [...history.value, step()];
     made.value = [...made.value, place];
     const pin = landmarkPinFor(place, inputs.newId());
@@ -187,6 +195,7 @@ export function usePlacePins(inputs: PlacePinsInputs) {
     made,
     places,
     make,
+    alreadyPlace,
     canUndo: computed(() => history.value.length > 0),
     begin,
     to,

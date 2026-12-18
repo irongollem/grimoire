@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-col gap-1.5 [@media(max-height:56rem)]:gap-0.5">
+  <div class="@container flex flex-col gap-1.5 [@media(max-height:56rem)]:gap-0.5">
     <span class="text-label-lg [@media(max-height:56rem)]:text-label-md">{{ row.label }}</span>
     <SegmentedControl
       :model-value="row.value"
@@ -7,7 +7,7 @@
       :aria-label="row.label"
       :disabled="disabled"
       size="md"
-      :class="row.square ? 'grid grid-cols-2' : undefined"
+      :class="row.square ? 'grid grid-cols-2 @min-[21rem]:flex' : undefined"
       block
       @update:model-value="row.pick"
     />
@@ -27,7 +27,7 @@ import SegmentedControl from "@/components/common/controls/SegmentedControl.vue"
 export interface Choice {
   label: string;
   value: string;
-  /** Four options two by two, for words too long to share one line of the panel. */
+  /** Four long words: two by two where the panel is too narrow for one line. */
   square?: boolean;
   options: { value: string; label: string }[];
   pick: (value: string) => void;

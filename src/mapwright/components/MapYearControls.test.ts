@@ -79,4 +79,41 @@ describe("MapYearControls", () => {
     await wrapper.get("#map-since").setValue("1400");
     expect(wrapper.emitted("restyle")?.at(-1)).toEqual([{ declineSince: 1400 }]);
   });
+
+  it("shows the Since year actually in force, never one before the founding (bug: box says 900, screen acts on 1400)", async () => {
+    const line = timelineOf({ today: 1492, eraStart: null, peak: 2800, founded: 1400, declineSince: 1000 });
+    const wrapper = controls({ recipe: { ...recipe, decline: "ruined" }, timeline: line });
+    const box = () => wrapper.get("#map-since");
+    expect((box().element as HTMLInputElement).value).toBe("1400");
+    await box().setValue("900");
+    expect((box().element as HTMLInputElement).value).toBe("1400");
+    expect(wrapper.emitted("restyle")).toEqual([[{ declineSince: 1400 }]]);
+  });
+
+  it("moves a Since year along when the founding passes it (bug: a stored year that is not in force)", async () => {
+    const wrapper = controls({ recipe: { ...recipe, decline: "ruined", declineSince: 1300 } });
+    await wrapper.get("#map-founded").setValue("1350");
+    expect(wrapper.emitted("restyle")).toEqual([[{ founded: 1350, declineSince: 1350 }]]);
+  });
+
+  it("refuses a year the recipe's reader would drop (bug: a founding year lost on reload)", async () => {
+    const wrapper = controls();
+    await wrapper.get("#map-founded").setValue("-5000000");
+    expect(wrapper.emitted("restyle")).toBeUndefined();
+    expect((wrapper.get("#map-founded").element as HTMLInputElement).value).toBe("1290");
+  });
+
+  it.each([
+    [1492, null],
+    [1420, 1420],
+  ])("keeps the year looked at inside the slider when the founding moves to %i (bug: stuck in the past)", async (founded, to) => {
+    const wrapper = controls({ year: 1360 });
+    await wrapper.setProps({ timeline: timelineOf({ today: 1492, eraStart: null, peak: 2800, founded }) });
+    expect(wrapper.emitted("year")).toEqual([[to, "final"]]);
+  });
+
+  it("puts the Since box away when looking before it, as frame 1360 does", () => {
+    const wrapper = controls({ recipe: { ...recipe, decline: "waning" }, year: 1360 });
+    expect(wrapper.find("#map-since").exists()).toBe(false);
+  });
 });

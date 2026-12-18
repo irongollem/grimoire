@@ -14,6 +14,8 @@ export type Growth = (typeof GROWTHS)[number];
 /** How long ago a place of each size was founded, when nothing says. */
 const FOUNDED_AGO: Record<TownBand, number> = { hamlet: 40, village: 90, town: 200, city: 400 };
 const DECLINING_FOR = 20;
+/** The farthest year the recipe's reader keeps, either way (`public/placeRecipe.ts`; held equal by its test). */
+export const MAX_YEAR = 1_000_000;
 /** The first houses: the slider never reaches an empty map. */
 const FOUNDING_SOULS = 60;
 

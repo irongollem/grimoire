@@ -197,4 +197,28 @@ describe("making a tapped building a place", () => {
     tool.reset();
     expect(tool.made.value).toEqual([]);
   });
+
+  const roof: Point[] = [[-110, -10], [-90, -10], [-90, 10], [-110, 10]];
+  const lot: Point[] = [[90, 90], [110, 90], [110, 110], [90, 110]];
+
+  it.each([
+    ["a landmark", temple, { ...temple.target, rings: [roof] }],
+    ["a house", house, { ...house.target, rings: [lot] }],
+  ])("chooses the place %s already is, and makes no second one (bug: two places on one roof)", (_, first, target) => {
+    const { tool } = setup();
+    tool.make({ ...first, target });
+    expect(tool.alreadyPlace(target)).toBe(true);
+    expect(tool.chosen.value).toBe(first.id);
+    tool.make({ ...first, id: "again", target });
+    expect(tool.made.value.map((place) => place.id)).toEqual([first.id]);
+  });
+
+  it("knows a kept place by the pin the Atlas holds on the roof, and leaves bare roofs free", () => {
+    // Reopened after Keep: a made house has only its `map_pins` row, at (400, 0) metres here.
+    const { tool } = setup([atlas]);
+    const onIt: Point[] = [[390, -10], [410, -10], [410, 10], [390, 10]];
+    expect(tool.alreadyPlace({ ...house.target, at: [406, 6], rings: [onIt] })).toBe(true);
+    expect(tool.chosen.value).toBe("mill");
+    expect(tool.alreadyPlace({ ...house.target, rings: [lot] })).toBe(false);
+  });
 });

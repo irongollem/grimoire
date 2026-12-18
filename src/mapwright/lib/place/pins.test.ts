@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { fractionOfPoint, keptPins, placedAt, reconciledPins, shownPins, withoutPlace, type ChildPlace } from "@/mapwright/lib/place/pins";
+import { fractionOfPoint, keptPins, placedAt, reconciledPins, shownPins, withoutPlace, type ChildPlace, placeOn } from "@/mapwright/lib/place/pins";
+import type { Point } from "@/mapwright/public/types";
 import { MAX_COORD } from "@/mapwright/public/lockShape";
 import type { TownPinKind } from "@/mapwright/public/town";
 import type { Pin, View } from "@/mapwright/public/types";
@@ -108,5 +109,15 @@ describe("keptPins", () => {
     const out = kept({ carried: [mapPin("mill", 0.5, 0.5)], removed: new Set(["mill"]), recipePins: [pin("inn", 5000, 0)] });
     expect(out.pins.map((p) => [p.child_location_id, p.x])).toEqual([["inn", 1]]);
     expect(out.clamped).toBe(1);
+  });
+});
+
+describe("placeOn", () => {
+  it("never takes a district's pin for the building it stands on (bug: a district offered instead of a new place)", () => {
+    const target = { at: [0, 0] as Point, rings: [] };
+    const pins = [{ placeId: "ward", name: "The Wards", at: [0, 0] as Point }];
+    const ward: ChildPlace = { id: "ward", name: "The Wards", location_type: "district", image_url: null };
+    expect(placeOn(target, pins, [ward])).toBeNull();
+    expect(placeOn(target, pins, [{ ...ward, location_type: "inn" }])).toBe("ward");
   });
 });
