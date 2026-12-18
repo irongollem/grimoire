@@ -16,15 +16,27 @@ import { clamp, lerp } from "@/mapwright/lib/town/params";
 const SPOT = stage("ink.land.stamp.mountain");
 
 /** The canvas's mountain cell is 25 of its units (10 km); each finer level halves it. */
-const RULE: LevelRule = { cell: 25 * CANVAS_UNIT, levels: 6, minU: 14, fullU: 26, outU: 38, deadU: 70 };
+const RULE: LevelRule = { cell: 25 * CANVAS_UNIT, levels: 6, minU: 7, fullU: 12, outU: 38, deadU: 70 };
+/**
+ * The canvas drew one mountain to a 25-unit cell and made it wide enough to overlap its neighbours. A range here is
+ * packed closer: the finer levels each add a share of their cells (a range's own foothills and its lesser peaks), only
+ * where the ridge is high, so the middle of a range is big peaks and its edge is small ones. Zooming adds a level,
+ * and no stamp of a coarser level moves.
+ */
+const FINER_PEAKS = 0.82;
+const FINER_HILLS = 0.5;
+/** A finer level's peaks stand only where the ridge is this much above the mountain line. */
+const FINER_RIDGE = 0.05;
 /** Ridge above which a spot is a mountain, and above which it is a hill. */
-const MOUNTAIN = 0.34;
-const HILL = 0.17;
+const MOUNTAIN = 0.27;
+const HILL = 0.14;
 /** Hills are thinner than mountains: this share of the spots that could hold one do. */
 const HILL_SHARE = 0.7;
 /** Units: a stamp smaller than this is not drawn, and one smaller than `SIMPLE` is only its outline. */
 const LEAST = 2.2;
 const SIMPLE = 4.5;
+/** Units: a peak narrower than this is a shaded outline, with no ribbing: the lesser peaks of a packed range are many. */
+const RIBBED = 12;
 /** The flank's shade, as a share of the wash. */
 const FLANK = 0.3;
 const HAT = 0.55;
@@ -58,9 +70,14 @@ export function placeMountains(draw: LandDraw): Stamp[] {
     if (!field.at(spot.x, spot.y) || field.height() <= 0) continue;
     const ridge = field.ridge();
     if (ridge <= HILL) continue;
-    const mountain = ridge > MOUNTAIN;
-    if (!mountain && spot.h1 >= HILL_SHARE) continue;
-    const z = mountain ? spot.u * (0.6 + clamp((ridge - MOUNTAIN) * 2.2, 0, 0.7)) * spot.grow : spot.u * (0.3 + (ridge - HILL) * 1.1) * spot.grow;
+    const finer = spot.level > 0;
+    const mountain = ridge > MOUNTAIN + (finer ? FINER_RIDGE : 0);
+    if (mountain && finer && spot.pick >= FINER_PEAKS) continue;
+    if (!mountain) {
+      if (ridge <= HILL) continue;
+      if (spot.h1 >= (finer ? FINER_HILLS : HILL_SHARE)) continue;
+    }
+    const z = mountain ? spot.u * (0.7 + clamp((ridge - MOUNTAIN) * 2.6, 0, 0.8)) * spot.grow : spot.u * (0.3 + (ridge - HILL) * 1.1) * spot.grow;
     if (z < LEAST) continue;
     // A stamp's foot must stand on land: not on the shore, not out over the water.
     if (!field.landAround(spot.x, spot.y, (0.8 * z) / sheet.k)) continue;
@@ -109,7 +126,7 @@ function drawMountain(draw: LandDraw, sink: OpSink, s: Stamp): void {
 
   // Knock out what lies behind: the wash's colour in the base, the ink drawn so far in the ink.
   brush.wash(shapeOf([silhouette], true), { id: "mountain", pigment: draw.mood.snow > 0 ? "snow" : "paper", strength: 1, knockout: true, key });
-  brush.wash(shapeOf([[...peak, ...rk, ...right, ...base, ...mid]], true), { id: "flank", pigment: "earth", strength: FLANK, key: key + 1 });
+  if (z >= SIMPLE) brush.wash(shapeOf([[...peak, ...rk, ...right, ...base, ...mid]], true), { id: "flank", pigment: "earth", strength: FLANK, key: key + 1 });
   const cap = snowLine(draw, s);
   const capEdge: number[] = [];
   if (cap > 0) {
@@ -126,7 +143,7 @@ function drawMountain(draw: LandDraw, sink: OpSink, s: Stamp): void {
   if (z >= SIMPLE) {
     pen.line([...peak, ...mid, ...base], false, { id: "mountain:ridge", weight: 0, alpha: HAT, key: key + 3 });
     if (capEdge.length) pen.line(capEdge, false, { id: "mountain:cap", weight: 0, alpha: 0.8, key: key + 4 });
-    if (quality !== "draft") {
+    if (quality !== "draft" && z >= RIBBED) {
       const scale = draw.options.culture === "dwarven" ? 1.35 : draw.options.culture === "elven" ? 0.7 : 1;
       const count = Math.max(3, Math.round((z / 3.6) * scale * (up ? 1.3 : 1)));
       for (let n = 1; n <= count; n++) {

@@ -88,4 +88,36 @@ describe("the woods of a land", () => {
     };
     expect(fills("winter")).toBeGreaterThan(fills("summer") + 30);
   });
+
+  it("are thick: a wood of many small crowns, not a few blotches, and a finer level only adds", () => {
+    // Bug: one crown to a 4.6 km cell (2,031 of them on this land, the thin first cut): a wood reads as scattered dots.
+    const list = trees();
+    expect(list.length).toBeGreaterThan(5_000);
+    const far = new Set(trees(spied({ view: viewAt(0, 0, 1_280_000) }).draw).map((t) => `${t.mx}:${t.my}`));
+    const here = new Set(list.map((t) => `${t.mx}:${t.my}`));
+    expect(far.size).toBeGreaterThan(100);
+    for (const key of far) expect(here.has(key)).toBe(true);
+  });
+
+  it("leave a region's hamlets and fields their ground, and only the ones the year has reached", () => {
+    // Bug: trees clear only round the base land's places, so a forest sea at region zoom buries every hamlet's fields.
+    const view = viewAt(-120_000, 20_000, 60_000);
+    const open = trees(spied({ view }).draw);
+    const wood = open.filter((t) => !t.lone);
+    expect(wood.length).toBeGreaterThan(300);
+    const [a, b] = [wood[40], wood[200]];
+    const hamlet = { id: "h", x: a.mx, y: a.my, tier: 0, born: 0.2, site: "plain", name: "H", realm: -1 } as const;
+    const plot = { of: "h", kind: "tilled", born: 0.2, ring: [[b.mx - 600, b.my - 400], [b.mx + 600, b.my - 400], [b.mx + 600, b.my + 400], [b.mx - 600, b.my + 400]] } as const;
+    const model = spied().draw.model;
+    const detail = { grid: model.grid, hamlets: [hamlet], tracks: [], fields: [plot] } as const;
+    const clear = trees(spied({ view, detail: { ...detail, hamlets: [{ ...hamlet }], fields: [{ ...plot, ring: [...plot.ring] }] } }).draw);
+    const reach = 3_000;
+    expect(clear.length).toBeLessThan(open.length);
+    expect(clear.some((t) => Math.hypot(t.mx - a.mx, t.my - a.my) < reach)).toBe(false);
+    expect(clear.some((t) => Math.abs(t.mx - b.mx) < 600 && Math.abs(t.my - b.my) < 400)).toBe(false);
+    expect(open.some((t) => Math.abs(t.mx - b.mx) < 600 && Math.abs(t.my - b.my) < 400)).toBe(true);
+    // A hamlet founded after the year has not cleared anything yet.
+    const early = trees(spied({ view, growth: 0.1, detail: { ...detail, hamlets: [{ ...hamlet }], fields: [{ ...plot, ring: [...plot.ring] }] } }).draw);
+    expect(early.some((t) => Math.hypot(t.mx - a.mx, t.my - a.my) < reach)).toBe(true);
+  });
 });

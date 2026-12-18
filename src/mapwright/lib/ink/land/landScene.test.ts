@@ -156,8 +156,15 @@ describe("a land as a display list", () => {
     }
     // The pen's own lines are inside the sheet too.
     const xs = built.layers.ink.flatMap((op) => (op.t === "fill" || op.t === "stroke" ? subpathsOf(op.shape).flatMap((p) => [...p].filter((_, i) => i % 2 === 0)) : []));
-    expect(Math.min(...xs)).toBeGreaterThan(-20);
-    expect(Math.max(...xs)).toBeLessThan(LAND_SIZE.width + 20);
+    // (A loop, not Math.min(...xs): the denser stamps make xs longer than an argument list may be.)
+    let low = Infinity;
+    let high = -Infinity;
+    for (const x of xs) {
+      if (x < low) low = x;
+      if (x > high) high = x;
+    }
+    expect(low).toBeGreaterThan(-20);
+    expect(high).toBeLessThan(LAND_SIZE.width + 20);
   });
 
   it("leaves out the ink, or the base, when asked", () => {

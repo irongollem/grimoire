@@ -8,7 +8,7 @@
  */
 import { stage } from "@/mapwright/lib/hash";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
-import { CANVAS_UNIT, clearingOf, fieldOf, spotsOf, tierAt, type LevelRule, type Spot } from "@/mapwright/lib/ink/land/landStampKit";
+import { CANVAS_UNIT, clearedByRegion, clearingOf, fieldOf, spotsOf, tierAt, type LevelRule, type Spot } from "@/mapwright/lib/ink/land/landStampKit";
 import type { LandDraw } from "@/mapwright/lib/ink/land/landTypes";
 import { graded, greened } from "@/mapwright/lib/ink/moods";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
@@ -21,7 +21,9 @@ const WOOD = stage("ink.land.stamp.wood");
 const LONE = stage("ink.land.stamp.lone");
 
 /** The canvas's tree cell is 11.5 of its units (4.6 km). */
-const WOOD_RULE: LevelRule = { cell: 11.5 * CANVAS_UNIT, levels: 5, minU: 8, fullU: 13, outU: 28, deadU: 46 };
+const WOOD_RULE: LevelRule = { cell: 11.5 * CANVAS_UNIT, levels: 5, minU: 3.5, fullU: 5.5, outU: 28, deadU: 46 };
+/** The canvas's woods were stands of many small trees: the finer level keeps this share of its cells, so a wood is thick and its edge ragged. */
+const FINER_TREES = 0.6;
 /** Lone trees stand in the open, and only once the view is near (the canvas's lod). */
 const LONE_RULE: LevelRule = { cell: 19 * CANVAS_UNIT, levels: 4, minU: 20, fullU: 30, outU: 70, deadU: 120 };
 /** Units: no crown is bigger than this on the sheet, however near. */
@@ -88,13 +90,16 @@ export function placeTrees(draw: LandDraw): TreeRow[] {
   const { sheet } = draw;
   const field = fieldOf(draw);
   const era = landAt(draw.model, draw.growth);
-  const cleared = clearingOf(era.settlements, (s) => tierAt(s, draw.growth));
+  const clearedBase = clearingOf(era.settlements, (s) => tierAt(s, draw.growth));
+  const clearedRegion = clearedByRegion(draw.detail, draw.growth);
+  const cleared = (x: number, y: number): boolean => clearedBase(x, y) || clearedRegion(x, y);
   const trees: Tree[] = [];
   const margin = 40 / sheet.k;
   for (const spot of spotsOf(draw, WOOD_RULE, WOOD, margin)) {
     if (!field.at(spot.x, spot.y) || field.height() <= 0) continue;
     const cover = field.cover();
     if (cover === 0 || cleared(spot.x, spot.y)) continue;
+    if (spot.level > 0 && spot.pick >= FINER_TREES) continue;
     const z = Math.min(spot.u, MOST_SIZE) * (0.42 + 0.2 * spot.h1) * spot.grow;
     if (z * 0.85 < LEAST_RADIUS) continue;
     const kind = kindOf(cover, field.biome(), field.warmth(), field.ridge());

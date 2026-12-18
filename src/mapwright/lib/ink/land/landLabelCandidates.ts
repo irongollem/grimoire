@@ -27,7 +27,7 @@ import { ZONE_TONES } from "@/mapwright/lib/ink/land/landGroundWash";
 import type { LinePath } from "@/mapwright/lib/ink/streetSpots";
 import { letter } from "@/mapwright/lib/ink/textPath";
 import type { Box, FontSpec, LandLabelKind, Rgb } from "@/mapwright/lib/ink/types";
-import { DETAIL_WIDTH } from "@/mapwright/lib/land/detailParams";
+import { FRAME_WIDTH } from "@/mapwright/lib/land/detailParams";
 import { landAt } from "@/mapwright/lib/land/eras";
 import { clamp } from "@/mapwright/lib/town/params";
 import type { Point } from "@/mapwright/public/types";
@@ -35,8 +35,8 @@ import type { Point } from "@/mapwright/public/types";
 /** The most names a sheet is asked to place. */
 export const MOST_CANDIDATES = 400;
 /** Hamlets are named only on a view this narrow or narrower, and only this many, nearest the middle. */
-const HAMLET_NAMES_WIDTH = DETAIL_WIDTH * 0.375;
-const MOST_HAMLETS = 12;
+const HAMLET_NAMES_WIDTH = FRAME_WIDTH;
+const MOST_HAMLETS = 16;
 /** Rivers are lettered from this near, and only the ones that carry this much. */
 const RIVER_NEAR = 1.1;
 const RIVER_FLOW = 400;
@@ -195,7 +195,8 @@ function features(draw: LandDraw, near: number, out: LandCandidate[]): void {
       alpha: look === "sea" ? 0.82 : 0.92 * hand.inkAlpha,
       anchor: [f.x, f.y],
       owner: null,
-      ...(f.kind === "sea" ? { ground: "water" as const } : {}),
+      // A sea's name is on water; a range's, a wood's, a desert's and a peak's are on land.
+      ground: f.kind === "sea" ? ("water" as const) : ("land" as const),
       place: { form: "centred", x: sheet.x(f.x), y: sheet.y(f.y) },
     });
   }

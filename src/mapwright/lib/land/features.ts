@@ -5,6 +5,7 @@
  */
 import { BIOME_INDEX } from "@/mapwright/lib/land/biome";
 import { GRID_MARGIN } from "@/mapwright/lib/land/params";
+import { oceanOf } from "@/mapwright/lib/land/sites";
 import { desertName, peakName, rangeName, seaName, woodName } from "@/mapwright/lib/land/names";
 import type { LandFeature, LandGrid } from "@/mapwright/public/land";
 import type { Seed } from "@/mapwright/public/types";
@@ -198,11 +199,13 @@ export function featuresOf(grid: LandGrid, seed: Seed): LandFeature[] {
     out.push({ kind: "wood", x: at.x, y: at.y, name: woodName(seed, at.gx, at.gy, taken) });
   }
 
-  // The widest water that has land about it: a sea, a gulf or a sound, not the open ocean at the sheet's corner.
+  // The widest ocean that has land about it: a sea, a gulf or a sound, not the open ocean at the sheet's corner, and
+  // never a lake inside the land (a name has no room on one).
+  const ocean = oceanOf(grid);
   const seas = spots(
     grid,
     (c, r) => {
-      const away = height[r * cols + c] > 0 ? 0 : Math.min(shore[r * cols + c], SEA_REACH);
+      const away = ocean[r * cols + c] === 0 ? 0 : Math.min(shore[r * cols + c], SEA_REACH);
       return away < SEA_LEAST ? 0 : away + SEA_LAND * landShare(grid, c, r);
     },
     SEAS,

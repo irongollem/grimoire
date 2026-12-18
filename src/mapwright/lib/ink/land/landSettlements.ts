@@ -148,6 +148,11 @@ function lights(draw: LandDraw, sink: OpSink, p: Placed): void {
   if (dots.length) sink.push("ink", { t: "discs", xyr: Float32Array.from(dots), rgb: lit.window, alpha: 0.95 });
 }
 
+/** A village's house on the sheet: walls and a roof as one outline, its middle at (x, y), `r` the mark's radius. */
+export function villageHouse(x: number, y: number, r: number): number[] {
+  return [x - r * 0.8, y + r * 0.7, x - r * 0.8, y - r * 0.1, x, y - r * 0.95, x + r * 0.8, y - r * 0.1, x + r * 0.8, y + r * 0.7];
+}
+
 /** The marks of a map: a ring for a village, a ringed dot for a town, a square for a city, a red square for a capital. */
 function drawMarks(draw: LandDraw, sink: OpSink, marks: readonly Placed[]): void {
   const { hand, mood } = draw;
@@ -157,7 +162,13 @@ function drawMarks(draw: LandDraw, sink: OpSink, marks: readonly Placed[]): void
     if (list.length === 0) return;
     sink.push("ink", { t: "discs", xyr: Float32Array.from(list.flatMap((p) => [p.x, p.y, radius(p)])), rgb, alpha: 1, outline });
   };
-  discs(rings(0), (p) => markRadius(draw, p.tier), hand.paperRgb);
+  // A village is a little house: a body under a roof, in ink on paper, never a bare dot.
+  const villages = rings(0);
+  if (villages.length) {
+    const polys = villages.map((p) => villageHouse(p.x, p.y, markRadius(draw, 0)));
+    sink.push("ink", { t: "fill", shape: shapeOf(polys, true), rgb: hand.paperRgb, alpha: 1 });
+    sink.push("ink", { t: "stroke", shape: shapeOf(polys, true), rgb: hand.ink, alpha: hand.inkAlpha, width: 1.1, cap: "round", join: "miter" });
+  }
   discs(rings(1), (p) => markRadius(draw, p.tier), hand.paperRgb);
   const squares = (list: readonly Placed[], rgb: typeof hand.ink) => {
     if (list.length === 0) return;

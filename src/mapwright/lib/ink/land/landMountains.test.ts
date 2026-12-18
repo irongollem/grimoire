@@ -19,8 +19,8 @@ describe("the mountains of a land", () => {
     for (const s of list) {
       const i = nodeOf(grid, s.mx, s.my);
       expect(grid.height[i]).toBeGreaterThan(0);
-      expect(grid.ridge[i]).toBeGreaterThan(0.17);
-      if (s.kind === "mountain") expect(grid.ridge[i]).toBeGreaterThan(0.34);
+      expect(grid.ridge[i]).toBeGreaterThan(0.14);
+      if (s.kind === "mountain") expect(grid.ridge[i]).toBeGreaterThan(0.27);
     }
   });
 
@@ -108,5 +108,49 @@ describe("the mountains of a land", () => {
       expect(b.x1).toBeLessThan(draw.sheet.width + 60);
       expect(b.y0).toBeGreaterThan(-80);
     }
+  });
+
+  it("are packed along a ridge: a peak for every few cells of high ground, as the canvas's ranges were", () => {
+    // Bug: one cone to a 10 km cell (the first cut: 0.036 a cell, a few lone cones): a ridge reads as a scatter of tents, not a range.
+    const draw = whole();
+    const { grid } = draw.model;
+    let high = 0;
+    for (let i = 0; i < grid.ridge.length; i++) if (grid.height[i] > 0 && grid.ridge[i] > 0.27) high++;
+    const peaks = placeMountains(draw).filter((s) => s.kind === "mountain");
+    expect(peaks.length / high).toBeGreaterThan(0.1);
+  });
+
+  it("overlap their neighbours, and the biggest stand where the ridge is highest", () => {
+    // Bug: peaks spaced clear of each other (3 overlaps a peak at the first cut, 11 now), so no range occludes itself; or a ridge-blind size, so a range's edge is as big as its middle.
+    const peaks = placeMountains(whole()).filter((s) => s.kind === "mountain");
+    let overlaps = 0;
+    for (const s of peaks) overlaps += peaks.filter((o) => o !== s && Math.hypot(o.x - s.x, o.y - s.y) < (s.z + o.z) * 0.82).length;
+    expect(overlaps / peaks.length).toBeGreaterThan(6);
+    const sizes = peaks.map((s) => s.z);
+    expect(Math.max(...sizes)).toBeGreaterThan(2 * Math.min(...sizes));
+    const byRidge = [...peaks].sort((a, b) => a.ridge - b.ridge);
+    const mean = (list: typeof peaks) => list.reduce((sum, s) => sum + s.z, 0) / list.length;
+    const third = Math.floor(peaks.length / 3);
+    expect(mean(byRidge.slice(-third))).toBeGreaterThan(mean(byRidge.slice(0, third)));
+  });
+
+  it("have foothills around them: hills near a range, never on the sea", () => {
+    // Bug: hills dropped from the placement (or scattered clear of every range), so a range stands on a bare plain.
+    const draw = whole();
+    const list = placeMountains(draw);
+    const peaks = list.filter((s) => s.kind === "mountain");
+    const hills = list.filter((s) => s.kind === "hill");
+    expect(hills.length).toBeGreaterThan(peaks.length / 4);
+    const near = hills.filter((h) => peaks.some((p) => Math.hypot(p.x - h.x, p.y - h.y) < 3 * p.z));
+    expect(near.length / hills.length).toBeGreaterThan(0.7);
+  });
+
+  it("only add the smaller peaks of a finer level when the view is near: zooming out keeps the coarse ones where they stood", () => {
+    // Bug: a finer level that re-rolls the coarse ones (or is on at every zoom): a zoom would move the mountains already placed.
+    const near = new Set(placeMountains(whole()).map((s) => `${s.mx}:${s.my}`));
+    const far = placeMountains(spied({ view: viewAt(0, 0, 1_280_000) }).draw);
+    expect(far.length).toBeGreaterThan(20);
+    expect(far.length).toBeLessThan(near.size / 2);
+    for (const s of far) expect(near.has(`${s.mx}:${s.my}`)).toBe(true);
   });
 });

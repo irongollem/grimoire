@@ -38,7 +38,7 @@ export function sizedFont(font: FontSpec, size: number): FontSpec {
 
 /** A village, a town, a city and a capital: where each begins to be named (a village only on a nearer view) and its size. */
 const PLACE_SIZES = [
-  { from: 1.4, small: 11, large: 15 },
+  { from: 1, small: 11, large: 15 },
   { from: 0, small: 15, large: 18.5 },
   { from: 0, small: 19, large: 23 },
   { from: 0, small: 25, large: 30 },

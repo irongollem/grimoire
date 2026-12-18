@@ -101,3 +101,20 @@ describe("the land's ground colour", () => {
     expect(landAlpha(0.05)).toBeGreaterThan(landAlpha(0.5));
   });
 });
+
+describe("the cold north and the hot south read as their own country", () => {
+  it("lays ice paler than grass, and tundra apart from taiga", () => {
+    // Bug: ice painted as dull as the grass beside it, tundra and taiga one colour: a cold preset that looks temperate.
+    const ice = landTone(node("ice"), DAY);
+    const grass = landTone(node("grass"), DAY);
+    expect(luma(ice) - luma(grass)).toBeGreaterThan(30);
+    expect(distance(landTone(node("tundra"), DAY), landTone(node("taiga"), DAY))).toBeGreaterThan(30);
+  });
+
+  it("lays sand and savanna ochre apart from grass", () => {
+    // Bug: the hot country painted green like the temperate, so the south shows no desert.
+    const grass = landTone(node("grass"), DAY);
+    expect(distance(landTone(node("sand"), DAY), grass)).toBeGreaterThan(60);
+    expect(landTone(node("sand"), DAY)[0] - landTone(node("sand"), DAY)[2]).toBeGreaterThan(60);
+  });
+});

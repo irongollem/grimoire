@@ -3,6 +3,7 @@ import { BIOME_INDEX } from "@/mapwright/lib/land/biome";
 import { generateLand } from "@/mapwright/lib/land/generate";
 import { landOf, rolledLand } from "@/mapwright/lib/land/landKit";
 import { BASE_LOD, LAND_GRID_RECT } from "@/mapwright/lib/land/params";
+import { oceanOf } from "@/mapwright/lib/land/sites";
 import { LAND_SHEET } from "@/mapwright/public/land";
 
 describe("generateLand", () => {
@@ -144,6 +145,21 @@ describe("the names a land letters on itself", () => {
         for (let c = c0 - 20; c <= c0 + 20; c++) if (grid.height[r * grid.cols + c] > 0) land++;
       }
       expect(land).toBeGreaterThan(80);
+    }
+  });
+
+  it("names a sea on the ocean, never on a lake inside the land", () => {
+    // Bug: a sea anchored on an inland lake, which no name fits on, so the whole-land picture showed no sea name at all.
+    for (const seed of [1, 3, 7]) {
+      const m = landOf(rolledLand({ seed }));
+      const ocean = oceanOf(m.grid);
+      const seas = m.features.filter((f) => f.kind === "sea");
+      expect(seas.length).toBeGreaterThan(0);
+      for (const f of seas) {
+        const c = Math.round(f.x / m.grid.step) - m.grid.ix0;
+        const r = Math.round(f.y / m.grid.step) - m.grid.iy0;
+        expect(ocean[r * m.grid.cols + c]).toBe(1);
+      }
     }
   });
 });

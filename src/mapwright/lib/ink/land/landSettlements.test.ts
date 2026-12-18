@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { countOf, laid, optionsOf, spied, viewAt } from "@/mapwright/lib/ink/land/landDrawKit";
 import { testLand } from "@/mapwright/lib/ink/land/landSceneKit";
-import { drawSettlements, placeSettlements, settlementBoxes } from "@/mapwright/lib/ink/land/landSettlements";
+import { drawSettlements, placeSettlements, settlementBoxes, villageHouse } from "@/mapwright/lib/ink/land/landSettlements";
 import { moodSpec } from "@/mapwright/lib/ink/moods";
 import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
 import { DEFAULT_MOOD } from "@/mapwright/public/ink";
@@ -50,6 +50,17 @@ describe("the places of a land at a year", () => {
     const rings = run(d).ink.filter((op) => op.t === "discs" && op.outline);
     expect(rings.length).toBeGreaterThan(0);
     for (const op of rings) if (op.t === "discs") for (let i = 2; i < op.xyr.length; i += 3) expect(op.xyr[i]).toBeGreaterThanOrEqual(3);
+  });
+
+  it("are little houses, not bare dots, in ink", () => {
+    // Bug: a village drawn as a plain white disc that reads as a pin, not a place.
+    const d = draw({ options: optionsOf({ hand: "monk" }) });
+    const ops = run(d).ink;
+    const houses = ops.filter((op) => op.t === "stroke" && op.width === 1.1);
+    expect(houses.length).toBeGreaterThan(0);
+    const roof = villageHouse(0, 0, 4);
+    expect(Math.min(...roof.filter((_, i) => i % 2 === 1))).toBeLessThan(-3);
+    expect(Math.max(...roof.filter((_, i) => i % 2 === 1))).toBeGreaterThan(2);
   });
 
   it("are marks for the surveyor and standing houses for the quill and the monk", () => {
