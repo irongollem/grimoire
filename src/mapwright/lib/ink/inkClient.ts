@@ -3,7 +3,17 @@
  * jobs run on the page where the browser cannot draw in a worker. A later bitmap supersedes every earlier
  * bitmap, running or waiting: those promises reject with `InkSupersededError` and never resolve, so no caller checks.
  */
-import type { InkPhase, InkReply, InkRequest, RenderJob, RenderResult } from "@/mapwright/lib/ink/inkJobs";
+import type {
+  AnyRenderResult,
+  InkPhase,
+  InkReply,
+  InkRequest,
+  LandRenderJob,
+  LandRenderResult,
+  RenderJob,
+  RenderResult,
+  TownRenderJob,
+} from "@/mapwright/lib/ink/inkJobs";
 
 export class InkSupersededError extends Error {
   override name = "InkSupersededError";
@@ -17,7 +27,9 @@ export interface InkWorkerLike {
 }
 
 export interface InkClient {
-  render(job: Omit<RenderJob, "kind">, onPhase?: (phase: InkPhase) => void): Promise<RenderResult>;
+  render(job: Omit<TownRenderJob, "kind">, onPhase?: (phase: InkPhase) => void): Promise<RenderResult>;
+  /** A land: the same phases, supersede rule and worker, answered with the result of a land. */
+  renderLand(job: Omit<LandRenderJob, "kind">, onPhase?: (phase: InkPhase) => void): Promise<LandRenderResult>;
   /** Stops the worker and rejects what it still owed. A later render starts a new one. */
   dispose(): void;
 }
@@ -28,7 +40,7 @@ export type InkPort = ((request: InkRequest) => void) & { dispose?(): void };
 interface Pending {
   job: RenderJob;
   onPhase?: (phase: InkPhase) => void;
-  resolve(result: RenderResult): void;
+  resolve(result: AnyRenderResult): void;
   reject(error: Error): void;
 }
 
@@ -126,29 +138,32 @@ export function createInkClient(
     worker.postMessage({ id, job });
   }
 
-  return {
-    render(job, onPhase) {
-      const id = ++lastId;
-      const full: RenderJob = { ...job, kind: "render" };
-      // A bitmap is for the screen: a newer one replaces every older one, started or not.
-      if (full.output === "bitmap") {
-        for (const [olderId, older] of pending) {
-          if (older.job.output !== "bitmap") continue;
-          pending.delete(olderId);
-          older.reject(new InkSupersededError("A later drawing replaced this one."));
-        }
+  function submit(full: RenderJob, onPhase?: (phase: InkPhase) => void): Promise<AnyRenderResult> {
+    const id = ++lastId;
+    // A bitmap is for the screen: a newer one replaces every older one, started or not, a town's or a land's.
+    if (full.output === "bitmap") {
+      for (const [olderId, older] of pending) {
+        if (older.job.output !== "bitmap") continue;
+        pending.delete(olderId);
+        older.reject(new InkSupersededError("A later drawing replaced this one."));
       }
-      return new Promise<RenderResult>((resolve, reject) => {
-        pending.set(id, { job: full, onPhase, resolve, reject });
-        try {
-          send(id, full);
-        } catch (error) {
-          // A job that cannot be cloned was never sent, so no reply will clear it.
-          pending.delete(id);
-          reject(error as Error);
-        }
-      });
-    },
+    }
+    return new Promise<AnyRenderResult>((resolve, reject) => {
+      pending.set(id, { job: full, onPhase, resolve, reject });
+      try {
+        send(id, full);
+      } catch (error) {
+        // A job that cannot be cloned was never sent, so no reply will clear it.
+        pending.delete(id);
+        reject(error as Error);
+      }
+    });
+  }
+
+  return {
+    // The runner answers a job with the result of its own kind, so each method hands back what it asked for.
+    render: (job, onPhase) => submit({ ...job, kind: "render" }, onPhase) as Promise<RenderResult>,
+    renderLand: (job, onPhase) => submit({ ...job, kind: "render-land" }, onPhase) as Promise<LandRenderResult>,
     dispose() {
       stop("The map worker was stopped.");
       stopPage();

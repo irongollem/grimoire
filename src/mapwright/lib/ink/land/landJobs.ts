@@ -1,0 +1,179 @@
+/*
+ * The land half of a drawing job (#1456, story 10): what `createInkRunner` does for a job of kind "render-land".
+ * It generates the land once per recipe (the year slider, the hand, the paint, the mood and the zoning never
+ * regenerate it), keeps at most two, builds a closer window when the view is narrow, and keeps its own two layers.
+ */
+import { buildLandScene } from "@/mapwright/lib/ink/land/landScene";
+import { MAX_PIXELS } from "@/mapwright/lib/ink/pixels";
+import { renderScene, type LayerCache } from "@/mapwright/lib/ink/render";
+import type { InkEnv, InkPhase } from "@/mapwright/lib/ink/inkJobs";
+import type { InkScene, Quality } from "@/mapwright/lib/ink/types";
+import { DETAIL_WIDTH } from "@/mapwright/lib/land/detailParams";
+import type { LandInkOptions } from "@/mapwright/public/ink";
+import { LAND_SHEET, type LandDetail, type LandModel, type LandRecipe } from "@/mapwright/public/land";
+import type { View } from "@/mapwright/public/types";
+
+/** Lands kept at most: a land is tens of thousands of nodes in several channels, and its lists. */
+export const LANDS_KEPT = 2;
+
+export interface LandRenderJob {
+  kind: "render-land";
+  recipe: LandRecipe;
+  options: LandInkOptions;
+  /** The sheet in sheet units. */
+  size: { width: number; height: number };
+  pixelRatio: number;
+  /** Null frames the whole sheet. */
+  view: View | null;
+  output: "bitmap" | "png";
+  /** "draft" while a slider moves: ratio 1 and without the finest strokes. */
+  quality?: Quality;
+}
+
+export interface LandRenderResult {
+  bitmap?: ImageBitmap;
+  png?: Blob;
+  view: View;
+  /** The year the picture shows. */
+  growth: number;
+  name: string;
+  dropped: string[];
+  counts: InkScene["counts"];
+  /** What the generator made, for the bench. */
+  land: { settlements: number; roads: number; rivers: number; realms: number };
+  /** What the closer window holds; null when the view is the whole land. */
+  detail: { lod: number; hamlets: number; tracks: number; fields: number; brooks: number } | null;
+  fontsMissing: string[];
+}
+
+/** What the land half takes from the runner's environment. */
+export type LandEnv = Pick<InkEnv, "makeCanvas" | "loadFonts" | "measure" | "toBitmap" | "toPng" | "generateLand" | "detailLand">;
+
+export interface LandHalf {
+  run(job: LandRenderJob, onPhase?: (phase: InkPhase) => void): Promise<LandRenderResult>;
+  /** Drops the kept lands and layers. */
+  drop(): void;
+}
+
+const STOPPED = "The renderer was stopped.";
+
+/** The whole sheet, at the width the sheet is. */
+const WHOLE_LAND: View = { cx: 0, cy: 0, width: LAND_SHEET.x1 - LAND_SHEET.x0 };
+
+export function createLandHalf(env: LandEnv, stopped: () => boolean): LandHalf {
+  /** Most recently used last. */
+  let lands: { key: string; model: LandModel }[] = [];
+  let closer: { key: string; detail: LandDetail } | null = null;
+  const cache: LayerCache = { base: null, ink: null };
+  let keys = { base: "", ink: "" };
+
+  function landFor(key: string, recipe: LandRecipe): LandModel {
+    const model = lands.find((entry) => entry.key === key)?.model ?? env.generateLand(recipe);
+    lands = [...lands.filter((entry) => entry.key !== key), { key, model }].slice(-LANDS_KEPT);
+    return model;
+  }
+
+  function detailFor(key: string, model: LandModel, recipe: LandRecipe, view: View): LandDetail {
+    const wanted = JSON.stringify([key, view]);
+    if (closer?.key !== wanted) closer = { key: wanted, detail: env.detailLand(model, recipe, view) };
+    return closer.detail;
+  }
+
+  function release() {
+    for (const layer of [cache.base, cache.ink]) {
+      if (layer) layer.width = layer.height = 0;
+    }
+    cache.base = null;
+    cache.ink = null;
+    keys = { base: "", ink: "" };
+  }
+
+  async function run(job: LandRenderJob, onPhase?: (phase: InkPhase) => void): Promise<LandRenderResult> {
+    const { recipe, options, size } = job;
+    const fontsMissing = await env.loadFonts(
+      options.hand,
+      options.culture,
+      [options.title.name, options.title.dateLine, ...options.pins.map((pin) => pin.label)].filter(
+        (text): text is string => typeof text === "string",
+      ),
+    );
+    if (stopped()) throw new Error(STOPPED);
+    // The year is the one thing in the recipe the land is not made of.
+    const modelKey = JSON.stringify({ ...recipe, growth: 0 });
+    const model = landFor(modelKey, recipe);
+    const view = job.view ?? WHOLE_LAND;
+    const detail = view.width <= DETAIL_WIDTH ? detailFor(modelKey, model, recipe, view) : null;
+    onPhase?.("model");
+
+    const wanted = job.quality === "draft" ? 1 : job.pixelRatio;
+    const ratio = Math.min(wanted, Math.sqrt(MAX_PIXELS / (size.width * size.height)));
+
+    // The year, the hand, the mood and the zoning change every layer; paint colours the base only; what is lettered
+    // or pinned cuts the ink only.
+    const drawn = [modelKey, recipe.growth, view, size, ratio, job.quality ?? "final", options.hand, options.mood, options.culture, options.zoning, fontsMissing];
+    const next = {
+      base: JSON.stringify([drawn, options.paint]),
+      ink: JSON.stringify([drawn, options.labels, options.furniture, options.units, options.pins, options.title]),
+    };
+    if (next.base !== keys.base) cache.base = null;
+    if (next.ink !== keys.ink) cache.ink = null;
+
+    try {
+      const scene = buildLandScene({
+        model,
+        detail: detail ?? undefined,
+        growth: recipe.growth,
+        view,
+        size,
+        seed: recipe.seed,
+        options,
+        measure: env.measure,
+        quality: job.quality,
+        parts: { base: !cache.base, ink: !cache.ink },
+      });
+      onPhase?.("scene");
+      const picture = renderScene(scene, cache, env.makeCanvas, ratio, onPhase);
+      keys = next;
+      const made = job.output === "png" ? { png: await env.toPng(picture) } : { bitmap: await env.toBitmap(picture) };
+      if (stopped()) {
+        made.bitmap?.close();
+        throw new Error(STOPPED);
+      }
+      return {
+        ...made,
+        view,
+        growth: recipe.growth,
+        name: model.name,
+        dropped: scene.dropped,
+        counts: scene.counts,
+        land: {
+          settlements: model.settlements.length,
+          roads: model.roads.length,
+          rivers: model.rivers.length,
+          realms: model.realms.length,
+        },
+        detail: detail && {
+          lod: detail.lod,
+          hamlets: detail.hamlets.length,
+          tracks: detail.tracks.length,
+          fields: detail.fields.length,
+          brooks: detail.brooks.length,
+        },
+        fontsMissing,
+      };
+    } catch (error) {
+      // A half-drawn layer must not be composed into the next picture.
+      release();
+      throw error;
+    }
+  }
+
+  return {
+    run,
+    drop() {
+      lands = [];
+      closer = null;
+      release();
+    },
+  };
+}

@@ -23,7 +23,7 @@
             :class="state.bare ? '' : 'shadow-lg'"
             :data-ready="drawn[i] === true && !busy"
             :data-render="renders"
-            :aria-label="`Town map, ${cell.label}`"
+            :aria-label="`${isLand ? 'Land' : 'Town'} map, ${cell.label}`"
           />
           <figcaption v-if="cells.length > 1" class="text-caption text-muted-foreground">
             {{ cell.label }}
@@ -45,6 +45,7 @@
       </header>
 
       <section class="flex flex-col gap-3">
+        <SegmentedControl :model-value="state.maker" :options="makerOptions" block @update:model-value="(maker) => commit({ maker })" />
         <div class="flex items-end gap-2">
           <label class="min-w-0 flex-1">
             <span class="text-eyebrow text-muted-foreground">Seed</span>
@@ -53,7 +54,7 @@
           <AppButton variant="outline" size="sm" label="Reroll" @click="reroll" />
         </div>
 
-        <div class="flex flex-col gap-1">
+        <div v-if="!isLand" class="flex flex-col gap-1">
           <div class="flex justify-between">
             <span class="text-eyebrow text-muted-foreground">Population</span>
             <span class="text-label">{{ shown.pop }} souls</span>
@@ -78,7 +79,7 @@
           </div>
         </div>
 
-        <div v-for="s in SLIDERS" :key="s.key" class="flex flex-col gap-1">
+        <div v-for="s in sliders" :key="s.key" class="flex flex-col gap-1">
           <div class="flex justify-between">
             <span class="text-eyebrow text-muted-foreground">{{ s.label }}</span>
             <span class="text-label">{{ readout(s.key) }}</span>
@@ -103,7 +104,11 @@
         <SegmentedControl :model-value="state.hand" :options="handOptions" block @update:model-value="(hand) => commit({ hand })" />
         <SegmentedControl :model-value="state.paint" :options="paintOptions" block @update:model-value="(paint) => commit({ paint })" />
         <SegmentedControl :model-value="state.culture" :options="cultureOptions" block @update:model-value="(culture) => commit({ culture })" />
-        <SegmentedControl :model-value="state.decline" :options="declineOptions" block @update:model-value="(decline) => commit({ decline })" />
+        <SegmentedControl v-if="!isLand" :model-value="state.decline" :options="declineOptions" block @update:model-value="(decline) => commit({ decline })" />
+        <template v-else>
+          <SegmentedControl :model-value="climateName" :options="climateOptions" block @update:model-value="pickClimate" />
+          <SegmentedControl :model-value="state.zoning" :options="zoningOptions" block @update:model-value="(zoning) => commit({ zoning })" />
+        </template>
         <SegmentedControl :model-value="state.light" :options="lightOptions" block @update:model-value="(light) => commit({ light })" />
         <SegmentedControl :model-value="state.season" :options="seasonOptions" block @update:model-value="(season) => commit({ season })" />
         <SegmentedControl :model-value="state.water" :options="waterOptions" block @update:model-value="(water) => commit({ water })" />
@@ -112,13 +117,13 @@
           <AppCheckbox :model-value="state.labels" label="Labels" @update:model-value="(labels) => commit({ labels })" />
           <AppCheckbox :model-value="state.furniture" label="Furniture" @update:model-value="(furniture) => commit({ furniture })" />
         </div>
-        <SegmentedControl :model-value="state.grid ?? 'one'" :options="sheetOptions" block @update:model-value="pickSheet" />
+        <SegmentedControl v-if="!isLand" :model-value="state.grid ?? 'one'" :options="sheetOptions" block @update:model-value="pickSheet" />
         <AppButton variant="primary" label="Download PNG" :loading="saving" @click="download" />
       </section>
 
       <section class="flex flex-col gap-2 border-t border-border pt-4">
         <p v-if="failure" class="text-caption text-destructive" role="alert">{{ failure }}</p>
-        <LoadingSpinner v-if="!result && !failure" message="Surveying the town" />
+        <LoadingSpinner v-if="!result && !failure" :message="isLand ? 'Surveying the land' : 'Surveying the town'" />
         <template v-if="result">
           <dl class="grid grid-cols-2 gap-x-3 text-caption">
             <template v-for="[term, value] in facts" :key="term">
@@ -151,10 +156,13 @@ import AppRange from "@/components/common/controls/AppRange.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import { CULTURES, DECLINES, HANDS, LIGHTS, PAINTS, SEASONS, SHEET_HEIGHT, SHEET_WIDTH, WATER_KINDS } from "@/mapwright/public/ink";
-import { createInkClient, InkSupersededError, type RenderResult } from "@/mapwright/public/inkClient";
+import { createInkClient, InkSupersededError, type LandRenderResult, type RenderResult } from "@/mapwright/public/inkClient";
+import { LAND_CLIMATES, ZONINGS } from "@/mapwright/public/land";
 import { SLIDER_STEPS, sliderAtSouls, soulsAtSlider } from "@/mapwright/lib/town/populationScale";
+import { landJobOf } from "@/mapwright/views/devLandJob";
 import {
   GRIDS,
+  MAKERS,
   POPULATION_PRESETS,
   UNITS,
   parseDevQuery,
@@ -172,6 +180,12 @@ const SLIDERS = [
   { key: "fort", label: "Fortification" },
   { key: "green", label: "Greenery" },
 ] as const;
+const LAND_SLIDERS = [
+  { key: "landmass", label: "Landmass" },
+  { key: "broken", label: "Broken" },
+  { key: "growth", label: "Year" },
+] as const;
+type SliderKey = (typeof SLIDERS)[number]["key"] | (typeof LAND_SLIDERS)[number]["key"];
 
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 const options = <T extends string>(values: readonly T[]) => values.map((value) => ({ value, label: capital(value) }));
@@ -184,6 +198,10 @@ const seasonOptions = options(SEASONS);
 const waterOptions = options(WATER_KINDS);
 const unitOptions = options(UNITS);
 const sheetOptions = options(["one", ...GRIDS] as const);
+const makerOptions = options(MAKERS);
+const zoningOptions = options(ZONINGS);
+const climateNames = Object.keys(LAND_CLIMATES) as (keyof typeof LAND_CLIMATES)[];
+const climateOptions = options(climateNames);
 
 const route = useRoute();
 const router = useRouter();
@@ -193,6 +211,12 @@ const state = computed(() => parseDevQuery(route.query));
 /** What a slider holds while it is being dragged; the address takes it on release. */
 const live = ref<Partial<DevState>>({});
 const shown = computed<DevState>(() => ({ ...state.value, ...live.value }));
+const isLand = computed(() => state.value.maker === "land");
+const sliders = computed(() => (isLand.value ? LAND_SLIDERS : SLIDERS));
+/** The preset the land's climate is, or none when it is a hand-typed pair. */
+const climateName = computed(
+  () => climateNames.find((name) => LAND_CLIMATES[name].north === shown.value.climate.north && LAND_CLIMATES[name].south === shown.value.climate.south) ?? "",
+);
 const quality = computed<Quality>(() => (Object.keys(live.value).length ? "draft" : "final"));
 
 async function commit(patch: Partial<DevState>) {
@@ -221,7 +245,12 @@ function pickSheet(value: Grid | "one") {
   commit({ grid: value === "one" ? null : value });
 }
 
-function readout(key: (typeof SLIDERS)[number]["key"]): string {
+function pickClimate(value: string) {
+  const name = climateNames.find((preset) => preset === value);
+  if (name) commit({ climate: { ...LAND_CLIMATES[name] } });
+}
+
+function readout(key: SliderKey): string {
   const value = shown.value[key];
   return value === null ? "auto" : value.toFixed(2);
 }
@@ -231,6 +260,7 @@ const cells = computed(() => {
   if (s.grid === "hands") {
     return HANDS.map((hand) => ({ key: hand, label: capital(hand), state: { ...s, hand } }));
   }
+  if (s.maker === "land") return [{ key: "one", label: "land", state: s }];
   if (s.grid === "sizes") {
     return POPULATION_PRESETS.map((pop) => ({ key: `p${pop}`, label: `${pop} souls`, state: { ...s, pop } }));
   }
@@ -242,7 +272,7 @@ function setCanvas(index: number, el: Element | ComponentPublicInstance | null) 
   canvases[index] = el instanceof HTMLCanvasElement ? el : undefined;
 }
 
-function job(of: DevState, ratio: number, output: "bitmap" | "png", detail: Quality) {
+function townJob(of: DevState, ratio: number, output: "bitmap" | "png", detail: Quality) {
   return {
     recipe: {
       seed: of.seed,
@@ -277,11 +307,18 @@ function job(of: DevState, ratio: number, output: "bitmap" | "png", detail: Qual
 
 const screenRatio = () => state.value.ratio ?? (state.value.grid ? 1 : Math.min(window.devicePixelRatio, 2));
 
+/** What a draw hands the renderer and gets back: the one place the two makers part ways. */
+function render(of: DevState, ratio: number, output: "bitmap" | "png", detail: Quality, onPhase?: (phase: (typeof PHASES)[number]) => void) {
+  return of.maker === "land"
+    ? client.renderLand(landJobOf(of, ratio, output, detail), onPhase)
+    : client.render(townJob(of, ratio, output, detail), onPhase);
+}
+
 const busy = ref(true);
 const drawn = ref<boolean[]>([]);
 const renders = ref(0);
 const failure = ref("");
-const result = shallowRef<RenderResult | null>(null);
+const result = shallowRef<RenderResult | LandRenderResult | null>(null);
 const timings: Record<string, number> = {};
 let waiting: (() => void)[] = [];
 
@@ -296,7 +333,7 @@ async function draw() {
       let mark = started;
       // A layer the renderer kept sends no phase, so last time's figure must not stand.
       for (const phase of PHASES) delete timings[phase];
-      const answer = await client.render(job(cell.state, screenRatio(), "bitmap", quality.value), (phase) => {
+      const answer = await render(cell.state, screenRatio(), "bitmap", quality.value, (phase) => {
         const now = performance.now();
         timings[phase] = now - mark;
         mark = now;
@@ -325,7 +362,7 @@ async function draw() {
 
 /** Everything that changes the picture, and nothing that only changes the page around it. */
 const request = computed(() =>
-  JSON.stringify([quality.value, state.value.grid, cells.value.map((cell) => job(cell.state, screenRatio(), "bitmap", quality.value))]),
+  JSON.stringify([quality.value, state.value.grid, cells.value.map((cell) => (cell.state.maker === "land" ? landJobOf(cell.state, screenRatio(), "bitmap", quality.value) : townJob(cell.state, screenRatio(), "bitmap", quality.value)))]),
 );
 watch(request, draw);
 
@@ -335,7 +372,7 @@ function ready(): Promise<void> {
 }
 
 async function png(ratio?: number): Promise<string> {
-  const answer = await client.render(job(shown.value, ratio ?? screenRatio(), "png", "final"));
+  const answer = await render(shown.value, ratio ?? screenRatio(), "png", "final");
   const blob = answer.png;
   if (!blob) throw new Error("The renderer answered without a PNG.");
   return new Promise((resolve, reject) => {
@@ -352,7 +389,9 @@ async function download() {
   try {
     const link = document.createElement("a");
     link.href = await png();
-    link.download = `mapwright-${state.value.seed}-${state.value.pop}-${state.value.hand}-${state.value.paint}.png`;
+    link.download = isLand.value
+      ? `mapwright-land-${state.value.seed}-${state.value.hand}-${state.value.paint}.png`
+      : `mapwright-${state.value.seed}-${state.value.pop}-${state.value.hand}-${state.value.paint}.png`;
     link.click();
   } catch (error) {
     failure.value = error instanceof Error ? error.message : String(error);
@@ -364,12 +403,26 @@ async function download() {
 const facts = computed<[string, string | number][]>(() => {
   const r = result.value;
   if (!r) return [];
-  const rows: [string, string | number][] = [
-    ["Souls", Math.round(r.souls)],
-    ["Band", r.band],
-    ["Buildings", r.counts.buildings],
-    ["Drawing ops", r.counts.ops],
-  ];
+  const rows: [string, string | number][] =
+    "land" in r
+      ? [
+          ["Land", r.name],
+          ["Year", r.growth],
+          ["Settlements", r.land.settlements],
+          ["Roads", r.land.roads],
+          ["Rivers", r.land.rivers],
+          ["Realms", r.land.realms],
+          ["Hamlets", r.detail?.hamlets ?? 0],
+          ["Brooks", r.detail?.brooks ?? 0],
+          ["Fields", r.detail?.fields ?? 0],
+          ["Drawing ops", r.counts.ops],
+        ]
+      : [
+          ["Souls", Math.round(r.souls)],
+          ["Band", r.band],
+          ["Buildings", r.counts.buildings],
+          ["Drawing ops", r.counts.ops],
+        ];
   for (const phase of [...PHASES, "total"]) {
     const ms = timings[phase];
     if (ms !== undefined) rows.push([`${capital(phase)} ms`, Math.round(ms)]);
@@ -380,11 +433,11 @@ const facts = computed<[string, string | number][]>(() => {
 const reports = computed<[string, string[]][]>(() => {
   const r = result.value;
   if (!r) return [];
-  return [
+  const common: [string, string[]][] = [
     ["Dropped labels", r.dropped],
     ["Missing fonts", r.fontsMissing],
-    ["Model notes", r.notes.map((note) => `${note.kind} ${note.ref}`)],
   ];
+  return "notes" in r ? [...common, ["Model notes", r.notes.map((note) => `${note.kind} ${note.ref}`)]] : common;
 });
 
 declare global {
@@ -393,7 +446,7 @@ declare global {
       ready: typeof ready;
       png: typeof png;
       timings: Record<string, number>;
-      readonly result: RenderResult | null;
+      readonly result: RenderResult | LandRenderResult | null;
     };
   }
 }

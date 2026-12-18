@@ -2,6 +2,8 @@
  * One drawing job, from recipe to picture (#1456): what the worker does, and what the main thread does where
  * there is no worker. It owns the town models, so they never cross threads, and the two kept layers.
  */
+import { createLandHalf, type LandRenderJob, type LandRenderResult } from "@/mapwright/lib/ink/land/landJobs";
+import { MAX_PIXELS } from "@/mapwright/lib/ink/pixels";
 import { createFontLoader } from "@/mapwright/lib/ink/fontFiles";
 import { cssFont } from "@/mapwright/lib/ink/raster";
 import { renderScene, type CanvasLike, type LayerCache, type MakeCanvas, type RenderCtx } from "@/mapwright/lib/ink/render";
@@ -9,21 +11,23 @@ import { buildScene } from "@/mapwright/lib/ink/scene";
 import { lockRing } from "@/mapwright/lib/town/locks";
 import type { InkScene, Quality, TextMeasurer } from "@/mapwright/lib/ink/types";
 import { cliffEdges } from "@/mapwright/lib/strokes";
+import { landDetail } from "@/mapwright/lib/land/detail";
+import { generateLand } from "@/mapwright/lib/land/generate";
 import { generateTown } from "@/mapwright/lib/town/generate";
 import { bandOf, bornForPopulation } from "@/mapwright/lib/town/params";
 import { populationAt, sheetFor } from "@/mapwright/lib/town/view";
 import type { Culture, Hand, InkOptions } from "@/mapwright/public/ink";
 import type { TownBand, TownLock, TownModel, TownNote, TownRecipe } from "@/mapwright/public/town";
+import type { LandDetail, LandModel, LandRecipe } from "@/mapwright/public/land";
 import type { Point, View } from "@/mapwright/public/types";
 
-/** Device pixels a canvas may hold: past about this, browsers refuse one. */
-export const MAX_PIXELS = 16_700_000;
+export { MAX_PIXELS };
 /** Buildings the kept town models may hold between them: two ordinary towns, or one large one alone. */
 const MODEL_BUDGET = 8000;
 /** Models kept at most. */
 const MODELS_KEPT = 2;
 
-export interface RenderJob {
+export interface TownRenderJob {
   kind: "render";
   recipe: TownRecipe;
   options: InkOptions;
@@ -38,6 +42,11 @@ export interface RenderJob {
   /** "draft" while a slider moves: ratio 1 and without the finest strokes. */
   quality?: Quality;
 }
+
+/** A town or a land: told apart by `kind`. */
+export type RenderJob = TownRenderJob | LandRenderJob;
+export type AnyRenderResult = RenderResult | LandRenderResult;
+export type { LandRenderJob, LandRenderResult };
 
 export type InkPhase = "model" | "scene" | "base" | "ink" | "letters";
 
@@ -69,7 +78,7 @@ export interface InkRequest {
 
 export type InkReply =
   | InkEvent
-  | { id: number; ok: true; result: RenderResult }
+  | { id: number; ok: true; result: AnyRenderResult }
   | { id: number; ok: false; message: string; superseded?: true; unsupported?: true };
 
 /** What differs between a worker, a page and a test. */
@@ -78,6 +87,8 @@ export interface InkEnv {
   loadFonts(hand: Hand, culture: Culture, texts?: readonly string[]): Promise<string[]>;
   measure: TextMeasurer;
   generate(recipe: TownRecipe): TownModel;
+  generateLand(recipe: LandRecipe): LandModel;
+  detailLand(model: LandModel, recipe: LandRecipe, view: View): LandDetail;
   toBitmap(canvas: CanvasLike): Promise<ImageBitmap>;
   toPng(canvas: CanvasLike): Promise<Blob>;
 }
@@ -95,6 +106,8 @@ export function browserEnv(makeCanvas: MakeCanvas): InkEnv {
       },
     },
     generate: generateTown,
+    generateLand,
+    detailLand: landDetail,
     toBitmap: async (canvas) =>
       "transferToImageBitmap" in canvas
         ? (canvas as unknown as OffscreenCanvas).transferToImageBitmap()
@@ -111,13 +124,23 @@ export function browserEnv(makeCanvas: MakeCanvas): InkEnv {
   };
 }
 
-export type InkRunner = ((job: RenderJob, onPhase?: (phase: InkPhase) => void) => Promise<RenderResult>) & {
+/** What the queue takes: a job of either kind, answered with the result of its kind. */
+export type InkRunner = ((job: RenderJob, onPhase?: (phase: InkPhase) => void) => Promise<AnyRenderResult>) & {
   /** Drops the kept models and layers; a job asked for afterwards is refused. */
   dispose?(): void;
 };
 
-export function createInkRunner(env: InkEnv): InkRunner & { dispose(): void } {
+/** What `createInkRunner` makes: the same, with each kind of job answered with its own result. */
+export interface TypedInkRunner extends InkRunner {
+  (job: TownRenderJob, onPhase?: (phase: InkPhase) => void): Promise<RenderResult>;
+  (job: LandRenderJob, onPhase?: (phase: InkPhase) => void): Promise<LandRenderResult>;
+  (job: RenderJob, onPhase?: (phase: InkPhase) => void): Promise<AnyRenderResult>;
+  dispose(): void;
+}
+
+export function createInkRunner(env: InkEnv): TypedInkRunner {
   let disposed = false;
+  const land = createLandHalf(env, () => disposed);
   /** Most recently used last. */
   let models: { key: string; model: TownModel }[] = [];
   const cache: LayerCache = { base: null, ink: null };
@@ -144,7 +167,7 @@ export function createInkRunner(env: InkEnv): InkRunner & { dispose(): void } {
     keys = { base: "", ink: "" };
   }
 
-  const run: InkRunner = async (job, onPhase) => {
+  async function runTown(job: TownRenderJob, onPhase?: (phase: InkPhase) => void): Promise<RenderResult> {
     const { recipe, options, size } = job;
     if (disposed) throw new Error("The renderer was stopped.");
     const fontsMissing = await env.loadFonts(options.hand, options.culture, [
@@ -228,11 +251,20 @@ export function createInkRunner(env: InkEnv): InkRunner & { dispose(): void } {
       release();
       throw error;
     }
-  };
+  }
+
+  function run(job: TownRenderJob, onPhase?: (phase: InkPhase) => void): Promise<RenderResult>;
+  function run(job: LandRenderJob, onPhase?: (phase: InkPhase) => void): Promise<LandRenderResult>;
+  function run(job: RenderJob, onPhase?: (phase: InkPhase) => void): Promise<AnyRenderResult>;
+  function run(job: RenderJob, onPhase?: (phase: InkPhase) => void): Promise<AnyRenderResult> {
+    if (disposed) return Promise.reject(new Error("The renderer was stopped."));
+    return job.kind === "render-land" ? land.run(job, onPhase) : runTown(job, onPhase);
+  }
   return Object.assign(run, {
     dispose() {
       disposed = true;
       models = [];
+      land.drop();
       release();
     },
   });

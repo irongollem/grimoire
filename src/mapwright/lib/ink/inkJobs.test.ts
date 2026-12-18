@@ -8,6 +8,7 @@ import {
   type InkReply,
   type InkRunner,
   type RenderJob,
+  type TownRenderJob,
   type RenderResult,
 } from "@/mapwright/lib/ink/inkJobs";
 import { fakeMeasurer } from "@/mapwright/lib/ink/opList";
@@ -17,7 +18,7 @@ import { testTown } from "@/mapwright/lib/ink/testTown";
 import { DEFAULT_MOOD } from "@/mapwright/public/ink";
 import type { TownModel } from "@/mapwright/public/town";
 
-const job = (over: Partial<RenderJob> = {}, options: Partial<RenderJob["options"]> = {}): RenderJob => ({
+const job = (over: Partial<TownRenderJob> = {}, options: Partial<TownRenderJob["options"]> = {}): TownRenderJob => ({
   kind: "render",
   recipe: {
     seed: 1456,
@@ -53,6 +54,12 @@ function harness(towns: () => TownModel = testTown, fonts: () => string[] = () =
     loadFonts,
     measure: fakeMeasurer,
     generate,
+    generateLand: () => {
+      throw new Error("a town test asked for a land");
+    },
+    detailLand: () => {
+      throw new Error("a town test asked for a land");
+    },
     toBitmap: async (canvas) => {
       composed.push(canvas);
       return {} as ImageBitmap;
@@ -323,9 +330,9 @@ describe("the ink runner's cache", () => {
 describe("the ink queue", () => {
   const result = {} as RenderResult;
 
-  async function serve(outputs: RenderJob["output"][]) {
+  async function serve(outputs: TownRenderJob["output"][]) {
     const replies: InkReply[] = [];
-    const ran: RenderJob["output"][] = [];
+    const ran: TownRenderJob["output"][] = [];
     const run: InkRunner = async (asked) => {
       ran.push(asked.output);
       return result;

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { createInkClient, InkSupersededError, type InkPort, type InkWorkerLike } from "@/mapwright/lib/ink/inkClient";
-import type { InkPhase, InkReply, InkRequest, RenderJob, RenderResult } from "@/mapwright/lib/ink/inkJobs";
+import type { InkPhase, InkReply, InkRequest, LandRenderJob, RenderResult, TownRenderJob } from "@/mapwright/lib/ink/inkJobs";
 
-const job = {} as Omit<RenderJob, "kind">;
+const job = {} as Omit<TownRenderJob, "kind">;
 const result = (souls: number) => ({ souls }) as RenderResult;
 
 class FakeWorker implements InkWorkerLike {
@@ -58,6 +58,20 @@ describe("the ink client", () => {
     await expect(skipped).rejects.toBeInstanceOf(InkSupersededError);
     await expect(failed).rejects.not.toBeInstanceOf(InkSupersededError);
     await expect(failed).rejects.toThrow("too large");
+  });
+
+  it("sends a land as a land job, and lets a land bitmap supersede a town's and a town's a land's", async () => {
+    // Bug: the land method posting a town job, or the supersede rule looking at one kind only, so a roll that
+    // switches maker leaves the old drawing to land on the new screen.
+    const { client, made } = fakeClient();
+    const town = client.render({ output: "bitmap" } as Omit<TownRenderJob, "kind">);
+    const land = client.renderLand({ output: "bitmap" } as Omit<LandRenderJob, "kind">);
+    expect(made[0].sent.map((request) => request.job.kind)).toEqual(["render", "render-land"]);
+    await expect(town).rejects.toBeInstanceOf(InkSupersededError);
+    const next = client.render({ output: "bitmap" } as Omit<TownRenderJob, "kind">);
+    await expect(land).rejects.toBeInstanceOf(InkSupersededError);
+    made[0].reply({ id: 3, ok: true, result: result(3) });
+    expect((await next).souls).toBe(3);
   });
 
   it("rejects everything owed when the worker dies, and starts afresh after", async () => {

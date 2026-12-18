@@ -23,14 +23,32 @@ import {
   type Season,
   type WaterKind,
 } from "@/mapwright/public/ink";
-import type { View } from "@/mapwright/public/types";
+import {
+  DEFAULT_BROKEN,
+  DEFAULT_GROWTH,
+  DEFAULT_LAND_CLIMATE,
+  DEFAULT_LANDMASS,
+  DEFAULT_ZONING,
+  LAND_CLIMATES,
+  ZONINGS,
+  type LandClimate,
+  type LandPinKind,
+  type Zoning,
+} from "@/mapwright/public/land";
+import { parseLandMapRecipe } from "@/mapwright/public/landRecipe";
+import type { LandStrokeKind, Pin, Stroke, View } from "@/mapwright/public/types";
 
 export const GRIDS = ["hands", "sizes"] as const;
 export type Grid = (typeof GRIDS)[number];
 
 export const UNITS: readonly MapUnits[] = ["feet", "metres"];
 
+export const MAKERS = ["town", "land"] as const;
+export type Maker = (typeof MAKERS)[number];
+
 export interface DevState {
+  /** Which generator the bench draws. The land's own settings follow `view`; the town's are the ones above them. */
+  maker: Maker;
   seed: number;
   pop: number;
   /** null lets the generator choose. */
@@ -57,9 +75,22 @@ export interface DevState {
   grid: Grid | null;
   /** The part of the map on the sheet, in metres; null is the generator's own framing. */
   view: View | null;
+  landmass: number;
+  broken: number;
+  climate: LandClimate;
+  /** The year, 0..1. */
+  growth: number;
+  zoning: Zoning;
+  strokes: Stroke<LandStrokeKind>[];
+  pins: Pin<LandPinKind>[];
 }
 
+/** What only the town reads: left out of a land's address, as the land's settings are left out of a town's. */
+const TOWN_ONLY: readonly (keyof DevState)[] = ["pop", "order", "sprawl", "fort", "green", "decline", "grid"];
+const LAND_ONLY: readonly (keyof DevState)[] = ["landmass", "broken", "climate", "growth", "zoning", "strokes", "pins"];
+
 export const DEFAULT_STATE: DevState = {
+  maker: "town",
   seed: 1456,
   pop: 2800,
   order: null,
@@ -80,6 +111,13 @@ export const DEFAULT_STATE: DevState = {
   bare: false,
   grid: null,
   view: null,
+  landmass: DEFAULT_LANDMASS,
+  broken: DEFAULT_BROKEN,
+  climate: DEFAULT_LAND_CLIMATE,
+  growth: DEFAULT_GROWTH,
+  zoning: DEFAULT_ZONING,
+  strokes: [],
+  pins: [],
 };
 
 export const POPULATION_PRESETS: readonly number[] = [90, 600, 2800, 7200, 20000, MAX_SOULS].filter(
@@ -123,13 +161,64 @@ function flag(value: QueryValue, fallback: boolean): boolean {
   return raw === "0" ? false : fallback;
 }
 
+/** A preset's name, or "north,south". */
+function climateOf(value: QueryValue): LandClimate {
+  const raw = text(value);
+  const named = (Object.keys(LAND_CLIMATES) as (keyof typeof LAND_CLIMATES)[]).find((name) => name === raw);
+  if (named) return { ...LAND_CLIMATES[named] };
+  const [north, south, ...more] = raw?.split(",").map(Number) ?? [];
+  return more.length === 0 && Number.isFinite(north) && Number.isFinite(south)
+    ? { north: clamp(north, 0, 1), south: clamp(south, 0, 1) }
+    : { ...DEFAULT_LAND_CLIMATE };
+}
+
+function climateText(climate: LandClimate): string | null {
+  const same = (a: LandClimate, b: LandClimate) => a.north === b.north && a.south === b.south;
+  if (same(climate, DEFAULT_LAND_CLIMATE)) return null;
+  const named = (Object.keys(LAND_CLIMATES) as (keyof typeof LAND_CLIMATES)[]).find((name) => same(climate, LAND_CLIMATES[name]));
+  return named ?? `${climate.north},${climate.south}`;
+}
+
+/** The land recipe's own reader checks every shape and limit; the bench only gives the parts ids. */
+function landPartsOf(strokes: unknown, pins: unknown) {
+  const kept = parseLandMapRecipe({ maker: "land", land: { seed: 0, strokes, pins } })?.land;
+  return { strokes: kept?.strokes ?? [], pins: kept?.pins ?? [] };
+}
+
+/** A JSON list of { kind, radius, paths }. */
+function strokesOf(value: QueryValue): unknown[] {
+  try {
+    const parsed: unknown = JSON.parse(text(value) ?? "[]");
+    return Array.isArray(parsed) ? parsed.map((stroke, i) => ({ ...(stroke as object), id: `s${i}` })) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** "capital:x:y;ruin:x:y". */
+function pinsOf(value: QueryValue): unknown[] {
+  return (text(value)?.split(";") ?? []).map((part, i) => {
+    const [kind, x, y] = part.split(":");
+    return { id: `p${i}`, kind, x: Number(x), y: Number(y) };
+  });
+}
+
 export function parseDevQuery(query: Record<string, QueryValue>): DevState {
   const d = DEFAULT_STATE;
   const seed = number(query.seed);
   const pop = number(query.pop);
   const order = number(query.order);
   const ratio = number(query.ratio);
+  const parts = landPartsOf(strokesOf(query.strokes), pinsOf(query.pins));
   return {
+    maker: oneOf(query.maker, MAKERS) ?? d.maker,
+    landmass: unit(query.landmass, d.landmass),
+    broken: unit(query.broken, d.broken),
+    climate: climateOf(query.climate),
+    growth: unit(query.growth, d.growth),
+    zoning: oneOf(query.zoning, ZONINGS) ?? d.zoning,
+    strokes: parts.strokes,
+    pins: parts.pins,
     seed: seed !== null && Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff ? seed : d.seed,
     pop: pop === null ? d.pop : Math.round(clamp(pop, MIN_SOULS, MAX_SOULS)),
     order: order === null ? null : clamp(order, 0, 1),
@@ -156,11 +245,22 @@ export function parseDevQuery(query: Record<string, QueryValue>): DevState {
 /** Only what differs from the default, so an address says what is special about it. */
 export function serialiseDevQuery(state: DevState): Record<string, string> {
   const out: Record<string, string> = {};
+  const skipped = state.maker === "land" ? TOWN_ONLY : LAND_ONLY;
   for (const key of Object.keys(DEFAULT_STATE) as (keyof DevState)[]) {
     const value = state[key];
-    if (value === null || value === DEFAULT_STATE[key]) continue;
-    if (typeof value === "object") out[key] = [value.cx, value.cy, value.width].join(",");
-    else out[key] = typeof value === "boolean" ? (value ? "1" : "0") : String(value);
+    if (value === null || value === DEFAULT_STATE[key] || skipped.includes(key)) continue;
+    if (key === "climate" || key === "strokes" || key === "pins") continue;
+    if (key === "view") {
+      if (state.view) out.view = [state.view.cx, state.view.cy, state.view.width].join(",");
+    } else out[key] = typeof value === "boolean" ? (value ? "1" : "0") : String(value);
+  }
+  if (state.maker === "land") {
+    const climate = climateText(state.climate);
+    if (climate) out.climate = climate;
+    if (state.strokes.length) {
+      out.strokes = JSON.stringify(state.strokes.map(({ kind, radius, paths }) => ({ kind, radius, paths })));
+    }
+    if (state.pins.length) out.pins = state.pins.map((pin) => `${pin.kind}:${pin.x}:${pin.y}`).join(";");
   }
   return out;
 }
