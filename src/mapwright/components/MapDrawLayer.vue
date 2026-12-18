@@ -90,9 +90,9 @@
 
 <script setup lang="ts">
 /**
- * The hand-drawn roads, walls, bridges and districts over the rolled map (#1456), and their glass pane. While the
- * picture underneath does not carry them they are shown with the tool away too; once it does, only with the tool out,
- * so nothing is drawn twice. A bridge the water has left is always shown, marked.
+ * The hand-drawn roads, walls, bridges and districts over the rolled map (#1456), and their glass pane. The picture
+ * underneath already carries them, so they are shown only with the tool out. A bridge the water has left is always
+ * shown, marked.
  */
 import { computed, useTemplateRef, watch } from "vue";
 import type { MapDraw } from "@/mapwright/composables/useMapDraw";
@@ -109,7 +109,6 @@ const {
   canvas,
   view,
   hand,
-  pictured = false,
   disabled = false,
 } = defineProps<{
   draw: MapDraw;
@@ -117,8 +116,6 @@ const {
   canvas: HTMLCanvasElement | null;
   view: View;
   hand: Hand;
-  /** The picture already shows what was drawn. */
-  pictured?: boolean;
   disabled?: boolean;
 }>();
 
@@ -195,7 +192,7 @@ function middle(points: readonly Point[]): Point {
 const marks = computed(() => {
   const chosen = draw.on.value ? draw.selected.value : null;
   const lost = (f: DrawnFeature) => f.type === "bridge" && draw.stranded.value.has(f.id);
-  return draw.shown.value.filter((f) => !pictured || draw.on.value || lost(f)).map((feature) => ({
+  return draw.shown.value.filter((f) => draw.on.value || lost(f)).map((feature) => ({
     key: `${feature.type}:${feature.id}`,
     type: feature.type,
     d: handLine(pointsOf(feature), isClosed(feature), hand),

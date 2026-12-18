@@ -1,0 +1,70 @@
+import { mount } from "@vue/test-utils";
+import { describe, expect, it } from "vitest";
+import MapYearControls from "@/mapwright/components/MapYearControls.vue";
+import { timelineOf } from "@/mapwright/lib/townYears";
+import { startingRecipe } from "@/mapwright/lib/place/startingRecipe";
+
+const recipe = startingRecipe({ id: "p", locationType: "town", settlementAncestorType: null, climate: null, terrain: null });
+const timeline = timelineOf({ today: 1492, eraStart: null, peak: 2800, founded: 1290 });
+
+const controls = (props: Record<string, unknown> = {}) =>
+  mount(MapYearControls, { props: { recipe, timeline, year: null, souls: 2800, ...props } });
+const press = (wrapper: ReturnType<typeof controls>, label: string) =>
+  wrapper.findAll("button").find((b) => b.text() === label)!.trigger("click");
+
+describe("MapYearControls", () => {
+  it("says the souls of the year looked at, and offers the way back (bug: today's count under an old year)", async () => {
+    const wrapper = controls({ year: 1360, souls: 960 });
+    expect(wrapper.text()).toContain("In 1360 about 960 souls lived here.");
+    await press(wrapper, "Back to today");
+    expect(wrapper.emitted("year")).toEqual([[null, "final"]]);
+  });
+
+  it("says nothing extra today, unless the town wanes and fewer live there than it houses", async () => {
+    const wrapper = controls();
+    expect(wrapper.text()).not.toContain("souls live");
+    await wrapper.setProps({ recipe: { ...recipe, decline: "waning" } });
+    expect(wrapper.text()).toContain("About 2,240 souls live here today.");
+  });
+
+  it("counts a waning year before the decline as whole, and says it had not begun (bug: a fifth lost too early)", () => {
+    const wrapper = controls({ recipe: { ...recipe, decline: "waning" }, year: 1360, souls: 960 });
+    expect(wrapper.text()).toContain("about 960 souls");
+    expect(wrapper.text()).toContain("Not yet waning in 1360 (from 1472).");
+  });
+
+  it("counts no souls in a ruined year (bug: a number the plate does not print)", () => {
+    const wrapper = controls({ recipe: { ...recipe, decline: "ruined" }, year: 1480 });
+    expect(wrapper.text()).toContain("In 1480 the place lay in ruins.");
+  });
+
+  it("treats the slider at its far end as today (bug: today looked at as a past year)", async () => {
+    const wrapper = controls();
+    const slider = wrapper.getComponent({ name: "RecipeSlider" });
+    slider.vm.$emit("commit", 1492);
+    slider.vm.$emit("input", 1300);
+    expect(wrapper.emitted("year")).toEqual([[null, "final"], [1300, "draft"]]);
+  });
+
+  it("keeps a typed founding year, and puts back one that is empty or after today (bug: a slider with no range)", async () => {
+    const wrapper = controls();
+    const box = () => wrapper.get("#map-founded");
+    for (const bad of ["", "1600"]) {
+      await box().setValue(bad);
+      expect((box().element as HTMLInputElement).value).toBe("1290");
+    }
+    await box().setValue("1100");
+    expect(wrapper.emitted("restyle")).toEqual([[{ founded: 1100 }]]);
+  });
+
+  it("asks since when only of a place in decline, and picks each row (bug: a row emitting the wrong patch)", async () => {
+    const wrapper = controls();
+    expect(wrapper.find("#map-since").exists()).toBe(false);
+    await press(wrapper, "Late");
+    await press(wrapper, "Ruined");
+    expect(wrapper.emitted("restyle")).toEqual([[{ growth: "late" }], [{ decline: "ruined" }]]);
+    await wrapper.setProps({ recipe: { ...recipe, decline: "ruined" } });
+    await wrapper.get("#map-since").setValue("1400");
+    expect(wrapper.emitted("restyle")?.at(-1)).toEqual([{ declineSince: 1400 }]);
+  });
+});

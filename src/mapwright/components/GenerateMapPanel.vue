@@ -13,6 +13,8 @@
     />
     <p v-if="holds" class="-mt-2 text-caption text-muted-foreground" role="status">{{ holds }}</p>
 
+    <slot name="year" />
+
     <div class="flex flex-col gap-4 [@media(max-height:56rem)]:order-3 [@media(max-height:56rem)]:gap-3">
       <div class="flex flex-col items-start gap-1">
         <RecipeSlider
@@ -68,14 +70,12 @@ import ChoiceRow, { type Choice } from "@/mapwright/components/ChoiceRow.vue";
 import RecipeSlider from "@/mapwright/components/RecipeSlider.vue";
 import {
   CULTURES,
-  DECLINES,
   HANDS,
   LIGHTS,
   PAINTS,
   SEASONS,
   WATER_KINDS,
   type Culture,
-  type Decline,
   type Hand,
   type Light,
   type MapUnits,
@@ -98,7 +98,7 @@ const { recipe, units, disabled = false, standing = null } = defineProps<{
 
 const emit = defineEmits<{
   change: [patch: Partial<TownRecipe>, quality: "draft" | "final"];
-  restyle: [patch: { hand?: Hand; paint?: Paint; culture?: Culture; decline?: Decline; mood?: Partial<Mood> }];
+  restyle: [patch: { hand?: Hand; paint?: Paint; culture?: Culture; mood?: Partial<Mood> }];
   units: [units: MapUnits];
 }>();
 
@@ -154,12 +154,6 @@ const lookRows = computed<Choice[]>(() => [
     value: recipe.culture as string,
     options: options<string>(CULTURES),
     pick: (value: string) => emit("restyle", { culture: value as Culture }),
-  },
-  {
-    label: "Decline",
-    value: recipe.decline as string,
-    options: options<string>(DECLINES),
-    pick: (value: string) => emit("restyle", { decline: value as Decline }),
   },
   {
     label: "Light",

@@ -4,8 +4,9 @@
  */
 import { onBeforeUnmount, ref, shallowRef } from "vue";
 import { randomSeed } from "@/lib/utils";
-import { SHEET_HEIGHT, SHEET_WIDTH, type Culture, type Decline, type Hand, type MapUnits, type Mood, type Paint } from "@/mapwright/public/ink";
+import { SHEET_HEIGHT, SHEET_WIDTH, type MapUnits, type Mood } from "@/mapwright/public/ink";
 import { createInkClient, InkSupersededError, type RenderResult } from "@/mapwright/public/inkClient";
+import type { Moment } from "@/mapwright/lib/townYears";
 import type { PlaceTarget } from "@/mapwright/lib/place/madePlace";
 import type { PlaceRecipe } from "@/mapwright/public/placeRecipe";
 import type { TownLock, TownRecipe } from "@/mapwright/public/town";
@@ -14,6 +15,11 @@ import type { Point, View } from "@/mapwright/public/types";
 type Quality = "draft" | "final";
 
 const KEEP_PIXEL_RATIO = 2;
+
+/** What can change about a recipe without growing the town again. */
+export type RecipeFinish = Partial<Pick<PlaceRecipe, "hand" | "paint" | "culture" | "decline" | "founded" | "growth" | "declineSince">> & {
+  mood?: Partial<Mood>;
+};
 
 export interface PreviewOpening {
   /** The place's name: lettered on the map, never stored in the recipe. */
@@ -31,19 +37,25 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
   const failure = ref<string | null>(null);
   let name = "";
   let latest = 0;
+  /** The last look was a draft, so the same moment is drawn again when the slider is let go. */
+  let drafted = false;
   /** The framing kept while the DM paints, so a stroke stays where it was drawn. Null frames on the town. */
   let held: View | null = null;
+  /** The year being looked at, as the town stood then; null is today. Only the picture on screen shows it. */
+  let past: Moment | null = null;
 
   function job(of: PlaceRecipe, output: "bitmap" | "png" | "lock" | "hit", quality: Quality) {
     const screenRatio = Math.min(window.devicePixelRatio || 1, 2);
+    // Keep, Lock and Places always read today's town.
+    const then = output === "bitmap" ? past : null;
     return {
-      recipe: { ...of.town, site: { ...of.town.site, name } },
+      recipe: { ...of.town, ...(then && { population: then.population }), site: { ...of.town.site, name } },
       options: {
         hand: of.hand,
         paint: of.paint,
         mood: of.mood,
         culture: of.culture,
-        decline: of.decline,
+        decline: then?.decline ?? of.decline,
         units: units.value,
         labels: true,
         furniture: true,
@@ -52,7 +64,8 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
       },
       size: { width: SHEET_WIDTH, height: SHEET_HEIGHT },
       pixelRatio: output === "png" ? KEEP_PIXEL_RATIO : quality === "draft" ? 1 : screenRatio,
-      view: held,
+      // A past town is framed on itself, as it was smaller.
+      view: then ? null : held,
       output,
       quality,
     };
@@ -91,6 +104,7 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
   function close() {
     latest += 1;
     held = null;
+    past = null;
     recipe.value = null;
     result.value = null;
     busy.value = false;
@@ -110,15 +124,24 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
     // A mark on the map keeps the framing the DM is aiming at; anything else frames on the town again.
     const marked = "strokes" in patch || "locks" in patch || "pins" in patch || "drawn" in patch;
     held = marked ? (held ?? result.value?.view ?? null) : null;
+    past = null;
     recipe.value = { ...recipe.value, town: { ...recipe.value.town, ...patch } };
     void draw(quality);
   }
 
-  function restyle(patch: { hand?: Hand; paint?: Paint; culture?: Culture; decline?: Decline; mood?: Partial<Mood> }) {
+  function restyle(patch: RecipeFinish) {
     if (!recipe.value) return;
     const { mood, ...rest } = patch;
     recipe.value = { ...recipe.value, ...rest, mood: { ...recipe.value.mood, ...mood } };
     void draw();
+  }
+
+  /** Shows the town as it stood at another time, or today's again. */
+  function look(moment: Moment | null, quality: Quality = "final") {
+    if (moment?.population === past?.population && moment?.decline === past?.decline && quality === "final" && !drafted) return;
+    past = moment;
+    drafted = quality === "draft";
+    void draw(quality);
   }
 
   /** The tools are put away: the sheet frames on the town as it now stands. */
@@ -173,5 +196,5 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
     client.dispose();
   });
 
-  return { recipe, units, result, busy, failure, open, close, draw, change, restyle, release, setUnits, reroll, takeLock, hitAt, png };
+  return { recipe, units, result, busy, failure, open, close, draw, change, restyle, look, release, setUnits, reroll, takeLock, hitAt, png };
 }

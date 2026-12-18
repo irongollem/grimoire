@@ -35,6 +35,7 @@ vi.mock("@/composables/locations/useLocations", async (importOriginal) => ({
   useAllLocations: () => ({ data: ref(env.places), isPending: ref(false) }),
 }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaign: env.campaign }) }));
+vi.mock("@/composables/campaign/useCampaigns", () => ({ useCampaignById: () => ({ data: ref(undefined) }) }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: env.confirm }) }));
 vi.mock("@/mapwright/composables/useKeepMap", () => ({
   useKeepMap: () => ({
@@ -661,5 +662,68 @@ describe("making a tapped building a place", () => {
     await button(open, "Places").trigger("click");
     await button(open, "Places").trigger("click");
     expect(open.text()).not.toContain("Make this a place");
+  });
+});
+
+describe("GenerateMapView's year", () => {
+  const year = (wrapper: ReturnType<typeof screen>) => wrapper.findAll('input[type="range"]')[1];
+  async function lookingBack() {
+    env.campaign = { id: "c", current_year: 1492, climate: "temperate" };
+    const wrapper = screen();
+    await flushPromises();
+    await landWithView();
+    lookAt(wrapper, 1360);
+    await flushPromises();
+    env.replies.at(-1)?.({ bitmap: { width: 4, height: 3, close: vi.fn() }, view: VIEW, band: "village", souls: 960 });
+    await flushPromises();
+    return wrapper;
+  }
+  const lookAt = (wrapper: ReturnType<typeof screen>, at: number) =>
+    wrapper.getComponent({ name: "MapYearControls" }).vm.$emit("year", at, "final");
+  const population = () => env.jobs.at(-1)?.recipe.population as number;
+
+  it("draws the smaller town of an earlier year and keeps today's (bug: the picture unchanged, or the past written)", async () => {
+    const wrapper = await lookingBack();
+    expect(population()).toBeLessThan(2800);
+    expect(wrapper.text()).not.toContain("This ground holds");
+    env.keep.mockImplementationOnce(async (...args: unknown[]) => {
+      void (args[0] as { draw: () => Promise<unknown> }).draw();
+      return false;
+    });
+    await button(wrapper, "Keep this map").trigger("click");
+    await flushPromises();
+    expect(population()).toBe(2800);
+    expect(year(wrapper).exists()).toBe(true);
+  });
+
+  it("brings today back when a tool is taken up (bug: marks aimed at a town that is not the one edited)", async () => {
+    const wrapper = await lookingBack();
+    await paintButton(wrapper).trigger("click");
+    await flushPromises();
+    expect(population()).toBe(2800);
+    expect(wrapper.text()).not.toContain("Back to today");
+  });
+
+  it("puts the tool away when the year is dragged (bug: painting on a town of another year)", async () => {
+    env.campaign = { id: "c", current_year: 1492, climate: "temperate" };
+    const wrapper = await painting();
+    lookAt(wrapper, 1360);
+    await flushPromises();
+    expect(wrapper.find('[data-testid="brush-layer"]').exists() && paintButton(wrapper).attributes("aria-pressed") === "true").toBe(false);
+    expect(population()).toBeLessThan(2800);
+  });
+
+  it("brings today back when the Population slider moves", async () => {
+    const wrapper = await lookingBack();
+    wrapper.getComponent({ name: "GenerateMapPanel" }).vm.$emit("change", { population: 5000 }, "final");
+    await flushPromises();
+    expect(population()).toBe(5000);
+  });
+
+  it("brings today back on a reroll", async () => {
+    const wrapper = await lookingBack();
+    await button(wrapper, "Reroll").trigger("click");
+    await flushPromises();
+    expect(population()).toBe(2800);
   });
 });

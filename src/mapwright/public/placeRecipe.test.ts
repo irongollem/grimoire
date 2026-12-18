@@ -327,3 +327,20 @@ describe("a recipe read from a reactive row", () => {
     expect(() => structuredClone(parsed)).not.toThrow();
   });
 });
+
+describe("parsePlaceRecipe's year fields", () => {
+  const read = (rest: object) => parsePlaceRecipe(stored({}, rest))!;
+
+  it("keeps what the DM set", () => {
+    expect(read({ founded: -40, growth: "late", declineSince: 1472 })).toMatchObject({ founded: -40, growth: "late", declineSince: 1472 });
+  });
+
+  it("leaves an old recipe without them, and drops a bad one field by field (bug: an invented year written back)", () => {
+    for (const rest of [{}, { founded: "1290", growth: "fast", declineSince: 1.5 }, { founded: 2e9 }]) {
+      const keys = Object.keys(read(rest));
+      expect(keys).not.toContain("founded");
+      expect(keys).not.toContain("growth");
+      expect(keys).not.toContain("declineSince");
+    }
+  });
+});

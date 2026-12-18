@@ -220,3 +220,28 @@ describe("useTownPreview marks", () => {
     expect((ink.calls[ink.calls.length - 1].job as unknown as { options: { culture: unknown } }).options.culture).toBe("elven");
   });
 });
+
+describe("useTownPreview's look back", () => {
+  const job = () => ink.calls.at(-1)!.job as unknown as { recipe: { population: number }; options: { decline: string }; view: unknown };
+
+  it("draws the past on screen only; a lock and the next change read today (bug: the past kept, or locked)", async () => {
+    const { preview } = host();
+    preview.open({ ...recipe, decline: "ruined" }, { name: "Ashby", units: "feet" });
+    preview.look({ population: 960, decline: "none" });
+    expect(job()).toMatchObject({ recipe: { population: 960 }, options: { decline: "none" }, view: null });
+    void preview.takeLock("l", []).catch(() => {});
+    expect(job()).toMatchObject({ recipe: { population: 2800 }, options: { decline: "ruined" } });
+    preview.change({ sprawl: 0.9 });
+    expect(job().recipe.population).toBe(2800);
+  });
+
+  it("does not draw today again when already there, and redraws a drafted year once let go (bug: a draft picture left up)", () => {
+    const { preview } = host();
+    preview.open(recipe, { name: "Ashby", units: "feet" });
+    preview.look(null);
+    expect(ink.calls).toHaveLength(1);
+    preview.look({ population: 960, decline: "none" }, "draft");
+    preview.look({ population: 960, decline: "none" });
+    expect(ink.calls).toHaveLength(3);
+  });
+});

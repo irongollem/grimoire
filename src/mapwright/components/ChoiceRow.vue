@@ -7,6 +7,7 @@
       :aria-label="row.label"
       :disabled="disabled"
       size="md"
+      :class="row.square ? 'grid grid-cols-2' : undefined"
       block
       @update:model-value="row.pick"
     />
@@ -20,6 +21,8 @@ import SegmentedControl from "@/components/common/controls/SegmentedControl.vue"
 export interface Choice {
   label: string;
   value: string;
+  /** Four options two by two, for words too long to share one line of the panel. */
+  square?: boolean;
   options: { value: string; label: string }[];
   pick: (value: string) => void;
 }

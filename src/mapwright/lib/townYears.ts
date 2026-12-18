@@ -1,0 +1,85 @@
+/*
+ * The year on the map (#1456, decision 5). Population is today's size; the Year control looks back along how the
+ * town grew. The generator already draws any earlier size of the same town, so this only says which size and
+ * whether the decline had begun.
+ */
+import { fallenShare } from "@/mapwright/lib/ink/decline";
+import { bandOf, clamp } from "@/mapwright/lib/town/params";
+import type { Decline } from "@/mapwright/public/ink";
+import type { TownBand } from "@/mapwright/public/town";
+
+export const GROWTHS = ["steady", "early", "late"] as const;
+export type Growth = (typeof GROWTHS)[number];
+
+/** How long ago a place of each size was founded, when nothing says. */
+const FOUNDED_AGO: Record<TownBand, number> = { hamlet: 40, village: 90, town: 200, city: 400 };
+const DECLINING_FOR = 20;
+/** The first houses: the slider never reaches an empty map. */
+const FOUNDING_SOULS = 60;
+
+/** The share of the way from the first houses to full size, at a share `x` of the years. */
+const GROWN: Record<Growth, (x: number) => number> = {
+  steady: (x) => x,
+  early: (x) => x * (2 - x),
+  late: (x) => x * x,
+};
+
+export interface Timeline {
+  today: number;
+  founded: number;
+  /** Where the founding year came from. */
+  source: "chosen" | "atlas" | "proposed";
+  growth: Growth;
+  /** The year the decline began; it only means something while the place declines. */
+  since: number;
+}
+
+export interface TimelineInput {
+  today: number;
+  /** The place's `era_start`. */
+  eraStart: number | null;
+  /** Today's population. */
+  peak: number;
+  founded?: number;
+  growth?: Growth;
+  declineSince?: number;
+}
+
+export function timelineOf(of: TimelineInput): Timeline {
+  const stated = of.founded ?? of.eraStart ?? of.today - FOUNDED_AGO[bandOf(of.peak)];
+  const founded = Math.min(of.today, stated);
+  return {
+    today: of.today,
+    founded,
+    source: of.founded !== undefined ? "chosen" : of.eraStart !== null ? "atlas" : "proposed",
+    growth: of.growth ?? "steady",
+    since: clamp(of.declineSince ?? of.today - DECLINING_FOR, founded, of.today),
+  };
+}
+
+export interface Moment {
+  population: number;
+  decline: Decline;
+}
+
+/** The town as it stood in `year`; null for today. A declining town stops growing the year its decline begins. */
+export function momentAt(year: number | null, line: Timeline, peak: number, decline: Decline): Moment | null {
+  if (year === null || year >= line.today) return null;
+  const full = decline === "none" ? line.today : line.since;
+  const before = decline !== "none" && year < line.since;
+  const stands = before ? "none" : decline;
+  if (year >= full || full <= line.founded) return { population: peak, decline: stands };
+  const share = GROWN[line.growth](Math.max(0, (year - line.founded) / (full - line.founded)));
+  const first = Math.min(peak, FOUNDING_SOULS);
+  return { population: Math.round(first + (peak - first) * share), decline: stands };
+}
+
+/**
+ * The souls a title plate and the Year readout both say, from the souls the drawing houses: a waning town has
+ * lost some. A ruined or abandoned one is not counted at all; both say what stands instead.
+ */
+export function soulsSaid(housed: number, decline: Decline): number {
+  if (decline !== "waning") return housed;
+  const left = Math.round(housed * (1 - fallenShare("waning")));
+  return left >= 100 ? Math.round(left / 10) * 10 : left;
+}

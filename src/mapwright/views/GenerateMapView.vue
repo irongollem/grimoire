@@ -46,7 +46,6 @@
         :canvas="canvas"
         :view="preview.result.value.view"
         :hand="preview.recipe.value.hand"
-        :pictured="PICTURE_CARRIES_DRAWN"
         :disabled="locked"
       />
       <MapMarksLayer
@@ -138,15 +137,27 @@
           :recipe="preview.recipe.value"
           :units="preview.units.value"
           :disabled="locked"
-          :standing="preview.busy.value || preview.failure.value ? null : preview.result.value?.souls"
-          @change="preview.change"
+          :standing="year !== null || preview.busy.value || preview.failure.value ? null : preview.result.value?.souls"
+          @change="changeTown"
           @restyle="preview.restyle"
           @units="preview.setUnits"
-        />
+        >
+          <template v-if="timeline" #year>
+            <MapYearControls
+              :recipe="preview.recipe.value"
+              :timeline="timeline"
+              :year="year"
+              :souls="preview.result.value?.souls ?? null"
+              :disabled="locked"
+              @year="lookAt"
+              @restyle="preview.restyle"
+            />
+          </template>
+        </GenerateMapPanel>
       </div>
 
       <div class="flex shrink-0 gap-2 border-t border-border p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:px-6">
-        <AppButton variant="outline" size="md" class="flex-1 justify-center" label="Reroll" :disabled="locked" @click="preview.reroll()" />
+        <AppButton variant="outline" size="md" class="flex-1 justify-center" label="Reroll" :disabled="locked" @click="reroll" />
         <AppButton
           variant="primary"
           size="md"
@@ -172,6 +183,7 @@ import BannerLoader from "@/components/brand/BannerLoader.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import EmptyState from "@/components/common/feedback/EmptyState.vue";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
+import { useCampaignById } from "@/composables/campaign/useCampaigns";
 import { getPinnableDescendants, useAllLocations, useLocation } from "@/composables/locations/useLocations";
 import { useConfirm } from "@/composables/useConfirm";
 import { useToast } from "@/composables/useToast";
@@ -192,6 +204,7 @@ import MapMakePlace from "@/mapwright/components/MapMakePlace.vue";
 import MapMarksLayer from "@/mapwright/components/MapMarksLayer.vue";
 import MapPlacesBar from "@/mapwright/components/MapPlacesBar.vue";
 import MapToolBar from "@/mapwright/components/MapToolBar.vue";
+import MapYearControls from "@/mapwright/components/MapYearControls.vue";
 import { useKeepMap } from "@/mapwright/composables/useKeepMap";
 import { useMapBrush } from "@/mapwright/composables/useMapBrush";
 import { useMapDraw } from "@/mapwright/composables/useMapDraw";
@@ -199,8 +212,8 @@ import { useMapLocks } from "@/mapwright/composables/useMapLocks";
 import { usePlacePins } from "@/mapwright/composables/usePlacePins";
 import { useTownPreview } from "@/mapwright/composables/useTownPreview";
 import { parentFor, type MadePlaceType, type PlaceTarget } from "@/mapwright/lib/place/madePlace";
+import { momentAt, timelineOf } from "@/mapwright/lib/townYears";
 import type { MapTool } from "@/mapwright/lib/place/mapTool";
-import { PICTURE_CARRIES_DRAWN } from "@/mapwright/lib/draw/drawnEdit";
 import { reconciledPins, type ChildPlace } from "@/mapwright/lib/place/pins";
 import { startingRecipe } from "@/mapwright/lib/place/startingRecipe";
 import { fitsStorage, offersGeneratedMap, parsePlaceRecipe, storedRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
@@ -244,6 +257,57 @@ const draw = useMapDraw({
   newId: () => crypto.randomUUID(),
 });
 const ready = computed(() => preview.result.value !== null);
+
+/** The calendar the place lives in: its own campaign's, which may not be the active one. */
+const otherId = computed(() => {
+  const own = place.value?.campaign_id ?? null;
+  return own !== null && own !== campaign.activeCampaign?.id ? own : null;
+});
+const { data: otherCampaign } = useCampaignById(() => otherId.value);
+const today = computed(() => (otherId.value ? otherCampaign.value?.current_year : campaign.activeCampaign?.current_year) ?? null);
+const timeline = computed(() => {
+  const of = preview.recipe.value;
+  if (!of || today.value === null) return null;
+  return timelineOf({
+    today: today.value,
+    eraStart: place.value?.era_start ?? null,
+    peak: of.town.population,
+    founded: of.founded,
+    growth: of.growth,
+    declineSince: of.declineSince,
+  });
+});
+/** The year looked at, never stored; null is today. */
+const year = ref<number | null>(null);
+let yearQuality: "draft" | "final" = "final";
+function lookAt(next: number | null, quality: "draft" | "final") {
+  yearQuality = quality;
+  year.value = next;
+  // The tools work on today's town.
+  if (next !== null) tool.value = null;
+  showYear();
+}
+function showYear() {
+  const of = preview.recipe.value;
+  if (!of || !timeline.value) return;
+  preview.look(momentAt(year.value, timeline.value, of.town.population, of.decline), yearQuality);
+}
+// A change of growth, founding or decline moves what stood in the year looked at.
+watch([timeline, () => preview.recipe.value?.decline], () => {
+  if (year.value === null) return;
+  if (timeline.value && year.value < timeline.value.founded) year.value = timeline.value.founded;
+  yearQuality = "final";
+  showYear();
+});
+// Anything that changes the town is a change to today's.
+function changeTown(...args: Parameters<typeof preview.change>) {
+  year.value = null;
+  preview.change(...args);
+}
+function reroll() {
+  year.value = null;
+  preview.reroll();
+}
 // A drawing that failed leaves the controls on: changing them is how the DM gets out of it.
 const locked = computed(() => keeper.keeping.value || (!ready.value && !preview.failure.value));
 /** Keep saves what is on screen, so not while a newer drawing is on its way or the last one failed. */
@@ -331,6 +395,8 @@ watch(tool, (now) => {
   pins.on.value = now === "places";
   if (now !== "places") asking.value = null;
   draw.on.value = now === "draw";
+  // The tools work on today's town, so they bring it back.
+  if (now && year.value !== null) lookAt(null, "final");
   if (!now) preview.release();
 });
 /** Histories and selections belong to the place as loaded. */
@@ -340,6 +406,7 @@ function forgetMarks() {
   pins.reset();
   draw.reset();
   asking.value = null;
+  year.value = null;
 }
 
 const keyOf = (recipe: PlaceRecipe, units: string) => JSON.stringify([storedRecipe(recipe), units]);

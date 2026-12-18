@@ -71,19 +71,6 @@ describe("GenerateMapPanel", () => {
   });
 });
 
-describe("GenerateMapPanel's Decline row", () => {
-  it("offers the four steps after Culture and emits the one picked (bug: no row, or a row that emits the wrong patch)", async () => {
-    const wrapper = panel();
-    const text = wrapper.text();
-    expect(text.indexOf("Decline")).toBeGreaterThan(text.indexOf("Culture"));
-    expect(text.indexOf("Decline")).toBeLessThan(text.indexOf("Light"));
-    await wrapper.findAll("button").find((b) => b.text() === "Ruined")?.trigger("click");
-    expect(wrapper.emitted("restyle")).toEqual([[{ decline: "ruined" }]]);
-    await wrapper.setProps({ recipe: { ...recipe, decline: "abandoned" } });
-    expect(wrapper.findAll("[aria-checked='true'], [aria-pressed='true']").map((b) => b.text())).toContain("Abandoned");
-  });
-});
-
 describe("GenerateMapPanel's Look section", () => {
   const body = (wrapper: ReturnType<typeof panel>) => wrapper.find("[class*='border-t']").element as HTMLElement;
   const header = (wrapper: ReturnType<typeof panel>) => wrapper.findAll("button").find((b) => b.text() === "Look")!;
@@ -91,7 +78,7 @@ describe("GenerateMapPanel's Look section", () => {
   it("holds hand, paint, culture and the mood, and leaves the units outside (bug: a row left out of the group, or the units hidden with it)", () => {
     const wrapper = panel();
     const inside = body(wrapper).textContent ?? "";
-    for (const label of ["Hand", "Paint", "Culture", "Decline", "Light", "Season", "Water"]) expect(inside).toContain(label);
+    for (const label of ["Hand", "Paint", "Culture", "Light", "Season", "Water"]) expect(inside).toContain(label);
     expect(inside).not.toContain("Units");
     expect(wrapper.text()).toContain("Units");
   });

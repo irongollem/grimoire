@@ -170,9 +170,6 @@ export function fitDrawn(raw: readonly Point[], tolerance: number): Point[] {
   return path.map(rounded).filter((p, i, all) => i === 0 || p[0] !== all[i - 1][0] || p[1] !== all[i - 1][1]);
 }
 
-/** Whether the picture underneath already shows what was drawn: the generator reads `drawn` (lib/town/drawnRoads.ts, drawnWalls.ts, drawnDistricts.ts, #1456). */
-export const PICTURE_CARRIES_DRAWN = true;
-
 /** Where a new road or bridge starts or ends when the point is on a road: its end first, else the nearest spot on it. */
 export function snapToRoad(drawn: Drawn | undefined, at: Point, slop: number): Point {
   let end: Point | null = null;

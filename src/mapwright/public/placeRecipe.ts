@@ -2,6 +2,7 @@
  * What a place keeps of a generated map (#1456): the recipe in `locations.map_recipe`, never the picture alone.
  */
 import { tierOf } from "@/lib/locations/tiers";
+import { GROWTHS, type Growth } from "@/mapwright/lib/townYears";
 import { MAX_SOULS, MIN_SOULS, clamp } from "@/mapwright/lib/town/params";
 import {
   CULTURES,
@@ -44,6 +45,13 @@ export interface TownMapRecipe {
   culture: Culture;
   /** How far the place has fallen: ruins drawn over the same town. A finish, never part of the model. */
   decline: Decline;
+  /**
+   * The year on the map (decision 5): when the town was founded, how it grew, and when its decline began. Each is
+   * absent until the DM says; the year looked at is never stored.
+   */
+  founded?: number;
+  growth?: Growth;
+  declineSince?: number;
   town: TownRecipe;
   /**
    * A snapshot: the view the kept picture was drawn with. The pins in `map_pins` are fractions of that picture,
@@ -70,6 +78,7 @@ const MAX_ROADS = 32;
 const MAX_COAST_POINTS = 200;
 const MIN_SEA_DISTANCE = 150;
 const MAX_NAMES = 2_000;
+const MAX_YEAR = 1_000_000;
 /** Any angle, however many turns it was written with. */
 const MAX_BEARING = 100;
 
@@ -82,6 +91,8 @@ function isObject(v: unknown): v is Fields {
 function isOneOf<T extends string>(v: unknown, list: readonly T[]): v is T {
   return (list as readonly unknown[]).includes(v);
 }
+
+const isYear = (v: unknown): v is number => Number.isInteger(v) && Math.abs(v as number) <= MAX_YEAR;
 
 function listOf<T>(v: unknown, is: (item: unknown) => item is T, max: number): T[] {
   return Array.isArray(v) ? v.filter(is).slice(0, max) : [];
@@ -196,6 +207,9 @@ export function parsePlaceRecipe(raw: unknown): PlaceRecipe | null {
     mood: parseMood(raw.mood),
     culture: isOneOf(raw.culture, CULTURES) ? raw.culture : DEFAULT_CULTURE,
     decline: isOneOf(raw.decline, DECLINES) ? raw.decline : DEFAULT_DECLINE,
+    ...(isYear(raw.founded) && { founded: raw.founded }),
+    ...(isOneOf(raw.growth, GROWTHS) && { growth: raw.growth }),
+    ...(isYear(raw.declineSince) && { declineSince: raw.declineSince }),
     town: {
       seed: clamp(Math.trunc(town.seed), 0, MAX_SEED),
       strokes: parseStrokes(town.strokes),

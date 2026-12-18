@@ -19,11 +19,11 @@ function canvas() {
   return element;
 }
 
-function layer(hand: Hand = "surveyor", disabled = false, more: { pictured?: boolean; water?: [] } = {}) {
+function layer(hand: Hand = "surveyor", disabled = false, more: { water?: [] } = {}) {
   const drawn = shallowRef<Drawn | undefined>(all);
   const draw = useMapDraw({ drawn: () => drawn.value, water: () => more.water, commit: (next) => (drawn.value = next), newId: () => "a" });
   const wrapper = mount(MapDrawLayer, {
-    props: { draw, canvas: canvas(), view: { cx: 0, cy: 0, width: 800 }, hand, disabled, pictured: more.pictured },
+    props: { draw, canvas: canvas(), view: { cx: 0, cy: 0, width: 800 }, hand, disabled },
   });
   const path = (key: string) => wrapper.get(`[data-drawn="${key}"] path`).attributes("d")!;
   const pane = () => (wrapper.get("svg").element as SVGSVGElement).style.pointerEvents;
@@ -31,13 +31,13 @@ function layer(hand: Hand = "surveyor", disabled = false, more: { pictured?: boo
 }
 
 describe("MapDrawLayer", () => {
-  it("shows all four kinds with the tool away, and takes no pointer then", async () => {
+  it("takes no pointer with the tool away, and shows all four kinds with it out", async () => {
     const { wrapper, draw, pane } = layer();
-    expect(wrapper.findAll("[data-drawn]")).toHaveLength(4);
-    expect(wrapper.get('[data-drawn="district:d"]').text()).toBe("Docks");
     expect(pane()).toBe("none");
     draw.on.value = true;
     await flushPromises();
+    expect(wrapper.findAll("[data-drawn]")).toHaveLength(4);
+    expect(wrapper.get('[data-drawn="district:d"]').text()).toBe("Docks");
     expect(pane()).toBe("auto");
   });
 
@@ -60,13 +60,13 @@ describe("MapDrawLayer", () => {
     expect(pane()).toBe("none");
   });
 
-  it("shows nothing with the tool away once the picture carries the drawing, save a stranded bridge", async () => {
-    const carried = layer("surveyor", false, { pictured: true });
+  it("shows nothing with the tool away, the picture carrying it, save a stranded bridge", async () => {
+    const carried = layer();
     expect(carried.wrapper.findAll("[data-drawn]")).toHaveLength(0);
     carried.draw.on.value = true;
     await flushPromises();
     expect(carried.wrapper.findAll("[data-drawn]")).toHaveLength(4);
-    const lost = layer("surveyor", false, { pictured: true, water: [] });
+    const lost = layer("surveyor", false, { water: [] });
     expect(lost.wrapper.findAll("[data-drawn]")).toHaveLength(1);
     expect(lost.wrapper.get('[data-drawn="bridge:b"]').attributes("data-stranded")).toBe("true");
   });
@@ -81,13 +81,19 @@ describe("MapDrawLayer", () => {
     expect(draw.draft.value).toBeNull();
   });
 
-  it("rules straight for the Surveyor and wavers for the Quill, the same every time, closing a ring", () => {
-    expect(layer().path("road:r")).toBe("M0 0L100 0");
-    expect(layer().path("wall:w")).toBe("M0 0L100 0L100 100L0 0");
-    const rough = layer("quill").path("road:r");
+  it("rules straight for the Surveyor and wavers for the Quill, the same every time, closing a ring", async () => {
+    const inked = async (hand?: Hand) => {
+      const made = layer(hand);
+      made.draw.on.value = true;
+      await flushPromises();
+      return made;
+    };
+    expect((await inked()).path("road:r")).toBe("M0 0L100 0");
+    expect((await inked()).path("wall:w")).toBe("M0 0L100 0L100 100L0 0");
+    const rough = (await inked("quill")).path("road:r");
     expect(rough).not.toBe("M0 0L100 0");
     expect(rough.split("L").length).toBeGreaterThan(5);
-    expect(layer("quill").path("road:r")).toBe(rough);
+    expect((await inked("quill")).path("road:r")).toBe(rough);
   });
 
   it("marks the chosen drawing and its points, only while the tool is out", async () => {

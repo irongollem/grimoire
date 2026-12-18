@@ -121,8 +121,8 @@ contract in `public/types.ts`, limits in `public/drawnLimits.ts`); `lib/draw/dra
 The panel has two modes, as the brush does: New shape draws (a road or bridge starting or ending on a road joins it),
 Select picks, moves and deletes. A bridge is checked against every new picture's water; one the water has left is
 marked and kept for the DM to move or delete. `components/MapDrawLayer.vue` lays the drawing over the canvas in the
-map's hand. The kept picture is drawn by the generator alone, so while `PICTURE_CARRIES_DRAWN` is false the overlay
-shows with the tool away too; set it true in the change that makes the generator read `drawn`.
+map's hand. The generator reads `drawn` and draws it into the picture, so the overlay shows only while Draw is out,
+save a stranded bridge, which always shows.
 
 ## The land generator (`lib/land/`)
 
@@ -148,6 +148,8 @@ lava), stored on the recipe beside hand and paint; it changes the drawing, never
 as day, summer, water, exactly as before (`lib/ink/moods.ts` is the one place a colour a mood changes comes from;
 `inkLights.ts` lights the windows and lamps).
 The builders' culture (`CULTURES`: human, dwarven, elven, halfling) is a fourth recipe field beside them: it changes the lettering faces, the frame, compass and scale bar (`furnitureCulture*.ts`) and the buildings (`cultureBuildings.ts`, `cultureStanding.ts`, `cultureYard.ts`), never the layout yet (`GENERATOR_CULTURE_HOOK` names where the generator will read it). A recipe without one is human and draws exactly as before (pinned by digests). These are builders, not game species: no link to library species.
+The year on the map (`lib/townYears.ts`, `components/MapYearControls.vue`) is a way of looking, not a second town: `momentAt` gives the population and decline of a year, `useTownPreview.look` draws it on screen only, and Keep, Lock and Places always read today. Only `founded`, `growth` and `declineSince` are stored.
+
 The decline (`DECLINES`: none, waning, ruined, abandoned) is a fifth: `lib/ink/decline.ts` is the one place that says what has fallen (`falls`, a hash of the thing's id or place and never the recipe's seed; `landmarkFalls` for the last to go; `towerFalls`, one decision per tower read by every hand; the souls a waning town keeps are `soulsSaid` in `lib/townYears.ts`, read by the title plate and the Year readout; and the shares, resistances, road fade and holds that go with them), and `declineBuildings.ts` and `declineLand.ts` draw the shells, the broken walls, bridges and roads and the overgrowth. `none` is the drawing before decline existed, pinned by digests. `GENERATOR_DECLINE_HOOK` marks where the generator will later choose what falls first; the dev query is `decline`.
 
 **Known limits (accepted).** An elven town costs about 11% more ink time than a human one at 50,000 souls (surveyor); at 20,000 souls a culture can still lose one or two districts a human map keeps (seed 11), because the seven-district cap picks a different seven; and the monk's elevation draws a fallen tower as a gap, not a stump.
