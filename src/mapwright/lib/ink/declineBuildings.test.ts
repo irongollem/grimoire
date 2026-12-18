@@ -143,6 +143,20 @@ describe("a fallen house in plan", () => {
   });
 });
 
+describe("a mended roof from a city's height", () => {
+  it("is one wash in the patch colour and no second wash per house", () => {
+    // Bug: a separate patch wash for every mended house at city height: its own pigment breaks the wash groups and doubled the ink time at 50,000 souls.
+    const patched = idsIn("patched", "waning", 8);
+    const town = townOf(patched);
+    const city = { cx: 0, cy: 0, width: 40000 };
+    const drawn = draw("surveyor", "human", town, "waning", DEFAULT_MOOD, city);
+    const whole = draw("surveyor", "human", town, "none", DEFAULT_MOOD, city);
+    expect(drawn.spy.calls.filter((c) => c.stroke.id === "building-patch")).toHaveLength(0);
+    expect(drawn.washes.length).toBeLessThanOrEqual(whole.washes.length);
+    expect(digestOf(drawn)).not.toBe(digestOf(whole));
+  });
+});
+
 describe("a fallen landmark", () => {
   function temple(id: string) {
     const town = testTown();

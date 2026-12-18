@@ -57,7 +57,7 @@ function digest(scene: InkScene): string {
 }
 
 function sceneOf(hand: Hand, paint: Paint, culture: Culture, over: Partial<InkOptions> = {}, t = 1): InkScene {
-  const options = { hand, paint, culture, mood: DEFAULT_MOOD, units: "feet", labels: true, furniture: true, pins: [], title: {}, ...over } as InkOptions;
+  const options = { hand, paint, culture, decline: "none", mood: DEFAULT_MOOD, units: "feet", labels: true, furniture: true, pins: [], title: {}, ...over } as InkOptions;
   return buildScene({ model: testTown(), t, view: TEST_VIEW, size: SIZE, seed: TEST_SEED, options, measure: fakeMeasurer });
 }
 

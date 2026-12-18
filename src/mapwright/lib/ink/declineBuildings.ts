@@ -245,13 +245,11 @@ export function drawPlanShell(roofing: Roofing, shell: PlanShell): void {
 }
 
 /** The patch on a mended roof in plan, and the boards across it. */
-export function drawPlanPatch(roofing: Roofing, ring: readonly Point[], roof: Pigment, key: number, cheap: boolean): void {
+export function drawPlanPatch(roofing: Roofing, ring: readonly Point[], roof: Pigment, key: number): void {
   const { sheet, pen } = roofing.input;
   const patch = patchRing(ring);
   const path = flatten(patch).map((v, i) => (i % 2 === 0 ? sheet.x(v) : sheet.y(v)));
   roofing.wash(path, patchPigment(roof), 0.75);
-  // From a city's height the patch is the colour alone: a house is a few units across.
-  if (cheap) return;
   pen.edges(path, true, { id: "building-patch", weight: 1, alpha: 0.9, key: key + 2 });
   pen.tick(path[0], path[1], path[4], path[5], { id: "building-patch", weight: 0, alpha: 0.55, key: key + 3 });
 }

@@ -8,7 +8,7 @@ import { rand01, stage } from "@/mapwright/lib/hash";
 import { culturePart, frameAt, leafVeins, ringFrame, slabOf } from "@/mapwright/lib/ink/cultureBuildings";
 import { inkCultureCity } from "@/mapwright/lib/ink/cultureCity";
 import { roofInk, roofTint } from "@/mapwright/lib/ink/cultureTint";
-import { drawPlanPatch, drawPlanShell, houseState } from "@/mapwright/lib/ink/declineBuildings";
+import { drawPlanPatch, drawPlanShell, houseState, patchPigment } from "@/mapwright/lib/ink/declineBuildings";
 import { inkCultureYards } from "@/mapwright/lib/ink/cultureYard";
 import { cityness } from "@/mapwright/lib/ink/hands";
 import { inkLandmarks } from "@/mapwright/lib/ink/inkLandmarks";
@@ -575,7 +575,8 @@ function drawBuildings(roofing: Roofing, town: TownModel): void {
       roofing.erase(bodyBase);
       roofing.input.pen.edges(roofing.outline(body), true, { id: "building-body", weight: 1, key: keyAt(cx, cy, index + 7), alpha: 0.9 });
     }
-    roofing.wash(base, pigment, strength * soften);
+    // From a city's height a mended roof is one wash in the patch colour: a second wash per house breaks the wash groups.
+    roofing.wash(base, state === "patched" && inCity ? patchPigment(pigment) : pigment, strength * soften);
     roofing.erase(base);
     if (inCity && stone && culture !== "dwarven") roofing.slate([...base]);
     roofing.tint(base);
@@ -583,7 +584,7 @@ function drawBuildings(roofing: Roofing, town: TownModel): void {
     const hip = part.ring.length === 4 && rand01(sheet.seed, HIP, quantise(cx), quantise(cy), 0) < HIP_SHARE;
     // A mended roof has lost its ridge and its hatching: a plain slope with a patch of another colour on it.
     roofing.part(part, { detail: state === "patched" ? "mini" : detail, hip, weight, id: "building", ...(culture !== "human" && { culture }) }, key);
-    if (state === "patched") drawPlanPatch(roofing, part.ring, pigment, key, inCity);
+    if (state === "patched" && !inCity) drawPlanPatch(roofing, part.ring, pigment, key);
     const faint = small && !inCity && hand.pen === "ruled";
     roofing.input.pen.edges(path, true, { id: "building", weight, key, ...(faint && { alpha: 0.72 }), ...(roofing.hue && { rgb: roofing.hue }) }, part.ring.length === skips[i].length ? skips[i] : undefined);
   });
