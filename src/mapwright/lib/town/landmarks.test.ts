@@ -375,9 +375,16 @@ describe("the green", () => {
   });
 });
 
-describe("a keep on a painted cliff", { timeout: 300_000 }, () => {
-  const whole = (seed: number, strokes: Stroke<TownStrokeKind>[] = []) =>
-    generateTown(recipe({ seed, strokes, population: 2600, fortification: 0.5 }));
+describe("a keep on a painted cliff", { timeout: 120_000 }, () => {
+  // The unpainted town of a seed is built once and shared by every case: it is the same pure build each time, and the
+  // cliff cases only ever read it (its keep, its centre), so rebuilding it per case was most of the cost.
+  const plain = new Map<number, ReturnType<typeof generateTown>>();
+  const whole = (seed: number, strokes: Stroke<TownStrokeKind>[] = []) => {
+    if (strokes.length > 0) return generateTown(recipe({ seed, strokes, population: 2600, fortification: 0.5 }));
+    let made = plain.get(seed);
+    if (!made) plain.set(seed, (made = generateTown(recipe({ seed, strokes, population: 2600, fortification: 0.5 }))));
+    return made;
+  };
   /** A straight cliff 140 m long across the spot where the unpainted town's keep stands, turned `turn` quarters, its crest line, and the model. */
   function cliffTown(seed: number, turn: number) {
     const keep = whole(seed).landmarks.find((l) => l.kind === "keep");
