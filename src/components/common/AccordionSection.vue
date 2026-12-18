@@ -1,6 +1,6 @@
 <template>
   <!--
-    Mobile-only (<md) collapsible card section for the phone sheets.
+    A collapsible card section: the phone sheets, and any panel that groups rows (the Mapwright roll screen's Look).
     A tappable header (Cinzel title + rotating chevron) toggles the body.
     Open state is owned by the parent via `v-model:open`.
   -->
