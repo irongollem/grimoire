@@ -112,13 +112,14 @@ A mountain channel.
 ## Drawing
 
 The ink renderer (`lib/ink/`) turns a town at a moment into a display list and plays it on a canvas;
-`public/ink.ts` holds what a caller may choose (hand, paint, mood, units, pins). The mood is `light` (day, dusk, night), `season` and `water` (water, ice,
+`public/ink.ts` holds what a caller may choose (hand, paint, culture, mood, units, pins). The mood is `light` (day, dusk, night), `season` and `water` (water, ice,
 lava), stored on the recipe beside hand and paint; it changes the drawing, never the map, and a recipe without one draws
 as day, summer, water, exactly as before (`lib/ink/moods.ts` is the one place a colour a mood changes comes from;
 `inkLights.ts` lights the windows and lamps).
+The builders' culture (`CULTURES`: human, dwarven, elven, halfling) is a fourth recipe field beside them: it changes the lettering faces, the frame, compass and scale bar (`furnitureCulture*.ts`) and the buildings (`cultureBuildings.ts`, `cultureStanding.ts`, `cultureYard.ts`), never the layout yet (`GENERATOR_CULTURE_HOOK` names where the generator will read it). A recipe without one is human and draws exactly as before (pinned by digests). These are builders, not game species: no link to library species.
 
 **The bench** is `/dev/mapwright` (dev and preview builds, no sign-in). Every control is a query parameter, so an
-address is a picture: `seed`, `pop`, `order` (`auto` or 0 to 1), `sprawl`, `fort`, `green`, `hand`, `paint`,
+address is a picture: `seed`, `pop`, `order` (`auto` or 0 to 1), `sprawl`, `fort`, `green`, `hand`, `paint`, `culture`,
 `light`, `season`, `water`, `units`, `ratio`, `labels=0`, `furniture=0`, `bare=1` (the map alone) and `grid=hands|sizes` (a contact sheet).
 Only what differs from the default is written back (`views/devQuery.ts`). `view=cx,cy,width` (metres)
 frames a part of the map instead of the generator's own sheet.
