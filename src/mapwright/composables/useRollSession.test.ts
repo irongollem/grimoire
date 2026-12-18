@@ -12,6 +12,7 @@ const env = vi.hoisted(() => ({
   leave: [] as ((to: unknown) => Promise<boolean>)[],
   refetch: vi.fn(async () => {}),
   confirm: vi.fn(async () => false),
+  children: [] as string[],
 }));
 vi.mock("vue-router", () => ({
   useRoute: () => env.route,
@@ -20,7 +21,7 @@ vi.mock("vue-router", () => ({
   onBeforeRouteUpdate: vi.fn(),
 }));
 vi.mock("@/composables/locations/useLocations", () => ({
-  getPinnableDescendants: () => [],
+  getPinnableDescendants: (id: string) => (id === "p" ? env.children.map((name) => ({ id: name, name })) : []),
   useLocation: () => ({ data: env.place, isPending: ref(false), refetch: env.refetch }),
   useAllLocations: () => ({ data: ref([]), isPending: ref(false) }),
 }));
@@ -28,7 +29,7 @@ vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: env.c
 
 function host({ offers = true } = {}) {
   const keeper = { keeping: ref(false), changed: ref<string | null>(null), discard: vi.fn(async () => false) };
-  const preview = { result: ref<unknown>(null), busy: ref(false), failure: ref<string | null>(null), close: vi.fn() };
+  const preview = { result: ref<unknown>(null), busy: ref(false), failure: ref<string | null>(null), draw: vi.fn(), close: vi.fn() };
   const screen = { key: "a" as string | null, pending: false, blocked: false, opened: 0 };
   const maker = { forget: vi.fn(), leavePlace: vi.fn() };
   let started!: ReturnType<ReturnType<typeof useRollSession>["start"]>;
@@ -65,9 +66,25 @@ beforeEach(() => {
   env.replace.mockClear();
   env.refetch.mockClear();
   env.confirm.mockClear();
+  env.children = [];
 });
 
 describe("useRollSession", () => {
+  it("lists places by name as a reader would, accents and Æ included (bug: Éast and Ærin filed after Z)", () => {
+    env.children = ["Zell", "Éast", "Ærin", "dun", "Østby", "Fen"];
+    let children!: { name: string }[];
+    mount(
+      defineComponent({
+        setup() {
+          const keeper = { keeping: ref(false), changed: ref<string | null>(null), discard: vi.fn(async () => false) };
+          children = useRollSession({ keeper, offers: () => true }).children.value;
+          return () => h("div");
+        },
+      }),
+    );
+    expect(children.map((c) => c.name)).toEqual(["Ærin", "dun", "Éast", "Fen", "Østby", "Zell"]);
+  });
+
   it("opens a place once, however often the row is refetched (bug: a background refetch undoing what the DM is trying)", async () => {
     const { screen } = host();
     env.place.value = { id: "p", name: "again" };

@@ -189,3 +189,13 @@ export function keptPins(input: {
   }
   return { pins: [...out.values()], clamped };
 }
+
+/** A kept recipe's pins where the Atlas has them now: it may have moved or removed one since the map was kept. */
+export function pinsAsNow<P extends Parameters<typeof reconciledPins>[0][number]>(
+  pins: P[],
+  keptView: Parameters<typeof reconciledPins>[2] | undefined,
+  mapPins: Parameters<typeof reconciledPins>[1],
+  maxCoord: number,
+): P[] {
+  return (keptView ? (reconciledPins(pins, mapPins, keptView, maxCoord) as P[] | null) : null) ?? pins;
+}

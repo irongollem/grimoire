@@ -112,6 +112,21 @@ describe("MapYearControls", () => {
     expect(wrapper.emitted("year")).toEqual([[to, "final"]]);
   });
 
+  it.each(["1100", "1600"])("keeps the focus in Founded after Enter on %s (bug: a keyboard DM dropped to the page)", async (typed) => {
+    const wrapper = mount(MapYearControls, { props: { recipe, timeline, year: null, souls: 2800 }, attachTo: document.body });
+    const box = wrapper.get("#map-founded");
+    (box.element as HTMLInputElement).focus();
+    await box.setValue(typed);
+    expect(document.activeElement).toBe(wrapper.get("#map-founded").element);
+    wrapper.unmount();
+  });
+
+  it("shows the founding the recipe comes to hold (bug: a box that keeps its old year after a change elsewhere)", async () => {
+    const wrapper = controls();
+    await wrapper.setProps({ timeline: timelineOf({ today: 1492, eraStart: null, peak: 2800, founded: 1100 }) });
+    expect((wrapper.get("#map-founded").element as HTMLInputElement).value).toBe("1100");
+  });
+
   it("puts the Since box away when looking before it, as frame 1360 does", () => {
     const wrapper = controls({ recipe: { ...recipe, decline: "waning" }, year: 1360 });
     expect(wrapper.find("#map-since").exists()).toBe(false);

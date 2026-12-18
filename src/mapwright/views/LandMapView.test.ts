@@ -129,6 +129,13 @@ describe("LandMapView", () => {
     expect(env.jobs).toHaveLength(1);
   });
 
+  it("never tells a land DM to tap a building, which a land has none of", async () => {
+    const { wrapper, press } = await screen();
+    await press("Places");
+    expect(wrapper.text()).toContain("Add one in the Atlas");
+    expect(wrapper.text()).not.toMatch(/tap a building/i);
+  });
+
   it("puts the tool down on looking back", async () => {
     // Bug: a brush left out over a land of long ago, painting on today's while the old one shows.
     const { button, press, lookBack } = await screen();

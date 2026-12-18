@@ -10,11 +10,25 @@ import { useConfirm } from "@/composables/useConfirm";
 import { useUnsavedGuard } from "@/composables/useUnsavedGuard";
 import { placeRoute } from "@/lib/locations/placeRoute";
 import type { ChildPlace } from "@/mapwright/lib/place/pins";
+import type { generatorFor } from "@/mapwright/public/placeRecipe";
 import { useAppUiStore } from "@/stores/ui/app";
 import type { Location } from "@/types/location.types";
 
 /** Why a place has no map to roll, whichever maker was about to. */
-export const ROLL_REFUSAL = "A map can be rolled for a land, a settlement or a district that is not a battle map and has no drawing or plan.";
+const ROLL_REFUSAL = "A map can be rolled for a land, a settlement or a district that is not a battle map and has no drawing or plan.";
+
+export type Maker = NonNullable<ReturnType<typeof generatorFor>>;
+
+/** Letters that NFD leaves whole, read as the letters they sort beside. */
+const FOLDED: Record<string, string> = { æ: "ae", ø: "o", œ: "oe", ß: "ss", đ: "d", ł: "l", þ: "th" };
+
+/** Ordinal, not by locale: nothing in src/mapwright may follow the machine's (`lib/determinism.test.ts`). */
+const sortKey = (name: string) =>
+  name
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[æøœßđłþ]/g, (letter) => FOLDED[letter] ?? letter);
 
 export interface RollKeeper {
   /** A Keep is being written. */
@@ -39,6 +53,7 @@ export interface RollMaker {
     result: Ref<unknown>;
     busy: Ref<boolean>;
     failure: Ref<string | null>;
+    draw: () => unknown;
     close: () => void;
   };
   /** Something else is still being worked out, so not yet to be kept. */
@@ -68,9 +83,10 @@ export function useRollSession({ keeper, offers }: { keeper: RollKeeper; offers:
     const all = places.value ?? [];
     const own = getPinnableDescendants(placeId.value, all);
     const inDistricts = own.filter((child) => child.location_type === "district").flatMap((ward) => getPinnableDescendants(ward.id, all));
-    // Ordinal, not by locale: nothing in src/mapwright may follow the machine's (`lib/determinism.test.ts`).
-    const key = (place: ChildPlace) => place.name.toLowerCase();
-    return [...own, ...inDistricts].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+    return [...own, ...inDistricts]
+      .map((child) => ({ child, key: sortKey(child.name) }))
+      .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+      .map(({ child }) => child);
   });
 
   /** The place as it was when the screen opened; keeping is refused if it holds something else by then. */
@@ -130,6 +146,11 @@ export function useRollSession({ keeper, offers }: { keeper: RollKeeper; offers:
       return !dirty() || confirm("This map has not been kept. Switch anyway?", { title: "Discard changes", confirmLabel: "Discard" });
     }
 
+    /** The DM's tap on the other maker, or on the one already up. */
+    async function switchMaker(from: Maker, to: Maker, go: (maker: Maker) => void) {
+      if (to !== from && (await mayDrop())) go(to);
+    }
+
     const guard = useUnsavedGuard({
       isDirty: dirty,
       ask: async () => {
@@ -159,7 +180,25 @@ export function useRollSession({ keeper, offers }: { keeper: RollKeeper; offers:
       await router.replace(placeRoute(row.id));
     }
 
-    return { ready, locked, canKeep, reload, keep, dirty, mayDrop };
+    /** What `RollShell` is told, the same for either maker. */
+    const frame = computed(() => ({
+      loading: loading.value,
+      placeName: place.value?.name ?? null,
+      offered: offered.value,
+      refusal: ROLL_REFUSAL,
+      backTo: backTo.value,
+      ready: ready.value,
+      busy: preview.busy.value,
+      failure: preview.failure.value,
+      changed: keeper.changed.value,
+      keeping: keeper.keeping.value,
+      rerollDisabled: locked.value,
+      keepDisabled: !canKeep.value,
+      onReload: reload,
+      onRetry: () => void preview.draw(),
+    }));
+
+    return { frame, ready, locked, canKeep, reload, keep, dirty, mayDrop, switchMaker };
   }
 
   return { placeId, place, places, placesPending, children, loading, offered, backTo, openedRow, start };

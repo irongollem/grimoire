@@ -1,26 +1,12 @@
 <template>
-  <div class="flex flex-col gap-3 border-y border-border py-3 [@media(max-height:56rem)]:gap-2 [@media(max-height:56rem)]:py-2">
-    <RecipeSlider
-      label="Year"
-      :value="year ?? timeline.today"
-      :min="timeline.founded"
-      :max="timeline.today"
-      :step="1"
-      :marks="[`${timeline.founded}, founded`, 'Today']"
-      :value-text="yearText"
-      :disabled="disabled || timeline.founded >= timeline.today"
-      @input="(at) => look(at, 'draft')"
-      @commit="(at) => look(at, 'final')"
-    />
-    <p v-if="said" class="text-body" role="status">{{ said.before }}<strong>{{ said.souls }}</strong>{{ said.after }}</p>
-    <template v-if="year !== null">
-      <AppButton variant="outline" size="md" class="justify-center" label="Back to today" :disabled="disabled" @click="$emit('year', null, 'final')" />
-      <p class="text-caption text-muted-foreground">Looking back changes nothing you keep.</p>
+  <YearSlider :year="year" :today="timeline.today" :founded="timeline.founded" :disabled="disabled" @year="(at, quality) => $emit('year', at, quality)">
+    <template #said>
+      <p v-if="said" class="text-body" role="status">{{ said.before }}<strong>{{ said.souls }}</strong>{{ said.after }}</p>
     </template>
 
     <div class="flex flex-col gap-1.5">
       <label for="map-founded" class="text-label-lg">Founded</label>
-      <AppInput id="map-founded" :key="redraws" :model-value="timeline.founded" type="number" size="md" :disabled="disabled" @change="keepYear('founded', $event)" />
+      <AppInput id="map-founded" :model-value="founded" @update:model-value="founded = $event" type="number" size="md" :disabled="disabled" @change="keepYear('founded', $event)" />
       <p class="text-caption text-muted-foreground">{{ foundedFrom }}</p>
     </div>
 
@@ -32,10 +18,10 @@
       </p>
       <div v-else class="flex items-center gap-2">
         <label for="map-since" class="shrink-0 text-label-lg">Since year</label>
-        <AppInput id="map-since" :key="redraws" :model-value="timeline.since" type="number" size="md" class="min-w-0 flex-1" :disabled="disabled" @change="keepYear('declineSince', $event)" />
+        <AppInput id="map-since" :model-value="since" @update:model-value="since = $event" type="number" size="md" class="min-w-0 flex-1" :disabled="disabled" @change="keepYear('declineSince', $event)" />
       </div>
     </template>
-  </div>
+  </YearSlider>
 </template>
 
 <script setup lang="ts">
@@ -44,7 +30,7 @@ import { computed, ref, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import ChoiceRow, { type Choice } from "@/mapwright/components/ChoiceRow.vue";
-import RecipeSlider from "@/mapwright/components/RecipeSlider.vue";
+import YearSlider from "@/mapwright/components/YearSlider.vue";
 import type { RecipeFinish } from "@/mapwright/composables/useTownPreview";
 import { GROWTHS, MAX_YEAR, soulsSaid, type Growth, type Timeline } from "@/mapwright/lib/townYears";
 import { DECLINES, type Decline } from "@/mapwright/public/ink";
@@ -65,8 +51,6 @@ const emit = defineEmits<{
   restyle: [patch: RecipeFinish];
 }>();
 
-const look = (at: number, quality: "draft" | "final") => emit("year", at >= timeline.today ? null : at, quality);
-const yearText = (at: number) => (at >= timeline.today ? `${timeline.today}, today` : String(at));
 const grouped = (n: number) => n.toLocaleString("en-US");
 
 /** The sentence under the slider, its count apart so it can be set bold. */
@@ -88,14 +72,24 @@ const foundedFrom = computed(() => {
   return `Proposed from its size. A place with a start year in the Atlas uses that.`;
 });
 
-/** Bumped to draw the boxes afresh, so each shows the year in force and never what was typed over it. */
-const redraws = ref(0);
+/** What each box shows: the year in force, and only while being typed in anything else. */
+const founded = ref<string | number>(timeline.founded);
+const since = ref<string | number>(timeline.since);
+watch(() => timeline.founded, (now) => (founded.value = now));
+watch(() => timeline.since, (now) => (since.value = now));
 
+// The box is kept, not redrawn, so Enter leaves the keyboard in it.
 function keepYear(field: "founded" | "declineSince", event: Event) {
-  const typed = (event.target as HTMLInputElement).value.trim();
+  const box = event.target as HTMLInputElement;
+  const typed = box.value.trim();
   const next = Number(typed);
-  redraws.value += 1;
-  if (typed === "" || !Number.isInteger(next) || next > timeline.today || next < -MAX_YEAR) return;
+  const taken = typed !== "" && Number.isInteger(next) && next <= timeline.today && next >= -MAX_YEAR;
+  const inForce = field === "founded" ? timeline.founded : timeline.since;
+  const shown = !taken ? inForce : field === "founded" ? next : Math.max(timeline.founded, next);
+  (field === "founded" ? founded : since).value = shown;
+  // A refused year leaves the ref as it was between two renders, so the box is written too.
+  box.value = String(shown);
+  if (!taken) return;
   if (field === "declineSince") emit("restyle", { declineSince: Math.max(timeline.founded, next) });
   else if (recipe.declineSince !== undefined && recipe.declineSince < next) emit("restyle", { founded: next, declineSince: next });
   else emit("restyle", { founded: next });

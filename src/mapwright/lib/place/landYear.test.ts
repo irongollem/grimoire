@@ -10,6 +10,7 @@ describe("landFounded", () => {
     ["year 1 itself", 1, null, 1],
     ["back from a year before 1", -50, null, -1050],
     ["a start of year 0", 1492, 0, 0],
+    ["a start too far back to slide over", 1492, -2_000_000_000, -1_000_000],
   ] as const)("founds a land at %s", (_what, today, eraStart, expected) => {
     expect(landFounded(today, eraStart)).toBe(expected);
   });

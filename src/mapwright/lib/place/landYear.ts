@@ -3,12 +3,14 @@
  * less of it.
  */
 
+import { MAX_YEAR } from "@/mapwright/lib/townYears";
+
 /** How long ago a land began when its place does not say. */
 const AGE = 1000;
 
 /** The year the land was founded: the place's own start, else a thousand years back, held to year 1. */
 export function landFounded(today: number, eraStart: number | null): number {
-  if (eraStart !== null) return Math.min(eraStart, today);
+  if (eraStart !== null) return Math.min(today, Math.max(-MAX_YEAR, eraStart));
   return today < 1 ? today - AGE : Math.max(1, today - AGE);
 }
 

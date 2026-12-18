@@ -1,22 +1,9 @@
 <template>
   <RollShell
     ref="shell"
-    :loading="loading"
-    :place-name="place?.name ?? null"
-    :offered="offered"
-    :refusal="ROLL_REFUSAL"
-    :back-to="backTo"
-    :ready="ready"
-    :busy="preview.busy.value"
-    :failure="preview.failure.value"
-    :changed="keeper.changed.value"
+    v-bind="frame"
     surveying="Surveying the town"
     :summary="summary"
-    :reroll-disabled="locked"
-    :keep-disabled="!canKeep"
-    :keeping="keeper.keeping.value"
-    @reload="reload"
-    @retry="preview.draw()"
     @reroll="reroll"
     @keep="keepMap"
   >
@@ -54,7 +41,12 @@
       To move or delete one, tap it with the Draw tool.
     </p>
 
-    <MakerSwitch v-if="preview.recipe.value" maker="town" :disabled="locked" @pick="switchMaker" />
+    <MakerSwitch
+      v-if="preview.recipe.value"
+      maker="town"
+      :disabled="locked"
+      @pick="(to) => switchMaker('town', to, (maker) => $emit('maker', maker))"
+    />
 
     <MapToolBar
       v-if="preview.recipe.value"
@@ -109,10 +101,9 @@
  * Roll a map (#1456, design 12 frame 05), at `/locations/:id/generate`. Full screen like Edit map. The recipe
  * is tried on screen and only "Keep this map" writes anything.
  */
-import { computed, ref, shallowRef, useTemplateRef, watch } from "vue";
+import { computed, shallowRef, useTemplateRef, watch } from "vue";
 import { useToast } from "@/composables/useToast";
 import { terrainAt } from "@/lib/calendar/weatherHazards";
-import { parseMapScale } from "@/lib/locations/mapScale";
 import { tierOf } from "@/lib/locations/tiers";
 import GenerateMapPanel from "@/mapwright/components/GenerateMapPanel.vue";
 import MakerSwitch from "@/mapwright/components/MakerSwitch.vue";
@@ -133,25 +124,26 @@ import { useMapDraw } from "@/mapwright/composables/useMapDraw";
 import { useMapLocks } from "@/mapwright/composables/useMapLocks";
 import { usePlaceCalendar } from "@/mapwright/composables/usePlaceCalendar";
 import { usePlacePins } from "@/mapwright/composables/usePlacePins";
-import { ROLL_REFUSAL, useRollSession } from "@/mapwright/composables/useRollSession";
+import { useRollSession, type Maker } from "@/mapwright/composables/useRollSession";
+import { useRollTools } from "@/mapwright/composables/useRollTools";
 import { useTownPreview } from "@/mapwright/composables/useTownPreview";
 import { parentFor, type MadePlaceType, type PlaceTarget } from "@/mapwright/lib/place/madePlace";
 import { TOWN_BRUSH } from "@/mapwright/lib/brush/palettes";
 import { momentAt, timelineOf } from "@/mapwright/lib/townYears";
-import type { MapTool } from "@/mapwright/lib/place/mapTool";
-import { reconciledPins } from "@/mapwright/lib/place/pins";
+import { pinsAsNow } from "@/mapwright/lib/place/pins";
 import { startingRecipe } from "@/mapwright/lib/place/startingRecipe";
+import { scaleUnit, screenUnits } from "@/mapwright/lib/place/units";
 import { fitsStorage, offersGeneratedMap, parsePlaceRecipe, storedRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
 import type { Point } from "@/mapwright/public/types";
 import type { Location, LocationSummary, LocationType } from "@/types/location.types";
 
-const emit = defineEmits<{ maker: [maker: "land"] }>();
+defineEmits<{ maker: [maker: Maker] }>();
 
 const toast = useToast();
 const keeper = useKeepMap();
 
 const roll = useRollSession({ keeper, offers: offersGeneratedMap });
-const { placeId, place, places, placesPending, children, loading, offered, backTo, openedRow } = roll;
+const { placeId, place, places, placesPending, children, openedRow } = roll;
 
 const shell = useTemplateRef("shell");
 const canvas = computed(() => shell.value?.canvas ?? null);
@@ -182,28 +174,12 @@ const timeline = computed(() => {
     declineSince: of.declineSince,
   });
 });
-/** The year looked at, never stored; null is today. */
-const year = ref<number | null>(null);
 let yearQuality: "draft" | "final" = "final";
-function lookAt(next: number | null, quality: "draft" | "final") {
-  yearQuality = quality;
-  year.value = next;
-  // The tools work on today's town.
-  if (next !== null) tool.value = null;
-  showYear();
-}
 function showYear() {
   const of = preview.recipe.value;
   if (!of || !timeline.value) return;
   preview.look(momentAt(year.value, timeline.value, of.town.population, of.decline), yearQuality);
 }
-// A change of growth, founding or decline moves what stood in the year looked at.
-watch([timeline, () => preview.recipe.value?.decline], () => {
-  if (year.value === null) return;
-  if (timeline.value && year.value < timeline.value.founded) year.value = timeline.value.founded;
-  yearQuality = "final";
-  showYear();
-});
 // Anything that changes the town is a change to today's.
 function changeTown(...args: Parameters<typeof preview.change>) {
   year.value = null;
@@ -283,25 +259,34 @@ const chosenIsWet = computed(() => {
   return !!pin && !!preview.result.value?.notes?.some((note) => note.kind === "pin-in-water" && note.ref === pin.id);
 });
 
-const tool = ref<MapTool | null>(null);
+const { tool, year, lookAt, forget } = useRollTools({
+  brush,
+  pins,
+  look: (_year, quality) => {
+    yearQuality = quality;
+    showYear();
+  },
+});
+// A change of growth, founding or decline moves what stood in the year looked at.
+watch([timeline, () => preview.recipe.value?.decline], () => {
+  if (year.value === null) return;
+  if (timeline.value && year.value < timeline.value.founded) year.value = timeline.value.founded;
+  yearQuality = "final";
+  showYear();
+});
+// The town's own tools.
 watch(tool, (now) => {
-  brush.on.value = now === "paint";
   locks.on.value = now === "lock";
-  pins.on.value = now === "places";
-  if (now !== "places") asking.value = null;
   draw.on.value = now === "draw";
-  // The tools work on today's town, so they bring it back.
-  if (now && year.value !== null) lookAt(null, "final");
+  if (now !== "places") asking.value = null;
   if (!now) preview.release();
 });
 /** Histories and selections belong to the place as loaded. */
 function forgetMarks() {
-  brush.reset();
+  forget();
   locks.reset();
-  pins.reset();
   draw.reset();
   asking.value = null;
-  year.value = null;
 }
 
 const keyOf = (recipe: PlaceRecipe, units: string) => JSON.stringify([storedRecipe(recipe), units]);
@@ -334,17 +319,16 @@ function prepare(of: Location) {
   const stored = parsePlaceRecipe(of.map_recipe);
   if (!stored && placesPending.value) return null;
   const recipe = stored ?? firstRecipe(of);
-  const units = parseMapScale(of.map_scale)?.unit === "km" ? "metres" : "feet";
-  // The Atlas may have dragged or removed a pin since this map was kept; the town is drawn round where they are now.
+  const units = screenUnits(of.map_scale);
   // The pins are read through the view the picture was kept with: today's framing may differ.
   const open = () => {
-    const pinned = recipe.keptView ? reconciledPins(recipe.town.pins, of.map_pins, recipe.keptView, TOWN_BRUSH.maxCoord) : null;
-    preview.open(pinned ? { ...recipe, town: { ...recipe.town, pins: pinned } } : recipe, { name: of.name, units });
+    const at = pinsAsNow(recipe.town.pins, recipe.keptView, of.map_pins, TOWN_BRUSH.maxCoord);
+    preview.open({ ...recipe, town: { ...recipe.town, pins: at } }, { name: of.name, units });
   };
   return { key: keyOf(recipe, units), open };
 }
 
-const { ready, locked, canKeep, reload, keep, mayDrop } = roll.start({
+const { frame, locked, keep, switchMaker } = roll.start({
   prepare,
   key: () => (preview.recipe.value ? keyOf(preview.recipe.value, preview.units.value) : null),
   pending: () => pins.removed.value.size > 0 || pins.made.value.length > 0,
@@ -354,16 +338,12 @@ const { ready, locked, canKeep, reload, keep, mayDrop } = roll.start({
   blocked: () => locks.pending.value,
 });
 
-async function switchMaker(next: "town" | "land") {
-  if (next === "land" && (await mayDrop())) emit("maker", next);
-}
-
 function keepMap() {
   return keep((row) =>
     keeper.keep({
       place: row,
       oldView: preview.recipe.value?.keptView ?? null,
-      unit: preview.units.value === "metres" ? "km" : "mi",
+      unit: scaleUnit(preview.units.value),
       places: children.value,
       made: pins.made.value,
       removed: pins.removed.value,
