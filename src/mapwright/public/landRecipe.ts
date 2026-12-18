@@ -60,6 +60,18 @@ const MAX_LAND_COORD = 1.25 * LAND_SHEET.x1;
 /** Metres: a brush the width of a continent. */
 const MAX_LAND_STROKE_RADIUS = 200_000;
 
+/**
+ * What a brush costs to compile is its points times the area one point covers, so a recipe's cost is the sum of
+ * points x (radius in km)^2. Measured: 500 strokes of 40 points at radius 200 km (8e8) took 13.4 s, and every slider
+ * step pays it again; this budget (6e7) keeps a hostile recipe near a second. A drawing by hand is far below it
+ * (a hundred points of 20 km is 4e4); strokes past the budget are dropped, as past the point limit.
+ */
+export const LAND_STROKE_COST_BUDGET = 60_000_000;
+const strokeCost = (stroke: { radius: number; paths: readonly (readonly unknown[])[] }): number => {
+  const km = Math.max(1, stroke.radius / 1000);
+  return stroke.paths.reduce((sum, path) => sum + path.length, 0) * km * km;
+};
+
 type Fields = Record<string, unknown>;
 
 const isObject = (v: unknown): v is Fields => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -85,9 +97,11 @@ function isStroke(v: unknown): v is Stroke<LandRecipe["strokes"][number]["kind"]
 
 function parseStrokes(raw: unknown) {
   let left = MAX_RECIPE_STROKE_POINTS;
+  let budget = LAND_STROKE_COST_BUDGET;
   return listOf(raw, isStroke, MAX_STROKES).filter((stroke) => {
     left -= stroke.paths.reduce((sum, path) => sum + path.length, 0);
-    return left >= 0;
+    budget -= strokeCost(stroke);
+    return left >= 0 && budget >= 0;
   });
 }
 

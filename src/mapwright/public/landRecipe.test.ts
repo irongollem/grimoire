@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseLandMapRecipe } from "@/mapwright/public/landRecipe";
+import { LAND_STROKE_COST_BUDGET, parseLandMapRecipe } from "@/mapwright/public/landRecipe";
 
 const stored = {
   maker: "land",
@@ -70,5 +70,20 @@ describe("a land recipe read from a file", () => {
     const land = landOf({ pins, strokes });
     expect(land.pins).toHaveLength(500);
     expect(land.strokes).toHaveLength(500);
+  });
+
+  it("bounds what a recipe's brushes cost, not only how many there are (bug: 500 strokes of 40 points at 200 km took 13.4 s on every slider step)", () => {
+    const point = (i: number) => [i * 1000, i * 500];
+    const hostile = Array.from({ length: 500 }, (_, i) => ({ id: `${i}`, kind: "sea", radius: 200_000, paths: [Array.from({ length: 40 }, (_, k) => point(k))] }));
+    const kept = landOf({ strokes: hostile }).strokes;
+    const cost = kept.reduce((sum, s) => sum + s.paths[0].length * (s.radius / 1000) ** 2, 0);
+    expect(cost).toBeLessThanOrEqual(LAND_STROKE_COST_BUDGET);
+    expect(kept.length).toBeGreaterThan(0);
+    expect(kept.length).toBeLessThan(60);
+  });
+
+  it("keeps every brush of an honest drawing (bug: a budget so tight that a map drawn by hand loses strokes)", () => {
+    const hand = Array.from({ length: 200 }, (_, i) => ({ id: `${i}`, kind: "forest", radius: 20_000, paths: [Array.from({ length: 50 }, (_, k) => [k * 1000, i * 500])] }));
+    expect(landOf({ strokes: hand }).strokes).toHaveLength(200);
   });
 });
