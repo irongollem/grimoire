@@ -152,7 +152,21 @@ export function createInkRunner(env: InkEnv): InkRunner & { dispose(): void } {
     onPhase?.("model");
 
     const t = bornForPopulation(recipe.population);
-    const view = job.view ?? sheetFor(model, t, size.width / size.height);
+    const view = job.view ?? sheetFor(model, t, size.width / size.height, recipe.strokes);
+    if (job.lock) {
+      const souls = populationAt(model, t);
+      return {
+        lock: lockRing(model, job.lock.id, job.lock.ring),
+        view,
+        t,
+        souls,
+        band: bandOf(souls),
+        dropped: [],
+        counts: { buildings: model.buildings.length, standing: 0, ops: 0 },
+        notes: model.notes,
+        fontsMissing,
+      };
+    }
     const wanted = job.quality === "draft" ? 1 : job.pixelRatio;
     const ratio = Math.min(wanted, Math.sqrt(MAX_PIXELS / (size.width * size.height)));
 

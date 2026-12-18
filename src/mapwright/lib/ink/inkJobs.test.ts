@@ -79,6 +79,32 @@ describe("the ink runner", () => {
     expect(painted.counts.ops).toBeGreaterThan(bare.counts.ops);
   });
 
+  it("frames the sheet on the recipe's paint when no view is given", async () => {
+    // Bug: the strokes never handed to sheetFor, so paint beside the town is cut off on a kept or reopened sheet.
+    const { run } = harness();
+    const bare = await run(job({ view: null }));
+    const lake = { id: "l", kind: "lake" as const, radius: 40, paths: [[[230, 0]] as [number, number][]] };
+    const painted = await run(job({ view: null, recipe: { ...job().recipe, strokes: [lake] } }));
+    expect(painted.view.cx + painted.view.width / 2).toBeGreaterThanOrEqual(230);
+    expect(painted.view.width).toBeGreaterThan(bare.view.width);
+  });
+
+  it("takes a lock from the recipe's town and draws nothing", async () => {
+    // Bug: the lock job painting a picture, or locking from a town other than the recipe's.
+    const { run, made, generate } = harness();
+    const ring: [number, number][] = [
+      [-200, -200],
+      [200, -200],
+      [200, 200],
+      [-200, 200],
+    ];
+    const answer = await run(job({ output: "lock", lock: { id: "l", ring } }));
+    expect(answer.lock?.id).toBe("l");
+    expect(answer.lock!.buildings.length).toBeGreaterThan(0);
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(made).toHaveLength(0);
+  });
+
   it("hands the fonts every name it will letter, so a script they cannot draw is reported", async () => {
     // Bug: loadFonts called with the hand only, so fontsMissing stays empty for a Cyrillic or CJK name.
     const { run, loadFonts } = harness();
