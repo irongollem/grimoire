@@ -83,7 +83,7 @@ describe("the ink runner", () => {
     // Bug: the strokes never handed to sheetFor, so paint beside the town is cut off on a kept or reopened sheet.
     const { run } = harness();
     const bare = await run(job({ view: null }));
-    const lake = { id: "l", kind: "lake" as const, radius: 40, paths: [[[230, 0]] as [number, number][]] };
+    const lake = { id: "l", kind: "water" as const, radius: 40, paths: [[[230, 0]] as [number, number][]] };
     const painted = await run(job({ view: null, recipe: { ...job().recipe, strokes: [lake] } }));
     expect(painted.view.cx + painted.view.width / 2).toBeGreaterThanOrEqual(230);
     expect(painted.view.width).toBeGreaterThan(bare.view.width);
