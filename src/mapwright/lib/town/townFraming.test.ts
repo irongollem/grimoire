@@ -11,9 +11,9 @@ import type { Ground } from "@/mapwright/lib/town/stageTypes";
 import { bornForPopulation, MAX_BORN, SOULS_PER_DWELLING, tune } from "@/mapwright/lib/town/params";
 import { SLIDER_STEPS, soulsAtSlider } from "@/mapwright/lib/town/populationScale";
 import { testGround } from "@/mapwright/lib/town/testGround";
-import { sheetFor, townAt } from "@/mapwright/lib/town/view";
+import { PAINT_REACH, sheetFor, townAt } from "@/mapwright/lib/town/view";
 import { TREE_KINDS, type TownModel, type TownRecipe } from "@/mapwright/public/town";
-import type { Point } from "@/mapwright/public/types";
+import type { Point, Stroke, TownStrokeKind } from "@/mapwright/public/types";
 
 const recipe = (over: Partial<TownRecipe> = {}): TownRecipe => ({
   seed: 1,
@@ -469,5 +469,82 @@ describe("woods round a grown city", { timeout: 300_000 }, () => {
     const outer = model.walls.filter((w) => w.ring === 2).flatMap((w) => w.runs);
     expect(outer).toHaveLength(1);
     expect(found.filter((p) => pointInRing(outer[0], p[0], p[1]))).toHaveLength(0);
+  });
+});
+
+describe("the sheet and the DM's paint", { timeout: 300_000 }, () => {
+  const stroke = (id: string, kind: TownStrokeKind, radius: number, model: TownModel, ...offsets: Point[]): Stroke<TownStrokeKind> => ({
+    id,
+    kind,
+    radius,
+    paths: [offsets.map(([dx, dy]) => [model.centre[0] + dx, model.centre[1] + dy] as Point)],
+  });
+  /** Whether the points all lie on the sheet. */
+  const holds = (view: { cx: number; cy: number; width: number }, aspect: number, points: Point[]) =>
+    points.every(
+      ([x, y]) =>
+        Math.abs(x - view.cx) <= view.width / 2 && Math.abs(y - view.cy) <= view.width / 2 / aspect,
+    );
+
+  it.each([
+    [1, 400],
+    [5, 600],
+    [7, 900],
+  ])("seed %i at %i souls keeps a lake, a forest and a cliff painted a few hundred metres out on the sheet", (seed, souls) => {
+    // Bug: the sheet frames only houses, walls and landmarks, so paint beside a re-sited village is cut off at
+    // the sheet's edge, and the DM's work is out of view.
+    const model = onFlat({ seed, population: souls });
+    const t = bornForPopulation(souls);
+    const marks = [
+      stroke("l", "water", 30, model, [330, 20], [345, 40]),
+      stroke("f", "forest", 40, model, [-320, -40], [-300, 60]),
+      stroke("c", "cliff", 25, model, [20, 340], [-60, 345]),
+    ];
+    const points = marks.flatMap((m) => m.paths.flat());
+    for (const aspect of [1, 1.5]) {
+      const bare = sheetFor(model, t, aspect);
+      const view = sheetFor(model, t, aspect, marks);
+      expect(holds(bare, aspect, points), "the bare sheet already holds it: the case proves nothing").toBe(false);
+      expect(holds(view, aspect, points)).toBe(true);
+    }
+  });
+
+  it("does not let a stroke far in the country widen the sheet", () => {
+    // Bug: framing every stroke whole, so one forest a kilometre out turns a village into a speck on a huge sheet.
+    // Paint beyond PAINT_REACH of the built ground moves nothing, and a long river is framed only by the part near.
+    for (const [seed, souls] of [[1, 400], [5, 600], [7, 900]] as const) {
+      const model = onFlat({ seed, population: souls });
+      const t = bornForPopulation(souls);
+      const far = stroke("f", "forest", 80, model, [900, 0], [950, 40]);
+      expect(sheetFor(model, t, 1.5, [far])).toEqual(sheetFor(model, t, 1.5));
+      const river = stroke("r", "river", 20, model, [-900, 10], [900, 10]);
+      const view = sheetFor(model, t, 1.5, [river]);
+      expect(view.width).toBeLessThan(sheetFor(model, t, 1.5).width + 2 * PAINT_REACH + 2 * 60 + 400);
+      expect(view.width).toBeLessThan(1500);
+    }
+  });
+
+  it("is unchanged when there is no paint, however it is asked for", () => {
+    // Bug: the paint step leaving a trace (a box of nothing, a widened margin) on towns that have no strokes.
+    for (const [seed, souls] of [[1, 150], [2, 700], [3, 2200], [4, 12000]] as const) {
+      const model = onFlat({ seed, population: souls });
+      const t = bornForPopulation(souls);
+      expect(sheetFor(model, t, 1, [])).toEqual(sheetFor(model, t, 1));
+    }
+  });
+
+  it("still only widens, a few percent a stop, with paint on it", () => {
+    // Bug: paint that joins the frame at one stop lurching the sheet by hundreds of metres in one drag step.
+    const model = onFlat({ seed: 5 });
+    const marks = [stroke("f", "forest", 40, model, [330, 20], [345, 80]), stroke("c", "cliff", 25, model, [-340, -50], [-330, 70])];
+    for (const aspect of [1, 1.5]) {
+      let last = sheetFor(model, bornForPopulation(SLIDER_SOULS[0]), aspect, marks);
+      for (const souls of SLIDER_SOULS) {
+        const view = sheetFor(model, bornForPopulation(souls), aspect, marks);
+        expect(view.width, `${souls}`).toBeGreaterThanOrEqual(last.width - 1e-6);
+        expect(view.width, `${souls}`).toBeLessThanOrEqual(last.width * 1.04 + 1e-6);
+        last = view;
+      }
+    }
   });
 });

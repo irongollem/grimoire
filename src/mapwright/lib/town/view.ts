@@ -16,7 +16,8 @@ import { servedOf } from "@/mapwright/lib/town/served";
 import { SLIDER_STEPS, soulsAtSlider } from "@/mapwright/lib/town/populationScale";
 import type { Lot, Road, RoadClass, TownBand, TownModel } from "@/mapwright/public/town";
 import { ROAD_CLASSES } from "@/mapwright/public/town";
-import type { Dated, Point, View } from "@/mapwright/public/types";
+import { subdivide } from "@/mapwright/lib/polyline";
+import type { Dated, Point, Stroke, View } from "@/mapwright/public/types";
 
 /** Metres: the narrowest sheet, and how the sheet widens with the town. */
 const MIN_WIDTH = 420;
@@ -172,6 +173,8 @@ interface Step {
   built: Box | null;
   /** The landmarks standing at the step, as one box. */
   marks: Box | null;
+  /** The painted strokes near the built ground, as one box; null for none. */
+  paint: Box | null;
 }
 
 /** A house this far past the outer ring's farthest point is in a suburb of its own. */
@@ -221,6 +224,43 @@ function marksBox(model: TownModel, t: number): Box | null {
   return box;
 }
 
+/**
+ * Metres: paint is framed where it lies within this far of the built ground (the lots and the outer wall standing),
+ * so the DM's lake or forest beside the village stays on the sheet, while a stroke drawn out in the far country does
+ * not drag the whole sheet out to it. Each stroke is judged a piece at a time: a long river or cliff keeps the part
+ * near the town on the sheet and the rest off it.
+ */
+export const PAINT_REACH = 260;
+/** Metres: how much of a brush's own radius is framed round a painted point (a forest of 300 m does not need 300 m of margin). */
+const PAINT_MARGIN_CAP = 60;
+/** Metres between the points a stroke's paths are sampled at. */
+const PAINT_STEP = 25;
+
+/** Each stroke's samples, with the margin each is framed with. */
+function paintSamples(strokes: readonly Stroke[]): { at: Point; margin: number }[] {
+  const out: { at: Point; margin: number }[] = [];
+  for (const stroke of strokes) {
+    const margin = Math.min(Math.max(stroke.radius, 0), PAINT_MARGIN_CAP);
+    for (const path of stroke.paths) {
+      if (path.length === 0) continue;
+      for (const at of path.length === 1 ? path : subdivide(path, PAINT_STEP)) out.push({ at, margin });
+    }
+  }
+  return out;
+}
+
+/** The painted samples within PAINT_REACH of the built ground at a step, with their margins, as one box. */
+function paintBox(samples: readonly { at: Point; margin: number }[], built: Box | null, centre: Point): Box | null {
+  const near = built ?? { x0: centre[0], y0: centre[1], x1: centre[0], y1: centre[1] };
+  let box: Box | null = null;
+  for (const { at, margin } of samples) {
+    const [x, y] = at;
+    if (x < near.x0 - PAINT_REACH || x > near.x1 + PAINT_REACH || y < near.y0 - PAINT_REACH || y > near.y1 + PAINT_REACH) continue;
+    box = boxOf([[x - margin, y - margin], [x + margin, y + margin]], box);
+  }
+  return box;
+}
+
 let sliderTimes: number[] | null = null;
 
 /** The moments the population slider can stop at. */
@@ -261,7 +301,7 @@ function stepsOf(model: TownModel): { steps: Step[]; town: Box | null } {
     const built = standing.filter((w) => w.ring === outer).reduce((box, w) => boxOf(w.points, box), lotBox);
     if (!town && soulsAtBorn(t) >= TIGHT_TO) town = lotBox;
     const marks = marksBox(model, t);
-    return { t, reach, built, marks };
+    return { t, reach, built, marks, paint: null };
   });
   // A model that never becomes a town has nothing to hold its frame to.
   const grows = model.dwellingBorn.length * SOULS_PER_DWELLING >= TIGHT_TO;
@@ -333,6 +373,7 @@ function grownToHold(model: TownModel, held: View, next: View, step: Step, aspec
     corners.push([step.built.x0, step.built.y0], [step.built.x1, step.built.y1]);
   }
   if (step.marks) corners.push([step.marks.x0, step.marks.y0], [step.marks.x1, step.marks.y1]);
+  if (step.paint) corners.push([step.paint.x0, step.paint.y0], [step.paint.x1, step.paint.y1]);
   const b = edges(next);
   const all = boxOf(corners, b) as Box;
   const width = Math.min(Math.max(next.width, all.x1 - all.x0, (all.y1 - all.y0) * aspect), ground);
@@ -350,10 +391,16 @@ function grownToHold(model: TownModel, held: View, next: View, step: Step, aspec
  * MAX_WIDEN_PER_STEP a step: the whole history is in the model, so a jump to come (a new wall ring) is eased in
  * over the growth before it.
  */
-export function sheetFor(model: TownModel, t: number, aspect: number): View {
+export function sheetFor(model: TownModel, t: number, aspect: number, strokes: readonly Stroke[] = []): View {
   const { x0, y0, x1, y1 } = model.bounds;
   const ground = Math.min(x1 - x0, (y1 - y0) * aspect);
-  const { steps, town } = stepsOf(model);
+  const found0 = stepsOf(model);
+  const { town } = found0;
+  const samples = strokes.length > 0 ? paintSamples(strokes) : [];
+  const steps =
+    samples.length > 0
+      ? found0.steps.map((step) => ({ ...step, paint: paintBox(samples, step.built, model.centre) }))
+      : found0.steps;
   const frames: View[] = [];
   for (const step of steps) {
     const own = wanted(model, step, town, aspect, ground);

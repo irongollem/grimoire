@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { townOnGround } from "@/mapwright/lib/town/generate";
+import { generateTown, townOnGround } from "@/mapwright/lib/town/generate";
 import { pointInRing } from "@/mapwright/lib/town/geom";
 import { LANDMARK_RADIUS } from "@/mapwright/lib/town/landmarkPlans";
 import { claimLandmarks } from "@/mapwright/lib/town/landmarks";
@@ -7,7 +7,10 @@ import { bornForPopulation, tune } from "@/mapwright/lib/town/params";
 import { makeFrame } from "@/mapwright/lib/town/site";
 import type { Claims, Ground } from "@/mapwright/lib/town/stageTypes";
 import { testGround } from "@/mapwright/lib/town/testGround";
+import { cliffEdges } from "@/mapwright/lib/strokes";
+import { nearestOnPolyline } from "@/mapwright/lib/polyline";
 import type { LandmarkKind, TownPinKind, TownRecipe } from "@/mapwright/public/town";
+import type { Point, Stroke, TownStrokeKind } from "@/mapwright/public/types";
 
 const SEEDS = [1, 7, 42, 99, 1456, 2024, 31337, 90001];
 const RIVER = { y: 0, halfWidth: 10 };
@@ -369,5 +372,62 @@ describe("the green", () => {
     const rings = SEEDS.map((seed) => JSON.stringify(claimsOn(testGround(), { seed }).square.stages[0].ring));
     expect(SEEDS.map((seed) => JSON.stringify(claimsOn(testGround(), { seed }).square.stages[0].ring))).toEqual(rings);
     expect(new Set(rings).size).toBe(SEEDS.length);
+  });
+});
+
+describe("a keep on a painted cliff", { timeout: 300_000 }, () => {
+  const whole = (seed: number, strokes: Stroke<TownStrokeKind>[] = []) =>
+    generateTown(recipe({ seed, strokes, population: 2600, fortification: 0.5 }));
+  /** A straight cliff from the town's middle plus these offsets, its crest line, and the model. */
+  function cliffTown(seed: number, [ax, ay, bx, by]: [number, number, number, number]) {
+    const [cx, cy] = whole(seed).centre;
+    const mark: Stroke<TownStrokeKind> = {
+      id: "c",
+      kind: "cliff",
+      radius: 40,
+      paths: [[[cx + ax, cy + ay], [cx + bx, cy + by]]],
+    };
+    return { mark, model: whole(seed, [mark]), crest: cliffEdges([mark])[0].points as Point[] };
+  }
+  const SHAPES: [number, number, number, number][] = [
+    [240, -100, 230, 120],
+    [-130, 250, 130, 240],
+    [260, 120, -60, 260],
+  ];
+
+  it("stands within 35 m of the crest, on its high side, with its buildings off the face", () => {
+    // Bug: the keep picking the highest of forty random spots and never noticing the cliff the DM painted 250 m
+    // away, so the castle sits on a plain beside it (measured 51 to 450 m from the crest); or standing on the face.
+    // A painted cliff also clears the ground round it, which a full 50 m disc cannot fit beside.
+    const bad: string[] = [];
+    for (const seed of [7, 21, 13]) {
+      for (const shape of SHAPES) {
+        const { model, crest } = cliffTown(seed, shape);
+        const keep = model.landmarks.find((l) => l.kind === "keep");
+        if (!keep) {
+          bad.push(`${seed}: no keep`);
+          continue;
+        }
+        const gap = nearestOnPolyline(crest, keep.at[0], keep.at[1]).distance;
+        if (gap > 35) bad.push(`${seed} ${shape}: ${gap.toFixed(0)} m from the crest`);
+        // The crest is straight here: one side of its chord is the face, and the donjon stays off it.
+        const [a, b] = [crest[0], crest[crest.length - 1]];
+        const side = ([x, y]: Point) => Math.sign((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]));
+        const donjon = keep.stages[keep.stages.length - 1].parts.find((p) => p.role === "donjon");
+        for (const p of donjon?.ring ?? []) if (side(p) !== side(keep.at)) bad.push(`${seed} ${shape}: donjon over the crest`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("is the same keep as before for a town with no cliff, and for a cliff far out of the keep's ring", () => {
+    // Bug: the crest search disturbing every town that has no cliff painted in reach.
+    for (const seed of [7, 21, 13]) {
+      const [cx, cy] = whole(seed).centre;
+      const far: Stroke<TownStrokeKind> = { id: "c", kind: "cliff", radius: 20, paths: [[[cx + 560, cy + 560], [cx + 640, cy + 560]]] };
+      const keepOf = (m: ReturnType<typeof whole>) => m.landmarks.find((l) => l.kind === "keep")?.at;
+      const bare = keepOf(whole(seed));
+      expect(keepOf(whole(seed, [far])), `${seed}`).toEqual(bare);
+    }
   });
 });

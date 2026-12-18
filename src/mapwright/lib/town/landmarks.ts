@@ -8,6 +8,7 @@
  */
 import { rand01, randRange, stage } from "@/mapwright/lib/hash";
 import { nearestOnPolyline } from "@/mapwright/lib/polyline";
+import { cliffEdges } from "@/mapwright/lib/strokes";
 import { boxCorners } from "@/mapwright/lib/town/geom";
 import { LANDMARK_RADIUS, landmarkStage } from "@/mapwright/lib/town/landmarkPlans";
 import { bornForPopulation, idAt, quantise } from "@/mapwright/lib/town/params";
@@ -34,6 +35,18 @@ const PIN_WATER_REACH = 40;
 /** Fractions of a half side, to feel the whole plaza for brushed ground. */
 const SPAN = [-1, -0.5, 0, 0.5, 1] as const;
 const TURN = 2 * Math.PI;
+/** Metres from the centre a keep may stand at on a painted cliff's crest, as for its ring of candidates. */
+const CREST_NEAR = 190;
+const CREST_FAR = 280;
+/** Metres back from the crest, on the high side, that the keep's centre is tried at: clear of the face and its lip. */
+const CREST_BACKS = [28, 34] as const;
+const CREST_BACK = 20;
+/**
+ * Metres: the part of the keep (the donjon and its range) that may not touch bare ground. A painted cliff clears the
+ * ground round its face and lip, so the keep's whole 50 m disc, curtain wall and all, could never sit within reach
+ * of one; its wall may spill over the lip, its buildings may not stand on the face.
+ */
+const CREST_BODY = 20;
 
 /** A green is a ring of this many corners, each this share of the way out to the market's edge. */
 const GREEN_CORNERS = 9;
@@ -126,8 +139,9 @@ export function claimLandmarks(input: { recipe: TownRecipe; ground: Ground; fram
     reserves.push({ x: at[0], y: at[1], r: radius });
   }
 
-  const isFree = (at: Point, radius: number) =>
-    reserves.every((r) => distance(at, [r.x, r.y]) >= radius + r.r) && !touchesCleared(at, radius);
+  const isClearOfReserves = (at: Point, radius: number) =>
+    reserves.every((r) => distance(at, [r.x, r.y]) >= radius + r.r);
+  const isFree = (at: Point, radius: number) => isClearOfReserves(at, radius) && !touchesCleared(at, radius);
   const onTownSide = (at: Point) => ground.side(at[0], at[1]) === side;
   const isDry = (at: Point, gap: number) => ground.waterGap(at[0], at[1]) >= gap;
   const inBounds = ([x, y]: Point, margin: number) => {
@@ -210,6 +224,8 @@ export function claimLandmarks(input: { recipe: TownRecipe; ground: Ground; fram
   if (!pinned.has("keep")) {
     let best: Point | null = null;
     let bestHeight = -Infinity;
+    let bestCrest: Point | null = null;
+    let bestCrestHeight = -Infinity;
     for (let i = 0; i < 40; i++) {
       const at = along(centre, (i / 40) * TURN, 190 + 90 * rand01(seed, KEEP, i, 0));
       if (!inBounds(at, 80) || !onTownSide(at) || !isDry(at, 70)) continue;
@@ -221,9 +237,48 @@ export function claimLandmarks(input: { recipe: TownRecipe; ground: Ground; fram
         bestHeight = height;
       }
     }
+    // A cliff the DM painted in reach gives the keep a crest to stand on, when one of its candidates is free.
+    for (const candidate of crestSites()) {
+      const height = ground.height(candidate[0], candidate[1]);
+      if (bestCrest !== null && !(height > bestCrestHeight)) continue;
+      if (!inBounds(candidate, 80) || !onTownSide(candidate) || !isDry(candidate, 70)) continue;
+      if (clearOfTemples(candidate, 110) && isClearOfReserves(candidate, LANDMARK_RADIUS.keep) && !touchesCleared(candidate, CREST_BODY)) {
+        bestCrest = candidate;
+        bestCrestHeight = height;
+      }
+    }
+    if (bestCrest) {
+      best = bestCrest;
+      bestHeight = bestCrestHeight;
+    }
     const fallback: Point = [centre[0] + nrm[0] * 230, centre[1] + nrm[1] * 230];
     const at = best ?? (touchesCleared(fallback, LANDMARK_RADIUS.keep) ? null : fallback);
     if (at) claim("keep", at, angleAt(at, 0, TURN), null);
+  }
+
+  /**
+   * Sites on the high side of every painted cliff, a little back from its crest, where the keep's ring of
+   * candidates reaches. The face lies on the low side, so a site on the high one stands clear of it.
+   */
+  function crestSites(): Point[] {
+    const sites: Point[] = [];
+    for (const { points } of cliffEdges(recipe.strokes)) {
+      for (let i = 1; i < points.length - 1; i++) {
+        const gone = distance(points[i], centre);
+        if (gone < CREST_NEAR || gone > CREST_FAR) continue;
+        const length = distance(points[i - 1], points[i + 1]);
+        if (!(length > 0)) continue;
+        const nx = -(points[i + 1][1] - points[i - 1][1]) / length;
+        const ny = (points[i + 1][0] - points[i - 1][0]) / length;
+        const [x, y] = points[i];
+        const left = ground.height(x + nx * CREST_BACK, y + ny * CREST_BACK);
+        const right = ground.height(x - nx * CREST_BACK, y - ny * CREST_BACK);
+        if (left === right) continue;
+        const to = left > right ? 1 : -1;
+        for (const back of CREST_BACKS) sites.push([x + nx * to * back, y + ny * to * back]);
+      }
+    }
+    return sites;
   }
 
   /** The bank points of the course whose distance from the crossing is in range, on the town's side. */
