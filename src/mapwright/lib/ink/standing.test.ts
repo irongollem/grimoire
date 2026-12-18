@@ -1,3 +1,5 @@
+import { DEFAULT_MOOD } from "@/mapwright/public/ink";
+import { moodSpec } from "@/mapwright/lib/ink/moods";
 import { describe, expect, it } from "vitest";
 import { proceduralFurniture } from "@/mapwright/lib/ink/furniture";
 import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
@@ -31,7 +33,7 @@ function recordingBrush(): Brush & { washes: Wash[] } {
 function kitOf(): { kit: Kit; pen: SpyPen; brush: ReturnType<typeof recordingBrush> } {
   const pen = spyPen();
   const brush = recordingBrush();
-  return { kit: { pen, brush, furniture: proceduralFurniture, hand: HAND_SPECS.monk, seed: 5 }, pen, brush };
+  return { kit: { pen, brush, furniture: proceduralFurniture, hand: HAND_SPECS.monk, mood: moodSpec(DEFAULT_MOOD, HAND_SPECS.monk), seed: 5, lit: () => {} }, pen, brush };
 }
 
 const KINDS: HouseKind[] = ["house", "farm", "hall", "church", "keep", "mill"];

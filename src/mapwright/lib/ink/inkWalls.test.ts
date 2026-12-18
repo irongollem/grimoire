@@ -1,3 +1,5 @@
+import { DEFAULT_MOOD } from "@/mapwright/public/ink";
+import { moodSpec } from "@/mapwright/lib/ink/moods";
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createBrush } from "@/mapwright/lib/ink/brush";
@@ -20,8 +22,8 @@ function draw(model: TownModel, hand: Hand = "surveyor", view: View = TEST_VIEW)
   const spec = HAND_SPECS[hand];
   const sheet = makeSheet(view, SIZE, TEST_SEED);
   const pen = spyPen();
-  const brush = createBrush(PAINT_SPECS.watercolour, spec, sheet);
-  const input: DrawInput = { town: townAt(model, 1), t: 1, sheet, hand: spec, pen, brush, furniture: proceduralFurniture };
+  const brush = createBrush(PAINT_SPECS.watercolour, moodSpec(DEFAULT_MOOD, spec), sheet);
+  const input: DrawInput = { town: townAt(model, 1), t: 1, sheet, hand: spec, mood: moodSpec(DEFAULT_MOOD, spec), pen, brush, furniture: proceduralFurniture };
   const list = createOpList();
   inkWalls(input, list);
   return { ink: list.layers.ink, calls: pen.calls, sheet, spec };

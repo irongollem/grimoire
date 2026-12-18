@@ -4,10 +4,10 @@
  * colour evenly; ink only lays nothing but the paper that hides what is underneath.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
-import type { HandSpec } from "@/mapwright/lib/ink/hands";
+import type { MoodSpec } from "@/mapwright/lib/ink/moods";
 import { subpathsOf } from "@/mapwright/lib/ink/opList";
 import type { PaintSpec } from "@/mapwright/lib/ink/paints";
-import { mix, PIGMENTS } from "@/mapwright/lib/ink/palette";
+import { mix } from "@/mapwright/lib/ink/palette";
 import type { Brush, Op, OpSink, Rgb, Shape, Sheet, WashStroke } from "@/mapwright/lib/ink/types";
 import { clamp, lerp } from "@/mapwright/lib/town/params";
 
@@ -32,15 +32,17 @@ function shifted(shape: Shape, dx: number, dy: number): Shape {
  * `strength` is the alpha, except for the "roof" pigment, where it picks within the paint's `roofAlpha`
  * (so a flat roof is solid and a watercolour roof lets the ground through).
  */
-export function createBrush(paint: PaintSpec, hand: HandSpec, sheet: Sheet): Brush {
+export function createBrush(paint: PaintSpec, mood: MoodSpec, sheet: Sheet): Brush {
   let ops: Op[] = [];
+  const { hand } = mood;
 
-  const rgbOf = (pigment: WashStroke["pigment"]): Rgb => (pigment === "paper" ? hand.paperRgb : PIGMENTS[pigment]);
+  const rgbOf = (pigment: WashStroke["pigment"]): Rgb => (pigment === "paper" ? hand.paperRgb : mood.pigment(pigment));
 
   return {
     wash: (shape, stroke) => {
       if (paint.fills === "knockout") {
-        if (stroke.knockout) ops.push({ t: "fill", shape, rgb: hand.paperRgb, alpha: 1 });
+        // Lava is a light of its own: even a sheet with no colour lays it down.
+        if (stroke.knockout) ops.push({ t: "fill", shape, rgb: stroke.pigment === "water" && mood.glow ? rgbOf("water") : hand.paperRgb, alpha: 1 });
         return;
       }
       const rgb = rgbOf(stroke.pigment);
@@ -60,7 +62,7 @@ export function createBrush(paint: PaintSpec, hand: HandSpec, sheet: Sheet): Bru
           t: "stroke",
           shape: laid,
           clip: laid,
-          rgb: mix(rgb, hand.ink, RIM_DEPTH),
+          rgb: mix(rgb, mood.deep, RIM_DEPTH),
           alpha: paint.rim.alpha,
           // The clip eats the outer half.
           width: paint.rim.width * 2,

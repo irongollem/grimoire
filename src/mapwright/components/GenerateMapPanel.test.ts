@@ -36,4 +36,18 @@ describe("GenerateMapPanel", () => {
     await wrapper.findAll("button").find((b) => b.text() === "Let the town choose")?.trigger("click");
     expect(wrapper.emitted("change")).toEqual([[{ order: null }, "final"]]);
   });
+
+  it("picks the light, the season and the water as mood, and shows the one chosen (bug: a mood row that emits nothing, or the whole mood replaced by one field)", async () => {
+    const wrapper = panel();
+    const pick = (label: string) => wrapper.findAll("button").find((b) => b.text() === label);
+    for (const label of ["Light", "Season", "Water"]) expect(wrapper.text()).toContain(label);
+    await pick("Night")?.trigger("click");
+    await pick("Winter")?.trigger("click");
+    await pick("Lava")?.trigger("click");
+    expect(wrapper.emitted("restyle")).toEqual([[{ mood: { light: "night" } }], [{ mood: { season: "winter" } }], [{ mood: { water: "lava" } }]]);
+    await wrapper.setProps({ recipe: { ...recipe, mood: { light: "night", season: "winter", water: "lava" } } });
+    expect(wrapper.findAll("[aria-checked='true'], [aria-pressed='true']").map((b) => b.text())).toEqual(
+      expect.arrayContaining(["Night", "Winter", "Lava"]),
+    );
+  });
 });

@@ -1,6 +1,8 @@
+import { DEFAULT_MOOD } from "@/mapwright/public/ink";
+import { moodSpec } from "@/mapwright/lib/ink/moods";
 import { describe, expect, it } from "vitest";
 import { fadeMask, granulationTile, groundOps, groundWash, paperOps } from "@/mapwright/lib/ink/groundWash";
-import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
+import { HAND_SPECS, type HandSpec } from "@/mapwright/lib/ink/hands";
 import { createOpList, subpathsOf } from "@/mapwright/lib/ink/opList";
 import { PAINT_SPECS } from "@/mapwright/lib/ink/paints";
 import { makeSheet } from "@/mapwright/lib/ink/sheet";
@@ -10,9 +12,10 @@ import type { RasterImage, Sheet } from "@/mapwright/lib/ink/types";
 const SIZE = { width: 1600, height: 1131 };
 const sheet = makeSheet(TEST_VIEW, SIZE, TEST_SEED);
 const flat = PAINT_SPECS.flat;
+const plain = (hand: HandSpec) => moodSpec(DEFAULT_MOOD, hand);
 
 function wash(town = testTown(), t = 0.5, on: Sheet = sheet): RasterImage {
-  const image = groundWash(town, t, on, flat);
+  const image = groundWash(town, t, on, flat, plain(HAND_SPECS.surveyor));
   if (!image) throw new Error("expected an image");
   return image;
 }
@@ -31,7 +34,7 @@ function alphas(image: RasterImage, row: number): number[] {
 
 describe("groundWash", () => {
   it("paints nothing in ink only", () => {
-    expect(groundWash(testTown(), 0.5, sheet, PAINT_SPECS.ink)).toBeNull();
+    expect(groundWash(testTown(), 0.5, sheet, PAINT_SPECS.ink, plain(HAND_SPECS.surveyor))).toBeNull();
   });
 
   it("is the same number of cells for a city as for a hamlet", () => {
@@ -43,7 +46,7 @@ describe("groundWash", () => {
   });
 
   it("paints the same image on a redraw", () => {
-    const draw = () => groundWash(testTown(), 0.5, sheet, PAINT_SPECS.watercolour)?.rgba;
+    const draw = () => groundWash(testTown(), 0.5, sheet, PAINT_SPECS.watercolour, plain(HAND_SPECS.surveyor))?.rgba;
     expect(draw()).toEqual(draw());
   });
 
@@ -82,7 +85,7 @@ describe("groundWash", () => {
 
 describe("fadeMask", () => {
   it("closes over the edge, clears the middle and frays in between rather than running straight", () => {
-    const image = fadeMask(sheet, HAND_SPECS.surveyor);
+    const image = fadeMask(sheet, plain(HAND_SPECS.surveyor));
     expect(Math.min(...alphas(image, 0))).toBe(255);
     expect(alphas(image, Math.floor(image.rows / 2))[Math.floor(image.cols / 2)]).toBe(0);
     const nearTop = alphas(image, Math.floor(image.rows * 0.08)).slice(40, -40);
@@ -90,14 +93,14 @@ describe("fadeMask", () => {
   });
 
   it("browns the edge only for a hand that burns it", () => {
-    expect(Array.from(fadeMask(sheet, HAND_SPECS.surveyor).rgba.slice(0, 3))).toEqual([...HAND_SPECS.surveyor.paperRgb]);
-    expect(fadeMask(sheet, HAND_SPECS.quill).rgba[0]).toBeLessThan(HAND_SPECS.quill.paperRgb[0]);
+    expect(Array.from(fadeMask(sheet, plain(HAND_SPECS.surveyor)).rgba.slice(0, 3))).toEqual([...HAND_SPECS.surveyor.paperRgb]);
+    expect(fadeMask(sheet, plain(HAND_SPECS.quill)).rgba[0]).toBeLessThan(HAND_SPECS.quill.paperRgb[0]);
   });
 });
 
 describe("granulationTile", () => {
   it("is mostly clear, so it speckles the wash and does not grey it", () => {
-    const { rgba } = granulationTile(TEST_SEED);
+    const { rgba } = granulationTile(TEST_SEED, plain(HAND_SPECS.quill));
     const clear = rgba.filter((value, i) => i % 4 === 3 && value === 0).length;
     expect(clear / (rgba.length / 4)).toBeGreaterThan(0.5);
   });
@@ -106,7 +109,7 @@ describe("granulationTile", () => {
 describe("groundOps", () => {
   const ground = (paint: keyof typeof PAINT_SPECS, on: Sheet = sheet) => {
     const list = createOpList();
-    groundOps(list, testTown(), on, HAND_SPECS.quill, PAINT_SPECS[paint]);
+    groundOps(list, testTown(), on, plain(HAND_SPECS.quill), PAINT_SPECS[paint]);
     return list.layers.ground;
   };
 
@@ -146,7 +149,7 @@ describe("paperOps", () => {
   it("ages the quill's paper and leaves the surveyor's clean, with one fade either way", () => {
     const paper = (hand: keyof typeof HAND_SPECS) => {
       const list = createOpList();
-      paperOps(list, sheet, HAND_SPECS[hand]);
+      paperOps(list, sheet, plain(HAND_SPECS[hand]));
       return list.layers;
     };
     const clean = paper("surveyor");

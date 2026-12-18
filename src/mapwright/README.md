@@ -112,11 +112,14 @@ A mountain channel.
 ## Drawing
 
 The ink renderer (`lib/ink/`) turns a town at a moment into a display list and plays it on a canvas;
-`public/ink.ts` holds what a caller may choose (hand, paint, units, pins).
+`public/ink.ts` holds what a caller may choose (hand, paint, mood, units, pins). The mood is `light` (day, dusk, night), `season` and `water` (water, ice,
+lava), stored on the recipe beside hand and paint; it changes the drawing, never the map, and a recipe without one draws
+as day, summer, water, exactly as before (`lib/ink/moods.ts` is the one place a colour a mood changes comes from;
+`inkLights.ts` lights the windows and lamps).
 
 **The bench** is `/dev/mapwright` (dev and preview builds, no sign-in). Every control is a query parameter, so an
 address is a picture: `seed`, `pop`, `order` (`auto` or 0 to 1), `sprawl`, `fort`, `green`, `hand`, `paint`,
-`units`, `ratio`, `labels=0`, `furniture=0`, `bare=1` (the map alone) and `grid=hands|sizes` (a contact sheet).
+`light`, `season`, `water`, `units`, `ratio`, `labels=0`, `furniture=0`, `bare=1` (the map alone) and `grid=hands|sizes` (a contact sheet).
 Only what differs from the default is written back (`views/devQuery.ts`). `view=cx,cy,width` (metres)
 frames a part of the map instead of the generator's own sheet.
 
@@ -125,8 +128,8 @@ drawings; `window.__mapwright` offers `ready()`, `png(ratio?)` (a data URL), `ti
 and `result` (the last answer).
 
 **Rules the drawing keeps.** `buildScene` is pure; `renderScene` plays it, in a worker on an `OffscreenCanvas`.
-A hand never changes the map, a paint never changes linework, placed labels never overlap. Weights are in sheet
-units (1600 across), not metres. What appears at which zoom is decided by `labels.ts` (`streetRules`) and
+A hand never changes the map, a paint never changes linework, a mood never changes either, placed labels never overlap. Weights are in sheet
+units (1600 across), not metres. Avenue and street names are lettered along their curve (on the road when it is wide enough for the letters, tracked out along a long stretch), lane and track names straight, and a name that will not fit is dropped, never squashed. What appears at which zoom is decided by `labels.ts` (`streetRules`) and
 `monkSelect.ts` (`monkLevel`). Monk draws elder houses only in a big town (`monkSelect.ts`) and washes
 the plan of the rest, every house in view being either standing or washed. How thin the elders stand follows the
 number of houses the town holds at t (`dwellingBorn`), never the view width, in fine nested steps, so a slider that

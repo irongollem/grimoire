@@ -27,6 +27,9 @@ export const PIGMENTS: Record<Exclude<Pigment, "paper">, Rgb> = {
   stone: [214, 201, 174],
   rubric: [138, 43, 34],
   shadow: [43, 32, 25],
+  russet: [176, 104, 52],
+  blossom: [236, 206, 208],
+  snow: [236, 240, 246],
 };
 
 export const WATER_INK: Rgb = [44, 70, 80];

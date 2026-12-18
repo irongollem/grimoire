@@ -204,7 +204,7 @@ export interface Roofing {
 }
 
 export function createRoofing(input: DrawInput, sink: OpSink): Roofing {
-  const { sheet, hand, pen, brush } = input;
+  const { sheet, hand, pen, brush, mood } = input;
   const { k } = sheet;
   const city = cityness(k);
   const draft = input.quality === "draft";
@@ -334,7 +334,7 @@ export function createRoofing(input: DrawInput, sink: OpSink): Roofing {
     sink,
     outline,
     wash: (path, pigment, strength) => {
-      const target = group({ id: "roof", pigment, strength, knockout: true, key: 0 });
+      const target = group({ id: "roof", pigment: mood.roof(pigment), strength, knockout: true, key: 0 });
       target.paths.push(oriented(path));
     },
     brush: batched,
@@ -360,9 +360,9 @@ export function createRoofing(input: DrawInput, sink: OpSink): Roofing {
     },
     commit: () => {
       if (erased.length) sink.push("ink", { t: "fill", shape: shapeOf(erased, true), rgb: hand.paperRgb, alpha: 1, erase: true });
-      if (slated.length) sink.push("ink", { t: "fill", shape: shapeOf(slated, true), rgb: hand.ink, alpha: SLATE_ALPHA });
+      if (slated.length) sink.push("ink", { t: "fill", shape: shapeOf(slated, true), rgb: mood.deep, alpha: SLATE_ALPHA * mood.shade });
       if (shaded.length) {
-        sink.push("ink", { t: "fill", shape: shapeOf(shaded, true), rgb: hand.ink, alpha: SHADE_ALPHA + SHADE_CITY * city });
+        sink.push("ink", { t: "fill", shape: shapeOf(shaded, true), rgb: mood.deep, alpha: (SHADE_ALPHA + SHADE_CITY * city) * mood.shade });
       }
       erased = [];
       shaded = [];

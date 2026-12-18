@@ -6,7 +6,7 @@ import { createFontLoader } from "@/mapwright/lib/ink/fontFiles";
 import { cssFont } from "@/mapwright/lib/ink/raster";
 import { renderScene, type CanvasLike, type LayerCache, type MakeCanvas, type RenderCtx } from "@/mapwright/lib/ink/render";
 import { buildScene } from "@/mapwright/lib/ink/scene";
-import { lockRing } from "@/mapwright/lib/lock/lockRing";
+import { lockRing } from "@/mapwright/lib/town/locks";
 import type { InkScene, Quality, TextMeasurer } from "@/mapwright/lib/ink/types";
 import { cliffEdges } from "@/mapwright/lib/strokes";
 import { generateTown } from "@/mapwright/lib/town/generate";
@@ -156,7 +156,10 @@ export function createInkRunner(env: InkEnv): InkRunner & { dispose(): void } {
     onPhase?.("model");
 
     const t = bornForPopulation(recipe.population);
-    const view = job.view ?? sheetFor(model, t, size.width / size.height, recipe.strokes);
+    const view = job.view ?? sheetFor(model, t, size.width / size.height, recipe.strokes, {
+        pins: recipe.pins,
+        rings: recipe.locks.map((lock) => lock.ring),
+      });
     if (job.lock) {
       const souls = populationAt(model, t);
       return {
@@ -174,8 +177,8 @@ export function createInkRunner(env: InkEnv): InkRunner & { dispose(): void } {
     const wanted = job.quality === "draft" ? 1 : job.pixelRatio;
     const ratio = Math.min(wanted, Math.sqrt(MAX_PIXELS / (size.width * size.height)));
 
-    // Paint colours the base only; what is lettered or pinned cuts the ink only.
-    const drawn = [modelKey, t, view, size, ratio, job.quality ?? "final", options.hand, fontsMissing];
+    // Hand and mood change every layer; paint colours the base only; what is lettered or pinned cuts the ink only.
+    const drawn = [modelKey, t, view, size, ratio, job.quality ?? "final", options.hand, options.mood, fontsMissing];
     const next = {
       base: JSON.stringify([drawn, options.paint]),
       ink: JSON.stringify([drawn, options.labels, options.furniture, options.units, options.pins, options.title]),

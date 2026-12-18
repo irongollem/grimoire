@@ -170,6 +170,7 @@ describe("GenerateMapView", () => {
     maker: "town",
     hand: "monk",
     paint: "flat",
+    mood: { light: "dusk", season: "autumn", water: "lava" },
     town: { seed: 77, population: 420, sprawl: 0.8, fortification: 0.1, greenery: 0.9, order: null, strokes: [], pins: [], locks: [] },
   };
 
@@ -178,7 +179,7 @@ describe("GenerateMapView", () => {
     const wrapper = screen();
     await flushPromises();
     expect(env.jobs[0].recipe).toMatchObject({ seed: 77, population: 420, sprawl: 0.8 });
-    expect(env.jobs[0].options).toMatchObject({ hand: "monk", paint: "flat", units: "metres" });
+    expect(env.jobs[0].options).toMatchObject({ hand: "monk", paint: "flat", mood: { light: "dusk", season: "autumn", water: "lava" }, units: "metres" });
     env.replies[0]({ bitmap: { width: 4, height: 3, close: vi.fn() }, view: { cx: 5, cy: 6, width: 700 }, band: "village" });
     await flushPromises();
     await button(wrapper, "Keep this map").trigger("click");

@@ -1,3 +1,5 @@
+import { DEFAULT_MOOD } from "@/mapwright/public/ink";
+import { moodSpec } from "@/mapwright/lib/ink/moods";
 import { describe, expect, it } from "vitest";
 import { createBrush, nullBrush } from "@/mapwright/lib/ink/brush";
 import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
@@ -13,7 +15,7 @@ const hand = HAND_SPECS.quill;
 const square = shapeOf([[10, 10, 50, 10, 50, 50, 10, 50]], true);
 
 function paintWith(paint: Paint, ...strokes: Partial<WashStroke>[]): Op[] {
-  const brush = createBrush(PAINT_SPECS[paint], hand, sheet);
+  const brush = createBrush(PAINT_SPECS[paint], moodSpec(DEFAULT_MOOD, hand), sheet);
   for (const stroke of strokes) brush.wash(square, { id: "w", pigment: "earth", strength: 0.6, key: 1, ...stroke });
   return drain(brush);
 }
@@ -63,7 +65,7 @@ describe("createBrush", () => {
   });
 
   it("does not paint a wash twice when flushed twice, and the null brush paints nothing", () => {
-    const brush = createBrush(PAINT_SPECS.flat, hand, sheet);
+    const brush = createBrush(PAINT_SPECS.flat, moodSpec(DEFAULT_MOOD, hand), sheet);
     brush.wash(square, { id: "w", pigment: "green", strength: 1, key: 1 });
     expect(drain(brush)).toHaveLength(1);
     expect(drain(brush)).toHaveLength(0);

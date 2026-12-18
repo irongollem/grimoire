@@ -6,7 +6,6 @@
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
-import { GREEN_INK } from "@/mapwright/lib/ink/palette";
 import { TREE_STRIDE } from "@/mapwright/lib/ink/townIndex";
 import type { DrawInput, OpSink, Sheet, WashStroke } from "@/mapwright/lib/ink/types";
 import { quantise } from "@/mapwright/lib/town/params";
@@ -155,7 +154,7 @@ function linework(crowns: readonly Crown[], lobed: boolean): number[][] {
 
 /** The washes go to the brush, the outlines straight to the ink, where what is drawn later may still erase them. */
 export function inkWoods(input: DrawInput, sink: OpSink): void {
-  const { town, sheet, hand, brush } = input;
+  const { town, sheet, hand, brush, mood } = input;
   const crowns = crownsOf(town.outskirts.trees, sheet);
   if (!crowns.length) return;
   const lobed = hand.tree !== "disc";
@@ -168,14 +167,21 @@ export function inkWoods(input: DrawInput, sink: OpSink): void {
     });
   wash("wood:under", (c) => blob(c, UNDERLAY), { pigment: "green", strength: 0.22 });
   if (hand.shadow) wash("wood:shadow", (c) => blob(c, 1, 0.32 * c.r, 0.42 * c.r), { pigment: "shadow", strength: 0.2 });
-  wash("wood:crowns", (c) => blob(c, 1), { pigment: "green", strength: 0.7 });
-  wash("wood:dark", (c) => (c.roll < 0.35 ? blob(c, 0.85) : null), { pigment: "green", strength: 0.45 });
+  const { season } = mood.mood;
+  // Bare woods are a pale cloud of branches: no crowns laid, only their outlines, fainter.
+  if (!mood.bare) {
+    wash("wood:crowns", (c) => blob(c, 1), { pigment: "green", strength: 0.7 });
+    wash("wood:dark", (c) => (c.roll < 0.35 ? blob(c, 0.85) : null), { pigment: "green", strength: 0.45 });
+  }
+  // A share of crowns turns in autumn; a few blossom in spring.
+  if (season === "autumn") wash("wood:russet", (c) => (c.roll > 0.3 && c.roll < 0.72 ? blob(c, 0.97) : null), { pigment: "russet", strength: 0.62 });
+  if (season === "spring") wash("wood:blossom", (c) => (c.roll > 0.84 ? blob(c, 0.82) : null), { pigment: "blossom", strength: 0.55 });
   const fine = Math.min(1, crowns[0].r / 5);
   sink.push("ink", {
     t: "stroke",
     shape: shapeOf(linework(crowns, lobed), false),
-    rgb: GREEN_INK,
-    alpha: 0.55 + 0.3 * fine,
+    rgb: mood.greenInk,
+    alpha: (0.55 + 0.3 * fine) * (mood.bare ? 0.6 : 1),
     width: 0.55 + 0.4 * fine,
     cap: "round",
     join: "round",

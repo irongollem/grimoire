@@ -3,7 +3,17 @@
  */
 import { tierOf } from "@/lib/locations/tiers";
 import { MAX_SOULS, MIN_SOULS, clamp } from "@/mapwright/lib/town/params";
-import { HANDS, PAINTS, type Hand, type Paint } from "@/mapwright/public/ink";
+import {
+  DEFAULT_MOOD,
+  HANDS,
+  LIGHTS,
+  PAINTS,
+  SEASONS,
+  WATER_KINDS,
+  type Hand,
+  type Mood,
+  type Paint,
+} from "@/mapwright/public/ink";
 import { MAX_COORD, MAX_TEXT, isCoord, isLock, isNumber, isPoint, isText } from "@/mapwright/public/lockShape";
 import {
   MAX_PATHS,
@@ -21,6 +31,8 @@ export interface TownMapRecipe {
   maker: "town";
   hand: Hand;
   paint: Paint;
+  /** The light, the season and the water: a finish like the paint, never part of the model. */
+  mood: Mood;
   town: TownRecipe;
   /**
    * A snapshot: the view the kept picture was drawn with. The pins in `map_pins` are fractions of that picture,
@@ -136,12 +148,22 @@ function parseNames(raw: unknown): Record<string, string> | undefined {
   return Object.fromEntries(texts.slice(0, MAX_NAMES).map(([id, text]) => [id, text.slice(0, MAX_TEXT)]));
 }
 
+/** A `locations.map_recipe` value, or null when it is absent or not a map this app can draw again. */
+/** Each field alone: a bad light keeps the season and the water. A recipe with no mood reads as the default. */
+function parseMood(raw: unknown): Mood {
+  const m = isObject(raw) ? raw : {};
+  return {
+    light: isOneOf(m.light, LIGHTS) ? m.light : DEFAULT_MOOD.light,
+    season: isOneOf(m.season, SEASONS) ? m.season : DEFAULT_MOOD.season,
+    water: isOneOf(m.water, WATER_KINDS) ? m.water : DEFAULT_MOOD.water,
+  };
+}
+
 function parseView(raw: unknown): View | undefined {
   if (!isObject(raw) || !isCoord(raw.cx) || !isCoord(raw.cy) || !isNumber(raw.width) || raw.width <= 0) return undefined;
   return { cx: raw.cx, cy: raw.cy, width: raw.width };
 }
 
-/** A `locations.map_recipe` value, or null when it is absent or not a map this app can draw again. */
 export function parsePlaceRecipe(raw: unknown): PlaceRecipe | null {
   if (!isObject(raw) || raw.maker !== "town" || !isObject(raw.town)) return null;
   // A copy: the row may be a reactive proxy, which the drawing worker cannot be sent.
@@ -157,6 +179,7 @@ export function parsePlaceRecipe(raw: unknown): PlaceRecipe | null {
     ...(keptView && { keptView }),
     hand: isOneOf(raw.hand, HANDS) ? raw.hand : DEFAULT_HAND,
     paint: isOneOf(raw.paint, PAINTS) ? raw.paint : DEFAULT_PAINT,
+    mood: parseMood(raw.mood),
     town: {
       seed: clamp(Math.trunc(town.seed), 0, MAX_SEED),
       strokes: parseStrokes(town.strokes),

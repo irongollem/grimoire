@@ -199,7 +199,7 @@ export const proceduralFurniture: Furniture = {
     return { boxes, plan };
   },
 
-  draw(sink, opaque, hand) {
+  draw(sink, opaque, hand, _pen, rubric = PIGMENTS.rubric) {
     const plan = opaque as Plan;
     const write = (run: Run) =>
       lettering(
@@ -209,7 +209,7 @@ export const proceduralFurniture: Furniture = {
         run.font,
         run.x,
         run.baseline,
-        run.rubric ? PIGMENTS.rubric : hand.ink,
+        run.rubric ? rubric : hand.ink,
         run.rubric ? 1 : hand.inkAlpha,
         plan.measure,
         run.scale,

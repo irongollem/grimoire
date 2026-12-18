@@ -8,6 +8,7 @@ import type { Point, Seed, View } from "@/mapwright/public/types";
 import type { HandSpec } from "@/mapwright/lib/ink/hands";
 import type { FontSet } from "@/mapwright/lib/ink/fonts";
 import type { Cliff } from "@/mapwright/lib/strokes";
+import type { MoodSpec } from "@/mapwright/lib/ink/moods";
 
 export type Rgb = readonly [number, number, number];
 
@@ -130,7 +131,20 @@ export interface Pen {
   flush(sink: OpSink, layer: LayerId): void;
 }
 
-export type Pigment = "water" | "green" | "roof" | "earth" | "straw" | "stone" | "rubric" | "paper" | "shadow";
+export type Pigment =
+  | "water"
+  | "green"
+  | "roof"
+  | "earth"
+  | "straw"
+  | "stone"
+  | "rubric"
+  | "paper"
+  | "shadow"
+  /** The seasons' own: autumn crowns, spring blossom, winter roofs and ground. */
+  | "russet"
+  | "blossom"
+  | "snow";
 
 export interface WashStroke {
   id: string;
@@ -186,7 +200,10 @@ export interface DrawInput {
   town: TownModel;
   t: number;
   sheet: Sheet;
+  /** The sheet's hand with the mood's paper and ink; the same object as `mood.hand`. */
   hand: HandSpec;
+  /** What the mood changes in the drawing: colours, lights, the season's and the water's looks. */
+  mood: MoodSpec;
   pen: Pen;
   brush: Brush;
   furniture: Furniture;
@@ -200,8 +217,8 @@ export interface DrawInput {
 export interface Furniture {
   /** `boxes` are what lettering must keep clear of; `plan` goes back into `draw`. */
   layout(sheet: Sheet, title: TitleBlock, units: MapUnits, fonts: FontSet, measure: TextMeasurer): { boxes: Box[]; plan: unknown };
-  draw(sink: OpSink, plan: unknown, hand: HandSpec, pen: Pen): void;
-  tree(pen: Pen, brush: Brush, x: number, y: number, r: number, style: "disc" | "cloud" | "standing", key: number): void;
+  draw(sink: OpSink, plan: unknown, hand: HandSpec, pen: Pen, rubric?: Rgb): void;
+  tree(pen: Pen, brush: Brush, x: number, y: number, r: number, style: "disc" | "cloud" | "standing", key: number, mood: MoodSpec): void;
   /**
    * The pins' markers and name plates on the "overlay" layer, above the lettering and the furniture. A plate is
    * moved clear of `avoid`, the other pins and the sheet's edge; returns every box drawn.

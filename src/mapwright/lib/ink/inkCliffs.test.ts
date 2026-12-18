@@ -1,3 +1,4 @@
+import { moodSpec } from "@/mapwright/lib/ink/moods";
 import { describe, expect, it } from "vitest";
 import { createBrush } from "@/mapwright/lib/ink/brush";
 import { proceduralFurniture } from "@/mapwright/lib/ink/furniture";
@@ -11,7 +12,7 @@ import { TEST_SEED, TEST_VIEW, testTown } from "@/mapwright/lib/ink/testTown";
 import type { DrawInput } from "@/mapwright/lib/ink/types";
 import { cliffEdges } from "@/mapwright/lib/strokes";
 import { townAt } from "@/mapwright/lib/town/view";
-import { HANDS, type Hand } from "@/mapwright/public/ink";
+import { HANDS, type Hand, DEFAULT_MOOD } from "@/mapwright/public/ink";
 import type { TownModel } from "@/mapwright/public/town";
 import type { Point, View } from "@/mapwright/public/types";
 
@@ -43,8 +44,8 @@ function inputFor({ hand = "surveyor", cliffs = EAST, model = testTown(), view =
   const spec = HAND_SPECS[hand];
   const sheet = makeSheet(view, SIZE, TEST_SEED);
   const pen = spyPen();
-  const brush = createBrush(PAINT_SPECS.flat, spec, sheet);
-  const input: DrawInput = { town: townAt(model, t), t, sheet, hand: spec, pen, brush, furniture: proceduralFurniture, cliffs };
+  const brush = createBrush(PAINT_SPECS.flat, moodSpec(DEFAULT_MOOD, spec), sheet);
+  const input: DrawInput = { town: townAt(model, t), t, sheet, hand: spec, mood: moodSpec(DEFAULT_MOOD, spec), pen, brush, furniture: proceduralFurniture, cliffs };
   return { input, pen, sheet, brush };
 }
 

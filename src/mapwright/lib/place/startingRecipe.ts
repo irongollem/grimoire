@@ -10,6 +10,7 @@ import {
   DEFAULT_SLIDER,
   type TownMapRecipe,
 } from "@/mapwright/public/placeRecipe";
+import { DEFAULT_MOOD } from "@/mapwright/public/ink";
 import type { TownLand } from "@/mapwright/public/town";
 import type { Climate, Terrain } from "@/types/calendar.types";
 import type { LocationType } from "@/types/location.types";
@@ -52,6 +53,7 @@ export function startingRecipe(place: StartingPlace): TownMapRecipe {
     maker: "town",
     hand: DEFAULT_HAND,
     paint: DEFAULT_PAINT,
+    mood: { ...DEFAULT_MOOD },
     town: {
       seed: hash32(stage(id), PLACE_SEED, 0, 0),
       strokes: [],

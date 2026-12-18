@@ -5,9 +5,10 @@
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { capHeight } from "@/mapwright/lib/ink/fonts";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
-import { GREEN_INK, PAPER, PIGMENTS, mix } from "@/mapwright/lib/ink/palette";
+import { PAPER, PIGMENTS, mix } from "@/mapwright/lib/ink/palette";
 import { graphemes, needsWholeRun } from "@/mapwright/lib/ink/text";
 import type { HandSpec } from "@/mapwright/lib/ink/hands";
+import type { MoodSpec } from "@/mapwright/lib/ink/moods";
 import type {
   Box,
   Brush,
@@ -234,11 +235,16 @@ export function treeStamp(
   r: number,
   style: "disc" | "cloud" | "standing",
   key: number,
+  mood: MoodSpec,
 ): void {
   const h = rand01(0, TREE, key, 0);
   const h2 = rand01(0, TREE, key, 1);
-  const ink = { id: "tree", rgb: GREEN_INK, breaks: false };
+  const ink = { id: "tree", rgb: mood.greenInk, breaks: false };
   const green = { id: "tree", pigment: "green" as const, strength: 0.72 + 0.2 * h2, key };
+  if (mood.bare) {
+    bareTree(pen, brush, x, y, r, style, key, ink, h);
+    return;
+  }
 
   if (r < SPECK) {
     brush.wash(shapeOf([arc(x, y, r, 0, 360, 6)], true), green);
@@ -294,6 +300,50 @@ export function treeStamp(
   const outline = lobes.flatMap(([, dy, size, from, to], i) => arc(centre(i), cy + dy * r, size * r, from, to, 3));
   pen.line(outline, false, { ...ink, weight: 1, alpha: 0.85, key });
   shading(cy);
+}
+
+/**
+ * A tree in winter: the trunk and a few branches. Seen from above (disc, cloud) the crown is a pale round of
+ * what is left of it with its outline thin; the monk's standing tree has no crown at all.
+ */
+function bareTree(
+  pen: Pen,
+  brush: Brush,
+  x: number,
+  y: number,
+  r: number,
+  style: "disc" | "cloud" | "standing",
+  key: number,
+  ink: { id: string; rgb: Rgb; breaks: boolean },
+  turn: number,
+): void {
+  if (r < SPECK) {
+    pen.tick(x - r, y, x, y + r * 0.8, { ...ink, weight: 0, alpha: 0.5, key });
+    return;
+  }
+  const standing = style === "standing";
+  const top = standing ? y - r * 0.35 : y;
+  if (!standing) {
+    const crown = lobedCrown(x, y, r, turn);
+    brush.wash(shapeOf([crown], true), { id: "tree", pigment: "snow", strength: 0.45, key });
+    pen.line(crown, true, { ...ink, weight: 0, alpha: 0.5, key });
+  } else {
+    pen.tick(x, top + r * 0.5, x + r * 0.08, y + r * 1.55, { ...ink, weight: r > 3.2 ? 2 : 1, key: key ^ 1 });
+  }
+  // Branches fork up and out from the top of the trunk, three to five of them, each with a twig.
+  const count = 3 + Math.floor(turn * 3);
+  const base = standing ? top + r * 0.5 : y;
+  for (let i = 0; i < count; i++) {
+    const roll = rand01(0, TREE, key, 4 + i);
+    // A standing tree's branches all go up (angles 200 to 350 degrees, y down); a plan tree's go round.
+    const at = standing ? 20 + Math.floor(((i + 0.5) / count) * 15 + roll * 1.5) : Math.floor((i * 36) / count + roll * 6);
+    const [cos, sin] = UNIT[at % 36];
+    const reach = r * (standing ? 0.95 : 0.7) * (0.75 + 0.4 * roll);
+    const bx = x + cos * reach;
+    const by = base + sin * reach;
+    pen.tick(x, base, bx, by, { ...ink, weight: 0, alpha: 0.75, key: key ^ (8 + i) });
+    pen.tick(bx, by, bx + cos * reach * 0.35 - sin * reach * 0.25, by + sin * reach * 0.35 + cos * reach * 0.25, { ...ink, weight: 0, alpha: 0.55, key: key ^ (16 + i) });
+  }
 }
 
 /** A round crown scalloped into six lobes, turned by `turn` (0..1) so neighbours differ. */

@@ -3,7 +3,20 @@
  * town in any hand. A value that cannot be read falls back to its default.
  */
 import { MAX_SOULS, MIN_SOULS, clamp } from "@/mapwright/lib/town/params";
-import { HANDS, PAINTS, type Hand, type MapUnits, type Paint } from "@/mapwright/public/ink";
+import {
+  DEFAULT_MOOD,
+  HANDS,
+  LIGHTS,
+  PAINTS,
+  SEASONS,
+  WATER_KINDS,
+  type Hand,
+  type Light,
+  type MapUnits,
+  type Paint,
+  type Season,
+  type WaterKind,
+} from "@/mapwright/public/ink";
 import type { View } from "@/mapwright/public/types";
 
 export const GRIDS = ["hands", "sizes"] as const;
@@ -21,6 +34,10 @@ export interface DevState {
   green: number;
   hand: Hand;
   paint: Paint;
+  /** The mood, as three fields so each is one address parameter. */
+  light: Light;
+  season: Season;
+  water: WaterKind;
   units: MapUnits;
   /** null is the screen's own pixel ratio. */
   ratio: number | null;
@@ -41,6 +58,9 @@ export const DEFAULT_STATE: DevState = {
   green: 0.5,
   hand: "surveyor",
   paint: "watercolour",
+  light: DEFAULT_MOOD.light,
+  season: DEFAULT_MOOD.season,
+  water: DEFAULT_MOOD.water,
   units: "feet",
   ratio: null,
   labels: true,
@@ -106,6 +126,9 @@ export function parseDevQuery(query: Record<string, QueryValue>): DevState {
     green: unit(query.green, d.green),
     hand: oneOf(query.hand, HANDS) ?? d.hand,
     paint: oneOf(query.paint, PAINTS) ?? d.paint,
+    light: oneOf(query.light, LIGHTS) ?? d.light,
+    season: oneOf(query.season, SEASONS) ?? d.season,
+    water: oneOf(query.water, WATER_KINDS) ?? d.water,
     units: oneOf(query.units, UNITS) ?? d.units,
     ratio: ratio === null || ratio <= 0 ? null : clamp(ratio, 0.5, 4),
     labels: flag(query.labels, d.labels),

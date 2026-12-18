@@ -1,3 +1,5 @@
+import { DEFAULT_MOOD } from "@/mapwright/public/ink";
+import { moodSpec } from "@/mapwright/lib/ink/moods";
 import { describe, expect, it } from "vitest";
 import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
 import { axisOf, inkRoofs, partyWalls, roofTone, shadedHalf, swollen } from "@/mapwright/lib/ink/inkRoofs";
@@ -45,9 +47,9 @@ function run(over: Partial<Run> = {}) {
   const hand = HAND_SPECS[o.hand];
   const spy = spyPen();
   const pen = o.real ? createPen(hand, sheet) : spy;
-  const brush = o.real ? createBrush(PAINT_SPECS[o.paint], hand, sheet) : nullBrush;
+  const brush = o.real ? createBrush(PAINT_SPECS[o.paint], moodSpec(DEFAULT_MOOD, hand), sheet) : nullBrush;
   const list = createOpList();
-  inkRoofs({ town: townAt(o.town, o.t), t: o.t, sheet, hand, pen, brush, furniture: o.furniture, quality: o.quality }, list);
+  inkRoofs({ town: townAt(o.town, o.t), t: o.t, sheet, hand, mood: moodSpec(DEFAULT_MOOD, hand), pen, brush, furniture: o.furniture, quality: o.quality }, list);
   return { list, spy, sheet };
 }
 
@@ -286,7 +288,7 @@ describe("roof wash keys", () => {
       const sheet = makeSheet(TEST_VIEW, SIZE, TEST_SEED);
       const hand = HAND_SPECS.surveyor;
       inkRoofs(
-        { town: townAt(bare(list), 1), t: 1, sheet, hand, pen: createPen(hand, sheet), brush, furniture: proceduralFurniture, quality: "final" },
+        { town: townAt(bare(list), 1), t: 1, sheet, hand, mood: moodSpec(DEFAULT_MOOD, hand), pen: createPen(hand, sheet), brush, furniture: proceduralFurniture, quality: "final" },
         createOpList(),
       );
       return seen;

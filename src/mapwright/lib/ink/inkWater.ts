@@ -7,15 +7,17 @@ import { rand01, stage } from "@/mapwright/lib/hash";
 import { insideRings, isDraft, nestedWinding, openRing, touches, viewRect } from "@/mapwright/lib/ink/inkGeometry";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
-import { WATER_INK } from "@/mapwright/lib/ink/palette";
 import type { DrawInput, OpSink, Weight } from "@/mapwright/lib/ink/types";
 import { arcLengths, chaikin } from "@/mapwright/lib/polyline";
+import { direction } from "@/mapwright/lib/trig";
 import { lerp, quantise } from "@/mapwright/lib/town/params";
 import type { WaterBody } from "@/mapwright/public/town";
 import type { Rect } from "@/mapwright/public/types";
 import type { Point } from "@/mapwright/public/types";
 
 const RIPPLE = stage("ink.water.ripple");
+const CRACK = stage("ink.water.crack");
+const FLECK = stage("ink.water.fleck");
 /** Units of width below which a river is left plain: banks and water, nothing on it. */
 const NARROW = 24;
 
@@ -166,7 +168,7 @@ const HEAVIER: Record<Weight, Weight> = { 0: 1, 1: 2, 2: 3, 3: 3 };
  * sea's are its own, which leave out where a river runs in.
  */
 function bankLines(input: DrawInput, body: WaterBody): void {
-  const { town, sheet, hand, pen } = input;
+  const { town, sheet, hand, pen, mood } = input;
   const rect = viewRect(sheet, 30);
   const area = waterArea(body);
   const lines = body.kind === "river" ? shoresOf(area, town.bounds) : body.banks;
@@ -180,6 +182,7 @@ function bankLines(input: DrawInput, body: WaterBody): void {
         id: `bank:${body.id}:${index}:${quantise(x)}_${quantise(y)}`,
         weight: body.kind === "river" && sheet.k < CITY_SCALE ? HEAVIER[piece.weight] : piece.weight,
         breaks: piece.weight === 1 && sheet.k >= CITY_SCALE,
+        ...(mood.bankInk && { rgb: mood.bankInk }),
         key: keyAt(x, y, piece.weight),
       });
     }
@@ -187,7 +190,8 @@ function bankLines(input: DrawInput, body: WaterBody): void {
 }
 
 function waterlines(input: DrawInput, body: WaterBody): void {
-  const { sheet, hand, pen } = input;
+  const { sheet, hand, pen, mood } = input;
+  const { water } = mood.mood;
   const [a, b] = body.banks;
   // The banks are laid point for point with the course, so a line between them runs parallel to both.
   if (!a || !b || a.length !== b.length) return;
@@ -196,14 +200,17 @@ function waterlines(input: DrawInput, body: WaterBody): void {
   if (half && sheet.len((2 * half.reduce((sum, w) => sum + w, 0)) / half.length) < NARROW) return;
   const rect = viewRect(sheet, 30);
   WATERLINES.forEach(({ at, dash, alpha }, index) => {
+    // A frozen river keeps its middle line only; the others are the water moving.
+    if (water === "ice" && index !== 1) return;
     const between = a.map(([x, y], i): Point => [lerp(x, b[i][0], at), lerp(y, b[i][1], at)]);
     const line = chaikin(between, 2);
     if (!touches(rect, line)) return;
     pen.line(sheet.ring(line, hand.wobble), false, {
       id: `waterline:${body.id}:${index}`,
       weight: 0,
-      rgb: WATER_INK,
-      alpha,
+      rgb: mood.waterInk,
+      // On lava these are the crust, dark and heavy.
+      alpha: water === "lava" ? Math.min(1, alpha + 0.3) : alpha,
       dash: dash.map((metres) => Math.max(1.5, sheet.len(metres))),
       key: keyAt(line[0][0], line[0][1], index),
     });
@@ -211,7 +218,10 @@ function waterlines(input: DrawInput, body: WaterBody): void {
 }
 
 function ripples(input: DrawInput, body: WaterBody): void {
-  const { sheet, pen } = input;
+  const { sheet, pen, mood } = input;
+  const { water } = mood.mood;
+  // Ice is stiller; lava's are a few bright flecks.
+  const stirred = water === "ice" ? 0.3 : 1;
   const course = body.course;
   if (!course || course.points.length < 2) return;
   const lengths = arcLengths(course.points);
@@ -238,7 +248,7 @@ function ripples(input: DrawInput, body: WaterBody): void {
     const qy = quantise(cy);
     LANES.forEach((lane, index) => {
       const roll = (extra: number) => rand01(sheet.seed, RIPPLE, qx, qy, index * 5 + extra);
-      if (roll(0) >= (lane.edge ? LANE_CHANCE.edge : LANE_CHANCE.mid)) return;
+      if (roll(0) >= (lane.edge ? LANE_CHANCE.edge : LANE_CHANCE.mid) * stirred) return;
       const lateral = lane.at * half * (0.9 + 0.2 * roll(1));
       const slide = (roll(2) - 0.5) * RIPPLE_STEP * 0.8;
       const mx = cx - uy * lateral + ux * slide;
@@ -255,12 +265,75 @@ function ripples(input: DrawInput, body: WaterBody): void {
       pen.line(points, false, {
         id: `ripple:${lane.edge ? "edge" : "mid"}:${qx}_${qy}_${index}`,
         weight: 0,
-        rgb: WATER_INK,
-        alpha: 0.62,
+        rgb: water === "lava" ? [255, 200, 104] : mood.waterInk,
+        alpha: water === "lava" ? 0.85 : 0.62,
         key: keyAt(mx, my, index),
       });
     });
   }
+}
+
+/** Metres between the places a crack or a fleck may start, and the least that many to a view. */
+const MARK_CELL = 14;
+const MARK_MOST = 64;
+
+/**
+ * What a frozen or burning water carries over all of its face, lakes and rivers alike: cracks in ice, dark crust
+ * flecks and bright cooling ones on lava. Placed on a lattice of the map by position, so a pan keeps them.
+ */
+function surface(input: DrawInput, body: WaterBody, sink: OpSink): void {
+  const { sheet, pen, mood } = input;
+  const { water } = mood.mood;
+  if (water === "water") return;
+  const rect = viewRect(sheet, 10);
+  const area = waterArea(body);
+  const rings = area.filter((ring) => touches(rect, ring));
+  if (!rings.length) return;
+  let cell = MARK_CELL;
+  while (((rect.x1 - rect.x0) / cell) * ((rect.y1 - rect.y0) / cell) > MARK_MOST * MARK_MOST) cell *= 2;
+  const bodyKey = stage(body.id);
+  const flecks: number[] = [];
+  const bright: number[] = [];
+  for (let iy = Math.floor(rect.y0 / cell); iy * cell < rect.y1; iy++) {
+    for (let ix = Math.floor(rect.x0 / cell); ix * cell < rect.x1; ix++) {
+      const roll = (extra: number) => rand01(sheet.seed, water === "ice" ? CRACK : FLECK, ix, iy, extra);
+      if (roll(0) > (water === "ice" ? 0.7 : 0.55)) continue;
+      const mx = (ix + roll(1)) * cell;
+      const my = (iy + roll(2)) * cell;
+      if (!insideRings(rings, [mx, my])) continue;
+      if (water === "lava") {
+        const x = sheet.x(mx);
+        const y = sheet.y(my);
+        (roll(3) < 0.5 ? flecks : bright).push(x, y, sheet.len(0.5 + 0.9 * roll(4)) + 0.5);
+        continue;
+      }
+      // A crack: up to three jointed strokes of a few metres each, stopping where they would leave the water, and a
+      // branch off the first joint.
+      const length = 3 + 4 * roll(4);
+      const crack = (from: Point, angle: number, steps: number, key: number, alpha: number) => {
+        const points: number[] = [sheet.x(from[0]), sheet.y(from[1])];
+        let [ux, uy] = direction(angle);
+        let [cx, cy] = from;
+        for (let step = 0; step < steps; step++) {
+          const [bc, bs] = direction((rand01(sheet.seed, CRACK, ix, iy, 8 + step + key) - 0.5) * 1.4);
+          [ux, uy] = [ux * bc - uy * bs, ux * bs + uy * bc];
+          const next: Point = [cx + ux * length, cy + uy * length];
+          if (!insideRings(rings, next)) break;
+          [cx, cy] = next;
+          points.push(sheet.x(cx), sheet.y(cy));
+        }
+        if (points.length < 4) return null;
+        pen.line(points, false, { id: `crack:${body.id}:${ix}_${iy}:${key}`, weight: 0, rgb: mood.waterInk, alpha, key: keyAt(mx, my, bodyKey + key) });
+        return [cx, cy] as Point;
+      };
+      const angle = roll(3) * 6.2832;
+      crack([mx, my], angle, 3, 0, 0.9);
+      const [bx, by] = direction(angle);
+      crack([mx + bx * length, my + by * length], angle + (roll(5) < 0.5 ? 1 : -1) * (0.7 + 0.5 * roll(6)), 2, 20, 0.6);
+    }
+  }
+  if (flecks.length) sink.push("ink", { t: "discs", xyr: Float32Array.from(flecks), rgb: [92, 24, 12], alpha: 0.55 });
+  if (bright.length) sink.push("ink", { t: "discs", xyr: Float32Array.from(bright), rgb: [255, 206, 112], alpha: 0.8 });
 }
 
 /** Bank lines and the marks on the water; the pen is flushed to the ink layer at the end. */
@@ -269,6 +342,7 @@ export function inkWater(input: DrawInput, sink: OpSink): void {
   const draft = isDraft(input);
   for (const body of town.water) {
     bankLines(input, body);
+    surface(input, body, sink);
     if (body.kind !== "river" || !body.course) continue;
     if (hand.water === "waterlines") waterlines(input, body);
     else if (!draft) ripples(input, body);

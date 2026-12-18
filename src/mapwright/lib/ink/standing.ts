@@ -7,12 +7,13 @@
 import { rand01, stage } from "@/mapwright/lib/hash";
 import type { HandSpec } from "@/mapwright/lib/ink/hands";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
-import { GREEN_INK } from "@/mapwright/lib/ink/palette";
+import type { MoodSpec } from "@/mapwright/lib/ink/moods";
 import type { Box, Brush, Furniture, Pen, PenStroke, Pigment, Weight } from "@/mapwright/lib/ink/types";
 import { lerp } from "@/mapwright/lib/town/params";
 import type { Point, Seed } from "@/mapwright/public/types";
 
 const HATCH = stage("ink.monk.hatch");
+const LIT = stage("ink.monk.lit");
 /** The least roof tone of a heavy house: the upper part of the paint's range. */
 const HEAVY_TONE = 0.7;
 
@@ -21,7 +22,10 @@ export interface Kit {
   brush: Brush;
   furniture: Furniture;
   hand: HandSpec;
+  mood: MoodSpec;
   seed: Seed;
+  /** A lit window, as a rectangle in sheet units: the caller draws it over the walls it stands on. */
+  lit(x0: number, y0: number, x1: number, y1: number, key: number): void;
 }
 
 export interface Standing {
@@ -212,6 +216,27 @@ const direction12: readonly Point[] = [
   [H, -0.5],
 ];
 
+/**
+ * A window with a light behind it, on the front wall and on the side run; a share of houses by their place, so
+ * the same houses are lit whatever is drawn before them, and a church only down its nave.
+ */
+function litWindows(kit: Kit, spec: HouseSpec, frame: Frame): void {
+  if (kit.mood.lit.windows <= 0 || rand01(kit.seed, LIT, spec.key, 0) >= kit.mood.lit.windows) return;
+  const { fw, wh, dx, dy } = frame;
+  const half = (cx: number, cy: number, w: number, h: number): [number, number, number, number] => [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2];
+  const w = Math.max(1.1, fw * 0.13);
+  const h = Math.max(1.3, wh * 0.26);
+  if (spec.kind !== "church") {
+    const doorX = spec.door * fw * 0.2;
+    const [cx, cy] = frame.at(-doorX - Math.sign(doorX || 1) * fw * 0.12, -wh * 0.6);
+    kit.lit(...half(cx, cy, w, h), spec.key);
+  }
+  if (spec.size >= 14 || spec.kind === "church") {
+    const [sx, sy] = frame.at(fw / 2 + dx * 0.45, dy * 0.45 - wh * 0.55);
+    kit.lit(...half(sx, sy, w * 0.9, h), spec.key + 1);
+  }
+}
+
 function drawHouse(kit: Kit, spec: HouseSpec): void {
   const { pen, brush } = kit;
   const frame = frameOf(spec);
@@ -233,15 +258,15 @@ function drawHouse(kit: Kit, spec: HouseSpec): void {
   if (spec.heavy && spec.kind !== "keep") {
     brush.wash(shapeOf([flat(frame.front)], true), { id: "standing-face", pigment: "earth", strength: 0.3, key });
   }
-  brush.wash(shapeOf([flat(frame.roof)], true), { id: "standing-roof", pigment: spec.roof, strength: tone, key });
+  brush.wash(shapeOf([flat(frame.roof)], true), { id: "standing-roof", pigment: kit.mood.roof(spec.roof), strength: tone, key });
   if (spec.heavy) {
     // A second pass over the roof, red on tile and grey on stone: the paint's own range stops short of the
     // colour a crowd needs, and a stone roof is all but white on its own.
-    brush.wash(shapeOf([flat(frame.roof)], true), { id: "standing-roof-shade", pigment: spec.roof === "stone" ? "shadow" : "rubric", strength: spec.roof === "stone" ? 0.3 : 0.2, key });
+    brush.wash(shapeOf([flat(frame.roof)], true), { id: "standing-roof-shade", pigment: spec.roof === "stone" || kit.mood.bare ? "shadow" : "rubric", strength: spec.roof === "stone" ? 0.3 : kit.mood.bare ? 0.1 : 0.2, key });
   }
   if (frame.tower.length) {
     const spire = [frame.tower[3], frame.tower[4], frame.tower[5]];
-    brush.wash(shapeOf([flat(spire)], true), { id: "standing-spire", pigment: spec.roof, strength: tone, key });
+    brush.wash(shapeOf([flat(spire)], true), { id: "standing-spire", pigment: kit.mood.roof(spec.roof), strength: tone, key });
   }
 
   pen.edges(flat([a, b, c, p, d]), true, strokeOf(outline, key, 1, { breaks }));
@@ -284,6 +309,7 @@ function drawHouse(kit: Kit, spec: HouseSpec): void {
     pen.tick(...frame.at(-doorX * 0.9 - frame.fw * 0.1, -frame.wh * 0.7), ...frame.at(-doorX * 0.9 - frame.fw * 0.1, -frame.wh * 0.5), strokeOf(1, key, 51));
   }
 
+  litWindows(kit, spec, frame);
   if (frame.chimney.length) {
     const [c0, c1, c2, c3] = frame.chimney;
     pen.edges(flat([c0, c3, c2, c1]), false, strokeOf(1, key, 52));
@@ -326,7 +352,7 @@ function drawTowerAt(kit: Kit, x: number, y: number, w: number, key: number, hea
   const all = towerPath(x, y, w);
   brush.wash(shapeOf([all], true), { id: "standing-ground", pigment: "paper", strength: 1, knockout: true, key });
   brush.wash(shapeOf([[x, y, x + w / 2, y, x + w / 2, y - 1.5 * w, x, y - 1.5 * w]], true), { id: "standing-shade", pigment: "stone", strength: 0.4, key });
-  brush.wash(shapeOf([[x + 0.62 * w, y - 1.5 * w, x, y - 2.4 * w, x - 0.62 * w, y - 1.5 * w]], true), { id: "standing-cap", pigment: "roof", strength: 0.55, key });
+  brush.wash(shapeOf([[x + 0.62 * w, y - 1.5 * w, x, y - 2.4 * w, x - 0.62 * w, y - 1.5 * w]], true), { id: "standing-cap", pigment: kit.mood.roof("roof"), strength: 0.55, key });
   if (heavy) brush.wash(shapeOf([all], true), { id: "standing-drum", pigment: "shadow", strength: 0.22, key });
   pen.edges(all, true, strokeOf(heavy ? 3 : 2, key, 1, { breaks: w > 8 }));
   pen.tick(x, y - 0.8 * w, x, y - 1.15 * w, strokeOf(1, key, 2));
@@ -365,7 +391,7 @@ export function gatehouseStanding(id: string, at: Point, x: number, y: number, w
       const lx = x - w / 2 + tw / 2;
       const rx = x + w / 2 - tw / 2;
       for (const [cx, extra] of [[lx, 0], [rx, 1]] as const) {
-        brush.wash(shapeOf([[cx + 0.62 * tw, y - 1.5 * tw, cx, y - 2.4 * tw, cx - 0.62 * tw, y - 1.5 * tw]], true), { id: "standing-cap", pigment: "roof", strength: 0.55, key: key + extra });
+        brush.wash(shapeOf([[cx + 0.62 * tw, y - 1.5 * tw, cx, y - 2.4 * tw, cx - 0.62 * tw, y - 1.5 * tw]], true), { id: "standing-cap", pigment: kit.mood.roof("roof"), strength: 0.55, key: key + extra });
       }
       pen.edges(body, true, strokeOf(3, key, 1, { breaks: false }));
       pen.edges(left, true, strokeOf(3, key, 2, { breaks: false }));
@@ -394,10 +420,10 @@ export function treeStanding(id: string, at: Point, x: number, y: number, r: num
     erase,
     draw: (kit) => {
       if (mode === "speck") {
-        kit.pen.line([x, y, x + 0.01, y], false, { id: "tree", weight: 1, rgb: GREEN_INK, alpha: 0.8, dash: "dots", key });
+        kit.pen.line([x, y, x + 0.01, y], false, { id: "tree", weight: 1, rgb: kit.mood.greenInk, alpha: 0.8, dash: "dots", key });
         return;
       }
-      kit.furniture.tree(kit.pen, kit.brush, x, y, r, "standing", key);
+      kit.furniture.tree(kit.pen, kit.brush, x, y, r, "standing", key, kit.mood);
     },
   };
 }

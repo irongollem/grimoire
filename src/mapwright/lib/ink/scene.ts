@@ -9,8 +9,10 @@ import { proceduralFurniture } from "@/mapwright/lib/ink/furniture";
 import { fadeMask, grainTile, granulationTile, groundOps, groundWash, paperOps } from "@/mapwright/lib/ink/groundWash";
 import { HAND_SPECS, cityness } from "@/mapwright/lib/ink/hands";
 import { inkGround } from "@/mapwright/lib/ink/inkGround";
+import { inkLights } from "@/mapwright/lib/ink/inkLights";
 import { inkStanding } from "@/mapwright/lib/ink/inkMonk";
 import { inkRoofs } from "@/mapwright/lib/ink/inkRoofs";
+import { moodSpec } from "@/mapwright/lib/ink/moods";
 import { labelAvoid, labelCandidates, labelOps, placeLabels } from "@/mapwright/lib/ink/labels";
 import { createOpList } from "@/mapwright/lib/ink/opList";
 import { PAINT_SPECS } from "@/mapwright/lib/ink/paints";
@@ -70,7 +72,9 @@ function momentFor(input: SceneInput, elevation: boolean): TownModel {
 export function buildScene(input: SceneInput): InkScene {
   const { model, t, view, size, seed, options, measure } = input;
   const parts = input.parts ?? { base: true, ink: true };
-  const hand = HAND_SPECS[options.hand];
+  const mood = moodSpec(options.mood, HAND_SPECS[options.hand]);
+  // Everything draws from the mood's hand: the sheet's own with the light's paper and ink.
+  const { hand } = mood;
   const paint = PAINT_SPECS[options.paint];
   const fonts = FONTS[options.hand];
   const sheet = makeSheet(view, size, seed);
@@ -90,19 +94,21 @@ export function buildScene(input: SceneInput): InkScene {
     t,
     sheet,
     hand,
+    mood,
     pen: parts.ink ? createPen(hand, sheet) : nullPen,
-    brush: parts.base ? createBrush(paint, hand, sheet) : nullBrush,
+    brush: parts.base ? createBrush(paint, mood, sheet) : nullBrush,
     furniture: proceduralFurniture,
     quality: input.quality,
     cliffs: input.cliffs,
   };
 
-  paperOps(sink, sheet, hand);
-  if (parts.base) groundOps(sink, town, sheet, hand, paint);
+  paperOps(sink, sheet, mood);
+  if (parts.base) groundOps(sink, town, sheet, mood, paint);
   inkGround(draw, sink);
   let standing = 0;
   if (elevation) standing = inkStanding(draw, sink).standing;
   else inkRoofs(draw, sink);
+  if (parts.ink) inkLights(draw, sink);
 
   const obstacles: Box[] = [];
   let plan: unknown = null;
@@ -124,22 +130,22 @@ export function buildScene(input: SceneInput): InkScene {
   const districts = bandOf(populationAt(model, t)) === "town" || bandOf(populationAt(model, t)) === "city";
   const named = () => labelCandidates(town, t, sheet, fonts).filter((c) => districts || c.kind !== "district");
   const lettering = options.labels
-    ? placeLabels(named(), obstacles, sheet, measure, hand, labelAvoid(town, t, sheet))
+    ? placeLabels(named(), obstacles, sheet, measure, hand, labelAvoid(town, t, sheet), mood.tones)
     : { placed: [], dropped: [] };
   // The halos cut the linework, so this follows everything else on the ink layer.
   labelOps(lettering.placed, sink, hand.paperRgb, cityness(sheet.k));
-  if (options.furniture) proceduralFurniture.draw(sink, plan, hand, draw.pen);
+  if (options.furniture) proceduralFurniture.draw(sink, plan, hand, draw.pen, mood.tones.rubric);
 
-  const ground = parts.base ? groundWash(town, t, sheet, paint) : null;
+  const ground = parts.base ? groundWash(town, t, sheet, paint, mood) : null;
   return {
     width: size.width,
     height: size.height,
     layers: list.layers,
     images: {
       ground: ground ?? undefined,
-      fade: fadeMask(sheet, hand),
-      grain: grainTile(seed),
-      granulation: parts.base && paint.granulation ? granulationTile(seed) : undefined,
+      fade: fadeMask(sheet, mood),
+      grain: grainTile(seed, mood),
+      granulation: parts.base && paint.granulation ? granulationTile(seed, mood) : undefined,
     },
     placed: lettering.placed,
     dropped: lettering.dropped,

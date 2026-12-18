@@ -7,7 +7,7 @@ import { cityness } from "@/mapwright/lib/ink/hands";
 import { flat, isDraft, pathLength, pointAlong, ribbon, touches, viewRect, washShape } from "@/mapwright/lib/ink/inkGeometry";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
-import type { DrawInput, OpSink, Rgb } from "@/mapwright/lib/ink/types";
+import type { DrawInput, OpSink } from "@/mapwright/lib/ink/types";
 import { chaikin } from "@/mapwright/lib/polyline";
 import { idAt, quantise } from "@/mapwright/lib/town/params";
 import { roadRunsAt } from "@/mapwright/lib/town/view";
@@ -22,7 +22,6 @@ const STONES = stage("ink.ground.stones");
 const FILL_FLOOR = [1.2, 2.2, 3, 4.2] as const;
 /** At a city's height the floors grow by this much: a street is a pale lane the blocks stand either side of. */
 const CITY_WIDEN = 0.7;
-const TRAIL_INK: Rgb = [86, 58, 34];
 const JUNCTION_CELL = 20;
 /** Units: where a retouch may start from a road's end, how far it may run, and how often one is tried. */
 const RETOUCH_ENDS = 12;
@@ -156,7 +155,7 @@ export function inkRoads(input: DrawInput, sink: OpSink): void {
     pen.line(run.units, false, {
       id: idAt("trail:", x, y),
       weight: 1,
-      rgb: TRAIL_INK,
+      rgb: input.mood.trailInk,
       alpha: 0.9,
       dash: hand.trail.style === "dots" ? "dots" : hand.trail.dash.map((metres) => Math.max(1.2, sheet.len(metres))),
       key: keyAt(x, y, 5),

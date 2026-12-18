@@ -10,6 +10,8 @@ import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import { inkWall } from "@/mapwright/lib/ink/inkWalls";
 import { TREE_STRIDE } from "@/mapwright/lib/ink/townIndex";
 import { houseCentre, monkCrowd, monkLevel, monkRadius, selectElders, thin, type MonkLevel } from "@/mapwright/lib/ink/monkSelect";
+import { lightGlow } from "@/mapwright/lib/ink/inkLights";
+import { LIT_WINDOW, type MoodSpec } from "@/mapwright/lib/ink/moods";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
 import type { Box, DrawInput, OpSink, PenStroke, Sheet, Weight } from "@/mapwright/lib/ink/types";
 import {
@@ -429,14 +431,38 @@ function pendingGrid(): { overlaps(box: Box): boolean; add(box: Box): void; clea
   };
 }
 
+/** Each lit window as a warm rectangle with a soft glow about it. */
+function litMarks(sink: OpSink, rects: readonly number[], mood: MoodSpec): void {
+  if (!rects.length) return;
+  const paths: number[][] = [];
+  const glow: number[] = [];
+  for (let i = 0; i < rects.length; i += 8) {
+    paths.push(rects.slice(i, i + 8));
+    glow.push((rects[i] + rects[i + 2]) / 2, (rects[i + 1] + rects[i + 5]) / 2, rects[i + 2] - rects[i]);
+  }
+  lightGlow(sink, glow, mood);
+  sink.push("ink", { t: "fill", shape: shapeOf(paths, true), rgb: LIT_WINDOW, alpha: 0.95 });
+}
+
 /**
  * Draws the standing town: back to front, each footprint lifted off the ink first. Things whose boxes do
  * not touch share one batch of ink, so a city of thousands is a few hundred ops, not thousands.
  */
 export function inkStanding(input: DrawInput, sink: OpSink): { standing: number } {
-  const { sheet, hand, pen, brush, furniture } = input;
+  const { sheet, hand, pen, brush, furniture, mood } = input;
   const plan = planTown(input);
-  const kit: Kit = { pen, brush, furniture, hand, seed: sheet.seed };
+  const windows: number[] = [];
+  const kit: Kit = {
+    pen,
+    brush,
+    furniture,
+    hand,
+    mood,
+    seed: sheet.seed,
+    lit: (x0, y0, x1, y1) => {
+      windows.push(x0, y0, x1, y0, x1, y1, x0, y1);
+    },
+  };
   groundOf(input, sink, plan);
   pen.flush(sink, "ink");
 
@@ -447,6 +473,9 @@ export function inkStanding(input: DrawInput, sink: OpSink): { standing: number 
     if (lift.length) sink.push("ink", { t: "fill", shape: shapeOf(lift, true), rgb: hand.paperRgb, alpha: 1, erase: true });
     lift.length = 0;
     pen.flush(sink, "ink");
+    // The windows go over the walls they light, and under what stands in front: the next batch lifts them.
+    litMarks(sink, windows, mood);
+    windows.length = 0;
     pending.clear();
   };
   for (const thing of things) {

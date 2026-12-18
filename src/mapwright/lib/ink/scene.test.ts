@@ -7,7 +7,7 @@ import type { InkScene } from "@/mapwright/lib/ink/types";
 import { generateTown } from "@/mapwright/lib/town/generate";
 import { bornForPopulation } from "@/mapwright/lib/town/params";
 import { sheetFor } from "@/mapwright/lib/town/view";
-import { HANDS, PAINTS, type InkOptions } from "@/mapwright/public/ink";
+import { HANDS, PAINTS, type InkOptions, DEFAULT_MOOD } from "@/mapwright/public/ink";
 import type { TownModel } from "@/mapwright/public/town";
 
 const SIZE = { width: 1600, height: 1131 };
@@ -15,6 +15,7 @@ const SIZE = { width: 1600, height: 1131 };
 const options = (over: Partial<InkOptions> = {}): InkOptions => ({
   hand: "surveyor",
   paint: "watercolour",
+  mood: DEFAULT_MOOD,
   units: "feet",
   labels: true,
   furniture: true,

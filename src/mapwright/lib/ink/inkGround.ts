@@ -16,7 +16,6 @@ import { inkWalls } from "@/mapwright/lib/ink/inkWalls";
 import { inkWoods } from "@/mapwright/lib/ink/inkWoods";
 import { inkWater, washWater } from "@/mapwright/lib/ink/inkWater";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
-import { GREEN_INK } from "@/mapwright/lib/ink/palette";
 import type { DrawInput, OpSink } from "@/mapwright/lib/ink/types";
 import { chaikin } from "@/mapwright/lib/polyline";
 import { idAt, quantise } from "@/mapwright/lib/town/params";
@@ -70,20 +69,22 @@ function relief(input: DrawInput, sink: OpSink): void {
   pen.flush(sink, "ink");
 }
 
-function fieldWash(shade: number): { pigment: "straw" | "green" | "earth"; strength: number } {
+function fieldWash(shade: number, spring: boolean): { pigment: "straw" | "green" | "earth"; strength: number } {
+  // Spring has more of the fields sown and coming up green.
+  if (spring && shade < 0.45) return { pigment: "green", strength: 0.3 };
   if (shade < 0.3) return { pigment: "straw", strength: 0.3 };
   if (shade < 0.62) return { pigment: "green", strength: 0.27 };
   return { pigment: "earth", strength: shade < 0.85 ? 0.22 : 0.12 };
 }
 
 function fields(input: DrawInput, sink: OpSink): void {
-  const { town, sheet, hand, pen, brush } = input;
+  const { town, sheet, hand, pen, brush, mood } = input;
   const rect = viewRect(sheet, 60);
   const draft = isDraft(input);
   const near = town.outskirts.fields.filter((field) => field.ring.length >= 3 && touches(rect, field.ring));
   for (const field of near) {
     const [x, y] = field.ring[0];
-    brush.wash(washShape([sheet.ring(field.ring, 0)]), { id: idAt("field:", x, y), ...fieldWash(field.shade), key: key(x, y) });
+    brush.wash(washShape([sheet.ring(field.ring, 0)]), { id: idAt("field:", x, y), ...fieldWash(field.shade, mood.mood.season === "spring"), key: key(x, y) });
   }
   for (const field of near) {
     const [x, y] = field.ring[0];
@@ -102,7 +103,7 @@ function fields(input: DrawInput, sink: OpSink): void {
     pen.line(sheet.ring(field.ring, hand.wobble), true, {
       id: idAt("fieldedge:", x, y),
       weight: 1,
-      rgb: GREEN_INK,
+      rgb: mood.greenInk,
       alpha: 0.62,
       breaks: true,
       key: key(x, y, 1),
@@ -115,7 +116,7 @@ function fields(input: DrawInput, sink: OpSink): void {
     pen.line(sheet.ring(chaikin(hedge.points, 1), hand.wobble), false, {
       id: idAt("hedge:", x, y),
       weight: 1,
-      rgb: GREEN_INK,
+      rgb: mood.greenInk,
       alpha: 0.7,
       dash: HEDGE_DASH,
       breaks: true,
@@ -165,7 +166,7 @@ function furrows(ring: readonly Point[]): [number, number, number, number][] {
 }
 
 function gardens(input: DrawInput, sink: OpSink): void {
-  const { town, sheet, hand, pen, brush } = input;
+  const { town, sheet, hand, pen, brush, mood } = input;
   const rect = viewRect(sheet, 20);
   const draft = isDraft(input);
   const tones: { paths: number[][] }[] = [{ paths: [] }, { paths: [] }];
@@ -180,7 +181,7 @@ function gardens(input: DrawInput, sink: OpSink): void {
     pen.line(sheet.ring(garden.ring, hand.wobble), true, {
       id: idAt("garden:", x, y),
       weight: 0,
-      rgb: GREEN_INK,
+      rgb: mood.greenInk,
       alpha: 0.55,
       key: key(x, y),
     });

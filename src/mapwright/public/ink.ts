@@ -1,12 +1,29 @@
 /*
- * What a caller chooses about the drawing of a town (#1456, story 4). A hand and a paint change the drawing and
- * never the map; neither reaches the generator.
+ * What a caller chooses about the drawing of a town (#1456, story 4). A hand, a paint and a mood change the drawing
+ * and never the map; none reaches the generator.
  */
 export const HANDS = ["surveyor", "quill", "monk"] as const;
 export type Hand = (typeof HANDS)[number];
 
 export const PAINTS = ["watercolour", "flat", "ink"] as const;
 export type Paint = (typeof PAINTS)[number];
+
+/** The mood is a finish like the paint: it changes the drawing and never the map. */
+export const LIGHTS = ["day", "dusk", "night"] as const;
+export type Light = (typeof LIGHTS)[number];
+export const SEASONS = ["spring", "summer", "autumn", "winter"] as const;
+export type Season = (typeof SEASONS)[number];
+export const WATER_KINDS = ["water", "ice", "lava"] as const;
+export type WaterKind = (typeof WATER_KINDS)[number];
+
+export interface Mood {
+  light: Light;
+  season: Season;
+  water: WaterKind;
+}
+
+/** What a recipe without a mood draws: the drawing before moods existed. */
+export const DEFAULT_MOOD: Mood = { light: "day", season: "summer", water: "water" };
 
 export type MapUnits = "feet" | "metres";
 
@@ -21,6 +38,7 @@ export interface InkPin {
 export interface InkOptions {
   hand: Hand;
   paint: Paint;
+  mood: Mood;
   units: MapUnits;
   labels: boolean;
   furniture: boolean;

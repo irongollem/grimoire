@@ -6,11 +6,11 @@
  * the view grows; what belongs to the sheet itself (fade, stains, foxing, grain) is keyed by sheet units.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
-import type { HandSpec } from "@/mapwright/lib/ink/hands";
+import type { MoodSpec } from "@/mapwright/lib/ink/moods";
 import { valueNoise2 } from "@/mapwright/lib/ink/inkNoise";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
 import type { PaintSpec } from "@/mapwright/lib/ink/paints";
-import { INK, mix, PIGMENTS } from "@/mapwright/lib/ink/palette";
+import { mix } from "@/mapwright/lib/ink/palette";
 import type { OpSink, RasterImage, Rgb, Sheet } from "@/mapwright/lib/ink/types";
 import { clamp, smoothstep } from "@/mapwright/lib/town/params";
 import { exp } from "@/mapwright/lib/transcendental";
@@ -31,18 +31,6 @@ const STAIN = stage("ink.stain");
 const FOX = stage("ink.fox");
 const GRAIN = stage("ink.grain");
 const GRANULE = stage("ink.granule");
-
-/** The design canvas's meadow and waterside greens: clearer than any mix of the sheet's pigments. */
-const LUSH: Rgb = [168, 186, 120];
-const WATERSIDE: Rgb = [146, 178, 122];
-const BLOOM_EDGE = mix(PIGMENTS.green, INK.surveyor, 0.4);
-/** The river's colour in its banks: bluer than the water, or it dries to a grey band. */
-const BLEED: Rgb = [92, 140, 146];
-const STAIN_TONE = mix(PIGMENTS.earth, INK.quill, 0.4);
-const BURN = mix(PIGMENTS.roof, INK.quill, 0.5);
-const GRAIN_TONE = mix(INK.quill, PIGMENTS.roof, 0.15);
-/** Olive brown: a greyer speck hazes every colour under it. */
-const GRANULE_TONE: Rgb = [70, 62, 40];
 
 /** Metres over which the greening by water falls to 1/e. */
 const WATER_REACH = 85;
@@ -129,7 +117,7 @@ function waterDistance(water: readonly WaterBody[], sheet: Sheet, cols: number, 
 }
 
 /** The ground's colour wash, to be stretched over the sheet; null for a paint without one. */
-export function groundWash(town: TownModel, t: number, sheet: Sheet, paint: PaintSpec): RasterImage | null {
+export function groundWash(town: TownModel, t: number, sheet: Sheet, paint: PaintSpec, mood: MoodSpec): RasterImage | null {
   if (!paint.ground) return null;
   const { reach, height, cover } = town.ground;
   const cols = Math.round(sheet.width / CELL);
@@ -138,15 +126,19 @@ export function groundWash(town: TownModel, t: number, sheet: Sheet, paint: Pain
   const rgba = new Uint8ClampedArray(cols * rows * 4);
   const seed = sheet.seed;
   const [broad, fine] = paint.variance;
+  const { lush, waterside } = mood.ground;
+  const earth = mood.pigment("earth");
 
   raster(sheet, (x, y, at) => {
     const mx = sheet.view.cx + (x - sheet.width / 2) / sheet.k;
     const my = sheet.view.cy + (y - sheet.height / 2) / sheet.k;
-    let tone = mix(PIGMENTS.straw, LUSH, valueNoise2(seed, TONE, mx / 240, my / 240) * 1.3 - 0.15);
-    tone = mix(tone, WATERSIDE, exp(-water[at] / WATER_REACH) * 0.7);
-    tone = mix(tone, LUSH, sample(cover, mx, my) * 0.6);
+    let tone = mix(mood.pigment("straw"), lush, valueNoise2(seed, TONE, mx / 240, my / 240) * 1.3 - 0.15);
+    tone = mix(tone, waterside, exp(-water[at] / WATER_REACH) * 0.7);
+    tone = mix(tone, lush, sample(cover, mx, my) * 0.6);
     const worn = 1 - smoothstep(t - 0.12, t + 0.06, sample(reach, mx, my));
-    tone = mix(tone, PIGMENTS.earth, worn * 0.85);
+    tone = mix(tone, earth, worn * 0.85);
+    // Snow lies thinner where the town has trodden it, so the streets stay legible as darker lines.
+    if (mood.snow > 0) tone = mix(tone, mood.snowTone, mood.snow * (1 - worn * 0.6));
 
     // Light from the north west: ground rising to the south east faces it.
     const step = height.step / 2;
@@ -170,14 +162,15 @@ export function groundWash(town: TownModel, t: number, sheet: Sheet, paint: Pain
 }
 
 /** The sheet's edge, to be stretched over the drawing: paper, ragged, burnt brown in the hands that do. */
-export function fadeMask(sheet: Sheet, hand: HandSpec): RasterImage {
+export function fadeMask(sheet: Sheet, mood: MoodSpec): RasterImage {
+  const { hand } = mood;
   const cols = Math.round(sheet.width / CELL);
   const rows = Math.round(sheet.height / CELL);
   const rgba = new Uint8ClampedArray(cols * rows * 4);
   raster(sheet, (x, y, at) => {
     const { depth, cover, fade } = fadeAt(sheet, x, y);
     const burn = hand.paper.edgeBurn * (1 - smoothstep(0, fade * 0.45, depth));
-    const [r, g, b] = mix(hand.paperRgb, BURN, burn);
+    const [r, g, b] = mix(hand.paperRgb, mood.ground.burn, burn);
     rgba.set([r, g, b, cover * 255], 4 * at);
   });
   return { cols, rows, rgba };
@@ -192,13 +185,13 @@ function tile(tone: Rgb, alphaAt: (x: number, y: number) => number): RasterImage
 }
 
 /** Faint tooth of the paper, with a fleck here and there. */
-export function grainTile(seed: Seed): RasterImage {
-  return tile(GRAIN_TONE, (x, y) => rand01(seed, GRAIN, x, y) * 14 + (rand01(seed, GRAIN, x >> 2, y >> 1, 1) > 0.93 ? 10 : 0));
+export function grainTile(seed: Seed, mood: MoodSpec): RasterImage {
+  return tile(mood.ground.grain, (x, y) => rand01(seed, GRAIN, x, y) * 14 + (rand01(seed, GRAIN, x >> 2, y >> 1, 1) > 0.93 ? 10 : 0));
 }
 
 /** Pigment settling into the paper's hollows: mostly nothing, then clumps. */
-export function granulationTile(seed: Seed): RasterImage {
-  return tile(GRANULE_TONE, (x, y) => {
+export function granulationTile(seed: Seed, mood: MoodSpec): RasterImage {
+  return tile(mood.ground.granule, (x, y) => {
     const v = rand01(seed, GRANULE, x >> 1, y >> 1) * 0.6 + rand01(seed, GRANULE, x, y, 1) * 0.4;
     return v > 0.64 ? (v - 0.64) * 120 : 0;
   });
@@ -229,7 +222,7 @@ function bloomRim(x: number, y: number, r: number, roll: (extra: number) => numb
 }
 
 /** One bloom to a cell of a lattice on the map, the cell doubling as the view widens so there are never more. */
-function blooms(sink: OpSink, sheet: Sheet, paper: Rgb, most: number): void {
+function blooms(sink: OpSink, sheet: Sheet, paper: Rgb, edge: Rgb, most: number): void {
   const wide = sheet.width / sheet.k;
   const tall = sheet.height / sheet.k;
   const left = sheet.view.cx - wide / 2;
@@ -261,17 +254,47 @@ function blooms(sink: OpSink, sheet: Sheet, paper: Rgb, most: number): void {
         ],
       });
       sink.push("ground", { t: "fill", shape, rgb: paper, alpha: 0.1 });
-      sink.push("ground", { t: "stroke", shape, rgb: BLOOM_EDGE, alpha: 0.09, width: 2.2, cap: "round", join: "round" });
+      sink.push("ground", { t: "stroke", shape, rgb: edge, alpha: 0.09, width: 2.2, cap: "round", join: "round" });
       laid += 1;
     }
   }
 }
 
+/** Lava lights what is round it, in every paint: wide faint bands along its course or shore, widest first. */
+function lavaGlow(sink: OpSink, town: TownModel, sheet: Sheet, mood: MoodSpec): void {
+  const { glow } = mood;
+  if (!glow) return;
+  for (const body of town.water) {
+    const course = body.course;
+    const river = body.kind === "river" && course && course.points.length >= 2;
+    const lines = river ? [course.points] : body.banks;
+    const own = river ? (2 * course.halfWidth.reduce((sum, half) => sum + half, 0)) / course.halfWidth.length : 0;
+    for (const line of lines) {
+      if (line.length < 2) continue;
+      const shape = shapeOf([sheet.ring(line, 0)], !river && line.length > 2);
+      for (const band of glow.bands) {
+        sink.push("ground", {
+          t: "stroke",
+          shape,
+          rgb: glow.rgb,
+          alpha: band.alpha,
+          width: sheet.len(own + 2 * band.reach),
+          cap: "round",
+          join: "round",
+        });
+      }
+    }
+  }
+}
+
 /** The "ground" layer. The caller supplies the images `groundWash` and `granulationTile` make. */
-export function groundOps(sink: OpSink, town: TownModel, sheet: Sheet, hand: HandSpec, paint: PaintSpec): void {
-  if (!paint.ground) return;
+export function groundOps(sink: OpSink, town: TownModel, sheet: Sheet, mood: MoodSpec, paint: PaintSpec): void {
+  if (!paint.ground) {
+    lavaGlow(sink, town, sheet, mood);
+    return;
+  }
   sink.push("ground", { t: "image", image: "ground", tile: false, alpha: 1 });
-  if (paint.blooms > 0) blooms(sink, sheet, hand.paperRgb, paint.blooms);
+  if (paint.blooms > 0) blooms(sink, sheet, mood.hand.paperRgb, mood.ground.bloomEdge, paint.blooms);
   if (paint.granulation) sink.push("ground", { t: "image", image: "granulation", tile: true, alpha: 1 });
   for (const body of town.water) {
     const course = body.course;
@@ -282,7 +305,7 @@ export function groundOps(sink: OpSink, town: TownModel, sheet: Sheet, hand: Han
       sink.push("ground", {
         t: "stroke",
         shape,
-        rgb: BLEED,
+        rgb: mood.ground.bleed,
         alpha: bleed.alpha,
         width: sheet.len(width * bleed.width),
         cap: "round",
@@ -290,11 +313,14 @@ export function groundOps(sink: OpSink, town: TownModel, sheet: Sheet, hand: Han
       });
     }
   }
+  lavaGlow(sink, town, sheet, mood);
 }
 
 /** The sheet itself: its colour and stains below, the faded edge, then grain and foxing over everything. */
-export function paperOps(sink: OpSink, sheet: Sheet, hand: HandSpec): void {
+export function paperOps(sink: OpSink, sheet: Sheet, mood: MoodSpec): void {
   const { width, height, seed } = sheet;
+  const { hand } = mood;
+  const stainTone = mood.ground.stain;
   sink.push("paper", {
     t: "fill",
     shape: shapeOf([[0, 0, width, 0, width, height, 0, height]], true),
@@ -311,9 +337,9 @@ export function paperOps(sink: OpSink, sheet: Sheet, hand: HandSpec): void {
       r0: 0,
       r1: (0.12 + 0.3 * roll(2)) * width,
       stops: [
-        [0, STAIN_TONE, 0.05 + 0.06 * roll(3)],
-        [0.7, STAIN_TONE, 0.03],
-        [1, STAIN_TONE, 0],
+        [0, stainTone, 0.05 + 0.06 * roll(3)],
+        [0.7, stainTone, 0.03],
+        [1, stainTone, 0],
       ],
     });
   }
@@ -325,6 +351,6 @@ export function paperOps(sink: OpSink, sheet: Sheet, hand: HandSpec): void {
       const roll = (extra: number) => rand01(seed, FOX, i, 0, extra);
       xyr.set([roll(0) * width, roll(1) * height, 0.4 + 1.5 * roll(2) * roll(3)], 3 * i);
     }
-    sink.push("overlay", { t: "discs", xyr, rgb: STAIN_TONE, alpha: 0.3 });
+    sink.push("overlay", { t: "discs", xyr, rgb: stainTone, alpha: 0.3 });
   }
 }

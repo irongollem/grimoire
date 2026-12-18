@@ -14,6 +14,7 @@ import { fakeMeasurer } from "@/mapwright/lib/ink/opList";
 import type { CanvasLike } from "@/mapwright/lib/ink/render";
 import { recordingCanvases } from "@/mapwright/lib/ink/testCanvas";
 import { testTown } from "@/mapwright/lib/ink/testTown";
+import { DEFAULT_MOOD } from "@/mapwright/public/ink";
 import type { TownModel } from "@/mapwright/public/town";
 
 const job = (over: Partial<RenderJob> = {}, options: Partial<RenderJob["options"]> = {}): RenderJob => ({
@@ -29,7 +30,7 @@ const job = (over: Partial<RenderJob> = {}, options: Partial<RenderJob["options"
     greenery: 0.5,
     locks: [],
   },
-  options: { hand: "surveyor", paint: "flat", units: "feet", labels: true, furniture: true, pins: [], title: {}, ...options },
+  options: { hand: "surveyor", paint: "flat", mood: DEFAULT_MOOD, units: "feet", labels: true, furniture: true, pins: [], title: {}, ...options },
   size: { width: 400, height: 283 },
   pixelRatio: 2,
   view: { cx: 0, cy: 0, width: 420 },
@@ -89,6 +90,21 @@ describe("the ink runner", () => {
     expect(painted.view.width).toBeGreaterThan(bare.view.width);
   });
 
+  it("frames the sheet on the recipe's pins and lock rings when no view is given", async () => {
+    // Bug: pins and lock rings never handed to sheetFor, so after a Reroll a pin beside the town is cut off the
+    // sheet and clamped to its edge on Keep.
+    const { run } = harness();
+    const bare = await run(job({ view: null }));
+    const edge = bare.view.cx + bare.view.width / 2;
+    const pin = { id: "p", kind: "place" as const, x: edge + 20, y: bare.view.cy };
+    const pinned = await run(job({ view: null, recipe: { ...job().recipe, pins: [pin] } }));
+    expect(pinned.view.cx + pinned.view.width / 2).toBeGreaterThanOrEqual(pin.x);
+    const ring: [number, number][] = [[edge + 5, 0], [edge + 28, 0], [edge + 28, 20], [edge + 5, 20]];
+    const lock = { id: "l", ring, roads: [], lots: [], buildings: [], landmarks: [], squares: [], trees: [], names: {}, walls: [] };
+    const locked = await run(job({ view: null, recipe: { ...job().recipe, locks: [lock] } }));
+    expect(locked.view.cx + locked.view.width / 2).toBeGreaterThanOrEqual(edge + 28);
+  });
+
   it("takes a lock from the recipe's town and draws nothing", async () => {
     // Bug: the lock job painting a picture, or locking from a town other than the recipe's.
     const { run, made, generate } = harness();
@@ -145,6 +161,22 @@ describe("the ink runner", () => {
     await run(job({}, { paint: "watercolour", labels: false }));
     expect(latest().base).toBe(painted.base);
     expect(latest().ink).not.toBe(painted.ink);
+  });
+
+  it("redraws both layers for a new mood, and never regrows the town (bug: a night picture served from the day's cache, or a mood rebuilding the model)", async () => {
+    const { run, latest, generate } = harness();
+    for (const mood of [
+      { ...DEFAULT_MOOD, light: "night" as const },
+      { ...DEFAULT_MOOD, season: "winter" as const },
+      { ...DEFAULT_MOOD, water: "lava" as const },
+    ]) {
+      await run(job());
+      const first = latest();
+      await run(job({}, { mood }));
+      expect(latest().base).not.toBe(first.base);
+      expect(latest().ink).not.toBe(first.ink);
+    }
+    expect(generate).toHaveBeenCalledTimes(1);
   });
 
   it("redraws both layers when the town has grown", async () => {

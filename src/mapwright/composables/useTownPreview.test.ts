@@ -158,4 +158,12 @@ describe("useTownPreview marks", () => {
     expect(await asked).toEqual({ id: "l" });
     expect(canvas.width).toBe(before);
   });
+
+  it("restyles one mood field and keeps the others (bug: choosing Night resets the season and the water)", async () => {
+    const { preview } = host();
+    preview.open({ ...recipe, mood: { light: "day", season: "winter", water: "ice" } }, { name: "Oakford", units: "feet" });
+    preview.restyle({ mood: { light: "night" } });
+    expect(preview.recipe.value?.mood).toEqual({ light: "night", season: "winter", water: "ice" });
+    expect((ink.calls[ink.calls.length - 1].job as unknown as { options: { mood: unknown } }).options.mood).toEqual({ light: "night", season: "winter", water: "ice" });
+  });
 });

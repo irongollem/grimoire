@@ -27,6 +27,7 @@ const stored = (town: object = {}, rest: object = {}) => ({
   maker: "town",
   hand: "quill",
   paint: "flat",
+  mood: { light: "night", season: "winter", water: "ice" },
   town: { seed: 7, ...town },
   ...rest,
 });
@@ -62,10 +63,11 @@ describe("parsePlaceRecipe", () => {
   });
 
   it("fills what is missing (bug: a slider reads undefined or NaN and the town comes out empty)", () => {
-    expect(parsePlaceRecipe(stored({ sprawl: NaN, population: -5, order: "x" }, { hand: "crayon", paint: 3 }))).toEqual({
+    expect(parsePlaceRecipe(stored({ sprawl: NaN, population: -5, order: "x" }, { hand: "crayon", paint: 3, mood: 4 }))).toEqual({
       maker: "town",
       hand: "surveyor",
       paint: "watercolour",
+      mood: { light: "day", season: "summer", water: "water" },
       town: {
         seed: 7,
         strokes: [],
@@ -229,6 +231,27 @@ describe("brush limits", () => {
   });
 });
 
+
+describe("the mood of a recipe", () => {
+  const mood = (m: unknown) => parsePlaceRecipe(stored({}, { mood: m }))!.mood;
+
+  it("reads a recipe stored before moods as the default (bug: an old map comes back at night or with no mood to draw)", () => {
+    const old = { maker: "town", hand: "quill", paint: "flat", town: { seed: 7 } };
+    expect(parsePlaceRecipe(old)!.mood).toEqual({ light: "day", season: "summer", water: "water" });
+    expect(mood("night")).toEqual({ light: "day", season: "summer", water: "water" });
+  });
+
+  it("falls back one field at a time (bug: one bad value throws away the other two choices)", () => {
+    expect(mood({ light: "dark", season: "autumn", water: "lava" })).toEqual({ light: "day", season: "autumn", water: "lava" });
+    expect(mood({ light: "dusk", season: "monsoon", water: "lava" })).toEqual({ light: "dusk", season: "summer", water: "lava" });
+    expect(mood({ light: "dusk", season: "spring", water: "mud" })).toEqual({ light: "dusk", season: "spring", water: "water" });
+  });
+
+  it("round-trips through what the database holds (bug: keeping a map drops its mood)", () => {
+    const recipe = parsePlaceRecipe(stored())!;
+    expect(parsePlaceRecipe(JSON.parse(JSON.stringify(recipe)))!.mood).toEqual({ light: "night", season: "winter", water: "ice" });
+  });
+});
 
 describe("a recipe read from a reactive row", () => {
   it("can be sent to the drawing worker (bug: a kept map with paint or pins never draws again)", () => {

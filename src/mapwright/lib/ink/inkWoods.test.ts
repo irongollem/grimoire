@@ -1,3 +1,5 @@
+import { DEFAULT_MOOD } from "@/mapwright/public/ink";
+import { moodSpec } from "@/mapwright/lib/ink/moods";
 import { describe, expect, it } from "vitest";
 import { createBrush } from "@/mapwright/lib/ink/brush";
 import { proceduralFurniture } from "@/mapwright/lib/ink/furniture";
@@ -25,7 +27,7 @@ function drawn(trees: number[], width: number, paint: Paint = "watercolour") {
   const town = testTown();
   const hand = HAND_SPECS.surveyor;
   const sheet = makeSheet({ cx: 20, cy: 20, width }, SIZE, TEST_SEED);
-  const brush = createBrush(PAINT_SPECS[paint], hand, sheet);
+  const brush = createBrush(PAINT_SPECS[paint], moodSpec(DEFAULT_MOOD, hand), sheet);
   const list = createOpList();
   inkWoods(
     {
@@ -33,6 +35,7 @@ function drawn(trees: number[], width: number, paint: Paint = "watercolour") {
       t: 1,
       sheet,
       hand,
+      mood: moodSpec(DEFAULT_MOOD, hand),
       pen: spyPen(),
       brush,
       furniture: proceduralFurniture,

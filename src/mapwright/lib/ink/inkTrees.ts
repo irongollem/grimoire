@@ -4,7 +4,6 @@
  */
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import type { Roofing } from "@/mapwright/lib/ink/inkRoofs";
-import { GREEN_INK } from "@/mapwright/lib/ink/palette";
 import { TREE_STRIDE } from "@/mapwright/lib/ink/townIndex";
 import type { OpSink } from "@/mapwright/lib/ink/types";
 import { TREE_KINDS, type TownModel } from "@/mapwright/public/town";
@@ -13,7 +12,7 @@ import { TREE_KINDS, type TownModel } from "@/mapwright/public/town";
 const TINY_CROWN = 1.6;
 const ORCHARD_CROWN = 0.8;
 export function inkTrees(roofing: Roofing, town: TownModel, sink: OpSink): void {
-  const { sheet, hand, pen, furniture } = roofing.input;
+  const { sheet, hand, pen, furniture, mood } = roofing.input;
   const { trees } = town.outskirts;
   const count = Math.floor(trees.length / TREE_STRIDE);
   if (!count) return;
@@ -30,11 +29,11 @@ export function inkTrees(roofing: Roofing, town: TownModel, sink: OpSink): void 
     const orchard = kind === "orchard";
     const sr = r * k * (orchard ? ORCHARD_CROWN : 1);
     if (sr >= TINY_CROWN) {
-      furniture.tree(pen, roofing.brush, sheet.x(x), sheet.y(y), sr, orchard ? "disc" : hand.tree, keyAt(x, y, 7));
+      furniture.tree(pen, roofing.brush, sheet.x(x), sheet.y(y), sr, orchard ? "disc" : hand.tree, keyAt(x, y, 7), mood);
     } else {
       dots.push(sheet.x(x), sheet.y(y), Math.max(0.6, sr));
     }
   }
-  if (dots.length) sink.push("ink", { t: "discs", xyr: Float32Array.from(dots), rgb: GREEN_INK, alpha: 0.8 });
+  if (dots.length) sink.push("ink", { t: "discs", xyr: Float32Array.from(dots), rgb: mood.greenInk, alpha: mood.bare ? 0.5 : 0.8 });
   roofing.commit();
 }
