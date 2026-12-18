@@ -131,10 +131,9 @@ export function claimLandmarks(input: { recipe: TownRecipe; ground: Ground; fram
       angle,
       radius,
       pin,
-      // A pinned one stands from the founding, in its earliest form: the DM asked to see it.
-      stages: STAGES[kind].map(([form, raw], i) =>
-        landmarkStage(kind, form, at, angle, pin !== null && i === 0 ? 0 : raw),
-      ),
+      // Dated as a generated one is, so a pin taken from a landmark where it stands moves no street that is laid for its
+      // door; generate.ts stands a pinned one from the founding in its earliest form: the DM asked to see it.
+      stages: STAGES[kind].map(([form, raw]) => landmarkStage(kind, form, at, angle, raw)),
     });
     reserves.push({ x: at[0], y: at[1], r: radius });
   }
@@ -183,10 +182,12 @@ export function claimLandmarks(input: { recipe: TownRecipe; ground: Ground; fram
   }
 
   /**
-   * The angle a pinned landmark takes. Drawn from the pin's id alone, because the centre, the plaza and the
-   * proposed river all move with the seed. Only water the DM drew outranks that, for what stands on a bank.
+   * The angle a pinned landmark takes: the one the pin holds, when it came from a landmark the model drew (`Pin.angle`),
+   * so that a landmark pinned where it stands stands as it did. Else drawn from the pin's id alone, because the centre,
+   * the plaza and the proposed river all move with the seed. Only water the DM drew outranks that, for what stands on a bank.
    */
-  function pinnedAngle(kind: LandmarkKind, at: Point, id: string): number {
+  function pinnedAngle(kind: LandmarkKind, at: Point, id: string, held: number | undefined): number {
+    if (held !== undefined) return held;
     if (kind === "well") return 0;
     const water = kind === "mill" || kind === "docks" ? drawnWater(at) : null;
     if (water) return facing(water[0] - at[0], water[1] - at[1]);
@@ -204,7 +205,7 @@ export function claimLandmarks(input: { recipe: TownRecipe; ground: Ground; fram
         notes.push({ kind: "pin-unreachable", ref: pin.id });
         continue;
       }
-      claim(kind, at, pinnedAngle(kind, at, pin.id), pin.id);
+      claim(kind, at, pinnedAngle(kind, at, pin.id, pin.angle), pin.id);
     } else if (kind === "place") reserves.push({ x: pin.x, y: pin.y, r: PLACE_RADIUS });
     else continue;
     if (ground.waterGap(pin.x, pin.y) <= 0) notes.push({ kind: "pin-in-water", ref: pin.id });

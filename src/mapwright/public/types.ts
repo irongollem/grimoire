@@ -56,6 +56,22 @@ export interface Stroke<K extends StrokeKind = StrokeKind> {
   radius: number;
 }
 
+/**
+ * A house a pin holds in place (a "house" pin, "Make this a place", #1456): all it takes to stand the same
+ * building again in a town grown from another seed. Metres, like everything stored. parts[0] is the house and any
+ * after it wings; the lot is the land it stands on and the side that fronts the street.
+ */
+export interface PinnedHouse {
+  parts: { ring: Point[]; ridge: [Point, Point]; role: string }[];
+  lot: { ring: Point[]; frontage: [Point, Point]; /** The croft behind the house, when it had one. */ garden?: Point[] };
+  use: "house" | "farm";
+  zone: "core" | "mid" | "outer" | "farm";
+  /** 0..1, the roof wash. */
+  shade: number;
+  /** When it came to be on the born clock. Absent: it stands from the founding, whatever the population. */
+  born?: number;
+}
+
 /** A DM's pin. What a kind does is the generator's table, not stored here. */
 export interface Pin<K extends string = string> {
   id: string;
@@ -64,6 +80,14 @@ export interface Pin<K extends string = string> {
   y: number;
   /** The child place this pin stands for, when it has one. */
   locationId?: string;
+  /** Only on a town's "house" pin (and always there): the house the pin is on, held through every reroll and slider. */
+  house?: PinnedHouse;
+  /**
+   * Only on a landmark's pin: the way it faces, as the model gave it (`Landmark.angle`). A landmark pinned where it
+   * stands then stands as it did; without one the angle is drawn from the pin's id, which holds across rerolls but
+   * is not the angle it had.
+   */
+  angle?: number;
 }
 
 /** The part of a recipe the kernel reads. The town and land recipes extend it with their sliders. */

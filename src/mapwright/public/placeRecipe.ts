@@ -22,6 +22,7 @@ import {
   type Paint,
 } from "@/mapwright/public/ink";
 import { parseDrawn } from "@/mapwright/public/drawnShape";
+import { parseHouse } from "@/mapwright/public/houseShape";
 import { parseLandMapRecipe, type LandMapRecipe } from "@/mapwright/public/landRecipe";
 import { MAX_COORD, MAX_TEXT, isCoord, isLock, isNumber, isPoint, isText } from "@/mapwright/public/lockShape";
 import {
@@ -129,6 +130,26 @@ function isPin(v: unknown): v is Pin<TownRecipe["pins"][number]["kind"]> {
   return isObject(v) && isText(v.id) && isOneOf(v.kind, TOWN_PIN_KINDS) && isCoord(v.x) && isCoord(v.y);
 }
 
+/**
+ * A pin as it is kept. A "house" pin is its house and nothing else, so one whose house is not whole is dropped
+ * (the place's own `map_pins` row still shows it); every other pin is as written, with a stray `house` taken off. A
+ * house is keyed by its pin's id, so a second house pin on an id is dropped too. `angle` is kept on landmark pins only.
+ */
+function parsePins(raw: unknown): Pin<TownRecipe["pins"][number]["kind"]>[] {
+  const seen = new Set<string>();
+  return listOf(raw, isPin, MAX_PINS).flatMap((pin) => {
+    const { house: held, angle, ...rest } = pin;
+    if (pin.kind === "house") {
+      const house = seen.has(pin.id) ? undefined : parseHouse(held);
+      if (!house) return [];
+      seen.add(pin.id);
+      return [{ ...rest, house }];
+    }
+    const faces = isNumber(angle) && Math.abs(angle) <= MAX_BEARING && pin.kind !== "place" && pin.kind !== "market" && pin.kind !== "gate";
+    return [faces ? { ...rest, angle } : rest];
+  });
+}
+
 type River = NonNullable<TownSite["rivers"]>[number];
 type SiteRoad = NonNullable<TownSite["roads"]>[number];
 
@@ -216,7 +237,7 @@ export function parsePlaceRecipe(raw: unknown): PlaceRecipe | null {
     town: {
       seed: clamp(Math.trunc(town.seed), 0, MAX_SEED),
       strokes: parseStrokes(town.strokes),
-      pins: listOf(town.pins, isPin, MAX_PINS),
+      pins: parsePins(town.pins),
       population: isNumber(town.population) && town.population > 0 ? clamp(town.population, MIN_SOULS, MAX_SOULS) : DEFAULT_POPULATION,
       order: isNumber(town.order) ? clamp(town.order, 0, 1) : null,
       sprawl: slider(town.sprawl),

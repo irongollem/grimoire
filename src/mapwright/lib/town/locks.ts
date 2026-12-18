@@ -7,6 +7,7 @@
 import { nearestOnPolyline, nearestOnSegment } from "@/mapwright/lib/polyline";
 import { pointInRing, ringCentroid, segmentHit } from "@/mapwright/lib/town/geom";
 import { idAt } from "@/mapwright/lib/town/params";
+import { isHouseLock } from "@/mapwright/lib/town/pinnedHouses";
 import { DRY_GAP, routeOnGround } from "@/mapwright/lib/town/routes";
 import { servedOf } from "@/mapwright/lib/town/served";
 import type { Claims, Frame, Ground, RawLandmark } from "@/mapwright/lib/town/stageTypes";
@@ -731,12 +732,19 @@ export function layLocks(input: { locks: readonly TownLock[]; ground: Ground; to
   const generatedLots = new Map(town.lots.map((lot) => [lot.id, lot]));
   const generatedHouses = new Map(town.buildings.map((b) => [b.id, b]));
   const changed: Point[][] = [];
+  // A pinned house takes the ground of its own roofs and no more: the towns it stands in lay lots against each other's crofts.
+  const pinnedHouses = new Set(locks.filter(isHouseLock).flatMap((lock) => lock.buildings.map((b) => b.id)));
+  const pinnedLots = new Set(locks.filter(isHouseLock).flatMap((lock) => lock.lots.map((lot) => lot.id)));
   for (const house of lockedHouses.values()) {
     const lot = lockedLots.get(house.lot);
     const old = generatedHouses.get(house.id);
     const oldLot = old && generatedLots.get(old.lot);
     const shape = (b: Building, l: Lot | undefined) => JSON.stringify([footprint(b, l), l?.ring]);
     if (old && shape(old, oldLot) === shape(house, lot)) continue;
+    if (pinnedHouses.has(house.id)) {
+      changed.push(...house.parts.map((part) => part.ring));
+      continue;
+    }
     changed.push(...footprint(house, lot));
     if (lot) changed.push(lot.ring);
   }
@@ -783,6 +791,8 @@ export function layLocks(input: { locks: readonly TownLock[]; ground: Ground; to
     const origin = originOf(lot.road);
     const same = nearest(roads.filter((r) => originOf(r.id) === origin), front);
     const best = same && same.distance <= FRONTAGE ? same : nearest(roads, front);
+    // A pinned house far from every street fronts none: a road is drawn for the houses that front it (served.ts).
+    if (best && best.distance > FRONTAGE && pinnedLots.has(lot.id)) return lot;
     return best ? { ...lot, road: best.road.id } : lot;
   });
   /** The road a point that was on road `id` is on now, or null when none passes there. */

@@ -32,6 +32,8 @@ export const TOWN_PIN_KINDS = [
   "well",
   "gate",
   "place",
+  /** A house the DM made a place of: the pin carries the building (`Pin.house`), which stands wherever the seed puts the town. */
+  "house",
 ] as const;
 export type TownPinKind = (typeof TOWN_PIN_KINDS)[number];
 
@@ -182,6 +184,8 @@ export interface Building extends Dated {
   parts: BuildingPart[];
   /** 0..1, keyed by position, for the roof wash. */
   shade: number;
+  /** The id of the pin that holds this house in place ("Make this a place"); absent for every house the generator grew. */
+  pinned?: string;
 }
 
 export type LandmarkKind = "temple" | "keep" | "hall" | "guildhall" | "mill" | "docks" | "well";
@@ -299,7 +303,19 @@ export interface Label {
 }
 
 export interface TownNote {
-  kind: "pin-unreachable" | "pin-in-water" | "road-dropped" | "gate-unmet" | "lock-in-water" | "bridge-dropped";
+  kind:
+    | "pin-unreachable"
+    | "pin-in-water"
+    | "road-dropped"
+    | "gate-unmet"
+    | "lock-in-water"
+    | "bridge-dropped"
+    /** A pinned house left out because it stands in water; ref is the pin's id. */
+    | "house-in-water"
+    /** ...because a lock holds the ground it stands on. */
+    | "house-in-lock"
+    /** ...because another pinned house, a drawn wall or a drawn road is on it, or the DM brushed the ground bare. */
+    | "house-unplaced";
   ref: string;
 }
 

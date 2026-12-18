@@ -25,6 +25,7 @@ import { claimLandmarks, earliestBorn } from "@/mapwright/lib/town/landmarks";
 import { holdClaims, layLocks, lockedNames, lockedThings, lockedTrees } from "@/mapwright/lib/town/locks";
 import { makeLabels } from "@/mapwright/lib/town/names";
 import { makeOutskirts } from "@/mapwright/lib/town/outskirts";
+import { isHouseLock, placeHouses } from "@/mapwright/lib/town/pinnedHouses";
 import { MAX_BORN, SOULS_PER_DWELLING, tune } from "@/mapwright/lib/town/params";
 import { amongHouses, clearOfRuns } from "@/mapwright/lib/town/openPlaces";
 import { dropHeldEchoes, markFronted } from "@/mapwright/lib/town/served";
@@ -98,20 +99,25 @@ function toCentimetres<T>(value: T, keep: ReadonlySet<number>): T {
   return value;
 }
 
-export function generateTown(recipe: TownRecipe): TownModel {
-  const ground = makeGround(recipe);
+export function generateTown(input: TownRecipe): TownModel {
+  const ground = makeGround(input);
+  // The houses the DM pinned are locks of one house from here on, in the baseline's recipe as well as the town's.
+  const { recipe, notes } = placeHouses(input, ground);
   const baseline = plainTown(recipe);
   // A town with nothing painted or drawn is its own baseline: grown once, it serves the next painted run too (the DM
   // paints, then paints again, and the town beside the paint was not asked about).
-  if (baseline === null && recipe.locks.length === 0) {
+  if (baseline === null && recipe.locks.every(isHouseLock)) {
     const made = grow(recipe, ground, null);
     kept(recipe, () => made);
     const model = build(recipe, ground, null, [], made);
     modelOf.set(made, model);
-    return model;
+    return withNotes(model, notes);
   }
-  return townOnGround(recipe, ground, baseline);
+  return withNotes(townOn(recipe, ground, baseline), notes);
 }
+
+/** The model with the notes of the pinned houses left out, and none of them when there are none. */
+const withNotes = (model: TownModel, notes: TownModel["notes"]): TownModel => (notes.length === 0 ? model : { ...model, notes: [...model.notes, ...notes] });
 
 /** The baselines' own towns, built when a painted run first asks for the wards they gave the ground beyond the paint. */
 const modelOf = new WeakMap<Grown, TownModel>();
@@ -177,14 +183,15 @@ function plainTown(recipe: TownRecipe): { grown: Grown; near: (p: Point) => bool
     const first = grow(plain, ground, null);
     // Grown as the same recipe without its strokes is: a lock the plain town leaves stranded is sited again here
     // too, so the baseline, which is the town outside the paint, serves the lock whatever the paint is.
-    const stranded = plain.locks.length === 0 ? [] : strandedOf(plain.locks, build(plain, ground, null, [], first));
+    const stranded = plain.locks.every(isHouseLock) ? [] : strandedOf(plain.locks, build(plain, ground, null, [], first));
     return stranded.length === 0 ? first : grow(plain, ground, null, stranded);
   });
   return { grown, near: reachOf(recipe) };
 }
 
+// A pinned house is no block to be sited round: it stands where it is, alone if it must.
 const strandedOf = (locks: TownRecipe["locks"], town: TownModel) =>
-  strandedLocks({ locks, roads: town.roads, buildings: town.buildings, centre: town.centre });
+  strandedLocks({ locks: locks.filter((lock) => !isHouseLock(lock)), roads: town.roads, buildings: town.buildings, centre: town.centre });
 
 function grow(
   recipe: TownRecipe,
@@ -261,7 +268,12 @@ const dryLine = (ground: Ground) => (a: Point, b: Point): Point[] | null => {
 };
 
 /** The generator on ground already made: tests give it a flat one. */
-export function townOnGround(recipe: TownRecipe, ground: Ground, baseline: { grown: Grown; near: (p: Point) => boolean } | null = null): TownModel {
+export function townOnGround(input: TownRecipe, ground: Ground, baseline: { grown: Grown; near: (p: Point) => boolean } | null = null): TownModel {
+  const { recipe, notes } = placeHouses(input, ground);
+  return withNotes(townOn(recipe, ground, baseline), notes);
+}
+
+function townOn(recipe: TownRecipe, ground: Ground, baseline: { grown: Grown; near: (p: Point) => boolean } | null): TownModel {
   // A painted run is sited round the locks its baseline was, or the town beside the lock would differ from it.
   const held = baseline?.grown.sited ?? [];
   const first = build(recipe, ground, baseline, held);
@@ -294,7 +306,7 @@ function build(
     ...mark,
     stages: mark.stages.map((s, i) => {
       // A pinned one stands from the founding in its first form, whatever the size.
-      const born = Math.max(toBorn(s.born), mark.pin !== null && i === 0 ? 0 : earliestBorn(s.form));
+      const born = mark.pin !== null && i === 0 ? 0 : Math.max(toBorn(s.born), earliestBorn(s.form));
       return { ...s, born, parts: s.parts.map((part) => ({ ...part, born })) };
     }),
   }));
