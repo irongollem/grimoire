@@ -184,9 +184,9 @@ describe("a fallen landmark", () => {
   it("falls after the houses at every step, and not at all while waning", () => {
     // Bug: a landmark that falls with the houses around it, or a temple lost while the town is only thinning.
     const ids = Array.from({ length: 800 }, (_, i) => i);
-    const count = (decline: "waning" | "ruined" | "abandoned", of: (i: number) => boolean) => ids.filter(of).length;
-    const lm = (d: "waning" | "ruined" | "abandoned") => count(d, (i) => landmarkFalls(TEST_SEED, d, `L${i}`));
-    const hs = (d: "waning" | "ruined" | "abandoned") => count(d, (i) => falls(TEST_SEED, d, `h${i}`));
+    const count = (of: (i: number) => boolean) => ids.filter(of).length;
+    const lm = (d: "waning" | "ruined" | "abandoned") => count((i) => landmarkFalls(TEST_SEED, d, `L${i}`));
+    const hs = (d: "waning" | "ruined" | "abandoned") => count((i) => falls(TEST_SEED, d, `h${i}`));
     expect(lm("waning")).toBe(0);
     expect(lm("ruined")).toBeGreaterThan(0);
     expect(lm("ruined")).toBeLessThan(hs("ruined") * 0.6);
