@@ -62,7 +62,8 @@ describe("carryPins", () => {
   it("stamps the recipe with the new picture's file (bug: the database drops an unchanged recipe on a new picture)", () => {
     const first = keepUpdate(input({ newUrl: "https://x/a.webp" })).update.map_recipe;
     const second = keepUpdate(input({ newUrl: "https://x/b.webp" }, { map_recipe: first as never })).update.map_recipe;
-    expect(first).toMatchObject({ keptAs: "a.webp" });
+    // With the view the picture was drawn with: the next open reads the pins through it.
+    expect(first).toMatchObject({ keptAs: "a.webp", keptView: { cx: 0, cy: 0, width: 3200 } });
     expect(second).not.toEqual(first);
   });
 

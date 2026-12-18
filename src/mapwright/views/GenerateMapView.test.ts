@@ -29,7 +29,8 @@ vi.mock("vue-router", () => ({
   onBeforeRouteUpdate: vi.fn(),
   RouterLink: { template: "<a><slot /></a>" },
 }));
-vi.mock("@/composables/locations/useLocations", () => ({
+vi.mock("@/composables/locations/useLocations", async (importOriginal) => ({
+  getPinnableDescendants: (await importOriginal<typeof import("@/composables/locations/useLocations")>()).getPinnableDescendants,
   useLocation: () => ({ data: (env.placeRef = ref(env.place)), isPending: ref(false), refetch: env.refetch }),
   useAllLocations: () => ({ data: ref(env.places), isPending: ref(false) }),
 }));
@@ -173,7 +174,7 @@ describe("GenerateMapView", () => {
   };
 
   it("reopens a saved map as saved, with its unit, and carries pins from the view it was drawn with", async () => {
-    env.place = { ...town, map_url: "old", map_recipe: saved, map_scale: { unit: "km", distance: 1, a: { x: 0, y: 0 }, b: { x: 1, y: 0 } } };
+    env.place = { ...town, map_url: "old", map_recipe: { ...saved, keptView: { cx: 1, cy: 2, width: 650 } }, map_scale: { unit: "km", distance: 1, a: { x: 0, y: 0 }, b: { x: 1, y: 0 } } };
     const wrapper = screen();
     await flushPromises();
     expect(env.jobs[0].recipe).toMatchObject({ seed: 77, population: 420, sprawl: 0.8 });
@@ -182,7 +183,7 @@ describe("GenerateMapView", () => {
     await flushPromises();
     await button(wrapper, "Keep this map").trigger("click");
     expect(env.keep).toHaveBeenCalledWith(
-      expect.objectContaining({ oldView: { cx: 5, cy: 6, width: 700 }, unit: "km", place: expect.objectContaining({ map_url: "old" }) }),
+      expect.objectContaining({ oldView: { cx: 1, cy: 2, width: 650 }, unit: "km", place: expect.objectContaining({ map_url: "old" }) }),
     );
   });
 
@@ -376,14 +377,118 @@ describe("GenerateMapView", () => {
     expect(env.keep).toHaveBeenCalledWith(expect.objectContaining({ removed: new Set(["mill"]) }));
   });
 
+  const pinnedAt = (x: number) => ({ ...saved, town: { ...saved.town, pins: [{ id: "a", kind: "place", x, y: 0, locationId: "mill" }] } });
+
   it("draws round a pin where the Atlas has since dragged it", async () => {
     // Bug: a reopened map built round where the pin used to be.
-    const pinned = { ...saved, town: { ...saved.town, pins: [{ id: "a", kind: "place", x: -100, y: 0, locationId: "mill" }] } };
+    const pinned = { ...pinnedAt(-100), keptView: VIEW };
     env.place = { ...town, map_url: "old", map_recipe: pinned, map_pins: [mill] };
     screen();
     await flushPromises();
     await landWithView();
     expect(env.jobs.at(-1)!.recipe.pins).toMatchObject([{ id: "a", x: 200, y: 0 }]);
+  });
+
+  it("never moves a pin because today's generator frames the sheet differently", async () => {
+    // Bug: the Atlas fraction read through a new frame, sliding every pin in metres and asking to save it.
+    env.place = { ...town, map_url: "old", map_recipe: { ...pinnedAt(200), keptView: VIEW }, map_pins: [mill] };
+    const wrapper = screen();
+    await flushPromises();
+    env.replies.at(-1)!({ bitmap: { width: 4, height: 3, close: vi.fn() }, view: { cx: 100, cy: 50, width: 1600 }, band: "town" });
+    await flushPromises();
+    for (const job of env.jobs) expect(job.recipe.pins).toMatchObject([{ x: 200, y: 0 }]);
+    expect(await env.leave[0]({})).toBe(true);
+    expect(env.confirm).not.toHaveBeenCalled();
+    await button(wrapper, "Keep this map").trigger("click");
+    expect(env.keep).toHaveBeenCalledWith(expect.objectContaining({ oldView: VIEW }));
+  });
+
+  it("leaves the recipe's pins be where it does not say what view it was kept with", async () => {
+    env.place = { ...town, map_recipe: pinnedAt(200), map_pins: [] };
+    screen();
+    await flushPromises();
+    expect(env.jobs[0].recipe.pins).toMatchObject([{ x: 200, y: 0 }]);
+  });
+
+  it("offers the places the Atlas would pin, and no rooms", async () => {
+    env.places = [
+      { ...inn, id: "cellar", name: "The Cellar", location_type: "room" },
+      { ...inn, id: "ward", name: "Low Ward", location_type: "region" },
+      { ...inn, id: "well", name: "Old Well", parent_id: "ward" },
+    ];
+    const wrapper = screen();
+    await flushPromises();
+    await landWithView();
+    await button(wrapper, "Places").trigger("click");
+    expect(wrapper.text()).toContain("Old Well");
+    expect(wrapper.text()).not.toContain("The Cellar");
+  });
+
+  it("forgets what was taken off once the place is loaded again", async () => {
+    env.place = { ...town, map_pins: [mill] };
+    const wrapper = screen();
+    await flushPromises();
+    await landWithView();
+    await button(wrapper, "Places").trigger("click");
+    await mark(wrapper, 300);
+    await button(wrapper, "Take off").trigger("click");
+    env.changed!.value = "This place was changed elsewhere.";
+    await flushPromises();
+    await button(wrapper, "Load the place again").trigger("click");
+    await flushPromises();
+    await landWithView();
+    env.confirm.mockClear();
+    expect(await env.leave[0]({})).toBe(true);
+    expect(env.confirm).not.toHaveBeenCalled();
+  });
+
+  it("frames on the town again once the brush is put away", async () => {
+    const wrapper = await painting();
+    await drag(wrapper);
+    await landWithView();
+    const framing = () => (env.jobs.at(-1) as unknown as { view: unknown }).view;
+    expect(framing()).toEqual(VIEW);
+    await paintButton(wrapper).trigger("click");
+    expect(framing()).toBeNull();
+  });
+
+  /** A ring drawn on the marks pane with the lock tool. */
+  async function ringIt(wrapper: ReturnType<typeof screen>) {
+    wrapper.get("canvas").element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 282.75 }) as DOMRect;
+    const pane = wrapper.get('[data-testid="marks-layer"]').element;
+    for (const [type, x, y] of [["pointerdown", 100, 50], ["pointermove", 300, 50], ["pointermove", 300, 200], ["pointerup", 300, 200]] as const) {
+      pane.dispatchEvent(new PointerEvent(type, { pointerId: 1, button: 0, clientX: x, clientY: y, bubbles: true }));
+    }
+    await flushPromises();
+  }
+  const lockJobs = () => env.jobs.filter((job) => (job as unknown as { output: string }).output === "lock");
+
+  it.each([
+    ["is still on its way", undefined],
+    ["failed", { view: {} }],
+  ])("takes no lock while the newest drawing %s", async (_when, reply) => {
+    // Bug: the lock holding the new seed's houses under the old picture.
+    const wrapper = screen();
+    await flushPromises();
+    await landWithView();
+    await button(wrapper, "Lock").trigger("click");
+    await button(wrapper, "Reroll").trigger("click");
+    if (reply) env.replies.at(-1)!(reply);
+    await flushPromises();
+    await ringIt(wrapper);
+    expect(lockJobs()).toHaveLength(0);
+    expect(wrapper.text()).toContain("not drawn yet");
+  });
+
+  it("will not keep while a lock is still being taken", async () => {
+    // Bug: the map saved without the lock the DM just drew.
+    const wrapper = screen();
+    await flushPromises();
+    await landWithView();
+    await button(wrapper, "Lock").trigger("click");
+    await ringIt(wrapper);
+    expect(lockJobs()).toHaveLength(1);
+    expect(button(wrapper, "Keep this map").attributes("disabled")).toBeDefined();
   });
 
   it("locks the ring drawn and keeps the lock in the recipe", async () => {

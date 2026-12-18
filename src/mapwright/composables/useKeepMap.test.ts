@@ -13,12 +13,18 @@ const env = vi.hoisted(() => ({
   upload: vi.fn(async (): Promise<string | null> => "new-url"),
   invalidate: vi.fn(),
   readError: null as Error | null,
+  audiences: [] as { id: string; audience: string }[],
+  audienceError: null as Error | null,
 }));
 
 vi.mock("@/lib/supabase", () => ({
   supabase: {
     from: () => ({
       select: () => ({
+        in: async (_column: string, ids: string[]) => ({
+          data: env.audienceError ? null : env.audiences.filter((a) => ids.includes(a.id)),
+          error: env.audienceError,
+        }),
         eq: () => ({
           single: () => ({ overrideTypes: async () => ({ data: env.rows.shift(), error: env.readError }) }),
         }),
@@ -86,6 +92,8 @@ beforeEach(() => {
   env.invalidate.mockClear();
   env.upload.mockReset().mockResolvedValue("new-url");
   env.readError = null;
+  env.audiences = [];
+  env.audienceError = null;
 });
 
 describe("useKeepMap", () => {
@@ -168,6 +176,53 @@ describe("useKeepMap", () => {
       }),
     );
     expect((env.writes[0].values.map_pins as { child_location_id: string }[]).map((p) => p.child_location_id)).toEqual(["inn"]);
+  });
+
+  const placing = (...ids: string[]) =>
+    request({
+      places: ids.map((id) => ({ id, name: id, location_type: "inn" as const, image_url: null })),
+      draw: async () => ({
+        png: new Blob(["x"]),
+        view,
+        recipe: {
+          ...recipe,
+          town: { ...recipe.town, pins: ids.map((id) => ({ id: `p-${id}`, kind: "place" as const, x: 0, y: 0, locationId: id })) },
+        },
+      }),
+    });
+
+  it("shows players a new pin only where the whole party may see the place", async () => {
+    // Bug: an unrevealed place, or one shown to some characters only, named to every player.
+    env.rows = [row("t1")];
+    env.updates = [{ data: [{ id: "p" }], error: null }];
+    env.audiences = [
+      { id: "open", audience: "party" },
+      { id: "secret", audience: "nobody" },
+      { id: "some", audience: "members" },
+    ];
+    await useKeepMap().keep(placing("open", "secret", "some"));
+    const pins = env.writes[0].values.map_pins as { child_location_id: string; visible_to_players: boolean }[];
+    expect(pins.map((p) => [p.child_location_id, p.visible_to_players])).toEqual([
+      ["open", true],
+      ["secret", false],
+      ["some", false],
+    ]);
+  });
+
+  it("writes nothing when who may see a place cannot be read", async () => {
+    env.rows = [row("t1")];
+    env.audienceError = new Error("offline");
+    expect(await useKeepMap().keep(placing("inn"))).toBe(false);
+    expect(env.writes).toHaveLength(0);
+    expect(env.error).toHaveBeenCalledWith("offline");
+  });
+
+  it("says a recipe is too large before uploading anything", async () => {
+    // Bug: the upload made, then the column's check refusing the row with a raw database error.
+    const huge = { ...recipe, town: { ...recipe.town, names: { a: "x".repeat(1_000_000) } } };
+    expect(await useKeepMap().keep(request({ draw: async () => ({ png: new Blob(["x"]), view, recipe: huge }) }))).toBe(false);
+    expect(env.upload).not.toHaveBeenCalled();
+    expect(env.error).toHaveBeenCalledWith(expect.stringContaining("too much to be saved"));
   });
 
   it("keeps once for a double click", async () => {

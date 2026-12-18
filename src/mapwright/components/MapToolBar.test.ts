@@ -11,6 +11,16 @@ describe("MapToolBar", () => {
     return { wrapper, button };
   };
 
+  it("sticks only the tool buttons, never the tool's own controls", () => {
+    // Bug: a long list of places stuck to the top, taller than a phone's panel and covering the sliders.
+    const wrapper = mount(MapToolBar, { props: { modelValue: "places" }, slots: { default: '<ul data-testid="list" />' } });
+    const stuck = wrapper.findAll(".sticky");
+    expect(stuck).toHaveLength(1);
+    expect(stuck[0].findAll("button")).toHaveLength(3);
+    expect(stuck[0].find('[data-testid="list"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="list"]').exists()).toBe(true);
+  });
+
   it("takes one tool at a time and puts it away on a second press", async () => {
     // Bug: two tools taking the same pointer, or a tool that cannot be put down.
     const { wrapper, button } = bar(null);

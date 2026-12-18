@@ -4,7 +4,8 @@ import type { TownPinKind } from "@/mapwright/public/town";
 import type { Pin, Point, View } from "@/mapwright/public/types";
 import type { MapPin } from "@/types/location.types";
 
-const SLOP = { tapSlopMetres: 5 };
+// Two metres to a CSS pixel, so a pin's mark reaches 14 m from its middle and 20 m once chosen.
+const SLOP = { tapSlopMetres: 5, metresPerPixel: 2 };
 const VIEW: View = { cx: 0, cy: 0, width: 1600 };
 
 const atlas: MapPin = {
@@ -78,6 +79,15 @@ describe("putting places on the map", () => {
     drag([400, 0]);
     expect(tool.chosen.value).toBe("mill");
     expect(commit).not.toHaveBeenCalled();
+  });
+
+  it("puts a second place down just beside the first, on a finger", () => {
+    // Bug: every tap within a wide margin of a pin picking it up, so no two places stand close together.
+    const { tool, now } = setup([atlas]);
+    tool.chosen.value = "inn";
+    tool.begin([430, 0], { tapSlopMetres: 20, metresPerPixel: 2 });
+    tool.end();
+    expect(now()).toMatchObject([{ locationId: "inn", x: 430 }]);
   });
 
   it("takes a place off, remembering to take its Atlas pin off too, and Undo brings it back", () => {

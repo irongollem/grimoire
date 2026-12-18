@@ -17,8 +17,6 @@ const KEEP_PIXEL_RATIO = 2;
 export interface PreviewOpening {
   /** The place's name: lettered on the map, never stored in the recipe. */
   name: string;
-  /** The recipe came from the place, so its first picture shows the view the current map was drawn with. */
-  stored: boolean;
   units: MapUnits;
 }
 
@@ -28,11 +26,9 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
   const units = ref<MapUnits>("feet");
   /** The last picture that landed; null until the first one. */
   const result = shallowRef<RenderResult | null>(null);
-  const storedView = shallowRef<View | null>(null);
   const busy = ref(false);
   const failure = ref<string | null>(null);
   let name = "";
-  let wantsStoredView = false;
   let latest = 0;
   /** The framing kept while the DM paints, so a stroke stays where it was drawn. Null frames on the town. */
   let held: View | null = null;
@@ -79,10 +75,6 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
       target.height = answer.bitmap.height;
       target.getContext("2d")?.drawImage(answer.bitmap, 0, 0);
       answer.bitmap.close();
-      if (wantsStoredView) {
-        storedView.value = answer.view;
-        wantsStoredView = false;
-      }
       result.value = answer;
     } catch (error) {
       if (error instanceof InkSupersededError || run !== latest) return;
@@ -97,7 +89,6 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
     held = null;
     recipe.value = null;
     result.value = null;
-    storedView.value = null;
     busy.value = false;
     failure.value = null;
   }
@@ -105,7 +96,6 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
   function open(next: PlaceRecipe, opening: PreviewOpening) {
     close();
     name = opening.name;
-    wantsStoredView = opening.stored;
     units.value = opening.units;
     recipe.value = next;
     void draw();
@@ -170,5 +160,5 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
     client.dispose();
   });
 
-  return { recipe, units, result, storedView, busy, failure, open, close, draw, change, restyle, release, setUnits, reroll, takeLock, png };
+  return { recipe, units, result, busy, failure, open, close, draw, change, restyle, release, setUnits, reroll, takeLock, png };
 }

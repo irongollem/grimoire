@@ -98,9 +98,11 @@ is their pane over the canvas, `MapToolBar.vue` picks one of Paint, Lock and Pla
 (`lib/lock/lockRing.ts` hands it to `lockBlock` as a block's ring) and is taken by the drawing worker, which holds the
 model (an ink job with `output: "lock"`). Two locks may not overlap, and one the column cannot store is refused.
 A pin always stands for a child place (`lib/place/pins.ts`): placed or moved here it is a `TownRecipe.pins` entry of
-kind `place`, in metres, and Keep writes it to `map_pins` as a fraction of the new sheet. A pin the Atlas put on the
-picture is carried as before until the DM moves it here. A pin dragged or removed in the Atlas is followed when the
-map is reopened (`reconciledPins`). Neither locks nor pins are drawn into the kept picture.
+kind `place`, in metres, and Keep writes it to `map_pins` as a fraction of the new sheet; a new pin is hidden from
+players unless the whole party may see its place. A pin the Atlas put on the picture is carried as before until the DM
+moves it here. A pin dragged or removed in the Atlas is followed when the map is reopened (`reconciledPins`), read
+through the recipe's `keptView`, never through today's framing: the recipe's metres are the truth. Neither locks nor
+pins are drawn into the kept picture. A lock is only taken while the picture on screen is the current recipe's.
 
 ## Not here yet
 

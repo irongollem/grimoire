@@ -40,6 +40,8 @@ const { locks, disabled = false } = defineProps<{ locks: MapLocks; disabled?: bo
 const REFUSALS: Record<LockRefusal, string> = {
   tooSmall: "Too small. Draw a wider ring.",
   overlap: "That ring runs into a locked part. Unlock it first, or draw clear of it.",
+  notDrawn: "The map is not drawn yet. Ring it again once it is.",
+  dropped: "The map changed while that was being locked, so nothing was locked. Ring it again.",
   nothing: "Nothing stands there to lock.",
   tooBig: "That is more than a map can keep. Lock a smaller part.",
   failed: "That part could not be locked. Try again.",

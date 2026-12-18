@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fractionOfPoint, keptPins, placedAt, reconciledPins, shownPins, withoutPlace, type ChildPlace } from "@/mapwright/lib/place/pins";
+import { MAX_COORD } from "@/mapwright/public/lockShape";
 import type { TownPinKind } from "@/mapwright/public/town";
 import type { Pin, View } from "@/mapwright/public/types";
 import type { MapPin } from "@/types/location.types";
@@ -39,9 +40,19 @@ describe("shownPins", () => {
       { placeId: "inn", name: "The Gull", at: [30, 40] },
     ]);
   });
+
+  it("draws nothing for a recipe pin whose place is gone", () => {
+    // Bug: a nameless pin standing for a deleted place, which nothing can take off.
+    expect(shown({ recipePins: [pin("gone", 30, 40)] })).toEqual([]);
+  });
 });
 
 describe("placedAt and withoutPlace", () => {
+  it("holds a pin inside what the recipe can store", () => {
+    // Bug: one wild coordinate making the parser drop the pin when the map is reopened.
+    expect(placedAt([], "inn", [1e9, -1e9], "n")[0]).toMatchObject({ x: MAX_COORD, y: -MAX_COORD });
+  });
+
   it("moves a child's own pin and never gives it a second", () => {
     // Bug: two constraints for one place, each pulling roads to it.
     const once = placedAt([], "inn", [10.04, 20], "new");
@@ -73,13 +84,18 @@ describe("reconciledPins", () => {
 
 describe("keptPins", () => {
   const kept = (over: Partial<Parameters<typeof keptPins>[0]>) =>
-    keptPins({ carried: [], recipePins: [], removed: new Set(), places: [inn], view: VIEW, ...over });
+    keptPins({ carried: [], recipePins: [], removed: new Set(), places: [inn], revealed: new Set(), view: VIEW, ...over });
 
   it("writes a newly placed child with its name and sigil, where the new view shows it", () => {
     // Bug: a placed pin that never reaches the Atlas, or reaches it without a name.
-    expect(kept({ recipePins: [pin("inn", 500, 0)] }).pins).toEqual([
+    expect(kept({ recipePins: [pin("inn", 500, 0)], revealed: new Set(["inn"]) }).pins).toEqual([
       { child_location_id: "inn", child_name: "The Gull", child_type: "inn", child_image_url: "sigil.webp", x: 0.75, y: 0.5, visible_to_players: true },
     ]);
+  });
+
+  it("hides the new pin of a place the players have not been shown", () => {
+    // Bug: a secret place's name reaching players the moment the map is shared.
+    expect(kept({ recipePins: [pin("inn", 500, 0)] }).pins.map((p) => p.visible_to_players)).toEqual([false]);
   });
 
   it("moves a pin already there without showing players a hidden one", () => {

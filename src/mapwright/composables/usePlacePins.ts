@@ -4,7 +4,7 @@
  * shown and kept are `lib/place/pins.ts`.
  */
 import { computed, ref, shallowRef } from "vue";
-import { placedAt, shownPins, withoutPlace, type ChildPlace, type ShownPin } from "@/mapwright/lib/place/pins";
+import { PIN_RADIUS, placedAt, shownPins, withoutPlace, type ChildPlace, type ShownPin } from "@/mapwright/lib/place/pins";
 import type { TownPinKind } from "@/mapwright/public/town";
 import type { Pin, Point, View } from "@/mapwright/public/types";
 import type { MapPin } from "@/types/location.types";
@@ -71,15 +71,16 @@ export function usePlacePins(inputs: PlacePinsInputs) {
 
   const distance = (a: Point, b: Point) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]));
 
-  function begin(point: Point, options: { tapSlopMetres: number }): void {
+  function begin(point: Point, options: { tapSlopMetres: number; metresPerPixel: number }): void {
     if (!active.value || start) return;
     start = point;
     slop = options.tapSlopMetres;
     dragged = false;
-    // A pin is wider than the slop of a drag.
+    // Only the mark itself: anything wider and a second place cannot be put down beside the first.
+    const radius = (placeId: string) => (placeId === chosen.value ? PIN_RADIUS.chosen : PIN_RADIUS.plain) + PIN_RADIUS.outline;
     const near = shown.value
       .map((pin) => ({ pin, away: distance(pin.at, point) }))
-      .filter((hit) => hit.away <= 4 * slop)
+      .filter((hit) => hit.away <= radius(hit.pin.placeId) * options.metresPerPixel)
       .sort((a, b) => a.away - b.away)[0];
     held = near?.pin.placeId ?? null;
     if (held) chosen.value = held;

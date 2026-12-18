@@ -16,7 +16,7 @@ afterEach(() => mounted.splice(0).forEach((w) => w.unmount()));
 function pane() {
   let pins: Pin<TownPinKind>[] = [];
   const take = vi.fn(() => new Promise<never>(() => {}));
-  const locks = useMapLocks({ locks: () => [], town: () => null, take, fits: () => true, commit: () => {}, newId: () => "l" });
+  const locks = useMapLocks({ locks: () => [], town: () => null, ready: () => true, take, fits: () => true, commit: () => {}, newId: () => "l" });
   const places = usePlacePins({
     recipePins: () => pins,
     rowPins: () => [],
@@ -46,6 +46,28 @@ describe("MapMarksLayer", () => {
     expect([svg.style.pointerEvents, svg.style.touchAction]).toEqual(["auto", "none"]);
     await wrapper.setProps({ disabled: true });
     expect(svg.style.pointerEvents).toBe("none");
+  });
+
+  it("drops a half-made mark when the screen locks under it", async () => {
+    // Bug: a ring or a pin finishing on a map that is being saved.
+    const { locks, places, point, pins, wrapper } = pane();
+    locks.on.value = true;
+    await wrapper.vm.$nextTick();
+    point("pointerdown", 100, 50);
+    point("pointermove", 300, 50);
+    await wrapper.setProps({ disabled: true });
+    expect(locks.draft.value).toBeNull();
+    point("pointerup", 300, 50);
+
+    await wrapper.setProps({ disabled: false });
+    locks.on.value = false;
+    places.on.value = true;
+    places.chosen.value = "inn";
+    await wrapper.vm.$nextTick();
+    point("pointerdown", 300);
+    await wrapper.setProps({ disabled: true });
+    point("pointerup", 300);
+    expect(pins()).toEqual([]);
   });
 
   it("puts the chosen place where the map was tapped, and shows its name", async () => {

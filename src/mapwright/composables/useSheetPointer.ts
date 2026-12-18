@@ -8,7 +8,7 @@ import { metresAt } from "@/mapwright/lib/brush/sheetPoint";
 import type { Point, View } from "@/mapwright/public/types";
 
 export interface SheetGesture {
-  begin(point: Point, options: { tapSlopMetres: number }): void;
+  begin(point: Point, options: { tapSlopMetres: number; metresPerPixel: number }): void;
   to(point: Point): void;
   end(): void;
   cancel(): void;
@@ -53,7 +53,7 @@ export function useSheetPointer(inputs: {
     inputs.svg.value?.setPointerCapture?.(event.pointerId);
     // A finger wobbles more than a mouse before it means to drag.
     const slop = event.pointerType === "touch" ? 10 : 4;
-    tool.begin(hit.point, { tapSlopMetres: slop / hit.scale });
+    tool.begin(hit.point, { tapSlopMetres: slop / hit.scale, metresPerPixel: 1 / hit.scale });
   }
 
   function move(event: PointerEvent) {

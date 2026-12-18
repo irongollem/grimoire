@@ -51,7 +51,7 @@
       <circle
         :cx="pin.at[0]"
         :cy="pin.at[1]"
-        :r="unit * (pin.placeId === pins.chosen.value && pins.on.value ? 9 : 6)"
+        :r="unit * (pin.placeId === pins.chosen.value && pins.on.value ? PIN_RADIUS.chosen : PIN_RADIUS.plain)"
         class="fill-primary stroke-white"
         stroke-width="2"
         vector-effect="non-scaling-stroke"
@@ -82,6 +82,7 @@ import type { MapLocks } from "@/mapwright/composables/useMapLocks";
 import type { PlacePins } from "@/mapwright/composables/usePlacePins";
 import { useSheetPointer } from "@/mapwright/composables/useSheetPointer";
 import { sheetViewBox } from "@/mapwright/lib/brush/sheetPoint";
+import { PIN_RADIUS } from "@/mapwright/lib/place/pins";
 import type { TownLock } from "@/mapwright/public/town";
 import type { Point, View } from "@/mapwright/public/types";
 

@@ -29,6 +29,7 @@ function setup(start: TownLock[] = [], answer: (id: string, ring: Point[]) => Pr
   let locks = start;
   let town = {};
   let fits = true;
+  let drawn = true;
   let ids = 0;
   const take = vi.fn(answer);
   const commit = vi.fn((next: TownLock[]) => {
@@ -38,6 +39,7 @@ function setup(start: TownLock[] = [], answer: (id: string, ring: Point[]) => Pr
   const tool = useMapLocks({
     locks: () => locks,
     town: () => town,
+    ready: () => drawn,
     take,
     fits: () => fits,
     commit,
@@ -50,7 +52,7 @@ function setup(start: TownLock[] = [], answer: (id: string, ring: Point[]) => Pr
     tool.end();
     await vi.runAllTimersAsync();
   };
-  return { tool, take, commit, drag, now: () => locks, reroll: () => (town = {}), full: () => (fits = false) };
+  return { tool, take, commit, drag, now: () => locks, reroll: () => (town = {}), full: () => (fits = false), drawing: () => (drawn = false) };
 }
 
 beforeEach(() => vi.useFakeTimers());
@@ -107,6 +109,8 @@ describe("locking", () => {
     await vi.runAllTimersAsync();
     expect(rolled.commit).not.toHaveBeenCalled();
     expect(rolled.tool.pending.value).toBe(false);
+    // Said aloud: a ring that just vanishes reads as a lock that was made.
+    expect(rolled.tool.refused.value).toBe("dropped");
 
     const left = setup([], slow);
     await left.drag(...RING);
@@ -114,6 +118,31 @@ describe("locking", () => {
     answer(lockOf("l1", RING));
     await vi.runAllTimersAsync();
     expect(left.commit).not.toHaveBeenCalled();
+  });
+
+  it("takes no lock while the picture on screen is older than the recipe", async () => {
+    // Bug: reroll, ring before it lands, and the lock holds houses of a town never seen.
+    const { tool, drag, take, drawing } = setup();
+    drawing();
+    await drag(...RING);
+    expect(take).not.toHaveBeenCalled();
+    expect(tool.refused.value).toBe("notDrawn");
+  });
+
+  it("leaves the locks alone while one is still being taken", async () => {
+    // Bug: Undo, Unlock or a new ring changing the list under a lock still on its way.
+    let slow = false;
+    const { tool, drag, now } = setup([], (id, ring) => (slow ? new Promise<never>(() => {}) : Promise.resolve(lockOf(id, ring))));
+    await drag(...RING);
+    slow = true;
+    await drag(...RING.map(([x, y]): Point => [x + 500, y]));
+    expect(tool.pending.value).toBe(true);
+    tool.begin([900, 900], SLOP);
+    expect(tool.draft.value).toBeNull();
+    tool.undo();
+    expect(now().map((l) => l.id)).toEqual(["l1"]);
+    tool.remove();
+    expect(now().map((l) => l.id)).toEqual(["l1"]);
   });
 
   it("says so when the lock could not be taken", async () => {

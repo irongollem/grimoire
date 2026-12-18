@@ -15,6 +15,9 @@ const TALL = SHEET_HEIGHT / SHEET_WIDTH;
 const SAME = 1;
 const EDGE = 1e-9;
 
+/** A pin's mark in CSS pixels: what is drawn, and so what a tap has to hit. */
+export const PIN_RADIUS = { plain: 6, chosen: 9, outline: 1 } as const;
+
 export interface ChildPlace {
   id: string;
   name: string;
@@ -119,6 +122,8 @@ export function keptPins(input: {
   recipePins: readonly Pin[];
   removed: ReadonlySet<string>;
   places: readonly ChildPlace[];
+  /** The places the party may see. A new pin of any other is hidden; a pin already there keeps its own setting. */
+  revealed: ReadonlySet<string>;
   view: View;
 }): { pins: MapPin[]; clamped: number } {
   const out = new Map(
@@ -145,7 +150,7 @@ export function keptPins(input: {
             child_type: place!.location_type,
             child_image_url: place!.image_url,
             ...spot,
-            visible_to_players: true,
+            visible_to_players: input.revealed.has(placeId),
           },
     );
   }

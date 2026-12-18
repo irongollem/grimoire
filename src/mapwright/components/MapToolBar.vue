@@ -1,6 +1,7 @@
 <template>
-  <div class="flex flex-col gap-2">
-    <div class="flex flex-wrap gap-2">
+  <!-- No box of its own, so the buttons stick to the panel's scroller while the tool's own controls scroll past. -->
+  <div class="contents">
+    <div class="sticky -top-4 z-10 flex shrink-0 flex-wrap gap-2 border-b border-border bg-card py-3 lg:-top-6">
       <AppButton
         v-for="entry in TOOLS"
         :key="entry.value"

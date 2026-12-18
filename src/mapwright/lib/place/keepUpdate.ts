@@ -40,6 +40,8 @@ export interface KeepInput {
   /** The place's children, and those of them the DM took off the map. */
   places?: readonly ChildPlace[];
   removed?: ReadonlySet<string>;
+  /** The places players may see, so that a new pin of one is shown to them. */
+  revealed?: ReadonlySet<string>;
   /** The screen's choice; without one the place keeps the unit it has. */
   unit?: MapScale["unit"];
 }
@@ -66,6 +68,7 @@ export function keepUpdate(input: KeepInput): { update: KeepUpdate; clamped: num
     recipePins: recipe.town.pins,
     removed: input.removed ?? new Set(),
     places: input.places ?? [],
+    revealed: input.revealed ?? new Set(),
     view: newView,
   });
   return {
@@ -76,7 +79,7 @@ export function keepUpdate(input: KeepInput): { update: KeepUpdate; clamped: num
       map_pins: placed.pins,
       map_scale: scaleFor(newView, unit),
       // An interface has no index signature, so it does not satisfy Json on its own.
-      map_recipe: stampRecipe(recipe, newUrl) as unknown as Json,
+      map_recipe: stampRecipe(recipe, newUrl, newView) as unknown as Json,
     },
     clamped: carried.clamped + placed.clamped,
   };

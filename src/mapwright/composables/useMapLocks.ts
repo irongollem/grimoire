@@ -17,12 +17,14 @@ export interface LockDraft {
 }
 
 /** Why the last ring locked nothing. */
-export type LockRefusal = "tooSmall" | "overlap" | "nothing" | "tooBig" | "failed";
+export type LockRefusal = "tooSmall" | "overlap" | "notDrawn" | "dropped" | "nothing" | "tooBig" | "failed";
 
 export interface MapLocksInputs {
   locks: () => readonly TownLock[];
   /** Changes whenever the town does: a lock still being taken from the old one is dropped. */
   town: () => unknown;
+  /** The picture on screen is the current recipe's: no drawing on its way and none failed. */
+  ready: () => boolean;
   take: (id: string, ring: Point[]) => Promise<TownLock>;
   /** Whether the place could store these locks with the rest of the recipe. */
   fits: (locks: TownLock[]) => boolean;
@@ -92,7 +94,11 @@ export function useMapLocks(inputs: MapLocksInputs) {
     pending.value = true;
     try {
       const taken = await inputs.take(id, ring);
-      if (asked !== session || inputs.town() !== town) return;
+      if (asked !== session) return;
+      if (inputs.town() !== town) {
+        refused.value = "dropped";
+        return;
+      }
       const next = [...inputs.locks(), taken];
       if (isEmptyLock(taken)) refused.value = "nothing";
       else if (!isLock(taken) || !inputs.fits(next)) refused.value = "tooBig";
@@ -101,7 +107,7 @@ export function useMapLocks(inputs: MapLocksInputs) {
         picked.value = id;
       }
     } catch {
-      if (asked === session) refused.value = "failed";
+      if (asked === session) refused.value = inputs.town() === town ? "failed" : "dropped";
     } finally {
       if (asked === session) pending.value = false;
     }
@@ -119,6 +125,8 @@ export function useMapLocks(inputs: MapLocksInputs) {
     const ring = ringFrom(drawn.raw);
     if (!ring) refused.value = "tooSmall";
     else if (inputs.locks().some((held) => ringsOverlap(held.ring, ring))) refused.value = "overlap";
+    // A lock is taken from the recipe, so never while the DM is looking at an older picture of it.
+    else if (!inputs.ready()) refused.value = "notDrawn";
     else void lock(ring);
   }
 

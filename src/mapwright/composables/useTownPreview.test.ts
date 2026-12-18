@@ -43,7 +43,7 @@ beforeEach(() => {
 describe("useTownPreview", () => {
   it("does not paint an older reply that lands after a newer one", async () => {
     const { canvas, preview } = host();
-    preview.open(recipe, { name: "Ashby", stored: false, units: "feet" });
+    preview.open(recipe, { name: "Ashby", units: "feet" });
     preview.change({ sprawl: 0.9 });
     const old = reply(111);
     ink.calls[1].resolve(reply(222));
@@ -55,7 +55,7 @@ describe("useTownPreview", () => {
 
   it("changes nothing but the population in the jobs of a population drag, so the model is not regrown", () => {
     const { preview } = host();
-    preview.open(recipe, { name: "Ashby", stored: false, units: "feet" });
+    preview.open(recipe, { name: "Ashby", units: "feet" });
     preview.change({ population: 400 }, "draft");
     preview.change({ population: 900 }, "draft");
     const keys = ink.calls.map((c) => JSON.stringify({ ...c.job.recipe, population: 0 }));
@@ -65,7 +65,7 @@ describe("useTownPreview", () => {
 
   it("stays busy over a superseded drawing, which a newer one is about to replace (bug: an error shows, or Keep lights up early)", async () => {
     const { preview } = host();
-    preview.open(recipe, { name: "Ashby", stored: false, units: "feet" });
+    preview.open(recipe, { name: "Ashby", units: "feet" });
     preview.change({ sprawl: 0.9 });
     ink.calls[0].reject(new InkSupersededError());
     await new Promise((resolve) => setTimeout(resolve));
@@ -75,7 +75,7 @@ describe("useTownPreview", () => {
 
   it("shows why a drawing failed, but not for one already replaced", async () => {
     const { preview } = host();
-    preview.open(recipe, { name: "Ashby", stored: false, units: "feet" });
+    preview.open(recipe, { name: "Ashby", units: "feet" });
     preview.change({ sprawl: 0.9 });
     ink.calls[0].reject(new Error("stale"));
     await new Promise((resolve) => setTimeout(resolve));
@@ -87,7 +87,7 @@ describe("useTownPreview", () => {
 
   it("drops a reply that lands after the town was closed (bug: the last place's map appears on the next)", async () => {
     const { canvas, preview } = host();
-    preview.open(recipe, { name: "Ashby", stored: false, units: "feet" });
+    preview.open(recipe, { name: "Ashby", units: "feet" });
     preview.close();
     const late = reply(333);
     ink.calls[0].resolve(late);
@@ -99,7 +99,7 @@ describe("useTownPreview", () => {
   it("keeps the framing while strokes are painted, and frames on the town again after (bug: the map jumps under the brush)", async () => {
     const { preview } = host();
     const viewOf = (i: number) => (ink.calls[i].job as unknown as { view: unknown }).view;
-    preview.open(recipe, { name: "Ashby", stored: false, units: "feet" });
+    preview.open(recipe, { name: "Ashby", units: "feet" });
     ink.calls[0].resolve(reply(100));
     await vi.waitFor(() => expect(preview.result.value).not.toBeNull());
     preview.change({ strokes: [] });
@@ -116,7 +116,7 @@ describe("useTownPreview", () => {
 
   it("keeps a picture framed as a reopen would frame it, with the brush still out (bug: pins carried from a frame no reopen gives)", async () => {
     const { preview } = host();
-    preview.open(recipe, { name: "Ashby", stored: false, units: "feet" });
+    preview.open(recipe, { name: "Ashby", units: "feet" });
     ink.calls[0].resolve(reply(100));
     await vi.waitFor(() => expect(preview.result.value).not.toBeNull());
     preview.change({ strokes: [] });
@@ -135,7 +135,7 @@ describe("useTownPreview", () => {
 describe("useTownPreview marks", () => {
   it.each([["pins"], ["locks"]] as const)("holds the frame while %s change (bug: the sheet jumps from under the finger)", async (key) => {
     const { preview } = host();
-    preview.open(recipe, { name: "Ashby", stored: false, units: "feet" });
+    preview.open(recipe, { name: "Ashby", units: "feet" });
     ink.calls[0].resolve(reply(111));
     await vi.waitFor(() => expect(preview.result.value).not.toBeNull());
     preview.change({ [key]: [] });
@@ -144,7 +144,7 @@ describe("useTownPreview marks", () => {
 
   it("asks the worker for a lock with the recipe on screen, and draws nothing", async () => {
     const { preview, canvas } = host();
-    preview.open(recipe, { name: "Ashby", stored: false, units: "feet" });
+    preview.open(recipe, { name: "Ashby", units: "feet" });
     const ring: [number, number][] = [
       [0, 0],
       [9, 0],

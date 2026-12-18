@@ -26,6 +26,18 @@ describe("ringFrom", () => {
     expect(ring.length).toBeLessThan(60);
   });
 
+  it("cuts a scribbled ring down to what a lock stores", () => {
+    // Bug: a jagged ring kept with a thousand corners, which the parser then drops the lock for.
+    const drawn: Point[] = Array.from({ length: 2000 }, (_, i) => {
+      const a = (i / 2000) * Math.PI * 2;
+      const r = i % 2 ? 1000 : 1012;
+      return [r * Math.cos(a), r * Math.sin(a)];
+    });
+    const ring = ringFrom(drawn)!;
+    expect(ring.length).toBeGreaterThan(6);
+    expect(ring.length).toBeLessThanOrEqual(200);
+  });
+
   it("refuses a slip of the finger and a straight line", () => {
     // Bug: a tap or a swipe leaving a lock that holds nothing and cannot be seen.
     expect(ringFrom(square(0, 0, 10))).toBeNull();

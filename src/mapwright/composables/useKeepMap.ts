@@ -15,7 +15,7 @@ import { releaseStoredUrl } from "@/lib/storage";
 import { supabase } from "@/lib/supabase";
 import { keepUpdate, replacesForeignPicture } from "@/mapwright/lib/place/keepUpdate";
 import type { ChildPlace } from "@/mapwright/lib/place/pins";
-import { offersGeneratedMap, parsePlaceRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
+import { fitsStorage, offersGeneratedMap, parsePlaceRecipe, stampRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
 import type { View } from "@/mapwright/public/types";
 import type { Location, MapScale } from "@/types/location.types";
 
@@ -41,7 +41,7 @@ type FreshRow = GuardedRow & Pick<Location, "id" | "updated_at">;
 export interface KeepRequest {
   /** The place as it was when the screen opened. */
   place: GuardedRow & Pick<Location, "id" | "name">;
-  /** The view its recipe draws, which the place's pins sit on. */
+  /** The view the place's picture was kept with, which its pins sit on; null when Mapwright did not draw it. */
   oldView: View | null;
   unit: MapScale["unit"];
   /** The place's children, and those of them the DM took off the map. */
@@ -71,6 +71,20 @@ async function readRow(id: string): Promise<FreshRow> {
   if (error) throw error;
   return data;
 }
+
+/**
+ * Which of these places players may see. A pin is shown to all players or to none, so only a place the whole party
+ * sees counts: one revealed to named characters would give its name to the others.
+ */
+async function partyPlaces(ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const { data, error } = await supabase.from("locations").select("id, audience").in("id", ids);
+  if (error) throw error;
+  return new Set(data.filter((place) => place.audience === "party").map((place) => place.id));
+}
+
+/** As long as an upload's file name, to measure the recipe before there is one. */
+const UPLOAD_URL_STAND_IN = "x".repeat(64);
 
 export function useKeepMap() {
   const toast = useToast();
@@ -108,6 +122,10 @@ export function useKeepMap() {
       const row = await readRow(request.place.id);
       const difference = whatChanged(request.place, row);
       if (difference) throw new PlaceChanged(difference);
+      const pinned = new Set(row.map_pins.map((pin) => pin.child_location_id));
+      const revealed = await partyPlaces(
+        drawn.recipe.town.pins.flatMap((pin) => (pin.locationId && !pinned.has(pin.locationId) ? [pin.locationId] : [])),
+      );
       const { update, clamped } = keepUpdate({
         row,
         newUrl,
@@ -117,6 +135,7 @@ export function useKeepMap() {
         unit: request.unit,
         places: request.places,
         removed: request.removed,
+        revealed,
       });
       while (question) await question;
       if (discarded) return null;
@@ -156,6 +175,9 @@ export function useKeepMap() {
         if (!agreed) return false;
       }
       const drawn = await request.draw();
+      if (!fitsStorage(stampRecipe(drawn.recipe, UPLOAD_URL_STAND_IN, drawn.view))) {
+        throw new Error("This map holds too much to be saved. Unlock a part of it, then keep it again.");
+      }
       newUrl = await upload(new File([drawn.png], "map.png", { type: "image/png" }));
       if (!newUrl) throw new Error(uploadError.value ?? "The map could not be uploaded.");
       const outcome = await write(request, newUrl, drawn);

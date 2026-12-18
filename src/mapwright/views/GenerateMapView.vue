@@ -95,11 +95,9 @@
           </div>
         </header>
 
-        <!-- Sticks to the top of the column once the title has scrolled away. -->
         <MapToolBar
           v-if="preview.recipe.value"
           v-model="tool"
-          class="sticky -top-4 z-10 shrink-0 border-b border-border bg-card py-3 lg:-top-6"
           :disabled="locked"
         >
           <MapBrushBar v-if="tool === 'paint'" :brush="brush" :units="preview.units.value" :disabled="locked" />
@@ -146,7 +144,7 @@ import BannerLoader from "@/components/brand/BannerLoader.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import EmptyState from "@/components/common/feedback/EmptyState.vue";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
-import { useAllLocations, useLocation } from "@/composables/locations/useLocations";
+import { getPinnableDescendants, useAllLocations, useLocation } from "@/composables/locations/useLocations";
 import { useConfirm } from "@/composables/useConfirm";
 import { useUnsavedGuard } from "@/composables/useUnsavedGuard";
 import { climateAt } from "@/lib/calendar/weather";
@@ -207,7 +205,7 @@ const ready = computed(() => preview.result.value !== null);
 const locked = computed(() => keeper.keeping.value || (!ready.value && !preview.failure.value));
 /** Keep saves what is on screen, so not while a newer drawing is on its way or the last one failed. */
 const canKeep = computed(
-  () => ready.value && !preview.busy.value && !preview.failure.value && !keeper.changed.value,
+  () => ready.value && !preview.busy.value && !preview.failure.value && !keeper.changed.value && !locks.pending.value,
 );
 // The band only: the Population slider beside it says how many.
 const summary = computed(() => {
@@ -216,15 +214,16 @@ const summary = computed(() => {
 });
 
 /** The place as it was when the screen opened; keeping is refused if it holds something else by then. */
-let opened: { row: Location; key: string; stored: boolean } | null = null;
+let opened: { row: Location; key: string } | null = null;
 const openedRow = shallowRef<Location | null>(null);
 
 const children = computed<ChildPlace[]>(() =>
-  (places.value ?? []).filter((p) => p.parent_id === placeId.value).sort((a, b) => a.name.localeCompare(b.name)),
+  getPinnableDescendants(placeId.value, places.value ?? []).sort((a, b) => a.name.localeCompare(b.name)),
 );
 const locks = useMapLocks({
   locks: () => preview.recipe.value?.town.locks ?? [],
   town: () => preview.recipe.value?.town,
+  ready: () => !preview.busy.value && !preview.failure.value,
   take: preview.takeLock,
   fits: (next) => {
     const of = preview.recipe.value;
@@ -237,7 +236,7 @@ const pins = usePlacePins({
   recipePins: () => preview.recipe.value?.town.pins ?? [],
   rowPins: () => openedRow.value?.map_pins ?? [],
   places: () => children.value,
-  storedView: () => preview.storedView.value,
+  storedView: () => preview.recipe.value?.keptView ?? null,
   view: () => preview.result.value?.view ?? null,
   commit: (next) => preview.change({ pins: next }, "final"),
   newId: () => crypto.randomUUID(),
@@ -260,17 +259,6 @@ function forgetMarks() {
   locks.reset();
   pins.reset();
 }
-
-// The Atlas may have dragged or removed a pin since this map was kept; the town is drawn round where they are now.
-watch(
-  () => preview.storedView.value,
-  (view) => {
-    const of = preview.recipe.value;
-    if (!view || !of || !opened?.stored) return;
-    const next = reconciledPins(of.town.pins, opened.row.map_pins, view);
-    if (next) preview.change({ pins: next });
-  },
-);
 
 const keyOf = (recipe: PlaceRecipe, units: string) => JSON.stringify([storedRecipe(recipe), units]);
 
@@ -310,9 +298,12 @@ function openPlace() {
   if (!stored && placesPending.value) return;
   const recipe = stored ?? firstRecipe(of);
   const units = parseMapScale(of.map_scale)?.unit === "km" ? "metres" : "feet";
-  opened = { row: of, key: keyOf(recipe, units), stored: !!stored };
+  opened = { row: of, key: keyOf(recipe, units) };
   openedRow.value = of;
-  preview.open(recipe, { name: of.name, stored: !!stored, units });
+  // The Atlas may have dragged or removed a pin since this map was kept; the town is drawn round where they are now.
+  // The pins are read through the view the picture was kept with: today's framing may differ.
+  const pinned = recipe.keptView ? reconciledPins(recipe.town.pins, of.map_pins, recipe.keptView) : null;
+  preview.open(pinned ? { ...recipe, town: { ...recipe.town, pins: pinned } } : recipe, { name: of.name, units });
 }
 watch([place, placesPending], openPlace, { immediate: true, flush: "post" });
 
@@ -362,7 +353,7 @@ async function keepMap() {
   const { row } = opened;
   const kept = await keeper.keep({
     place: row,
-    oldView: preview.storedView.value,
+    oldView: preview.recipe.value?.keptView ?? null,
     unit: preview.units.value === "metres" ? "km" : "mi",
     places: children.value,
     removed: pins.removed.value,

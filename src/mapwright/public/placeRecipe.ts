@@ -14,7 +14,7 @@ import {
   MAX_STROKES,
 } from "@/mapwright/public/strokeLimits";
 import { TOWN_PIN_KINDS, type TownLand, type TownRecipe, type TownSite } from "@/mapwright/public/town";
-import { TOWN_STROKES, type Pin, type Stroke } from "@/mapwright/public/types";
+import { TOWN_STROKES, type Pin, type Stroke, type View } from "@/mapwright/public/types";
 import type { Location, LocationType } from "@/types/location.types";
 
 export interface TownMapRecipe {
@@ -22,6 +22,11 @@ export interface TownMapRecipe {
   hand: Hand;
   paint: Paint;
   town: TownRecipe;
+  /**
+   * A snapshot: the view the kept picture was drawn with. The pins in `map_pins` are fractions of that picture,
+   * and a later generator may frame the same recipe differently.
+   */
+  keptView?: View;
 }
 export type PlaceRecipe = TownMapRecipe;
 
@@ -131,6 +136,11 @@ function parseNames(raw: unknown): Record<string, string> | undefined {
   return Object.fromEntries(texts.slice(0, MAX_NAMES).map(([id, text]) => [id, text.slice(0, MAX_TEXT)]));
 }
 
+function parseView(raw: unknown): View | undefined {
+  if (!isObject(raw) || !isCoord(raw.cx) || !isCoord(raw.cy) || !isNumber(raw.width) || raw.width <= 0) return undefined;
+  return { cx: raw.cx, cy: raw.cy, width: raw.width };
+}
+
 /** A `locations.map_recipe` value, or null when it is absent or not a map this app can draw again. */
 export function parsePlaceRecipe(raw: unknown): PlaceRecipe | null {
   if (!isObject(raw) || raw.maker !== "town" || !isObject(raw.town)) return null;
@@ -141,8 +151,10 @@ export function parsePlaceRecipe(raw: unknown): PlaceRecipe | null {
   const site = parseSite(town.site);
   const names = parseNames(town.names);
   const land = parseLand(town.land);
+  const keptView = parseView(raw.keptView);
   return {
     maker: "town",
+    ...(keptView && { keptView }),
     hand: isOneOf(raw.hand, HANDS) ? raw.hand : DEFAULT_HAND,
     paint: isOneOf(raw.paint, PAINTS) ? raw.paint : DEFAULT_PAINT,
     town: {
@@ -173,10 +185,10 @@ export function storedRecipe(recipe: PlaceRecipe): PlaceRecipe {
 /**
  * The recipe as a write of a new picture sends it. The database drops a recipe that does not change while `map_url`
  * does (`locations_drop_stale_map_recipe`), so whatever keeps it (Keep, a later AI finish, a move of the file to
- * another address) stamps it with the new picture's file name.
+ * another address) stamps it with the new picture's file name. A new render also passes the view it was drawn with.
  */
-export function stampRecipe(recipe: PlaceRecipe, pictureUrl: string): PlaceRecipe & { keptAs: string } {
-  return { ...storedRecipe(recipe), keptAs: pictureUrl.slice(pictureUrl.lastIndexOf("/") + 1) };
+export function stampRecipe(recipe: PlaceRecipe, pictureUrl: string, view?: View): PlaceRecipe & { keptAs: string } {
+  return { ...storedRecipe(recipe), ...(view && { keptView: view }), keptAs: pictureUrl.slice(pictureUrl.lastIndexOf("/") + 1) };
 }
 
 /** jsonb text is longer than JSON's by a space after each separator; this stays under the column's 1 MB check. */
