@@ -128,9 +128,12 @@ lava), stored on the recipe beside hand and paint; it changes the drawing, never
 as day, summer, water, exactly as before (`lib/ink/moods.ts` is the one place a colour a mood changes comes from;
 `inkLights.ts` lights the windows and lamps).
 The builders' culture (`CULTURES`: human, dwarven, elven, halfling) is a fourth recipe field beside them: it changes the lettering faces, the frame, compass and scale bar (`furnitureCulture*.ts`) and the buildings (`cultureBuildings.ts`, `cultureStanding.ts`, `cultureYard.ts`), never the layout yet (`GENERATOR_CULTURE_HOOK` names where the generator will read it). A recipe without one is human and draws exactly as before (pinned by digests). These are builders, not game species: no link to library species.
+The decline (`DECLINES`: none, waning, ruined, abandoned) is a fifth: `lib/ink/decline.ts` is the one place that says what has fallen (`falls`, a hash of the id; `landmarkFalls` for the last to go), and `declineBuildings.ts` and `declineLand.ts` draw the shells, the broken walls, bridges and roads and the overgrowth. `none` is the drawing before decline existed, pinned by digests. `GENERATOR_DECLINE_HOOK` marks where the generator will later choose what falls first; the dev query is `decline`.
+
+**Known limits (accepted).** An elven town costs about 11% more ink time than a human one at 50,000 souls (surveyor); at 20,000 souls a culture can still lose one or two districts a human map keeps (seed 11), because the seven-district cap picks a different seven; and the monk's elevation draws a fallen tower as a gap, not a stump.
 
 **The bench** is `/dev/mapwright` (dev and preview builds, no sign-in). Every control is a query parameter, so an
-address is a picture: `seed`, `pop`, `order` (`auto` or 0 to 1), `sprawl`, `fort`, `green`, `hand`, `paint`, `culture`,
+address is a picture: `seed`, `pop`, `order` (`auto` or 0 to 1), `sprawl`, `fort`, `green`, `hand`, `paint`, `culture`, `decline`,
 `light`, `season`, `water`, `units`, `ratio`, `labels=0`, `furniture=0`, `bare=1` (the map alone) and `grid=hands|sizes` (a contact sheet).
 Only what differs from the default is written back (`views/devQuery.ts`). `view=cx,cy,width` (metres)
 frames a part of the map instead of the generator's own sheet.
