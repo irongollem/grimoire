@@ -8,8 +8,11 @@ import { rand01, randRange, stage } from "@/mapwright/lib/hash";
 import { makeOpenPlaces, openIndex } from "@/mapwright/lib/town/openPlaces";
 import { clamp, lerp, quantise, smoothstep } from "@/mapwright/lib/town/params";
 import { DRY_GAP } from "@/mapwright/lib/town/routes";
-import type { LandContext, Nucleus, Quarter, RawRoad, Settlement } from "@/mapwright/lib/town/stageTypes";
+import { ringCentroid } from "@/mapwright/lib/town/geom";
+import { lockBorn } from "@/mapwright/lib/town/lockSite";
+import type { Frame, Ground, LandContext, Nucleus, Quarter, RawRoad, Settlement } from "@/mapwright/lib/town/stageTypes";
 import { LATTICE_SPACING, latticeSite } from "@/mapwright/lib/town/wards";
+import type { TownLock } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
 
 const NUCLEUS = stage("town.nucleus");
@@ -60,11 +63,58 @@ const DENSITY: readonly (readonly [upTo: number, perMetre: number])[] = [
   [NEVER_RAW, 1 / 460],
 ];
 
+/** A locked block's own ground and the ribbon to the town reach it by the date of the block's first house. */
+const LOCK_LEAD = 0.03;
+const LOCK_FALL = 600;
+const LOCK_AROUND = 140;
+const LOCK_RIBBON = 70;
+
+/**
+ * When the town reaches each point near a locked block, or null where nothing is locked. A block's houses are
+ * fixed, so the town has to come to them: the ground round the block and a ribbon from the block to the town
+ * (to the near end of the bridge when the block is across the river) are reached by the block's own date.
+ * Raw time is taken as the born date, which they share at every breakpoint of the two clocks.
+ */
+function lockReach(input: {
+  locks: readonly TownLock[];
+  frame: Frame;
+  ground: Ground;
+  arterials: readonly RawRoad[];
+}): ((x: number, y: number) => number) | null {
+  const { frame, ground } = input;
+  const bridge = input.arterials.find((road) => road.kind === "bridge");
+  const parts = input.locks.flatMap((lock) => {
+    const born = lockBorn(lock);
+    if (born === null || lock.ring.length === 0) return [];
+    const [cx, cy] = ringCentroid(lock.ring);
+    const radius = Math.max(...lock.ring.map(([x, y]) => length(x - cx, y - cy)));
+    const across = ground.mainCourse !== null && ground.side(cx, cy) !== frame.side;
+    // Across the river the way is over the bridge, which is where the town's other bank begins.
+    const target: Point = across && bridge ? bridge.points[bridge.points.length - 1] : frame.centre;
+    return [{ at: [cx, cy] as Point, radius, target, raw: born - LOCK_LEAD }];
+  });
+  if (parts.length === 0) return null;
+  return (x, y) => {
+    let first = NEVER_RAW;
+    for (const part of parts) {
+      const d = length(x - part.at[0], y - part.at[1]);
+      if (d <= part.radius + LOCK_AROUND) first = Math.min(first, part.raw + Math.max(0, d - part.radius) / LOCK_FALL);
+      const [tx, ty] = part.target;
+      const [dx, dy] = [tx - part.at[0], ty - part.at[1]];
+      const span = dx * dx + dy * dy;
+      const t = span > 0 ? clamp(((x - part.at[0]) * dx + (y - part.at[1]) * dy) / span, 0, 1) : 0;
+      const off = length(x - (part.at[0] + t * dx), y - (part.at[1] + t * dy));
+      if (off <= LOCK_RIBBON) first = Math.min(first, part.raw + off / RIBBON_FALL);
+    }
+    return first;
+  };
+}
+
 function length(dx: number, dy: number): number {
   return Math.sqrt(dx * dx + dy * dy);
 }
 
-export function makeSettlement(input: LandContext & { arterials: readonly RawRoad[] }): Settlement {
+export function makeSettlement(input: LandContext & { arterials: readonly RawRoad[]; sited?: readonly TownLock[] }): Settlement {
   const { recipe, ground, frame, claims } = input;
   const { seed } = recipe;
   const { bounds } = ground;
@@ -240,7 +290,7 @@ export function makeSettlement(input: LandContext & { arterials: readonly RawRoa
     }
   }
 
-  function raw(x: number, y: number): number {
+  function townRaw(x: number, y: number): number {
     const s = frame.sBase(x, y);
     const near = frame.sAt(x, y);
     if (s < BLEND_START) return near;
@@ -249,6 +299,10 @@ export function makeSettlement(input: LandContext & { arterials: readonly RawRoa
     if (far > FAR_END + SLOPE_DELAY) return NEVER_RAW;
     return lerp(near, far, smoothstep(BLEND_START, BLEND_END, s));
   }
+
+  // A locked block stands where it stood whatever this town's site: the town is built out to it (locks.ts).
+  const held = lockReach({ locks: input.sited ?? [], frame, ground, arterials: input.arterials });
+  const raw = held ? (x: number, y: number) => Math.min(townRaw(x, y), held(x, y)) : townRaw;
 
   const quarters = new Map<string, Quarter>();
   function quarterOf(i: number, j: number): Quarter {

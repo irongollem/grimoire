@@ -4,13 +4,14 @@
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { nearestOnPolyline, chaikin, resample } from "@/mapwright/lib/polyline";
-import { segmentHit, simplify } from "@/mapwright/lib/town/geom";
+import { segmentHit, simplify, ringCentroid } from "@/mapwright/lib/town/geom";
+import { lockBorn, lockDoor } from "@/mapwright/lib/town/lockSite";
 import { idAt, lerp, radiusToRaw, rawToRadius } from "@/mapwright/lib/town/params";
 import { lineClear, metresOnFace, routeOnGround, DRY_GAP } from "@/mapwright/lib/town/routes";
 import type { LandContext, RawRoad } from "@/mapwright/lib/town/stageTypes";
 import { valueNoise2 } from "@/mapwright/lib/town/valueNoise";
 import { angleOf, direction } from "@/mapwright/lib/trig";
-import type { Bridge, TownNote } from "@/mapwright/public/town";
+import type { Bridge, TownLock, TownNote } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
 
 const SPOKE = stage("town.spoke");
@@ -29,6 +30,10 @@ const MERGE = 9;
 const LOD = 4;
 /** How far outside a reserve a bent road passes. */
 const BEND_CLEAR = 3;
+/** The id prefix of a great road to a locked block, and how near an old road it may stand and how near the old core. */
+export const LOCK_ROAD = "art-lock";
+const LOCK_NEAR = 60;
+const LOCK_CORE = 0.35;
 /** Born-clock moment at which the ford becomes a bridge. */
 const BRIDGE_BORN = 0.3;
 
@@ -36,7 +41,7 @@ function distance(a: Point, b: Point): number {
   return Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]));
 }
 
-export function arterials(ctx: LandContext): { roads: RawRoad[]; bridges: Bridge[]; notes: TownNote[] } {
+export function arterials(ctx: LandContext & { sited?: readonly TownLock[] }): { roads: RawRoad[]; bridges: Bridge[]; notes: TownNote[] } {
   const { recipe, ground, frame, claims, tuning } = ctx;
   const { seed } = recipe;
   const { bounds } = ground;
@@ -388,6 +393,21 @@ export function arterials(ctx: LandContext): { roads: RawRoad[]; bridges: Bridge
     }
     const outer = joined(smooth(path, ok)).reverse();
     if (outer.length > 1) add(idAt("art-gate-out", pin.x, pin.y), inner, "arterial", outer, null);
+  }
+
+  // A locked block the town does not reach stays where it was, so a great road comes to it (generate.ts): over the bridge from the far bank, else
+  // from the centre. A block the old streets already stand beside needs none, and nor does the old core.
+  for (const lock of ctx.sited ?? []) {
+    if (lockBorn(lock) === null || lock.ring.length === 0) continue;
+    const middle = ringCentroid(lock.ring);
+    const start = farStart && ground.side(middle[0], middle[1]) !== side ? farStart : centre;
+    const door = lockDoor(lock, start, middle);
+    if (frame.sBase(door[0], door[1]) < LOCK_CORE) continue;
+    if (roads.some((road) => nearestOnPolyline(road.points, door[0], door[1]).distance < LOCK_NEAR)) continue;
+    const id = idAt(LOCK_ROAD, door[0], door[1]);
+    const line = inward(door, start);
+    if (line) add(id, id, "arterial", line, null);
+    else notes.push({ kind: "road-dropped", ref: lock.id });
   }
 
   return { roads, bridges, notes };

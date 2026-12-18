@@ -251,8 +251,8 @@ describe("a lock under another recipe", { timeout: 120_000 }, () => {
     );
   });
 
-  it("joins a block the new town does not reach with one dry lane, born with its first house", () => {
-    // Bug: a locked hamlet left as an island, or a lane added where the block already has a road out.
+  it("joins a block the new town does not reach with a great road, up no earlier than its first house", () => {
+    // Bug: a locked hamlet left as an island, a road to it older than the block, or one added where the block already has a road out.
     const lock = pair[0];
     const [cx, cy] = ringCentroid(lock.ring);
     // The same block, carried out into empty country north of the town.
@@ -277,11 +277,12 @@ describe("a lock under another recipe", { timeout: 120_000 }, () => {
       trees: [],
     };
     const model = onFlat({ locks: [far] });
-    const lanes = model.roads.filter((r) => r.id.startsWith("lane"));
-    expect(lanes).toHaveLength(1);
+    const ways = model.roads.filter((r) => r.id.startsWith("art-lock"));
+    expect(ways).toHaveLength(1);
     const born = Math.min(...far.buildings.map((b) => b.born));
-    expect(lanes[0].since[0].every((t) => t === born)).toBe(true);
-    expect(lanes[0].points.every(([x, y]) => flat.waterGap(x, y) >= 2)).toBe(true);
+    // Up a little before the first house, never a trail from the founding out to a field with nothing in it.
+    expect(ways[0].since[0].every((t) => t >= born - 0.02 - 1e-9)).toBe(true);
+    expect(ways[0].points.every(([x, y]) => flat.waterGap(x, y) >= 2)).toBe(true);
     expect(onFlat({ locks: [lock] }).roads.filter((r) => r.id.startsWith("lane"))).toEqual([]);
   });
 

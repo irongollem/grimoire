@@ -91,6 +91,9 @@ function reachOf({ x0, y0, step, cols, rows, values }: TownModel["ground"]["reac
   };
 }
 
+/** The id prefix of the lane locks.ts lays from a locked block back to the town. */
+const LOCK_LANE = "lane";
+
 /** A segment of a road as the search sees it. */
 interface Edge {
   road: Road;
@@ -290,6 +293,8 @@ export function markFronted(model: TownModel, pins: readonly Pin[] = []): void {
     const { segment } = nearestOnPolyline(road.points, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
     road.fronted[segment] = Math.min(road.fronted[segment], lot.born);
   }
+  // The lane that joins a locked block to the town is drawn from the block's first house: it is the way to it.
+  for (const road of model.roads) if (road.id.startsWith(LOCK_LANE)) road.pinned = true;
   for (const pin of pins) {
     if (pin.kind !== "place") continue;
     const road = model.roads.find((r) => {
