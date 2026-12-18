@@ -21,6 +21,12 @@ describe("MapToolBar", () => {
     expect(wrapper.find('[data-testid="list"]').exists()).toBe(true);
   });
 
+  it("offers only the tools a maker has", () => {
+    // Bug: Lock or Draw on a land, where there is nothing behind the button.
+    const wrapper = mount(MapToolBar, { props: { modelValue: null, tools: ["paint", "places"] } });
+    expect(wrapper.findAll("button").map((b) => b.text())).toEqual(["Paint", "Places"]);
+  });
+
   it("takes one tool at a time and puts it away on a second press", async () => {
     // Bug: two tools taking the same pointer, or a tool that cannot be put down.
     const { wrapper, button } = bar(null);

@@ -1,9 +1,10 @@
 /**
  * The picture of a land on screen (#1456, story 10): holds the recipe being tried, draws it through the ink
- * client and paints the answer, like `useTownPreview` for a town. Nothing here is stored. The roll screen for a
- * land is a later story; this is the part of it that is not a screen: restyling without regenerating, the
+ * client and paints the answer, like `useTownPreview` for a town. Nothing here is stored. This is the part of the
+ * roll screen that is not a screen: restyling without regenerating, the
  * superseded drawing, and the framing. A land is framed by the DM (a window on the sheet) and stays framed until
- * they say otherwise, so no change but `close` reframes it.
+ * they say otherwise, so no change but `close` reframes it. A year looked at is drawn over the recipe and never
+ * part of it, so the kept picture is always today's.
  */
 import { randomSeed } from "@/lib/utils";
 import { inkPixelRatio, useInkPreview, type InkOutput, type InkQuality } from "@/mapwright/composables/useInkPreview";
@@ -23,6 +24,10 @@ export function useLandPreview(canvas: () => HTMLCanvasElement | null) {
   let name: string | null = null;
   /** The window on the sheet; null shows the whole land. */
   let framed: View | null = null;
+  /** The growth of the year being looked at; null is the recipe's own. Only the picture on screen shows it. */
+  let past: number | null = null;
+  /** The last look was a draft, so the same year is drawn again when the slider is let go. */
+  let drafted = false;
 
   const ink = useInkPreview<LandMapRecipe, LandRenderResult>(canvas, (client, of, output, quality): Promise<LandRenderResult> =>
     client.renderLand(job(of, output, quality)),
@@ -30,8 +35,10 @@ export function useLandPreview(canvas: () => HTMLCanvasElement | null) {
   const { recipe, units, result, busy, failure, draw, setUnits } = ink;
 
   function job(of: LandMapRecipe, output: InkOutput, quality: InkQuality) {
+    // Keep always keeps today's land.
+    const then = output === "bitmap" ? past : null;
     return {
-      recipe: of.land,
+      recipe: then === null ? of.land : { ...of.land, growth: then },
       options: {
         hand: of.hand,
         paint: of.paint,
@@ -55,6 +62,8 @@ export function useLandPreview(canvas: () => HTMLCanvasElement | null) {
   /** Forgets the land; a reply still on its way is dropped. */
   function close() {
     framed = null;
+    past = null;
+    drafted = false;
     ink.close();
   }
 
@@ -65,9 +74,11 @@ export function useLandPreview(canvas: () => HTMLCanvasElement | null) {
     ink.show(next, opening.units);
   }
 
-  /** A change to what the land is made of or the year; a drag draws a draft. The year alone never regenerates. */
+  /** A change to what the land is made of; a drag draws a draft. It is a change to today's land. */
   function change(patch: Partial<LandRecipe>, quality: InkQuality = "final") {
     if (!recipe.value) return;
+    past = null;
+    drafted = false;
     recipe.value = { ...recipe.value, land: { ...recipe.value.land, ...patch } };
     void draw(quality);
   }
@@ -80,6 +91,14 @@ export function useLandPreview(canvas: () => HTMLCanvasElement | null) {
     void draw(quality);
   }
 
+  /** Shows the land as it stood at another time, or today's again. The year alone never regenerates. */
+  function look(growth: number | null, quality: InkQuality = "final") {
+    if (growth === past && quality === "final" && !drafted) return;
+    past = growth;
+    drafted = quality === "draft";
+    void draw(quality);
+  }
+
   function reroll() {
     // Drawn outside the slice: nothing in src/mapwright reads entropy (`lib/determinism.test.ts`).
     change({ seed: randomSeed() });
@@ -88,5 +107,5 @@ export function useLandPreview(canvas: () => HTMLCanvasElement | null) {
   /** The sheet as it will be kept, with the recipe and the window it was drawn from. */
   const png = () => ink.png();
 
-  return { recipe, units, result, busy, failure, open, close, draw, change, restyle, frame, setUnits, reroll, png };
+  return { recipe, units, result, busy, failure, open, close, draw, change, restyle, frame, look, setUnits, reroll, png };
 }

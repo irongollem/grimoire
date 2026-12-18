@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { carryPins, keepUpdate, replacesForeignPicture, scaleFor, type KeepInput } from "@/mapwright/lib/place/keepUpdate";
+import { startingLandRecipe } from "@/mapwright/lib/place/startingLandRecipe";
 import { startingRecipe } from "@/mapwright/lib/place/startingRecipe";
 import { parsePlaceRecipe } from "@/mapwright/public/placeRecipe";
 import type { MapPin } from "@/types/location.types";
@@ -180,5 +181,20 @@ describe("keepUpdate with places made on the map", () => {
     const held = { ...pin(0.75, 0.5), child_location_id: "gull" };
     const { update } = keepUpdate(input({ made: [house("gull", [0, 0])] }, { map_pins: [held] }));
     expect(update.map_pins).toEqual([{ ...held, x: 0.625 }]);
+  });
+});
+
+describe("keeping a land", () => {
+  const land = startingLandRecipe({ id: "a", locationType: "region", climate: null });
+  land.land.pins = [{ id: "p", kind: "city", x: 80_000, y: 0, locationId: "c" }];
+
+  it("writes its pins where the sheet shows them, and stores the land (bug: Keep reads town pins only)", () => {
+    const { update } = keepUpdate(input({ recipe: land, newView: { cx: 0, cy: 0, width: 640_000 }, oldView: null }));
+    expect(update.map_pins).toEqual([{ ...pin(0.625, 0.5) }]);
+    expect(update.map_recipe).toMatchObject({ maker: "land", keptAs: "new" });
+  });
+
+  it("does not call its own picture foreign (bug: asked about losing a picture it can draw again)", () => {
+    expect(replacesForeignPicture({ map_url: "old", map_recipe: { ...land } })).toBe(false);
   });
 });

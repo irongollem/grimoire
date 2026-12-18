@@ -13,7 +13,7 @@ const MID = 141.375;
 const mounted: ReturnType<typeof mount>[] = [];
 afterEach(() => mounted.splice(0).forEach((w) => w.unmount()));
 
-function pane() {
+function pane(options: { locks: boolean } = { locks: true }) {
   let pins: Pin<TownPinKind>[] = [];
   const take = vi.fn(() => new Promise<never>(() => {}));
   const locks = useMapLocks({ locks: () => [], town: () => null, ready: () => true, take, fits: () => true, commit: () => {}, newId: () => "l" });
@@ -25,10 +25,13 @@ function pane() {
     view: () => VIEW,
     commit: (next) => (pins = next),
     newId: () => "n",
+    maxCoord: 2500,
   });
   const canvas = document.createElement("canvas");
   canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 282.75 }) as DOMRect;
-  const wrapper = mount(MapMarksLayer, { props: { locks, pins: places, lockList: [], canvas, view: VIEW } });
+  const wrapper = mount(MapMarksLayer, {
+    props: { ...(options.locks && { locks, lockList: [] }), pins: places, canvas, view: VIEW },
+  });
   mounted.push(wrapper);
   const svg = wrapper.get('[data-testid="marks-layer"]').element as SVGSVGElement;
   const point = (type: string, x: number, y = MID) =>
@@ -95,6 +98,24 @@ describe("MapMarksLayer", () => {
       [200, -182.7],
       [200, 117.3],
     ]);
+  });
+});
+
+describe("MapMarksLayer, on a map with no locks", () => {
+  it("still places pins, and drops a half-made one when the screen locks", async () => {
+    // Bug: a land's pane reaching for locks it does not have, so a tap places nothing or the pane throws.
+    const { places, point, pins, wrapper } = pane({ locks: false });
+    places.on.value = true;
+    places.chosen.value = "inn";
+    await wrapper.vm.$nextTick();
+    point("pointerdown", 300);
+    await wrapper.setProps({ disabled: true });
+    point("pointerup", 300);
+    expect(pins()).toEqual([]);
+    await wrapper.setProps({ disabled: false });
+    point("pointerdown", 300);
+    point("pointerup", 300);
+    expect(pins()).toMatchObject([{ locationId: "inn" }]);
   });
 });
 

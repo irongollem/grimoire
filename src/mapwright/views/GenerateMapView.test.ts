@@ -259,6 +259,23 @@ describe("GenerateMapView", () => {
     expect(wrapper.text()).not.toContain("This ground holds");
   });
 
+  it("asks before turning into a land map only when something is unkept", async () => {
+    // Bug: a painted town lost to a tap on Land map.
+    const wrapper = screen();
+    await flushPromises();
+    await land();
+    await button(wrapper, "Land map").trigger("click");
+    await flushPromises();
+    expect(env.confirm).not.toHaveBeenCalled();
+    expect(wrapper.emitted("maker")).toEqual([["land"]]);
+    await button(wrapper, "Reroll").trigger("click");
+    await land();
+    await button(wrapper, "Land map").trigger("click");
+    await flushPromises();
+    expect(env.confirm).toHaveBeenCalled();
+    expect(wrapper.emitted("maker")).toHaveLength(1);
+  });
+
   it("says rolling is free and uses no AI, and never says Generate", async () => {
     const wrapper = screen();
     await flushPromises();

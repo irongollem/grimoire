@@ -180,6 +180,8 @@ describe("CartographerBringView", () => {
       expect((await mountBring(png("a.png"), "town1")).text()).not.toContain("rolled map");
       state.locations = [{ ...town, map_recipe: { maker: "town", town: { seed: 1 } } } as typeof town];
       expect((await mountBring(png("a.png"), "town1")).text()).toContain("its settings go with the picture");
+      state.locations = [{ ...town, map_recipe: { maker: "land", land: { seed: 1 } } } as typeof town];
+      expect((await mountBring(png("a.png"), "town1")).text()).toContain("its settings go with the picture");
     });
 
     it("locks to the place the file was dropped on, and Add map puts the picture there", async () => {

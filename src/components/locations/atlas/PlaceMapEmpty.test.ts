@@ -145,7 +145,7 @@ describe("PlaceMapEmpty", () => {
   const buttons = (over: Partial<typeof place>) =>
     mountCard(false, over).findAllComponents(AppButton).map((b) => [b.props("label"), b.props("variant")]);
 
-  it.each(["town", "village", "city", "district"] as const)(
+  it.each(["town", "village", "city", "district", "world", "continent"] as const)(
     "offers a %s a rolled map first, and Bring steps back (bug: no way into Mapwright from a bare town)",
     async (location_type) => {
       expect(buttons({ location_type })).toEqual([["Roll a map", "primary"], ["Bring a map", "outline"]]);
@@ -157,7 +157,7 @@ describe("PlaceMapEmpty", () => {
 
   it.each([
     ["tavern", {}],
-    ["continent", { location_type: "continent" }],
+    ["room", { location_type: "room" }],
     ["town with a Drawing", { location_type: "town", map_layer_url: "https://x/d.png" }],
     ["town with a Plan", { location_type: "town", plan_size: { cols: 2, rows: 2 } }],
   ] as const)("offers a %s only Bring, as primary (bug: a rolled map over the wrong place or over work)", (_name, over) => {

@@ -130,6 +130,19 @@ describe("usePlacePicture", () => {
     expect(m.update).not.toHaveBeenCalled();
   });
 
+  it("asks before replacing a rolled land's picture too (bug: a world's settings dropped unasked)", async () => {
+    m.confirm.mockResolvedValue(false);
+    await usePlacePicture({ ...place, map_recipe: { maker: "land", land: { seed: 1 } } }).setPicture(new File(["x"], "a.png"));
+    expect(m.confirm).toHaveBeenCalledWith(expect.stringContaining("rolled map's settings"), expect.anything());
+    expect(m.store).not.toHaveBeenCalled();
+  });
+
+  it("says a rolled land's settings go when its picture is removed", async () => {
+    m.confirm.mockResolvedValue(false);
+    await usePlacePicture({ ...place, map_recipe: { maker: "land", land: { seed: 1 } } }).removePicture();
+    expect(m.confirm).toHaveBeenLastCalledWith(expect.stringContaining("rolled map's settings"), expect.anything());
+  });
+
   it("says the settings go when removing a rolled map's picture, and not for any other picture", async () => {
     await usePlacePicture(rolled).removePicture();
     expect(m.confirm).toHaveBeenLastCalledWith(expect.stringContaining("rolled map's settings"), expect.anything());

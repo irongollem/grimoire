@@ -22,6 +22,7 @@ import {
   type Paint,
 } from "@/mapwright/public/ink";
 import { parseDrawn } from "@/mapwright/public/drawnShape";
+import { parseLandMapRecipe, type LandMapRecipe } from "@/mapwright/public/landRecipe";
 import { MAX_COORD, MAX_TEXT, isCoord, isLock, isNumber, isPoint, isText } from "@/mapwright/public/lockShape";
 import {
   MAX_PATHS,
@@ -61,7 +62,9 @@ export interface TownMapRecipe {
 }
 export type PlaceRecipe = TownMapRecipe;
 
-export { parseLandMapRecipe, type LandMapRecipe } from "@/mapwright/public/landRecipe";
+export { parseLandMapRecipe, type LandMapRecipe };
+/** Whatever `locations.map_recipe` can hold: the maker says which. */
+export type MapRecipe = PlaceRecipe | LandMapRecipe;
 
 export const DEFAULT_HAND: Hand = "surveyor";
 export const DEFAULT_PAINT: Paint = "watercolour";
@@ -228,9 +231,19 @@ export function parsePlaceRecipe(raw: unknown): PlaceRecipe | null {
   };
 }
 
-/** The recipe as it is written: the town's name is `locations.name`, so the site does not carry a copy. */
-export function storedRecipe(recipe: PlaceRecipe): PlaceRecipe {
-  const { site, ...town } = recipe.town;
+/** A `locations.map_recipe` value of either maker, or null. */
+export function parseMapRecipe(raw: unknown): MapRecipe | null {
+  return isObject(raw) && raw.maker === "land" ? parseLandMapRecipe(raw) : parsePlaceRecipe(raw);
+}
+
+export function recipePins(recipe: MapRecipe): readonly Pin[] {
+  return recipe.maker === "town" ? recipe.town.pins : recipe.land.pins;
+}
+
+/** The recipe as it is written: a town's name is `locations.name`, so the site does not carry a copy. */
+export function storedRecipe<R extends MapRecipe>(recipe: R): R {
+  if (recipe.maker !== "town") return recipe;
+  const { site, ...town } = (recipe as TownMapRecipe).town;
   if (site?.name === undefined) return recipe;
   const { name: _name, ...rest } = site;
   return { ...recipe, town: Object.keys(rest).length > 0 ? { ...town, site: rest } : town };
@@ -241,7 +254,7 @@ export function storedRecipe(recipe: PlaceRecipe): PlaceRecipe {
  * does (`locations_drop_stale_map_recipe`), so whatever keeps it (Keep, a later AI finish, a move of the file to
  * another address) stamps it with the new picture's file name. A new render also passes the view it was drawn with.
  */
-export function stampRecipe(recipe: PlaceRecipe, pictureUrl: string, view?: View): PlaceRecipe & { keptAs: string } {
+export function stampRecipe<R extends MapRecipe>(recipe: R, pictureUrl: string, view?: View): R & { keptAs: string } {
   return { ...storedRecipe(recipe), ...(view && { keptView: view }), keptAs: pictureUrl.slice(pictureUrl.lastIndexOf("/") + 1) };
 }
 
@@ -249,7 +262,7 @@ export function stampRecipe(recipe: PlaceRecipe, pictureUrl: string, view?: View
 const MAX_STORED_BYTES = 1_000_000;
 
 /** Whether the column takes this recipe: a large locked part can carry more than it holds. */
-export function fitsStorage(recipe: PlaceRecipe): boolean {
+export function fitsStorage(recipe: MapRecipe): boolean {
   const spaced = JSON.stringify(recipe).replace(/[,:]/g, "$& ");
   return new TextEncoder().encode(spaced).length <= MAX_STORED_BYTES;
 }
@@ -258,10 +271,10 @@ export function fitsStorage(recipe: PlaceRecipe): boolean {
  * A recipe from a backup or a bundle as it may be inserted: read through the parser, its places renamed, or null.
  * A raw value the column refuses would fail the whole batch of places.
  */
-export function importableRecipe(raw: unknown, to: (id: string) => string | null): PlaceRecipe | null {
-  const parsed = parsePlaceRecipe(raw);
+export function importableRecipe(raw: unknown, to: (id: string) => string | null): MapRecipe | null {
+  const parsed = parseMapRecipe(raw);
   if (!parsed) return null;
-  const renamed = mapRecipePlaces(parsed, to) as PlaceRecipe;
+  const renamed = mapRecipePlaces(parsed, to) as MapRecipe;
   return fitsStorage(renamed) ? renamed : null;
 }
 
@@ -284,8 +297,9 @@ export function mapRecipePlaces(raw: unknown, to: (id: string) => string | null)
 }
 
 /** Which generator draws a place of this type, or null when none does. */
-export function generatorFor(type: LocationType): "town" | null {
+export function generatorFor(type: LocationType): "town" | "land" | null {
   const tier = tierOf(type);
+  if (tier === "cosmic" || tier === "land") return "land";
   return tier === "settlement" || tier === "district" ? "town" : null;
 }
 

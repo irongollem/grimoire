@@ -1,11 +1,13 @@
 <template>
   <div class="flex flex-col gap-2">
     <p v-if="places.length === 0 && onMap.size === 0" class="text-caption text-muted-foreground">
-      This place has no places inside it yet. Tap a building or a landmark on the map to make it one.
+      This place has no places inside it yet.
+      {{ tapMakes ? "Tap a building or a landmark on the map to make it one." : "Add one in the Atlas, then pin it here." }}
     </p>
     <template v-else>
       <p class="text-caption text-muted-foreground">
-        Choose a place, then tap the map. Drag a pin to move it. With none chosen, tap a building to make it a new place.
+        Choose a place, then tap the map. Drag a pin to move it.
+        <template v-if="tapMakes">With none chosen, tap a building to make it a new place.</template>
       </p>
       <ul class="flex flex-wrap gap-2">
         <li v-for="place in places" :key="place.id">
@@ -22,6 +24,18 @@
           />
         </li>
       </ul>
+      <div v-if="kinds && chosenKind" class="flex flex-col gap-1">
+        <span id="map-pin-kind" class="text-label-lg">Marked as</span>
+        <SegmentedControl
+          :model-value="chosenKind"
+          :options="kinds"
+          :disabled="disabled"
+          aria-labelledby="map-pin-kind"
+          class="grid grid-cols-3"
+          block
+          @update:model-value="pins.setKind"
+        />
+      </div>
       <div class="flex gap-2">
         <AppButton
           variant="outline"
@@ -51,6 +65,7 @@
 /** The places tool's panel on the Roll a map screen (#1456): the place's children. `usePlacePins` holds the rules. */
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
 import { useHotkeys } from "@/composables/useHotkeys";
 import { IconDelete, IconPin, IconUndo } from "@/lib/icons";
 import type { PlacePins } from "@/mapwright/composables/usePlacePins";
@@ -61,15 +76,22 @@ const {
   places,
   wet = false,
   disabled = false,
+  kinds,
+  tapMakes = true,
 } = defineProps<{
   pins: PlacePins;
   places: readonly ChildPlace[];
   /** The chosen pin is in the water. */
   wet?: boolean;
   disabled?: boolean;
+  /** What a place on this map can be marked as; without it there is no choice to make (a town). */
+  kinds?: readonly { value: string; label: string }[];
+  /** A tap with no place chosen makes one from what stands there; false on a land, which has nothing to tap. */
+  tapMakes?: boolean;
 }>();
 
 const onMap = computed(() => new Set(pins.shown.value.map((pin) => pin.placeId)));
+const chosenKind = computed(() => (pins.chosen.value ? pins.kindOf(pins.chosen.value) : null));
 
 useHotkeys(
   () => [

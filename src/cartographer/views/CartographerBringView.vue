@@ -134,7 +134,7 @@ import PictureGridFields from "@/cartographer/public/components/PictureGridField
 import { useLibraryTilePacks } from "@/cartographer/composables/useLibraryTilePacks";
 import { useBringMap, type BringInput } from "@/cartographer/composables/useBringMap";
 import { useAllLocations, useLocation } from "@/composables/locations/useLocations";
-import { parsePlaceRecipe } from "@/mapwright/public/placeRecipe";
+import { parseMapRecipe } from "@/mapwright/public/placeRecipe";
 import { useToast } from "@/composables/useToast";
 import { IconChevronLeft, IconPause, IconPlay } from "@/lib/icons";
 import { mapEditorRoute, placeRoute } from "@/lib/locations/placeRoute";
@@ -268,7 +268,7 @@ const pickedId = computed<string>({
 const { data: locations } = useAllLocations();
 // The database drops a rolled map's recipe with its picture (#1456), so say so before it is replaced.
 const { data: picked } = useLocation(() => (where.value === "existing" ? (placeId.value ?? "") : ""));
-const pickedIsRolled = computed(() => parsePlaceRecipe(picked.value?.map_recipe) !== null);
+const pickedIsRolled = computed(() => parseMapRecipe(picked.value?.map_recipe) !== null);
 const placeOptions = computed(() => (locations.value ?? []).map((l) => ({ id: l.id, name: l.name })));
 const pickedPlace = computed(() => (locations.value ?? []).find((l) => l.id === placeId.value));
 const pickedName = computed(() => pickedPlace.value?.name ?? "");

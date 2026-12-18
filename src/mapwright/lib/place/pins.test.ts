@@ -51,14 +51,14 @@ describe("shownPins", () => {
 describe("placedAt and withoutPlace", () => {
   it("holds a pin inside what the recipe can store", () => {
     // Bug: one wild coordinate making the parser drop the pin when the map is reopened.
-    expect(placedAt([], "inn", [1e9, -1e9], "n")[0]).toMatchObject({ x: MAX_COORD, y: -MAX_COORD });
+    expect(placedAt([], "inn", [1e9, -1e9], "n", MAX_COORD)[0]).toMatchObject({ x: MAX_COORD, y: -MAX_COORD });
   });
 
   it("moves a child's own pin and never gives it a second", () => {
     // Bug: two constraints for one place, each pulling roads to it.
-    const once = placedAt([], "inn", [10.04, 20], "new");
+    const once = placedAt([], "inn", [10.04, 20], "new", MAX_COORD);
     expect(once).toEqual([{ id: "new", kind: "place", x: 10, y: 20, locationId: "inn" }]);
-    expect(placedAt(once, "inn", [50, 60], "other")).toEqual([{ id: "new", kind: "place", x: 50, y: 60, locationId: "inn" }]);
+    expect(placedAt(once, "inn", [50, 60], "other", MAX_COORD)).toEqual([{ id: "new", kind: "place", x: 50, y: 60, locationId: "inn" }]);
     expect(withoutPlace(once, "inn")).toEqual([]);
   });
 });
@@ -68,18 +68,18 @@ describe("reconciledPins", () => {
 
   it("leaves pins alone that agree, rounding and all", () => {
     // Bug: every open nudging pins by a rounding error, reshaping the town and calling it unsaved.
-    expect(reconciledPins([pin("inn", 300, -200)], [mapPin("inn", at.x, at.y)], VIEW)).toBeNull();
+    expect(reconciledPins([pin("inn", 300, -200)], [mapPin("inn", at.x, at.y)], VIEW, MAX_COORD)).toBeNull();
   });
 
   it("follows a pin dragged in the Atlas and lets go of one taken off there", () => {
-    const moved = reconciledPins([pin("inn", 300, -200), pin("mill", 0, 0)], [mapPin("inn", 0.5, 0.5)], VIEW);
+    const moved = reconciledPins([pin("inn", 300, -200), pin("mill", 0, 0)], [mapPin("inn", 0.5, 0.5)], VIEW, MAX_COORD);
     expect(moved).toEqual([pin("inn", 100, 0)]);
   });
 
   it("keeps a pin that was put on the sheet's edge because it lay beyond it", () => {
     // Bug: a clamped pin pulling the recipe's pin in to the edge of the sheet.
     const far = pin("inn", 2000, 0);
-    expect(reconciledPins([far], [mapPin("inn", 1, 0.5)], VIEW)).toBeNull();
+    expect(reconciledPins([far], [mapPin("inn", 1, 0.5)], VIEW, MAX_COORD)).toBeNull();
   });
 });
 
@@ -119,5 +119,16 @@ describe("placeOn", () => {
     const ward: ChildPlace = { id: "ward", name: "The Wards", location_type: "district", image_url: null };
     expect(placeOn(target, pins, [ward])).toBeNull();
     expect(placeOn(target, pins, [{ ...ward, location_type: "inn" }])).toBe("ward");
+  });
+});
+
+describe("a land's pins", () => {
+  const LAND_MAX = 400_000;
+  const view = { cx: 0, cy: 0, width: 640_000 };
+  const city = { id: "p", kind: "city" as const, x: 100_000, y: 0, locationId: "inn" };
+
+  it("keep a distance a town could not hold (bug: a land's pin dragged in to 20 km)", () => {
+    expect(placedAt([city], "inn", [200_000, 0], "n", LAND_MAX)).toEqual([{ ...city, x: 200_000 }]);
+    expect(reconciledPins([city], [mapPin("inn", 0.75, 0.5)], view, LAND_MAX)).toEqual([{ ...city, x: 160_000 }]);
   });
 });

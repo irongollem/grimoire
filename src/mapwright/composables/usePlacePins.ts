@@ -7,36 +7,38 @@
 import { computed, ref, shallowRef } from "vue";
 import { landmarkPinFor, type MadePlace, type PlaceTarget } from "@/mapwright/lib/place/madePlace";
 import { PIN_RADIUS, placeOn, placedAt, shownPins, withoutPlace, type ChildPlace, type ShownPin } from "@/mapwright/lib/place/pins";
-import type { TownPinKind } from "@/mapwright/public/town";
 import type { Pin, Point, View } from "@/mapwright/public/types";
 import type { MapPin } from "@/types/location.types";
 
-export interface PlacePinsInputs {
-  recipePins: () => readonly Pin<TownPinKind>[];
+/** `K` is the map's pin kinds, "place" (a child with no other mark) among them. */
+export interface PlacePinsInputs<K extends string> {
+  recipePins: () => readonly Pin<K>[];
   /** The pins the place held when the screen opened. */
   rowPins: () => readonly MapPin[];
   places: () => readonly ChildPlace[];
   storedView: () => View | null;
   /** The view on screen; null before the first picture. */
   view: () => View | null;
-  commit: (next: Pin<TownPinKind>[]) => void;
+  commit: (next: Pin<K>[]) => void;
   newId: () => string;
+  /** Metres: how far out this map's recipe takes a pin (its brush palette's `maxCoord`). */
+  maxCoord: number;
   /** A tap on the map with no place chosen; `slop` is how far a finger may miss, in metres. */
   tapped?: (at: Point, slop: number) => void;
 }
 
-interface Step {
-  pins: Pin<TownPinKind>[];
+interface Step<K extends string> {
+  pins: Pin<K>[];
   removed: ReadonlySet<string>;
   made: readonly MadePlace[];
 }
 
-export function usePlacePins(inputs: PlacePinsInputs) {
+export function usePlacePins<K extends string>(inputs: PlacePinsInputs<K | "place">) {
   const active = ref(false);
   const chosen = ref<string | null>(null);
   /** Children whose Atlas pin the DM took off. */
   const removed = shallowRef<ReadonlySet<string>>(new Set());
-  const history = shallowRef<Step[]>([]);
+  const history = shallowRef<Step<K | "place">[]>([]);
   /** The pin under the finger, drawn where it is being taken. */
   const drag = shallowRef<{ placeId: string; at: Point } | null>(null);
 
@@ -112,12 +114,12 @@ export function usePlacePins(inputs: PlacePinsInputs) {
     if (dragged && held && !isHouse(held)) drag.value = { placeId: held, at: point };
   }
 
-  const step = (): Step => ({ pins: [...inputs.recipePins()], removed: removed.value, made: made.value });
+  const step = (): Step<K | "place"> => ({ pins: [...inputs.recipePins()], removed: removed.value, made: made.value });
 
   function put(placeId: string, at: Point): void {
     history.value = [...history.value, step()];
     removed.value = new Set([...removed.value].filter((id) => id !== placeId));
-    inputs.commit(placedAt(inputs.recipePins(), placeId, at, inputs.newId()));
+    inputs.commit(placedAt(inputs.recipePins(), placeId, at, inputs.newId(), inputs.maxCoord));
   }
 
   function end(): void {
@@ -148,7 +150,30 @@ export function usePlacePins(inputs: PlacePinsInputs) {
     history.value = [...history.value, step()];
     made.value = [...made.value, place];
     const pin = landmarkPinFor(place, inputs.newId());
-    if (pin) inputs.commit([...inputs.recipePins(), pin]);
+    // Only a town taps to make a place, so the landmark's kind is one of this map's.
+    if (pin) inputs.commit([...inputs.recipePins(), pin as Pin<K | "place">]);
+  }
+
+  /** The mark a place on the map carries; a pin only the Atlas holds is a plain "place". Null off the map. */
+  function kindOf(placeId: string): K | "place" | null {
+    const pin = inputs.recipePins().find((p) => p.locationId === placeId);
+    if (pin) return pin.kind;
+    return shown.value.some((p) => p.placeId === placeId) ? "place" : null;
+  }
+
+  /** Marks the chosen place as something else. One only the Atlas holds gets a recipe pin where it stands. */
+  function setKind(kind: K | "place"): void {
+    const id = chosen.value;
+    if (!id || isHouse(id) || kindOf(id) === kind) return;
+    const standing = shown.value.find((pin) => pin.placeId === id);
+    if (!standing) return;
+    cancel();
+    history.value = [...history.value, step()];
+    const held = inputs.recipePins();
+    const pins = held.some((pin) => pin.locationId === id)
+      ? held
+      : placedAt(held, id, standing.at, inputs.newId(), inputs.maxCoord);
+    inputs.commit(pins.map((pin) => (pin.locationId === id ? { ...pin, kind } : pin)));
   }
 
   function remove(): void {
@@ -201,10 +226,15 @@ export function usePlacePins(inputs: PlacePinsInputs) {
     to,
     end,
     cancel,
+    kindOf,
+    // A method, so that a town's or a land's tool still passes as `PlacePins`, which any kind fits.
+    setKind(kind: K | "place"): void {
+      setKind(kind);
+    },
     remove,
     undo,
     reset,
   };
 }
 
-export type PlacePins = ReturnType<typeof usePlacePins>;
+export type PlacePins = ReturnType<typeof usePlacePins<string>>;

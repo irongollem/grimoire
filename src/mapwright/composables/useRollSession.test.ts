@@ -11,6 +11,7 @@ const env = vi.hoisted(() => ({
   replace: vi.fn(),
   leave: [] as ((to: unknown) => Promise<boolean>)[],
   refetch: vi.fn(async () => {}),
+  confirm: vi.fn(async () => false),
 }));
 vi.mock("vue-router", () => ({
   useRoute: () => env.route,
@@ -23,7 +24,7 @@ vi.mock("@/composables/locations/useLocations", () => ({
   useLocation: () => ({ data: env.place, isPending: ref(false), refetch: env.refetch }),
   useAllLocations: () => ({ data: ref([]), isPending: ref(false) }),
 }));
-vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: vi.fn(async () => false) }) }));
+vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: env.confirm }) }));
 
 function host({ offers = true } = {}) {
   const keeper = { keeping: ref(false), changed: ref<string | null>(null), discard: vi.fn(async () => false) };
@@ -63,6 +64,7 @@ beforeEach(() => {
   env.leave.length = 0;
   env.replace.mockClear();
   env.refetch.mockClear();
+  env.confirm.mockClear();
 });
 
 describe("useRollSession", () => {
@@ -112,6 +114,19 @@ describe("useRollSession", () => {
     screen.pending = false;
     keeper.keeping.value = true;
     expect(await asks(keeper)).toBe(true);
+  });
+
+  it("asks before another maker takes over unkept work, and passes a clean screen through (bug: a town lost to a tap on Land map)", async () => {
+    const { screen, session } = host();
+    expect(await session.mayDrop()).toBe(true);
+    expect(env.confirm).not.toHaveBeenCalled();
+    screen.key = "b";
+    expect(await session.mayDrop()).toBe(false);
+    env.confirm.mockResolvedValueOnce(true);
+    expect(await session.mayDrop()).toBe(true);
+    screen.key = "a";
+    screen.pending = true;
+    expect(session.dirty()).toBe(true);
   });
 
   it("keeps only a finished, current, unrefused picture (bug: Keep open on a picture that is not what is saved)", () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { usePlacePins } from "@/mapwright/composables/usePlacePins";
 import type { MadePlace } from "@/mapwright/lib/place/madePlace";
+import type { LandPinKind } from "@/mapwright/public/land";
 import type { TownPinKind } from "@/mapwright/public/town";
 import type { Pin, Point, View } from "@/mapwright/public/types";
 import type { MapPin } from "@/types/location.types";
@@ -33,6 +34,7 @@ function setup(rowPins: MapPin[] = [], tapped?: (at: Point, slop: number) => voi
     commit,
     newId: () => "n1",
     tapped,
+    maxCoord: 20_000,
   });
   tool.on.value = true;
   const drag = (...points: Point[]) => {
@@ -220,5 +222,76 @@ describe("making a tapped building a place", () => {
     expect(tool.alreadyPlace({ ...house.target, at: [406, 6], rings: [onIt] })).toBe(true);
     expect(tool.chosen.value).toBe("mill");
     expect(tool.alreadyPlace({ ...house.target, rings: [lot] })).toBe(false);
+  });
+});
+
+describe("marking what a place is on a land", () => {
+  const land = (rowPins: MapPin[] = []) => {
+    let pins: Pin<LandPinKind>[] = [];
+    const tool = usePlacePins({
+      recipePins: () => pins,
+      rowPins: () => rowPins,
+      places: () => [{ id: "inn", name: "The Gull", location_type: "city", image_url: null }],
+      storedView: () => ({ cx: 0, cy: 0, width: 640_000 }),
+      view: () => ({ cx: 0, cy: 0, width: 640_000 }),
+      commit: (next) => {
+        pins = next;
+      },
+      newId: () => "n1",
+      maxCoord: 400_000,
+    });
+    tool.on.value = true;
+    tool.chosen.value = "inn";
+    return { tool, now: () => pins };
+  };
+
+  it("puts a place down at a land's distance (bug: clamped to a town's 20 km)", () => {
+    const { tool, now } = land();
+    tool.begin([150_000, 0], { tapSlopMetres: 500, metresPerPixel: 500 });
+    tool.end();
+    expect(now()).toMatchObject([{ x: 150_000, kind: "place" }]);
+  });
+
+  it("changes the chosen place's kind, keeps it through a move, and Undo takes it back", () => {
+    const { tool, now } = land();
+    expect(tool.kindOf("inn")).toBeNull();
+    tool.setKind("capital");
+    expect(now()).toEqual([]);
+    tool.begin([150_000, 0], { tapSlopMetres: 500, metresPerPixel: 500 });
+    tool.end();
+    tool.setKind("capital");
+    expect(tool.kindOf("inn")).toBe("capital");
+    tool.begin([-150_000, 0], { tapSlopMetres: 500, metresPerPixel: 500 });
+    tool.end();
+    expect(now()).toMatchObject([{ kind: "capital", x: -150_000 }]);
+    tool.undo();
+    tool.undo();
+    expect(tool.kindOf("inn")).toBe("place");
+  });
+
+  it("gives a pin only the Atlas holds a recipe pin where it stands (bug: the choice does nothing)", () => {
+    const { tool, now } = land([{ ...atlas, child_location_id: "inn" }]);
+    expect(tool.kindOf("inn")).toBe("place");
+    tool.setKind("place");
+    expect(now()).toEqual([]);
+    tool.setKind("city");
+    expect(now()).toEqual([{ id: "n1", kind: "city", x: 160_000, y: 0, locationId: "inn" }]);
+  });
+});
+
+describe("marking a made house", () => {
+  it("gives it no recipe pin, which would clear the house from under it", () => {
+    const { tool, commit } = setup();
+    tool.make({
+      id: "new-house",
+      name: "The Eel",
+      location_type: "tavern",
+      era_start: null,
+      parent_id: "town",
+      target: { kind: "house", id: "b1", landmark: null, name: null, at: [100, 100], rings: [] },
+    });
+    tool.chosen.value = "new-house";
+    tool.setKind("temple");
+    expect(commit).not.toHaveBeenCalled();
   });
 });

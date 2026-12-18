@@ -3,7 +3,7 @@
   <div class="contents">
     <div class="sticky -top-4 z-10 flex shrink-0 gap-1 border-b border-border bg-card py-3 lg:-top-6">
       <AppButton
-        v-for="entry in TOOLS"
+        v-for="entry in offered"
         :key="entry.value"
         variant="outline"
         size="tile"
@@ -22,11 +22,16 @@
 
 <script setup lang="ts">
 /** Which mark the DM is making on the rolled map (#1456); one tool at a time, or none. */
+import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { IconBrush, IconDraw, IconLock, IconLocation } from "@/lib/icons";
 import type { MapTool } from "@/mapwright/lib/place/mapTool";
 
-defineProps<{ disabled?: boolean }>();
+const { disabled = false, tools } = defineProps<{
+  disabled?: boolean;
+  /** The tools this maker has; every tool when not said. */
+  tools?: readonly MapTool[];
+}>();
 const tool = defineModel<MapTool | null>({ required: true });
 
 const TOOLS = [
@@ -35,4 +40,6 @@ const TOOLS = [
   { value: "places", label: "Places", icon: IconLocation },
   { value: "draw", label: "Draw", icon: IconDraw },
 ] as const;
+
+const offered = computed(() => (tools ? TOOLS.filter((entry) => tools.includes(entry.value)) : TOOLS));
 </script>

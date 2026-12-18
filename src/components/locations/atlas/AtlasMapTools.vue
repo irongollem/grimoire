@@ -123,7 +123,7 @@ import { IconDelete, IconDice, IconFolder, IconHash, IconPin, IconRuler, IconUpl
 import type { MapTool } from "@/lib/locations/mapTool";
 import { generateMapRoute } from "@/lib/locations/placeRoute";
 import { PICTURE_ACCEPT } from "@/lib/mapImport/bringFile";
-import { offersGeneratedMap, parsePlaceRecipe } from "@/mapwright/public/placeRecipe";
+import { offersGeneratedMap, parseMapRecipe } from "@/mapwright/public/placeRecipe";
 import type { Location } from "@/types/location.types";
 
 const { location } = defineProps<{
@@ -144,7 +144,7 @@ function toggle(next: MapTool): void {
 const router = useRouter();
 const generateLabel = computed(() => {
   if (!offersGeneratedMap(location)) return null;
-  return parsePlaceRecipe(location.map_recipe) ? "Change the rolled map…" : "Roll a map…";
+  return parseMapRecipe(location.map_recipe) ? "Change the rolled map…" : "Roll a map…";
 });
 
 function generate(close: (refocus: boolean) => void): void {

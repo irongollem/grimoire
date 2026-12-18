@@ -5,9 +5,7 @@
  * moves it here.
  */
 import { pointInRing } from "@/mapwright/lib/town/geom";
-import { MAX_COORD } from "@/mapwright/public/lockShape";
 import { SHEET_HEIGHT, SHEET_WIDTH } from "@/mapwright/public/ink";
-import type { TownPinKind } from "@/mapwright/public/town";
 import type { Pin, Point, View } from "@/mapwright/public/types";
 import type { LocationType, MapPin } from "@/types/location.types";
 
@@ -42,7 +40,8 @@ export function fractionOfPoint([x, y]: Point, view: View): { x: number; y: numb
 }
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-const coord = (v: number) => Math.max(-MAX_COORD, Math.min(MAX_COORD, Math.round(v * 10) / 10));
+/** `max` is how far out the map's recipe parser takes a point; a town's and a land's differ. */
+const coord = (v: number, max: number) => Math.max(-max, Math.min(max, Math.round(v * 10) / 10));
 
 /**
  * The places standing on the sheet: the recipe's pins where they are, and the place's other pins where the
@@ -95,13 +94,25 @@ export function placeOn(
 }
 
 /** The recipe's pins with this child at this spot: its own moved, or a new one. */
-export function placedAt(pins: readonly Pin<TownPinKind>[], placeId: string, [x, y]: Point, newId: string): Pin<TownPinKind>[] {
+export function placedAt<K extends string>(
+  pins: readonly Pin<K>[],
+  placeId: string,
+  [x, y]: Point,
+  newId: string,
+  maxCoord: number,
+): Pin<K | "place">[] {
   const held = pins.find((pin) => pin.locationId === placeId);
-  const next: Pin<TownPinKind> = { id: held?.id ?? newId, kind: held?.kind ?? "place", x: coord(x), y: coord(y), locationId: placeId };
+  const next: Pin<K | "place"> = {
+    id: held?.id ?? newId,
+    kind: held?.kind ?? "place",
+    x: coord(x, maxCoord),
+    y: coord(y, maxCoord),
+    locationId: placeId,
+  };
   return held ? pins.map((pin) => (pin === held ? next : pin)) : [...pins, next];
 }
 
-export function withoutPlace(pins: readonly Pin<TownPinKind>[], placeId: string): Pin<TownPinKind>[] {
+export function withoutPlace<K extends string>(pins: readonly Pin<K>[], placeId: string): Pin<K>[] {
   return pins.filter((pin) => pin.locationId !== placeId);
 }
 
@@ -110,11 +121,12 @@ export function withoutPlace(pins: readonly Pin<TownPinKind>[], placeId: string)
  * one taken off there goes. Null when they already agree. A pin kept at the sheet's edge because it lay beyond
  * it still agrees.
  */
-export function reconciledPins(
-  recipePins: readonly Pin<TownPinKind>[],
+export function reconciledPins<K extends string>(
+  recipePins: readonly Pin<K>[],
   rowPins: readonly MapPin[],
   storedView: View,
-): Pin<TownPinKind>[] | null {
+  maxCoord: number,
+): Pin<K>[] | null {
   const byPlace = new Map(rowPins.map((pin) => [pin.child_location_id, pin]));
   let changed = false;
   const next = recipePins.flatMap((pin) => {
@@ -129,7 +141,7 @@ export function reconciledPins(
     const [wx, wy] = metresOfPin({ x: clamp01(at.x), y: clamp01(at.y) }, storedView);
     if (Math.abs(x - wx) <= SAME && Math.abs(y - wy) <= SAME) return [pin];
     changed = true;
-    return [{ ...pin, x: coord(x), y: coord(y) }];
+    return [{ ...pin, x: coord(x, maxCoord), y: coord(y, maxCoord) }];
   });
   return changed ? next : null;
 }

@@ -4,7 +4,7 @@
     :loading="loading"
     :place-name="place?.name ?? null"
     :offered="offered"
-    refusal="A map can be rolled for a settlement or district that is not a battle map and has no drawing or plan."
+    :refusal="ROLL_REFUSAL"
     :back-to="backTo"
     :ready="ready"
     :busy="preview.busy.value"
@@ -53,6 +53,8 @@
       {{ draw.stranded.value.size === 1 ? "A drawn bridge no longer crosses water." : `${draw.stranded.value.size} drawn bridges no longer cross water.` }}
       To move or delete one, tap it with the Draw tool.
     </p>
+
+    <MakerSwitch v-if="preview.recipe.value" maker="town" :disabled="locked" @pick="switchMaker" />
 
     <MapToolBar
       v-if="preview.recipe.value"
@@ -108,13 +110,12 @@
  * is tried on screen and only "Keep this map" writes anything.
  */
 import { computed, ref, shallowRef, useTemplateRef, watch } from "vue";
-import { useCampaignById } from "@/composables/campaign/useCampaigns";
 import { useToast } from "@/composables/useToast";
-import { climateAt } from "@/lib/calendar/weather";
 import { terrainAt } from "@/lib/calendar/weatherHazards";
 import { parseMapScale } from "@/lib/locations/mapScale";
 import { tierOf } from "@/lib/locations/tiers";
 import GenerateMapPanel from "@/mapwright/components/GenerateMapPanel.vue";
+import MakerSwitch from "@/mapwright/components/MakerSwitch.vue";
 import MapBrushBar from "@/mapwright/components/MapBrushBar.vue";
 import MapBrushLayer from "@/mapwright/components/MapBrushLayer.vue";
 import MapDrawBar from "@/mapwright/components/MapDrawBar.vue";
@@ -130,8 +131,9 @@ import { useKeepMap } from "@/mapwright/composables/useKeepMap";
 import { useMapBrush } from "@/mapwright/composables/useMapBrush";
 import { useMapDraw } from "@/mapwright/composables/useMapDraw";
 import { useMapLocks } from "@/mapwright/composables/useMapLocks";
+import { usePlaceCalendar } from "@/mapwright/composables/usePlaceCalendar";
 import { usePlacePins } from "@/mapwright/composables/usePlacePins";
-import { useRollSession } from "@/mapwright/composables/useRollSession";
+import { ROLL_REFUSAL, useRollSession } from "@/mapwright/composables/useRollSession";
 import { useTownPreview } from "@/mapwright/composables/useTownPreview";
 import { parentFor, type MadePlaceType, type PlaceTarget } from "@/mapwright/lib/place/madePlace";
 import { TOWN_BRUSH } from "@/mapwright/lib/brush/palettes";
@@ -141,11 +143,11 @@ import { reconciledPins } from "@/mapwright/lib/place/pins";
 import { startingRecipe } from "@/mapwright/lib/place/startingRecipe";
 import { fitsStorage, offersGeneratedMap, parsePlaceRecipe, storedRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
 import type { Point } from "@/mapwright/public/types";
-import { useCampaignStore } from "@/stores/campaign";
 import type { Location, LocationSummary, LocationType } from "@/types/location.types";
 
+const emit = defineEmits<{ maker: [maker: "land"] }>();
+
 const toast = useToast();
-const campaign = useCampaignStore();
 const keeper = useKeepMap();
 
 const roll = useRollSession({ keeper, offers: offersGeneratedMap });
@@ -167,13 +169,7 @@ const draw = useMapDraw({
   newId: () => crypto.randomUUID(),
 });
 
-/** The calendar the place lives in: its own campaign's, which may not be the active one. */
-const otherId = computed(() => {
-  const own = place.value?.campaign_id ?? null;
-  return own !== null && own !== campaign.activeCampaign?.id ? own : null;
-});
-const { data: otherCampaign } = useCampaignById(() => otherId.value);
-const today = computed(() => (otherId.value ? otherCampaign.value?.current_year : campaign.activeCampaign?.current_year) ?? null);
+const { today, climateOf } = usePlaceCalendar(() => place.value);
 const timeline = computed(() => {
   const of = preview.recipe.value;
   if (!of || today.value === null) return null;
@@ -244,6 +240,7 @@ const pins = usePlacePins({
   commit: (next) => preview.change({ pins: next }, "final"),
   newId: () => crypto.randomUUID(),
   tapped: (at, slop) => void askAt(at, slop),
+  maxCoord: TOWN_BRUSH.maxCoord,
 });
 
 /** The building or landmark being made a place; null when none is. */
@@ -324,15 +321,11 @@ function settlementAbove(from: Location, byId: ReadonlyMap<string, LocationSumma
 
 function firstRecipe(of: Location): PlaceRecipe {
   const byId = new Map((places.value ?? []).map((p) => [p.id, p]));
-  const active = campaign.activeCampaign;
-  const { climate, sourceId } = climateAt(byId, of.id, active?.climate ?? "temperate");
-  const ours = !!active && (of.campaign_id === null || of.campaign_id === active.id);
   return startingRecipe({
     id: of.id,
     locationType: of.location_type,
     settlementAncestorType: settlementAbove(of, byId),
-    // Another campaign's own climate is not to hand, so only one a place names counts there.
-    climate: sourceId !== null || ours ? climate : null,
+    climate: climateOf(of, byId),
     terrain: terrainAt(byId, of.id),
   });
 }
@@ -345,13 +338,13 @@ function prepare(of: Location) {
   // The Atlas may have dragged or removed a pin since this map was kept; the town is drawn round where they are now.
   // The pins are read through the view the picture was kept with: today's framing may differ.
   const open = () => {
-    const pinned = recipe.keptView ? reconciledPins(recipe.town.pins, of.map_pins, recipe.keptView) : null;
+    const pinned = recipe.keptView ? reconciledPins(recipe.town.pins, of.map_pins, recipe.keptView, TOWN_BRUSH.maxCoord) : null;
     preview.open(pinned ? { ...recipe, town: { ...recipe.town, pins: pinned } } : recipe, { name: of.name, units });
   };
   return { key: keyOf(recipe, units), open };
 }
 
-const { ready, locked, canKeep, reload, keep } = roll.start({
+const { ready, locked, canKeep, reload, keep, mayDrop } = roll.start({
   prepare,
   key: () => (preview.recipe.value ? keyOf(preview.recipe.value, preview.units.value) : null),
   pending: () => pins.removed.value.size > 0 || pins.made.value.length > 0,
@@ -360,6 +353,10 @@ const { ready, locked, canKeep, reload, keep } = roll.start({
   preview,
   blocked: () => locks.pending.value,
 });
+
+async function switchMaker(next: "town" | "land") {
+  if (next === "land" && (await mayDrop())) emit("maker", next);
+}
 
 function keepMap() {
   return keep((row) =>

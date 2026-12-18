@@ -160,7 +160,7 @@ export type MapMotion = {
 };
 
 /**
- * A generated map's recipe as the row holds it (#1456), DM-only; read it with `parsePlaceRecipe`. Not the generated
+ * A generated map's recipe as the row holds it (#1456), DM-only; read it with `parseMapRecipe`. Not the generated
  * `Json`: unwrapping one more recursive column through `ref<Location>` is too deep for the checker.
  */
 export type StoredMapRecipe = Record<string, unknown>;

@@ -16,7 +16,14 @@ import { supabase } from "@/lib/supabase";
 import { keepUpdate, replacesForeignPicture } from "@/mapwright/lib/place/keepUpdate";
 import { placesToMake, type MadePlace } from "@/mapwright/lib/place/madePlace";
 import type { ChildPlace } from "@/mapwright/lib/place/pins";
-import { fitsStorage, offersGeneratedMap, parsePlaceRecipe, stampRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
+import {
+  fitsStorage,
+  offersGeneratedMap,
+  parseMapRecipe,
+  recipePins,
+  stampRecipe,
+  type MapRecipe,
+} from "@/mapwright/public/placeRecipe";
 import type { View } from "@/mapwright/public/types";
 import type { Location, MapScale } from "@/types/location.types";
 
@@ -50,7 +57,7 @@ export interface KeepRequest {
   removed?: ReadonlySet<string>;
   /** Places made on the screen, written with the map and not before (decision 8). */
   made?: readonly MadePlace[];
-  draw: () => Promise<{ png: Blob; view: View; recipe: PlaceRecipe }>;
+  draw: () => Promise<{ png: Blob; view: View; recipe: MapRecipe }>;
 }
 
 /** The place is not what the DM was looking at any more; the screen offers to load it again. */
@@ -58,7 +65,7 @@ class PlaceChanged extends Error {}
 
 function whatChanged(opened: GuardedRow, now: GuardedRow): string | null {
   if (now.map_url !== opened.map_url) return "This place's picture was changed elsewhere.";
-  const recipeOf = (row: GuardedRow) => JSON.stringify(parsePlaceRecipe(row.map_recipe));
+  const recipeOf = (row: GuardedRow) => JSON.stringify(parseMapRecipe(row.map_recipe));
   if (recipeOf(now) !== recipeOf(opened)) return "Someone else kept a different map for this place.";
   const moved = GUARDED.some((key) => key !== "map_recipe" && JSON.stringify(now[key]) !== JSON.stringify(opened[key]));
   return moved || !offersGeneratedMap(now) ? "This place was changed elsewhere." : null;
@@ -173,10 +180,11 @@ export function useKeepMap() {
   async function write(
     request: KeepRequest,
     newUrl: string,
-    drawn: { view: View; recipe: PlaceRecipe },
+    drawn: { view: View; recipe: MapRecipe },
+    oldView: View | null,
     mine: string[],
   ) {
-    const making = placesToMake(request.made ?? [], drawn.recipe.town.pins);
+    const making = placesToMake(request.made ?? [], recipePins(drawn.recipe));
     const drafts = new Set(making.map((made) => made.id));
     for (let attempt = 0; attempt < 2; attempt++) {
       const row = await readRow(request.place.id);
@@ -190,14 +198,14 @@ export function useKeepMap() {
       const pinned = new Set(row.map_pins.map((pin) => pin.child_location_id));
       const revealed = await partyPlaces(
         // A draft is never revealed, so it is not asked about.
-        drawn.recipe.town.pins.flatMap(({ locationId: id }) => (id && !pinned.has(id) && !drafts.has(id) ? [id] : [])),
+        recipePins(drawn.recipe).flatMap(({ locationId: id }) => (id && !pinned.has(id) && !drafts.has(id) ? [id] : [])),
       );
       const { update, clamped } = keepUpdate({
         row,
         newUrl,
         recipe: drawn.recipe,
         newView: drawn.view,
-        oldView: request.oldView,
+        oldView,
         unit: request.unit,
         places: request.places,
         removed: request.removed,
@@ -246,12 +254,22 @@ export function useKeepMap() {
         if (!agreed) return false;
       }
       const drawn = await request.draw();
+      // The other maker's recipe is replaced whole, and its view says nothing about where this map's ground is.
+      const held = parseMapRecipe(request.place.map_recipe);
+      const other = held && held.maker !== drawn.recipe.maker ? held.maker : null;
+      if (other) {
+        const agreed = await confirm(
+          `Replace the ${other} map kept on ${request.place.name} with this ${drawn.recipe.maker} map? Its settings are lost.`,
+          { confirmLabel: "Replace", danger: true },
+        );
+        if (!agreed) return false;
+      }
       if (!fitsStorage(stampRecipe(drawn.recipe, UPLOAD_URL_STAND_IN, drawn.view))) {
         throw new Error("This map holds too much to be saved. Unlock a part of it, then keep it again.");
       }
       newUrl = await upload(new File([drawn.png], "map.png", { type: "image/png" }));
       if (!newUrl) throw new Error(uploadError.value ?? "The map could not be uploaded.");
-      const outcome = await write(request, newUrl, drawn, mine);
+      const outcome = await write(request, newUrl, drawn, other ? null : request.oldView, mine);
       if (!outcome) return false;
       written = true;
       // The old picture is released by the server once the row stops naming it (#1422).

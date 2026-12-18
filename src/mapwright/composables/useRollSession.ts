@@ -13,6 +13,9 @@ import type { ChildPlace } from "@/mapwright/lib/place/pins";
 import { useAppUiStore } from "@/stores/ui/app";
 import type { Location } from "@/types/location.types";
 
+/** Why a place has no map to roll, whichever maker was about to. */
+export const ROLL_REFUSAL = "A map can be rolled for a land, a settlement or a district that is not a battle map and has no drawing or plan.";
+
 export interface RollKeeper {
   /** A Keep is being written. */
   keeping: Ref<boolean>;
@@ -65,7 +68,9 @@ export function useRollSession({ keeper, offers }: { keeper: RollKeeper; offers:
     const all = places.value ?? [];
     const own = getPinnableDescendants(placeId.value, all);
     const inDistricts = own.filter((child) => child.location_type === "district").flatMap((ward) => getPinnableDescendants(ward.id, all));
-    return [...own, ...inDistricts].sort((a, b) => a.name.localeCompare(b.name));
+    // Ordinal, not by locale: nothing in src/mapwright may follow the machine's (`lib/determinism.test.ts`).
+    const key = (place: ChildPlace) => place.name.toLowerCase();
+    return [...own, ...inDistricts].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
   });
 
   /** The place as it was when the screen opened; keeping is refused if it holds something else by then. */
@@ -114,12 +119,19 @@ export function useRollSession({ keeper, offers }: { keeper: RollKeeper; offers:
       preview.close();
     });
 
+    /** Unkept work on screen. A Keep in flight counts, changed or not: leaving then decides whether it is saved. */
+    function dirty() {
+      const key = maker.key();
+      return keeper.keeping.value || (!!opened && key !== null && key !== opened.key) || maker.pending();
+    }
+
+    /** Whether what is on screen may be dropped for the other maker's: asked only when something is unkept. */
+    async function mayDrop() {
+      return !dirty() || confirm("This map has not been kept. Switch anyway?", { title: "Discard changes", confirmLabel: "Discard" });
+    }
+
     const guard = useUnsavedGuard({
-      // A Keep in flight counts, changed or not: leaving then decides whether the map is saved.
-      isDirty: () => {
-        const key = maker.key();
-        return keeper.keeping.value || (!!opened && key !== null && key !== opened.key) || maker.pending();
-      },
+      isDirty: dirty,
       ask: async () => {
         const leave = await keeper.discard(() =>
           confirm("This map has not been kept. Leave anyway?", { title: "Discard changes", confirmLabel: "Discard" }),
@@ -147,7 +159,7 @@ export function useRollSession({ keeper, offers }: { keeper: RollKeeper; offers:
       await router.replace(placeRoute(row.id));
     }
 
-    return { ready, locked, canKeep, reload, keep };
+    return { ready, locked, canKeep, reload, keep, dirty, mayDrop };
   }
 
   return { placeId, place, places, placesPending, children, loading, offered, backTo, openedRow, start };

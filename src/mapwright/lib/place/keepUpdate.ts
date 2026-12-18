@@ -6,7 +6,7 @@ import { parseMapScale } from "@/lib/locations/mapScale";
 import type { MadePlace } from "@/mapwright/lib/place/madePlace";
 import { fractionOfPoint, keptPins, type ChildPlace } from "@/mapwright/lib/place/pins";
 import { SHEET_HEIGHT, SHEET_WIDTH } from "@/mapwright/public/ink";
-import { parsePlaceRecipe, stampRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
+import { parseMapRecipe, recipePins, stampRecipe, type MapRecipe } from "@/mapwright/public/placeRecipe";
 import type { View } from "@/mapwright/public/types";
 import type { Json } from "@/types/database.generated";
 import type { Location, MapPin, MapScale } from "@/types/location.types";
@@ -34,7 +34,7 @@ export function scaleFor(view: View, unit: MapScale["unit"]): MapScale {
 export interface KeepInput {
   row: Pick<Location, "map_url" | "map_pins" | "map_scale" | "map_recipe">;
   newUrl: string;
-  recipe: PlaceRecipe;
+  recipe: MapRecipe;
   newView: View;
   /** The view the place's current picture was drawn with; null when it was not drawn from a recipe. */
   oldView: View | null;
@@ -86,7 +86,7 @@ export function keepUpdate(input: KeepInput): { update: KeepUpdate; clamped: num
   const unit = input.unit ?? parseMapScale(row.map_scale)?.unit ?? "mi";
   // A pin the recipe holds is set from the recipe, so only the others are carried (and counted) across.
   const made = input.made ?? [];
-  const own = new Set(recipe.town.pins.map((pin) => pin.locationId));
+  const own = new Set(recipePins(recipe).map((pin) => pin.locationId));
   // One the row already pins is carried like any other, with whatever the DM has set on it.
   const pinned = new Set(row.map_pins.map((pin) => pin.child_location_id));
   const houses = housePins(made.filter((place) => !pinned.has(place.id)), newView);
@@ -95,7 +95,7 @@ export function keepUpdate(input: KeepInput): { update: KeepUpdate; clamped: num
   const moved = new Map(carried.pins.map((pin) => [pin.child_location_id, pin]));
   const placed = keptPins({
     carried: row.map_pins.map((pin) => moved.get(pin.child_location_id) ?? pin),
-    recipePins: recipe.town.pins,
+    recipePins: recipePins(recipe),
     removed: input.removed ?? new Set(),
     places: [...(input.places ?? []), ...made.map((place) => ({ ...place, image_url: null }))],
     revealed: input.revealed ?? new Set(),
@@ -117,5 +117,5 @@ export function keepUpdate(input: KeepInput): { update: KeepUpdate; clamped: num
 
 /** True when keeping would paint over a picture Mapwright did not draw, which the screen confirms first. */
 export function replacesForeignPicture(row: Pick<Location, "map_url" | "map_recipe">): boolean {
-  return !!row.map_url && parsePlaceRecipe(row.map_recipe) === null;
+  return !!row.map_url && parseMapRecipe(row.map_recipe) === null;
 }

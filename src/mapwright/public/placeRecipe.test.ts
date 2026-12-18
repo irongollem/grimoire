@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { reactive } from "vue";
-import { generatorFor, mapRecipePlaces, offersGeneratedMap, parsePlaceRecipe, storedRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
+import { generatorFor, importableRecipe, mapRecipePlaces, offersGeneratedMap, parseMapRecipe, parsePlaceRecipe, recipePins, storedRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
 
 const stroke = { id: "s", kind: "river", paths: [[[0, 0], [1, 1]]], radius: 4 };
 const pin = { id: "p", kind: "temple", x: 1, y: 2, locationId: "loc-a" };
@@ -184,9 +184,30 @@ describe("mapRecipePlaces", () => {
 });
 
 describe("generatorFor", () => {
-  it("offers the town maker to settlements and districts only (bug: a tavern or a continent gets a town)", () => {
-    const types = ["village", "town", "city", "district", "tavern", "region", "room", "other"] as const;
-    expect(types.map(generatorFor)).toEqual(["town", "town", "town", "town", null, null, null, null]);
+  it("gives settlements and districts a town, worlds and lands a land (bug: a continent gets a town or nothing)", () => {
+    const types = ["village", "town", "city", "district", "world", "plane", "region", "wilderness", "tavern", "room", "other"] as const;
+    expect(types.map(generatorFor)).toEqual(["town", "town", "town", "town", "land", "land", "land", "land", null, null, null]);
+  });
+});
+
+describe("a land recipe", () => {
+  const raw = { maker: "land", land: { seed: 7, pins: [{ id: "a", kind: "city", x: 90_000, y: -5, locationId: "l1" }] } };
+
+  it("is read as a map, and its pins are its own (bug: a land reads as no recipe)", () => {
+    expect(recipePins(parseMapRecipe(raw)!)).toEqual(raw.land.pins);
+    expect(recipePins(parseMapRecipe(stored({ pins: [{ id: "t", kind: "temple", x: 1, y: 2 }] }))!)).toMatchObject([{ id: "t" }]);
+    expect(parseMapRecipe({ maker: "castle" })).toBeNull();
+  });
+
+  it("survives a campaign import with its places renamed (bug: a restored world loses its map)", () => {
+    const out = importableRecipe(raw, (id) => `new-${id}`)!;
+    expect(out.maker).toBe("land");
+    expect(recipePins(out)[0]).toMatchObject({ x: 90_000, locationId: "new-l1" });
+  });
+
+  it("is stored as it is, having no town name to strip (bug: Keep throws on a land)", () => {
+    const land = parseMapRecipe(raw)!;
+    expect(storedRecipe(land)).toEqual(land);
   });
 });
 
@@ -201,7 +222,7 @@ describe("offersGeneratedMap", () => {
 
   it.each([
     ["a tavern", { location_type: "tavern" }],
-    ["a continent", { location_type: "continent" }],
+    ["a room", { location_type: "room" }],
     ["a battle map", { is_battle_map: true }],
     ["a place with a Drawing", { map_layer_url: "https://x/d.png" }],
     ["a place with a drawn source map", { source_map_id: "m1" }],

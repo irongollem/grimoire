@@ -1157,11 +1157,11 @@ export const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, title: "Edit Map", fullscreenMobile: true },
   },
 
-  // A town's map, grown by Mapwright and kept on the place (#1456).
+  // A town's or a land's map, grown by Mapwright and kept on the place (#1456).
   {
     path: "/locations/:id/generate",
     name: "place-map-generate",
-    component: () => import("@/mapwright/views/GenerateMapView.vue"),
+    component: () => import("@/mapwright/views/RollMapView.vue"),
     meta: { requiresAuth: true, title: "Roll a Map", fullscreenMobile: true },
   },
 

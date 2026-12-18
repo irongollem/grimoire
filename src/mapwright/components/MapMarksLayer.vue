@@ -41,9 +41,9 @@
         :points="pointList(lock.ring)"
         :data-lock="lock.id"
         fill="currentColor"
-        :fill-opacity="lock.id === locks.selectedId.value && locks.on.value ? 0.28 : locks.on.value ? 0.14 : 0.04"
+        :fill-opacity="lock.id === locks?.selectedId.value && locks?.on.value ? 0.28 : locks?.on.value ? 0.14 : 0.04"
         stroke="currentColor"
-        :stroke-width="lock.id === locks.selectedId.value && locks.on.value ? 3 : 1.5"
+        :stroke-width="lock.id === locks?.selectedId.value && locks?.on.value ? 3 : 1.5"
         stroke-dasharray="6 4"
         stroke-linejoin="round"
         vector-effect="non-scaling-stroke"
@@ -106,7 +106,7 @@
 
 <script setup lang="ts">
 /**
- * The DM's locks and child-place pins over the rolled map (#1456), on their own glass pane. They are drawn here
+ * The DM's locks (on a town) and child-place pins over the rolled map (#1456), on their own glass pane. They are drawn here
  * only: the kept picture carries neither, and the Atlas lays its own pins over it. The pane takes the pointer
  * while the lock or places tool is out.
  */
@@ -123,15 +123,16 @@ import type { Point, View } from "@/mapwright/public/types";
 const {
   locks,
   pins,
-  lockList,
+  lockList = [],
   canvas,
   view,
   disabled = false,
   outline = [],
 } = defineProps<{
-  locks: MapLocks;
+  /** A map with no locks (a land) leaves both out. */
+  locks?: MapLocks;
   pins: PlacePins;
-  lockList: readonly TownLock[];
+  lockList?: readonly TownLock[];
   canvas: HTMLCanvasElement | null;
   view: View;
   disabled?: boolean;
@@ -141,7 +142,7 @@ const {
 
 const tool = computed(() => {
   if (disabled) return null;
-  return locks.on.value ? locks : pins.on.value ? pins : null;
+  return locks?.on.value ? locks : pins.on.value ? pins : null;
 });
 
 const svg = useTemplateRef<SVGSVGElement>("svg");
@@ -156,7 +157,7 @@ watch(
   () => disabled,
   (now) => {
     if (!now) return;
-    locks.cancel();
+    locks?.cancel();
     pins.cancel();
   },
 );
@@ -177,7 +178,7 @@ const marks = computed(() => {
   return dots.map((dot) => ({ ...dot, label: labels.get(dot.id)! }));
 });
 const draft = computed(() => {
-  const drawn = locks.draft.value;
+  const drawn = locks?.draft.value;
   return drawn ? (drawn.fitted ? [...drawn.fitted, drawn.fitted[0]] : drawn.raw) : null;
 });
 const pointList = (points: readonly Point[]) => points.map(([x, y]) => `${x},${y}`).join(" ");

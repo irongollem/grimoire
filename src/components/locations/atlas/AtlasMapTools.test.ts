@@ -145,6 +145,7 @@ describe("AtlasMapTools", () => {
       ["no recipe", null, "Roll a map…"],
       ["a recipe it can draw", recipe, "Change the rolled map…"],
       ["a recipe it cannot read", { maker: "land" }, "Roll a map…"],
+      ["a kept land", { maker: "land", land: { seed: 1 } }, "Change the rolled map…"],
     ] as const)("with %s offers the right way into the generator (bug: a kept map reads as a fresh one)", async (_n, map_recipe, label) => {
       await openMenu({ location_type: "town", map_recipe });
       const items = [...document.body.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent!.trim());

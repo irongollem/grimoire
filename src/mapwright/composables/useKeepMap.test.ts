@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useKeepMap, type KeepRequest } from "@/mapwright/composables/useKeepMap";
+import { startingLandRecipe } from "@/mapwright/lib/place/startingLandRecipe";
 import { startingRecipe } from "@/mapwright/lib/place/startingRecipe";
 
 const env = vi.hoisted(() => ({
@@ -471,5 +472,41 @@ describe("useKeepMap", () => {
     uploaded("new-url");
     expect(await kept).toBe(false);
     expect(env.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("keeping over the other maker's map", () => {
+  const land = startingLandRecipe({ id: "p", locationType: "region", climate: null });
+  const drawLand = async () => ({ png: new Blob(["x"]), view, recipe: land });
+  const overTown = (over: Partial<KeepRequest> = {}) =>
+    request({ place: place({ map_url: "old", map_recipe: recipe, location_type: "region" }), draw: drawLand, ...over });
+
+  it("asks first, naming both, and writes nothing when refused (bug: a town's settings lost unasked)", async () => {
+    env.confirm.mockResolvedValue(false);
+    expect(await useKeepMap().keep(overTown())).toBe(false);
+    expect(env.confirm).toHaveBeenCalledWith(
+      "Replace the town map kept on Ashby with this land map? Its settings are lost.",
+      { confirmLabel: "Replace", danger: true },
+    );
+    expect(env.upload).not.toHaveBeenCalled();
+    expect(env.writes).toHaveLength(0);
+  });
+
+  it("carries no pin through a view in the other map's coordinates (bug: pins thrown across the sheet)", async () => {
+    const pins = [{ child_location_id: "q", x: 0.99, y: 0.5 }];
+    env.rows = [row("t1", { map_url: "old", map_recipe: recipe, location_type: "region", map_pins: pins })];
+    env.updates = [{ data: [{ id: "p" }], error: null }];
+    const kept = place({ map_url: "old", map_recipe: recipe, location_type: "region", map_pins: pins });
+    expect(await useKeepMap().keep(overTown({ place: kept, oldView: { cx: 0, cy: 0, width: 4000 } }))).toBe(true);
+    expect(env.writes[0].values.map_pins).toEqual(pins);
+  });
+
+  it("sees a land changed elsewhere (bug: another DM's land written over, both read as no recipe)", async () => {
+    const opened = place({ map_recipe: land, location_type: "region" });
+    env.rows = [row("t1", { map_recipe: { ...land, paint: "flat" }, location_type: "region" })];
+    const keeper = useKeepMap();
+    expect(await keeper.keep(request({ place: opened, draw: drawLand }))).toBe(false);
+    expect(keeper.changed.value).toBe("Someone else kept a different map for this place.");
+    expect(env.confirm).not.toHaveBeenCalled();
   });
 });

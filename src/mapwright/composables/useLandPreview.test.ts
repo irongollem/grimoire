@@ -154,6 +154,57 @@ describe("useLandPreview", () => {
     expect((await saved).view).toEqual(kept);
   });
 
+  it("draws a year looked at without changing the recipe, and draws today again on null", () => {
+    // Bug: the year slider writing its year into the recipe, so Keep saves a land of long ago.
+    const { preview } = host();
+    preview.open(recipe, opening);
+    preview.look(0.3);
+    preview.restyle({ hand: "monk" });
+    preview.look(null);
+    expect(ink.calls.map((call) => call.job.recipe.growth)).toEqual([1, 0.3, 0.3, 1]);
+    expect(preview.recipe.value?.land.growth).toBe(1);
+  });
+
+  it("keeps today's land in the picture while a past year is on screen", () => {
+    // Bug: a kept picture missing every town founded after the year the DM was looking at.
+    const { preview } = host();
+    preview.open(recipe, opening);
+    preview.look(0.2);
+    void preview.png();
+    const job = ink.calls[ink.calls.length - 1].job;
+    expect([job.output, job.recipe.growth]).toEqual(["png", 1]);
+  });
+
+  it("returns to today on a change to the land or a reroll", () => {
+    // Bug: a slider or a roll that draws the new land as it stood in the year last looked at.
+    const { preview } = host();
+    preview.open(recipe, opening);
+    preview.look(0.2);
+    preview.change({ landmass: 0.8 });
+    preview.look(0.2);
+    preview.reroll();
+    expect(ink.calls.map((call) => call.job.recipe.growth)).toEqual([1, 0.2, 1, 0.2, 1]);
+  });
+
+  it("draws the year once more when the slider is let go on it, and not again after that", () => {
+    // Bug: the picture left at draft sharpness, or redrawn on every repeat of the same year.
+    const { preview } = host();
+    preview.open(recipe, opening);
+    preview.look(0.4, "draft");
+    preview.look(0.4);
+    preview.look(0.4);
+    expect(ink.calls.map((call) => call.job.quality)).toEqual(["final", "draft", "final"]);
+  });
+
+  it("does not open the next land in the year looked at on the last one", () => {
+    // Bug: a place opened after another showing its land as it was centuries ago.
+    const { preview } = host();
+    preview.open(recipe, opening);
+    preview.look(0.2);
+    preview.open(recipe, opening);
+    expect(ink.calls[2].job.recipe.growth).toBe(1);
+  });
+
   it("stops the worker when the screen goes", () => {
     const { wrapper } = host();
     wrapper.unmount();
