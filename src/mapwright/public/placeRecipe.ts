@@ -53,6 +53,8 @@ export interface TownMapRecipe {
 }
 export type PlaceRecipe = TownMapRecipe;
 
+export { parseLandMapRecipe, type LandMapRecipe } from "@/mapwright/public/landRecipe";
+
 export const DEFAULT_HAND: Hand = "surveyor";
 export const DEFAULT_PAINT: Paint = "watercolour";
 export const DEFAULT_SLIDER = 0.5;
@@ -251,17 +253,20 @@ export function importableRecipe(raw: unknown, to: (id: string) => string | null
 
 /**
  * The stored recipe with its pins' places renamed, for a campaign copy or restore. A place with no counterpart
- * loses the link and keeps the pin. Anything that is not a town recipe passes through untouched.
+ * loses the link and keeps the pin. A town and a land are read alike; anything else passes through untouched.
  */
 export function mapRecipePlaces(raw: unknown, to: (id: string) => string | null): unknown {
-  if (!isObject(raw) || raw.maker !== "town" || !isObject(raw.town) || !Array.isArray(raw.town.pins)) return raw;
-  const pins = raw.town.pins.map((pin: unknown) => {
+  const key = isObject(raw) ? (raw.maker === "town" ? "town" : raw.maker === "land" ? "land" : null) : null;
+  if (!isObject(raw) || key === null) return raw;
+  const part = raw[key];
+  if (!isObject(part) || !Array.isArray(part.pins)) return raw;
+  const pins = part.pins.map((pin: unknown) => {
     if (!isObject(pin) || typeof pin.locationId !== "string") return pin;
     const { locationId, ...rest } = pin;
     const next = to(locationId);
     return next === null ? rest : { ...rest, locationId: next };
   });
-  return { ...raw, town: { ...raw.town, pins } };
+  return { ...raw, [key]: { ...part, pins } };
 }
 
 /** Which generator draws a place of this type, or null when none does. */

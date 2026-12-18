@@ -169,6 +169,12 @@ describe("mapRecipePlaces", () => {
     expect(raw.town).toHaveProperty("pins.0.locationId", "loc-a");
   });
 
+  it("renames the places a land's pins stand for (bug: a restored campaign's land pins point into the old one)", () => {
+    const raw = { maker: "land", land: { seed: 1, pins: [{ id: "p", kind: "city", x: 0, y: 0, locationId: "loc-a" }, { id: "q", kind: "ruin", x: 0, y: 0, locationId: "gone" }] } };
+    const out = mapRecipePlaces(raw, to) as typeof raw;
+    expect(out.land.pins).toStrictEqual([{ id: "p", kind: "city", x: 0, y: 0, locationId: "new-a" }, { id: "q", kind: "ruin", x: 0, y: 0 }]);
+  });
+
   it.each([null, "x", { maker: "land", town: { pins: [pin] } }, stored(), stored({ pins: "p" })])(
     "leaves %j alone (bug: an import rewrites or throws on a recipe it does not know)",
     (raw) => {
