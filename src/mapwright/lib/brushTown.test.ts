@@ -6,13 +6,19 @@
  * great road reroutes it, and a fully grown city ripples further (streets grow one after another and its walls
  * are sized from the whole sheet's ground); neither is held here.
  *
- * `born` is left out of every comparison: lib/town/clock.ts ranks every house of the town in one list, so
+ * Lone trees are not compared: a stroke does add and drop some of them well away from it (the generator leaves a
+ * tree out where a wall or a reserve takes its spot, and those move with the whole sheet).
+ *
+ * Only things on the map at the population compared count (the `born` filter), and `born` itself is never
+ * compared: lib/town/clock.ts ranks every house of the town in one list, so
  * one house gained or lost near the brush re-dates houses everywhere while leaving them where they stand.
  */
 import { describe, expect, it, vi } from "vitest";
 import { nearestOnPolyline } from "@/mapwright/lib/polyline";
+import { SHEET_HEIGHT, SHEET_WIDTH } from "@/mapwright/public/ink";
 import { CLIFF_FACE, CLIFF_TAIL } from "@/mapwright/lib/strokes";
 import { generateTown } from "@/mapwright/lib/town/generate";
+import { sheetFor } from "@/mapwright/lib/town/view";
 import { ringCentroid } from "@/mapwright/lib/town/geom";
 import { bornForPopulation } from "@/mapwright/lib/town/params";
 import { TREE_KINDS, type TownModel, type TownRecipe } from "@/mapwright/public/town";
@@ -23,8 +29,8 @@ const MARGIN = 120;
 const VILLAGE = 400;
 const TOWN = 2600;
 
-// A town takes a few seconds.
-vi.setConfig({ testTimeout: 60_000 });
+// A town takes a few seconds, and two sizes of two towns on a loaded machine take over a minute.
+vi.setConfig({ testTimeout: 120_000 });
 
 const recipe = (seed: number, strokes: Stroke<TownStrokeKind>[] = []): TownRecipe => ({
   seed,
@@ -73,52 +79,67 @@ interface Thing {
   id: string;
   born: number;
   points: Point[];
-  shape: unknown;
 }
 
+/** An orchard tree belongs to a house and is dated with it; a wood stands at every date. */
+function trees(model: TownModel, kind: (typeof TREE_KINDS)[number]): Thing[] {
+  const all = model.outskirts.trees;
+  const out: Thing[] = [];
+  for (let i = 0; i < all.length; i += 6) {
+    if (TREE_KINDS[all[i + 5]] !== kind) continue;
+    const at: Point = [all[i], all[i + 1]];
+    out.push({ id: `${at}`, born: kind === "orchard" ? all[i + 3] : 0, points: [at] });
+  }
+  return out;
+}
+
+function onSheet(model: TownModel, [x, y]: Point): boolean {
+  const view = sheetFor(model, bornForPopulation(TOWN), SHEET_WIDTH / SHEET_HEIGHT);
+  return Math.abs(x - view.cx) <= view.width / 2 && Math.abs(y - view.cy) <= (view.width / 2) * (SHEET_HEIGHT / SHEET_WIDTH);
+}
+
+/** Ids are the model's where it has them; a field or a tree is known by where it stands. */
 const LAYERS: Record<string, (model: TownModel) => Thing[]> = {
-  building: (m) =>
-    m.buildings.map((b) => ({
-      id: b.id,
-      born: b.born,
-      points: b.parts.flatMap((p) => p.ring),
-      shape: b.parts.map((p) => p.ring),
-    })),
-  road: (m) => m.roads.map((r) => ({ id: r.id, born: Math.min(...r.since[0]), points: r.points, shape: r.points })),
+  building: (m) => m.buildings.map((b) => ({ id: b.id, born: b.born, points: b.parts.flatMap((p) => p.ring) })),
+  road: (m) => m.roads.map((r) => ({ id: r.id, born: Math.min(...r.since[0]), points: r.points })),
   landmark: (m) =>
     m.landmarks.map((l) => ({
       id: l.id,
       born: l.stages[0].born,
-      points: [l.at],
-      shape: [l.at, l.stages.map((s) => s.parts.map((p) => p.ring))],
+      points: [l.at, ...l.stages.flatMap((s) => s.parts.flatMap((p) => p.ring))],
     })),
-  square: (m) =>
-    m.squares.map((q) => ({
-      id: q.id,
-      born: q.stages[0].born,
-      points: q.stages.flatMap((s) => s.ring),
-      shape: q.stages.map((s) => s.ring),
-    })),
+  square: (m) => m.squares.map((q) => ({ id: q.id, born: q.stages[0].born, points: q.stages.flatMap((s) => s.ring) })),
+  wall: (m) => m.walls.map((w) => ({ id: w.id, born: w.born, points: w.runs.flat() })),
+  water: (m) => m.water.map((w) => ({ id: w.id, born: 0, points: w.area.flat() })),
+  field: (m) => m.outskirts.fields.map((f) => ({ id: JSON.stringify(f.ring), born: f.born, points: f.ring })),
+  // Woods as far as the sheet shows them: far off it, a wall ring sized from the whole sheet's ground still moves.
+  wood: (m) => trees(m, "wood").filter((t) => onSheet(m, t.points[0])),
+  orchard: (m) => trees(m, "orchard"),
 };
 
 /**
- * What differs far from the stroke among the things on the map at `born`, one line a layer: how many went,
- * moved or appeared, and how near the brush the nearest of them is.
+ * What differs far from the stroke among the things on the map at `born`, one line a layer. Only each thing's
+ * points beyond the margin are compared, so a road that bends near the brush is still held to its far reaches.
  */
 function farChanges(plain: TownModel, painted: TownModel, mark: Stroke, born: number): string[] {
   const margin = (mark.kind === "cliff" ? mark.radius * CLIFF_TAIL : mark.radius) + MARGIN;
+  const far = (p: Point) => toStroke(mark, p) > margin;
   return Object.entries(LAYERS).flatMap(([layer, of]) => {
-    const far = (thing: Thing) => thing.points.every((p) => toStroke(mark, p) > margin);
-    const before = of(plain);
-    const after = of(painted);
-    const now = new Map(after.map((thing) => [thing.id, JSON.stringify(thing.shape)]));
-    const ids = new Set(before.map((thing) => thing.id));
-    const changed = [
-      ...before.filter((t) => t.born <= born && far(t) && now.get(t.id) !== JSON.stringify(t.shape)),
-      ...after.filter((t) => t.born <= born && far(t) && !ids.has(t.id)),
-    ];
+    const farParts = (model: TownModel) =>
+      new Map(
+        of(model)
+          .filter((thing) => thing.born <= born)
+          .map((thing) => [thing.id, thing.points.filter(far)] as const)
+          .filter(([, points]) => points.length > 0),
+      );
+    const before = farParts(plain);
+    const after = farParts(painted);
+    const changed = [...new Set([...before.keys(), ...after.keys()])].filter(
+      (id) => JSON.stringify(before.get(id)) !== JSON.stringify(after.get(id)),
+    );
     if (changed.length === 0) return [];
-    const nearest = Math.round(Math.min(...changed.flatMap((t) => t.points.map((p) => toStroke(mark, p)))));
+    const points = changed.flatMap((id) => [...(before.get(id) ?? []), ...(after.get(id) ?? [])]);
+    const nearest = Math.round(Math.min(...points.map((p) => toStroke(mark, p))));
     return [`${layer}: ${changed.length} changed, the nearest ${nearest} m from the brush`];
   });
 }
@@ -179,11 +200,18 @@ function loneTrees(m: TownModel): Point[] {
   return out;
 }
 
-function expectCleared(things: (m: TownModel) => Point[], inside: (p: Point) => boolean): void {
-  const marks = Object.values(inTown());
+function woodTrees(m: TownModel): Point[] {
+  const { trees } = m.outskirts;
+  const out: Point[] = [];
+  for (let i = 0; i < trees.length; i += 6) if (TREE_KINDS[trees[i + 5]] === "wood") out.push([trees[i], trees[i + 1]]);
+  return out;
+}
+
+/** The painted stroke alone, so no other mark can be what emptied the patch. */
+function expectCleared(things: (m: TownModel) => Point[], mark: Stroke<TownStrokeKind>, inside: (p: Point) => boolean): void {
   // Unpainted, something stands there.
   expect(things(town(7)).filter(inside).length).toBeGreaterThan(0);
-  expect(things(town(7, marks)).filter(inside)).toEqual([]);
+  expect(things(town(7, [mark])).filter(inside)).toEqual([]);
 }
 
 describe("what the town builds and plants keeps to the paint", () => {
@@ -197,15 +225,22 @@ describe("what the town builds and plants keeps to the paint", () => {
     ["no house stands in a painted forest", houses, "forest"],
     ["no field lies in a painted forest", fields, "forest"],
   ] as const)("%s", (_name, things, kind) => {
-    expectCleared(things, painted(inTown()[kind]));
+    expectCleared(things, inTown()[kind], painted(inTown()[kind]));
+  });
+
+  it("a painted forest stands as woods", () => {
+    // Bug: the brush only emptying the ground, or doing nothing where nothing was built.
+    const mark = inTown().forest;
+    const before = woodTrees(town(7)).filter(painted(mark)).length;
+    expect(woodTrees(town(7, [mark])).filter(painted(mark)).length).toBeGreaterThan(before + 50);
   });
 
   it("no field lies on a cliff face", () => {
-    expectCleared(fields, onFace(inTown().cliff));
+    expectCleared(fields, inTown().cliff, onFace(inTown().cliff));
   });
 
   it("no house stands on a cliff face", () => {
-    expectCleared(houses, onFace(inTown().cliff));
+    expectCleared(houses, inTown().cliff, onFace(inTown().cliff));
   });
 });
 
