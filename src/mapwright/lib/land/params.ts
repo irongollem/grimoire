@@ -66,7 +66,7 @@ export function shapeOf(recipe: Pick<LandRecipe, "landmass" | "broken">): LandSh
   const radial = lerp(1.0, 0.2, broken);
   const noise = lerp(1, 1.35, broken);
   const islands = lerp(0.0, 0.16, broken);
-  const bias = 0.06 + 0.3 * radial + 0.6 * (landmass - 0.5) + 0.04 * broken;
+  const bias = 0.11 + 0.3 * radial + 0.6 * (landmass - 0.5) + 0.04 * broken;
   return {
     profile: {
       top: 18,

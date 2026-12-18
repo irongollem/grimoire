@@ -7,14 +7,19 @@
  * Beyond this width (metres) a view is the base land: no hamlets, tracks or fields, and the base grid itself. Below
  * it the window is refined and hamlets begin to appear, from none at this width.
  */
-export const DETAIL_WIDTH = 160_000;
+export const DETAIL_WIDTH = 176_000;
+/**
+ * The width of frame 08, the region the maintainer approved (about 169 km): at this width and every narrower one the
+ * lists are all there and are drawn at full ink. Wider than it, up to `DETAIL_WIDTH`, they come in.
+ */
+export const FRAME_WIDTH = 169_000;
 /** At this width and below the hamlets are as dense as they get. */
 export const HAMLET_FULL = 20_000;
 /** Fields appear below this width, from none, and are all there by `FIELDS_FULL`. */
-export const FIELDS_WIDTH = 60_000;
+export const FIELDS_WIDTH = DETAIL_WIDTH;
 export const FIELDS_FULL = 12_000;
 /** Brooks below the base land's brook size begin to appear under this width, from none, and are all there by `BROOKS_FULL`. */
-export const BROOKS_WIDTH = 120_000;
+export const BROOKS_WIDTH = DETAIL_WIDTH;
 export const BROOKS_FULL = 20_000;
 /** The least gathered flow (the canvas's units, a cell of average rain is about 1) a brook is drawn from at `BROOKS_FULL`. */
 export const BROOKS_FLOOR = 1.5;

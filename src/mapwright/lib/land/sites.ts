@@ -23,8 +23,10 @@ const COAST_REACH = 2;
 const HARBOUR_REACH = 3;
 /** The share of a harbour window that must be land for a bay to hold the shore. */
 const HARBOUR_LAND = 0.62;
+/** What a lake shore is worth: fresh water and fish, but no port. */
+const LAKESIDE = 0.4;
 /** Nodes round a pass in which the foot of the pass is a site. */
-const PASS_FOOT = 3;
+export const PASS_FOOT = 3;
 
 export interface Candidate {
   index: number;
@@ -35,13 +37,46 @@ export interface Candidate {
   coast: boolean;
 }
 
-function seaNear(grid: LandGrid, c: number, r: number, reach: number): boolean {
-  const { cols, height } = grid;
+/**
+ * 1 on every water node that joins the sheet's rim by water: the ocean. A closed basin of water inland is a lake and
+ * is 0, so a lake shore is never taken for a coast with a harbour on it.
+ */
+export function oceanOf(grid: LandGrid): Uint8Array {
+  const { cols, rows, height } = grid;
+  const ocean = new Uint8Array(cols * rows);
+  const queue: number[] = [];
+  const open = (i: number): void => {
+    if (height[i] <= 0 && ocean[i] === 0) {
+      ocean[i] = 1;
+      queue.push(i);
+    }
+  };
+  for (let c = 0; c < cols; c++) {
+    open(c);
+    open((rows - 1) * cols + c);
+  }
+  for (let r = 0; r < rows; r++) {
+    open(r * cols);
+    open(r * cols + cols - 1);
+  }
+  for (let head = 0; head < queue.length; head++) {
+    const i = queue[head];
+    const c = i % cols;
+    if (c > 0) open(i - 1);
+    if (c < cols - 1) open(i + 1);
+    if (i >= cols) open(i - cols);
+    if (i < cols * (rows - 1)) open(i + cols);
+  }
+  return ocean;
+}
+
+/** Whether `mask` is set `reach` nodes from (c, r) in any of the four directions. */
+function maskNear(mask: ArrayLike<number>, cols: number, c: number, r: number, reach: number): boolean {
   return (
-    height[r * cols + c - reach] <= 0 ||
-    height[r * cols + c + reach] <= 0 ||
-    height[(r - reach) * cols + c] <= 0 ||
-    height[(r + reach) * cols + c] <= 0
+    mask[r * cols + c - reach] === 1 ||
+    mask[r * cols + c + reach] === 1 ||
+    mask[(r - reach) * cols + c] === 1 ||
+    mask[(r + reach) * cols + c] === 1
   );
 }
 
@@ -72,18 +107,22 @@ export function candidatesOf(
       for (let c = Math.max(0, pc - PASS_FOOT); c <= Math.min(cols - 1, pc + PASS_FOOT); c++) near[r * cols + c] = 1;
     }
   }
+  const ocean = oceanOf(grid);
+  const water = new Uint8Array(cols * rows);
+  for (let i = 0; i < water.length; i++) water[i] = height[i] <= 0 && ocean[i] === 0 ? 1 : 0;
   const out: Candidate[] = [];
   for (let r = HARBOUR_REACH; r < rows - HARBOUR_REACH; r++) {
     for (let c = HARBOUR_REACH; c < cols - HARBOUR_REACH; c++) {
       const i = r * cols + c;
       if (!isLand(grid, i) || ridge[i] > MOUNTAIN_RIDGE || !onSheet(grid, i, SHEET_INSET)) continue;
-      const coast = seaNear(grid, c, r, COAST_REACH);
+      const coast = maskNear(ocean, cols, c, r, COAST_REACH);
+      const lakeside = !coast && maskNear(water, cols, c, r, COAST_REACH);
       const river = onRiver(riverFlow, i);
       const mouth = coast && river;
       const harbour = coast && landShareAround(grid, c, r, HARBOUR_REACH) >= HARBOUR_LAND;
       const crossing = river && riverFlow[i] < BRIDGE_FLOW;
       const foot = near[i] === 1;
-      let score = (coast ? 0.75 : 0) + (mouth ? 1.2 : 0) + (harbour ? 0.5 : 0) + (crossing ? 0.3 : 0) + (foot ? 0.5 : 0);
+      let score = (coast ? 0.75 : 0) + (lakeside ? LAKESIDE : 0) + (mouth ? 1.2 : 0) + (harbour ? 0.5 : 0) + (crossing ? 0.3 : 0) + (foot ? 0.5 : 0);
       if (river) score += 0.6 + 0.55 * ln(riverFlow[i] / RIVER_FLOW);
       if (cover[i] !== 0) score -= 0.5;
       score -= (height[i] / GROUND_METRES) * 2.5;

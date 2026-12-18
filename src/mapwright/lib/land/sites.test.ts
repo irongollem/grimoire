@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { landOf, rolledLand } from "@/mapwright/lib/land/landKit";
 import { riverFlowOf } from "@/mapwright/lib/land/nodes";
 import { RIVER_FLOW } from "@/mapwright/lib/land/rivers";
-import { candidatesOf } from "@/mapwright/lib/land/sites";
+import { nodeOf } from "@/mapwright/lib/land/nodes";
+import { candidatesOf, oceanOf } from "@/mapwright/lib/land/sites";
 
 const model = landOf(rolledLand({ seed: 7 }));
 const flow = riverFlowOf(model.grid, model.rivers);
@@ -44,5 +45,39 @@ describe("what a site is worth", () => {
     const coasts = base.filter((c) => c.kind === "coast");
     expect(mean(mouths.map((c) => c.score)) - mean(coasts.map((c) => c.score))).toBeGreaterThan(1.2);
     for (const c of rivers) expect(flow[c.index]).toBeGreaterThanOrEqual(RIVER_FLOW);
+  });
+});
+
+describe("which water is a sea", () => {
+  it("is only the water joined to the sheet's rim: a closed pool inland is a lake", () => {
+    // Bug: every water node counted as sea, so a lake gives its shore a harbour and a river a mouth.
+    const { cols, rows, height } = model.grid;
+    const ocean = oceanOf(model.grid);
+    for (let i = 0; i < cols * rows; i++) {
+      if (height[i] > 0) expect(ocean[i]).toBe(0);
+    }
+    expect(ocean[0]).toBe(1);
+    const pool = { ...model.grid, height: new Float32Array(height).fill(100) };
+    for (let r = 20; r < 26; r++) for (let c = 20; c < 26; c++) pool.height[r * cols + c] = -10;
+    expect(oceanOf(pool).some((v) => v === 1)).toBe(false);
+  });
+
+  it("gives a harbour or a mouth only to a coast of the ocean, on every seed", () => {
+    // Bug: harbours beside a lake (seed 7's every town a "mouth"), so the city Torhaven stands at a pond.
+    for (const seed of [1, 3, 7]) {
+      const land = landOf(rolledLand({ seed }));
+      const ocean = oceanOf(land.grid);
+      for (const s of land.settlements) {
+        if (s.site !== "harbour" && s.site !== "mouth") continue;
+        const n = nodeOf(land.grid, s.x, s.y);
+        const c = n % land.grid.cols;
+        const r = (n - c) / land.grid.cols;
+        const reach = 2;
+        const touches = [-reach, reach].some(
+          (d) => ocean[r * land.grid.cols + c + d] === 1 || ocean[(r + d) * land.grid.cols + c] === 1,
+        );
+        expect(touches).toBe(true);
+      }
+    }
   });
 });

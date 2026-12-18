@@ -29,11 +29,11 @@ describe("the two sliders", () => {
       mean(SEEDS.map((seed) => landShare(baseOf(rolledLand({ seed, landmass }))))),
     );
     for (let i = 1; i < shares.length; i++) expect(shares[i]).toBeGreaterThan(shares[i - 1] + 0.05);
-    // 0.5 is one big land with a few islands: about 35 to 50 per cent; 0.1 mostly sea; 0.9 nearly all land.
+    // 0.5 is one big land with a few islands: about 35 to 50 per cent; 0.1 mostly sea; 0.9 most of the sheet inside its sea margin.
     expect(shares[2]).toBeGreaterThan(0.33);
     expect(shares[2]).toBeLessThan(0.52);
     expect(shares[0]).toBeLessThan(0.15);
-    expect(shares[4]).toBeGreaterThan(0.6);
+    expect(shares[4]).toBeGreaterThan(0.5);
   });
 
   it("breaks the land into more pieces the more it is broken, from one continent to an archipelago", () => {
@@ -120,6 +120,43 @@ describe("the climate", () => {
     };
     expect(frozen("coldNorth")).toBeGreaterThan(0.5);
     expect(frozen("temperate")).toBeLessThan(0.2);
+  });
+
+  it("gives the coldest preset a visible ice and tundra north, and the hottest a dry south, as shares of the land", () => {
+    // Bug: a climate that the sea margin leaves out (latitude read over the whole sheet while the land sits inside it), so no ice or sand shows.
+    const share = (preset: keyof typeof LAND_CLIMATES, names: string[]): number => {
+      let hit = 0;
+      let land = 0;
+      for (const seed of SEEDS) {
+        const grid = baseOf(rolledLand({ seed, climate: LAND_CLIMATES[preset] }));
+        for (let i = 0; i < grid.height.length; i++) {
+          if (grid.height[i] <= 0) continue;
+          land++;
+          if (names.includes(BIOMES[grid.biome[i]])) hit++;
+        }
+      }
+      return hit / land;
+    };
+    expect(share("coldNorth", ["ice", "tundra"])).toBeGreaterThan(0.08);
+    expect(share("coldNorth", ["ice"])).toBeGreaterThan(0.04);
+    expect(share("hotSouth", ["sand", "savanna", "steppe"])).toBeGreaterThan(0.15);
+    // And the bands are in order from the pole: ice, then tundra, then taiga, then the temperate ground.
+    const meanRow = (name: string): number => {
+      let sum = 0;
+      let n = 0;
+      for (const seed of SEEDS) {
+        const grid = baseOf(rolledLand({ seed, climate: LAND_CLIMATES.coldNorth }));
+        for (let i = 0; i < grid.height.length; i++) {
+          if (grid.height[i] <= 0 || BIOMES[grid.biome[i]] !== name) continue;
+          sum += Math.floor(i / grid.cols);
+          n++;
+        }
+      }
+      return sum / n;
+    };
+    expect(meanRow("ice")).toBeLessThan(meanRow("tundra"));
+    expect(meanRow("tundra")).toBeLessThan(meanRow("taiga"));
+    expect(meanRow("taiga")).toBeLessThan(meanRow("grass"));
   });
 
   it("puts sand, savanna and jungle at the bottom of a hot south and no ice", () => {

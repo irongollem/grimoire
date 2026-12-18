@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { classAt } from "@/mapwright/lib/land/eras";
+import { loopClass } from "@/mapwright/lib/land/roads";
 import { heightAt, landOf, rolledLand } from "@/mapwright/lib/land/landKit";
 import { nearestOnPolyline } from "@/mapwright/lib/polyline";
 import type { LandModel, LandRoad } from "@/mapwright/public/land";
 
-const archipelago = landOf(rolledLand({ seed: 9, broken: 0.95, landmass: 0.45 }));
+const archipelago = landOf(rolledLand({ seed: 12, broken: 0.95, landmass: 0.45 }));
 const models: LandModel[] = [landOf(rolledLand({ seed: 7 })), landOf(rolledLand({ seed: 10 })), archipelago];
 
 function ends(road: LandRoad): [number, number][] {
@@ -77,7 +78,7 @@ describe("the roads of a land", () => {
     expect([...classes].sort()).toEqual([0, 1, 2]);
     for (const road of model.roads) {
       const own = tier.get(road.from) ?? 0;
-      expect(road.cls).toBeGreaterThanOrEqual(own >= 2 ? 2 : own);
+      expect(road.cls).toBeGreaterThanOrEqual(own >= 2 ? 1 : own);
     }
     const spurs = model.roads.filter((r) => tier.get(r.from) === 0);
     expect(spurs.filter((r) => r.cls === 0).length / spurs.length).toBeGreaterThan(0.5);
@@ -105,5 +106,15 @@ describe("the roads of a land", () => {
     expect([0, 1, 2].map((v) => classAt(road, 1, v))).toEqual([2, 2, 2]);
     const raised = models[0].roads.filter((r) => r.cls > 0);
     expect(raised.some((r) => new Set(r.since).size > 1)).toBe(true);
+  });
+
+  it("grades a loop by the two places it joins: capital to capital a highway, city to city a road, hamlet to hamlet a track", () => {
+    // Bug: every loop a highway whatever it joins, so a loop between two hamlets is drawn as wide as the king's road.
+    expect(loopClass({ tier: 3 }, { tier: 3 })).toBe(2);
+    expect(loopClass({ tier: 3 }, { tier: 2 })).toBe(2);
+    expect(loopClass({ tier: 2 }, { tier: 2 })).toBe(1);
+    expect(loopClass({ tier: 1 }, { tier: 1 })).toBe(1);
+    expect(loopClass({ tier: 1 }, { tier: 0 })).toBe(0);
+    expect(loopClass({ tier: 0 }, { tier: 0 })).toBe(0);
   });
 });

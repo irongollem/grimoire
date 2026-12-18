@@ -6,6 +6,7 @@ import { rand01, stage } from "@/mapwright/lib/hash";
 import { stepOf } from "@/mapwright/lib/lattice";
 import type { LandGround } from "@/mapwright/lib/land/ground";
 import { nodeOf, onRiver } from "@/mapwright/lib/land/nodes";
+import { lockedHeight } from "@/mapwright/lib/land/detailCoast";
 import { DETAIL_LOD } from "@/mapwright/lib/land/detailParams";
 import { findPath, type CostField } from "@/mapwright/lib/path";
 import { chaikin } from "@/mapwright/lib/polyline";
@@ -61,7 +62,7 @@ export function tracksOf(
     let known = nodes.get(key);
     if (!known) {
       const s = ground.sample(ix * step, iy * step, DETAIL_LOD);
-      known = { height: s.height, ridge: s.ridge, cover: s.cover };
+      known = { height: lockedHeight(model.grid, s.height, ix * step, iy * step), ridge: s.ridge, cover: s.cover };
       nodes.set(key, known);
     }
     return known;

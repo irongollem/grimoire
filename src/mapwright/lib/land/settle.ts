@@ -5,9 +5,9 @@
  * place (the capital earliest, then cities, towns, villages), so a land founded in order reads as one grown.
  */
 import { rand01 } from "@/mapwright/lib/hash";
-import { latticeOf, nodeOf, nodeX, nodeY, onSheet } from "@/mapwright/lib/land/nodes";
+import { isLand, latticeOf, nodeOf, nodeX, nodeY, onSheet, SHEET_INSET } from "@/mapwright/lib/land/nodes";
 import { placeName } from "@/mapwright/lib/land/names";
-import { candidatesOf, SITE_HASH, type Candidate } from "@/mapwright/lib/land/sites";
+import { candidatesOf, MOUNTAIN_RIDGE, PASS_FOOT, SITE_HASH, type Candidate } from "@/mapwright/lib/land/sites";
 import type { PinnedSettlement } from "@/mapwright/lib/land/pins";
 import type { LandGrid, LandPass, LandSettlement } from "@/mapwright/public/land";
 import type { Seed } from "@/mapwright/public/types";
@@ -57,6 +57,65 @@ function countOf(tier: Tier, scale: number, pinnedCapitals: number): number {
   const scaled = Math.round(tier.count * scale);
   // A land big enough to hold one has a city and a town, however the rounding falls.
   return tier.tier >= 1 && scale >= 0.2 ? Math.max(1, scaled) : scaled;
+}
+
+/** The most places founded at passes, and the room one keeps from a place already there (its relaxed floor is one node). */
+const PASS_TOWNS = 3;
+const PASS_ROOM = 7_250;
+
+/**
+ * A fort or a market town at the best passes (the list is deepest first): the first is a town, the others villages.
+ * A pass too near a place already founded is passed over, but a land with a pass always keeps one, by relaxing the room.
+ */
+function passTowns(
+  grid: LandGrid,
+  seed: Seed,
+  passes: readonly LandPass[],
+  placed: readonly LandSettlement[],
+  taken: Set<string>,
+): LandSettlement[] {
+  const founded: LandSettlement[] = [];
+  /** The lowest-lying open node within `PASS_FOOT` of the pass: a fort stands in the gap's mouth, not on the crest. */
+  const footOf = (pass: LandPass): number => {
+    const at = nodeOf(grid, pass.x, pass.y);
+    const c0 = at % grid.cols;
+    const r0 = (at - c0) / grid.cols;
+    let best = -1;
+    for (let r = Math.max(0, r0 - PASS_FOOT); r <= Math.min(grid.rows - 1, r0 + PASS_FOOT); r++) {
+      for (let c = Math.max(0, c0 - PASS_FOOT); c <= Math.min(grid.cols - 1, c0 + PASS_FOOT); c++) {
+        const i = r * grid.cols + c;
+        if (!isLand(grid, i) || grid.ridge[i] > MOUNTAIN_RIDGE || !onSheet(grid, i, SHEET_INSET)) continue;
+        if (best < 0 || grid.ridge[i] < grid.ridge[best]) best = i;
+      }
+    }
+    return best;
+  };
+  const free = (x: number, y: number, room: number): boolean =>
+    [...placed, ...founded].every((o) => (o.x - x) * (o.x - x) + (o.y - y) * (o.y - y) >= room * room);
+  for (const room of [PASS_ROOM, grid.step]) {
+    for (const pass of passes) {
+      if (founded.length >= (room === PASS_ROOM ? PASS_TOWNS : 1)) break;
+      const node = footOf(pass);
+      if (node < 0) continue;
+      const x = nodeX(grid, node);
+      const y = nodeY(grid, node);
+      if (!free(x, y, room)) continue;
+      const [ix, iy] = latticeOf(grid, node);
+      const tier = founded.length === 0 ? 1 : 0;
+      founded.push({
+        id: `s-${ix}-${iy}`,
+        x,
+        y,
+        tier,
+        born: bornOf(tier, rand01(seed, SITE_HASH, ix, iy)),
+        site: "pass",
+        name: placeName(seed, ix, iy, false, taken),
+        realm: -1,
+      });
+    }
+    if (founded.length > 0) break;
+  }
+  return founded;
 }
 
 export function settle(
@@ -131,5 +190,6 @@ export function settle(
       got++;
     }
   }
+  placed.push(...passTowns(grid, seed, passes, placed, taken));
   return placed;
 }

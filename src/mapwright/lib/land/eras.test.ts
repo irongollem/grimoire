@@ -72,3 +72,22 @@ describe("the land at a year", () => {
     expect(JSON.stringify([model.settlements, model.roads, model.borders, model.realms, model.coast, model.rivers])).toBe(copy);
   });
 });
+
+describe("when realms begin", () => {
+  it("has no realm and no border before the year 0.42, and has them by 0.6", () => {
+    // Bug: a realm born just after its seat (0.06), so a border is drawn over a land the canvas still shows unclaimed.
+    for (const seed of [1, 3, 7]) {
+      const land = landOf(rolledLand({ seed }));
+      for (const r of land.realms) expect(r.born).toBeGreaterThanOrEqual(0.42);
+      for (const year of [0, 0.1, 0.3, 0.41]) {
+        const era = landAt(land, year);
+        expect(era.realms).toHaveLength(0);
+        expect(era.borders).toHaveLength(0);
+        expect(era.settlements.every((s) => s.realm === -1)).toBe(true);
+      }
+      const later = landAt(land, 0.6);
+      expect(later.realms.length).toBe(land.realms.length);
+      expect(later.borders.length).toBeGreaterThan(0);
+    }
+  });
+});

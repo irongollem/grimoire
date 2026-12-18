@@ -6,7 +6,7 @@ import type { LandPinKind } from "@/mapwright/public/land";
 import type { Pin } from "@/mapwright/public/types";
 
 const model = landOf(rolledLand({ seed: 7 }));
-const generated = model.settlements.filter((s) => s.pin === undefined);
+const generated = model.settlements.filter((s) => s.pin === undefined && s.site !== "pass");
 
 function pin(id: string, kind: LandPinKind, x: number, y: number, locationId?: string): Pin<LandPinKind> {
   return { id, kind, x, y, ...(locationId ? { locationId } : {}) };
@@ -148,5 +148,24 @@ describe("a settlement's place on the lattice", () => {
     const withPin = landOf(rolledLand({ seed: 7, pins: [pin("x", "ruin", inlandX, inlandY)] })).settlements.find((s) => s.id === first?.id);
     expect(withPin?.name).toBe(first?.name);
     expect(latticeOf(model.grid, nodeOf(model.grid, first?.x ?? 0, first?.y ?? 0))).toHaveLength(2);
+  });
+
+  it("keeps a fort or a market town at the passes: at least one on every land that has a pass, off the crest", () => {
+    // Bug: passes found and never settled, so every road crosses the mountains by a gap with nobody in it.
+    for (const seed of [1, 3, 7]) {
+      const land = landOf(rolledLand({ seed }));
+      expect(land.passes.length).toBeGreaterThan(0);
+      const forts = land.settlements.filter((s) => s.site === "pass");
+      expect(forts.length).toBeGreaterThanOrEqual(1);
+      expect(forts.length).toBeLessThanOrEqual(3);
+      for (const fort of forts) {
+        const node = nodeOf(land.grid, fort.x, fort.y);
+        expect(land.grid.height[node]).toBeGreaterThan(0);
+        expect(land.grid.ridge[node]).toBeLessThanOrEqual(0.24);
+        const reach = 3.5 * land.grid.step;
+        expect(land.passes.some((p) => Math.hypot(p.x - fort.x, p.y - fort.y) <= reach * 1.5)).toBe(true);
+      }
+      expect(forts[0].tier).toBe(1);
+    }
   });
 });

@@ -32,8 +32,9 @@ const NAMED_CELLS = 18;
 /** Metres of height a sea-side step is walked on to make a flat basin drain, so ties always have a way out. */
 const EPSILON = 0.05;
 /**
- * A bowl deeper than this (metres below its spill level) holds water the grid has no way to draw: a river that runs
- * into one ends there, and the stream that leaves it begins at the spill. Without this a river would climb out.
+ * A bowl deeper than this (metres below its spill level) is one the base drainage breaches: the river through it
+ * runs on over the spill to the sea, so no stream of the base grid ends inland. Region brooks (detailBrooks) still
+ * stop at a bowl this deep.
  */
 export const SINK_DEPTH = 50;
 /** How far into the sea a mouth runs past the coast, as a share of the last step. */
@@ -124,8 +125,7 @@ interface Chain {
 function chainsOf(grid: LandGrid, drainage: Drainage): Chain[] {
   const { cols, rows } = grid;
   const size = cols * rows;
-  const { down, flow, sea, depth } = drainage;
-  const sunk = (i: number): boolean => !sea[i] && depth[i] > SINK_DEPTH;
+  const { down, flow, sea } = drainage;
   const claimed = new Int32Array(size).fill(-1);
   const chains: Chain[] = [];
 
@@ -142,7 +142,7 @@ function chainsOf(grid: LandGrid, drainage: Drainage): Chain[] {
       }
       claimed[at] = chains.length;
       const next = down[at];
-      if (next < 0 || sunk(next)) break;
+      if (next < 0) break;
       at = next;
     }
     // What a chain is called follows what it carries at its head: a short stub of a big stream is still a river.
@@ -156,18 +156,18 @@ function chainsOf(grid: LandGrid, drainage: Drainage): Chain[] {
   /** Length to the water, for ordering. */
   function runOf(head: number): number {
     let n = 0;
-    for (let at = head; at >= 0 && !sea[at] && !sunk(at); at = down[at]) n++;
+    for (let at = head; at >= 0 && !sea[at]; at = down[at]) n++;
     return n;
   }
 
   // Rivers: the cells above the river flow, heads where nothing above it drains in.
   const fed = new Uint8Array(size);
   for (let i = 0; i < size; i++) {
-    if (!sea[i] && !sunk(i) && flow[i] > RIVER_FLOW && down[i] >= 0 && !sea[down[i]]) fed[down[i]] = 1;
+    if (!sea[i] && flow[i] > RIVER_FLOW && down[i] >= 0 && !sea[down[i]]) fed[down[i]] = 1;
   }
   const heads: { cell: number; run: number }[] = [];
   for (let i = 0; i < size; i++) {
-    if (!sea[i] && !sunk(i) && flow[i] > RIVER_FLOW && !fed[i]) heads.push({ cell: i, run: runOf(i) });
+    if (!sea[i] && flow[i] > RIVER_FLOW && !fed[i]) heads.push({ cell: i, run: runOf(i) });
   }
   heads.sort((a, b) => b.run - a.run || a.cell - b.cell);
   for (const head of heads) {
@@ -177,7 +177,7 @@ function chainsOf(grid: LandGrid, drainage: Drainage): Chain[] {
   }
 
   // Brooks: the cells above the brook flow that no river took, from the same drainage.
-  const brookCell = (i: number): boolean => !sea[i] && !sunk(i) && flow[i] > BROOK_FLOW && claimed[i] < 0;
+  const brookCell = (i: number): boolean => !sea[i] && flow[i] > BROOK_FLOW && claimed[i] < 0;
   const brookFed = new Uint8Array(size);
   for (let i = 0; i < size; i++) if (brookCell(i) && down[i] >= 0 && brookCell(down[i])) brookFed[down[i]] = 1;
   const springs: { cell: number; run: number }[] = [];

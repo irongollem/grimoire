@@ -5,10 +5,11 @@
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { BIOME_INDEX } from "@/mapwright/lib/land/biome";
+import { lockedHeight } from "@/mapwright/lib/land/detailCoast";
 import { densityAt, DETAIL_LOD, FIELDS_FULL, FIELDS_WIDTH } from "@/mapwright/lib/land/detailParams";
 import type { LandGround } from "@/mapwright/lib/land/ground";
 import { direction } from "@/mapwright/lib/trig";
-import type { LandField, LandModel, LandSettlement } from "@/mapwright/public/land";
+import type { LandField, LandGrid, LandModel, LandSettlement } from "@/mapwright/public/land";
 import type { Point, Rect, Seed } from "@/mapwright/public/types";
 
 const PLAN = stage("land.field.plan");
@@ -37,10 +38,10 @@ const FIELD_LAG = 0.02;
 
 const GOOD = new Set([BIOME_INDEX.grass, BIOME_INDEX.steppe, BIOME_INDEX.savanna]);
 
-/** Whether ground can be worked: land, open, not steep, and a biome that grows crops or grass. */
-export function good(ground: LandGround, x: number, y: number): boolean {
+/** Whether ground can be worked: land (by the base's coast), open, not steep, and a biome that grows crops or grass. */
+export function good(base: LandGrid, ground: LandGround, x: number, y: number): boolean {
   const s = ground.sample(x, y, DETAIL_LOD);
-  return s.height > 0 && s.ridge < STEEP && s.cover === 0 && GOOD.has(s.biome);
+  return lockedHeight(base, s.height, x, y) > 0 && s.ridge < STEEP && s.cover === 0 && GOOD.has(s.biome);
 }
 
 export function fieldsOf(
@@ -70,7 +71,7 @@ export function fieldsOf(
       const [dx, dy] = direction(((k % 3) + rand01(seed, PLAN, rx, ry, 1 + k)) * ((2 * Math.PI) / 3));
       const cx = owner.x + dx * ring;
       const cy = owner.y + dy * ring;
-      if (!good(ground, cx, cy)) continue;
+      if (!good(model.grid, ground, cx, cy)) continue;
       const grow = pasture ? PASTURE_GROWTH : 1;
       const long = (HALF_LONG + HALF_LONG * rand01(seed, SHAPE, rx, ry, k)) * grow;
       const short = (HALF_SHORT + HALF_SHORT * rand01(seed, SHAPE, rx, ry, 100 + k)) * grow;

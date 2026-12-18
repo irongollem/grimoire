@@ -14,8 +14,10 @@ import type { Point, Seed } from "@/mapwright/public/types";
 
 /** The most realms a land has. */
 export const MAX_REALMS = 3;
-/** A realm is founded this long after its seat, and a border when the later of its realms is. */
-const REALM_LAG = 0.04;
+/** No realm stands before this year (the canvas's frame 09 draws none); a border waits for the later of its realms. */
+export const REALMS_FROM = 0.42;
+/** The share of the years left that a realm's founding spreads over, in the order its seat was founded. */
+const REALM_SPREAD = 0.5;
 const RIDGE_COST = 15;
 const RIVER_COST = 2.5;
 const SEA_COST = 2.4;
@@ -236,7 +238,7 @@ export function realmsOf(
     id,
     name: realmName(seed, id, taken),
     seat: seat.id,
-    born: Math.min(1, seat.born + REALM_LAG),
+    born: REALMS_FROM + REALM_SPREAD * seat.born,
     label: labelOf(grid, id, seat),
   }));
   for (const s of settlements) s.realm = isLand(grid, nodeOf(grid, s.x, s.y)) ? grid.realm[nodeOf(grid, s.x, s.y)] : -1;

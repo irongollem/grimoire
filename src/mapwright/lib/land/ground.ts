@@ -27,26 +27,35 @@ const SPLIT = stage("land.islands");
 const BROAD = stage("land.broad");
 const RIDGE = stage("land.ridge");
 const MASS = stage("land.mass");
+const OUTLINE = stage("land.outline");
 
 /** The slow octave sums the outline and the mountains lean on. */
 const ISLAND_SPEC: FbmSpec = { top: 15, bottom: 12, gain: 0.6 };
 const BROAD_SPEC: FbmSpec = { top: 18, bottom: 17, gain: 0.6 };
+const OUTLINE_SPEC: FbmSpec = { top: 18, bottom: 16, gain: 0.7 };
 const RIDGE_SPEC: FbmSpec = { top: 17, bottom: 15, gain: 0.5 };
 const MASS_SPEC: FbmSpec = { top: 17, bottom: 17, gain: 1 };
 /** What turns the octave sums into the ranges the canvas had (`1 - |2n - 1|` of a 0..1 noise). */
 const NOISE_TO_CANVAS = 0.3;
 const RIDGE_SHARP = 2.1;
 
-/** The sheet's edge fades the ground to sea over this share of its width, so no coast runs off it by the seed. */
-const EDGE_FADE = 0.12;
+/**
+ * The outline. The land fades to sea past a superellipse (squares and fourth roots only) whose radius wanders with a
+ * slow noise of position, so the coast is a continent's: a bay here, a peninsula there, never a ruled line, and
+ * sea all round. `OUTLINE_R` is the radius at the middle landmass, as a share of the sheet's half width (the
+ * landmass slider moves it), `OUTLINE_WANDER` how far the noise pulls it.
+ */
+const OUTLINE_R = 0.8;
+const OUTLINE_PER_LANDMASS = 0.2;
+const OUTLINE_WANDER = 0.8;
+const OUTLINE_FADE = 0.1;
 const EDGE_DROP = 1.0;
-const EDGE_WANDER = 0.05;
 /**
  * The share of the sheet's width, from its edge, that is sea whatever the seed says (the frame keeps a margin of
  * water), and the share over which the ground then comes up from RIM_SEA to what the seed made.
  */
-const RIM = 0.04;
-const RIM_RISE = 0.04;
+export const RIM = 0.065;
+const RIM_RISE = 0.03;
 const RIM_SEA = -0.3;
 
 /** What the land knows about one point, the brush included. */
@@ -88,9 +97,15 @@ export function landGround(recipe: LandRecipe): LandGround {
     const uy = y / SHEET_H;
     const away = Math.sqrt(ux * ux + uy * uy);
     const broad = fbm(seed, BROAD, x, y, BROAD_SPEC, lod);
-    // The line the land fades along wanders with the broad noise, so the sheet's edge is not drawn as a ruled line.
+    // How far from the middle the sheet's land may reach here: a finished noise of the point's own, no warp.
+    const a = 2 * ux;
+    const b = 2 * uy;
+    const a2 = a * a;
+    const b2 = b * b;
+    const reach = Math.sqrt(Math.sqrt(a2 * a2 + b2 * b2));
+    const radius = OUTLINE_R + OUTLINE_PER_LANDMASS * (clamp(recipe.landmass, 0, 1) - 0.5) + OUTLINE_WANDER * fbm(seed, OUTLINE, x, y, OUTLINE_SPEC, lod);
+    const fade = smoothstep(0, OUTLINE_FADE, reach - radius);
     const inset = Math.min(0.5 - Math.abs(ux), 0.5 - Math.abs(uy));
-    const fade = 1 - smoothstep(0, EDGE_FADE, inset + EDGE_WANDER * broad);
     const split = shape.islands > 0 ? fbm(seed, SPLIT, x, y, ISLAND_SPEC, lod) : 0;
     const raised =
       NOISE_TO_CANVAS * shape.noise * (grain + 0.35 * broad) +

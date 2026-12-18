@@ -50,6 +50,15 @@ interface Route {
   loop: boolean;
 }
 
+/**
+ * The class of a loop by the two places it joins: a highway when the biggest are on it (a capital and a city or
+ * another capital), a road between two towns or two cities, a track when either end is a hamlet.
+ */
+export function loopClass(a: Pick<LandSettlement, "tier">, b: Pick<LandSettlement, "tier">): 0 | 1 | 2 {
+  if (a.tier + b.tier >= 5) return 2;
+  return Math.min(a.tier, b.tier) >= 1 ? 1 : 0;
+}
+
 function tierClass(tier: number): 0 | 1 | 2 {
   return tier >= 2 ? 2 : tier === 1 ? 1 : 0;
 }
@@ -192,7 +201,7 @@ export function roadsOf(
 
     const share = served.get(from.id) ?? 1;
     const cls = loop
-      ? 2
+      ? loopClass(from, to)
       : (Math.max(tierClass(from.tier), share >= SERVES_HIGHWAY ? 2 : share >= SERVES_ROAD ? 1 : 0) as 0 | 1 | 2);
     const born = Math.min(1, Math.max(from.born, to.born) + (loop ? LOOP_LAG : ROAD_LAG));
     const older = from.born <= to.born ? from : to;
