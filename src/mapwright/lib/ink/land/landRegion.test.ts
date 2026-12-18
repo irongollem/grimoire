@@ -4,6 +4,7 @@ import { drawFields, drawHamlets, drawTracks, hamletBoxes } from "@/mapwright/li
 import { testLand } from "@/mapwright/lib/ink/land/landSceneKit";
 import type { LandSceneDetail } from "@/mapwright/lib/ink/land/landTypes";
 import { landDetail } from "@/mapwright/lib/land/detail";
+import { FRAME_WIDTH } from "@/mapwright/lib/land/detailParams";
 import { rolledLand } from "@/mapwright/lib/land/landKit";
 import type { LandField, LandRoad, LandSettlement } from "@/mapwright/public/land";
 import type { Point } from "@/mapwright/public/types";
@@ -72,11 +73,12 @@ describe("the region's fields", () => {
   });
 
   it("are left out whole when they would run into the sea", () => {
-    // Bug: a field half in the water, drawn as a patch of crops on the waves.
+    // Bug: a field half in the water, drawn as a patch of crops on the waves. The coast is one with open sea beyond it:
+    // a strait a node wide has land on its far side, which the field's corners would reach.
     const coast = (() => {
       const { grid } = model;
       for (let i = 0; i < grid.cols * grid.rows; i++) {
-        if (grid.height[i] > 0 && grid.height[i + 1] <= 0 && (i % grid.cols) > 5 && (i % grid.cols) < grid.cols - 5) return [(grid.ix0 + (i % grid.cols)) * grid.step, (grid.iy0 + Math.floor(i / grid.cols)) * grid.step] as Point;
+        if (grid.height[i] > 0 && [1, 2, 3, 4, 5].every((d) => grid.height[i + d] <= 0) && (i % grid.cols) > 5 && (i % grid.cols) < grid.cols - 8) return [(grid.ix0 + (i % grid.cols)) * grid.step, (grid.iy0 + Math.floor(i / grid.cols)) * grid.step] as Point;
       }
       throw new Error("no coast");
     })();
@@ -85,15 +87,30 @@ describe("the region's fields", () => {
     expect(countOf(out.pen, "field")).toBe(0);
   });
 
+  it("are drawn big enough to read on the widest view that has them, about the place that works them", () => {
+    // Bug: a patch of 500 metres drawn at its true size on a view 169 km across: a three pixel speck, so frame 08's
+    // tilled land is not on the sheet at all.
+    const across = (view: number) => {
+      const pts = fields("tilled", view).pen.calls.find((c) => c.stroke.id === "field")?.pts ?? [];
+      const xs = pts.filter((_, i) => i % 2 === 0);
+      return Math.max(...xs) - Math.min(...xs);
+    };
+    expect(across(FRAME_WIDTH)).toBeGreaterThan(15);
+    // The ring is moved away from its place along with its size, so it does not bury the houses it belongs to.
+    expect(across(FRAME_WIDTH)).toBeLessThan(120);
+    // Closer in, the patch is as big as it truly is, and no bigger: it grows with the zoom from there.
+    expect(across(20_000)).toBeGreaterThan(across(30_000));
+  });
+
   it("are shown only from the year they are first worked, and thin in as the view narrows", () => {
     // Bug: tilled land before its village, or a field at full ink at the widest view that lists one.
     const early = spied({ view: near(20_000), growth: 0.1, detail: detailOf({ fields: [field("tilled", 0.4)] }) });
     laid((sink) => drawFields(early.draw, sink));
     expect(countOf(early.pen, "field")).toBe(0);
     const alpha = (view: number) => fields("tilled", view).pen.calls.find((c) => c.stroke.id === "field")?.stroke.alpha ?? 0;
-    expect(alpha(58_000)).toBeLessThan(alpha(40_000));
-    expect(alpha(40_000)).toBeLessThan(alpha(30_000));
-    expect(alpha(30_000)).toBeCloseTo(alpha(20_000), 6);
+    expect(alpha(175_000)).toBeLessThan(alpha(172_000));
+    expect(alpha(172_000)).toBeLessThan(alpha(FRAME_WIDTH));
+    expect(alpha(FRAME_WIDTH)).toBeCloseTo(alpha(20_000), 6);
   });
 });
 
@@ -107,9 +124,10 @@ describe("the region's tracks", () => {
 
   it("are dotted lines that come in with the view and exist from their year", () => {
     // Bug: a track at full ink where the region first lists it, or one drawn before it is founded.
-    expect(alphaAt(150_000)).toBeLessThan(alphaAt(120_000));
-    expect(alphaAt(120_000)).toBeLessThan(alphaAt(100_000));
-    expect(alphaAt(100_000)).toBeGreaterThan(0);
+    expect(alphaAt(175_000)).toBeLessThan(alphaAt(172_000));
+    expect(alphaAt(172_000)).toBeLessThan(alphaAt(FRAME_WIDTH));
+    expect(alphaAt(FRAME_WIDTH)).toBeCloseTo(alphaAt(100_000), 6);
+    expect(alphaAt(FRAME_WIDTH)).toBeGreaterThan(0);
     expect(alphaAt(40_000, 0.2)).toBe(0);
     expect(alphaAt(40_000, 0.3)).toBeGreaterThan(0);
   });

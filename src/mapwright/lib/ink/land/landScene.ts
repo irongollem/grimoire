@@ -22,7 +22,6 @@ import { createPen, nullPen } from "@/mapwright/lib/ink/pen";
 import { makeSheet } from "@/mapwright/lib/ink/sheet";
 import { LAYERS } from "@/mapwright/lib/ink/types";
 import type { Box, InkScene, OpSink } from "@/mapwright/lib/ink/types";
-import { coastOf, shoalsOf } from "@/mapwright/lib/land/coast";
 import type { LandGrid } from "@/mapwright/public/land";
 import type { View } from "@/mapwright/public/types";
 
@@ -41,18 +40,6 @@ function covers(grid: LandGrid, view: View, size: { width: number; height: numbe
   return view.cx - half.x >= x0 && view.cx + half.x <= x1 && view.cy - half.y >= y0 && view.cy + half.y <= y1;
 }
 
-const lines = new WeakMap<LandGrid, { coast: ReturnType<typeof coastOf>; shoals: ReturnType<typeof shoalsOf> }>();
-
-/** The coast and soundings of a window, cut from its own nodes and kept for as long as the window is. */
-function windowLines(grid: LandGrid) {
-  let held = lines.get(grid);
-  if (!held) {
-    held = { coast: coastOf(grid), shoals: shoalsOf(grid) };
-    lines.set(grid, held);
-  }
-  return held;
-}
-
 /** Everything one part of the drawing is handed: the sheet, the ground it reads, the hand, the mood and the pens. */
 export function landDrawOf(input: LandSceneInput): LandDraw {
   const { model, growth, view, size, seed, options, measure } = input;
@@ -60,13 +47,14 @@ export function landDrawOf(input: LandSceneInput): LandDraw {
   const mood = moodSpec(options.mood, HAND_SPECS[options.hand]);
   const { hand } = mood;
   const sheet = makeSheet(view, size, seed);
+  // The window's heights are held to the base's coast (lib/land/detailCoast.ts), so the base's own coast and soundings
+  // are the ones drawn at every zoom: a closer view never redraws the shore under the rivers and roads already on it.
   const finer = input.detail && input.detail.grid !== model.grid && covers(input.detail.grid, view, size) ? input.detail.grid : null;
-  const cut = finer ? windowLines(finer) : { coast: model.coast, shoals: model.shoals };
   return {
     model,
     grid: finer ?? model.grid,
-    coast: cut.coast,
-    shoals: cut.shoals,
+    coast: model.coast,
+    shoals: model.shoals,
     growth,
     detail: input.detail,
     view,

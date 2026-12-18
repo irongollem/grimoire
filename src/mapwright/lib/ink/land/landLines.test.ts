@@ -136,12 +136,13 @@ describe("a land's scale bar", () => {
 });
 
 describe("the coast on a finer window", () => {
-  it("is cut from the window's own nodes and leaves the model alone", async () => {
-    // Bug: a zoomed view that stretches the coarse coast, so the shore never gets finer; or one that writes the
-    // window's lines back into the model.
+  it("is the base land's, and the model is left alone", async () => {
+    // Bug: a zoomed view that cuts a new coast from the window's own nodes (the shore moves under the rivers and
+    // roads the base drew), or one that writes the window's lines back into the model.
     const { landGround } = await import("@/mapwright/lib/land/ground");
     const { groundOf } = await import("@/mapwright/lib/land/grid");
     const { rolledLand } = await import("@/mapwright/lib/land/landKit");
+    const { landDrawOf } = await import("@/mapwright/lib/ink/land/landScene");
     const before = digest(model);
     // A window on a stretch of the coast.
     const longest = model.coast.reduce((best, line) => (line.length > best.length ? line : best), model.coast[0]);
@@ -149,14 +150,14 @@ describe("the coast on a finer window", () => {
     const rect = { x0: x - 30_000, y0: y - 22_000, x1: x + 30_000, y1: y + 22_000 };
     const window = groundOf(landGround(rolledLand()), rect, 8);
     const view = { cx: x, cy: y, width: 60_000 };
-    const wide = buildLandScene(landInput({ view }));
-    const fine = buildLandScene(landInput({ view, detail: { grid: window } }));
+    const fine = landDrawOf(landInput({ view, detail: { grid: window } }));
+    expect(fine.grid).toBe(window);
+    expect(fine.coast).toBe(model.coast);
+    expect(fine.shoals).toBe(model.shoals);
     expect(digest(model)).toBe(before);
-    // Finer nodes make a longer, more detailed coast: more points in the same view.
-    const points = (s: ReturnType<typeof buildLandScene>) => s.layers.ink.reduce((n, op) => n + (op.t === "fill" || op.t === "stroke" ? op.shape.points.length : 0), 0);
-    expect(points(fine)).toBeGreaterThan(points(wide));
     // A window that does not hold the view is left unused.
     const small = groundOf(landGround(rolledLand()), { x0: x - 1000, y0: y - 1000, x1: x + 1000, y1: y + 1000 }, 8);
+    const wide = buildLandScene(landInput({ view }));
     const ignored = buildLandScene(landInput({ view, detail: { grid: small } }));
     expect(digest(ignored.layers.ink)).toBe(digest(wide.layers.ink));
   });

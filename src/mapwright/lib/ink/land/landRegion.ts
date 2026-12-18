@@ -13,9 +13,10 @@ import type { LandDraw } from "@/mapwright/lib/ink/land/landTypes";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
 import type { Box, OpSink } from "@/mapwright/lib/ink/types";
 import { rand01, stage } from "@/mapwright/lib/hash";
-import { DETAIL_WIDTH, FIELDS_WIDTH } from "@/mapwright/lib/land/detailParams";
+import { DETAIL_WIDTH, FIELDS_WIDTH, FRAME_WIDTH } from "@/mapwright/lib/land/detailParams";
 import { classAt } from "@/mapwright/lib/land/eras";
 import { lerp, smoothstep } from "@/mapwright/lib/town/params";
+import type { Point } from "@/mapwright/public/types";
 
 const HAMLET = stage("ink.land.hamlet");
 
@@ -23,8 +24,15 @@ const HAMLET = stage("ink.land.hamlet");
 const HOUSE_LEAST = 0.55;
 /** Metres of view width at which hamlets, tracks and fields have all come in. */
 const HAMLETS_NEAR = 40_000;
-const TRACKS_NEAR = 100_000;
-const FIELDS_NEAR = 30_000;
+const TRACKS_NEAR = FRAME_WIDTH;
+const FIELDS_NEAR = FRAME_WIDTH;
+/**
+ * A patch is drawn no smaller than this share of the sheet's width across (its corners from its middle), as frame 08
+ * draws them: a few kilometres of field are a speck on a view of the region, so the whole layout of the owner's
+ * patches grows about the owner until it reads, and never above one in `FIELD_MOST`.
+ */
+const FIELD_LEAST = 0.011;
+const FIELD_MOST = 40;
 
 const hamletSize = (width: number): number => HOUSE_LEAST + (1 - HOUSE_LEAST) * smoothstep(DETAIL_WIDTH, HAMLETS_NEAR, width);
 
@@ -88,18 +96,37 @@ export function drawTracks(draw: LandDraw, sink: OpSink): void {
   drawRuns(draw, sink, runs, fade);
 }
 
+/** The ring grown about its owner so that its patch is not a speck on this view (the ring itself is not changed). */
+function readable(ring: readonly Point[], owner: Point | null, viewWidth: number): Point[] {
+  let mx = 0;
+  let my = 0;
+  for (const [x, y] of ring) {
+    mx += x / ring.length;
+    my += y / ring.length;
+  }
+  let reach = 0;
+  for (const [x, y] of ring) reach += Math.sqrt((x - mx) * (x - mx) + (y - my) * (y - my)) / ring.length;
+  const grow = Math.min(FIELD_MOST, Math.max(1, (FIELD_LEAST * viewWidth) / reach));
+  if (grow === 1) return [...ring];
+  const [ox, oy] = owner ?? [mx, my];
+  return ring.map(([x, y]): Point => [ox + (x - ox) * grow, oy + (y - oy) * grow]);
+}
+
 /** Tilled land (a wash of straw, furrowed) and pasture (a light green, dotted), under the roads and the rivers. */
 export function drawFields(draw: LandDraw, sink: OpSink): void {
   const { sheet, growth, hand, pen, brush, view } = draw;
-  const fields = (draw.detail?.fields ?? []).filter((f) => f.born <= growth && sheet.visible(f.ring[0][0], f.ring[0][1], 3000));
+  const fields = (draw.detail?.fields ?? []).filter((f) => f.born <= growth && sheet.visible(f.ring[0][0], f.ring[0][1], 3000 + FIELD_MOST * 500));
   if (fields.length === 0) return;
   const fade = smoothstep(FIELDS_WIDTH, FIELDS_NEAR, view.width);
   const land = fieldOf(draw);
+  const owners = new Map<string, Point>();
+  for (const s of [...draw.model.settlements, ...(draw.detail?.hamlets ?? [])]) owners.set(s.id, [s.x, s.y]);
   const dots: number[] = [];
   for (const field of fields) {
+    const ring = readable(field.ring, owners.get(field.of) ?? null, view.width);
     // A field that would run into the water is left out whole; a half field is worse than none.
-    if (!field.ring.every(([x, y]) => land.at(x, y) && land.height() > 0)) continue;
-    const q = sheet.ring(field.ring, hand.wobble);
+    if (!ring.every(([x, y]) => land.at(x, y) && land.height() > 0)) continue;
+    const q = sheet.ring(ring, hand.wobble);
     const key = keyAt(field.ring[0][0], field.ring[0][1], 95);
     brush.wash(shapeOf([q], true), { id: "field", pigment: field.kind === "tilled" ? "straw" : "green", strength: (field.kind === "tilled" ? 0.5 : 0.3) * fade, key });
     pen.line(q, true, { id: "field", weight: 0, alpha: 0.5 * fade, key });
