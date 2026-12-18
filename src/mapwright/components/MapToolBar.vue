@@ -1,13 +1,13 @@
 <template>
   <!-- No box of its own, so the buttons stick to the panel's scroller while the tool's own controls scroll past. -->
   <div class="contents">
-    <div class="sticky -top-4 z-10 flex shrink-0 flex-wrap gap-1 border-b border-border bg-card py-3 lg:-top-6">
+    <div class="sticky -top-4 z-10 flex shrink-0 gap-1 border-b border-border bg-card py-3 lg:-top-6">
       <AppButton
         v-for="entry in TOOLS"
         :key="entry.value"
         variant="outline"
-        size="sm"
-        class="min-h-11 flex-auto flex-col justify-center gap-0.5 py-1"
+        size="tile"
+        class="flex-1"
         :icon="entry.icon"
         :label="entry.label"
         :active="tool === entry.value"

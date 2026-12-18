@@ -55,6 +55,37 @@ describe("MapDrawBar", () => {
     expect(drawn.value?.districts[0].name).toBe("Docks");
   });
 
+  it("shows the kept name again when the box is emptied, and says why", async () => {
+    const { wrapper, button, tap, drawn } = bar();
+    await button("District")!.trigger("click");
+    await wrapper.get("input").setValue("Docks");
+    for (const at of [[0, 0], [100, 0], [100, 100], [0, 0]] satisfies Point[]) await tap(...at);
+    await button("Select")!.trigger("click");
+    await tap(50, 0);
+    await wrapper.get("input").setValue("  ");
+    expect(drawn.value?.districts[0].name).toBe("Docks");
+    await flushPromises();
+    expect(wrapper.get("input").element.value).toBe("Docks");
+    expect(wrapper.get('[role="status"]').text()).toBe("A district needs a name. It is still called Docks.");
+  });
+
+  it("leaves Enter to the button that has focus, and finishes the line when none has", async () => {
+    // Bug: Enter on Undo finished the line as well, so the press added what it was meant to take back.
+    const { wrapper, button, tap, drawn } = bar();
+    document.body.appendChild(wrapper.element);
+    await tap(0, 0);
+    await tap(100, 0);
+    (button("Undo")!.element as HTMLButtonElement).focus();
+    const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    button("Undo")!.element.dispatchEvent(event);
+    expect(drawn.value).toBeUndefined();
+    expect(event.defaultPrevented).toBe(false);
+    (document.activeElement as HTMLElement).blur();
+    press("Enter");
+    expect(drawn.value?.roads).toHaveLength(1);
+    wrapper.element.remove();
+  });
+
   it("answers Delete for the chosen drawing, and nothing while the screen is locked", async () => {
     const open = bar();
     await open.tap(0, 0);
@@ -62,6 +93,8 @@ describe("MapDrawBar", () => {
     press("Enter");
     expect(open.drawn.value?.roads).toHaveLength(1);
     await flushPromises();
+    await open.button("Select")!.trigger("click");
+    await open.tap(50, 0);
     press("Delete");
     expect(open.drawn.value).toBeUndefined();
     open.wrapper.unmount();

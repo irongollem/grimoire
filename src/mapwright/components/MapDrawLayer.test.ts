@@ -19,11 +19,11 @@ function canvas() {
   return element;
 }
 
-function layer(hand: Hand = "surveyor", disabled = false) {
+function layer(hand: Hand = "surveyor", disabled = false, more: { pictured?: boolean; water?: [] } = {}) {
   const drawn = shallowRef<Drawn | undefined>(all);
-  const draw = useMapDraw({ drawn: () => drawn.value, water: () => [], commit: (next) => (drawn.value = next), newId: () => "a" });
+  const draw = useMapDraw({ drawn: () => drawn.value, water: () => more.water, commit: (next) => (drawn.value = next), newId: () => "a" });
   const wrapper = mount(MapDrawLayer, {
-    props: { draw, canvas: canvas(), view: { cx: 0, cy: 0, width: 800 }, hand, disabled },
+    props: { draw, canvas: canvas(), view: { cx: 0, cy: 0, width: 800 }, hand, disabled, pictured: more.pictured },
   });
   const path = (key: string) => wrapper.get(`[data-drawn="${key}"] path`).attributes("d")!;
   const pane = () => (wrapper.get("svg").element as SVGSVGElement).style.pointerEvents;
@@ -60,6 +60,27 @@ describe("MapDrawLayer", () => {
     expect(pane()).toBe("none");
   });
 
+  it("shows nothing with the tool away once the picture carries the drawing, save a stranded bridge", async () => {
+    const carried = layer("surveyor", false, { pictured: true });
+    expect(carried.wrapper.findAll("[data-drawn]")).toHaveLength(0);
+    carried.draw.on.value = true;
+    await flushPromises();
+    expect(carried.wrapper.findAll("[data-drawn]")).toHaveLength(4);
+    const lost = layer("surveyor", false, { pictured: true, water: [] });
+    expect(lost.wrapper.findAll("[data-drawn]")).toHaveLength(1);
+    expect(lost.wrapper.get('[data-drawn="bridge:b"]').attributes("data-stranded")).toBe("true");
+  });
+
+  it("drops the line in hand when the screen locks", async () => {
+    const { wrapper, draw } = layer();
+    draw.on.value = true;
+    draw.begin([300, 0], { tapSlopMetres: 3 });
+    draw.end();
+    expect(draw.draft.value).not.toBeNull();
+    await wrapper.setProps({ disabled: true });
+    expect(draw.draft.value).toBeNull();
+  });
+
   it("rules straight for the Surveyor and wavers for the Quill, the same every time, closing a ring", () => {
     expect(layer().path("road:r")).toBe("M0 0L100 0");
     expect(layer().path("wall:w")).toBe("M0 0L100 0L100 100L0 0");
@@ -72,6 +93,7 @@ describe("MapDrawLayer", () => {
   it("marks the chosen drawing and its points, only while the tool is out", async () => {
     const { wrapper, draw } = layer();
     draw.on.value = true;
+    draw.mode.value = "select";
     draw.begin([50, 0], { tapSlopMetres: 3 });
     draw.end();
     await flushPromises();

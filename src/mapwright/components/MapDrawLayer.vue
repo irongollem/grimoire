@@ -27,6 +27,7 @@
       :key="mark.key"
       :data-drawn="mark.key"
       :data-type="mark.type"
+      :data-stranded="mark.stranded || undefined"
       fill="none"
       :stroke-linecap="mark.type === 'bridge' ? 'butt' : 'round'"
       stroke-linejoin="round"
@@ -89,8 +90,9 @@
 
 <script setup lang="ts">
 /**
- * The hand-drawn roads, walls, bridges and districts over the rolled map (#1456), and their glass pane. They are
- * shown whether or not the Draw tool is out, since the picture underneath does not carry them yet.
+ * The hand-drawn roads, walls, bridges and districts over the rolled map (#1456), and their glass pane. While the
+ * picture underneath does not carry them they are shown with the tool away too; once it does, only with the tool out,
+ * so nothing is drawn twice. A bridge the water has left is always shown, marked.
  */
 import { computed, useTemplateRef, watch } from "vue";
 import type { MapDraw } from "@/mapwright/composables/useMapDraw";
@@ -107,6 +109,7 @@ const {
   canvas,
   view,
   hand,
+  pictured = false,
   disabled = false,
 } = defineProps<{
   draw: MapDraw;
@@ -114,6 +117,8 @@ const {
   canvas: HTMLCanvasElement | null;
   view: View;
   hand: Hand;
+  /** The picture already shows what was drawn. */
+  pictured?: boolean;
   disabled?: boolean;
 }>();
 
@@ -158,6 +163,11 @@ const ROADS: Record<string, Pass[]> = {
   avenue: cased(12, 8, "stroke-amber-100"),
 };
 
+const STRANDED: Pass[] = [
+  { class: "stroke-destructive", width: 14, dash: "6 4" },
+  { class: PAPER, width: 8 },
+];
+
 function passesOf(feature: DrawnFeature): Pass[] {
   switch (feature.type) {
     case "road":
@@ -184,11 +194,13 @@ function middle(points: readonly Point[]): Point {
 
 const marks = computed(() => {
   const chosen = draw.on.value ? draw.selected.value : null;
-  return draw.shown.value.map((feature) => ({
+  const lost = (f: DrawnFeature) => f.type === "bridge" && draw.stranded.value.has(f.id);
+  return draw.shown.value.filter((f) => !pictured || draw.on.value || lost(f)).map((feature) => ({
     key: `${feature.type}:${feature.id}`,
     type: feature.type,
     d: handLine(pointsOf(feature), isClosed(feature), hand),
-    passes: passesOf(feature),
+    stranded: lost(feature),
+    passes: lost(feature) ? STRANDED : passesOf(feature),
     selected: chosen?.type === feature.type && chosen.id === feature.id,
     label: feature.type === "district" ? { text: feature.name, at: middle(feature.ring) } : null,
   }));

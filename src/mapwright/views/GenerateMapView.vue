@@ -46,6 +46,7 @@
         :canvas="canvas"
         :view="preview.result.value.view"
         :hand="preview.recipe.value.hand"
+        :pictured="PICTURE_CARRIES_DRAWN"
         :disabled="locked"
       />
       <MapMarksLayer
@@ -102,6 +103,11 @@
             <p class="text-caption text-muted-foreground">Free, and uses no AI.</p>
           </div>
         </header>
+
+        <p v-if="draw.stranded.value.size" role="alert" class="text-body text-destructive">
+          {{ draw.stranded.value.size === 1 ? "A drawn bridge no longer crosses water." : `${draw.stranded.value.size} drawn bridges no longer cross water.` }}
+          To move or delete one, tap it with the Draw tool.
+        </p>
 
         <MapToolBar
           v-if="preview.recipe.value"
@@ -178,6 +184,7 @@ import { useMapLocks } from "@/mapwright/composables/useMapLocks";
 import { usePlacePins } from "@/mapwright/composables/usePlacePins";
 import { useTownPreview } from "@/mapwright/composables/useTownPreview";
 import type { MapTool } from "@/mapwright/lib/place/mapTool";
+import { PICTURE_CARRIES_DRAWN } from "@/mapwright/lib/draw/drawnEdit";
 import { reconciledPins, type ChildPlace } from "@/mapwright/lib/place/pins";
 import { startingRecipe } from "@/mapwright/lib/place/startingRecipe";
 import { fitsStorage, offersGeneratedMap, parsePlaceRecipe, storedRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
@@ -214,7 +221,7 @@ const brush = useMapBrush({
 });
 const draw = useMapDraw({
   drawn: () => preview.recipe.value?.town.drawn,
-  water: () => preview.result.value?.water ?? [],
+  water: () => preview.result.value?.water,
   commit: (drawn) => preview.change({ drawn }, "final"),
   newId: () => crypto.randomUUID(),
 });

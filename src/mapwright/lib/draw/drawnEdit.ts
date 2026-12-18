@@ -169,3 +169,31 @@ export function fitDrawn(raw: readonly Point[], tolerance: number): Point[] {
   }
   return path.map(rounded).filter((p, i, all) => i === 0 || p[0] !== all[i - 1][0] || p[1] !== all[i - 1][1]);
 }
+
+/** Whether the picture underneath already shows what was drawn. False until the generator reads `drawn` (#1456). */
+export const PICTURE_CARRIES_DRAWN = false;
+
+/** Where a new road or bridge starts or ends when the point is on a road: its end first, else the nearest spot on it. */
+export function snapToRoad(drawn: Drawn | undefined, at: Point, slop: number): Point {
+  let end: Point | null = null;
+  let along: Point | null = null;
+  let nearEnd = slop;
+  let nearLine = slop;
+  for (const { points } of drawn?.roads ?? []) {
+    for (const p of [points[0], points[points.length - 1]]) {
+      const d = distance(p, at);
+      if (d <= nearEnd) [end, nearEnd] = [p, d];
+    }
+    for (let i = 1; i < points.length; i++) {
+      const [a, b] = [points[i - 1], points[i]];
+      const { distance: d, t } = nearestOnSegment(a, b, at[0], at[1]);
+      if (d <= nearLine) [along, nearLine] = [[a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], d];
+    }
+  }
+  return rounded(end ?? along ?? at);
+}
+
+/** The bridges the water has left, by id: a reroll or the brush can take it from under one. */
+export function strandedBridges(drawn: Drawn | undefined, water: WaterAreas): Set<string> {
+  return new Set((drawn?.bridges ?? []).filter((b) => bridgeRefusal(b.from, b.to, water) !== null).map((b) => b.id));
+}

@@ -1,7 +1,8 @@
 /*
- * The Roll a map screen's hand drawing (#1456 decision 12): roads, walls, bridges and districts. Tap points or
- * drag a line; tap a drawn thing to select it, drag its points to move them; Undo and Delete. A closed shape
- * finishes on its first point. Nothing is stored here: an edit goes out through `commit`, and undo is a history of
+ * The Roll a map screen's hand drawing (#1456 decision 12): roads, walls, bridges and districts. Two modes, like the
+ * brush's New shape / Extend selected. New: tap points or drag a line, and a road or bridge that starts or ends on a
+ * road joins it. Select: tap a drawn thing, drag its points to move them, or delete it. A closed shape finishes on its
+ * first point. Nothing is stored here: an edit goes out through `commit`, and undo is a history of
  * this session only. The rules are `lib/draw/drawnEdit.ts`.
  */
 import { computed, ref, shallowRef } from "vue";
@@ -13,6 +14,8 @@ import {
   pointsOf,
   refusalOf,
   rounded,
+  snapToRoad,
+  strandedBridges,
   vertexAt,
   withFeature,
   withPoints,
@@ -27,7 +30,8 @@ import type { Drawn, DrawnRoadClass, DrawnWallKind, Point } from "@/mapwright/pu
 
 export interface MapDrawInputs {
   drawn: () => Drawn | undefined;
-  water: () => WaterAreas;
+  /** The water of the picture on screen; undefined while there is none to check against. */
+  water: () => WaterAreas | undefined;
   /** Takes the whole next drawing; `drawn` must answer with it straight away. */
   commit: (next: Drawn | undefined) => void;
   newId: () => string;
@@ -37,9 +41,12 @@ type Gesture =
   | { type: "draw"; from: Point; slop: number; raw: Point[]; dragged: boolean }
   | { type: "move"; from: Point; slop: number; feature: DrawnFeature; vertex: number; at: Point; dragged: boolean };
 
+export type DrawMode = "new" | "select";
+
 export function useMapDraw(inputs: MapDrawInputs) {
   const active = ref(false);
   const chosenKind = ref<DrawKind>("road");
+  const chosenMode = ref<DrawMode>("new");
   const chosenClass = ref<DrawnRoadClass>("street");
   const chosenWall = ref<DrawnWallKind>("stone");
   const chosenClosed = ref(true);
@@ -54,6 +61,10 @@ export function useMapDraw(inputs: MapDrawInputs) {
   const selected = computed(
     () => featuresOf(inputs.drawn()).find((f) => `${f.type}:${f.id}` === picked.value) ?? null,
   );
+  const stranded = computed(() => {
+    const water = inputs.water();
+    return water ? strandedBridges(inputs.drawn(), water) : new Set<string>();
+  });
 
   /** Drops what is half drawn. */
   function cancel(): void {
@@ -79,7 +90,10 @@ export function useMapDraw(inputs: MapDrawInputs) {
 
   /** Writes a feature if the rules allow; says why when they do not. */
   function put(feature: DrawnFeature): boolean {
-    refused.value = refusalOf(feature, inputs.drawn(), inputs.water());
+    const why = refusalOf(feature, inputs.drawn(), inputs.water() ?? []);
+    // A stranded bridge may be moved a step at a time: it stays marked until it spans water again.
+    const stepping = (why === "bridgeBank" || why === "bridgeDry") && feature.type === "bridge" && stranded.value.has(feature.id);
+    refused.value = stepping ? null : why;
     if (refused.value) return false;
     apply(withFeature(inputs.drawn(), feature));
     return true;
@@ -111,7 +125,6 @@ export function useMapDraw(inputs: MapDrawInputs) {
       return;
     }
     points.value = [];
-    picked.value = `${feature.type}:${feature.id}`;
     if (feature.type === "district") chosenName.value = "";
   }
 
@@ -119,7 +132,7 @@ export function useMapDraw(inputs: MapDrawInputs) {
     if (!active.value || gesture.value) return;
     refused.value = null;
     const slop = options.tapSlopMetres;
-    const held = points.value.length ? null : selected.value;
+    const held = selected.value;
     const vertex = held ? vertexAt(held, point, slop * 2) : -1;
     gesture.value =
       held && vertex >= 0
@@ -138,19 +151,34 @@ export function useMapDraw(inputs: MapDrawInputs) {
         : { ...current, raw: [...current.raw, point], dragged };
   }
 
-  /** A tap: with points down it adds one or finishes; otherwise it picks, lets go, or starts. */
+  /** A road or bridge takes a point on a road as that road's; walls and rings go where they are put. */
+  const placed = (at: Point, slop: number) =>
+    chosenKind.value === "road" || chosenKind.value === "bridge" ? snapToRoad(inputs.drawn(), at, slop) : rounded(at);
+
+  function select(feature: DrawnFeature | null): void {
+    picked.value = feature ? `${feature.type}:${feature.id}` : null;
+  }
+
+  /** A tap: in Select it picks or lets go; otherwise it starts a line, adds to it or finishes it. */
   function tap(at: Point, slop: number): void {
-    const line = points.value;
-    if (!line.length) {
-      const hit = featureAt(inputs.drawn(), at, slop);
-      if (hit || selected.value) {
-        picked.value = hit ? `${hit.type}:${hit.id}` : null;
-        return;
-      }
-      points.value = [rounded(at)];
+    if (chosenMode.value === "select") {
+      select(featureAt(inputs.drawn(), at, slop));
       return;
     }
-    const near = (p: Point) => distance(p, at) <= slop;
+    const line = points.value;
+    const spot = placed(at, slop);
+    if (!line.length) {
+      // A stranded bridge asks to be seen to, so a tap on it goes to it.
+      const hit = featureAt(inputs.drawn(), at, slop);
+      if (hit?.type === "bridge" && stranded.value.has(hit.id)) {
+        chosenMode.value = "select";
+        select(hit);
+        return;
+      }
+      points.value = [spot];
+      return;
+    }
+    const near = (p: Point) => distance(p, spot) <= slop;
     if (closedShape() && near(line[0])) {
       // Two points make no shape, so a tap back on the start is left for Done to refuse.
       if (line.length >= 3) finish();
@@ -164,7 +192,7 @@ export function useMapDraw(inputs: MapDrawInputs) {
       refused.value = "tooManyPoints";
       return;
     }
-    points.value = [...line, rounded(at)];
+    points.value = [...line, spot];
     if (chosenKind.value === "bridge") finish();
   }
 
@@ -183,16 +211,21 @@ export function useMapDraw(inputs: MapDrawInputs) {
       tap(done.from, done.slop);
       return;
     }
-    const drawnLine = chosenKind.value === "bridge" ? [done.raw[0], done.raw[done.raw.length - 1]].map(rounded) : fitDrawn(done.raw, done.slop);
+    if (chosenMode.value === "select") return;
+    const [start, finishAt] = [done.raw[0], done.raw[done.raw.length - 1]];
+    const drawnLine = chosenKind.value === "bridge" ? [start, finishAt] : fitDrawn(done.raw, done.slop);
+    drawnLine[0] = placed(drawnLine[0], done.slop);
+    drawnLine[drawnLine.length - 1] = placed(drawnLine[drawnLine.length - 1], done.slop);
     // A ring is often drawn back onto its start; the closing edge is already there.
     const last = drawnLine[drawnLine.length - 1];
     if (closedShape() && drawnLine.length > 3 && distance(last, drawnLine[0]) <= done.slop) {
       drawnLine.pop();
     }
-    picked.value = null;
     // A drag over points already tapped carries the line on; on its own it is the whole thing.
     const carried = points.value.length > 0;
-    points.value = [...points.value, ...drawnLine];
+    const whole = [...points.value, ...drawnLine];
+    points.value = whole.slice(0, MAX_DRAWN_POINTS);
+    if (whole.length > MAX_DRAWN_POINTS) refused.value = "tooManyPoints";
     if (!carried || chosenKind.value === "bridge") finish();
   }
 
@@ -224,15 +257,29 @@ export function useMapDraw(inputs: MapDrawInputs) {
     picked.value = null;
     refused.value = null;
     chosenName.value = "";
+    chosenMode.value = "new";
   }
+
+  const mode = computed<DrawMode>({
+    get: () => chosenMode.value,
+    set: (next) => {
+      cancel();
+      picked.value = null;
+      refused.value = null;
+      chosenMode.value = next;
+    },
+  });
+  /** What the panel's own choices are about: the selected thing, or what is about to be drawn. */
+  const subject = computed<DrawKind | null>(() =>
+    chosenMode.value === "select" ? (selected.value?.type ?? null) : chosenKind.value,
+  );
 
   // The choices show and edit the selected thing when there is one; otherwise they set what is drawn next.
   const kind = computed<DrawKind>({
-    get: () => selected.value?.type ?? chosenKind.value,
+    get: () => chosenKind.value,
     set: (next) => {
-      if (next === kind.value) return;
+      if (next === chosenKind.value) return;
       cancel();
-      picked.value = null;
       refused.value = null;
       chosenKind.value = next;
     },
@@ -267,13 +314,14 @@ export function useMapDraw(inputs: MapDrawInputs) {
       if (refused.value === "noName") refused.value = null;
       return;
     }
+    refused.value = null;
     if (next.trim() !== district.name) put({ ...district, name: next.trim() });
   }
 
   /** What the overlay shows of work in hand: the line being put down or dragged, and a point being moved. */
   const draft = computed(() => {
     const held = gesture.value;
-    const dragging = held?.type === "draw" && held.dragged ? held.raw : [];
+    const dragging = held?.type === "draw" && held.dragged && chosenMode.value === "new" ? held.raw : [];
     const line = [...points.value, ...dragging];
     return line.length ? { kind: chosenKind.value, points: line, closed: closedShape() } : null;
   });
@@ -292,7 +340,10 @@ export function useMapDraw(inputs: MapDrawInputs) {
   return {
     /** Whether the tool is out. Putting it away drops what is half drawn. */
     on,
+    mode,
     kind,
+    subject,
+    stranded,
     roadClass,
     wallKind,
     wallClosed,

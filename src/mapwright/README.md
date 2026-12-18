@@ -110,8 +110,11 @@ moved until it covers no dot and no other name (`lib/place/pinLabels.ts`). A loc
 `composables/useMapDraw.ts` holds the gestures for the DM's own roads, walls, bridges and districts (`TownRecipe.drawn`,
 contract in `public/types.ts`, limits in `public/drawnLimits.ts`); `lib/draw/drawnEdit.ts` holds what may be made
 (a bridge stands on dry land at both ends and goes over water, which the render answer carries as `water`).
-`components/MapDrawLayer.vue` lays them over the canvas in the map's hand, tool out or not. The kept picture is drawn
-by the generator alone, so it shows them only once the generator reads `drawn`.
+The panel has two modes, as the brush does: New shape draws (a road or bridge starting or ending on a road joins it),
+Select picks, moves and deletes. A bridge is checked against every new picture's water; one the water has left is
+marked and kept for the DM to move or delete. `components/MapDrawLayer.vue` lays the drawing over the canvas in the
+map's hand. The kept picture is drawn by the generator alone, so while `PICTURE_CARRIES_DRAWN` is false the overlay
+shows with the tool away too; set it true in the change that makes the generator read `drawn`.
 
 ## Not here yet
 

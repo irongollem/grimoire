@@ -71,6 +71,15 @@ function harness(towns: () => TownModel = testTown, fonts: () => string[] = () =
 const grownTo = (population: number) => ({ recipe: { ...job().recipe, population } });
 
 describe("the ink runner", () => {
+  it("answers with the water on the sheet, for a picture and for a lock", async () => {
+    // Bug: no water in the answer, so the screen refuses every bridge and marks every kept one as stranded.
+    const { run } = harness();
+    const areas = testTown().water.map((body) => body.area);
+    expect(areas.flat().length).toBeGreaterThan(0);
+    expect((await run(job())).water).toEqual(areas);
+    expect((await run(job({ output: "lock", lock: { id: "l", ring: [[-50, -50], [50, -50], [50, 50]] } }))).water).toEqual(areas);
+  });
+
   it("draws the recipe's brushed cliffs, which the model does not hold", async () => {
     // Bug: the strokes' crests never handed to the scene, so a painted cliff does not show.
     const { run } = harness();

@@ -1,28 +1,43 @@
 <template>
   <div class="flex flex-col gap-2">
     <SegmentedControl
+      :model-value="draw.mode.value"
+      :options="MODES"
+      aria-label="Draw or select"
+      :disabled="disabled"
+      size="md"
+      block
+      @update:model-value="draw.mode.value = $event"
+    />
+    <SegmentedControl
+      v-if="draw.mode.value === 'new'"
       :model-value="draw.kind.value"
       :options="KINDS"
       aria-label="What to draw"
       :disabled="disabled"
+      size="md"
+      wrap
       block
       @update:model-value="draw.kind.value = $event"
     />
     <SegmentedControl
-      v-if="draw.kind.value === 'road'"
+      v-if="draw.subject.value === 'road'"
       :model-value="draw.roadClass.value"
       :options="CLASSES"
       aria-label="Kind of road"
       :disabled="disabled"
+      size="md"
+      wrap
       block
       @update:model-value="draw.roadClass.value = $event"
     />
-    <div v-else-if="draw.kind.value === 'wall'" class="flex flex-wrap gap-2">
+    <div v-else-if="draw.subject.value === 'wall'" class="flex flex-wrap gap-2">
       <SegmentedControl
         :model-value="draw.wallKind.value"
         :options="WALLS"
         aria-label="Kind of wall"
         :disabled="disabled"
+        size="md"
         @update:model-value="draw.wallKind.value = $event"
       />
       <SegmentedControl
@@ -30,19 +45,19 @@
         :options="ENDS"
         aria-label="Whether the wall closes"
         :disabled="disabled"
+        size="md"
         @update:model-value="draw.wallClosed.value = $event === 'closed'"
       />
     </div>
-    <div v-else-if="draw.kind.value === 'district'" class="flex flex-col gap-1">
+    <div v-else-if="draw.subject.value === 'district'" class="flex flex-col gap-1">
       <label :for="nameId" class="text-label-lg">District name</label>
       <AppInput
         :id="nameId"
-        :model-value="draw.name.value"
+        v-model="box"
         :maxlength="MAX_TEXT"
         :disabled="disabled"
         block
-        @update:model-value="typed = String($event)"
-        @change="draw.rename(typed ?? draw.name.value)"
+        @change="commitName"
         @keydown.enter="enter"
       />
     </div>
@@ -82,13 +97,13 @@
 
 <script setup lang="ts">
 /** The Draw tool's panel on the Roll a map screen (#1456), and its keys. `useMapDraw` holds the rules. */
-import { computed, ref, useId, watch } from "vue";
+import { computed, nextTick, ref, useId, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
 import { useHotkeys, type HotkeyBinding } from "@/composables/useHotkeys";
 import { IconCheck, IconDelete, IconUndo } from "@/lib/icons";
-import type { MapDraw } from "@/mapwright/composables/useMapDraw";
+import type { DrawMode, MapDraw } from "@/mapwright/composables/useMapDraw";
 import { MAX_OF, type DrawKind, type DrawRefusal } from "@/mapwright/lib/draw/drawnEdit";
 import { MAX_BRIDGE_SPAN, MAX_DRAWN_POINTS, MAX_RECIPE_DRAWN_POINTS } from "@/mapwright/public/drawnLimits";
 import { MAX_TEXT } from "@/mapwright/public/lockShape";
@@ -96,6 +111,10 @@ import type { DrawnRoadClass, DrawnWallKind } from "@/mapwright/public/types";
 
 const { draw, disabled = false } = defineProps<{ draw: MapDraw; disabled?: boolean }>();
 
+const MODES: { value: DrawMode; label: string }[] = [
+  { value: "new", label: "New shape" },
+  { value: "select", label: "Select" },
+];
 const KINDS: { value: DrawKind; label: string }[] = [
   { value: "road", label: "Road" },
   { value: "wall", label: "Wall" },
@@ -119,13 +138,16 @@ const ENDS = [
 
 const nameId = useId();
 /** What is in the name box before it is taken. */
-const typed = ref<string | null>(null);
-watch(
-  () => draw.selected.value?.id,
-  () => (typed.value = null),
-);
+const box = ref(draw.name.value);
+watch([() => draw.selected.value?.id, () => draw.name.value], () => (box.value = draw.name.value));
+function commitName() {
+  draw.rename(String(box.value));
+  // A refused name leaves the district as it was, and the box says so. After a render, or the field, which last
+  // drew the kept name, sees no change to draw.
+  void nextTick(() => (box.value = draw.name.value));
+}
 function enter() {
-  draw.rename(typed.value ?? draw.name.value);
+  commitName();
   draw.finish();
 }
 
@@ -136,9 +158,11 @@ function refusal(why: DrawRefusal): string {
     case "tooShort":
       return "Too short. Draw a longer line.";
     case "tooFew":
-      return draw.kind.value === "road" ? "A road needs two points." : "A closed shape needs three points.";
+      return draw.subject.value === "road" ? "A road needs two points." : "A closed shape needs three points.";
     case "noName":
-      return "Give the district a name, then press Done.";
+      return draw.selected.value?.type === "district"
+        ? `A district needs a name. It is still called ${draw.selected.value.name}.`
+        : "Give the district a name, then press Done.";
     case "bridgeSpan":
       return `Too long. A bridge spans ${MAX_BRIDGE_SPAN} m at most.`;
     case "bridgeBank":
@@ -150,12 +174,12 @@ function refusal(why: DrawRefusal): string {
     case "fullPoints":
       return `This map holds ${MAX_RECIPE_DRAWN_POINTS} drawn points, and they are used up. Delete something first.`;
     case "tooManyPoints":
-      return `One line holds ${MAX_DRAWN_POINTS} points at most. Press Done and start another.`;
+      return `One line holds ${MAX_DRAWN_POINTS} points, so no more were added. Press Done and start another.`;
   }
 }
 
 const HINTS: Record<DrawKind, string> = {
-  road: "Tap points and press Done, or drag a line. Tap a road to change it.",
+  road: "Tap points and press Done, or drag a line. Start on a road to join it.",
   wall: "Tap points, or drag. A closed wall ends on its first point.",
   bridge: "Tap one bank, then the other.",
   district: "Name it, then tap round it and end on the first point, or drag a ring.",
@@ -163,7 +187,9 @@ const HINTS: Record<DrawKind, string> = {
 
 const note = computed(() => {
   if (draw.refused.value) return refusal(draw.refused.value);
-  if (draw.selected.value && !draw.draft.value) return "Drag a point to move it.";
+  if (draw.mode.value === "select") {
+    return draw.selected.value ? "Drag a point to move it." : "Tap a drawing to change it, move it or delete it.";
+  }
   return HINTS[draw.kind.value];
 });
 
@@ -175,13 +201,15 @@ useHotkeys(
       { combo: "backspace", description: "Delete the selected drawing", handler: () => draw.remove(), hidden: true },
     ];
     if (draw.draft.value) {
-      keys.push(
-        { combo: "enter", description: "Finish the line", handler: () => draw.finish() },
-        { combo: "escape", description: "Drop the line", handler: () => draw.cancel(), dismiss: true, hidden: true },
-      );
+      keys.push({ combo: "escape", description: "Drop the line", handler: () => draw.cancel(), dismiss: true, hidden: true });
     }
     return keys;
   },
   { enabled: () => !disabled },
+);
+// On its own, so that with a button or link focused Enter is left to press it.
+useHotkeys(
+  () => (draw.draft.value ? [{ combo: "enter", description: "Finish the line", handler: () => draw.finish() }] : []),
+  { enabled: () => !disabled && !document.activeElement?.closest("button, a, [role='button']") },
 );
 </script>

@@ -568,6 +568,40 @@ describe("GenerateMapView: drawing by hand", () => {
     expect(env.jobs.at(-1)!.recipe.drawn).toMatchObject({ bridges: [{ from: [-200, 0], to: [200, 0] }] });
   });
 
+  it("says a bridge is stranded when a new picture has no water under it, and keeps it", async () => {
+    const wet = [[[[-20, -500], [20, -500], [20, 500], [-20, 500], [-20, -500]]]];
+    const landWith = async (water: unknown) => {
+      env.replies.at(-1)?.({ bitmap: { width: 4, height: 3, close: vi.fn() }, view: VIEW, band: "town", souls: 2800, water });
+      await flushPromises();
+    };
+    const wrapper = screen();
+    await flushPromises();
+    await landWith(wet);
+    await button(wrapper, "Draw").trigger("click");
+    await button(wrapper, "Bridge").trigger("click");
+    await drawDrag(wrapper);
+    await landWith(wet);
+    expect(wrapper.text()).not.toContain("no longer crosses water");
+    await button(wrapper, "Reroll").trigger("click");
+    await landWith([]);
+    expect(wrapper.text()).toContain("A drawn bridge no longer crosses water.");
+    expect(wrapper.findAll("[data-stranded]")).toHaveLength(1);
+    expect(env.jobs.at(-1)!.recipe.drawn).toMatchObject({ bridges: [{}] });
+  });
+
+  it("starts the drawing afresh when the place is loaded again", async () => {
+    const wrapper = await drawingScreen();
+    await drawDrag(wrapper);
+    await landWithView();
+    expect(button(wrapper, "Undo").attributes("disabled")).toBeUndefined();
+    env.changed!.value = "Changed elsewhere.";
+    await flushPromises();
+    await button(wrapper, "Load the place again").trigger("click");
+    await flushPromises();
+    await landWithView();
+    expect(button(wrapper, "Undo").attributes("disabled")).toBeDefined();
+  });
+
   it("asks before leaving with something drawn", async () => {
     const wrapper = await drawingScreen();
     await drawDrag(wrapper);
