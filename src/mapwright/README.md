@@ -102,7 +102,8 @@ kind `place`, in metres, and Keep writes it to `map_pins` as a fraction of the n
 players unless the whole party may see its place. A pin the Atlas put on the picture is carried as before until the DM
 moves it here. A pin dragged or removed in the Atlas is followed when the map is reopened (`reconciledPins`), read
 through the recipe's `keptView`, never through today's framing: the recipe's metres are the truth. Neither locks nor
-pins are drawn into the kept picture. A lock is only taken while the picture on screen is the current recipe's.
+pins are drawn into the kept picture. On screen a pin's name is lettered at the sheet's scale (never under 9 px) and
+moved until it covers no dot and no other name (`lib/place/pinLabels.ts`). A lock is only taken while the picture on screen is the current recipe's.
 
 ## Not here yet
 

@@ -47,27 +47,48 @@
         vector-effect="non-scaling-stroke"
       />
     </g>
-    <g v-for="pin in pins.shown.value" :key="pin.placeId" :data-pin="pin.placeId">
-      <circle
-        :cx="pin.at[0]"
-        :cy="pin.at[1]"
-        :r="unit * (pin.placeId === pins.chosen.value && pins.on.value ? PIN_RADIUS.chosen : PIN_RADIUS.plain)"
-        class="fill-primary stroke-white"
-        stroke-width="2"
+    <!-- Names first, then every dot over them: a dot is what the finger aims at. The pill is the Atlas pin's. -->
+    <g v-for="pin in marks" :key="pin.id" :data-label="pin.id">
+      <line
+        v-if="pin.label.led"
+        :x1="pin.at[0]"
+        :y1="pin.at[1]"
+        :x2="pin.label.x + pin.label.width / 2"
+        :y2="pin.label.y + pin.label.height / 2"
+        class="stroke-stone-900/60"
+        vector-effect="non-scaling-stroke"
+      />
+      <rect
+        :x="pin.label.x"
+        :y="pin.label.y"
+        :width="pin.label.width"
+        :height="pin.label.height"
+        :rx="pin.label.height / 2"
+        class="fill-card/95 stroke-border"
         vector-effect="non-scaling-stroke"
       />
       <text
-        :x="pin.at[0]"
-        :y="pin.at[1] - unit * 12"
-        :font-size="unit * 13"
-        :stroke-width="unit * 3"
+        :x="pin.label.x + pin.label.width / 2"
+        :y="pin.label.y + pin.label.height / 2"
+        :font-size="size"
         text-anchor="middle"
-        paint-order="stroke"
-        class="fill-stone-900 stroke-white font-semibold"
+        dominant-baseline="central"
+        class="fill-foreground font-semibold"
       >
         {{ pin.name }}
       </text>
     </g>
+    <circle
+      v-for="pin in marks"
+      :key="pin.id"
+      :data-pin="pin.id"
+      :cx="pin.at[0]"
+      :cy="pin.at[1]"
+      :r="unit * pin.px"
+      class="fill-primary stroke-white"
+      stroke-width="2"
+      vector-effect="non-scaling-stroke"
+    />
   </svg>
 </template>
 
@@ -82,6 +103,7 @@ import type { MapLocks } from "@/mapwright/composables/useMapLocks";
 import type { PlacePins } from "@/mapwright/composables/usePlacePins";
 import { useSheetPointer } from "@/mapwright/composables/useSheetPointer";
 import { sheetViewBox } from "@/mapwright/lib/brush/sheetPoint";
+import { labelSize, layoutPinLabels } from "@/mapwright/lib/place/pinLabels";
 import { PIN_RADIUS } from "@/mapwright/lib/place/pins";
 import type { TownLock } from "@/mapwright/public/town";
 import type { Point, View } from "@/mapwright/public/types";
@@ -126,6 +148,19 @@ watch(
 
 /** Metres in one CSS pixel, so a pin and its name read the same on any sheet. */
 const unit = computed(() => (box.value.width ? view.width / box.value.width : 1));
+const size = computed(() => labelSize(view, unit.value));
+/** The pins with their names laid out; the chosen one's name gets the best spot. */
+const marks = computed(() => {
+  const chosen = pins.on.value ? pins.chosen.value : null;
+  const dots = [...pins.shown.value]
+    .sort((a, b) => Number(b.placeId === chosen) - Number(a.placeId === chosen))
+    .map((pin) => {
+      const px = pin.placeId === chosen ? PIN_RADIUS.chosen : PIN_RADIUS.plain;
+      return { id: pin.placeId, name: pin.name, at: pin.at, px, radius: (px + PIN_RADIUS.outline) * unit.value };
+    });
+  const labels = layoutPinLabels(dots, size.value, view);
+  return dots.map((dot) => ({ ...dot, label: labels.get(dot.id)! }));
+});
 const draft = computed(() => {
   const drawn = locks.draft.value;
   return drawn ? (drawn.fitted ? [...drawn.fitted, drawn.fitted[0]] : drawn.raw) : null;

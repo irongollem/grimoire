@@ -79,7 +79,7 @@ describe("MapMarksLayer", () => {
     point("pointerup", 300);
     expect(pins()).toMatchObject([{ locationId: "inn", x: 200, y: 0 }]);
     await wrapper.vm.$nextTick();
-    expect(wrapper.get('[data-pin="inn"]').text()).toBe("The Gull");
+    expect(wrapper.get('[data-label="inn"]').text()).toBe("The Gull");
   });
 
   it("asks for a lock of the ring the pointer drew", async () => {
