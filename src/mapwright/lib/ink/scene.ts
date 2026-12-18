@@ -23,10 +23,7 @@ import { LAYERS } from "@/mapwright/lib/ink/types";
 import type { Cliff } from "@/mapwright/lib/strokes";
 import type { Box, DrawInput, InkScene, OpSink, Quality, TextMeasurer } from "@/mapwright/lib/ink/types";
 import { bandOf } from "@/mapwright/lib/town/params";
-import { fallenShare } from "@/mapwright/lib/ink/decline";
-
-/** "About" is honest to two figures once there are hundreds of souls. */
-const roundedSouls = (n: number): number => (n >= 100 ? Math.round(n / 10) * 10 : n);
+import { soulsSaid } from "@/mapwright/lib/townYears";
 import { populationAt, townAt } from "@/mapwright/lib/town/view";
 import type { InkOptions } from "@/mapwright/public/ink";
 import type { TownModel } from "@/mapwright/public/town";
@@ -124,8 +121,7 @@ export function buildScene(input: SceneInput): InkScene {
     const [titled] = town.labels.find((label) => label.kind === "town")?.texts.slice(-1) ?? [];
     const name = options.title.name ?? titled?.text ?? band;
     // A waning town's plate counts the souls left; a ruined or abandoned one's says what stands.
-    const left = options.decline === "waning" ? roundedSouls(Math.round(souls * (1 - fallenShare("waning")))) : souls;
-    const title = { name, band, souls: left, decline: options.decline, dateLine: options.title.dateLine };
+    const title = { name, band, souls: soulsSaid(souls, options.decline), decline: options.decline, dateLine: options.title.dateLine };
     const laid = proceduralFurniture.layout(sheet, title, options.units, fonts, measure);
     obstacles.push(...laid.boxes);
     plan = laid.plan;

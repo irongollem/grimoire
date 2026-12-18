@@ -3,6 +3,7 @@ import { landmarkFalls, landmarkLit, towerFalls } from "@/mapwright/lib/ink/decl
 import { draw, townOf, NIGHT } from "@/mapwright/lib/ink/declineKit";
 import { inputOf } from "@/mapwright/lib/ink/declineLandKit";
 import { breakWall, towerFell } from "@/mapwright/lib/ink/declineLand";
+import { inkRoofs } from "@/mapwright/lib/ink/inkRoofs";
 import { standingLayout } from "@/mapwright/lib/ink/inkMonk";
 import { testTown } from "@/mapwright/lib/ink/testTown";
 import { quantise } from "@/mapwright/lib/town/params";
@@ -84,5 +85,35 @@ describe("a landmark in the monk's hand at night", () => {
     expect(litWindows("abandoned", fallen, at)).toBe(0);
     expect(litWindows("abandoned", dim, at)).toBe(0);
     expect(litWindows("abandoned", bright, at)).toBeGreaterThan(0);
+  });
+});
+
+describe("a keep's curtain towers", () => {
+  const ring: Point[] = [[20, -60], [60, -60], [60, -20], [20, -20]];
+  const towers: Point[] = Array.from({ length: 24 }, (_, i): Point => [20 + (i % 6) * 8, i < 12 ? -60 + Math.floor(i / 6) * 40 : -20]);
+  const base = testTown();
+  const keep: TownModel = {
+    ...base,
+    buildings: [],
+    lots: [],
+    walls: [],
+    landmarks: base.landmarks.map((l) => ({ ...l, id: "keep1", kind: "keep" as const, stages: l.stages.map((st) => ({ ...st, enclosure: { ring, kind: "curtain" as const, towers } })) })),
+  };
+
+  it("stand in every hand at abandoned, as they do at none", () => {
+    // Bug: the monk's tower pass applied to a keep's curtain, felling towers the plan hands never touch.
+    expect(towers.some(([x, y]) => towerFalls("abandoned", x, y))).toBe(true);
+    const monk = (decline: Decline) => standingLayout(inputOf(decline, "monk", keep).input).filter((s) => s.id.startsWith("tower:keep1")).length;
+    expect(monk("none")).toBeGreaterThan(0);
+    expect(monk("abandoned")).toBe(monk("none"));
+    for (const hand of ["surveyor", "quill"] as const) {
+      const strokes = (decline: Decline) => {
+        const { input, pen, list } = inputOf(decline, hand, keep);
+        inkRoofs(input, list);
+        return pen.calls.filter((c) => c.stroke.id.includes("keep1:tower")).length;
+      };
+      expect(strokes("none")).toBeGreaterThan(0);
+      expect(strokes("abandoned")).toBe(strokes("none"));
+    }
   });
 });
