@@ -53,7 +53,9 @@ function isWall(v: unknown): v is DrawnWall {
 
 function isBridge(v: unknown): v is DrawnBridge {
   if (!isObject(v) || !isText(v.id) || !isPoint(v.from) || !isPoint(v.to)) return false;
-  const span = Math.hypot(v.to[0] - v.from[0], v.to[1] - v.from[1]);
+  const dx = v.to[0] - v.from[0];
+  const dy = v.to[1] - v.from[1];
+  const span = Math.sqrt(dx * dx + dy * dy);
   return span > 0 && span <= MAX_BRIDGE_SPAN;
 }
 

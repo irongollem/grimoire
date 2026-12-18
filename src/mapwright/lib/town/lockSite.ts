@@ -40,7 +40,7 @@ const JOINED_WITHIN = 8;
 /** The share of a lock's street, by length, that must be one piece with the centre's. */
 const JOINED_SHARE = 0.8;
 
-const gap = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const gap = (a: Point, b: Point) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]));
 
 /**
  * The locks that stand alone in the finished town: no house of the town beside them when their first house is
