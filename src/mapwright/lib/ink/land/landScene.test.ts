@@ -24,6 +24,8 @@ const pixels = (built: InkScene): number => {
   for (const byte of built.images.ground?.rgba ?? []) h = Math.imul(h ^ byte, 0x01000193);
   return h >>> 0;
 };
+/** The realm border's soft bands: the only strokes the wash layer carries (the stamps' colour is fills and discs). */
+const bands = (built: InkScene) => built.layers.wash.filter((op) => op.t === "stroke");
 const withoutGranulation = (ops: Op[]) => ops.filter((op) => !(op.t === "image" && op.image === "granulation"));
 
 describe("a land as a display list", () => {
@@ -72,8 +74,8 @@ describe("a land as a display list", () => {
     const off = scene({ options: landOptions({ zoning: "off" }) });
     const edges = scene({ options: landOptions({ zoning: "edges" }) });
     expect(off.layers.ink.length).toBeLessThan(edges.layers.ink.length);
-    expect(off.layers.wash).toHaveLength(0);
-    expect(edges.layers.wash.length).toBeGreaterThan(0);
+    expect(bands(off)).toHaveLength(0);
+    expect(bands(edges).length).toBeGreaterThan(0);
     expect(pixels(off)).not.toBe(pixels(edges));
     // The off sheet is the same ground as a land with no realms at all.
     const bare = buildLandScene(landInput({ options: landOptions({ zoning: "off" }) }));
@@ -112,8 +114,8 @@ describe("a land as a display list", () => {
     const late = scene({ growth: 1 });
     const none = scene({ growth: 0.1 });
     // At .3 realm 0 exists (born .2) and the border (born .5) does not; at .1 nothing does.
-    expect(early.layers.wash).toHaveLength(0);
-    expect(late.layers.wash.length).toBeGreaterThan(0);
+    expect(bands(early)).toHaveLength(0);
+    expect(bands(late).length).toBeGreaterThan(0);
     expect(early.layers.ink.length).toBeLessThan(late.layers.ink.length);
     expect(pixels(none)).not.toEqual(pixels(early));
     expect(pixels(early)).not.toEqual(pixels(late));

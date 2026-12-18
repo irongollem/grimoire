@@ -52,18 +52,41 @@ function windowLines(grid: LandGrid) {
   return held;
 }
 
-export function buildLandScene(input: LandSceneInput): InkScene {
+/** Everything one part of the drawing is handed: the sheet, the ground it reads, the hand, the mood and the pens. */
+export function landDrawOf(input: LandSceneInput): LandDraw {
   const { model, growth, view, size, seed, options, measure } = input;
   const parts = input.parts ?? { base: true, ink: true };
   const mood = moodSpec(options.mood, HAND_SPECS[options.hand]);
   const { hand } = mood;
-  const paint = PAINT_SPECS[options.paint];
-  const fonts = fontsFor(options.hand, options.culture);
   const sheet = makeSheet(view, size, seed);
-
   const finer = input.detail && input.detail.grid !== model.grid && covers(input.detail.grid, view, size) ? input.detail.grid : null;
-  const grid = finer ?? model.grid;
   const cut = finer ? windowLines(finer) : { coast: model.coast, shoals: model.shoals };
+  return {
+    model,
+    grid: finer ?? model.grid,
+    coast: cut.coast,
+    shoals: cut.shoals,
+    growth,
+    detail: input.detail,
+    view,
+    sheet,
+    hand,
+    mood,
+    paint: PAINT_SPECS[options.paint],
+    options,
+    fonts: fontsFor(options.hand, options.culture),
+    measure,
+    pen: parts.ink ? createPen(hand, sheet) : nullPen,
+    brush: parts.base ? createBrush(PAINT_SPECS[options.paint], mood, sheet) : nullBrush,
+    quality: input.quality,
+  };
+}
+
+export function buildLandScene(input: LandSceneInput): InkScene {
+  const { model, growth, size, seed, options, measure } = input;
+  const parts = input.parts ?? { base: true, ink: true };
+  const draw = landDrawOf(input);
+  const { sheet, mood, hand, paint, fonts, grid } = draw;
 
   const list = createOpList();
   const sink: OpSink = {
@@ -72,24 +95,6 @@ export function buildLandScene(input: LandSceneInput): InkScene {
       if (!parts.base && (layer === "ground" || layer === "wash")) return;
       list.push(layer, op);
     },
-  };
-  const draw: LandDraw = {
-    model,
-    grid,
-    coast: cut.coast,
-    shoals: cut.shoals,
-    growth,
-    view,
-    sheet,
-    hand,
-    mood,
-    paint,
-    options,
-    fonts,
-    measure,
-    pen: parts.ink ? createPen(hand, sheet) : nullPen,
-    brush: parts.base ? createBrush(paint, mood, sheet) : nullBrush,
-    quality: input.quality,
   };
 
   paperOps(sink, sheet, mood);

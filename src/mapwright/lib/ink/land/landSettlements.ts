@@ -1,0 +1,218 @@
+/*
+ * The places of a land at a year (#1456, story 10, design 12 frames 07 and 08): a village, a town, a city and a
+ * capital, each from the year it was founded, and growing through the tiers as the year passes (a village at its birth, a
+ * tier more each fifth of a year, up to its own). The surveyor marks them as a map does, with a ring or a square; the
+ * quill and the monk draw them standing up, in a few houses and towers, as the canvas did. Passes and ruins the model
+ * names are marked here too. Nothing here ever vanishes at the whole land: the smallest mark is three units wide.
+ */
+import { keyAt } from "@/mapwright/lib/ink/inkNoise";
+import { canvasScale, tierAt } from "@/mapwright/lib/ink/land/landStampKit";
+import { drawHamlets, hamletBoxes } from "@/mapwright/lib/ink/land/landRegion";
+import { house, roofOf, tower, type Plot } from "@/mapwright/lib/ink/land/landSymbols";
+import type { LandDraw } from "@/mapwright/lib/ink/land/landTypes";
+import { shapeOf } from "@/mapwright/lib/ink/opList";
+import type { Box, OpSink } from "@/mapwright/lib/ink/types";
+import { landAt } from "@/mapwright/lib/land/eras";
+import { rand01, stage } from "@/mapwright/lib/hash";
+import { smoothstep } from "@/mapwright/lib/town/params";
+import { direction } from "@/mapwright/lib/trig";
+import type { LandSettlement } from "@/mapwright/public/land";
+
+const WINDOW = stage("ink.land.window");
+
+/** Units on the 1600-wide sheet (the canvas's pixels at 1000 wide, times 1.6): a place's radius by tier, on the whole land. A nearer view draws them up to `ZOOM_GAIN` times as large. */
+const RADIUS = [4.8, 10.4, 17.6, 24] as const;
+const MARK = [4.2, 6.4, 8.8, 11.2] as const;
+const ZOOM_GAIN = 1;
+/** A place drawn at this radius or more is houses and towers; under it is a mark. */
+const DETAILED_FROM = 7.2;
+const ELLIPSE = Array.from({ length: 12 }, (_, i) => direction((i / 12) * 2 * Math.PI)).flat();
+
+export interface Placed {
+  s: LandSettlement;
+  tier: number;
+  /** Sheet units. */
+  x: number;
+  y: number;
+  r: number;
+  detailed: boolean;
+}
+
+const placed = new WeakMap<LandDraw, Placed[]>();
+
+/** The places that exist at the year, far to near, each at the tier the year has grown it to. */
+export function placeSettlements(draw: LandDraw): Placed[] {
+  const held = placed.get(draw);
+  if (held) return held;
+  const { sheet, hand } = draw;
+  const zoom = 1 + ZOOM_GAIN * smoothstep(1.5, 5, canvasScale(draw));
+  const out: Placed[] = [];
+  for (const s of landAt(draw.model, draw.growth).settlements) {
+    if (!sheet.visible(s.x, s.y, 20 / sheet.k)) continue;
+    const tier = tierAt(s, draw.growth);
+    if (tier < 0) continue;
+    const r = RADIUS[tier] * zoom;
+    out.push({ s, tier, x: sheet.x(s.x), y: sheet.y(s.y), r, detailed: hand.id !== "surveyor" && r >= DETAILED_FROM });
+  }
+  out.sort((a, b) => a.y - b.y);
+  placed.set(draw, out);
+  return out;
+}
+
+const markRadius = (draw: LandDraw, tier: number): number => MARK[tier] * (1 + ZOOM_GAIN * 0.5 * smoothstep(1.5, 5, canvasScale(draw)));
+
+/** The box a place takes on the sheet, for the lettering to keep clear of. */
+function boxOf(draw: LandDraw, p: Placed): Box {
+  if (p.detailed) return { x0: p.x - p.r * 1.3, y0: p.y - p.r * (p.tier >= 2 ? 1.5 : 1), x1: p.x + p.r * 1.3, y1: p.y + p.r * 0.6 };
+  const rr = markRadius(draw, p.tier) + 2;
+  return { x0: p.x - rr, y0: p.y - rr, x1: p.x + rr, y1: p.y + rr };
+}
+
+/** What every place, pass, ruin and hamlet of the view takes on the sheet. */
+export function settlementBoxes(draw: LandDraw): Box[] {
+  const { sheet } = draw;
+  const boxes = placeSettlements(draw).map((p) => boxOf(draw, p));
+  for (const m of [...draw.model.passes, ...draw.model.ruins]) {
+    if (sheet.visible(m.x, m.y, 20 / sheet.k)) boxes.push({ x0: sheet.x(m.x) - 4, y0: sheet.y(m.y) - 5, x1: sheet.x(m.x) + 4, y1: sheet.y(m.y) + 4 });
+  }
+  return [...boxes, ...hamletBoxes(draw)];
+}
+
+function drawDetailed(draw: LandDraw, sink: OpSink, p: Placed): void {
+  const { s, tier, x, y, r } = p;
+  const { pen, brush, mood } = draw;
+  const plot: Plot = { draw, knock: [], mx: s.x, my: s.y };
+  const capital = tier === 3;
+  const roof = roofOf(draw, capital);
+  const pad: number[] = [];
+  for (let i = 0; i < ELLIPSE.length; i += 2) pad.push(x + ELLIPSE[i] * r * 1.25, y + r * 0.1 + ELLIPSE[i + 1] * r * 0.5);
+  plot.knock.push(pad);
+  brush.wash(shapeOf([pad], true), { id: "place", pigment: "paper", strength: 1, knockout: true, key: keyAt(s.x, s.y, 20) });
+  if (tier === 0) {
+    house(plot, x - r * 0.4, y + r * 0.3, r * 1.3, roof);
+    if (rand01(draw.sheet.seed, WINDOW, Math.round(s.x / 64), Math.round(s.y / 64), 9) < 0.6) house(plot, x + r * 0.5, y + r * 0.55, r * 1.05, roof);
+  } else if (tier === 1) {
+    house(plot, x - r * 0.9, y, r * 0.8, roof);
+    tower(plot, x + r * 0.15, y - r * 0.05, r * 0.3, r * 0.9, draw.mood.roof("earth"));
+    house(plot, x + r * 0.35, y + r * 0.1, r * 0.75, roof);
+    house(plot, x - r * 0.35, y + r * 0.45, r * 0.85, roof);
+  } else {
+    house(plot, x - r * 0.75, y - r * 0.28, r * 0.5, roof);
+    house(plot, x - r * 0.1, y - r * 0.36, r * 0.52, roof);
+    house(plot, x + r * 0.42, y - r * 0.26, r * 0.5, roof);
+    tower(plot, x + r * 0.05, y - r * 0.3, r * 0.2, r * (capital ? 1 : 0.72), capital ? "rubric" : draw.mood.roof("earth"));
+    if (capital) tower(plot, x - r * 0.45, y - r * 0.28, r * 0.24, r * 0.72, null);
+    // The wall, with its gate between two towers.
+    const wall = [x - r * 1.05, y - r * 0.26, x + r * 1.05, y - r * 0.26, x + r * 1.05, y + r * 0.14, x - r * 1.05, y + r * 0.14];
+    plot.knock.push(wall);
+    brush.wash(shapeOf([wall], true), { id: "wall", pigment: "stone", strength: 0.7, key: keyAt(s.x, s.y, 21) });
+    pen.edges(wall, true, { id: "wall", weight: 1, key: keyAt(s.x, s.y, 22) });
+    for (let n = 0; n < 5; n++) {
+      const bx = x - r * 0.78 + n * r * 0.39;
+      pen.line([bx, y - r * 0.26, bx, y + r * 0.14], false, { id: "wall:ticks", weight: 0, alpha: 0.55, key: keyAt(s.x, s.y, 23 + n) });
+    }
+    tower(plot, x - r * 1.05, y + r * 0.16, r * 0.3, r * 0.66, null);
+    tower(plot, x + r * 1.05, y + r * 0.16, r * 0.3, r * 0.66, null);
+    const gate = [x - r * 0.13, y + r * 0.14, x - r * 0.13, y - r * 0.04];
+    for (let i = 0; i <= 4; i++) {
+      const [dx, dy] = direction(Math.PI + (i / 4) * Math.PI);
+      gate.push(x + dx * r * 0.13, y - r * 0.04 + dy * r * 0.13);
+    }
+    gate.push(x + r * 0.13, y + r * 0.14);
+    sink.push("ink", { t: "fill", shape: shapeOf([gate], true), rgb: draw.hand.ink, alpha: 0.8 });
+    if (capital) {
+      const fx = x + r * 0.05;
+      const fy = y - r * 0.3 - r - r * 0.3;
+      pen.line([fx, fy, fx, fy - r * 0.36], false, { id: "flag", weight: 1, key: keyAt(s.x, s.y, 30) });
+      sink.push("ink", { t: "fill", shape: shapeOf([[fx, fy - r * 0.36, fx + r * 0.34, fy - r * 0.27, fx, fy - r * 0.18]], true), rgb: mood.tones.rubric, alpha: 1 });
+    }
+  }
+  brush.flush(sink);
+  // What was behind the place is knocked out of the ink, then the place's own lines are laid.
+  sink.push("ink", { t: "fill", shape: shapeOf(plot.knock, true), rgb: draw.hand.paperRgb, alpha: 1, erase: true });
+  pen.flush(sink, "ink");
+  lights(draw, sink, p);
+}
+
+/** At dusk and night a few windows are lit: warm points on the houses. */
+function lights(draw: LandDraw, sink: OpSink, p: Placed): void {
+  const { lit } = draw.mood;
+  if (lit.windows <= 0) return;
+  const count = Math.round(lit.windows * (2 + 2 * p.tier));
+  const dots: number[] = [];
+  for (let n = 0; n < count; n++) {
+    const a = rand01(draw.sheet.seed, WINDOW, Math.round(p.s.x / 64), Math.round(p.s.y / 64), n) * 2 - 1;
+    const b = rand01(draw.sheet.seed, WINDOW, Math.round(p.s.x / 64), Math.round(p.s.y / 64), 100 + n);
+    dots.push(p.x + a * p.r * 0.9, p.y - p.r * (0.1 + 0.35 * b), 0.55 * lit.size);
+  }
+  if (dots.length) sink.push("ink", { t: "discs", xyr: Float32Array.from(dots), rgb: lit.window, alpha: 0.95 });
+}
+
+/** The marks of a map: a ring for a village, a ringed dot for a town, a square for a city, a red square for a capital. */
+function drawMarks(draw: LandDraw, sink: OpSink, marks: readonly Placed[]): void {
+  const { hand, mood } = draw;
+  const outline = { rgb: hand.ink, alpha: hand.inkAlpha, width: 1 };
+  const rings = (tier: number) => marks.filter((p) => p.tier === tier);
+  const discs = (list: readonly Placed[], radius: (p: Placed) => number, rgb: typeof hand.ink) => {
+    if (list.length === 0) return;
+    sink.push("ink", { t: "discs", xyr: Float32Array.from(list.flatMap((p) => [p.x, p.y, radius(p)])), rgb, alpha: 1, outline });
+  };
+  discs(rings(0), (p) => markRadius(draw, p.tier), hand.paperRgb);
+  discs(rings(1), (p) => markRadius(draw, p.tier), hand.paperRgb);
+  const squares = (list: readonly Placed[], rgb: typeof hand.ink) => {
+    if (list.length === 0) return;
+    const polys = list.map((p) => {
+      const rr = markRadius(draw, p.tier);
+      return [p.x - rr, p.y - rr, p.x + rr, p.y - rr, p.x + rr, p.y + rr, p.x - rr, p.y + rr];
+    });
+    sink.push("ink", { t: "fill", shape: shapeOf(polys, true), rgb, alpha: 1 });
+    sink.push("ink", { t: "stroke", shape: shapeOf(polys, true), rgb: hand.ink, alpha: hand.inkAlpha, width: 1.4, cap: "round", join: "miter" });
+  };
+  squares(rings(2), hand.paperRgb);
+  squares(rings(3), mood.tones.rubric);
+  // The dot in the middle of a town and a city; a capital's is paper.
+  for (const [tier, rgb, share] of [[1, hand.ink, 0.36], [2, hand.ink, 0.36], [3, hand.paperRgb, 0.42]] as const) {
+    const list = rings(tier);
+    if (list.length) sink.push("ink", { t: "discs", xyr: Float32Array.from(list.flatMap((p) => [p.x, p.y, markRadius(draw, tier) * share])), rgb, alpha: 1 });
+  }
+}
+
+/** A pass: a notch between two hills. A ruin: a tower broken at the top and two columns left standing. */
+function drawMarksOnTheLand(draw: LandDraw, sink: OpSink): void {
+  const { pen, sheet } = draw;
+  const zoom = 1 + ZOOM_GAIN * smoothstep(1.5, 5, canvasScale(draw));
+  for (const m of draw.model.passes) {
+    if (!sheet.visible(m.x, m.y, 20 / sheet.k)) continue;
+    const x = sheet.x(m.x);
+    const y = sheet.y(m.y);
+    const z = 2.4 * zoom;
+    pen.line([x - z, y - z * 0.7, x, y + z * 0.35, x + z, y - z * 0.7], false, { id: "pass", weight: 1, key: keyAt(m.x, m.y, 25) });
+    pen.line([x - z * 1.5, y - z * 1.25, x - z * 0.9, y - z * 1.9], false, { id: "pass:tick", weight: 0, alpha: 0.7, key: keyAt(m.x, m.y, 26) });
+    pen.line([x + z * 1.5, y - z * 1.25, x + z * 0.9, y - z * 1.9], false, { id: "pass:tick", weight: 0, alpha: 0.7, key: keyAt(m.x, m.y, 27) });
+  }
+  for (const m of draw.model.ruins) {
+    if (!sheet.visible(m.x, m.y, 20 / sheet.k)) continue;
+    const x = sheet.x(m.x);
+    const y = sheet.y(m.y);
+    const z = 1.6 * zoom;
+    const broken = [x - z * 1.5, y + z * 1.2, x - z * 1.5, y - z * 1.6, x - z * 0.7, y - z * 0.9, x - z * 0.1, y - z * 1.9, x + z * 0.6, y - z * 1.0, x + z * 1.2, y - z * 1.5, x + z * 1.2, y + z * 1.2];
+    sink.push("ink", { t: "fill", shape: shapeOf([[...broken]], true), rgb: draw.hand.paperRgb, alpha: 1, erase: true });
+    pen.line(broken, false, { id: "ruin", weight: 1, key: keyAt(m.x, m.y, 28) });
+    pen.line([x - z * 1.7, y + z * 1.3, x + z * 1.5, y + z * 1.3], false, { id: "ruin:base", weight: 0, key: keyAt(m.x, m.y, 29) });
+    for (const side of [0, 1]) {
+      const cx = x + z * (2.5 + side * 1.3);
+      pen.line([cx, y + z * 1.3, cx, y - z * (0.3 + 0.3 * side)], false, { id: "ruin:column", weight: 1, key: keyAt(m.x, m.y, 40 + side) });
+    }
+    pen.flush(sink, "ink");
+  }
+  pen.flush(sink, "ink");
+}
+
+/** The settlements that exist at the year, far to near, then the passes and ruins the land has. */
+export function drawSettlements(draw: LandDraw, sink: OpSink): void {
+  const all = placeSettlements(draw);
+  drawMarks(draw, sink, all.filter((p) => !p.detailed));
+  for (const p of all) if (p.detailed) drawDetailed(draw, sink, p);
+  drawMarksOnTheLand(draw, sink);
+  drawHamlets(draw, sink);
+}

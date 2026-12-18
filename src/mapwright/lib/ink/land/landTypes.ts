@@ -9,16 +9,19 @@ import type { MoodSpec } from "@/mapwright/lib/ink/moods";
 import type { PaintSpec } from "@/mapwright/lib/ink/paints";
 import type { Box, Brush, OpSink, Pen, PlacedLabel, Quality, Sheet, TextMeasurer } from "@/mapwright/lib/ink/types";
 import type { LandInkOptions } from "@/mapwright/public/ink";
-import type { LandGrid, LandModel } from "@/mapwright/public/land";
+import type { LandDetail, LandGrid, LandModel } from "@/mapwright/public/land";
 import type { Point, Seed, View } from "@/mapwright/public/types";
+
+/**
+ * What a region window holds beyond the base land (G2's `landDetail(...)`): its `grid` is read when it covers the
+ * view, and the coast and soundings are then cut from it; the hamlets, tracks and fields, where the caller has them,
+ * are drawn. Without it, or when it does not cover, the model's own grid.
+ */
+export type LandSceneDetail = { grid: LandGrid } & Partial<Pick<LandDetail, "hamlets" | "tracks" | "fields">>;
 
 export interface LandSceneInput {
   model: LandModel;
-  /**
-   * The same fields at a finer lod over the view (G2's `landDetail(...)`); its `grid` is read when it covers the
-   * view, and the coast and soundings are then cut from it. Without it, or when it does not cover, the model's own.
-   */
-  detail?: { grid: LandGrid };
+  detail?: LandSceneDetail;
   /** The year, 0..1: what exists of the history. The model never reads it. */
   growth: number;
   view: View;
@@ -40,6 +43,8 @@ export interface LandDraw {
   coast: Point[][];
   shoals: Point[][][];
   growth: number;
+  /** The region's hamlets, tracks and fields, when the caller made them. */
+  detail?: LandSceneDetail;
   view: View;
   sheet: Sheet;
   hand: HandSpec;
