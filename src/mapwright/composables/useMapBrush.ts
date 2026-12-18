@@ -1,58 +1,58 @@
 /*
  * The Roll a map screen's brush (#1456): the Cartographer's gestures (New shape / Extend selected, a moving
- * footprint, fit on pause) over a town recipe's strokes. It owns the pointer-level rules; the component turns
+ * footprint, fit on pause) over a town or a land recipe's strokes (its `palette` says which). It owns the pointer-level rules; the component turns
  * pointer events into metres (`lib/brush/sheetPoint.ts`) and draws what this returns. Nothing is stored here:
  * an edit goes out through `commit`, and undo is a history of this session only.
  */
 import { computed, getCurrentScope, onScopeDispose, ref, shallowRef } from "vue";
 import { BRUSH_FIT_PAUSE_MS } from "@/lib/map/gestures/brushPath";
+import { brushKind, type BrushPalette } from "@/mapwright/lib/brush/palettes";
 import {
-  BRUSH_SIZES,
   addStroke,
   extendStroke,
   fitPath,
   removeStroke,
   strokeAt,
 } from "@/mapwright/lib/brush/strokeEdit";
-import type { Point, Stroke, TownStrokeKind } from "@/mapwright/public/types";
+import type { Point, Stroke, StrokeKind } from "@/mapwright/public/types";
 import type { BrushRegionMode } from "@/types/dungeonMap.types";
 
 /** The stroke under the pointer, not yet part of the recipe. */
-export interface BrushDraft {
+export interface BrushDraft<K extends StrokeKind> {
   /** Every point the pointer has been at, metres: the moving footprint. */
   raw: Point[];
   /** What would be painted, once the pointer has rested; null while it moves, and for a line still too short. */
   fitted: Point[] | null;
-  kind: TownStrokeKind;
+  kind: K;
   radius: number;
   /** It will be added to the selected stroke. */
   extending: boolean;
 }
 
-/** Why the last gesture painted nothing: a river or cliff too short to keep, or a limit of the recipe. */
+/** Why the last gesture painted nothing: a line (river, cliff) too short to keep, or a limit of the recipe. */
 export type BrushRefusal = "tooShort" | "full";
 
-export interface MapBrushInputs {
-  strokes: () => readonly Stroke<TownStrokeKind>[];
+export interface MapBrushInputs<K extends StrokeKind> {
+  /** What can be painted: `TOWN_BRUSH` or `LAND_BRUSH`. */
+  palette: BrushPalette<K>;
+  strokes: () => readonly Stroke<K>[];
   /** Takes the whole next list; `strokes` must answer with it straight away. */
-  commit: (next: Stroke<TownStrokeKind>[]) => void;
+  commit: (next: Stroke<K>[]) => void;
   newId: () => string;
 }
 
-export function useMapBrush(inputs: MapBrushInputs) {
+export function useMapBrush<K extends StrokeKind>(inputs: MapBrushInputs<K>) {
+  const { palette } = inputs;
   const active = ref(false);
-  const chosenKind = ref<TownStrokeKind>("water");
+  const chosenKind = shallowRef<K>(palette.start);
   const chosenMode = ref<BrushRegionMode>("new");
   /** Each kind keeps its own size. */
-  const sizes = ref(
-    Object.fromEntries(Object.entries(BRUSH_SIZES).map(([kind, size]) => [kind, size.start])) as Record<
-      TownStrokeKind,
-      number
-    >,
+  const sizes = shallowRef(
+    Object.fromEntries(palette.kinds.map(({ value, size }) => [value, size.start])) as Record<K, number>,
   );
   const picked = ref<string | null>(null);
-  const draft = shallowRef<BrushDraft | null>(null);
-  const history = shallowRef<Stroke<TownStrokeKind>[][]>([]);
+  const draft = shallowRef<BrushDraft<K> | null>(null);
+  const history = shallowRef<Stroke<K>[][]>([]);
   const refused = ref<BrushRefusal | null>(null);
 
   const selected = computed(() => inputs.strokes().find((stroke) => stroke.id === picked.value) ?? null);
@@ -67,7 +67,7 @@ export function useMapBrush(inputs: MapBrushInputs) {
     },
   });
   /** While extending, the selected stroke's kind and radius; setting either then does nothing. */
-  const kind = computed<TownStrokeKind>({
+  const kind = computed<K>({
     get: () => (extending.value ? selected.value!.kind : chosenKind.value),
     set: (next) => {
       if (!extending.value) chosenKind.value = next;
@@ -77,7 +77,7 @@ export function useMapBrush(inputs: MapBrushInputs) {
     get: () => (extending.value ? selected.value!.radius : sizes.value[chosenKind.value]),
     set: (next) => {
       if (extending.value) return;
-      const { min, max } = BRUSH_SIZES[chosenKind.value];
+      const { min, max } = brushKind(palette, chosenKind.value).size;
       sizes.value = { ...sizes.value, [chosenKind.value]: Math.max(min, Math.min(max, next)) };
     },
   });
@@ -120,21 +120,21 @@ export function useMapBrush(inputs: MapBrushInputs) {
     const dx = point[0] - x;
     const dy = point[1] - y;
     if (Math.sqrt(dx * dx + dy * dy) >= slop) dragged = true;
-    const next: BrushDraft = { ...current, raw: [...current.raw, point], fitted: null };
+    const next: BrushDraft<K> = { ...current, raw: [...current.raw, point], fitted: null };
     draft.value = next;
     clearTimeout(pause);
     pause = setTimeout(() => {
-      draft.value = { ...next, fitted: fitPath(next.raw, next.kind, next.radius) };
+      draft.value = { ...next, fitted: fitPath(palette, next.raw, next.kind, next.radius) };
     }, BRUSH_FIT_PAUSE_MS);
   }
 
-  function apply(next: Stroke<TownStrokeKind>[]): void {
+  function apply(next: Stroke<K>[]): void {
     history.value = [...history.value, [...inputs.strokes()]];
     inputs.commit(next);
   }
 
   /** Paints the path, as a new stroke or onto the one being extended. The new stroke's id, or null if refused. */
-  function paint(stroke: BrushDraft, path: Point[]): string | null {
+  function paint(stroke: BrushDraft<K>, path: Point[]): string | null {
     const id = target ?? inputs.newId();
     const next = target
       ? extendStroke(inputs.strokes(), target, path)
@@ -148,11 +148,11 @@ export function useMapBrush(inputs: MapBrushInputs) {
   }
 
   /** A tap picks the stroke under it. On bare ground it lets go, and dabs if the kind covers an area. */
-  function tap(stroke: BrushDraft): void {
+  function tap(stroke: BrushDraft<K>): void {
     const [x, y] = stroke.raw[0];
-    const hit = strokeAt(inputs.strokes(), x, y, slop);
+    const hit = strokeAt(palette, inputs.strokes(), x, y, slop);
     // A line kind has no dab: fitPath answers null for one point.
-    const dab = fitPath([stroke.raw[0]], stroke.kind, stroke.radius);
+    const dab = fitPath(palette, [stroke.raw[0]], stroke.kind, stroke.radius);
     // Extending, a tap on the shape being extended is paint: it is how a lake is dabbed larger.
     if (hit && !(dab && hit.id === target)) {
       picked.value = hit.id;
@@ -171,7 +171,7 @@ export function useMapBrush(inputs: MapBrushInputs) {
       tap(stroke);
       return;
     }
-    const path = fitPath(stroke.raw, stroke.kind, stroke.radius);
+    const path = fitPath(palette, stroke.raw, stroke.kind, stroke.radius);
     if (!path) {
       refused.value = "tooShort";
       return;
@@ -201,7 +201,7 @@ export function useMapBrush(inputs: MapBrushInputs) {
 
   /** One step bigger or smaller. */
   function resize(direction: 1 | -1): void {
-    radius.value += direction * BRUSH_SIZES[chosenKind.value].step;
+    radius.value += direction * brushKind(palette, chosenKind.value).size.step;
   }
 
   /** Forgets the history and the selection: for when the recipe is loaded afresh. */
@@ -215,6 +215,7 @@ export function useMapBrush(inputs: MapBrushInputs) {
   if (getCurrentScope()) onScopeDispose(cancel);
 
   return {
+    palette,
     /** Whether the brush is out. Turning it off drops a stroke in flight. */
     on,
     kind,
@@ -236,4 +237,4 @@ export function useMapBrush(inputs: MapBrushInputs) {
   };
 }
 
-export type MapBrush = ReturnType<typeof useMapBrush>;
+export type MapBrush<K extends StrokeKind> = ReturnType<typeof useMapBrush<K>>;

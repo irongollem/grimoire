@@ -47,14 +47,13 @@
       />
     </div>
 
-    <!-- The card is flush with the panel (no side border, no side padding, no torn Vellum edge: `data-unbounded`), so the rows keep the panel's full width and Ink only does not wrap. -->
     <!-- A short screen (a landscape tablet, a small window) tightens every gap and lifts Look above the shape sliders, so the mood is within reach. -->
-    <!-- Open on a desk or a tablet, shut on a phone: six rows of choices are a screen of their own up there. -->
-    <AccordionSection v-model:open="lookOpen" title="Look" data-unbounded class="border-x-0 bg-transparent [&>button]:px-0 [&>div]:px-0 [@media(max-height:56rem)]:order-1">
-      <div class="flex flex-col gap-4 [@media(max-height:56rem)]:gap-2">
-        <ChoiceRow v-for="row in lookRows" :key="row.label" :row="row" :disabled="disabled" />
-      </div>
-    </AccordionSection>
+    <LookSection
+      :recipe="recipe"
+      :disabled="disabled"
+      class="[@media(max-height:56rem)]:order-1"
+      @restyle="(patch) => $emit('restyle', patch)"
+    />
 
     <ChoiceRow :row="unitsRow" :disabled="disabled" class="[@media(max-height:56rem)]:order-4" />
   </div>
@@ -62,28 +61,12 @@
 
 <script setup lang="ts">
 /** The controls that shape a town (#1456, design 12 frame 05). It holds nothing: every change is an event. */
-import { computed, ref } from "vue";
-import { useIsMobile } from "@/composables/useBreakpoint";
+import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
-import AccordionSection from "@/components/common/AccordionSection.vue";
-import ChoiceRow, { type Choice } from "@/mapwright/components/ChoiceRow.vue";
+import ChoiceRow, { choiceOptions, type Choice } from "@/mapwright/components/ChoiceRow.vue";
+import LookSection, { type LookPatch } from "@/mapwright/components/LookSection.vue";
 import RecipeSlider from "@/mapwright/components/RecipeSlider.vue";
-import {
-  CULTURES,
-  HANDS,
-  LIGHTS,
-  PAINTS,
-  SEASONS,
-  WATER_KINDS,
-  type Culture,
-  type Hand,
-  type Light,
-  type MapUnits,
-  type Mood,
-  type Paint,
-  type Season,
-  type WaterKind,
-} from "@/mapwright/public/ink";
+import type { MapUnits } from "@/mapwright/public/ink";
 import type { PlaceRecipe } from "@/mapwright/public/placeRecipe";
 import type { TownRecipe } from "@/mapwright/public/town";
 import { SLIDER_STEPS, sliderAtSouls, soulsAtSlider } from "@/mapwright/lib/town/populationScale";
@@ -98,7 +81,7 @@ const { recipe, units, disabled = false, standing = null } = defineProps<{
 
 const emit = defineEmits<{
   change: [patch: Partial<TownRecipe>, quality: "draft" | "final"];
-  restyle: [patch: { hand?: Hand; paint?: Paint; culture?: Culture; mood?: Partial<Mood> }];
+  restyle: [patch: LookPatch];
   units: [units: MapUnits];
 }>();
 
@@ -127,58 +110,10 @@ function orderText(at: number): string {
   return at < 65 ? "Mixed" : "Ruler-straight";
 }
 
-const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
-const options = <T extends string>(values: readonly T[]) => values.map((value) => ({ value, label: capital(value) }));
-
-const PAINT_LABELS: Record<Paint, string> = { watercolour: "Watercolour", flat: "Flat", ink: "Ink only" };
-const paintOptions = PAINTS.map((value) => ({ value, label: PAINT_LABELS[value] }));
-
-const isMobile = useIsMobile();
-const lookOpen = ref(!isMobile.value);
-
-const lookRows = computed<Choice[]>(() => [
-  {
-    label: "Hand",
-    value: recipe.hand as string,
-    options: options<string>(HANDS),
-    pick: (value: string) => emit("restyle", { hand: value as Hand }),
-  },
-  {
-    label: "Paint",
-    value: recipe.paint as string,
-    options: paintOptions as { value: string; label: string }[],
-    pick: (value: string) => emit("restyle", { paint: value as Paint }),
-  },
-  {
-    label: "Culture",
-    value: recipe.culture as string,
-    options: options<string>(CULTURES),
-    pick: (value: string) => emit("restyle", { culture: value as Culture }),
-  },
-  {
-    label: "Light",
-    value: recipe.mood.light as string,
-    options: options<string>(LIGHTS),
-    pick: (value: string) => emit("restyle", { mood: { light: value as Light } }),
-  },
-  {
-    label: "Season",
-    value: recipe.mood.season as string,
-    options: options<string>(SEASONS),
-    pick: (value: string) => emit("restyle", { mood: { season: value as Season } }),
-  },
-  {
-    label: "Water",
-    value: recipe.mood.water as string,
-    options: options<string>(WATER_KINDS),
-    pick: (value: string) => emit("restyle", { mood: { water: value as WaterKind } }),
-  },
-]);
-
 const unitsRow = computed<Choice>(() => ({
   label: "Units",
   value: units as string,
-  options: options<string>(["feet", "metres"]),
+  options: choiceOptions(["feet", "metres"]),
   pick: (value: string) => emit("units", value as MapUnits),
 }));
 </script>

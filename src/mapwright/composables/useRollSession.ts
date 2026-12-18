@@ -1,0 +1,150 @@
+/**
+ * The place behind a "Roll a map" screen (#1456), whichever maker draws it: loading it, opening it once, the
+ * guard over unkept changes, and leaving after Keep. Two steps, because the maker's own composables need the
+ * place before the maker can say how to open it: call `useRollSession`, then `start`.
+ */
+import { computed, onBeforeUnmount, shallowRef, watch, type Ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { getPinnableDescendants, useAllLocations, useLocation } from "@/composables/locations/useLocations";
+import { useConfirm } from "@/composables/useConfirm";
+import { useUnsavedGuard } from "@/composables/useUnsavedGuard";
+import { placeRoute } from "@/lib/locations/placeRoute";
+import type { ChildPlace } from "@/mapwright/lib/place/pins";
+import { useAppUiStore } from "@/stores/ui/app";
+import type { Location } from "@/types/location.types";
+
+export interface RollKeeper {
+  /** A Keep is being written. */
+  keeping: Ref<boolean>;
+  /** Why Keep was refused because the place changed elsewhere. */
+  changed: Ref<string | null>;
+  discard: (ask: () => Promise<boolean>) => Promise<boolean>;
+}
+
+export interface RollMaker {
+  /** The place's recipe, stored or first-built; `key` marks it as unchanged. Null while it cannot be built yet. */
+  prepare: (place: Location) => { key: string; open: () => void } | null;
+  /** The key of what is on screen; null with nothing on it. */
+  key: () => string | null;
+  /** Unkept work the recipe's key does not show. */
+  pending: () => boolean;
+  /** Histories and selections belong to the place as loaded. */
+  forget: () => void;
+  /** Puts the tools away when the screen turns to another place. */
+  leavePlace?: () => void;
+  preview: {
+    result: Ref<unknown>;
+    busy: Ref<boolean>;
+    failure: Ref<string | null>;
+    close: () => void;
+  };
+  /** Something else is still being worked out, so not yet to be kept. */
+  blocked?: () => boolean;
+}
+
+export function useRollSession({ keeper, offers }: { keeper: RollKeeper; offers: (place: Location) => boolean }) {
+  const route = useRoute();
+  const router = useRouter();
+  const { confirm } = useConfirm();
+
+  const appUi = useAppUiStore();
+  appUi.editorFocus = true;
+
+  const placeId = computed(() => (typeof route.params.id === "string" ? route.params.id : ""));
+  const { data: place, isPending, refetch } = useLocation(placeId);
+  // The place's own campaign: a place opened by link may not be in the active one.
+  const { data: places, isPending: placesPending } = useAllLocations(
+    () => !!place.value,
+    () => place.value?.campaign_id ?? null,
+  );
+  const loading = computed(() => !!placeId.value && isPending.value);
+  const offered = computed(() => !!place.value && offers(place.value));
+  const backTo = computed(() => (place.value ? placeRoute(placeId.value) : "/locations"));
+  const children = computed<ChildPlace[]>(() =>
+    getPinnableDescendants(placeId.value, places.value ?? []).sort((a, b) => a.name.localeCompare(b.name)),
+  );
+
+  /** The place as it was when the screen opened; keeping is refused if it holds something else by then. */
+  let opened: { row: Location; key: string } | null = null;
+  const openedRow = shallowRef<Location | null>(null);
+
+  let leaving = false;
+  onBeforeUnmount(() => {
+    leaving = true;
+    appUi.editorFocus = false;
+  });
+
+  function start(maker: RollMaker) {
+    const { preview } = maker;
+    const ready = computed(() => preview.result.value !== null);
+
+    // Opened once per place: a later refetch of the row must not undo what the DM is trying.
+    function openPlace() {
+      const of = place.value;
+      if (!of || opened?.row.id === of.id || !offers(of)) return;
+      const prepared = maker.prepare(of);
+      if (!prepared) return;
+      opened = { row: of, key: prepared.key };
+      openedRow.value = of;
+      prepared.open();
+    }
+    watch([place, placesPending], openPlace, { immediate: true, flush: "post" });
+
+    function drop() {
+      opened = null;
+      openedRow.value = null;
+      maker.forget();
+    }
+
+    async function reload() {
+      await refetch();
+      keeper.changed.value = null;
+      drop();
+      preview.close();
+      openPlace();
+    }
+
+    watch(placeId, () => {
+      drop();
+      maker.leavePlace?.();
+      preview.close();
+    });
+
+    const guard = useUnsavedGuard({
+      // A Keep in flight counts, changed or not: leaving then decides whether the map is saved.
+      isDirty: () => {
+        const key = maker.key();
+        return keeper.keeping.value || (!!opened && key !== null && key !== opened.key) || maker.pending();
+      },
+      ask: async () => {
+        const leave = await keeper.discard(() =>
+          confirm("This map has not been kept. Leave anyway?", { title: "Discard changes", confirmLabel: "Discard" }),
+        );
+        if (leave) leaving = true;
+        return leave;
+      },
+    });
+
+    // A drawing that failed leaves the controls on: changing them is how the DM gets out of it.
+    const locked = computed(() => keeper.keeping.value || (!ready.value && !preview.failure.value));
+    /** Keep saves what is on screen, so not while a newer drawing is on its way or the last one failed. */
+    const canKeep = computed(
+      () => ready.value && !preview.busy.value && !preview.failure.value && !keeper.changed.value && !maker.blocked?.(),
+    );
+
+    /** Writes the map over the place as opened, then goes back to the place. */
+    async function keep(write: (row: Location) => Promise<boolean>) {
+      if (!opened) return;
+      const { row } = opened;
+      const kept = await write(row);
+      // A DM already on their way elsewhere is not pulled back to the place.
+      if (!kept || leaving) return;
+      guard.allowLeave();
+      await router.replace(placeRoute(row.id));
+    }
+
+    return { ready, locked, canKeep, reload, keep };
+  }
+
+  return { placeId, place, places, placesPending, children, loading, offered, backTo, openedRow, start };
+}

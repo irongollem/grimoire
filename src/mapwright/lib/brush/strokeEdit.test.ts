@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { TOWN_BRUSH } from "@/mapwright/lib/brush/palettes";
 import { addStroke, extendStroke, fitPath, removeStroke, strokeAt } from "@/mapwright/lib/brush/strokeEdit";
 import { MAX_COORD } from "@/mapwright/public/lockShape";
 import { parsePlaceRecipe } from "@/mapwright/public/placeRecipe";
@@ -26,7 +27,7 @@ const many = (count: number, each: number) => Array.from({ length: count }, (_, 
 describe("fitPath", () => {
   it("rounds to 10 cm and drops points that round together", () => {
     // Bug: raw floats stored, or a zero-length segment left in the path.
-    expect(fitPath([[0.04, 0.04], [0.02, 0.01], [100.26, 0]], "water", 0)).toEqual([
+    expect(fitPath(TOWN_BRUSH, [[0.04, 0.04], [0.02, 0.01], [100.26, 0]], "water", 0)).toEqual([
       [0, 0],
       [100.3, 0],
     ]);
@@ -34,21 +35,21 @@ describe("fitPath", () => {
 
   it("simplifies within a quarter radius", () => {
     // Bug: every pointer sample kept, or a tolerance that flattens a real bend. Radius 40: 10 m tolerance.
-    expect(fitPath([[0, 0], [50, 9], [100, 0]], "water", 40)).toEqual([[0, 0], [100, 0]]);
-    expect(fitPath([[0, 0], [50, 11], [100, 0]], "water", 40)).toHaveLength(3);
+    expect(fitPath(TOWN_BRUSH, [[0, 0], [50, 9], [100, 0]], "water", 40)).toEqual([[0, 0], [100, 0]]);
+    expect(fitPath(TOWN_BRUSH, [[0, 0], [50, 11], [100, 0]], "water", 40)).toHaveLength(3);
   });
 
   it("loosens the tolerance until a path fits the parser's limit", () => {
     // Bug: a path over MAX_PATH_POINTS, which the parser drops with its whole stroke.
     const zigzag = Array.from({ length: MAX_PATH_POINTS * 3 }, (_, i): Point => [i * 3, i % 2 ? 4 : 0]);
-    const path = fitPath(zigzag, "water", 10)!;
+    const path = fitPath(TOWN_BRUSH, zigzag, "water", 10)!;
     expect(path.length).toBeLessThanOrEqual(MAX_PATH_POINTS);
     expect(path[0]).toEqual([0, 0]);
   });
 
   it("keeps coordinates inside what the parser accepts", () => {
     // Bug: a stroke dragged far off the sheet is dropped on the next read.
-    expect(fitPath([[-30_000, 30_000]], "water", 60)).toEqual([[-MAX_COORD, MAX_COORD]]);
+    expect(fitPath(TOWN_BRUSH, [[-30_000, 30_000]], "water", 60)).toEqual([[-MAX_COORD, MAX_COORD]]);
   });
 
   it.each([
@@ -62,14 +63,14 @@ describe("fitPath", () => {
     ["water", 80, 1, true],
   ] as const)("%s of radius %d and length %d: kept %s", (kind, radius, length, kept) => {
     // Bug: a slip of the finger becoming a river, or the minimum applied to an area.
-    expect(fitPath([[0, 0], [length, 0]], kind, radius) !== null).toBe(kept);
+    expect(fitPath(TOWN_BRUSH, [[0, 0], [length, 0]], kind, radius) !== null).toBe(kept);
   });
 
   it("makes a dab of one point for an area only", () => {
     // Bug: a one-point river, which draws nothing and cannot be seen to delete.
-    expect(fitPath([[5, 5]], "forest", 80)).toEqual([[5, 5]]);
-    expect(fitPath([[5, 5]], "river", 12)).toBeNull();
-    expect(fitPath([], "forest", 80)).toBeNull();
+    expect(fitPath(TOWN_BRUSH, [[5, 5]], "forest", 80)).toEqual([[5, 5]]);
+    expect(fitPath(TOWN_BRUSH, [[5, 5]], "river", 12)).toBeNull();
+    expect(fitPath(TOWN_BRUSH, [], "forest", 80)).toBeNull();
   });
 });
 
@@ -148,19 +149,19 @@ describe("strokeAt", () => {
 
   it("takes the latest painted where two overlap", () => {
     // Bug: picking the stroke buried underneath.
-    expect(strokeAt(flat, 0, 0, 0)?.id).toBe("over");
+    expect(strokeAt(TOWN_BRUSH, flat, 0, 0, 0)?.id).toBe("over");
   });
 
   it("reaches the radius plus the slop and no further", () => {
     // Bug: slop ignored, or the radius ignored so only the spine can be tapped.
-    expect(strokeAt(flat, 50, 35, 5)?.id).toBe("over");
-    expect(strokeAt(flat, 50, 35.1, 5)).toBeNull();
+    expect(strokeAt(TOWN_BRUSH, flat, 50, 35, 5)?.id).toBe("over");
+    expect(strokeAt(TOWN_BRUSH, flat, 50, 35.1, 5)).toBeNull();
   });
 
   it("finds a cliff near its crest, not across its high ground", () => {
     // Bug: the radius (80 m of high ground) swallowing every tap beside a cliff. The face is 16 m.
     const cliff = [stroke("c", [[[0, 0], [100, 0]]], "cliff", 80)];
-    expect(strokeAt(cliff, 50, 21, 5)?.id).toBe("c");
-    expect(strokeAt(cliff, 50, 22, 5)).toBeNull();
+    expect(strokeAt(TOWN_BRUSH, cliff, 50, 21, 5)?.id).toBe("c");
+    expect(strokeAt(TOWN_BRUSH, cliff, 50, 22, 5)).toBeNull();
   });
 });

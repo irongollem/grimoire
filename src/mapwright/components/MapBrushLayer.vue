@@ -58,7 +58,7 @@
   </svg>
 </template>
 
-<script setup lang="ts">
+<script setup lang="ts" generic="K extends StrokeKind">
 /**
  * The brush's glass pane over the rolled map (#1456): turns pointer events into metres for `useMapBrush` and
  * draws the strokes and the one being painted. It draws nothing and takes no pointer while the brush is away, so
@@ -67,10 +67,11 @@
 import { computed, useTemplateRef, watch } from "vue";
 import type { MapBrush } from "@/mapwright/composables/useMapBrush";
 import { useSheetPointer } from "@/mapwright/composables/useSheetPointer";
+import { brushKind } from "@/mapwright/lib/brush/palettes";
 import { sheetViewBox } from "@/mapwright/lib/brush/sheetPoint";
 import { arcLengths } from "@/mapwright/lib/polyline";
 import { CLIFF_FACE } from "@/mapwright/lib/strokes";
-import type { Point, Stroke, TownStrokeKind, View } from "@/mapwright/public/types";
+import type { Point, Stroke, StrokeKind, View } from "@/mapwright/public/types";
 
 const {
   brush,
@@ -79,11 +80,11 @@ const {
   strokes,
   disabled = false,
 } = defineProps<{
-  brush: MapBrush;
+  brush: MapBrush<K>;
   /** The picture being painted on; the pane lies exactly over it. */
   canvas: HTMLCanvasElement | null;
   view: View;
-  strokes: readonly Stroke<TownStrokeKind>[];
+  strokes: readonly Stroke<K>[];
   disabled?: boolean;
 }>();
 
@@ -101,15 +102,6 @@ watch(
   () => disabled,
   (now) => now && brush.cancel(),
 );
-
-const COLOURS: Record<TownStrokeKind, string> = {
-  water: "text-sky-700",
-  river: "text-blue-800",
-  high: "text-amber-800",
-  cliff: "text-stone-900",
-  forest: "text-green-800",
-  clear: "text-rose-700",
-};
 
 const pointList = (points: readonly Point[]) => points.map(([x, y]) => `${x},${y}`).join(" ");
 
@@ -142,17 +134,18 @@ function cliffMarks(points: readonly Point[]): { ticks: string; arrow: string } 
   return { ticks, arrow };
 }
 
-function shape(key: string, kind: TownStrokeKind, radius: number, points: readonly Point[], selected: boolean) {
+function shape(key: string, kind: K, radius: number, points: readonly Point[], selected: boolean) {
+  const { colour, face } = brushKind(brush.palette, kind);
   return {
     key,
     kind,
     radius,
     points,
     selected,
-    colour: COLOURS[kind],
-    // A cliff's radius is how far the high ground runs back, not a width to shade.
-    band: kind !== "cliff",
-    cliff: kind === "cliff" ? cliffMarks(points) : null,
+    colour,
+    // A face's radius is how far the high ground runs back, not a width to shade.
+    band: !face,
+    cliff: face ? cliffMarks(points) : null,
   };
 }
 

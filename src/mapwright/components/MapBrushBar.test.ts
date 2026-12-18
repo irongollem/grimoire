@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ref } from "vue";
 import MapBrushBar from "@/mapwright/components/MapBrushBar.vue";
 import { useMapBrush } from "@/mapwright/composables/useMapBrush";
-import type { Stroke, TownStrokeKind } from "@/mapwright/public/types";
+import { LAND_BRUSH, TOWN_BRUSH } from "@/mapwright/lib/brush/palettes";
+import type { LandStrokeKind, Stroke, TownStrokeKind } from "@/mapwright/public/types";
 
 const mounted: ReturnType<typeof mount>[] = [];
 afterEach(() => mounted.splice(0).forEach((w) => w.unmount()));
@@ -12,7 +13,7 @@ const lake: Stroke<TownStrokeKind> = { id: "a", kind: "water", radius: 60, paths
 
 function bar(props: { disabled?: boolean; units?: "feet" | "metres" } = {}) {
   const strokes = ref<Stroke<TownStrokeKind>[]>([lake]);
-  const brush = useMapBrush({ strokes: () => strokes.value, commit: (next) => (strokes.value = next), newId: () => "b" });
+  const brush = useMapBrush({ palette: TOWN_BRUSH, strokes: () => strokes.value, commit: (next) => (strokes.value = next), newId: () => "b" });
   const wrapper = mount(MapBrushBar, { props: { brush, units: props.units ?? "metres", disabled: props.disabled } });
   mounted.push(wrapper);
   const button = (label: string) => wrapper.findAll("button").find((b) => b.text() === label)!;
@@ -90,5 +91,17 @@ describe("MapBrushBar", () => {
     brush.end();
     await flushPromises();
     expect(wrapper.text()).toContain("Too short.");
+  });
+
+  it("offers a land its own kinds, sized in miles", async () => {
+    // Bug: the town's six buttons and feet on a land.
+    const brush = useMapBrush<LandStrokeKind>({ palette: LAND_BRUSH, strokes: () => [], commit: () => {}, newId: () => "b" });
+    const wrapper = mount(MapBrushBar, { props: { brush, units: "feet" } });
+    mounted.push(wrapper);
+    brush.on.value = true;
+    await flushPromises();
+    const labels = wrapper.findAll("button").map((b) => b.text());
+    expect(labels.slice(0, 6)).toEqual(["Sea", "Land", "Mountains", "Forest", "Desert", "Ice"]);
+    expect(wrapper.text()).toContain("20 mi");
   });
 });

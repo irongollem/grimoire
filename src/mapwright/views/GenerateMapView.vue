@@ -1,37 +1,26 @@
 <template>
-  <div v-if="loading" class="flex h-dvh items-center justify-center bg-background">
-    <LoadingSpinner />
-  </div>
-
-  <div v-else-if="!place || !offered" class="flex h-dvh items-center justify-center bg-background">
-    <EmptyState
-      :title="place ? 'No rolled map for this place' : 'Could not open this place'"
-      :description="
-        place
-          ? 'A map can be rolled for a settlement or district that is not a battle map and has no drawing or plan.'
-          : 'It may have been deleted, or belong to another campaign.'
-      "
-    >
-      <template #action>
-        <AppButton :to="backTo" variant="outline" :label="place ? 'Back to the place' : 'Back to the Atlas'" />
-      </template>
-    </EmptyState>
-  </div>
-
-  <div v-else class="flex h-dvh flex-col bg-background text-foreground md:landscape:flex-row lg:flex-row">
-    <main
-      class="relative flex shrink-0 items-center justify-center bg-muted/40 p-2 md:landscape:min-h-0 md:landscape:min-w-0 md:landscape:flex-1 lg:min-h-0 lg:min-w-0 lg:flex-1"
-      :aria-busy="preview.busy.value"
-    >
-      <canvas
-        v-show="ready"
-        ref="canvas"
-        width="1600"
-        height="1131"
-        class="h-auto max-h-[45dvh] w-auto max-w-full shadow-lg md:landscape:max-h-full lg:max-h-full"
-        role="img"
-        :aria-label="`Rolled map of ${place.name}`"
-      />
+  <RollShell
+    ref="shell"
+    :loading="loading"
+    :place-name="place?.name ?? null"
+    :offered="offered"
+    refusal="A map can be rolled for a settlement or district that is not a battle map and has no drawing or plan."
+    :back-to="backTo"
+    :ready="ready"
+    :busy="preview.busy.value"
+    :failure="preview.failure.value"
+    :changed="keeper.changed.value"
+    surveying="Surveying the town"
+    :summary="summary"
+    :reroll-disabled="locked"
+    :keep-disabled="!canKeep"
+    :keeping="keeper.keeping.value"
+    @reload="reload"
+    @retry="preview.draw()"
+    @reroll="reroll"
+    @keep="keepMap"
+  >
+    <template #layers>
       <MapBrushLayer
         v-if="preview.result.value && preview.recipe.value"
         :brush="brush"
@@ -58,118 +47,59 @@
         :disabled="locked"
         :outline="asking?.rings"
       />
-      <LoadingSpinner v-if="!ready && !preview.failure.value" message="Surveying the town" />
-      <div v-if="ready && preview.busy.value" class="pointer-events-none absolute top-3 left-3">
-        <BannerLoader class="h-8" />
-      </div>
-      <div
-        v-if="keeper.changed.value"
-        role="alert"
-        class="absolute inset-x-3 bottom-3 z-10 flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive bg-card p-3"
-      >
-        <p class="text-body">{{ keeper.changed.value }}</p>
-        <AppButton variant="outline" size="md" label="Load the place again" @click="reload" />
-      </div>
-      <div
-        v-else-if="preview.failure.value"
-        role="alert"
-        class="absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive bg-card p-3"
-      >
-        <p class="text-body">The map could not be drawn: {{ preview.failure.value }}</p>
-        <AppButton variant="outline" size="md" label="Try again" @click="preview.draw()" />
-      </div>
-    </main>
+    </template>
 
-    <aside
-      class="flex min-h-0 flex-1 flex-col border-t border-border bg-card md:landscape:w-85 md:landscape:flex-none md:landscape:border-t-0 md:landscape:border-l lg:w-85 lg:flex-none lg:border-t-0 lg:border-l"
+    <p v-if="draw.stranded.value.size" role="alert" class="text-body text-destructive">
+      {{ draw.stranded.value.size === 1 ? "A drawn bridge no longer crosses water." : `${draw.stranded.value.size} drawn bridges no longer cross water.` }}
+      To move or delete one, tap it with the Draw tool.
+    </p>
+
+    <MapToolBar
+      v-if="preview.recipe.value"
+      v-model="tool"
+      :disabled="locked"
     >
-      <!-- The right padding keeps the controls clear of the chat tab, which floats on the screen's right edge. -->
-      <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 pr-11 lg:p-6 lg:pr-11">
-        <header class="flex items-start gap-2">
-          <AppButton
-            :to="backTo"
-            variant="ghost"
-            fill="muted"
-            size="icon-sm"
-            class="shrink-0"
-            :icon="IconChevronLeft"
-            aria-label="Back to the place"
-            tooltip="Back to the place"
-          />
-          <div class="flex min-w-0 flex-col gap-1">
-            <p class="text-eyebrow text-primary">Roll a map</p>
-            <h1 class="text-title wrap-break-word">{{ place.name }}</h1>
-            <p v-if="summary" class="text-body italic">{{ summary }}</p>
-            <p class="text-caption text-muted-foreground">Free, and uses no AI.</p>
-          </div>
-        </header>
+      <MapBrushBar v-if="tool === 'paint'" :brush="brush" :units="preview.units.value" :disabled="locked" />
+      <MapLockBar v-else-if="tool === 'lock'" :locks="locks" :disabled="locked" />
+      <MapMakePlace
+        v-else-if="tool === 'places' && asking && preview.result.value"
+        :target="asking"
+        :sheet="canvas"
+        :view="preview.result.value.view"
+        :picture="preview.result.value"
+        :parent-name="parentName"
+        :disabled="locked"
+        @make="makePlace"
+        @cancel="asking = null"
+        @pick="askAt"
+      />
+      <MapPlacesBar v-else-if="tool === 'places'" :pins="pins" :places="pins.places.value" :wet="chosenIsWet" :disabled="locked" />
+      <MapDrawBar v-else-if="tool === 'draw'" :draw="draw" :disabled="locked" />
+    </MapToolBar>
 
-        <p v-if="draw.stranded.value.size" role="alert" class="text-body text-destructive">
-          {{ draw.stranded.value.size === 1 ? "A drawn bridge no longer crosses water." : `${draw.stranded.value.size} drawn bridges no longer cross water.` }}
-          To move or delete one, tap it with the Draw tool.
-        </p>
-
-        <MapToolBar
-          v-if="preview.recipe.value"
-          v-model="tool"
-          :disabled="locked"
-        >
-          <MapBrushBar v-if="tool === 'paint'" :brush="brush" :units="preview.units.value" :disabled="locked" />
-          <MapLockBar v-else-if="tool === 'lock'" :locks="locks" :disabled="locked" />
-          <MapMakePlace
-            v-else-if="tool === 'places' && asking && preview.result.value"
-            :target="asking"
-            :sheet="canvas"
-            :view="preview.result.value.view"
-            :picture="preview.result.value"
-            :parent-name="parentName"
-            :disabled="locked"
-            @make="makePlace"
-            @cancel="asking = null"
-            @pick="askAt"
-          />
-          <MapPlacesBar v-else-if="tool === 'places'" :pins="pins" :places="pins.places.value" :wet="chosenIsWet" :disabled="locked" />
-          <MapDrawBar v-else-if="tool === 'draw'" :draw="draw" :disabled="locked" />
-        </MapToolBar>
-
-        <GenerateMapPanel
-          v-if="preview.recipe.value"
+    <GenerateMapPanel
+      v-if="preview.recipe.value"
+      :recipe="preview.recipe.value"
+      :units="preview.units.value"
+      :disabled="locked"
+      :standing="year !== null || preview.busy.value || preview.failure.value ? null : preview.result.value?.souls"
+      @change="changeTown"
+      @restyle="preview.restyle"
+      @units="preview.setUnits"
+    >
+      <template v-if="timeline" #year>
+        <MapYearControls
           :recipe="preview.recipe.value"
-          :units="preview.units.value"
+          :timeline="timeline"
+          :year="year"
+          :souls="preview.result.value?.souls ?? null"
           :disabled="locked"
-          :standing="year !== null || preview.busy.value || preview.failure.value ? null : preview.result.value?.souls"
-          @change="changeTown"
+          @year="lookAt"
           @restyle="preview.restyle"
-          @units="preview.setUnits"
-        >
-          <template v-if="timeline" #year>
-            <MapYearControls
-              :recipe="preview.recipe.value"
-              :timeline="timeline"
-              :year="year"
-              :souls="preview.result.value?.souls ?? null"
-              :disabled="locked"
-              @year="lookAt"
-              @restyle="preview.restyle"
-            />
-          </template>
-        </GenerateMapPanel>
-      </div>
-
-      <div class="flex shrink-0 gap-2 border-t border-border p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:px-6">
-        <AppButton variant="outline" size="md" class="flex-1 justify-center" label="Reroll" :disabled="locked" @click="reroll" />
-        <AppButton
-          variant="primary"
-          size="md"
-          class="flex-1 justify-center"
-          label="Keep this map"
-          :disabled="!canKeep"
-          :loading="keeper.keeping.value"
-          @click="keepMap"
         />
-      </div>
-    </aside>
-  </div>
+      </template>
+    </GenerateMapPanel>
+  </RollShell>
 </template>
 
 <script setup lang="ts">
@@ -177,22 +107,12 @@
  * Roll a map (#1456, design 12 frame 05), at `/locations/:id/generate`. Full screen like Edit map. The recipe
  * is tried on screen and only "Keep this map" writes anything.
  */
-import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
-import BannerLoader from "@/components/brand/BannerLoader.vue";
-import AppButton from "@/components/common/controls/AppButton.vue";
-import EmptyState from "@/components/common/feedback/EmptyState.vue";
-import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
+import { computed, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { useCampaignById } from "@/composables/campaign/useCampaigns";
-import { getPinnableDescendants, useAllLocations, useLocation } from "@/composables/locations/useLocations";
-import { useConfirm } from "@/composables/useConfirm";
 import { useToast } from "@/composables/useToast";
-import { useUnsavedGuard } from "@/composables/useUnsavedGuard";
 import { climateAt } from "@/lib/calendar/weather";
 import { terrainAt } from "@/lib/calendar/weatherHazards";
-import { IconChevronLeft } from "@/lib/icons";
 import { parseMapScale } from "@/lib/locations/mapScale";
-import { placeRoute } from "@/lib/locations/placeRoute";
 import { tierOf } from "@/lib/locations/tiers";
 import GenerateMapPanel from "@/mapwright/components/GenerateMapPanel.vue";
 import MapBrushBar from "@/mapwright/components/MapBrushBar.vue";
@@ -205,47 +125,37 @@ import MapMarksLayer from "@/mapwright/components/MapMarksLayer.vue";
 import MapPlacesBar from "@/mapwright/components/MapPlacesBar.vue";
 import MapToolBar from "@/mapwright/components/MapToolBar.vue";
 import MapYearControls from "@/mapwright/components/MapYearControls.vue";
+import RollShell from "@/mapwright/components/RollShell.vue";
 import { useKeepMap } from "@/mapwright/composables/useKeepMap";
 import { useMapBrush } from "@/mapwright/composables/useMapBrush";
 import { useMapDraw } from "@/mapwright/composables/useMapDraw";
 import { useMapLocks } from "@/mapwright/composables/useMapLocks";
 import { usePlacePins } from "@/mapwright/composables/usePlacePins";
+import { useRollSession } from "@/mapwright/composables/useRollSession";
 import { useTownPreview } from "@/mapwright/composables/useTownPreview";
 import { parentFor, type MadePlaceType, type PlaceTarget } from "@/mapwright/lib/place/madePlace";
+import { TOWN_BRUSH } from "@/mapwright/lib/brush/palettes";
 import { momentAt, timelineOf } from "@/mapwright/lib/townYears";
 import type { MapTool } from "@/mapwright/lib/place/mapTool";
-import { reconciledPins, type ChildPlace } from "@/mapwright/lib/place/pins";
+import { reconciledPins } from "@/mapwright/lib/place/pins";
 import { startingRecipe } from "@/mapwright/lib/place/startingRecipe";
 import { fitsStorage, offersGeneratedMap, parsePlaceRecipe, storedRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
 import type { Point } from "@/mapwright/public/types";
-import { useAppUiStore } from "@/stores/ui/app";
 import { useCampaignStore } from "@/stores/campaign";
 import type { Location, LocationSummary, LocationType } from "@/types/location.types";
 
-const route = useRoute();
 const toast = useToast();
-const router = useRouter();
 const campaign = useCampaignStore();
-const { confirm } = useConfirm();
-
-const appUi = useAppUiStore();
-appUi.editorFocus = true;
-
-const placeId = computed(() => (typeof route.params.id === "string" ? route.params.id : ""));
-const { data: place, isPending, refetch } = useLocation(placeId);
-// The place's own campaign: a place opened by link may not be in the active one.
-const { data: places, isPending: placesPending } = useAllLocations(
-  () => !!place.value,
-  () => place.value?.campaign_id ?? null,
-);
-
-const offered = computed(() => !!place.value && offersGeneratedMap(place.value));
-const backTo = computed(() => (place.value ? placeRoute(placeId.value) : "/locations"));
-
-const canvas = useTemplateRef<HTMLCanvasElement>("canvas");
-const preview = useTownPreview(() => canvas.value);
 const keeper = useKeepMap();
+
+const roll = useRollSession({ keeper, offers: offersGeneratedMap });
+const { placeId, place, places, placesPending, children, loading, offered, backTo, openedRow } = roll;
+
+const shell = useTemplateRef("shell");
+const canvas = computed(() => shell.value?.canvas ?? null);
+const preview = useTownPreview(() => canvas.value);
 const brush = useMapBrush({
+  palette: TOWN_BRUSH,
   strokes: () => preview.recipe.value?.town.strokes ?? [],
   commit: (strokes) => preview.change({ strokes }, "final"),
   newId: () => crypto.randomUUID(),
@@ -256,7 +166,6 @@ const draw = useMapDraw({
   commit: (drawn) => preview.change({ drawn }, "final"),
   newId: () => crypto.randomUUID(),
 });
-const ready = computed(() => preview.result.value !== null);
 
 /** The calendar the place lives in: its own campaign's, which may not be the active one. */
 const otherId = computed(() => {
@@ -308,25 +217,12 @@ function reroll() {
   year.value = null;
   preview.reroll();
 }
-// A drawing that failed leaves the controls on: changing them is how the DM gets out of it.
-const locked = computed(() => keeper.keeping.value || (!ready.value && !preview.failure.value));
-/** Keep saves what is on screen, so not while a newer drawing is on its way or the last one failed. */
-const canKeep = computed(
-  () => ready.value && !preview.busy.value && !preview.failure.value && !keeper.changed.value && !locks.pending.value,
-);
 // The band only: the Population slider beside it says how many.
 const summary = computed(() => {
   const band = preview.result.value?.band;
   return band ? `${band.charAt(0).toUpperCase()}${band.slice(1)}` : "";
 });
 
-/** The place as it was when the screen opened; keeping is refused if it holds something else by then. */
-let opened: { row: Location; key: string } | null = null;
-const openedRow = shallowRef<Location | null>(null);
-
-const children = computed<ChildPlace[]>(() =>
-  getPinnableDescendants(placeId.value, places.value ?? []).sort((a, b) => a.name.localeCompare(b.name)),
-);
 const locks = useMapLocks({
   locks: () => preview.recipe.value?.town.locks ?? [],
   town: () => preview.recipe.value?.town,
@@ -439,80 +335,41 @@ function firstRecipe(of: Location): PlaceRecipe {
   });
 }
 
-// Opened once per place: a later refetch of the row must not undo what the DM is trying.
-function openPlace() {
-  const of = place.value;
-  if (!of || opened?.row.id === of.id || !offersGeneratedMap(of)) return;
+function prepare(of: Location) {
   const stored = parsePlaceRecipe(of.map_recipe);
-  if (!stored && placesPending.value) return;
+  if (!stored && placesPending.value) return null;
   const recipe = stored ?? firstRecipe(of);
   const units = parseMapScale(of.map_scale)?.unit === "km" ? "metres" : "feet";
-  opened = { row: of, key: keyOf(recipe, units) };
-  openedRow.value = of;
   // The Atlas may have dragged or removed a pin since this map was kept; the town is drawn round where they are now.
   // The pins are read through the view the picture was kept with: today's framing may differ.
-  const pinned = recipe.keptView ? reconciledPins(recipe.town.pins, of.map_pins, recipe.keptView) : null;
-  preview.open(pinned ? { ...recipe, town: { ...recipe.town, pins: pinned } } : recipe, { name: of.name, units });
-}
-watch([place, placesPending], openPlace, { immediate: true, flush: "post" });
-
-async function reload() {
-  await refetch();
-  keeper.changed.value = null;
-  opened = null;
-  openedRow.value = null;
-  forgetMarks();
-  preview.close();
-  openPlace();
+  const open = () => {
+    const pinned = recipe.keptView ? reconciledPins(recipe.town.pins, of.map_pins, recipe.keptView) : null;
+    preview.open(pinned ? { ...recipe, town: { ...recipe.town, pins: pinned } } : recipe, { name: of.name, units });
+  };
+  return { key: keyOf(recipe, units), open };
 }
 
-watch(placeId, () => {
-  opened = null;
-  openedRow.value = null;
-  forgetMarks();
-  tool.value = null;
-  preview.close();
+const { ready, locked, canKeep, reload, keep } = roll.start({
+  prepare,
+  key: () => (preview.recipe.value ? keyOf(preview.recipe.value, preview.units.value) : null),
+  pending: () => pins.removed.value.size > 0 || pins.made.value.length > 0,
+  forget: forgetMarks,
+  leavePlace: () => (tool.value = null),
+  preview,
+  blocked: () => locks.pending.value,
 });
 
-const loading = computed(() => !!placeId.value && isPending.value);
-
-const guard = useUnsavedGuard({
-  // A Keep in flight counts, changed or not: leaving then decides whether the map is saved.
-  isDirty: () =>
-    keeper.keeping.value ||
-    (!!opened && !!preview.recipe.value && keyOf(preview.recipe.value, preview.units.value) !== opened.key) ||
-    pins.removed.value.size > 0 ||
-    pins.made.value.length > 0,
-  ask: async () => {
-    const leave = await keeper.discard(() =>
-      confirm("This map has not been kept. Leave anyway?", { title: "Discard changes", confirmLabel: "Discard" }),
-    );
-    if (leave) leaving = true;
-    return leave;
-  },
-});
-
-let leaving = false;
-onBeforeUnmount(() => {
-  leaving = true;
-  appUi.editorFocus = false;
-});
-
-async function keepMap() {
-  if (!opened) return;
-  const { row } = opened;
-  const kept = await keeper.keep({
-    place: row,
-    oldView: preview.recipe.value?.keptView ?? null,
-    unit: preview.units.value === "metres" ? "km" : "mi",
-    places: children.value,
-    made: pins.made.value,
-    removed: pins.removed.value,
-    draw: preview.png,
-  });
-  // A DM already on their way elsewhere is not pulled back to the place.
-  if (!kept || leaving) return;
-  guard.allowLeave();
-  await router.replace(placeRoute(row.id));
+function keepMap() {
+  return keep((row) =>
+    keeper.keep({
+      place: row,
+      oldView: preview.recipe.value?.keptView ?? null,
+      unit: preview.units.value === "metres" ? "km" : "mi",
+      places: children.value,
+      made: pins.made.value,
+      removed: pins.removed.value,
+      draw: preview.png,
+    }),
+  );
 }
 </script>

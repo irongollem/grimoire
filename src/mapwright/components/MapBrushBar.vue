@@ -3,7 +3,7 @@
     <template v-if="brush.on.value">
       <SegmentedControl
         :model-value="brush.kind.value"
-        :options="KINDS"
+        :options="kinds"
         aria-label="What to paint"
         :disabled="disabled || extending"
         wrap
@@ -58,7 +58,7 @@
   </div>
 </template>
 
-<script setup lang="ts">
+<script setup lang="ts" generic="K extends StrokeKind">
 /** The brush's small toolbar on the Roll a map screen (#1456), and its keys. `useMapBrush` holds the rules. */
 import { computed, useId } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
@@ -67,26 +67,18 @@ import SegmentedControl from "@/components/common/controls/SegmentedControl.vue"
 import { useHotkeys, type HotkeyBinding } from "@/composables/useHotkeys";
 import { IconDelete, IconUndo } from "@/lib/icons";
 import type { MapBrush } from "@/mapwright/composables/useMapBrush";
-import { BRUSH_SIZES } from "@/mapwright/lib/brush/strokeEdit";
+import { brushKind } from "@/mapwright/lib/brush/palettes";
 import type { MapUnits } from "@/mapwright/public/ink";
-import type { TownStrokeKind } from "@/mapwright/public/types";
+import type { StrokeKind } from "@/mapwright/public/types";
 import type { BrushRegionMode } from "@/types/dungeonMap.types";
 
 const { brush, units, disabled = false } = defineProps<{
-  brush: MapBrush;
+  brush: MapBrush<K>;
   units: MapUnits;
   disabled?: boolean;
 }>();
 
-const KINDS: { value: TownStrokeKind; label: string }[] = [
-  { value: "water", label: "Lake" },
-  { value: "river", label: "River" },
-  { value: "high", label: "High ground" },
-  { value: "cliff", label: "Cliff" },
-  { value: "forest", label: "Forest" },
-  { value: "clear", label: "Nothing here" },
-];
-const FEET_PER_METRE = 3.28084;
+const kinds = computed(() => brush.palette.kinds.map(({ value, label }) => ({ value, label })));
 
 const extending = computed(() => brush.mode.value === "extend");
 const modes = computed<{ value: BrushRegionMode; label: string; disabled?: boolean }[]>(() => [
@@ -95,20 +87,15 @@ const modes = computed<{ value: BrushRegionMode; label: string; disabled?: boole
 ]);
 
 const sizeId = useId();
-const size = computed(() => BRUSH_SIZES[brush.kind.value]);
-const sizeLabel = computed(() => (brush.kind.value === "cliff" ? "High ground runs back" : "Brush width"));
-const sizeText = computed(() => {
-  // A cliff's radius is how far the high ground runs; everything else is painted twice the radius wide.
-  const metres = brush.radius.value * (brush.kind.value === "cliff" ? 1 : 2);
-  return units === "metres" ? `${metres} m` : `${Math.round((metres * FEET_PER_METRE) / 5) * 5} ft`;
-});
+const chosen = computed(() => brushKind(brush.palette, brush.kind.value));
+const size = computed(() => chosen.value.size);
+const sizeLabel = computed(() => (chosen.value.face ? "High ground runs back" : "Brush width"));
+const sizeText = computed(() => brush.palette.sizeText(units, brush.kind.value, brush.radius.value));
 
 const note = computed(() => {
   if (brush.refused.value === "tooShort") return "Too short. Draw a longer line.";
   if (brush.refused.value === "full") return "No more paint fits here. Delete a stroke, or start a new shape.";
-  if (brush.kind.value === "cliff") return "High ground lies to the left of the stroke.";
-  if (brush.kind.value === "river") return "A river runs downhill, whichever way you draw it.";
-  return null;
+  return chosen.value.note ?? null;
 });
 
 useHotkeys(

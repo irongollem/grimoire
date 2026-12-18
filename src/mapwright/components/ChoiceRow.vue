@@ -14,6 +14,12 @@
   </div>
 </template>
 
+<script lang="ts">
+/** A choice whose words are its values with a capital. */
+export const choiceOptions = (values: readonly string[]) =>
+  values.map((value) => ({ value, label: value.charAt(0).toUpperCase() + value.slice(1) }));
+</script>
+
 <script setup lang="ts">
 /** One labelled choice of the roll screen: a name over a segmented control (#1456). */
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";

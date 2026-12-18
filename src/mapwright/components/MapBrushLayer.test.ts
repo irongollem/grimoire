@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ref } from "vue";
 import MapBrushLayer from "@/mapwright/components/MapBrushLayer.vue";
 import { useMapBrush } from "@/mapwright/composables/useMapBrush";
-import type { Stroke, TownStrokeKind } from "@/mapwright/public/types";
+import { LAND_BRUSH, TOWN_BRUSH } from "@/mapwright/lib/brush/palettes";
+import type { LandStrokeKind, Stroke, TownStrokeKind } from "@/mapwright/public/types";
 
 // 400 CSS px show 800 m, centred on the origin: one px is 2 m, and (200, 141.375) is (0, 0).
 const VIEW = { cx: 0, cy: 0, width: 800 };
@@ -14,7 +15,7 @@ afterEach(() => mounted.splice(0).forEach((w) => w.unmount()));
 
 function pane(on = true) {
   const strokes = ref<Stroke<TownStrokeKind>[]>([]);
-  const brush = useMapBrush({ strokes: () => strokes.value, commit: (next) => (strokes.value = next), newId: () => "s" });
+  const brush = useMapBrush({ palette: TOWN_BRUSH, strokes: () => strokes.value, commit: (next) => (strokes.value = next), newId: () => "s" });
   brush.on.value = on;
   const canvas = document.createElement("canvas");
   canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 282.75 }) as DOMRect;
@@ -88,5 +89,17 @@ describe("MapBrushLayer", () => {
     // Drawn east with y running south, the right hand points down the screen: positive y.
     const ticks = wrapper.get("path").attributes("d")!;
     expect(ticks.startsWith("M16 0L16 9.6")).toBe(true);
+  });
+
+  it("colours and shades a land stroke by the land's palette", async () => {
+    // Bug: a town-only colour table, leaving a land stroke uncoloured.
+    const range: Stroke<LandStrokeKind> = { id: "r", kind: "range", radius: 12_000, paths: [[[0, 0], [100, 0]]] };
+    const brush = useMapBrush<LandStrokeKind>({ palette: LAND_BRUSH, strokes: () => [range], commit: () => {}, newId: () => "s" });
+    brush.on.value = true;
+    const wrapper = mount(MapBrushLayer, { props: { brush, canvas: null, view: VIEW, strokes: [range] } });
+    mounted.push(wrapper);
+    const shape = wrapper.get('[data-kind="range"]');
+    expect(shape.classes()).toContain("text-stone-900");
+    expect(shape.get("polyline").attributes("stroke-width")).toBe("24000");
   });
 });

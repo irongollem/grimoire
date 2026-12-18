@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useMapBrush } from "@/mapwright/composables/useMapBrush";
+import { LAND_BRUSH, TOWN_BRUSH } from "@/mapwright/lib/brush/palettes";
 import { MAX_STROKES } from "@/mapwright/public/strokeLimits";
-import type { Point, Stroke, TownStrokeKind } from "@/mapwright/public/types";
+import type { LandStrokeKind, Point, Stroke, TownStrokeKind } from "@/mapwright/public/types";
 
 const SLOP = { tapSlopMetres: 5 };
 
@@ -11,7 +12,7 @@ function setup(start: Stroke<TownStrokeKind>[] = []) {
   const commit = vi.fn((next: Stroke<TownStrokeKind>[]) => {
     strokes = next;
   });
-  const brush = useMapBrush({ strokes: () => strokes, commit, newId: () => `n${++ids}` });
+  const brush = useMapBrush({ palette: TOWN_BRUSH, strokes: () => strokes, commit, newId: () => `n${++ids}` });
   brush.on.value = true;
   const drag = (...points: Point[]) => {
     brush.begin(points[0], SLOP);
@@ -285,5 +286,36 @@ describe("size", () => {
     brush.radius.value = 10;
     brush.resize(-1);
     expect(brush.radius.value).toBe(10);
+  });
+});
+
+describe("a land", () => {
+  function land() {
+    let strokes: Stroke<LandStrokeKind>[] = [];
+    const brush = useMapBrush({
+      palette: LAND_BRUSH,
+      strokes: () => strokes,
+      commit: (next) => (strokes = next),
+      newId: () => "r",
+    });
+    brush.on.value = true;
+    return { brush, now: () => strokes };
+  }
+
+  it("opens on a land kind at a size for a land", () => {
+    // Bug: the town's "water" at 30 m painted onto a 640 km sheet.
+    const { brush } = land();
+    expect([brush.kind.value, brush.radius.value]).toEqual(["land", 16_000]);
+    brush.resize(1);
+    expect(brush.radius.value).toBe(18_000);
+  });
+
+  it("dabs a range, which is an area and not a line", () => {
+    // Bug: a range treated like a river, so a tap makes no peak.
+    const { brush, now } = land();
+    brush.kind.value = "range";
+    brush.begin([100_000, -50_000], SLOP);
+    brush.end();
+    expect(now()).toEqual([{ id: "r", kind: "range", radius: 12_000, paths: [[[100_000, -50_000]]] }]);
   });
 });
