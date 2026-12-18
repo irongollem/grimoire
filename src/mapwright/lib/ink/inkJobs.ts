@@ -8,6 +8,9 @@ import { createFontLoader } from "@/mapwright/lib/ink/fontFiles";
 import { cssFont } from "@/mapwright/lib/ink/raster";
 import { renderScene, type CanvasLike, type LayerCache, type MakeCanvas, type RenderCtx } from "@/mapwright/lib/ink/render";
 import { buildScene } from "@/mapwright/lib/ink/scene";
+import { hitTown } from "@/mapwright/lib/ink/townHit";
+import { unnamedPlaces } from "@/mapwright/lib/ink/unnamedPlaces";
+import type { PlaceTarget } from "@/mapwright/lib/place/madePlace";
 import { lockRing } from "@/mapwright/lib/town/locks";
 import type { InkScene, Quality, TextMeasurer } from "@/mapwright/lib/ink/types";
 import { cliffEdges } from "@/mapwright/lib/strokes";
@@ -36,9 +39,13 @@ export interface TownRenderJob {
   pixelRatio: number;
   /** Null frames the town at the recipe's population. */
   view: View | null;
-  /** "lock" draws nothing: it takes `lock` from the town the job's recipe makes. */
-  output: "bitmap" | "png" | "lock";
+  /**
+   * "lock" and "hit" draw nothing: they take `lock`, or what stands at `hit`, from the town the job's recipe
+   * makes.
+   */
+  output: "bitmap" | "png" | "lock" | "hit";
   lock?: { id: string; ring: Point[] };
+  hit?: { point: Point; slopMetres: number };
   /** "draft" while a slider moves: ratio 1 and without the finest strokes. */
   quality?: Quality;
 }
@@ -59,6 +66,8 @@ export interface RenderResult {
   bitmap?: ImageBitmap;
   png?: Blob;
   lock?: TownLock;
+  /** A "hit" job's answer: null where nothing stands. */
+  hit?: PlaceTarget | null;
   view: View;
   t: number;
   souls: number;
@@ -185,10 +194,15 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
         pins: recipe.pins,
         rings: recipe.locks.map((lock) => lock.ring),
       });
-    if (job.lock) {
+    const asked = job.lock
+      ? { lock: lockRing(model, job.lock.id, job.lock.ring) }
+      : job.hit
+        ? { hit: hitTown(model, t, job.hit.point, job.hit.slopMetres) }
+        : null;
+    if (asked) {
       const souls = populationAt(model, t);
       return {
-        lock: lockRing(model, job.lock.id, job.lock.ring),
+        ...asked,
         view,
         t,
         souls,
@@ -214,7 +228,7 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
 
     try {
       const scene = buildScene({
-        model,
+        model: unnamedPlaces(model, recipe.pins),
         t,
         view,
         size,

@@ -57,6 +57,7 @@
         :canvas="canvas"
         :view="preview.result.value.view"
         :disabled="locked"
+        :outline="asking?.rings"
       />
       <LoadingSpinner v-if="!ready && !preview.failure.value" message="Surveying the town" />
       <div v-if="ready && preview.busy.value" class="pointer-events-none absolute top-3 left-3">
@@ -116,7 +117,19 @@
         >
           <MapBrushBar v-if="tool === 'paint'" :brush="brush" :units="preview.units.value" :disabled="locked" />
           <MapLockBar v-else-if="tool === 'lock'" :locks="locks" :disabled="locked" />
-          <MapPlacesBar v-else-if="tool === 'places'" :pins="pins" :places="children" :wet="chosenIsWet" :disabled="locked" />
+          <MapMakePlace
+            v-else-if="tool === 'places' && asking && preview.result.value"
+            :target="asking"
+            :sheet="canvas"
+            :view="preview.result.value.view"
+            :picture="preview.result.value"
+            :parent-name="parentName"
+            :disabled="locked"
+            @make="makePlace"
+            @cancel="asking = null"
+            @pick="askAt"
+          />
+          <MapPlacesBar v-else-if="tool === 'places'" :pins="pins" :places="pins.places.value" :wet="chosenIsWet" :disabled="locked" />
           <MapDrawBar v-else-if="tool === 'draw'" :draw="draw" :disabled="locked" />
         </MapToolBar>
 
@@ -161,6 +174,7 @@ import EmptyState from "@/components/common/feedback/EmptyState.vue";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import { getPinnableDescendants, useAllLocations, useLocation } from "@/composables/locations/useLocations";
 import { useConfirm } from "@/composables/useConfirm";
+import { useToast } from "@/composables/useToast";
 import { useUnsavedGuard } from "@/composables/useUnsavedGuard";
 import { climateAt } from "@/lib/calendar/weather";
 import { terrainAt } from "@/lib/calendar/weatherHazards";
@@ -174,6 +188,7 @@ import MapBrushLayer from "@/mapwright/components/MapBrushLayer.vue";
 import MapDrawBar from "@/mapwright/components/MapDrawBar.vue";
 import MapDrawLayer from "@/mapwright/components/MapDrawLayer.vue";
 import MapLockBar from "@/mapwright/components/MapLockBar.vue";
+import MapMakePlace from "@/mapwright/components/MapMakePlace.vue";
 import MapMarksLayer from "@/mapwright/components/MapMarksLayer.vue";
 import MapPlacesBar from "@/mapwright/components/MapPlacesBar.vue";
 import MapToolBar from "@/mapwright/components/MapToolBar.vue";
@@ -183,16 +198,19 @@ import { useMapDraw } from "@/mapwright/composables/useMapDraw";
 import { useMapLocks } from "@/mapwright/composables/useMapLocks";
 import { usePlacePins } from "@/mapwright/composables/usePlacePins";
 import { useTownPreview } from "@/mapwright/composables/useTownPreview";
+import { parentFor, type MadePlaceType, type PlaceTarget } from "@/mapwright/lib/place/madePlace";
 import type { MapTool } from "@/mapwright/lib/place/mapTool";
 import { PICTURE_CARRIES_DRAWN } from "@/mapwright/lib/draw/drawnEdit";
 import { reconciledPins, type ChildPlace } from "@/mapwright/lib/place/pins";
 import { startingRecipe } from "@/mapwright/lib/place/startingRecipe";
 import { fitsStorage, offersGeneratedMap, parsePlaceRecipe, storedRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
+import type { Point } from "@/mapwright/public/types";
 import { useAppUiStore } from "@/stores/ui/app";
 import { useCampaignStore } from "@/stores/campaign";
 import type { Location, LocationSummary, LocationType } from "@/types/location.types";
 
 const route = useRoute();
+const toast = useToast();
 const router = useRouter();
 const campaign = useCampaignStore();
 const { confirm } = useConfirm();
@@ -265,7 +283,42 @@ const pins = usePlacePins({
   view: () => preview.result.value?.view ?? null,
   commit: (next) => preview.change({ pins: next }, "final"),
   newId: () => crypto.randomUUID(),
+  tapped: (at, slop) => void askAt(at, slop),
 });
+
+/** The building or landmark being made a place; null when none is. */
+const asking = shallowRef<PlaceTarget | null>(null);
+async function askAt(at: Point, slop: number) {
+  try {
+    // Bare ground answers null, which also closes a card already open.
+    asking.value = await preview.hitAt(at, slop);
+  } catch (error) {
+    toast.error(toast.fromError(error));
+  }
+}
+
+/** A district child of this place counts as a drawn district's place by where its pin stands. */
+const parentId = computed(() => {
+  const of = preview.recipe.value;
+  if (!asking.value || !of) return placeId.value;
+  const districts = new Set(children.value.filter((child) => child.location_type === "district").map((child) => child.id));
+  return parentFor(
+    asking.value.at,
+    placeId.value,
+    of.town.drawn?.districts ?? [],
+    pins.shown.value.filter((pin) => districts.has(pin.placeId)).map((pin) => ({ id: pin.placeId, at: pin.at })),
+  );
+});
+const parentName = computed(
+  () => children.value.find((child) => child.id === parentId.value)?.name ?? place.value?.name ?? "this place",
+);
+
+function makePlace(fields: { name: string; location_type: MadePlaceType; era_start: number | null }) {
+  if (!asking.value) return;
+  pins.make({ ...fields, id: crypto.randomUUID(), parent_id: parentId.value, target: asking.value });
+  asking.value = null;
+}
+
 const chosenIsWet = computed(() => {
   const pin = preview.recipe.value?.town.pins.find((p) => p.locationId === pins.chosen.value);
   return !!pin && !!preview.result.value?.notes?.some((note) => note.kind === "pin-in-water" && note.ref === pin.id);
@@ -276,6 +329,7 @@ watch(tool, (now) => {
   brush.on.value = now === "paint";
   locks.on.value = now === "lock";
   pins.on.value = now === "places";
+  if (now !== "places") asking.value = null;
   draw.on.value = now === "draw";
   if (!now) preview.release();
 });
@@ -285,6 +339,7 @@ function forgetMarks() {
   locks.reset();
   pins.reset();
   draw.reset();
+  asking.value = null;
 }
 
 const keyOf = (recipe: PlaceRecipe, units: string) => JSON.stringify([storedRecipe(recipe), units]);
@@ -359,7 +414,8 @@ const guard = useUnsavedGuard({
   isDirty: () =>
     keeper.keeping.value ||
     (!!opened && !!preview.recipe.value && keyOf(preview.recipe.value, preview.units.value) !== opened.key) ||
-    pins.removed.value.size > 0,
+    pins.removed.value.size > 0 ||
+    pins.made.value.length > 0,
   ask: async () => {
     const leave = await keeper.discard(() =>
       confirm("This map has not been kept. Leave anyway?", { title: "Discard changes", confirmLabel: "Discard" }),
@@ -383,6 +439,7 @@ async function keepMap() {
     oldView: preview.recipe.value?.keptView ?? null,
     unit: preview.units.value === "metres" ? "km" : "mi",
     places: children.value,
+    made: pins.made.value,
     removed: pins.removed.value,
     draw: preview.png,
   });

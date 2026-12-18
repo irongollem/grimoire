@@ -1,10 +1,12 @@
 <template>
   <div class="flex flex-col gap-2">
     <p v-if="places.length === 0 && onMap.size === 0" class="text-caption text-muted-foreground">
-      This place has no places inside it yet. Add them in the Atlas, then put them on the map here.
+      This place has no places inside it yet. Tap a building or a landmark on the map to make it one.
     </p>
     <template v-else>
-      <p class="text-caption text-muted-foreground">Choose a place, then tap the map. Drag a pin to move it.</p>
+      <p class="text-caption text-muted-foreground">
+        Choose a place, then tap the map. Drag a pin to move it. With none chosen, tap a building to make it a new place.
+      </p>
       <ul class="flex flex-wrap gap-2">
         <li v-for="place in places" :key="place.id">
           <AppButton
@@ -16,7 +18,7 @@
             :aria-pressed="pins.chosen.value === place.id"
             :aria-description="onMap.has(place.id) ? 'On the map' : 'Not on the map'"
             :disabled="disabled"
-            @click="pins.chosen.value = place.id"
+            @click="pins.chosen.value = pins.chosen.value === place.id ? null : place.id"
           />
         </li>
       </ul>

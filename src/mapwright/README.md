@@ -105,6 +105,14 @@ through the recipe's `keptView`, never through today's framing: the recipe's met
 pins are drawn into the kept picture. On screen a pin's name is lettered at the sheet's scale (never under 9 px) and
 moved until it covers no dot and no other name (`lib/place/pinLabels.ts`). A lock is only taken while the picture on screen is the current recipe's.
 
+**Make this a place** (#1456, decision 8). With Places on and no place chosen, a tap asks the drawing worker what stands
+there (an ink job with `output: "hit"`, `lib/ink/townHit.ts`); `components/MapMakePlace.vue` fills it in and
+`usePlacePins` holds it as a draft, in the same Undo history as the pins. `lib/place/madePlace.ts` has the rules (the
+parent, the rolled name, what Keep creates) and `useKeepMap` creates the places before it writes the map that pins
+them. A made landmark is a recipe pin of its kind, and `lib/ink/unnamedPlaces.ts` leaves its name off the sheet: the
+kept picture is what players see. A made house has no recipe pin, because a `place` pin would clear the house away;
+it is a `map_pins` entry until the generator can hold a house.
+
 ## Drawing by hand
 
 `composables/useMapDraw.ts` holds the gestures for the DM's own roads, walls, bridges and districts (`TownRecipe.drawn`,

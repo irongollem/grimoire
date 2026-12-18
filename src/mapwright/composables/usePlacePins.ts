@@ -1,9 +1,11 @@
 /*
  * The Roll a map screen's places (#1456): the place's children, dropped on the map as pins. A tap with a child
- * chosen puts it there, a pin is dragged to move it, Remove takes it off and Undo goes back. The rules of what is
- * shown and kept are `lib/place/pins.ts`.
+ * chosen puts it there, a pin is dragged to move it, Remove takes it off and Undo goes back. With none chosen, a
+ * tap on the map asks what stands there, to make it a place (`lib/place/madePlace.ts`); the places so made are
+ * drafts here until Keep writes them. The rules of what is shown and kept are `lib/place/pins.ts`.
  */
 import { computed, ref, shallowRef } from "vue";
+import { landmarkPinFor, type MadePlace } from "@/mapwright/lib/place/madePlace";
 import { PIN_RADIUS, placedAt, shownPins, withoutPlace, type ChildPlace, type ShownPin } from "@/mapwright/lib/place/pins";
 import type { TownPinKind } from "@/mapwright/public/town";
 import type { Pin, Point, View } from "@/mapwright/public/types";
@@ -19,11 +21,14 @@ export interface PlacePinsInputs {
   view: () => View | null;
   commit: (next: Pin<TownPinKind>[]) => void;
   newId: () => string;
+  /** A tap on the map with no place chosen; `slop` is how far a finger may miss, in metres. */
+  tapped?: (at: Point, slop: number) => void;
 }
 
 interface Step {
   pins: Pin<TownPinKind>[];
   removed: ReadonlySet<string>;
+  made: readonly MadePlace[];
 }
 
 export function usePlacePins(inputs: PlacePinsInputs) {
@@ -35,14 +40,28 @@ export function usePlacePins(inputs: PlacePinsInputs) {
   /** The pin under the finger, drawn where it is being taken. */
   const drag = shallowRef<{ placeId: string; at: Point } | null>(null);
 
+  /** The places made here and not yet written, the taken-off ones gone. */
+  const made = shallowRef<readonly MadePlace[]>([]);
+  // A house is not held by the generator, so its draft has no pin in the recipe.
+  const houses = () => made.value.filter((place) => place.target.kind === "house");
+  const isHouse = (id: string) => houses().some((place) => place.id === id);
+  /** The place's children and the drafts: everything that can stand on the sheet. */
+  const places = computed<ChildPlace[]>(() => [
+    ...inputs.places(),
+    ...made.value.map(({ id, name, location_type }) => ({ id, name, location_type, image_url: null })),
+  ]);
+
   const shown = computed<ShownPin[]>(() => {
     const view = inputs.view();
     if (!view) return [];
     const pins = shownPins({
-      recipePins: inputs.recipePins(),
+      recipePins: [
+        ...inputs.recipePins(),
+        ...houses().map((place) => ({ id: place.id, kind: "place", x: place.target.at[0], y: place.target.at[1], locationId: place.id })),
+      ],
       rowPins: inputs.rowPins(),
       removed: removed.value,
-      places: inputs.places(),
+      places: places.value,
       storedView: inputs.storedView(),
       view,
     });
@@ -89,10 +108,11 @@ export function usePlacePins(inputs: PlacePinsInputs) {
   function to(point: Point): void {
     if (!start) return;
     if (distance(point, start) >= slop) dragged = true;
-    if (dragged && held) drag.value = { placeId: held, at: point };
+    // A made house's pin stays on its roof: dragged elsewhere it would no longer be that house.
+    if (dragged && held && !isHouse(held)) drag.value = { placeId: held, at: point };
   }
 
-  const step = (): Step => ({ pins: [...inputs.recipePins()], removed: removed.value });
+  const step = (): Step => ({ pins: [...inputs.recipePins()], removed: removed.value, made: made.value });
 
   function put(placeId: string, at: Point): void {
     history.value = [...history.value, step()];
@@ -107,7 +127,20 @@ export function usePlacePins(inputs: PlacePinsInputs) {
     const moved = drag.value;
     cancel();
     if (moved) put(moved.placeId, moved.at);
-    else if (!pin && !dragged && chosen.value) put(chosen.value, from);
+    else if (!pin && !dragged) {
+      if (!chosen.value) inputs.tapped?.(from, slop);
+      else if (!isHouse(chosen.value)) put(chosen.value, from);
+      else chosen.value = null;
+    }
+  }
+
+  /** A new place from what was tapped. A landmark's pin goes into the recipe, so the town keeps it there. */
+  function make(place: MadePlace): void {
+    cancel();
+    history.value = [...history.value, step()];
+    made.value = [...made.value, place];
+    const pin = landmarkPinFor(place, inputs.newId());
+    if (pin) inputs.commit([...inputs.recipePins(), pin]);
   }
 
   function remove(): void {
@@ -116,7 +149,14 @@ export function usePlacePins(inputs: PlacePinsInputs) {
     cancel();
     history.value = [...history.value, step()];
     if (inputs.rowPins().some((pin) => pin.child_location_id === id)) removed.value = new Set([...removed.value, id]);
-    inputs.commit(withoutPlace(inputs.recipePins(), id));
+    const house = isHouse(id);
+    // Taking a made place off the map is un-making it: nothing of it has been written.
+    if (made.value.some((place) => place.id === id)) {
+      made.value = made.value.filter((place) => place.id !== id);
+      chosen.value = null;
+    }
+    // A house draft is not in the recipe, so there is nothing to redraw.
+    if (!house) inputs.commit(withoutPlace(inputs.recipePins(), id));
   }
 
   function undo(): void {
@@ -125,7 +165,10 @@ export function usePlacePins(inputs: PlacePinsInputs) {
     cancel();
     history.value = history.value.slice(0, -1);
     removed.value = previous.removed;
-    inputs.commit(previous.pins);
+    made.value = previous.made;
+    if (chosen.value && !places.value.some((place) => place.id === chosen.value)) chosen.value = null;
+    // Making or unmaking a house changes no pin, and a redraw of the same town would only flicker.
+    if (JSON.stringify(previous.pins) !== JSON.stringify(inputs.recipePins())) inputs.commit(previous.pins);
   }
 
   function reset(): void {
@@ -133,6 +176,7 @@ export function usePlacePins(inputs: PlacePinsInputs) {
     chosen.value = null;
     history.value = [];
     removed.value = new Set();
+    made.value = [];
   }
 
   return {
@@ -140,6 +184,9 @@ export function usePlacePins(inputs: PlacePinsInputs) {
     chosen,
     shown,
     removed,
+    made,
+    places,
+    make,
     canUndo: computed(() => history.value.length > 0),
     begin,
     to,

@@ -1,0 +1,81 @@
+/*
+ * "Make this a place" (#1456, decision 8): a building or landmark of the rolled map becomes a child place. It is
+ * a draft on the screen until "Keep this map" writes it.
+ */
+import { randInt, stage } from "@/mapwright/lib/hash";
+import { PLACE_NAME_PARTS } from "@/mapwright/lib/place/placeNameParts";
+import { pointInRing } from "@/mapwright/lib/town/geom";
+import type { LandmarkKind, TownPinKind } from "@/mapwright/public/town";
+import type { DrawnDistrict, Pin, Point } from "@/mapwright/public/types";
+import type { LocationType } from "@/types/location.types";
+
+/** What the DM tapped on the map. */
+export interface PlaceTarget {
+  kind: "house" | "landmark";
+  /** The model's own id of the building or landmark, for telling two taps apart. */
+  id: string;
+  landmark: LandmarkKind | null;
+  /** The name printed beside a landmark; null for a house. */
+  name: string | null;
+  /** Where its pin goes, in the recipe's metres. */
+  at: Point;
+  /** Its outlines, for showing which one was taken. */
+  rings: Point[][];
+}
+
+export const MADE_PLACE_TYPES = ["building", "tavern", "inn", "store", "dungeon", "wilds"] as const satisfies readonly LocationType[];
+export type MadePlaceType = (typeof MADE_PLACE_TYPES)[number];
+
+export interface MadePlace {
+  /** Minted when it is made, so the pin can name it before it is written. */
+  id: string;
+  name: string;
+  location_type: MadePlaceType;
+  /** "Stands since": `locations.era_start`; null when it has always been here. */
+  era_start: number | null;
+  parent_id: string;
+  target: PlaceTarget;
+}
+
+/** The recipe pin of a made landmark; null for a house, which the town generator cannot hold yet. */
+export function landmarkPinFor(made: MadePlace, pinId: string): Pin<TownPinKind> | null {
+  const { kind, landmark, at } = made.target;
+  if (kind !== "landmark" || !landmark) return null;
+  return { id: pinId, kind: landmark, x: at[0], y: at[1], locationId: made.id };
+}
+
+/** The made places a Keep writes: every house, and each landmark whose pin the recipe still holds. */
+export function placesToMake(made: readonly MadePlace[], recipePins: readonly Pin[]): MadePlace[] {
+  const pinned = new Set(recipePins.map((pin) => pin.locationId));
+  return made.filter((place) => place.target.kind === "house" || pinned.has(place.id));
+}
+
+/**
+ * The district the spot stands in, when exactly one district place is pinned inside the drawn ring around it;
+ * otherwise the settlement. A drawn district is a shape and a label: only a pin ties an Atlas place to it.
+ */
+export function parentFor(
+  at: Point,
+  settlementId: string,
+  districts: readonly DrawnDistrict[],
+  childDistricts: readonly { id: string; at: Point }[],
+): string {
+  const found = new Set<string>();
+  for (const { ring } of districts) {
+    if (!pointInRing(ring, at[0], at[1])) continue;
+    const inside = childDistricts.filter((child) => pointInRing(ring, child.at[0], child.at[1]));
+    if (inside.length === 1) found.add(inside[0].id);
+  }
+  const [only, ...others] = found;
+  return only !== undefined && others.length === 0 ? only : settlementId;
+}
+
+const NAME_STAGE = stage("place-name");
+
+/** A free die: the same type and seed always give the same name. */
+export function rollPlaceName(type: MadePlaceType, seed: number): string {
+  const { pattern, a, b } = PLACE_NAME_PARTS[type];
+  return pattern
+    .replace("{a}", a[randInt(seed, NAME_STAGE, 0, 0, a.length)])
+    .replace("{b}", b[randInt(seed, NAME_STAGE, 1, 0, b.length)]);
+}

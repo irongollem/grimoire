@@ -3,7 +3,8 @@
  * map_live, plan_size) are deliberately left alone.
  */
 import { parseMapScale } from "@/lib/locations/mapScale";
-import { keptPins, type ChildPlace } from "@/mapwright/lib/place/pins";
+import type { MadePlace } from "@/mapwright/lib/place/madePlace";
+import { fractionOfPoint, keptPins, type ChildPlace } from "@/mapwright/lib/place/pins";
 import { SHEET_HEIGHT, SHEET_WIDTH } from "@/mapwright/public/ink";
 import { parsePlaceRecipe, stampRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
 import type { View } from "@/mapwright/public/types";
@@ -42,6 +43,8 @@ export interface KeepInput {
   removed?: ReadonlySet<string>;
   /** The places players may see, so that a new pin of one is shown to them. */
   revealed?: ReadonlySet<string>;
+  /** The places made on this screen (`placesToMake`), which are written with this map. */
+  made?: readonly MadePlace[];
   /** The screen's choice; without one the place keeps the unit it has. */
   unit?: MapScale["unit"];
 }
@@ -55,11 +58,38 @@ export interface KeepUpdate {
   map_recipe: Json;
 }
 
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
+/** A made house has no recipe pin to be placed by, so its pin is set where it was tapped, hidden from players. */
+function housePins(made: readonly MadePlace[], view: View): { pins: MapPin[]; clamped: number } {
+  let clamped = 0;
+  const pins = made
+    .filter((place) => place.target.kind === "house")
+    .map((place) => {
+      const at = fractionOfPoint(place.target.at, view);
+      if (at.x < -EDGE || at.x > 1 + EDGE || at.y < -EDGE || at.y > 1 + EDGE) clamped++;
+      return {
+        child_location_id: place.id,
+        child_name: place.name,
+        child_type: place.location_type,
+        child_image_url: null,
+        x: clamp01(at.x),
+        y: clamp01(at.y),
+        visible_to_players: false,
+      };
+    });
+  return { pins, clamped };
+}
+
 export function keepUpdate(input: KeepInput): { update: KeepUpdate; clamped: number } {
   const { row, newUrl, recipe, newView, oldView } = input;
   const unit = input.unit ?? parseMapScale(row.map_scale)?.unit ?? "mi";
   // A pin the recipe holds is set from the recipe, so only the others are carried (and counted) across.
+  const made = input.made ?? [];
   const own = new Set(recipe.town.pins.map((pin) => pin.locationId));
+  // One the row already pins is carried like any other, with whatever the DM has set on it.
+  const pinned = new Set(row.map_pins.map((pin) => pin.child_location_id));
+  const houses = housePins(made.filter((place) => !pinned.has(place.id)), newView);
   const others = row.map_pins.filter((pin) => !own.has(pin.child_location_id));
   const carried = oldView ? carryPins(others, oldView, newView) : { pins: others, clamped: 0 };
   const moved = new Map(carried.pins.map((pin) => [pin.child_location_id, pin]));
@@ -67,7 +97,7 @@ export function keepUpdate(input: KeepInput): { update: KeepUpdate; clamped: num
     carried: row.map_pins.map((pin) => moved.get(pin.child_location_id) ?? pin),
     recipePins: recipe.town.pins,
     removed: input.removed ?? new Set(),
-    places: input.places ?? [],
+    places: [...(input.places ?? []), ...made.map((place) => ({ ...place, image_url: null }))],
     revealed: input.revealed ?? new Set(),
     view: newView,
   });
@@ -76,12 +106,12 @@ export function keepUpdate(input: KeepInput): { update: KeepUpdate; clamped: num
       map_url: newUrl,
       map_motion: null,
       grid_calibration: null,
-      map_pins: placed.pins,
+      map_pins: [...placed.pins, ...houses.pins],
       map_scale: scaleFor(newView, unit),
       // An interface has no index signature, so it does not satisfy Json on its own.
       map_recipe: stampRecipe(recipe, newUrl, newView) as unknown as Json,
     },
-    clamped: carried.clamped + placed.clamped,
+    clamped: carried.clamped + placed.clamped + houses.clamped,
   };
 }
 

@@ -6,6 +6,7 @@ import { onBeforeUnmount, ref, shallowRef } from "vue";
 import { randomSeed } from "@/lib/utils";
 import { SHEET_HEIGHT, SHEET_WIDTH, type Culture, type Decline, type Hand, type MapUnits, type Mood, type Paint } from "@/mapwright/public/ink";
 import { createInkClient, InkSupersededError, type RenderResult } from "@/mapwright/public/inkClient";
+import type { PlaceTarget } from "@/mapwright/lib/place/madePlace";
 import type { PlaceRecipe } from "@/mapwright/public/placeRecipe";
 import type { TownLock, TownRecipe } from "@/mapwright/public/town";
 import type { Point, View } from "@/mapwright/public/types";
@@ -33,7 +34,7 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
   /** The framing kept while the DM paints, so a stroke stays where it was drawn. Null frames on the town. */
   let held: View | null = null;
 
-  function job(of: PlaceRecipe, output: "bitmap" | "png" | "lock", quality: Quality) {
+  function job(of: PlaceRecipe, output: "bitmap" | "png" | "lock" | "hit", quality: Quality) {
     const screenRatio = Math.min(window.devicePixelRatio || 1, 2);
     return {
       recipe: { ...of.town, site: { ...of.town.site, name } },
@@ -146,6 +147,14 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
     return answer.lock;
   }
 
+  /** The building or landmark standing at a point of the map on screen, or within `slopMetres` of it. */
+  async function hitAt(point: Point, slopMetres: number): Promise<PlaceTarget | null> {
+    const of = recipe.value;
+    if (!of) return null;
+    const answer = await client.render({ ...job(of, "hit", "final"), hit: { point, slopMetres } });
+    return answer.hit ?? null;
+  }
+
   /** The sheet as it will be kept, with the recipe and view it was drawn from. */
   async function png(): Promise<{ png: Blob; view: View; recipe: PlaceRecipe }> {
     const of = recipe.value;
@@ -164,5 +173,5 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
     client.dispose();
   });
 
-  return { recipe, units, result, busy, failure, open, close, draw, change, restyle, release, setUnits, reroll, takeLock, png };
+  return { recipe, units, result, busy, failure, open, close, draw, change, restyle, release, setUnits, reroll, takeLock, hitAt, png };
 }

@@ -178,6 +178,24 @@ describe("useTownPreview marks", () => {
     expect(canvas.width).toBe(before);
   });
 
+  it("asks the worker what stands at a point of the recipe on screen, and leaves the picture alone (bug: a tap greys the screen or wipes the map)", async () => {
+    const { preview, canvas } = host();
+    expect(await preview.hitAt([3, 4], 2)).toBeNull();
+    expect(ink.calls).toHaveLength(0);
+    preview.open(recipe, { name: "Ashby", units: "feet" });
+    ink.calls[0].resolve(reply(111));
+    await vi.waitFor(() => expect(preview.busy.value).toBe(false));
+    const shown = preview.result.value;
+    const asked = preview.hitAt([3, 4], 2);
+    expect(preview.busy.value).toBe(false);
+    const job = ink.calls[1].job as unknown as { output: string; hit: unknown; recipe: { seed: number } };
+    expect([job.output, job.hit, job.recipe.seed]).toEqual(["hit", { point: [3, 4], slopMetres: 2 }, recipe.town.seed]);
+    ink.calls[1].resolve({ hit: { id: "h" } });
+    expect(await asked).toEqual({ id: "h" });
+    expect(preview.result.value).toBe(shown);
+    expect(canvas.width).toBe(111);
+  });
+
   it("restyles one mood field and keeps the others (bug: choosing Night resets the season and the water)", async () => {
     const { preview } = host();
     preview.open({ ...recipe, mood: { light: "day", season: "winter", water: "ice" } }, { name: "Oakford", units: "feet" });

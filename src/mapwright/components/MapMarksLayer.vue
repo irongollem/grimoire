@@ -24,6 +24,18 @@
   >
     <g class="text-violet-800">
       <polygon
+        v-for="(ring, index) in outline"
+        :key="index"
+        data-testid="tapped"
+        :points="pointList(ring)"
+        fill="currentColor"
+        fill-opacity="0.2"
+        stroke="currentColor"
+        stroke-width="3"
+        stroke-linejoin="round"
+        vector-effect="non-scaling-stroke"
+      />
+      <polygon
         v-for="lock in lockList"
         :key="lock.id"
         :points="pointList(lock.ring)"
@@ -115,6 +127,7 @@ const {
   canvas,
   view,
   disabled = false,
+  outline = [],
 } = defineProps<{
   locks: MapLocks;
   pins: PlacePins;
@@ -122,6 +135,8 @@ const {
   canvas: HTMLCanvasElement | null;
   view: View;
   disabled?: boolean;
+  /** The outlines of what the DM tapped to make a place of. */
+  outline?: readonly Point[][];
 }>();
 
 const tool = computed(() => {

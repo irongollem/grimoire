@@ -6,7 +6,7 @@ import { ref } from "vue";
 import { useQueryClient } from "@tanstack/vue-query";
 import { useConfirm } from "@/composables/useConfirm";
 import { useImageUpload } from "@/composables/useImageUpload";
-import { LOCATIONS_QUERY_KEY } from "@/composables/locations/useLocations";
+import { LOCATIONS_QUERY_KEY, useCreateLocation, useDeleteLocation } from "@/composables/locations/useLocations";
 import { useToast } from "@/composables/useToast";
 import { deleteLocalMap } from "@/lib/mapImport/localMedia";
 import { MAP_STILL_MAX_PX } from "@/lib/mapImport/mapStill";
@@ -14,6 +14,7 @@ import { reportHandledError } from "@/lib/observability/sentry";
 import { releaseStoredUrl } from "@/lib/storage";
 import { supabase } from "@/lib/supabase";
 import { keepUpdate, replacesForeignPicture } from "@/mapwright/lib/place/keepUpdate";
+import { placesToMake, type MadePlace } from "@/mapwright/lib/place/madePlace";
 import type { ChildPlace } from "@/mapwright/lib/place/pins";
 import { fitsStorage, offersGeneratedMap, parsePlaceRecipe, stampRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
 import type { View } from "@/mapwright/public/types";
@@ -40,13 +41,15 @@ type FreshRow = GuardedRow & Pick<Location, "id" | "updated_at">;
 
 export interface KeepRequest {
   /** The place as it was when the screen opened. */
-  place: GuardedRow & Pick<Location, "id" | "name">;
+  place: GuardedRow & Pick<Location, "id" | "name" | "campaign_id">;
   /** The view the place's picture was kept with, which its pins sit on; null when Mapwright did not draw it. */
   oldView: View | null;
   unit: MapScale["unit"];
   /** The place's children, and those of them the DM took off the map. */
   places?: readonly ChildPlace[];
   removed?: ReadonlySet<string>;
+  /** Places made on the screen, written with the map and not before (decision 8). */
+  made?: readonly MadePlace[];
   draw: () => Promise<{ png: Blob; view: View; recipe: PlaceRecipe }>;
 }
 
@@ -98,6 +101,56 @@ export function useKeepMap() {
   let question: Promise<boolean> | null = null;
   let writing = false;
   let running: Promise<boolean> = Promise.resolve(false);
+  const { mutateAsync: createPlace } = useCreateLocation();
+  const { mutateAsync: deletePlace } = useDeleteLocation();
+  /** Made places that may be on the server already: one not yet on a kept map (its delete failed), or one that is. */
+  const remembered = new Map<string, "orphan" | "kept">();
+
+  /**
+   * Writes the made places, so that no pin of the map names a missing row. `mine` collects those to delete if the
+   * map is not written; an id goes in before its insert, which can land and still report a failure.
+   */
+  async function makePlaces(making: readonly MadePlace[], campaignId: string | null, mine: string[]) {
+    const known = making.filter((made) => remembered.has(made.id)).map((made) => made.id);
+    const there = new Set<string>();
+    if (known.length > 0) {
+      const { data, error } = await supabase.from("locations").select("id").in("id", known);
+      if (error) throw error;
+      for (const found of data) there.add(found.id);
+    }
+    for (const made of making) {
+      if (there.has(made.id)) {
+        if (remembered.get(made.id) === "orphan") mine.push(made.id);
+        continue;
+      }
+      mine.push(made.id);
+      const { id, name, parent_id, location_type, era_start } = made;
+      const insert = { id, name, parent_id, location_type, era_start, campaign_id: campaignId };
+      await createPlace(insert);
+    }
+  }
+
+  /** A write can land and still report a failure (the reply was lost); unsure counts as landed. */
+  async function landed(placeId: string, url: string | null): Promise<boolean> {
+    if (url === null) return false;
+    try {
+      return (await readRow(placeId))?.map_url === url;
+    } catch {
+      return true;
+    }
+  }
+
+  async function unmakePlaces(ids: readonly string[]) {
+    for (const id of ids) {
+      try {
+        await deletePlace(id);
+        remembered.delete(id);
+      } catch (error) {
+        remembered.set(id, "orphan");
+        reportHandledError(error, "mapwright:delete-unkept-place");
+      }
+    }
+  }
 
   /**
    * The DM is leaving mid-Keep. Nothing is written while `ask` is open, and a "yes" means the map is not saved. A
@@ -117,14 +170,27 @@ export function useKeepMap() {
   }
 
   /** Writes over the row just read. False when the DM discards; throws when it cannot be written. */
-  async function write(request: KeepRequest, newUrl: string, drawn: { view: View; recipe: PlaceRecipe }) {
+  async function write(
+    request: KeepRequest,
+    newUrl: string,
+    drawn: { view: View; recipe: PlaceRecipe },
+    mine: string[],
+  ) {
+    const making = placesToMake(request.made ?? [], drawn.recipe.town.pins);
+    const drafts = new Set(making.map((made) => made.id));
     for (let attempt = 0; attempt < 2; attempt++) {
       const row = await readRow(request.place.id);
       const difference = whatChanged(request.place, row);
       if (difference) throw new PlaceChanged(difference);
+      if (attempt === 0 && making.length > 0) {
+        while (question) await question;
+        if (discarded) return null;
+        await makePlaces(making, request.place.campaign_id, mine);
+      }
       const pinned = new Set(row.map_pins.map((pin) => pin.child_location_id));
       const revealed = await partyPlaces(
-        drawn.recipe.town.pins.flatMap((pin) => (pin.locationId && !pinned.has(pin.locationId) ? [pin.locationId] : [])),
+        // A draft is never revealed, so it is not asked about.
+        drawn.recipe.town.pins.flatMap(({ locationId: id }) => (id && !pinned.has(id) && !drafts.has(id) ? [id] : [])),
       );
       const { update, clamped } = keepUpdate({
         row,
@@ -136,6 +202,7 @@ export function useKeepMap() {
         places: request.places,
         removed: request.removed,
         revealed,
+        made: making,
       });
       while (question) await question;
       if (discarded) return null;
@@ -148,7 +215,10 @@ export function useKeepMap() {
         .select("id");
       writing = false;
       if (error) throw error;
-      if (data.length > 0) return { clamped };
+      if (data.length > 0) {
+        for (const id of drafts) remembered.set(id, "kept");
+        return { clamped };
+      }
     }
     throw new Error("The place changed while the map was being saved. Try again.");
   }
@@ -166,6 +236,7 @@ export function useKeepMap() {
     discarded = false;
     let newUrl: string | null = null;
     let written = false;
+    const mine: string[] = [];
     try {
       if (replacesForeignPicture(request.place)) {
         const agreed = await confirm(
@@ -180,7 +251,7 @@ export function useKeepMap() {
       }
       newUrl = await upload(new File([drawn.png], "map.png", { type: "image/png" }));
       if (!newUrl) throw new Error(uploadError.value ?? "The map could not be uploaded.");
-      const outcome = await write(request, newUrl, drawn);
+      const outcome = await write(request, newUrl, drawn, mine);
       if (!outcome) return false;
       written = true;
       // The old picture is released by the server once the row stops naming it (#1422).
@@ -203,6 +274,11 @@ export function useKeepMap() {
         void releaseStoredUrl(newUrl).catch((err: unknown) => reportHandledError(err, "mapwright:release-unkept"));
       }
       writing = false;
+      // A place a kept map may pin stays: a spare place is a smaller harm than a pin naming none.
+      if (!written && mine.length > 0) {
+        if (await landed(request.place.id, newUrl)) for (const id of mine) remembered.set(id, "kept");
+        else await unmakePlaces(mine);
+      }
       keeping.value = false;
     }
   }

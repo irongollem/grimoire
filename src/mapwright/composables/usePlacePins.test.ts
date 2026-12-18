@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { usePlacePins } from "@/mapwright/composables/usePlacePins";
+import type { MadePlace } from "@/mapwright/lib/place/madePlace";
 import type { TownPinKind } from "@/mapwright/public/town";
 import type { Pin, Point, View } from "@/mapwright/public/types";
 import type { MapPin } from "@/types/location.types";
@@ -18,7 +19,7 @@ const atlas: MapPin = {
   visible_to_players: true,
 };
 
-function setup(rowPins: MapPin[] = []) {
+function setup(rowPins: MapPin[] = [], tapped?: (at: Point, slop: number) => void) {
   let pins: Pin<TownPinKind>[] = [];
   const commit = vi.fn((next: Pin<TownPinKind>[]) => {
     pins = next;
@@ -31,6 +32,7 @@ function setup(rowPins: MapPin[] = []) {
     view: () => VIEW,
     commit,
     newId: () => "n1",
+    tapped,
   });
   tool.on.value = true;
   const drag = (...points: Point[]) => {
@@ -108,5 +110,91 @@ describe("putting places on the map", () => {
     tool.remove();
     drag([10, 10]);
     expect([...tool.removed.value]).toEqual([]);
+  });
+});
+
+describe("making a tapped building a place", () => {
+  const house: MadePlace = {
+    id: "new-house",
+    name: "The Eel",
+    location_type: "tavern",
+    era_start: null,
+    parent_id: "town",
+    target: { kind: "house", id: "b1", landmark: null, name: null, at: [100, 100], rings: [] },
+  };
+  const temple: MadePlace = {
+    ...house,
+    id: "new-temple",
+    location_type: "building",
+    target: { kind: "landmark", id: "l1", landmark: "temple", name: "St Edda's", at: [-100, 0], rings: [] },
+  };
+
+  it("asks what stands at a tap only when no place is chosen", () => {
+    // Bug: moving the chosen place also opening the make card, or the card never opening.
+    const tapped = vi.fn();
+    const { tool, drag } = setup([], tapped);
+    drag([100, 100]);
+    expect(tapped).toHaveBeenCalledWith([100, 100], 5);
+    tool.chosen.value = "inn";
+    drag([300, 300]);
+    expect(tapped).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a house's pin out of the recipe, which would clear the house from under it", () => {
+    const { tool, commit, now } = setup();
+    tool.make(house);
+    expect(commit).not.toHaveBeenCalled();
+    expect(now()).toEqual([]);
+    expect(tool.shown.value).toEqual([{ placeId: "new-house", name: "The Eel", at: [100, 100] }]);
+  });
+
+  it("puts a landmark's pin in the recipe, so the town holds it", () => {
+    const { tool, now } = setup();
+    tool.make(temple);
+    expect(now()).toEqual([{ id: "n1", kind: "temple", x: -100, y: 0, locationId: "new-temple" }]);
+  });
+
+  it("does not drag a house's pin off its roof", () => {
+    const { tool, drag, commit } = setup();
+    tool.make(house);
+    drag([100, 100], [300, 300]);
+    expect(tool.shown.value[0].at).toEqual([100, 100]);
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it("lets go of a chosen house pin on a tap elsewhere instead of moving it", () => {
+    const { tool, drag, commit } = setup();
+    tool.make(house);
+    tool.chosen.value = "new-house";
+    drag([300, 300]);
+    expect(commit).not.toHaveBeenCalled();
+    expect(tool.chosen.value).toBeNull();
+  });
+
+  it("un-makes a place taken off the map, and Undo brings the draft back", () => {
+    // Bug: a place taken off still being created on Keep.
+    const { tool } = setup();
+    tool.make(house);
+    tool.chosen.value = "new-house";
+    tool.remove();
+    expect(tool.made.value).toEqual([]);
+    expect(tool.places.value.map((place) => place.id)).toEqual(["inn"]);
+    tool.undo();
+    expect(tool.made.value).toEqual([house]);
+  });
+
+  it("un-makes a place on Undo, a landmark's pin with it", () => {
+    const { tool, now } = setup();
+    tool.make(temple);
+    tool.undo();
+    expect(tool.made.value).toEqual([]);
+    expect(now()).toEqual([]);
+  });
+
+  it("forgets the drafts with the place they were made on", () => {
+    const { tool } = setup();
+    tool.make(house);
+    tool.reset();
+    expect(tool.made.value).toEqual([]);
   });
 });

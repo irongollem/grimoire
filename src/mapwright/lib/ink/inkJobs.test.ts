@@ -13,8 +13,10 @@ import {
 } from "@/mapwright/lib/ink/inkJobs";
 import { fakeMeasurer } from "@/mapwright/lib/ink/opList";
 import type { CanvasLike } from "@/mapwright/lib/ink/render";
+import * as sceneModule from "@/mapwright/lib/ink/scene";
 import { recordingCanvases } from "@/mapwright/lib/ink/testCanvas";
 import { testTown } from "@/mapwright/lib/ink/testTown";
+import type { InkScene } from "@/mapwright/lib/ink/types";
 import { DEFAULT_MOOD } from "@/mapwright/public/ink";
 import type { TownModel } from "@/mapwright/public/town";
 
@@ -135,6 +137,37 @@ describe("the ink runner", () => {
     expect(answer.lock!.buildings.length).toBeGreaterThan(0);
     expect(generate).toHaveBeenCalledTimes(1);
     expect(made).toHaveLength(0);
+  });
+
+  it("says what stands under a point at the recipe's population, and draws nothing", async () => {
+    // Bug: a hit job painting a picture, or looking at the fully grown town instead of the moment on screen.
+    const { run, made } = harness();
+    const temple = testTown().landmarks[0];
+    const hit = { point: temple.at, slopMetres: 2 };
+    expect((await run(job({ ...grownTo(2800), output: "hit", hit }))).hit?.id).toBe(temple.id);
+    expect((await run(job({ ...grownTo(0), output: "hit", hit }))).hit).toBeNull();
+    expect(made).toHaveLength(0);
+  });
+
+  it("does not letter a landmark that is a place, on screen or on the kept picture", async () => {
+    // Bug: the names filtered out of neither or only one output, so players read an unrevealed place's name.
+    const town = testTown();
+    const temple = town.landmarks[0];
+    const pinned: TownModel = { ...town, landmarks: [{ ...temple, pin: "p" }] };
+    const label = town.labels.find((entry) => entry.ref === temple.id)!;
+    /** Whether the drawing tried to letter the temple's name, with room found for it or not. */
+    const lettered = async (locationId: string | undefined, output: "bitmap" | "png") => {
+      const { run } = harness(() => pinned);
+      const pin = { id: "p", kind: "temple" as const, x: temple.at[0], y: temple.at[1], locationId };
+      const scene = vi.spyOn(sceneModule, "buildScene");
+      await run(job({ output, recipe: { ...job().recipe, population: 2800, pins: [pin] } }));
+      const { placed, dropped } = scene.mock.results[0].value as InkScene;
+      scene.mockRestore();
+      return [...placed.map((entry) => entry.id), ...dropped].includes(label.id);
+    };
+    expect(await lettered(undefined, "bitmap")).toBe(true);
+    expect(await lettered("place-1", "bitmap")).toBe(false);
+    expect(await lettered("place-1", "png")).toBe(false);
   });
 
   it("hands the fonts every name it will letter, so a script they cannot draw is reported", async () => {

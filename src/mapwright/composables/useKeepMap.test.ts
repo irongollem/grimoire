@@ -15,16 +15,25 @@ const env = vi.hoisted(() => ({
   readError: null as Error | null,
   audiences: [] as { id: string; audience: string }[],
   audienceError: null as Error | null,
+  asked: [] as string[][],
+  /** What happened on the server, in order. */
+  log: [] as string[],
+  create: vi.fn(),
+  remove: vi.fn(),
+  report: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase", () => ({
   supabase: {
     from: () => ({
       select: () => ({
-        in: async (_column: string, ids: string[]) => ({
-          data: env.audienceError ? null : env.audiences.filter((a) => ids.includes(a.id)),
-          error: env.audienceError,
-        }),
+        in: async (_column: string, ids: string[]) => {
+          env.asked.push(ids);
+          return {
+            data: env.audienceError ? null : env.audiences.filter((a) => ids.includes(a.id)),
+            error: env.audienceError,
+          };
+        },
         eq: () => ({
           single: () => ({ overrideTypes: async () => ({ data: env.rows.shift(), error: env.readError }) }),
         }),
@@ -32,6 +41,7 @@ vi.mock("@/lib/supabase", () => ({
       update: (values: Record<string, unknown>) => {
         const write = { values, filters: [] as [string, unknown][] };
         env.writes.push(write);
+        env.log.push("write");
         const chain = {
           eq: (column: string, value: unknown) => (write.filters.push([column, value]), chain),
           select: async () => env.updates.shift(),
@@ -49,10 +59,14 @@ vi.mock("@/composables/useToast", () => ({
 vi.mock("@/composables/useImageUpload", () => ({
   useImageUpload: () => ({ upload: env.upload, uploadError: { value: null } }),
 }));
-vi.mock("@/composables/locations/useLocations", () => ({ LOCATIONS_QUERY_KEY: "locations" }));
+vi.mock("@/composables/locations/useLocations", () => ({
+  LOCATIONS_QUERY_KEY: "locations",
+  useCreateLocation: () => ({ mutateAsync: env.create }),
+  useDeleteLocation: () => ({ mutateAsync: env.remove }),
+}));
 vi.mock("@/lib/storage", () => ({ releaseStoredUrl: env.release }));
 vi.mock("@/lib/mapImport/localMedia", () => ({ deleteLocalMap: vi.fn() }));
-vi.mock("@/lib/observability/sentry", () => ({ reportHandledError: vi.fn() }));
+vi.mock("@/lib/observability/sentry", () => ({ reportHandledError: env.report }));
 
 const recipe = startingRecipe({ id: "p", locationType: "town", settlementAncestorType: null, climate: null, terrain: null });
 const view = { cx: 0, cy: 0, width: 1000 };
@@ -62,6 +76,7 @@ const place = (over: Record<string, unknown> = {}) => ({
   name: "Ashby",
   location_type: "town" as const,
   is_battle_map: false,
+  campaign_id: "c",
   map_url: null,
   map_pins: [],
   map_scale: null,
@@ -94,6 +109,11 @@ beforeEach(() => {
   env.readError = null;
   env.audiences = [];
   env.audienceError = null;
+  env.asked = [];
+  env.log = [];
+  env.create.mockReset().mockImplementation(async (row: { id: string }) => void env.log.push(`create ${row.id}`));
+  env.remove.mockReset().mockImplementation(async (id: string) => void env.log.push(`delete ${id}`));
+  env.report.mockClear();
 });
 
 describe("useKeepMap", () => {
@@ -288,5 +308,168 @@ describe("useKeepMap", () => {
     expect(await leaving).toBe(true);
     expect(await kept).toBe(true);
     expect(ask).not.toHaveBeenCalled();
+  });
+
+  const draft = (id: string, kind: "house" | "landmark" = "house") => ({
+    id,
+    name: `The ${id}`,
+    location_type: "tavern" as const,
+    era_start: 1200,
+    parent_id: "p",
+    target: { kind, id: `t-${id}`, landmark: kind === "house" ? null : ("mill" as const), name: null, at: [100, 0] as [number, number], rings: [] },
+  });
+  const pinnedRecipe = (id: string) => ({
+    ...recipe,
+    town: { ...recipe.town, pins: [{ id: `p-${id}`, kind: "mill" as const, x: 100, y: 0, locationId: id }] },
+  });
+  const written = () => env.writes[0].values.map_pins as { child_location_id: string; visible_to_players: boolean }[];
+  const ok = () => {
+    env.rows = [row("t1")];
+    env.updates = [{ data: [{ id: "p" }], error: null }];
+  };
+
+  it("creates a made place before the map that pins it, under the settlement's campaign", async () => {
+    // Bug: the row written first, so its pin names a place that does not exist yet.
+    ok();
+    expect(await useKeepMap().keep(request({ made: [draft("gull")] }))).toBe(true);
+    expect(env.log).toEqual(["create gull", "write"]);
+    expect(env.create).toHaveBeenCalledWith({
+      id: "gull",
+      name: "The gull",
+      parent_id: "p",
+      location_type: "tavern",
+      era_start: 1200,
+      campaign_id: "c",
+    });
+    expect(written()).toEqual([expect.objectContaining({ child_location_id: "gull", visible_to_players: false })]);
+  });
+
+  it("keeps a made landmark hidden, without asking whether players may see it", async () => {
+    // Bug: a brand-new id looked up and shown to players on the answer.
+    ok();
+    env.audiences = [{ id: "mill", audience: "party" }];
+    await useKeepMap().keep(
+      request({ made: [draft("mill", "landmark")], draw: async () => ({ png: new Blob(["x"]), view, recipe: pinnedRecipe("mill") }) }),
+    );
+    expect(written()).toEqual([expect.objectContaining({ child_location_id: "mill", visible_to_players: false })]);
+    expect(env.asked).toEqual([]);
+  });
+
+  it("does not create a made landmark the DM took off the map", async () => {
+    // Bug: a place created with no pin anywhere.
+    ok();
+    await useKeepMap().keep(request({ made: [draft("mill", "landmark")] }));
+    expect(env.create).not.toHaveBeenCalled();
+    expect(written()).toEqual([]);
+  });
+
+  it.each([
+    ["the place changed elsewhere", () => (env.rows = [row("t1", { map_url: "theirs" }), row("t1")]), 0],
+    ["the write failed", () => (env.updates = [{ data: null, error: new Error("denied") }]), 1],
+    [
+      "the retry found it changed",
+      () => {
+        env.rows = [row("t1"), row("t2", { map_url: "theirs" })];
+        env.updates = [{ data: [], error: null }];
+      },
+      1,
+    ],
+  ])("leaves no made place behind when %s", async (_why, arrange, creates) => {
+    ok();
+    arrange();
+    expect(await useKeepMap().keep(request({ made: [draft("gull")] }))).toBe(false);
+    expect(env.create).toHaveBeenCalledTimes(creates);
+    expect(env.remove.mock.calls).toEqual(creates ? [["gull"]] : []);
+  });
+
+  it("deletes what it made when the second insert fails", async () => {
+    ok();
+    env.create.mockImplementation(async (row: { id: string }) => {
+      if (row.id === "b") throw new Error("quota");
+    });
+    expect(await useKeepMap().keep(request({ made: [draft("a"), draft("b")] }))).toBe(false);
+    expect(env.remove.mock.calls).toEqual([["a"], ["b"]]);
+    expect(env.writes).toHaveLength(0);
+  });
+
+  it("removes the made places when the DM discards while they are being created", async () => {
+    let created!: () => void;
+    env.create.mockReturnValue(new Promise<void>((resolve) => (created = resolve)));
+    ok();
+    const keeper = useKeepMap();
+    const kept = keeper.keep(request({ made: [draft("gull")] }));
+    await vi.waitFor(() => expect(env.create).toHaveBeenCalled());
+    await keeper.discard(async () => true);
+    created();
+    expect(await kept).toBe(false);
+    expect(env.writes).toHaveLength(0);
+    expect(env.remove).toHaveBeenCalledWith("gull");
+  });
+
+  it("does not insert again a place whose delete failed, and reports it", async () => {
+    // Bug: the retried Keep refused by the server for a duplicate id.
+    // The middle row is the look back after the failed write.
+    env.rows = [row("t1"), row("t1"), row("t1")];
+    env.updates = [{ data: null, error: new Error("denied") }, { data: [{ id: "p" }], error: null }];
+    const failure = new Error("offline");
+    env.remove.mockRejectedValueOnce(failure);
+    const keeper = useKeepMap();
+    expect(await keeper.keep(request({ made: [draft("gull")] }))).toBe(false);
+    expect(env.report).toHaveBeenCalledWith(failure, "mapwright:delete-unkept-place");
+    env.audiences = [{ id: "gull", audience: "nobody" }];
+    expect(await keeper.keep(request({ made: [draft("gull")] }))).toBe(true);
+    expect(env.create).toHaveBeenCalledTimes(1);
+    expect(env.writes[1].values.map_pins).toEqual([expect.objectContaining({ child_location_id: "gull" })]);
+  });
+
+  it("inserts a remembered place again when it is no longer there", async () => {
+    // Bug: the DM removed the leftover by hand, and the next map pins a missing row.
+    // The middle row is the look back after the failed write.
+    env.rows = [row("t1"), row("t1"), row("t1")];
+    env.updates = [{ data: null, error: new Error("denied") }, { data: [{ id: "p" }], error: null }];
+    env.remove.mockRejectedValueOnce(new Error("offline"));
+    const keeper = useKeepMap();
+    await keeper.keep(request({ made: [draft("gull")] }));
+    await keeper.keep(request({ made: [draft("gull")] }));
+    expect(env.create).toHaveBeenCalledTimes(2);
+  });
+
+  it("never deletes a place a kept map already pins", async () => {
+    // Bug: a later Keep failing takes the earlier map's places with it.
+    ok();
+    const keeper = useKeepMap();
+    await keeper.keep(request({ made: [draft("gull")] }));
+    env.rows = [row("t1")];
+    env.updates = [{ data: null, error: new Error("denied") }];
+    env.audiences = [{ id: "gull", audience: "nobody" }];
+    expect(await keeper.keep(request({ made: [draft("gull")] }))).toBe(false);
+    expect(env.create).toHaveBeenCalledTimes(1);
+    expect(env.remove).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the reply to a write that landed was lost", () => env.rows.push(row("t2", { map_url: "new-url" }))],
+    // Every read from the insert on fails.
+    ["the row cannot be read back", () => env.create.mockImplementation(async () => void (env.readError = new Error("offline")))],
+  ])("keeps the made places when %s", async (_why, arrange) => {
+    // Bug: the map on the server pinning places that were then deleted.
+    env.rows = [row("t1")];
+    env.updates = [{ data: null, error: new Error("network") }];
+    env.upload.mockResolvedValue("new-url");
+    arrange();
+    expect(await useKeepMap().keep(request({ made: [draft("gull")] }))).toBe(false);
+    expect(env.remove).not.toHaveBeenCalled();
+  });
+
+  it("creates nothing when the DM discards while the map uploads", async () => {
+    let uploaded!: (url: string) => void;
+    env.upload.mockReturnValue(new Promise((resolve) => (uploaded = resolve)));
+    ok();
+    const keeper = useKeepMap();
+    const kept = keeper.keep(request({ made: [draft("gull")] }));
+    await keeper.discard(async () => true);
+    uploaded("new-url");
+    expect(await kept).toBe(false);
+    expect(env.create).not.toHaveBeenCalled();
   });
 });

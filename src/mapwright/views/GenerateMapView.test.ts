@@ -609,3 +609,57 @@ describe("GenerateMapView: drawing by hand", () => {
     expect(await env.leave[0]({})).toBe(false);
   });
 });
+
+describe("making a tapped building a place", () => {
+  const house = { kind: "house", id: "b1", landmark: null, name: null, at: [0, 0], rings: [] };
+
+  /** Places tool out, the canvas 400 px across 800 m, and a tap at its middle answered with `hit`. */
+  async function tapped(hit: unknown) {
+    const wrapper = screen();
+    await flushPromises();
+    await landWithView();
+    wrapper.get("canvas").element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 282.75 }) as DOMRect;
+    await button(wrapper, "Places").trigger("click");
+    const svg = wrapper.get('[data-testid="marks-layer"]').element;
+    for (const type of ["pointerdown", "pointerup"]) {
+      svg.dispatchEvent(new PointerEvent(type, { pointerId: 1, button: 0, clientX: 200, clientY: 141.375, bubbles: true }));
+    }
+    env.replies.at(-1)?.({ view: VIEW, hit });
+    await flushPromises();
+    return wrapper;
+  }
+
+  it("opens the card for what stands there, and Keep carries the place it made", async () => {
+    env.places = [];
+    const wrapper = await tapped(house);
+    expect(env.jobs.at(-1)).toMatchObject({ output: "hit", hit: { point: [0, 0] } });
+    await button(wrapper, "Tavern").trigger("click");
+    await button(wrapper, "Make it a place").trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).not.toContain("Make this a place");
+    await button(wrapper, "Keep this map").trigger("click");
+    await flushPromises();
+    expect(env.keep).toHaveBeenLastCalledWith(
+      expect.objectContaining({ made: [expect.objectContaining({ location_type: "tavern", parent_id: "p", target: house })] }),
+    );
+  });
+
+  it("asks before leaving with a place made and not kept", async () => {
+    // Bug: a house changes no recipe, so the screen would call itself clean and drop the place.
+    env.places = [];
+    const wrapper = await tapped(house);
+    await button(wrapper, "Make it a place").trigger("click");
+    await flushPromises();
+    await env.leave.at(-1)?.({});
+    expect(env.discard).toHaveBeenCalled();
+  });
+
+  it("shows no card on bare ground, and drops an open one with the tool", async () => {
+    const bare = await tapped(null);
+    expect(bare.text()).not.toContain("Make this a place");
+    const open = await tapped(house);
+    await button(open, "Places").trigger("click");
+    await button(open, "Places").trigger("click");
+    expect(open.text()).not.toContain("Make this a place");
+  });
+});

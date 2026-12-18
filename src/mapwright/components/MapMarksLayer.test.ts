@@ -97,3 +97,12 @@ describe("MapMarksLayer", () => {
     ]);
   });
 });
+
+describe("MapMarksLayer, what was tapped", () => {
+  it("outlines it", async () => {
+    const { wrapper } = pane();
+    expect(wrapper.findAll('[data-testid="tapped"]')).toHaveLength(0);
+    await wrapper.setProps({ outline: [[[0, 0], [1, 0], [1, 1]]] });
+    expect(wrapper.get('[data-testid="tapped"]').attributes("points")).toBe("0,0 1,0 1,1");
+  });
+});
