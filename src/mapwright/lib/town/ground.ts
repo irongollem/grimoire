@@ -9,6 +9,7 @@ import { arcLengths, chaikin, nearestOnPolyline } from "@/mapwright/lib/polyline
 import type { Course } from "@/mapwright/lib/strokes";
 import { compileTerrain, type GroundPin, type Proposal, type Terrain, type TerrainSpec } from "@/mapwright/lib/terrain";
 import { direction } from "@/mapwright/lib/trig";
+import { cliffFaceOf } from "@/mapwright/lib/town/cliffFace";
 import { clamp, lerp, quantise, smoothstep, TOWN_HALF } from "@/mapwright/lib/town/params";
 import type { Ground } from "@/mapwright/lib/town/stageTypes";
 import { BANK_MARGIN, drainPuddles, indexCourses, waterBodies } from "@/mapwright/lib/town/water";
@@ -380,6 +381,7 @@ export function makeGround(recipe: TownRecipe): Ground {
   );
 
   const woods = recipe.strokes.filter((stroke) => stroke.kind === "forest");
+  const onCliff = cliffFaceOf(terrain.cliffs);
 
   /** Every second node, so 16 m, rounded; adding 0 turns -0 into 0, which JSON would not keep. */
   function grid(values: Float32Array, places: number): Grid {
@@ -399,6 +401,7 @@ export function makeGround(recipe: TownRecipe): Ground {
     clear: (x, y) => read(clear, x, y),
     brushedForest: (x, y) =>
       woods.some((stroke) => stroke.paths.some((path) => nearestOnPolyline(path, x, y).distance <= stroke.radius)),
+    cliff: onCliff,
     waterGap: (x, y) => Math.min(rivers.nearest(x, y).gap, still ? read(still, x, y) : Infinity),
     side: (x, y) => {
       const { a, b } = mainLine.nearest(x, y);

@@ -12,6 +12,13 @@ export const DRY_GAP = 2;
 /** Metres between the points tested along a line, so a narrow river is not stepped over. */
 const SAMPLE = 4;
 const GRADE_COST = 6;
+/**
+ * Extra cost of a metre on a cliff's face, over the 1 a level metre costs. A road crosses a face only by a stair,
+ * and a stair is worth some way round: a square crossing is about 24 m of face, as dear as 400 m of level road, so
+ * a road goes round the end of a short cliff and over a long one. A slanting crossing has more face to it, which
+ * is what squares it.
+ */
+const CLIFF_COST = 16;
 
 /** Whether every point along the line, ends included, passes. */
 export function lineClear(points: readonly Point[], ok: (x: number, y: number) => boolean): boolean {
@@ -25,6 +32,22 @@ export function lineClear(points: readonly Point[], ok: (x: number, y: number) =
     }
   }
   return true;
+}
+
+/** Metres of the line that lie on a cliff's face, to the sample step. */
+export function metresOnFace(points: readonly Point[], ground: Ground): number {
+  let metres = 0;
+  for (let i = 1; i < points.length; i++) {
+    const [ax, ay] = points[i - 1];
+    const dx = points[i][0] - ax;
+    const dy = points[i][1] - ay;
+    const length = Math.sqrt(dx * dx + dy * dy);
+    const count = Math.max(1, Math.ceil(length / SAMPLE));
+    for (let k = 0; k < count; k++) {
+      if (ground.cliff(ax + (dx * (k + 0.5)) / count, ay + (dy * (k + 0.5)) / count)) metres += length / count;
+    }
+  }
+  return metres;
 }
 
 /** More nodes either way than the finest search of a sheet has. */
@@ -76,7 +99,8 @@ export function routeOnGround(input: {
       const dry = gapAt(ax, ay, x0, y0) - length >= DRY_GAP;
       if (!lineClear([[x0, y0], [x1, y1]], dry ? free : open)) return Infinity;
       const grade = Math.abs(ground.height(x1, y1) - ground.height(x0, y0)) / length;
-      return 1 + GRADE_COST * grade + (extraCost ? extraCost(x1, y1) : 0);
+      const face = metresOnFace([[x0, y0], [x1, y1]], ground);
+      return 1 + GRADE_COST * grade + (extraCost ? extraCost(x1, y1) : 0) + (face > 0 ? (CLIFF_COST * face) / length : 0);
     },
   });
   if (!result.found) return null;

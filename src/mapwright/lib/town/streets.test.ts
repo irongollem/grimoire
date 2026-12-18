@@ -4,6 +4,7 @@ import { arterials } from "@/mapwright/lib/town/arterials";
 import { segmentHit } from "@/mapwright/lib/town/geom";
 import { landmarkStage } from "@/mapwright/lib/town/landmarkPlans";
 import { tune } from "@/mapwright/lib/town/params";
+import { metresOnFace } from "@/mapwright/lib/town/routes";
 import { makeSettlement, NEVER_RAW } from "@/mapwright/lib/town/settlement";
 import { makeFrame } from "@/mapwright/lib/town/site";
 import type { Context, Corridor, RawLandmark, RawRoad } from "@/mapwright/lib/town/stageTypes";
@@ -254,6 +255,27 @@ describe("growStreets", { timeout: 60_000 }, () => {
     const { roads, notes } = grown(context({ pins }));
     expect(roads.some((r) => r.kind === "spur" && r.points.some(([x, y]) => x === 260 && y === -250))).toBe(true);
     expect(notes).toEqual([{ kind: "pin-unreachable", ref: "island" }]);
+  });
+
+  it("grows no side street onto a cliff's face and crosses it with a spur only square", () => {
+    // Bug: a straight spur to a pin cutting a face at a slant, and side streets walking up the rock.
+    const pins: TownRecipe["pins"] = [{ id: "shack", kind: "place", x: 260, y: -250 }];
+    const ctx = context({ pins });
+    // A face 30 m deep, running north to south, between the pin and the road the spur goes to: the way straight to
+    // it crosses at 45 degrees, 42 m of face, where a square crossing is 30.
+    // The great roads are laid before the face is there, so that what is tested is the streets and the spur.
+    const great = arterials(ctx).roads;
+    ctx.ground = { ...ctx.ground, cliff: (x) => x > 215 && x < 245 };
+    ctx.settlement = makeSettlement({ ...ctx, arterials: great });
+    const { roads } = growStreets({ ctx, arterials: great });
+    const onFace = (p: Point) => ctx.ground.cliff(p[0], p[1]);
+    for (const road of streetsOf(roads)) {
+      // A street may start on the face where a great road crosses it, but never step along or into it.
+      expect(road.points.slice(2).filter(onFace), road.id).toEqual([]);
+    }
+    const spur = roads.find((r) => r.kind === "spur" && r.points.some(([x, y]) => x === 260 && y === -250));
+    expect(spur).toBeDefined();
+    expect(metresOnFace((spur as RawRoad).points, ctx.ground)).toBeLessThanOrEqual(36);
   });
 
   it("starts a street on both sides of the same vertex", () => {

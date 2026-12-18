@@ -33,6 +33,8 @@ export interface Ground {
   /** 0..1: the DM brushed "nothing here". */
   clear(x: number, y: number): number;
   brushedForest(x: number, y: number): boolean;
+  /** Whether a spot is on a brushed cliff's face: nothing is laid there, and a road crosses only by a stair. */
+  cliff(x: number, y: number): boolean;
   /** Metres to the nearest water's edge, 0 or less in water, Infinity when there is none. */
   waterGap(x: number, y: number): number;
   /** Which bank of the main river: 1 or -1, and 1 where there is no river. */

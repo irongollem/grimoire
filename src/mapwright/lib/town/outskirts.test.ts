@@ -165,6 +165,17 @@ describe("the country round a generated town", { timeout: 60_000 }, () => {
     expect(stuck).toEqual([]);
   });
 
+  it("lays no field strip on a cliff's face, even where the face lies between the field's samples", () => {
+    // Bug: a field asked only at its corners and middle, with a face narrower than the field running between them.
+    const face = (_x: number, y: number) => y > 118 && y < 142;
+    const fields = make({ ground: ground({}, { cliff: face }), frame: frame(1.5, 0.8) }).fields;
+    expect(fields.length).toBeGreaterThan(0);
+    expect(fields.flatMap((f) => f.strips.flat()).filter(([x, y]) => face(x, y))).toEqual([]);
+    // Without the face the same ground has fields over that band, or the test shows nothing.
+    const bare = make({ frame: frame(1.5, 0.8) }).fields;
+    expect(bare.flatMap((f) => f.strips.flat()).filter(([x, y]) => face(x, y)).length).toBeGreaterThan(0);
+  });
+
   it("fills a forest brushed inside the town with trees", () => {
     // Bug: woods were only planted past the streets, so a brushed forest in town got a handful of lone trees.
     const disc = { x: 90, y: 90, r: 84 };

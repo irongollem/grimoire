@@ -262,6 +262,8 @@ function makeFields(input: Input, houses: readonly Footprint[]): { fields: Field
       }
       // A small brushed forest can sit wholly inside the outline, so the strips are asked too.
       if (strips.some((strip) => strip.some(([x, y]) => ground.brushedForest(x, y)))) continue;
+      // A cliff's face is bare rock: a face narrower than the field lies between the ring's samples, but not the strips'.
+      if (strips.some((strip) => strip.some(([x, y], k) => ground.cliff(x, y) || (k > 0 && ground.cliff((x + strip[k - 1][0]) / 2, (y + strip[k - 1][1]) / 2))))) continue;
       for (let li = every; li < count; li += every) hedges.push({ born, gone, points: strips[li - 1] });
       fields.push({ born, gone, ring, strips, shade: rand01(seed, FIELD_SHADE, gi, gj) });
     }

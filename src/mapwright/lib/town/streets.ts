@@ -214,7 +214,8 @@ export function growStreets(input: { ctx: Context; arterials: readonly RawRoad[]
       (r) => distance([r.x, r.y], door.at) >= r.r && distance([r.x, r.y], bp) >= r.r,
     );
     const blocked = (x: number, y: number) => reserves.some((r) => distance([r.x, r.y], [x, y]) < r.r);
-    const ok = (x: number, y: number) => ground.waterGap(x, y) >= DRY_GAP && !blocked(x, y);
+    // A straight spur keeps off a cliff's face; one that has to cross goes by the route, which squares it.
+    const ok = (x: number, y: number) => ground.waterGap(x, y) >= DRY_GAP && !blocked(x, y) && !ground.cliff(x, y);
 
     let line: Point[];
     if (lineClear([from, bp], ok)) {
@@ -314,6 +315,8 @@ export function growStreets(input: { ctx: Context; arterials: readonly RawRoad[]
       if (!settlement.canBuild(q[0], q[1]) || settlement.raw(q[0], q[1]) > EDGE_RAW) break;
       // canBuild is only good to about 10 m, so water and reserves are asked exactly too.
       if (ground.waterGap(q[0], q[1]) < WATER_GAP) break;
+      // A side street stops at a cliff's face; only the great roads and the routed spurs go over one.
+      if (ground.cliff(q[0], q[1])) break;
       if (claims.reserves.some((c) => distance([c.x, c.y], q) < c.r + 3) || inPlaza(q[0], q[1], 2)) break;
       if (settlement.open(q[0], q[1]) || crossesWall(p, q) || nearWall(q)) break;
 
@@ -345,7 +348,7 @@ export function growStreets(input: { ctx: Context; arterials: readonly RawRoad[]
         // Another road may lie between here and the one snapped to.
         joint = firstHit(p, joint.point, () => false) ?? joint;
         const to = joint.point;
-        const dry = lineClear([p, to], (x, y) => ground.waterGap(x, y) >= DRY_GAP);
+        const dry = lineClear([p, to], (x, y) => ground.waterGap(x, y) >= DRY_GAP && !ground.cliff(x, y));
         // The road snapped to may itself run over the market place or an open place.
         if (!dry || crossesWall(p, to) || inPlaza(to[0], to[1], 0) || settlement.open(to[0], to[1])) return;
         if (distance(p, to) >= 0.5) points.push(to);

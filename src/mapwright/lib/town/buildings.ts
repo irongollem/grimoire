@@ -327,6 +327,14 @@ export function buildHouses(input: { ctx: Context; roads: readonly RawRoad[] }):
     }
   }
 
+  function onFace(b: Box): boolean {
+    for (const [u, v] of [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const [x, y] = local(b, u * b.halfW, v * b.halfD);
+      if (ground.cliff(x, y)) return true;
+    }
+    return false;
+  }
+
   // Crofts come after every house of their pass, so a garden never pushes a neighbour's house away.
   function croftFor(house: Placed): Box | null {
     const { box, side, gap } = house;
@@ -342,6 +350,8 @@ export function buildHouses(input: { ctx: Context; roads: readonly RawRoad[] }):
       const croft = { x, y, cos: box.cos, sin: box.sin, halfW, halfD: depth / 2 };
       if (ground.waterGap(x, y) < depth * 0.7 + 3) continue;
       if (!settlement.canBuild(x, y)) continue;
+      // A garden is not dug into a cliff's face: its middle, corners and the middles of its sides are asked.
+      if (onFace(croft)) continue;
       const clear = { wall: 6 + depth / 2, reserve: 0.6 * depth, plaza: 0.6 * depth, road: CROFT_ROAD_CLEAR };
       if (taken(croft, clear) || crofts.overlaps(croft)) continue;
       // Its own house and wing stand against it; any other house is in the way.

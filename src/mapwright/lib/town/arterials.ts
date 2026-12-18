@@ -6,7 +6,7 @@ import { rand01, stage } from "@/mapwright/lib/hash";
 import { nearestOnPolyline, chaikin, resample } from "@/mapwright/lib/polyline";
 import { segmentHit, simplify } from "@/mapwright/lib/town/geom";
 import { idAt, lerp, radiusToRaw, rawToRadius } from "@/mapwright/lib/town/params";
-import { lineClear, routeOnGround, DRY_GAP } from "@/mapwright/lib/town/routes";
+import { lineClear, metresOnFace, routeOnGround, DRY_GAP } from "@/mapwright/lib/town/routes";
 import type { LandContext, RawRoad } from "@/mapwright/lib/town/stageTypes";
 import { valueNoise2 } from "@/mapwright/lib/town/valueNoise";
 import { angleOf, direction } from "@/mapwright/lib/trig";
@@ -72,7 +72,8 @@ export function arterials(ctx: LandContext): { roads: RawRoad[]; bridges: Bridge
     const b2: Point = [crossing[0] - frame.nrm[0] * reach, crossing[1] - frame.nrm[1] * reach];
     const ok = clearFor(frame.centre);
     const straight: Point[] = [frame.centre, b1];
-    const line = lineClear(straight, ok)
+    // Straight only if it keeps off a cliff's face: a road over one is routed, so it pays for the stair.
+    const line = lineClear(straight, (x, y) => ok(x, y) && !ground.cliff(x, y))
       ? straight
       : routeOnGround({ ground, from: frame.centre, to: b1, lod: LOD, blocked: blockedFrom(frame.centre) });
     const bridgeId = idAt("art-bridge", crossing[0], crossing[1]);
@@ -130,7 +131,7 @@ export function arterials(ctx: LandContext): { roads: RawRoad[]; bridges: Bridge
       const d = distance(here, p);
       if (d > ARRIVE || d > bestDistance) return;
       if (best && d === bestDistance && !(p[0] < best[0] || (p[0] === best[0] && p[1] < best[1]))) return;
-      if (!lineClear([here, p], ok)) return;
+      if (!lineClear([here, p], (x, y) => ok(x, y) && !ground.cliff(x, y))) return;
       best = p;
       bestDistance = d;
     };
@@ -189,9 +190,11 @@ export function arterials(ctx: LandContext): { roads: RawRoad[]; bridges: Bridge
   /** Thinned and rounded as the order slider says, but never so far that it enters water or a reserve. */
   function smooth(line: Point[], ok: (x: number, y: number) => boolean): Point[] {
     const tolerance = lerp(6, 48, order);
+    // Rounding must not slant the road over a cliff's face, which the route crossed where it was cheapest.
+    const face = metresOnFace(line, ground);
     for (const t of [tolerance, tolerance / 2, tolerance / 4, 0]) {
       const out = resample(chaikin(simplify(line, t), 2), ROAD_STEP);
-      if (lineClear(out, ok)) return out;
+      if (lineClear(out, ok) && metresOnFace(out, ground) <= face) return out;
     }
     return resample(line, ROAD_STEP);
   }
@@ -266,8 +269,11 @@ export function arterials(ctx: LandContext): { roads: RawRoad[]; bridges: Bridge
     if (distance(end, meet) > 0.01) path.push(meet);
     else path[path.length - 1] = meet;
     path.reverse();
-    const line = shape(smooth(path, passable));
+    const smoothed = smooth(path, passable);
+    const line = shape(smoothed);
     if (!lineClear(line, ok)) return null;
+    // Bending the road round a reserve must not slant it over a cliff's face: it is routed round the reserve instead.
+    if (metresOnFace(line, ground) > metresOnFace(smoothed, ground) + 1) return null;
     const out = joined(line);
     return out.length > 1 ? out : null;
   }
