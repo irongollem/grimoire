@@ -6,8 +6,8 @@
  * great road reroutes it, and a fully grown city ripples further (streets grow one after another and its walls
  * are sized from the whole sheet's ground); neither is held here.
  *
- * Lone trees are not compared: a stroke does add and drop some of them well away from it (the generator leaves a
- * tree out where a wall or a reserve takes its spot, and those move with the whole sheet).
+ * Woods and lone trees are compared over the fully grown town's sheet, whatever the population compared: a tree
+ * that comes or goes far from the brush is the same leak as a house that does.
  *
  * Only things on the map at the population compared count (the `born` filter), and `born` itself is never
  * compared: lib/town/clock.ts ranks every house of the town in one list, so
@@ -20,7 +20,7 @@ import { CLIFF_FACE, CLIFF_TAIL } from "@/mapwright/lib/strokes";
 import { generateTown } from "@/mapwright/lib/town/generate";
 import { sheetFor } from "@/mapwright/lib/town/view";
 import { ringCentroid } from "@/mapwright/lib/town/geom";
-import { bornForPopulation } from "@/mapwright/lib/town/params";
+import { MAX_SOULS, bornForPopulation } from "@/mapwright/lib/town/params";
 import { TREE_KINDS, type TownModel, type TownRecipe } from "@/mapwright/public/town";
 import type { Point, Stroke, TownStrokeKind } from "@/mapwright/public/types";
 
@@ -93,8 +93,11 @@ function trees(model: TownModel, kind: (typeof TREE_KINDS)[number]): Thing[] {
   return out;
 }
 
+/** Born past every house: the sheet of the fully grown town. */
+const FULLY_GROWN = bornForPopulation(MAX_SOULS);
+
 function onSheet(model: TownModel, [x, y]: Point): boolean {
-  const view = sheetFor(model, bornForPopulation(TOWN), SHEET_WIDTH / SHEET_HEIGHT);
+  const view = sheetFor(model, FULLY_GROWN, SHEET_WIDTH / SHEET_HEIGHT);
   return Math.abs(x - view.cx) <= view.width / 2 && Math.abs(y - view.cy) <= (view.width / 2) * (SHEET_HEIGHT / SHEET_WIDTH);
 }
 
@@ -112,8 +115,9 @@ const LAYERS: Record<string, (model: TownModel) => Thing[]> = {
   wall: (m) => m.walls.map((w) => ({ id: w.id, born: w.born, points: w.runs.flat() })),
   water: (m) => m.water.map((w) => ({ id: w.id, born: 0, points: w.area.flat() })),
   field: (m) => m.outskirts.fields.map((f) => ({ id: JSON.stringify(f.ring), born: f.born, points: f.ring })),
-  // Woods as far as the sheet shows them: far off it, a wall ring sized from the whole sheet's ground still moves.
+  // As far as the sheet of the grown town shows them: far off it, a wall ring sized from the whole ground still moves.
   wood: (m) => trees(m, "wood").filter((t) => onSheet(m, t.points[0])),
+  lone: (m) => trees(m, "lone").filter((t) => onSheet(m, t.points[0])),
   orchard: (m) => trees(m, "orchard"),
 };
 
