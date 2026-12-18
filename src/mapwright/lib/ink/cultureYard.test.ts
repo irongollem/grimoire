@@ -188,11 +188,11 @@ describe("what grows beside the houses", () => {
     const list = createOpList();
     const drawn = (culture: Culture) => {
       const ops = createOpList();
-      inkRoofs({ town, t: 1, sheet, hand: HAND_SPECS.surveyor, mood: moodSpec(DEFAULT_MOOD, HAND_SPECS.surveyor), culture, pen: spyPen(), brush: nullBrush, furniture, quality: "final" }, ops);
+      inkRoofs({ town, t: 1, sheet, hand: HAND_SPECS.surveyor, mood: moodSpec(DEFAULT_MOOD, HAND_SPECS.surveyor), culture, decline: "none", pen: spyPen(), brush: nullBrush, furniture, quality: "final" }, ops);
       return ops.layers.ink.filter((op) => op.t === "discs").length;
     };
     expect(drawn("elven")).toBe(drawn("dwarven"));
-    expect(() => inkRoofs({ town, t: 1, sheet, hand: HAND_SPECS.surveyor, mood: moodSpec(DEFAULT_MOOD, HAND_SPECS.surveyor), culture: "elven", pen: spy, brush: nullBrush, furniture, quality: "final" }, list)).not.toThrow();
+    expect(() => inkRoofs({ town, t: 1, sheet, hand: HAND_SPECS.surveyor, mood: moodSpec(DEFAULT_MOOD, HAND_SPECS.surveyor), culture: "elven", decline: "none", pen: spy, brush: nullBrush, furniture, quality: "final" }, list)).not.toThrow();
   });
 });
 

@@ -29,6 +29,7 @@ const stored = (town: object = {}, rest: object = {}) => ({
   paint: "flat",
   mood: { light: "night", season: "winter", water: "ice" },
   culture: "elven",
+  decline: "waning",
   town: { seed: 7, ...town },
   ...rest,
 });
@@ -64,12 +65,13 @@ describe("parsePlaceRecipe", () => {
   });
 
   it("fills what is missing (bug: a slider reads undefined or NaN and the town comes out empty)", () => {
-    expect(parsePlaceRecipe(stored({ sprawl: NaN, population: -5, order: "x" }, { hand: "crayon", paint: 3, mood: 4, culture: "orcish" }))).toEqual({
+    expect(parsePlaceRecipe(stored({ sprawl: NaN, population: -5, order: "x" }, { hand: "crayon", paint: 3, mood: 4, culture: "orcish", decline: "gone" }))).toEqual({
       maker: "town",
       hand: "surveyor",
       paint: "watercolour",
       mood: { light: "day", season: "summer", water: "water" },
       culture: "human",
+      decline: "none",
       town: {
         seed: 7,
         strokes: [],
@@ -257,6 +259,24 @@ describe("the mood of a recipe", () => {
   it("round-trips through what the database holds (bug: keeping a map drops its mood)", () => {
     const recipe = parsePlaceRecipe(stored())!;
     expect(parsePlaceRecipe(JSON.parse(JSON.stringify(recipe)))!.mood).toEqual({ light: "night", season: "winter", water: "ice" });
+  });
+});
+
+describe("the decline of a recipe", () => {
+  const decline = (d: unknown, rest: object = {}) => parsePlaceRecipe(stored({}, { decline: d, ...rest }))!;
+
+  it("reads a recipe stored before decline as none, and an unknown step as none (bug: an old map comes back in ruins, or throws)", () => {
+    const old = stored() as Record<string, unknown>;
+    delete old.decline;
+    expect(parsePlaceRecipe(old)!.decline).toBe("none");
+    expect(decline("rubble").decline).toBe("none");
+    expect(decline("ruined", { culture: "orcish" })).toMatchObject({ decline: "ruined", culture: "human" });
+  });
+
+  it("round-trips every step through what the database holds (bug: keeping a map drops its ruin)", () => {
+    for (const d of ["none", "waning", "ruined", "abandoned"] as const) {
+      expect(parsePlaceRecipe(JSON.parse(JSON.stringify(decline(d))))!.decline).toBe(d);
+    }
   });
 });
 

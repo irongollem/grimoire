@@ -35,6 +35,18 @@ export type Culture = (typeof CULTURES)[number];
 /** What a recipe without a culture draws: the drawing before cultures existed. */
 export const DEFAULT_CULTURE: Culture = "human";
 
+/**
+ * How far the place has fallen. A way to draw the same town, never a change to it: none (today's drawing), waning
+ * (lived-in but thinning: some roofs patched or gone, gardens to scrub, fewer lit windows), ruined (many roofless
+ * shells, broken wall runs, rubble and overgrowth, bridges broken) and abandoned (mostly shells and foundations,
+ * roads fading into grass, trees inside the walls). Landmarks decay last.
+ */
+export const DECLINES = ["none", "waning", "ruined", "abandoned"] as const;
+export type Decline = (typeof DECLINES)[number];
+
+/** What a recipe without a decline draws: the drawing before decline existed. */
+export const DEFAULT_DECLINE: Decline = "none";
+
 export type MapUnits = "feet" | "metres";
 
 export interface InkPin {
@@ -50,6 +62,7 @@ export interface InkOptions {
   paint: Paint;
   mood: Mood;
   culture: Culture;
+  decline: Decline;
   units: MapUnits;
   labels: boolean;
   furniture: boolean;

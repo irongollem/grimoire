@@ -4,6 +4,7 @@
  * before it is drawn, so a nave and its transept cross as one building. Enclosures are walls, drawn by the walls' own code. What a landmark is made of is read
  * from the part's role; nothing here knows a kind by name.
  */
+import { gapSkips, landmarkFalls, rubbleIn } from "@/mapwright/lib/ink/declineBuildings";
 import { rand01, stage } from "@/mapwright/lib/hash";
 import type { Roofing } from "@/mapwright/lib/ink/inkRoofs";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
@@ -94,7 +95,7 @@ function planks(roofing: Roofing, ring: readonly Point[], key: number): void {
   }
 }
 
-function drawPart(roofing: Roofing, landmark: Landmark, source: BuildingPart, index: number): void {
+function drawPart(roofing: Roofing, landmark: Landmark, source: BuildingPart, index: number, fallen: boolean): void {
   const { sheet, pen } = roofing.input;
   const look = ROLES[source.role] ?? FALLBACK;
   const part = enlarged(roofing, source);
@@ -104,10 +105,11 @@ function drawPart(roofing: Roofing, landmark: Landmark, source: BuildingPart, in
   const { detail } = roofing.measure(ring);
 
   roofing.shadow(ring, look.reach);
-  roofing.wash(base, look.pigment, look.strength);
+  // A fallen landmark keeps its parts and its colour, thinner: a temple is still a cross of nave and transept, its roof gone.
+  roofing.wash(base, look.pigment, fallen ? look.strength * 0.55 : look.strength);
   roofing.erase(base);
   if (look.kind === "roof") {
-    roofing.part(part, { detail, hip: false, weight: look.weight, id: "landmark" }, key);
+    roofing.part(part, { detail: fallen ? "mini" : detail, hip: false, weight: look.weight, id: "landmark" }, key);
   } else if (look.kind === "crossed" && ring.length === 4 && detail !== "mini") {
     const x = (p: Point) => [sheet.x(p[0]), sheet.y(p[1])] as const;
     for (const [i, j] of [
@@ -131,7 +133,10 @@ function drawPart(roofing: Roofing, landmark: Landmark, source: BuildingPart, in
   } else if (look.kind === "planks" && ring.length === 4 && detail === "full" && !roofing.draft) {
     planks(roofing, ring, key);
   }
-  pen.edges(roofing.outline(ring), true, { id: "landmark", weight: look.weight, key });
+  const { decline } = roofing.input;
+  const gaps = fallen && decline ? gapSkips(sheet.seed, decline, `landmark:${landmark.id}:${index}`, ring.length, 0.5) : undefined;
+  pen.edges(roofing.outline(ring), true, { id: "landmark", weight: look.weight, key }, gaps);
+  if (fallen && detail !== "mini") rubbleIn(pen, sheet.seed, ring, (m) => sheet.x(m), (m) => sheet.y(m), 3, key);
   roofing.commit();
 }
 
@@ -179,13 +184,14 @@ function drawGraves(roofing: Roofing, landmark: Landmark): void {
 }
 
 export function inkLandmarks(roofing: Roofing): void {
-  const { town, sheet } = roofing.input;
+  const { town, sheet, decline } = roofing.input;
   for (const landmark of town.landmarks) {
     const stage = landmark.stages[landmark.stages.length - 1];
     if (!stage || !sheet.visible(landmark.at[0], landmark.at[1], landmark.radius + 20)) continue;
     if (stage.mound) drawMound(roofing, landmark, stage.mound);
     if (stage.enclosure) drawEnclosure(roofing, landmark, stage.enclosure);
     if (landmark.kind === "temple" && sheet.k > 1.1) drawGraves(roofing, landmark);
-    stage.parts.forEach((part, index) => drawPart(roofing, landmark, part, index));
+    const fallen = landmarkFalls(sheet.seed, decline, landmark.id);
+    stage.parts.forEach((part, index) => drawPart(roofing, landmark, part, index, fallen));
   }
 }

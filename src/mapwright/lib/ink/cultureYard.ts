@@ -7,6 +7,7 @@
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import type { Roofing } from "@/mapwright/lib/ink/inkRoofs";
+import { houseState, scrubAt, scrubStanding } from "@/mapwright/lib/ink/declineBuildings";
 import { frameAt, ringFrame } from "@/mapwright/lib/ink/cultureBuildings";
 import { insideRings } from "@/mapwright/lib/ink/inkGeometry";
 import { waterArea } from "@/mapwright/lib/ink/inkWater";
@@ -252,7 +253,7 @@ function blob(seed: Seed, x: number, y: number, r: number, key: number): number[
 
 /** Elven trees and halfling gardens beside the houses of the town, in plan. */
 export function inkCultureYards(roofing: Roofing, town: TownModel, t: number): void {
-  const { sheet, hand, pen, brush, furniture, mood, culture } = roofing.input;
+  const { sheet, hand, pen, brush, furniture, mood, culture, decline } = roofing.input;
   if (YARD_SHARE[culture] === 0) return;
   const { k, seed } = sheet;
   if (k < YARD_FROM) return;
@@ -271,6 +272,11 @@ export function inkCultureYards(roofing: Roofing, town: TownModel, t: number): v
       const spot = yardSpot(building, seed, r, taken, 0, lots.get(building.lot));
       if (!spot) continue;
       const sr = r * k;
+      if (decline && houseState(seed, decline, building.id) !== "whole") {
+        // The garden of a house that has fallen has gone to scrub.
+        scrubAt(pen, seed, sheet.x(spot[0]), sheet.y(spot[1]), Math.max(2, sr * 1.4), keyAt(spot[0], spot[1], 14));
+        continue;
+      }
       if (sr >= WHOLE) furniture.tree(pen, roofing.brush, sheet.x(spot[0]), sheet.y(spot[1]), sr, hand.tree, keyAt(spot[0], spot[1], 11), mood);
       else dots.push(sheet.x(spot[0]), sheet.y(spot[1]), Math.max(0.6, sr));
       continue;
@@ -283,6 +289,10 @@ export function inkCultureYards(roofing: Roofing, town: TownModel, t: number): v
     const key = keyAt(spot[0], spot[1], 12);
     const units = r * k;
     if (units < SPECK) continue;
+    if (decline && houseState(seed, decline, building.id) !== "whole") {
+      scrubAt(pen, seed, x, y, Math.max(2, units * 1.2), key);
+      continue;
+    }
     if (units < PATCH) {
       // A garden seen from far is a green speck: one disc in the batch.
       shrubs.push(x, y, Math.max(0.8, units * 0.8));
@@ -342,7 +352,7 @@ function boxGrid(boxes: readonly Box[]): { overlaps(box: Box): boolean; add(box:
  * the free ground the plan uses, and only where no standing thing's box is.
  */
 export function yardStandings(input: DrawInput, houses: readonly { building: Building; size: number }[], out: Standing[]): void {
-  const { town, sheet, t, culture } = input;
+  const { town, sheet, t, culture, decline } = input;
   if (YARD_SHARE[culture] === 0 || !houses.length) return;
   const { seed, k } = sheet;
   if (k < YARD_FROM) return;
@@ -361,7 +371,8 @@ export function yardStandings(input: DrawInput, houses: readonly { building: Bui
       const [x, y] = [sheet.x(spot[0]), sheet.y(spot[1])];
       const key = keyAt(spot[0], spot[1], 13);
       const id = `yard:${building.id}`;
-      const made = culture === "elven" ? treeStanding(id, spot, x, y, r, key, "whole") : shrubStanding(id, spot, x, y, r * 0.8, key);
+      const fallen = decline && houseState(seed, decline, building.id) !== "whole";
+      const made = fallen ? scrubStanding(id, spot, x, y, r * 0.8, key) : culture === "elven" ? treeStanding(id, spot, x, y, r, key, "whole") : shrubStanding(id, spot, x, y, r * 0.8, key);
       if (grid.overlaps(made.box)) continue;
       thing = made;
       break;

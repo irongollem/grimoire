@@ -3,7 +3,7 @@
  * units, purely; `renderScene` plays the list on a canvas. Tests read the list and never need a canvas.
  */
 import type { Label, TownBand, TownModel } from "@/mapwright/public/town";
-import type { Culture, InkPin, MapUnits } from "@/mapwright/public/ink";
+import type { Culture, Decline, InkPin, MapUnits } from "@/mapwright/public/ink";
 import type { Point, Seed, View } from "@/mapwright/public/types";
 import type { HandSpec } from "@/mapwright/lib/ink/hands";
 import type { FontSet } from "@/mapwright/lib/ink/fonts";
@@ -206,6 +206,8 @@ export interface DrawInput {
   mood: MoodSpec;
   /** The builders' culture: how buildings, furniture and lettering are drawn. */
   culture: Culture;
+  /** How far the place has fallen: which buildings are shells, which walls broken, what has grown over. */
+  decline: Decline;
   pen: Pen;
   brush: Brush;
   furniture: Furniture;

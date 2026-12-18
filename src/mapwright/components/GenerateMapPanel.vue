@@ -68,12 +68,14 @@ import ChoiceRow, { type Choice } from "@/mapwright/components/ChoiceRow.vue";
 import RecipeSlider from "@/mapwright/components/RecipeSlider.vue";
 import {
   CULTURES,
+  DECLINES,
   HANDS,
   LIGHTS,
   PAINTS,
   SEASONS,
   WATER_KINDS,
   type Culture,
+  type Decline,
   type Hand,
   type Light,
   type MapUnits,
@@ -96,7 +98,7 @@ const { recipe, units, disabled = false, standing = null } = defineProps<{
 
 const emit = defineEmits<{
   change: [patch: Partial<TownRecipe>, quality: "draft" | "final"];
-  restyle: [patch: { hand?: Hand; paint?: Paint; culture?: Culture; mood?: Partial<Mood> }];
+  restyle: [patch: { hand?: Hand; paint?: Paint; culture?: Culture; decline?: Decline; mood?: Partial<Mood> }];
   units: [units: MapUnits];
 }>();
 
@@ -152,6 +154,12 @@ const lookRows = computed<Choice[]>(() => [
     value: recipe.culture as string,
     options: options<string>(CULTURES),
     pick: (value: string) => emit("restyle", { culture: value as Culture }),
+  },
+  {
+    label: "Decline",
+    value: recipe.decline as string,
+    options: options<string>(DECLINES),
+    pick: (value: string) => emit("restyle", { decline: value as Decline }),
   },
   {
     label: "Light",

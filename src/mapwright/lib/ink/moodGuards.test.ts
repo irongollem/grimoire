@@ -26,7 +26,7 @@ const grown = generateTown({
 
 const draw = (hand: Hand, paint: Paint, mood: Partial<Mood> = {}, model: TownModel = grown, souls = 600): InkScene => {
   const t = bornForPopulation(souls);
-  const options: InkOptions = { hand, paint, mood: { ...DEFAULT_MOOD, ...mood }, culture: "human", units: "feet", labels: true, furniture: true, pins: [], title: {} };
+  const options: InkOptions = { hand, paint, mood: { ...DEFAULT_MOOD, ...mood }, culture: "human", decline: "none", units: "feet", labels: true, furniture: true, pins: [], title: {} };
   return buildScene({ model, t, view: sheetFor(model, t, SIZE.width / SIZE.height), size: SIZE, seed: 7, options, measure: fakeMeasurer });
 };
 
@@ -54,7 +54,7 @@ function lightsOf(model: TownModel, light: Light): Op[] {
   const spec = moodSpec({ ...DEFAULT_MOOD, light }, HAND_SPECS.surveyor);
   const sheet = makeSheet(TEST_VIEW, SIZE, TEST_SEED);
   const list = createOpList();
-  inkLights({ town: model, t: 1, sheet, hand: spec.hand, mood: spec, pen: createPen(spec.hand, sheet), brush: createBrush(PAINT_SPECS.flat, spec, sheet), furniture: proceduralFurniture, culture: "human" }, list);
+  inkLights({ town: model, t: 1, sheet, hand: spec.hand, mood: spec, pen: createPen(spec.hand, sheet), brush: createBrush(PAINT_SPECS.flat, spec, sheet), furniture: proceduralFurniture, culture: "human", decline: "none" }, list);
   return list.layers.ink;
 }
 

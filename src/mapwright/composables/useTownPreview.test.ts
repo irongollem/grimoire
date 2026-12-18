@@ -186,6 +186,14 @@ describe("useTownPreview marks", () => {
     expect((ink.calls[ink.calls.length - 1].job as unknown as { options: { mood: unknown } }).options.mood).toEqual({ light: "night", season: "winter", water: "ice" });
   });
 
+  it("restyles the decline alone and draws it (bug: choosing Ruined resets the culture, or never reaches the ink)", () => {
+    const { preview } = host();
+    preview.open({ ...recipe, culture: "dwarven" }, { name: "Oakford", units: "feet" });
+    preview.restyle({ decline: "ruined" });
+    expect(preview.recipe.value).toMatchObject({ decline: "ruined", culture: "dwarven" });
+    expect((ink.calls[ink.calls.length - 1].job as unknown as { options: { decline: unknown } }).options.decline).toBe("ruined");
+  });
+
   it("restyles the culture alone (bug: choosing Elven resets the hand, the paint or the mood)", () => {
     const { preview } = host();
     preview.open({ ...recipe, hand: "quill", mood: { light: "night", season: "winter", water: "ice" } }, { name: "Oakford", units: "feet" });

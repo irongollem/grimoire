@@ -35,7 +35,7 @@ function drawn(trees: number[], width: number, paint: Paint = "watercolour") {
       t: 1,
       sheet,
       hand,
-      mood: moodSpec(DEFAULT_MOOD, hand), culture: "human",
+      mood: moodSpec(DEFAULT_MOOD, hand), culture: "human", decline: "none",
       pen: spyPen(),
       brush,
       furniture: proceduralFurniture,

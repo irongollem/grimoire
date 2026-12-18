@@ -6,6 +6,8 @@
  * lanes run between them. Every house is either standing or in the wash under them, never neither.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
+import { fallenStanding, houseState, landmarkFalls } from "@/mapwright/lib/ink/declineBuildings";
+import { falls, RESISTANCE, stillLit } from "@/mapwright/lib/ink/decline";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import { HEAVY_BELOW, KEPT_CLEAR, streetsOf, type Streets } from "@/mapwright/lib/ink/inkStreets";
 import { yardStandings } from "@/mapwright/lib/ink/cultureYard";
@@ -33,7 +35,7 @@ import { pointInRing, ringArea, ringCentroid } from "@/mapwright/lib/town/geom";
 import { clamp, quantise } from "@/mapwright/lib/town/params";
 import { direction } from "@/mapwright/lib/trig";
 import { TREE_KINDS, type Building, type Landmark, type Lot, type TownModel, type Wall } from "@/mapwright/public/town";
-import type { Culture } from "@/mapwright/public/ink";
+import type { Culture, Decline } from "@/mapwright/public/ink";
 import type { Point } from "@/mapwright/public/types";
 
 const HOUSE = stage("ink.monk.house");
@@ -100,6 +102,7 @@ function placeHouse(
   sheet: Sheet,
   wobble: number,
   culture: Culture,
+  decline: Decline,
 ): Placement | null {
   const { seed, k } = sheet;
   const centre = houseCentre(building);
@@ -129,6 +132,7 @@ function placeHouse(
       chimney: roll(3) < 1 / 7,
       heavy: k < HEAVY_BELOW,
       culture,
+      ...(decline && !stillLit(seed, decline, building.id) && { dark: true }),
     };
   };
   const slid = (shift: number): Point => (fit ? [centre[0] + fit.n[0] * shift, centre[1] + fit.n[1] * shift] : centre);
@@ -177,7 +181,7 @@ function placeHouse(
 
 const LANDMARK_KIND: Record<string, HouseKind | undefined> = { temple: "church", keep: "keep", mill: "mill", hall: "hall", guildhall: "hall" };
 
-function landmarkStanding(landmark: Landmark, sheet: Sheet, culture: Culture, out: Standing[]): void {
+function landmarkStanding(landmark: Landmark, sheet: Sheet, culture: Culture, decline: Decline, out: Standing[]): void {
   const stage0 = landmark.stages[0];
   const kind = LANDMARK_KIND[landmark.kind];
   if (!kind) return;
@@ -204,24 +208,28 @@ function landmarkStanding(landmark: Landmark, sheet: Sheet, culture: Culture, ou
     heavy,
     culture,
   };
-  out.push(houseStanding(spec, `landmark:${landmark.id}`, centre, true));
+  const standing = houseStanding(spec, `landmark:${landmark.id}`, centre, true);
+  // A fallen landmark is the same building with a breach in it, never a shell: a church keeps its tower.
+  out.push(landmarkFalls(sheet.seed, decline, landmark.id) ? fallenStanding(standing, { ...spec, dark: true }, "breached") : standing);
 }
 
 /** Towers stand thinned by the elder rule along their wall, so a wide view does not make a picket fence. */
-function towerStandings(owner: string, centres: readonly Point[], level: MonkLevel, sheet: Sheet, out: Standing[]): void {
+function towerStandings(owner: string, centres: readonly Point[], level: MonkLevel, sheet: Sheet, decline: Decline | undefined, out: Standing[]): void {
   const width = clamp(8 * sheet.k, sheet.k < HEAVY_BELOW ? 11 : 5, 14);
   // Heavy towers are drawn wide, so they also keep five widths apart or a wall seen from far is all towers.
   const apart = Math.max(monkRadius(level) * 0.6, sheet.k < HEAVY_BELOW ? (5 * width) / sheet.k : 0);
   for (const [mx, my] of thin(centres, (at) => at, apart)) {
     if (!sheet.visible(mx, my, 20)) continue;
+    // A fallen tower is not drawn: the wall's own broken run is what the eye reads, and a missing tower is a gap in it.
+    if (decline && falls(sheet.seed, decline, `tower:${owner}:${quantise(mx)}_${quantise(my)}`, RESISTANCE.wall)) continue;
     out.push(towerStanding(`tower:${owner}:${quantise(mx)}_${quantise(my)}`, [mx, my], sheet.x(mx), sheet.y(my), width, keyAt(mx, my, 3), sheet.k < HEAVY_BELOW));
   }
 }
 
 /** A palisade has neither towers nor gatehouses: its stakes and posts are the ground pass's. */
-function wallStandings(wall: Wall, level: MonkLevel, sheet: Sheet, out: Standing[]): void {
+function wallStandings(wall: Wall, level: MonkLevel, sheet: Sheet, decline: Decline | undefined, out: Standing[]): void {
   if (wall.kind !== "stone") return;
-  towerStandings(wall.id, wall.towers, level, sheet, out);
+  towerStandings(wall.id, wall.towers, level, sheet, decline, out);
   const gate = clamp(23 * sheet.k, sheet.k < HEAVY_BELOW ? 34 : 15, 44);
   for (const gateAt of wall.gates) {
     const [mx, my] = gateAt.at;
@@ -274,10 +282,12 @@ export function planTown(input: DrawInput): MonkPlan {
     const inView = sheet.visible(cx, cy, 25);
     const placed =
       inView && (!elders || elders.has(building.id))
-        ? placeHouse(building, lots.get(building.lot), streets, never, level, crowd, sheet, input.hand.wobble, input.culture)
+        ? placeHouse(building, lots.get(building.lot), streets, never, level, crowd, sheet, input.hand.wobble, input.culture, input.decline)
         : null;
     if (placed) {
-      out.push(houseStanding(placed.spec, `house:${building.id}`, placed.at));
+      const standing = houseStanding(placed.spec, `house:${building.id}`, placed.at);
+      const state = input.decline ? houseState(sheet.seed, input.decline, building.id) : "whole";
+      out.push(state === "whole" ? standing : fallenStanding(standing, placed.spec, state));
       housed.push({ building, size: placed.spec.size });
     }
     // An elder that will not clear an avenue or a wall joins the wash: left out of both, its frontage read as empty ground.
@@ -285,11 +295,11 @@ export function planTown(input: DrawInput): MonkPlan {
   }
   for (const landmark of town.landmarks) {
     if (!sheet.visible(landmark.at[0], landmark.at[1], landmark.radius + 20)) continue;
-    landmarkStanding(landmark, sheet, input.culture, out);
+    landmarkStanding(landmark, sheet, input.culture, input.decline, out);
     const fence = landmark.stages[0].enclosure;
-    if (fence?.kind === "curtain") towerStandings(landmark.id, fence.towers, level, sheet, out);
+    if (fence?.kind === "curtain") towerStandings(landmark.id, fence.towers, level, sheet, input.decline, out);
   }
-  for (const wall of town.walls) wallStandings(wall, level, sheet, out);
+  for (const wall of town.walls) wallStandings(wall, level, sheet, input.decline, out);
   treeStandings(town, sheet, input.culture, out);
   yardStandings(input, housed, out);
   return { level, things: out.sort(byFoot), washed };

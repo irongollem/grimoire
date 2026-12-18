@@ -16,7 +16,7 @@ const options = (over: Partial<InkOptions> = {}): InkOptions => ({
   hand: "surveyor",
   paint: "watercolour",
   mood: DEFAULT_MOOD,
-  culture: "human",
+  culture: "human", decline: "none",
   units: "feet",
   labels: true,
   furniture: true,

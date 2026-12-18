@@ -8,6 +8,8 @@
  * was drawn as it was and a city of 50,000 costs what the sheet shows.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
+import { isIntact } from "@/mapwright/lib/ink/decline";
+import { inkOvergrowth, scrubbed, scrubIn } from "@/mapwright/lib/ink/declineLand";
 import { inkCliffStairs, inkCliffs, onCliffFace } from "@/mapwright/lib/ink/inkCliffs";
 import { cornered, gridAt, isDraft, touches, viewRect, washShape } from "@/mapwright/lib/ink/inkGeometry";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
@@ -82,13 +84,23 @@ function fields(input: DrawInput, sink: OpSink): void {
   const rect = viewRect(sheet, 60);
   const draft = isDraft(input);
   const near = town.outskirts.fields.filter((field) => field.ring.length >= 3 && touches(rect, field.ring));
+  // A field nobody works goes to scrub: no furrows, the crop's colour gone to earth and grass.
+  const fallow = (field: (typeof near)[number]) => !isIntact(input.decline) && scrubbed(input, idAt("field:", field.ring[0][0], field.ring[0][1]));
   for (const field of near) {
     const [x, y] = field.ring[0];
-    brush.wash(washShape([sheet.ring(field.ring, 0)]), { id: idAt("field:", x, y), ...fieldWash(field.shade, mood.mood.season === "spring"), key: key(x, y) });
+    const shape = washShape([sheet.ring(field.ring, 0)]);
+    if (fallow(field)) {
+      brush.wash(shape, { id: idAt("field:", x, y), pigment: "earth", strength: 0.2, key: key(x, y) });
+      brush.wash(shape, { id: idAt("scrub:", x, y), pigment: "green", strength: 0.16, key: key(x, y, 9) });
+      continue;
+    }
+    brush.wash(shape, { id: idAt("field:", x, y), ...fieldWash(field.shade, mood.mood.season === "spring"), key: key(x, y) });
   }
   for (const field of near) {
     const [x, y] = field.ring[0];
-    if (field.shade < 0.85 && !draft) {
+    const gone = fallow(field);
+    if (gone) scrubIn(input, sink, field.ring, 6);
+    if (field.shade < 0.85 && !draft && !gone) {
       for (const strip of field.strips) {
         if (strip.length < 2) continue;
         const line = strip.length > 2 ? chaikin(strip, 2) : strip;
@@ -104,7 +116,7 @@ function fields(input: DrawInput, sink: OpSink): void {
       id: idAt("fieldedge:", x, y),
       weight: 1,
       rgb: mood.greenInk,
-      alpha: 0.62,
+      alpha: gone ? 0.3 : 0.62,
       breaks: true,
       key: key(x, y, 1),
       ...(hand.pen === "ruled" && { dash: FIELD_DASH }),
@@ -170,10 +182,19 @@ function gardens(input: DrawInput, sink: OpSink): void {
   const rect = viewRect(sheet, 20);
   const draft = isDraft(input);
   const tones: { paths: number[][] }[] = [{ paths: [] }, { paths: [] }];
+  // A garden whose house fell is scrub: its own wash, no furrows and a fainter edge, the same lot in every layer.
+  const wild: number[][] = [];
+  const houseOf = new Map(town.buildings.map((building) => [building.lot, building.id]));
   for (const lot of town.lots) {
     const garden = lot.garden;
     if (!garden || !touches(rect, garden.ring)) continue;
     const [x, y] = garden.ring[0];
+    const gone = !isIntact(input.decline) && scrubbed(input, houseOf.get(lot.id) ?? lot.id);
+    if (gone) {
+      wild.push(Array.from(sheet.ring(garden.ring, 0)));
+      if (sheet.k >= SHOW_GARDEN_EDGE) scrubIn(input, sink, garden.ring, 3);
+      continue;
+    }
     const tone = tones[rand01(sheet.seed, GARDEN, quantise(x), quantise(y)) < 0.5 ? 0 : 1];
     tone.paths.push(Array.from(sheet.ring(garden.ring, 0)));
     // At city scale a garden is a stain of wash: an outline would be the larger part of it.
@@ -200,6 +221,10 @@ function gardens(input: DrawInput, sink: OpSink): void {
     if (paths.length === 0) return;
     brush.wash(washShape(paths), { id: `gardens:${i}`, pigment: "green", strength: i === 0 ? 0.24 : 0.2, key: key(0, 0, i) });
   });
+  if (wild.length) {
+    brush.wash(washShape(wild), { id: "gardens:scrub", pigment: "straw", strength: 0.24, key: key(0, 0, 2) });
+    brush.wash(washShape(wild), { id: "gardens:scrub:green", pigment: "green", strength: 0.1, key: key(0, 0, 3) });
+  }
   pen.flush(sink, "ink");
 }
 
@@ -235,5 +260,6 @@ export function inkGround(input: DrawInput, sink: OpSink): void {
   squares(input, sink);
   inkBridges(input, sink);
   inkWalls(input, sink);
+  inkOvergrowth(input, sink);
   input.brush.flush(sink);
 }

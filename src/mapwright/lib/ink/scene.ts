@@ -96,6 +96,7 @@ export function buildScene(input: SceneInput): InkScene {
     hand,
     mood,
     culture: options.culture,
+    decline: options.decline,
     pen: parts.ink ? createPen(hand, sheet) : nullPen,
     brush: parts.base ? createBrush(paint, mood, sheet) : nullBrush,
     furniture: proceduralFurniture,

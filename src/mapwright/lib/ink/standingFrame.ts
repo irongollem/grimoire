@@ -58,6 +58,8 @@ export interface HouseSpec {
   heavy: boolean;
   /** The builders' culture: the shape a house, farm or hall is drawn in. Great buildings stay as they are. */
   culture: Culture;
+  /** No window of this house is lit: it has fallen, or its town is thinning. */
+  dark?: boolean;
 }
 
 /** Front width, wall height, roof height and side run, each a fraction of the size. */
@@ -206,7 +208,7 @@ export const direction12: readonly Point[] = [
  * the same houses are lit whatever is drawn before them, and a church only down its nave.
  */
 export function litWindows(kit: Kit, spec: HouseSpec, frame: Pick<Frame, "at" | "fw" | "wh" | "dx" | "dy">): void {
-  if (kit.mood.lit.windows <= 0 || rand01(kit.seed, LIT, spec.key, 0) >= kit.mood.lit.windows) return;
+  if (spec.dark || kit.mood.lit.windows <= 0 || rand01(kit.seed, LIT, spec.key, 0) >= kit.mood.lit.windows) return;
   const { fw, wh, dx, dy } = frame;
   const half = (cx: number, cy: number, w: number, h: number): [number, number, number, number] => [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2];
   const w = Math.max(1.1, fw * 0.13) * kit.mood.lit.size;

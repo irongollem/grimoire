@@ -8,6 +8,7 @@ import { rand01, stage } from "@/mapwright/lib/hash";
 import { culturePart, frameAt, leafVeins, ringFrame, slabOf } from "@/mapwright/lib/ink/cultureBuildings";
 import { inkCultureCity } from "@/mapwright/lib/ink/cultureCity";
 import { roofInk, roofTint } from "@/mapwright/lib/ink/cultureTint";
+import { drawPlanPatch, drawPlanShell, houseState } from "@/mapwright/lib/ink/declineBuildings";
 import { inkCultureYards } from "@/mapwright/lib/ink/cultureYard";
 import { cityness } from "@/mapwright/lib/ink/hands";
 import { inkLandmarks } from "@/mapwright/lib/ink/inkLandmarks";
@@ -537,6 +538,7 @@ function drawBuildings(roofing: Roofing, town: TownModel): void {
   const inCity = city > 0.5;
 
   const culture = roofing.input.culture;
+  const { decline } = roofing.input;
   // From a city's height a culture shows in its blocks; laid first so the washes under the roofs stay under them.
   inkCultureCity(roofing, town.blocks, roofing.input.t);
   parts.forEach(({ part: standing, building, index }, i) => {
@@ -557,6 +559,13 @@ function drawBuildings(roofing: Roofing, town: TownModel): void {
     const weight: Weight = inCity || long >= (culture === "dwarven" ? MEDIUM : HEAVY) ? 2 : small && culture !== "dwarven" ? 0 : 1;
     const path = roofing.outline(part.ring, culture === "dwarven");
     const base = flat(part.ring).map((v, n) => (n % 2 === 0 ? sheet.x(v) : sheet.y(v)));
+    const state = decline ? houseState(sheet.seed, decline, building.id) : "whole";
+    if (state === "shell") {
+      // No roof, no shadow, no wash: the ground shows through the walls.
+      roofing.erase(base);
+      drawPlanShell(roofing, { id: building.id, ring: part.ring, path, weight, key: keyAt(cx, cy, index), city: inCity, long });
+      return;
+    }
     roofing.shadow(part.ring, 1 + 0.6 * city);
     // An elven house has walls under its leaf: the model's footprint, pale, with its own thin outline.
     const body = culture === "elven" && city < 0.5 && part.ring !== swell.ring ? swell.ring : null;
@@ -572,7 +581,9 @@ function drawBuildings(roofing: Roofing, town: TownModel): void {
     roofing.tint(base);
     const key = keyAt(cx, cy, index);
     const hip = part.ring.length === 4 && rand01(sheet.seed, HIP, quantise(cx), quantise(cy), 0) < HIP_SHARE;
-    roofing.part(part, { detail, hip, weight, id: "building", ...(culture !== "human" && { culture }) }, key);
+    // A mended roof has lost its ridge and its hatching: a plain slope with a patch of another colour on it.
+    roofing.part(part, { detail: state === "patched" ? "mini" : detail, hip, weight, id: "building", ...(culture !== "human" && { culture }) }, key);
+    if (state === "patched") drawPlanPatch(roofing, part.ring, pigment, key, inCity);
     const faint = small && !inCity && hand.pen === "ruled";
     roofing.input.pen.edges(path, true, { id: "building", weight, key, ...(faint && { alpha: 0.72 }), ...(roofing.hue && { rgb: roofing.hue }) }, part.ring.length === skips[i].length ? skips[i] : undefined);
   });

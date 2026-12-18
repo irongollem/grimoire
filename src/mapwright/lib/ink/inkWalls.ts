@@ -15,6 +15,8 @@ import {
   viewRect,
   washShape,
 } from "@/mapwright/lib/ink/inkGeometry";
+import { breakWall, rubbleOps, towerFell } from "@/mapwright/lib/ink/declineLand";
+import { isIntact } from "@/mapwright/lib/ink/decline";
 import { cityness, type HandSpec } from "@/mapwright/lib/ink/hands";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
@@ -49,6 +51,8 @@ const HALO = 1;
 const CITY_EDGE = 0.7;
 const CITY_BODY = 3;
 const CITY_KEYLINE = 1.4;
+/** A fallen tower's stump, against the tower's own radius. */
+const STUMP = 0.55;
 
 /** Units the corridor erase reaches beyond a wall's stroke: a paper keyline that grows with the city. */
 export function haloOf(sheet: Sheet): number {
@@ -247,10 +251,11 @@ export function inkWall(input: DrawInput, sink: OpSink, plan: WallPlan, style: W
   pen.flush(sink, "ink");
 }
 
-function towerRadius(input: DrawInput, radiusMetres: number): number {
+/** `scale` shrinks a tower that has fallen to its stump. */
+function towerRadius(input: DrawInput, radiusMetres: number, scale = 1): number {
   const { sheet, hand } = input;
   const proud = TOWER_PROUD[0] + (TOWER_PROUD[1] - TOWER_PROUD[0]) * room(sheet);
-  return Math.max(sheet.len(radiusMetres), 2.4, stoneWidths(sheet, hand).outer * proud);
+  return Math.max(sheet.len(radiusMetres), 2.4, stoneWidths(sheet, hand).outer * proud) * scale;
 }
 
 /** Stone footprints on a wall: paper, stone wash and an outline as heavy as the wall's own face. */
@@ -266,12 +271,12 @@ function bastions(input: DrawInput, sink: OpSink, id: string, at: Point, shapes:
 }
 
 /** Round towers. Not drawn by a hand that stands buildings up. */
-export function inkTowers(input: DrawInput, sink: OpSink, id: string, centres: readonly Point[], radiusMetres = TOWER_RADIUS): void {
+export function inkTowers(input: DrawInput, sink: OpSink, id: string, centres: readonly Point[], radiusMetres = TOWER_RADIUS, scale = 1): void {
   const { sheet, hand } = input;
   if (hand.projection !== "plan") return;
   const near = centres.filter(([x, y]) => sheet.visible(x, y, 20));
   if (near.length === 0) return;
-  const radius = towerRadius(input, radiusMetres);
+  const radius = towerRadius(input, radiusMetres, scale);
   const shapes = near.map(([x, y]) => [`${quantise(x)}_${quantise(y)}`, circle(sheet.x(x), sheet.y(y), radius)] as const);
   bastions(input, sink, id, near[0], shapes);
 }
@@ -322,8 +327,21 @@ export function inkWalls(input: DrawInput, sink: OpSink): void {
   const walls = town.walls.slice().sort((a, b) => a.ring - b.ring);
   for (const wall of walls) {
     const style = wall.kind;
-    inkWall(input, sink, { id: `wall:${wall.ring}`, runs: wall.runs, closed: false, centre: town.centre }, style);
+    if (isIntact(input.decline)) {
+      inkWall(input, sink, { id: `wall:${wall.ring}`, runs: wall.runs, closed: false, centre: town.centre }, style);
+      inkGate(input, sink, wall, style);
+      if (style === "stone") inkTowers(input, sink, `wall:${wall.ring}:tower`, wall.towers);
+      continue;
+    }
+    // A fallen town's wall: the pieces that fell are gone, with stones where they broke; a tower that fell is a stump.
+    const broken = breakWall(input, wall);
+    inkWall(input, sink, { id: `wall:${wall.ring}`, runs: broken.runs, closed: false, centre: town.centre }, style);
     inkGate(input, sink, wall, style);
-    if (style === "stone") inkTowers(input, sink, `wall:${wall.ring}:tower`, wall.towers);
+    const stumps = style === "stone" ? wall.towers.filter((tower) => towerFell(input, wall, tower)) : [];
+    if (style === "stone") {
+      inkTowers(input, sink, `wall:${wall.ring}:tower`, wall.towers.filter((tower) => !stumps.includes(tower)));
+      inkTowers(input, sink, `wall:${wall.ring}:stump`, stumps, TOWER_RADIUS, STUMP);
+    }
+    rubbleOps(input, sink, [...broken.rubble, ...stumps]);
   }
 }

@@ -172,6 +172,7 @@ function inputOf(culture: Culture, t: number, town = testTown()): DrawInput {
     hand,
     mood: moodSpec(DEFAULT_MOOD, hand),
     culture,
+    decline: "none",
     pen: spyPen(),
     brush: { wash: () => {}, flush: () => {} },
     furniture: proceduralFurniture,

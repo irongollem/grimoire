@@ -5,6 +5,7 @@
  * from the order they are met in, so a redraw of a grown town keeps every light it had. The monk's lit windows are
  * drawn with the houses themselves (`standing.ts`); this file gives them the glow and draws the lamps.
  */
+import { stillLit } from "@/mapwright/lib/ink/decline";
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { flat, insideRings, pathLength, pointAlong, touches, viewRect } from "@/mapwright/lib/ink/inkGeometry";
 import { centroidOf, longestEdge } from "@/mapwright/lib/ink/inkRoofs";
@@ -39,7 +40,7 @@ export function lightGlow(sink: OpSink, spots: readonly number[], mood: MoodSpec
 }
 
 function windows(input: DrawInput, sink: OpSink): void {
-  const { town, t, sheet, mood } = input;
+  const { town, t, sheet, mood, decline } = input;
   const share = mood.lit.windows;
   if (share <= 0) return;
   const spots: number[] = [];
@@ -50,6 +51,8 @@ function windows(input: DrawInput, sink: OpSink): void {
     const [cx, cy] = centroidOf(part.ring);
     if (!sheet.visible(cx, cy, 8)) continue;
     if (rand01(sheet.seed, WINDOW, quantise(cx), quantise(cy), 0) >= share) continue;
+    // A shell has no windows left, and a thinning town leaves most of its houses dark.
+    if (decline && !stillLit(sheet.seed, decline, building.id)) continue;
     const long = longestEdge(part.ring) * sheet.k;
     const r = clamp(long * 0.085, 0.8, 1.9) * mood.lit.size;
     const [r0, r1] = part.ridge;
@@ -66,7 +69,7 @@ function windows(input: DrawInput, sink: OpSink): void {
 }
 
 function lamps(input: DrawInput, sink: OpSink): void {
-  const { town, t, sheet, mood } = input;
+  const { town, t, sheet, mood, decline } = input;
   const share = mood.lit.lamps;
   if (share <= 0) return;
   const rect = viewRect(sheet, 20);
@@ -91,6 +94,7 @@ function lamps(input: DrawInput, sink: OpSink): void {
         const my = along.y + along.ux * side * reach;
         if (!sheet.visible(mx, my, 4)) continue;
         if (rand01(sheet.seed, LAMP, quantise(mx), quantise(my), 2) >= share) continue;
+        if (decline && !stillLit(sheet.seed, decline, `lamp:${quantise(mx)}_${quantise(my)}`)) continue;
         if (waters.some((rings) => insideRings(rings, [mx, my] as Point))) continue;
         const x = sheet.x(mx);
         const y = sheet.y(my);

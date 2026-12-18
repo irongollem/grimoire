@@ -39,7 +39,7 @@ function dropped(hand: Hand, culture: Culture, souls: number): string[] {
     view: sheetFor(town, t, SIZE.width / SIZE.height),
     size: SIZE,
     seed: 7,
-    options: { hand, paint: "watercolour", mood: DEFAULT_MOOD, culture, units: "feet", labels: true, furniture: true, pins: [], title: {} },
+    options: { hand, paint: "watercolour", mood: DEFAULT_MOOD, culture, decline: "none", units: "feet", labels: true, furniture: true, pins: [], title: {} },
     measure: measurer,
   };
   return buildScene(input).dropped;

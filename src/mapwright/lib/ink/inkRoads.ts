@@ -3,6 +3,8 @@
  * casing first and then the erase of every fill, so junctions clean themselves. A bridge or ford is laid on top.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
+import { isIntact } from "@/mapwright/lib/ink/decline";
+import { bridgeBroken, roadFade, tuftOps } from "@/mapwright/lib/ink/declineLand";
 import { cityness } from "@/mapwright/lib/ink/hands";
 import { flat, isDraft, pathLength, pointAlong, ribbon, touches, viewRect, washShape } from "@/mapwright/lib/ink/inkGeometry";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
@@ -27,6 +29,14 @@ const JUNCTION_CELL = 20;
 const RETOUCH_ENDS = 12;
 const RETOUCH_REACH = 30;
 const RETOUCH_STEP = 46;
+/** How much of a broken bridge stands at each bank, as a share of its length. */
+const STUB = 0.36;
+/** What a faded road keeps: its casing's ink falls by this share of the fade, its paper knockout by this, and grass is washed over it. */
+const FADE_INK = 0.55;
+const FADE_WASH = 0.5;
+const GRASS_WASH = 0.3;
+/** The fade from which a road's casing is broken into dashes. */
+const BROKEN_EDGE = 0.5;
 
 /** One stretch of one class, smoothed, in metres and in sheet units. */
 interface Run {
@@ -156,7 +166,7 @@ export function inkRoads(input: DrawInput, sink: OpSink): void {
       id: idAt("trail:", x, y),
       weight: 1,
       rgb: input.mood.trailInk,
-      alpha: 0.9,
+      alpha: 0.9 * (1 - FADE_INK * roadFade(input.decline, 0)),
       dash: hand.trail.style === "dots" ? "dots" : hand.trail.dash.map((metres) => Math.max(1.2, sheet.len(metres))),
       key: keyAt(x, y, 5),
     });
@@ -170,10 +180,12 @@ export function inkRoads(input: DrawInput, sink: OpSink): void {
       t: "stroke",
       shape: shapeOf(chains, false),
       rgb: hand.ink,
-      alpha: (cls === 1 ? 0.7 - 0.25 * cityness(sheet.k) : 1) * hand.inkAlpha,
+      alpha: (cls === 1 ? 0.7 - 0.25 * cityness(sheet.k) : 1) * hand.inkAlpha * (1 - FADE_INK * roadFade(input.decline, cls)),
       width: fill + 2 * edgeWidth(input, cls),
       cap: "round",
       join: "round",
+      // A road that is fading has a broken edge: the casing in dashes, the grass over what is left.
+      ...(roadFade(input.decline, cls) >= BROKEN_EDGE && { dash: [sheet.len(7), sheet.len(2.6)] as readonly number[] }),
     });
   }
   for (const { chains, fill } of classes) {
@@ -191,12 +203,17 @@ export function inkRoads(input: DrawInput, sink: OpSink): void {
   }
   if (!isDraft(input)) retouch(input, runs, junctionTest(town.roads));
   pen.flush(sink, "ink");
+  if (!isIntact(input.decline)) {
+    for (const run of runs) tuftOps(input, sink, run.units, `road:${run.road}`, roadFade(input.decline, run.cls));
+  }
 
   for (const { cls, fill } of classes) {
     const ribbons = runs.filter((run) => run.cls === cls).map((run) => ribbon(run.units, fill / 2, true));
     if (ribbons.length === 0) continue;
     const shape = washShape(ribbons);
-    brush.wash(shape, { id: `road:${cls}`, pigment: "paper", strength: cls === 1 ? 0.9 : 1, knockout: true, key: keyAt(0, 0, cls) });
+    const fade = roadFade(input.decline, cls);
+    brush.wash(shape, { id: `road:${cls}`, pigment: "paper", strength: (cls === 1 ? 0.9 : 1) * (1 - FADE_WASH * fade), knockout: true, key: keyAt(0, 0, cls) });
+    if (fade > 0) brush.wash(shape, { id: `road:${cls}:grass`, pigment: "green", strength: GRASS_WASH * fade, key: keyAt(0, 0, 200 + cls) });
     // A lane is earth; from a city's height every way is tinged with it, or the streets glare between the roofs.
     const warm = (cls === 1 ? 0.3 : 0) + (cls === 3 ? 0.15 : 0.3) * cityness(sheet.k);
     if (warm > 0) brush.wash(shape, { id: `road:${cls}:warm`, pigment: "earth", strength: warm, key: keyAt(0, 0, 100 + cls) });
@@ -240,49 +257,75 @@ export function inkBridges(input: DrawInput, sink: OpSink): void {
       });
       continue;
     }
-    const deck = [x0, y0, x1, y1];
-    brush.wash(washShape([ribbon(deck, fill / 2 + edge / 2, false)]), {
-      id: `bridge:${bridge.id}`,
-      pigment: "paper",
-      strength: 1,
-      knockout: true,
-      key: keyAt(ax, ay, 10),
-    });
-    sink.push("ink", {
-      t: "stroke",
-      shape: shapeOf([deck], false),
-      rgb: hand.paperRgb,
-      alpha: 1,
-      width: fill + 2 * edge,
-      cap: "butt",
-      join: "round",
-      erase: true,
-    });
-    const rail = fill / 2 + edge / 2;
-    for (const side of [-1, 1]) {
-      pen.edges([x0 + nx * rail * side, y0 + ny * rail * side, x1 + nx * rail * side, y1 + ny * rail * side], false, {
-        id: `bridge:${bridge.id}:rail:${side}`,
-        weight: 2,
-        key: keyAt(ax, ay, 11 + side),
+    // A broken bridge is two stubs from the banks with the middle gone; a whole one is one span, exactly as it was.
+    const broken = !isIntact(input.decline) && bridgeBroken(input, bridge.id);
+    const spans: { id: string; from: Point; to: Point }[] = broken
+      ? [
+          { id: ":a", from: [x0, y0], to: [x0 + (x1 - x0) * STUB, y0 + (y1 - y0) * STUB] },
+          { id: ":b", from: [x1 - (x1 - x0) * STUB, y1 - (y1 - y0) * STUB], to: [x1, y1] },
+        ]
+      : [{ id: "", from: [x0, y0], to: [x1, y1] }];
+    for (const span of spans) {
+      const [sx0, sy0] = span.from;
+      const [sx1, sy1] = span.to;
+      const spanLength = broken ? Math.sqrt((sx1 - sx0) * (sx1 - sx0) + (sy1 - sy0) * (sy1 - sy0)) || 1 : length;
+      const deck = [sx0, sy0, sx1, sy1];
+      brush.wash(washShape([ribbon(deck, fill / 2 + edge / 2, false)]), {
+        id: `bridge:${bridge.id}${span.id}`,
+        pigment: "paper",
+        strength: 1,
+        knockout: true,
+        key: keyAt(ax, ay, 10),
       });
-    }
-    for (const [i, [px, py]] of [[x0, y0], [x1, y1]].entries()) {
-      pen.tick(px - nx * (rail + edge), py - ny * (rail + edge), px + nx * (rail + edge), py + ny * (rail + edge), {
-        id: `bridge:${bridge.id}:post:${i}`,
-        weight: 2,
-        key: keyAt(ax, ay, 14 + i),
+      sink.push("ink", {
+        t: "stroke",
+        shape: shapeOf([deck], false),
+        rgb: hand.paperRgb,
+        alpha: 1,
+        width: fill + 2 * edge,
+        cap: "butt",
+        join: "round",
+        erase: true,
       });
+      const rail = fill / 2 + edge / 2;
+      for (const side of [-1, 1]) {
+        pen.edges([sx0 + nx * rail * side, sy0 + ny * rail * side, sx1 + nx * rail * side, sy1 + ny * rail * side], false, {
+          id: `bridge:${bridge.id}${span.id}:rail:${side}`,
+          weight: 2,
+          key: keyAt(ax, ay, 11 + side),
+        });
+      }
+      for (const [i, [px, py]] of [[sx0, sy0], [sx1, sy1]].entries()) {
+        pen.tick(px - nx * (rail + edge), py - ny * (rail + edge), px + nx * (rail + edge), py + ny * (rail + edge), {
+          id: `bridge:${bridge.id}${span.id}:post:${i}`,
+          weight: 2,
+          key: keyAt(ax, ay, 14 + i),
+        });
+      }
+      if (!draft && sheet.k > 0.8) {
+        const planks = Math.floor(spanLength / 7);
+        for (let i = 1; i < planks; i++) {
+          const at = (i / planks) * spanLength;
+          const [px, py] = [sx0 + ((sx1 - sx0) / spanLength) * at, sy0 + ((sy1 - sy0) / spanLength) * at];
+          pen.tick(px - nx * rail, py - ny * rail, px + nx * rail, py + ny * rail, {
+            id: `bridge:${bridge.id}${span.id}:plank:${i}`,
+            weight: 0,
+            alpha: 0.38,
+            key: keyAt(ax, ay, 20 + i),
+          });
+        }
+      }
     }
-    if (!draft && sheet.k > 0.8) {
-      const planks = Math.floor(length / 7);
-      for (let i = 1; i < planks; i++) {
-        const at = (i / planks) * length;
-        const [px, py] = [x0 + ux * at, y0 + uy * at];
-        pen.tick(px - nx * rail, py - ny * rail, px + nx * rail, py + ny * rail, {
-          id: `bridge:${bridge.id}:plank:${i}`,
-          weight: 0,
-          alpha: 0.38,
-          key: keyAt(ax, ay, 20 + i),
+    if (broken) {
+      // The span that went into the river: two planks adrift in the gap.
+      const mid: Point = [(x0 + x1) / 2, (y0 + y1) / 2];
+      for (const side of [-1, 1]) {
+        const [px, py] = [mid[0] + nx * side * fill * 0.3, mid[1] + ny * side * fill * 0.3];
+        pen.tick(px - ux * fill * 0.45, py - uy * fill * 0.45 + side * 1.2, px + ux * fill * 0.45, py + uy * fill * 0.45 - side * 1.2, {
+          id: `bridge:${bridge.id}:drift:${side}`,
+          weight: 1,
+          alpha: 0.7,
+          key: keyAt(ax, ay, 30 + side),
         });
       }
     }

@@ -66,7 +66,7 @@ export function sceneDigest(scene: InkScene): string {
 
 export function sceneOf(hand: Hand, paint: Paint, over: Partial<InkOptions> = {}): InkScene {
   const options = {
-    hand, paint, mood: DEFAULT_MOOD, culture: "human", units: "feet", labels: true, furniture: true, pins: [], title: {}, ...over,
+    hand, paint, mood: DEFAULT_MOOD, culture: "human", decline: "none", units: "feet", labels: true, furniture: true, pins: [], title: {}, ...over,
   } as InkOptions;
   return buildScene({ model: fixture, t: 1, view: TEST_VIEW, size: SIZE, seed: TEST_SEED, options, measure: fakeMeasurer });
 }

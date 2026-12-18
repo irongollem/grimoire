@@ -5,7 +5,9 @@ import { tierOf } from "@/lib/locations/tiers";
 import { MAX_SOULS, MIN_SOULS, clamp } from "@/mapwright/lib/town/params";
 import {
   CULTURES,
+  DECLINES,
   DEFAULT_CULTURE,
+  DEFAULT_DECLINE,
   DEFAULT_MOOD,
   HANDS,
   LIGHTS,
@@ -13,6 +15,7 @@ import {
   SEASONS,
   WATER_KINDS,
   type Culture,
+  type Decline,
   type Hand,
   type Mood,
   type Paint,
@@ -39,6 +42,8 @@ export interface TownMapRecipe {
   mood: Mood;
   /** Who built the town: its lettering, frame and buildings. A word on screen, never part of the model. */
   culture: Culture;
+  /** How far the place has fallen: ruins drawn over the same town. A finish, never part of the model. */
+  decline: Decline;
   town: TownRecipe;
   /**
    * A snapshot: the view the kept picture was drawn with. The pins in `map_pins` are fractions of that picture,
@@ -188,6 +193,7 @@ export function parsePlaceRecipe(raw: unknown): PlaceRecipe | null {
     paint: isOneOf(raw.paint, PAINTS) ? raw.paint : DEFAULT_PAINT,
     mood: parseMood(raw.mood),
     culture: isOneOf(raw.culture, CULTURES) ? raw.culture : DEFAULT_CULTURE,
+    decline: isOneOf(raw.decline, DECLINES) ? raw.decline : DEFAULT_DECLINE,
     town: {
       seed: clamp(Math.trunc(town.seed), 0, MAX_SEED),
       strokes: parseStrokes(town.strokes),

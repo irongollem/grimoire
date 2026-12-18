@@ -30,7 +30,7 @@ const job = (over: Partial<RenderJob> = {}, options: Partial<RenderJob["options"
     greenery: 0.5,
     locks: [],
   },
-  options: { hand: "surveyor", paint: "flat", mood: DEFAULT_MOOD, culture: "human", units: "feet", labels: true, furniture: true, pins: [], title: {}, ...options },
+  options: { hand: "surveyor", paint: "flat", mood: DEFAULT_MOOD, culture: "human", decline: "none", units: "feet", labels: true, furniture: true, pins: [], title: {}, ...options },
   size: { width: 400, height: 283 },
   pixelRatio: 2,
   view: { cx: 0, cy: 0, width: 420 },
@@ -197,6 +197,18 @@ describe("the ink runner", () => {
       expect(latest().base).not.toBe(first.base);
       expect(latest().ink).not.toBe(first.ink);
       expect(loadFonts.mock.calls[loadFonts.mock.calls.length - 1].slice(0, 2)).toEqual(["surveyor", culture]);
+    }
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
+
+  it("redraws both layers for a new decline, and never regrows the town (bug: a ruin served from the whole town's cache)", async () => {
+    const { run, latest, generate } = harness();
+    for (const decline of ["waning", "ruined", "abandoned"] as const) {
+      await run(job());
+      const first = latest();
+      await run(job({}, { decline }));
+      expect(latest().base).not.toBe(first.base);
+      expect(latest().ink).not.toBe(first.ink);
     }
     expect(generate).toHaveBeenCalledTimes(1);
   });

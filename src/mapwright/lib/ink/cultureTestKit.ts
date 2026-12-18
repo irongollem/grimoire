@@ -34,7 +34,7 @@ export function plan(culture: Culture, over: Partial<Run> = {}) {
   const hand = HAND_SPECS[o.hand];
   const spy = spyPen();
   const list = createOpList();
-  inkRoofs({ town: o.town, t: o.t, sheet, hand, mood: moodSpec(o.mood, hand), culture, pen: spy, brush: nullBrush, furniture: o.furniture, quality: o.quality }, list);
+  inkRoofs({ town: o.town, t: o.t, sheet, hand, mood: moodSpec(o.mood, hand), culture, decline: "none", pen: spy, brush: nullBrush, furniture: o.furniture, quality: o.quality }, list);
   return { spy, list, sheet };
 }
 

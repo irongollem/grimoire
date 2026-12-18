@@ -45,7 +45,7 @@ function draw(lm: Landmark, over: { hand?: Hand; view?: View; real?: boolean } =
       t: 1,
       sheet,
       hand,
-      mood: moodSpec(DEFAULT_MOOD, hand), culture: "human",
+      mood: moodSpec(DEFAULT_MOOD, hand), culture: "human", decline: "none",
       pen: real ? createPen(hand, sheet) : spy,
       brush: createBrush(PAINT_SPECS.watercolour, moodSpec(DEFAULT_MOOD, hand), sheet),
       furniture: proceduralFurniture,

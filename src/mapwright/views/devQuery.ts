@@ -5,7 +5,9 @@
 import { MAX_SOULS, MIN_SOULS, clamp } from "@/mapwright/lib/town/params";
 import {
   CULTURES,
+  DECLINES,
   DEFAULT_CULTURE,
+  DEFAULT_DECLINE,
   DEFAULT_MOOD,
   HANDS,
   LIGHTS,
@@ -13,6 +15,7 @@ import {
   SEASONS,
   WATER_KINDS,
   type Culture,
+  type Decline,
   type Hand,
   type Light,
   type MapUnits,
@@ -39,6 +42,8 @@ export interface DevState {
   paint: Paint;
   /** The builders' culture. */
   culture: Culture;
+  /** How far the place has fallen. */
+  decline: Decline;
   /** The mood, as three fields so each is one address parameter. */
   light: Light;
   season: Season;
@@ -64,6 +69,7 @@ export const DEFAULT_STATE: DevState = {
   hand: "surveyor",
   paint: "watercolour",
   culture: DEFAULT_CULTURE,
+  decline: DEFAULT_DECLINE,
   light: DEFAULT_MOOD.light,
   season: DEFAULT_MOOD.season,
   water: DEFAULT_MOOD.water,
@@ -133,6 +139,7 @@ export function parseDevQuery(query: Record<string, QueryValue>): DevState {
     hand: oneOf(query.hand, HANDS) ?? d.hand,
     paint: oneOf(query.paint, PAINTS) ?? d.paint,
     culture: oneOf(query.culture, CULTURES) ?? d.culture,
+    decline: oneOf(query.decline, DECLINES) ?? d.decline,
     light: oneOf(query.light, LIGHTS) ?? d.light,
     season: oneOf(query.season, SEASONS) ?? d.season,
     water: oneOf(query.water, WATER_KINDS) ?? d.water,

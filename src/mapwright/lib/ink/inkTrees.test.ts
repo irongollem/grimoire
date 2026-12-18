@@ -26,7 +26,7 @@ function drawn(trees: number[], view: View, hand: Hand = "surveyor", t = 1) {
   const town = testTown();
   const sheet = makeSheet(view, { width: 1600, height: 1131 }, TEST_SEED);
   const roofing = {
-    input: { town, t, sheet, hand: HAND_SPECS[hand], mood: moodSpec(DEFAULT_MOOD, HAND_SPECS[hand]), culture: "human", pen: spyPen(), brush: nullBrush, furniture },
+    input: { town, t, sheet, hand: HAND_SPECS[hand], mood: moodSpec(DEFAULT_MOOD, HAND_SPECS[hand]), culture: "human", decline: "none", pen: spyPen(), brush: nullBrush, furniture },
     brush: nullBrush,
     commit: () => {},
   } as Partial<Roofing> as Roofing;
