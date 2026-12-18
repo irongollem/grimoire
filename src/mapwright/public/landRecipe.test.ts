@@ -86,4 +86,25 @@ describe("a land recipe read from a file", () => {
     const hand = Array.from({ length: 200 }, (_, i) => ({ id: `${i}`, kind: "forest", radius: 20_000, paths: [Array.from({ length: 50 }, (_, k) => [k * 1000, i * 500])] }));
     expect(landOf({ strokes: hand }).strokes).toHaveLength(200);
   });
+
+  it("keeps the points of a whole recipe under a bound (bug: 100 strokes of 500 points each each pass the per-stroke limit and sum past the recipe's)", () => {
+    const many = Array.from({ length: 100 }, (_, i) => ({ id: `${i}`, kind: "forest", radius: 1000, paths: [Array.from({ length: 500 }, (_, k) => [k * 100, i * 100])] }));
+    const kept = landOf({ strokes: many }).strokes;
+    expect(kept.reduce((sum, s) => sum + s.paths[0].length, 0)).toBeLessThanOrEqual(20_000);
+    expect(kept.length).toBeGreaterThan(0);
+    expect(kept.length).toBeLessThan(100);
+  });
+
+  it("keeps a pin's id, kind, place and the child it stands for, and nothing else (bug: a number for locationId, a name and a stray key reached the generator)", () => {
+    const pins = [
+      { id: "a", kind: "capital", x: 1, y: 2, locationId: "loc-1", name: "Harstead", house: { x: 1 }, extra: true },
+      { id: "b", kind: "city", x: 3, y: 4, locationId: 5 },
+      { id: "c", kind: "ruin", x: 5, y: 6, name: 7 },
+    ];
+    expect(landOf({ pins }).pins).toEqual([
+      { id: "a", kind: "capital", x: 1, y: 2, locationId: "loc-1" },
+      { id: "b", kind: "city", x: 3, y: 4 },
+      { id: "c", kind: "ruin", x: 5, y: 6 },
+    ]);
+  });
 });

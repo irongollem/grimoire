@@ -63,10 +63,10 @@ const MAX_LAND_STROKE_RADIUS = 200_000;
 /**
  * What a brush costs to compile is its points times the area one point covers, so a recipe's cost is the sum of
  * points x (radius in km)^2. Measured: 500 strokes of 40 points at radius 200 km (8e8) took 13.4 s, and every slider
- * step pays it again; this budget (6e7) keeps a hostile recipe near a second. A drawing by hand is far below it
+ * step pays it again; this budget (2.5e7) keeps a hostile recipe under about a second (6e7 measured 1.8 s under load). A drawing by hand is far below it
  * (a hundred points of 20 km is 4e4); strokes past the budget are dropped, as past the point limit.
  */
-export const LAND_STROKE_COST_BUDGET = 60_000_000;
+export const LAND_STROKE_COST_BUDGET = 25_000_000;
 const strokeCost = (stroke: { radius: number; paths: readonly (readonly unknown[])[] }): number => {
   const km = Math.max(1, stroke.radius / 1000);
   return stroke.paths.reduce((sum, path) => sum + path.length, 0) * km * km;
@@ -105,8 +105,15 @@ function parseStrokes(raw: unknown) {
   });
 }
 
-function isPin(v: unknown): v is Pin<LandRecipe["pins"][number]["kind"]> {
-  return isObject(v) && isText(v.id) && isOneOf(v.kind, LAND_PIN_KINDS) && isLandCoord(v.x) && isLandCoord(v.y);
+type LandPin = Pin<LandRecipe["pins"][number]["kind"]>;
+
+/**
+ * A land's pin is its id, kind, place and the child place it stands for: nothing else is kept (a town's `house` and
+ * `angle`, a name, a stray key), and a `locationId` that is not text is dropped with the field, not the pin.
+ */
+function parsePin(v: unknown): LandPin | null {
+  if (!isObject(v) || !isText(v.id) || !isOneOf(v.kind, LAND_PIN_KINDS) || !isLandCoord(v.x) || !isLandCoord(v.y)) return null;
+  return { id: v.id, kind: v.kind, x: v.x, y: v.y, ...(isText(v.locationId) && { locationId: v.locationId }) };
 }
 
 function parseMood(raw: unknown): Mood {
@@ -143,7 +150,7 @@ export function parseLandMapRecipe(raw: unknown): LandMapRecipe | null {
     land: {
       seed: clamp(Math.trunc(land.seed), 0, MAX_SEED),
       strokes: parseStrokes(land.strokes),
-      pins: listOf(land.pins, isPin, MAX_PINS),
+      pins: (Array.isArray(land.pins) ? land.pins : []).flatMap((pin) => parsePin(pin) ?? []).slice(0, MAX_PINS),
       landmass: unit(land.landmass, DEFAULT_LANDMASS),
       broken: unit(land.broken, DEFAULT_BROKEN),
       climate: {
