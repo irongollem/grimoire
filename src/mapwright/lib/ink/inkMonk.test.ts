@@ -286,27 +286,6 @@ describe("a grown city", { timeout: 60_000 }, () => {
     expect(nearest).toBeGreaterThan(4 * width);
   });
 
-  it("stands fewer, larger houses than the town holds, and a smaller share of a bigger town", () => {
-    // Bug: every one of thousands of houses drawn at a size nobody can see; or, the other way, a third of the
-    // elders not drawn so the blocks read as scattered huts (the floor), or glyphs drawn too small to crowd.
-    const share = (souls: number) => {
-      const { town, input } = at(souls);
-      return { town, houses: standingLayout(input).filter((s) => s.kind === "house") };
-    };
-    const small = share(2800);
-    const city = share(7200);
-    const big = share(20000);
-    const of = (x: { town: TownModel; houses: unknown[] }) => x.houses.length / x.town.buildings.length;
-    // Measured: 62% at 2,800, 36% at 7,200, 28% at 20,000.
-    expect(of(small)).toBeGreaterThan(0.5);
-    expect(of(small)).toBeLessThan(2 / 3);
-    expect(of(city)).toBeGreaterThan(0.25);
-    expect(of(city)).toBeLessThan(0.4);
-    expect(of(big)).toBeLessThan(of(city));
-    expect(of(big)).toBeGreaterThan(0.2);
-    expect(Math.min(...city.houses.map((h) => h.box.x1 - h.box.x0))).toBeGreaterThan(18);
-  });
-
   it("draws the elders of a closer view as large as the crowd's size, without thinning them differently", () => {
     // Bug: glyphs drawn too small to crowd (CROWD 0.9 for 1.3), and a level that follows the zoom. Measured:
     // median glyph 33 units wide at this zoom, 23 with CROWD 0.9; the same houses stand either way.
@@ -348,5 +327,44 @@ describe("a grown city", { timeout: 60_000 }, () => {
     const list = createOpList();
     const { standing } = inkStanding(inputOf(input.town, input.t, input.sheet.view, 7), list);
     expect(list.layers.ink.length).toBeLessThan(standing * 3);
+  });
+});
+
+describe("the share of a town the monk stands", { timeout: 240_000 }, () => {
+  // Bug: every one of thousands of houses drawn at a size nobody can see; or, the other way, so many elders
+  // dropped that the blocks read as scattered huts, or a city of 7,200 souls standing fewer houses than a town
+  // of 2,800 (the radius curve rose too steeply between 424 and 1,090 houses).
+  // Measured on seeds 1456, 7 and 99 (share of the houses in view that stand; the frame holds the whole town):
+  //   2,800 souls  0.62 .. 0.69   (261 .. 287 houses, glyphs 15 .. 21 wide)
+  //   7,200 souls  0.26 .. 0.34   (278 .. 368 houses, glyphs 18.7 .. 22 wide)
+  //   20,000 souls 0.29 .. 0.34   (885 .. 1,015 houses)
+  //   50,000 souls 0.36 .. 0.37   (about 2,700 houses)
+  // The 7,200-soul picture was looked at against the canvas: the core is packed at crowd size; the outer blocks
+  // are as bare as the generator leaves them, which the elders do not change.
+  const standing = (seed: number, souls: number, model: TownModel) => {
+    const t = bornForPopulation(souls);
+    const town = townAt(model, t);
+    const view = sheetFor(model, t, SIZE.width / SIZE.height);
+    const input = inputOf(town, t, view, seed);
+    const houses = standingLayout(input).filter((s) => s.kind === "house");
+    const seen = town.buildings.filter((b) => input.sheet.visible(houseCentre(b)[0], houseCentre(b)[1], 25)).length;
+    return { houses, share: houses.length / seen };
+  };
+
+  it.each([1456, 7, 99])("stands fewer, larger houses than the town holds, and more of them in a bigger town (seed %i)", (seed) => {
+    const model = generateTown({ seed, strokes: [], pins: [], population: 20000, order: null, sprawl: 0.5, fortification: 0.5, greenery: 0.5, locks: [] });
+    const small = standing(seed, 2800, model);
+    const city = standing(seed, 7200, model);
+    const big = standing(seed, 20000, model);
+    expect(small.share).toBeGreaterThan(0.5);
+    expect(small.share).toBeLessThan(0.75);
+    expect(city.share).toBeGreaterThan(0.2);
+    expect(city.share).toBeLessThan(0.42);
+    expect(big.share).toBeGreaterThan(0.2);
+    expect(big.share).toBeLessThan(0.45);
+    // A bigger town shows more houses, never fewer (a city below a town reads as a thinner place).
+    expect(city.houses.length).toBeGreaterThan(small.houses.length * 0.9);
+    expect(big.houses.length).toBeGreaterThan(city.houses.length * 2);
+    expect(Math.min(...city.houses.map((h) => h.box.x1 - h.box.x0))).toBeGreaterThan(18);
   });
 });

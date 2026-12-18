@@ -26,15 +26,21 @@ export type MonkLevel = number;
 const FIRST_RADIUS = 6;
 /** Each step's radius over the one before. */
 const RATIO = 1.012;
-/** The radius the elders of a very large town keep apart, and the town size (houses) at which half of it is reached. */
-const WIDEST_RADIUS = 33;
-const HALF_AT = 535;
+/**
+ * The radius a small town's elders keep apart, the extra radius a huge town adds, and the size (houses) at which
+ * half of that extra is reached. Measured (seeds 1456, 7, 99): the older curve (33 m * n / (n + 535)) rose so
+ * fast between 424 and 1,090 houses that a city of 7,200 souls stood fewer houses than a town of 2,800 and its
+ * outer blocks read as bare street grid beside the packed canvas; this one rises gently and still levels off.
+ */
+const BASE_RADIUS = 5.4;
+const EXTRA_RADIUS = 17.5;
+const HALF_AT = 1500;
 /** The radius from which glyphs are drawn at the crowd's size. */
 const CROWDED = 12;
 
 /** The elder radius a town of `count` houses asks for: it rises steeply while a town is small and levels off in a city. */
 function wantedRadius(count: number): number {
-  return (WIDEST_RADIUS * count) / (count + HALF_AT);
+  return BASE_RADIUS + (EXTRA_RADIUS * count) / (count + HALF_AT);
 }
 
 /** Metres of a level's radius; 0 for level 0. */
