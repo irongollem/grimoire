@@ -18,6 +18,8 @@ const centre = model.settlements.find((s) => {
 });
 if (!centre) throw new Error("The test land has no town on grass.");
 const view = (width: number): View => ({ cx: centre.x, cy: centre.y, width });
+/** A settled stretch of this land's coast, seen as frame 08 sees one. */
+const FRAME = { cx: 104448, cy: -153600 };
 const key = (h: { id: string }) => h.id;
 
 describe("a region of the land", () => {
@@ -92,7 +94,8 @@ describe("a region of the land", () => {
     expect(detail.hamlets.length).toBeGreaterThan(2);
     for (const h of detail.hamlets) {
       const here = ground.sample(h.x, h.y, 9);
-      expect(here.height).toBeGreaterThan(0);
+      // The land's side of the coast is the base's, however the finer ground reads there (lockedHeight, as the generator does).
+      expect(lockedHeight(model.grid, here.height, h.x, h.y)).toBeGreaterThan(0);
       expect(here.ridge).toBeLessThan(0.24);
       expect(h.tier).toBe(0);
       for (const s of model.settlements) expect(Math.hypot(s.x - h.x, s.y - h.y)).toBeGreaterThanOrEqual(HAMLET_SPACING);
@@ -128,7 +131,12 @@ describe("a region of the land", () => {
     expect(ownCount(more)).toBeGreaterThan(ownCount(some));
     const ids = new Set(more.fields.map((f) => `${f.of}:${f.ring[0][0]}`));
     // Every patch of a settlement the narrow view holds is still there when the view narrows.
-    const near = (f: { ring: [number, number][] }) => Math.abs(f.ring[0][0] - centre.x) < 4000 && Math.abs(f.ring[0][1] - centre.y) < 4000;
+    // Its settlement must be inside the narrow window too: a hamlet beyond it is not there to own a field.
+    const owners = new Map([...model.settlements, ...some.hamlets].map((s) => [s.id, s]));
+    const near = (f: { of: string }) => {
+      const owner = owners.get(f.of);
+      return owner !== undefined && Math.abs(owner.x - centre.x) < 4000 && Math.abs(owner.y - centre.y) < 3000;
+    };
     const nearSome = some.fields.filter(near);
     expect(nearSome.length).toBeGreaterThan(0);
     for (const f of nearSome) expect(ids.has(`${f.of}:${f.ring[0][0]}`), f.of).toBe(true);
@@ -182,7 +190,7 @@ describe("a region of the land", () => {
   it("has frame 08 at its own width: villages, tracks and tilled fields on a view 169 km across, and more as it narrows", () => {
     // Bug: a region that starts below 169 km (the frame's own width), so the view the maintainer approved shows none
     // of its villages, tracks or fields, or a ramp that makes a narrower view show less than a wider one.
-    const at = (width: number) => landDetail(model, recipe, { cx: -96256, cy: -32768, width });
+    const at = (width: number) => landDetail(model, recipe, { cx: FRAME.cx, cy: FRAME.cy, width });
     const widths = [169_000, 100_000, 60_000, 30_000];
     const shown = widths.map(at);
     expect(shown[0].hamlets.length).toBeGreaterThanOrEqual(10);
@@ -190,7 +198,7 @@ describe("a region of the land", () => {
     expect(shown[0].fields.length).toBeGreaterThan(0);
     expect(shown[0].fields.some((f) => f.kind === "tilled")).toBe(true);
     // In the one narrowest rect, each count only grows as the view narrows.
-    const rect = { x0: -96256 - 15_000, x1: -96256 + 15_000, y0: -32768 - 10_600, y1: -32768 + 10_600 };
+    const rect = { x0: FRAME.cx - 15_000, x1: FRAME.cx + 15_000, y0: FRAME.cy - 10_600, y1: FRAME.cy + 10_600 };
     const within = (x: number, y: number) => x >= rect.x0 && x <= rect.x1 && y >= rect.y0 && y <= rect.y1;
     const counts = shown.map((d) => [
       d.hamlets.filter((h) => within(h.x, h.y)).length,
@@ -242,7 +250,7 @@ describe("a region of the land", () => {
 
   it("is quick enough at 169 km: a window of the whole frame in well under 400 ms", () => {
     // Bug: a window of 169 km whose lod or hamlet pass cost seconds, which stalls the first drag into a region.
-    const wide = { cx: -96256, cy: -32768, width: 169_000 };
+    const wide = { cx: FRAME.cx, cy: FRAME.cy, width: 169_000 };
     landDetail(model, recipe, wide);
     let best = Infinity;
     for (let run = 0; run < 3; run++) {

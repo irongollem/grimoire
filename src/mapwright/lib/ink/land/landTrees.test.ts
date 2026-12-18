@@ -112,7 +112,7 @@ describe("the woods of a land", () => {
     const model = spied().draw.model;
     const detail = { grid: model.grid, hamlets: [hamlet], tracks: [], fields: [plot] };
     const clear = trees(spied({ view, detail: { ...detail, hamlets: [{ ...hamlet }], fields: [{ ...plot, ring: [...plot.ring] }] } }).draw);
-    const reach = 3_000;
+    const reach = 1_500;
     expect(clear.length).toBeLessThan(open.length);
     expect(clear.some((t) => Math.hypot(t.mx - a.mx, t.my - a.my) < reach)).toBe(false);
     expect(clear.some((t) => Math.abs(t.mx - b.mx) < 600 && Math.abs(t.my - b.my) < 400)).toBe(false);

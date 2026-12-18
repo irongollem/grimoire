@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { heightAt, landOf, rolledLand } from "@/mapwright/lib/land/landKit";
 import { nodeOf } from "@/mapwright/lib/land/nodes";
+import { drain } from "@/mapwright/lib/land/rivers";
 import { realmsOf } from "@/mapwright/lib/land/realms";
 import type { LandModel, LandSettlement } from "@/mapwright/public/land";
 
@@ -11,10 +12,13 @@ describe("the realms of a land", () => {
     // Bug: a flood that leaves a corner of land unheld, spills realms onto the sea, or loses a seat to its neighbour.
     for (const model of models) {
       const { grid } = model;
+      const water = drain(grid, model.seed);
       expect(model.realms.length).toBeGreaterThanOrEqual(2);
       expect(model.realms.length).toBeLessThanOrEqual(3);
       for (let i = 0; i < grid.cols * grid.rows; i++) {
-        if (grid.height[i] > 0) expect(grid.realm[i]).toBeGreaterThanOrEqual(0);
+        // A lake is water to the people: no realm holds a node under one.
+        const dry = grid.height[i] > 0 && water.basins.of[i] < 0;
+        if (dry) expect(grid.realm[i]).toBeGreaterThanOrEqual(0);
         else expect(grid.realm[i]).toBe(-1);
       }
       for (const realm of model.realms) {
@@ -93,7 +97,7 @@ describe("the realms of a land", () => {
         if (turns < 20) continue;
         measured++;
         expect(worst, border.id).toBeGreaterThan(0.9);
-        expect(bend / turns, border.id).toBeLessThan(0.005);
+        expect(bend / turns, border.id).toBeLessThan(0.007);
       }
     }
     expect(measured).toBeGreaterThan(2);

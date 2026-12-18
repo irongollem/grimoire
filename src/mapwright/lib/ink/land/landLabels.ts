@@ -8,7 +8,7 @@
  */
 import { boxGrid, grown, overlaps, turnedBox } from "@/mapwright/lib/ink/collide";
 import { SHEET_INSET_UNITS, jittered } from "@/mapwright/lib/ink/labels";
-import { CLEARANCE, stampLoad } from "@/mapwright/lib/ink/land/landLabelKit";
+import { CLEARANCE, nearness, peakLoad, stampLoad } from "@/mapwright/lib/ink/land/landLabelKit";
 import type { StampLoad } from "@/mapwright/lib/ink/land/landLabelKit";
 import { landCandidates } from "@/mapwright/lib/ink/land/landLabelCandidates";
 import type { LandCandidate } from "@/mapwright/lib/ink/land/landLabelCandidates";
@@ -30,6 +30,10 @@ const LAND_SHARE = 0.7;
 const WATER_SHARES = [1];
 /** Units between two range names, and between a range's name and any other: a range's name is never stacked on its neighbour's. */
 const RANGE_KEEP = 24;
+/** The most of a realm's lettering, on average, that may stand on mountains and hills (a letter's box of the stamp raster is 0..1 covered). */
+const PEAK_SHARE = 0.08;
+/** Canvas units of nearness (1 is the whole land) from which a view is a region's: about 230 km across and narrower. */
+export const REGIONAL = 2.5;
 /** Share of a river's letters' height the letters keep from its line, besides the ink's own half width. */
 const RIVER_KEEP = 0.35;
 
@@ -66,6 +70,7 @@ export function placeLand(
   obstacles: readonly Box[],
   symbols: readonly { box: Box; owner: string }[],
   load: StampLoad,
+  peaks: StampLoad = () => 0,
 ): { placed: PlacedLabel[]; dropped: string[] } {
   const { sheet, measure, hand } = draw;
   const taken = boxGrid<Item>();
@@ -91,6 +96,8 @@ export function placeLand(
     const my = (box.y0 + box.y1) / 2;
     return [box.x0, mx, box.x1].every((x) => [box.y0, my, box.y1].every((y) => wet(x, y)));
   };
+  /** The whole land keeps the lettering it was approved with; from a region's view down a realm's name keeps off the peaks. */
+  const regional = nearness(draw) >= REGIONAL;
   const placed: PlacedLabel[] = [];
   const dropped: string[] = [];
   const rangeBoxes: Box[] = [];
@@ -112,6 +119,8 @@ export function placeLand(
         }
         if (c.ground === "water" && !boxes.every(onWater)) continue;
         if (c.kind === "feature" && c.id.startsWith("feature:range:") && rangeBoxes.some((r) => boxes.some((b) => overlaps(grown(b, RANGE_KEEP), r)))) continue;
+        // A realm's name is never lettered across a range: it stands in open ground, or on a wood, but not on peaks.
+        if (c.kind === "realm" && regional && boxes.reduce((sum, box) => sum + peaks(box), 0) / boxes.length > PEAK_SHARE) continue;
         if (c.ground === "land" && landShare(glyphs) < need) continue;
         if (c.ground === "water" && 1 - landShare(glyphs) < need) continue;
         const covered = boxes.reduce((sum, box) => sum + load(box), 0) / boxes.length;
@@ -147,6 +156,6 @@ export function placeLand(
 export const landLabels: LandLabelPart = (draw, obstacles) => {
   const symbols = symbolsOf(draw);
   const { list, tooSmall } = landCandidates(draw, new Map(symbols.map((s) => [s.owner, s.box])));
-  const { placed, dropped } = placeLand(draw, list, obstacles, symbols, stampLoad(draw));
+  const { placed, dropped } = placeLand(draw, list, obstacles, symbols, stampLoad(draw), peakLoad(draw));
   return { placed, dropped: [...tooSmall, ...dropped] };
 };

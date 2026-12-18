@@ -111,22 +111,19 @@ const CELL = 10;
 /** How much of a box the stamps cover, 0..1: read off a raster of the mountains and the trees of this view. */
 export type StampLoad = (box: Box) => number;
 
-export function stampLoad(draw: LandDraw): StampLoad {
+/** A raster of the boxes marked, read back as the share of any box that is covered. */
+function rasterOf(draw: LandDraw, mark: (cover: (box: Box) => void) => void): StampLoad {
   const { width, height } = draw.sheet;
   const cols = Math.ceil(width / CELL);
   const rows = Math.ceil(height / CELL);
   const cells = new Uint8Array(cols * rows);
-  const mark = (box: Box) => {
+  mark((box) => {
     const c0 = Math.max(0, Math.floor(box.x0 / CELL));
     const c1 = Math.min(cols - 1, Math.floor(box.x1 / CELL));
     const r0 = Math.max(0, Math.floor(box.y0 / CELL));
     const r1 = Math.min(rows - 1, Math.floor(box.y1 / CELL));
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cells[r * cols + c] = 1;
-  };
-  for (const box of mountainBoxes(draw)) mark(box);
-  for (const row of placeTrees(draw)) {
-    for (const tree of row.trees) if (!tree.lone) mark({ x0: tree.x - tree.z, y0: tree.y - tree.z, x1: tree.x + tree.z, y1: tree.y + tree.z });
-  }
+  });
   return (box) => {
     const c0 = Math.max(0, Math.floor(box.x0 / CELL));
     const c1 = Math.min(cols - 1, Math.floor(box.x1 / CELL));
@@ -143,6 +140,21 @@ export function stampLoad(draw: LandDraw): StampLoad {
     return total > 0 ? covered / total : 0;
   };
 }
+
+export function stampLoad(draw: LandDraw): StampLoad {
+  return rasterOf(draw, (cover) => {
+    for (const box of mountainBoxes(draw)) cover(box);
+    for (const row of placeTrees(draw)) {
+      for (const tree of row.trees) if (!tree.lone) cover({ x0: tree.x - tree.z, y0: tree.y - tree.z, x1: tree.x + tree.z, y1: tree.y + tree.z });
+    }
+  });
+}
+
+/** How much of a box the mountains and hills alone cover: what a realm's name is kept off. */
+export const peakLoad = (draw: LandDraw): StampLoad =>
+  rasterOf(draw, (cover) => {
+    for (const box of mountainBoxes(draw)) cover(box);
+  });
 
 /** A realm's name lies over open ground and takes one thin bed; a place, a feature or a mark sits on stamps and takes both. */
 const REALM_BED = [{ width: 7, alpha: 0.34 }] as const;

@@ -6,6 +6,7 @@ import { rand01, stage } from "@/mapwright/lib/hash";
 import { stepOf } from "@/mapwright/lib/lattice";
 import type { LandGround } from "@/mapwright/lib/land/ground";
 import { nodeOf, onRiver } from "@/mapwright/lib/land/nodes";
+import { inLake } from "@/mapwright/lib/land/lakes";
 import { lockedHeight } from "@/mapwright/lib/land/detailCoast";
 import { DETAIL_LOD } from "@/mapwright/lib/land/detailParams";
 import { findPath, type CostField } from "@/mapwright/lib/path";
@@ -62,7 +63,9 @@ export function tracksOf(
     let known = nodes.get(key);
     if (!known) {
       const s = ground.sample(ix * step, iy * step, DETAIL_LOD);
-      known = { height: lockedHeight(model.grid, s.height, ix * step, iy * step), ridge: s.ridge, cover: s.cover };
+      // A lake is water to a track, as the sea is.
+      const wet = inLake(model.lakes, ix * step, iy * step);
+      known = { height: wet ? -1 : lockedHeight(model.grid, s.height, ix * step, iy * step), ridge: s.ridge, cover: s.cover };
       nodes.set(key, known);
     }
     return known;

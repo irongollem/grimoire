@@ -10,6 +10,7 @@ import { fontsFor } from "@/mapwright/lib/ink/fonts";
 import { proceduralFurniture } from "@/mapwright/lib/ink/furniture";
 import { fadeMask, grainTile, granulationTile, paperOps } from "@/mapwright/lib/ink/groundWash";
 import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
+import { dryDraw, lakeOps } from "@/mapwright/lib/ink/land/landLakes";
 import { landGroundWash } from "@/mapwright/lib/ink/land/landGroundWash";
 import { landLabelOps } from "@/mapwright/lib/ink/land/landLabelKit";
 import { landLabels, landRoads, landSettlements, landStamps } from "@/mapwright/lib/ink/land/landHooks";
@@ -91,8 +92,9 @@ export function buildLandScene(input: LandSceneInput): InkScene {
     sink.push("ground", { t: "image", image: "ground", tile: false, alpha: 1 });
     if (paint.granulation) sink.push("ground", { t: "image", image: "granulation", tile: true, alpha: 1 });
   }
+  lakeOps(draw, sink);
   coastOps(draw, sink);
-  landStamps(draw, sink);
+  landStamps(dryDraw(draw), sink);
   riverOps(draw, sink);
   if (options.zoning !== "off") borderOps(draw, sink);
   landRoads(draw, sink);

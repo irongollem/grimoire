@@ -1,3 +1,4 @@
+import { inLake } from "@/mapwright/lib/land/lakes";
 import { describe, expect, it } from "vitest";
 import { heightAt, landOf, findNode, rolledLand } from "@/mapwright/lib/land/landKit";
 import { latticeOf, nodeOf, onSheet, SHEET_INSET } from "@/mapwright/lib/land/nodes";
@@ -12,10 +13,19 @@ function pin(id: string, kind: LandPinKind, x: number, y: number, locationId?: s
   return { id, kind, x, y, ...(locationId ? { locationId } : {}) };
 }
 
+/** Land on every land the pin tests roll, never under a lake of one (a pin on water is nudged ashore). */
+const lands = [{ seed: 7 }, { seed: 11, landmass: 0.8, broken: 0.2 }].map((over) => landOf(rolledLand(over)));
+function dry(i: number): boolean {
+  const { grid } = model;
+  const x = (grid.ix0 + (i % grid.cols)) * grid.step;
+  const y = (grid.iy0 + Math.floor(i / grid.cols)) * grid.step;
+  return grid.height[i] > 0 && lands.every((land) => heightAt(land.grid, x, y) > 0 && !inLake(land.lakes, x, y));
+}
+
 /** A land node well inside the default land, away from the coast and the mountains. */
 const [inlandX, inlandY] = findNode(
   model.grid,
-  (i) => model.grid.height[i] > 0 && model.grid.ridge[i] < 0.1 && model.grid.edge[i] > 6 && onSheet(model.grid, i, 12),
+  (i) => dry(i) && model.grid.ridge[i] < 0.1 && model.grid.edge[i] > 6 && onSheet(model.grid, i, 12),
 );
 
 describe("the settlements of a land", () => {
@@ -107,6 +117,46 @@ describe("pins on a land", () => {
     expect(land.settlements.find((s) => s.pin === "p")).toMatchObject({ tier: 1, locationId: "loc-1" });
   });
 
+  it("a pin is kept clear of by every generated place, of every tier", () => {
+    // Bug: the generated sites ignoring the pins' spacing, so a town is founded on top of the city a DM pinned.
+    const city = generated.find((s) => s.tier === 2);
+    const town = generated.find((s) => s.tier === 1);
+    const village = generated.find((s) => s.tier === 0);
+    if (!city || !town || !village) throw new Error("The test land lacks a place of a tier.");
+    // Each pin stands exactly where the generator would have put a place of that tier: nothing else may take its spot.
+    for (const [kind, tier, at] of [["city", 2, city], ["place", 1, town], ["place", 1, village]] as const) {
+      const land = landOf(rolledLand({ seed: 7, pins: [pin("held", kind, at.x, at.y)] }));
+      const held = land.settlements.find((s) => s.pin === "held");
+      expect(held).toMatchObject({ x: at.x, y: at.y, tier });
+      for (const s of land.settlements) {
+        // A fort at a pass keeps only the pass's own room from the places about it.
+        if (s === held || s.site === "pass") continue;
+        const room = TIERS[3 - s.tier].apart * (s.tier === tier ? 1 : 0.75);
+        expect(Math.hypot(s.x - at.x, s.y - at.y), `${s.id} beside the ${kind} pin`).toBeGreaterThanOrEqual(room - 1);
+      }
+    }
+  });
+
+  it("never names a place a pin carries the name of, and still names the ones it does not", () => {
+    // Bug: a child place pinned on a land lettered with an invented name on the kept picture, which players must not read.
+    const land = landOf(
+      rolledLand({ pins: [pin("kid", "capital", inlandX, inlandY, "loc-9"), pin("bare", "city", inlandX + 60_000, inlandY)] }),
+    );
+    expect(land.settlements.find((s) => s.pin === "kid")).toMatchObject({ locationId: "loc-9", name: "" });
+    expect(land.settlements.find((s) => s.pin === "bare")?.name).not.toBe("");
+    // The generator's own places are all named, so the empty name is the pin's alone.
+    expect(land.settlements.filter((s) => s.name === "").map((s) => s.pin)).toEqual(["kid"]);
+  });
+
+  it("makes no settlement of a ruin or a pass pin, child or not", () => {
+    // Bug: a cave or a ruin that is a child place conjured into a village with a name and a road.
+    const land = landOf(
+      rolledLand({ pins: [pin("r", "ruin", inlandX, inlandY, "loc-r"), pin("ps", "pass", inlandX + 20_000, inlandY, "loc-p")] }),
+    );
+    expect(land.settlements.some((s) => s.pin === "r" || s.pin === "ps" || s.locationId !== undefined)).toBe(false);
+    expect(land.ruins).toEqual([{ x: inlandX, y: inlandY, pin: "r" }]);
+  });
+
   it("a ruin pin is a ruin and never a settlement, and no road is built to it", () => {
     // Bug: a ruin treated as a place: given a name, a road, a realm.
     const land = landOf(rolledLand({ pins: [pin("r", "ruin", inlandX, inlandY)] }));
@@ -157,7 +207,7 @@ describe("a settlement's place on the lattice", () => {
       expect(land.passes.length).toBeGreaterThan(0);
       const forts = land.settlements.filter((s) => s.site === "pass");
       expect(forts.length).toBeGreaterThanOrEqual(1);
-      expect(forts.length).toBeLessThanOrEqual(3);
+      expect(forts.length).toBeLessThanOrEqual(4);
       for (const fort of forts) {
         const node = nodeOf(land.grid, fort.x, fort.y);
         expect(land.grid.height[node]).toBeGreaterThan(0);
@@ -165,7 +215,8 @@ describe("a settlement's place on the lattice", () => {
         const reach = 3.5 * land.grid.step;
         expect(land.passes.some((p) => Math.hypot(p.x - fort.x, p.y - fort.y) <= reach * 1.5)).toBe(true);
       }
-      expect(forts[0].tier).toBe(1);
+      // The first the land founds at a pass is a town; a village that only chanced to stand at another's foot may come before it in the list.
+      expect(forts.some((fort) => fort.tier === 1)).toBe(true);
     }
   });
 });

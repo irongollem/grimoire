@@ -7,20 +7,25 @@ import type { View } from "@/mapwright/public/types";
 
 const recipe = rolledLand({ seed: 7 });
 const model = landOf(recipe);
-/** A place with many brooks about it, so the facts below have something to hold. */
+/** A place with many brooks about it at a middling width, so the facts below have something to hold. */
 const centre = model.settlements
   .filter((s) => s.tier >= 1)
-  .map((s) => ({ s, n: landDetail(model, recipe, { cx: s.x, cy: s.y, width: BROOKS_FULL }).brooks.length }))
+  .map((s) => {
+    const inBox = (width: number): number =>
+      landDetail(model, recipe, { cx: s.x, cy: s.y, width }).brooks.reduce((sum, b) => sum + b.points.filter(([x, y]) => Math.abs(x - s.x) < 8_000 && Math.abs(y - s.y) < 5_000).length, 0);
+    const wide = inBox(60_000);
+    return { s, n: wide === 0 ? 0 : wide + 2 * inBox(BROOKS_FULL) };
+  })
   .sort((a, b) => b.n - a.n)[0]?.s;
 if (!centre) throw new Error("The test land has no town.");
 const view = (width: number, dx = 0, dy = 0): View => ({ cx: centre.x + dx, cy: centre.y + dy, width });
 const baseIds = new Set(model.rivers.map((r) => r.id));
 
-/** Whether the brook runs on to a base river or brook, or to the sea, by way of the brooks it joins. */
+/** Whether the brook runs on to a base river or brook, to a lake or to the sea, by way of the brooks it joins. */
 function ends(brook: LandRiver, all: Map<string, LandRiver>): boolean {
   let at: LandRiver | undefined = brook;
   for (let hops = 0; hops < 200 && at; hops++) {
-    if (!at.joins) return at.sea;
+    if (!at.joins) return at.sea || at.lake !== undefined;
     if (baseIds.has(at.joins)) return true;
     at = all.get(at.joins);
   }
@@ -34,7 +39,7 @@ describe("the brooks of a region", () => {
     expect(landDetail(model, recipe, view(BROOKS_FULL / 2)).brooks.length).toBeGreaterThan(3);
   });
 
-  it("flow into something: every one ends in a base river or brook or the sea, from a head, on land", () => {
+  it("flow into something: every one ends in a base river or brook, a lake or the sea, from a head, on land", () => {
     // Bug: a brook that stops in a field, or one that runs on into the sea by itself.
     const detail = landDetail(model, recipe, view(BROOKS_FULL));
     const all = new Map(detail.brooks.map((b) => [b.id, b]));
@@ -44,7 +49,7 @@ describe("the brooks of a region", () => {
       expect(brook.points.length).toBeGreaterThan(3);
       expect(brook.flow.length).toBe(brook.points.length);
       expect(ends(brook, all), brook.id).toBe(true);
-      expect(brook.sea === (brook.joins === undefined), brook.id).toBe(true);
+      expect(brook.sea === (brook.joins === undefined && brook.lake === undefined), brook.id).toBe(true);
       if (brook.joins !== undefined) {
         const target = [...model.rivers, ...detail.brooks].find((r) => r.id === brook.joins);
         expect(target, brook.id).toBeDefined();

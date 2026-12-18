@@ -87,6 +87,26 @@ export interface LandGrid {
   edge: Float32Array;
 }
 
+/**
+ * A lake: the water of a bowl the drainage fills before it spills, at the height it spills at. The ground under it is
+ * not carved (the grid keeps its heights), a lake is not ocean (`oceanOf` is the sea only: no harbour on it), and
+ * a river runs into it and leaves it again at `outflow`. Keyed by position: the same bowl is the same lake whatever
+ * is asked of the land.
+ */
+export interface LandLake {
+  id: string;
+  /** The shore, a closed ring in metres, first point not repeated. */
+  ring: Point[];
+  /** Metres above the sea: the surface, the height the bowl spills at. */
+  level: number;
+  /** Where the water leaves it, on the shore; null for a terminal lake and for one that drains where no river can follow. */
+  outflow: Point | null;
+  /** Too big a bowl to hold as one lake with an outlet: it carries nothing on. */
+  terminal: boolean;
+  /** Grid nodes under its water. */
+  nodes: number;
+}
+
 export interface LandRiver {
   id: string;
   /** Source to mouth, metres. */
@@ -95,9 +115,13 @@ export interface LandRiver {
   flow: number[];
   /** True for a brook, which is drawn only when zoomed in. */
   brook: boolean;
-  /** True when it reaches the sea; false when it joins `joins` (a river id) or ends in an inland sink. */
+  /** True when it reaches the sea; false when it joins `joins` (a river id) or runs into `lake`: every stream ends in one of the three. */
   sea: boolean;
   joins?: string;
+  /** The lake (`LandLake.id`) it runs into. */
+  lake?: string;
+  /** The lake it flows out of: it starts at that lake's `outflow`. */
+  from?: string;
   name?: string;
 }
 
@@ -197,6 +221,8 @@ export interface LandModel {
   /** Two soundings: lines a little and a lot off shore. */
   shoals: Point[][][];
   rivers: LandRiver[];
+  /** Inland water: every bowl the land has, lake by lake, biggest first. */
+  lakes: LandLake[];
   settlements: LandSettlement[];
   roads: LandRoad[];
   borders: LandBorder[];
@@ -238,7 +264,7 @@ export interface LandDetail {
   fields: LandField[];
   /**
    * Brooks below the base land's brook size, from the same drainage: more of them as the view narrows. Each ends
-   * where it flows into `joins`, a base river or brook or another of these (which itself ends in one), or, with `sea`
+   * where it runs into the lake `lake`, flows into `joins`, a base river or brook or another of these (which itself ends in one), or, with `sea`
    * true and no `joins`, into the sea; `brook` is always true. Keyed by position: the same brook is the same line in
    * every window.
    */

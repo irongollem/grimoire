@@ -20,6 +20,7 @@ import {
 } from "@/mapwright/lib/ink/land/landLabelKit";
 import { realmShapes } from "@/mapwright/lib/ink/land/landRealmShape";
 import { riverLines } from "@/mapwright/lib/ink/land/landRiverLines";
+import { stemsOf } from "@/mapwright/lib/land/stems";
 import type { LandDraw } from "@/mapwright/lib/ink/land/landTypes";
 import { graded } from "@/mapwright/lib/ink/moods";
 import { mix } from "@/mapwright/lib/ink/palette";
@@ -27,16 +28,16 @@ import { ZONE_TONES } from "@/mapwright/lib/ink/land/landGroundWash";
 import type { LinePath } from "@/mapwright/lib/ink/streetSpots";
 import { letter } from "@/mapwright/lib/ink/textPath";
 import type { Box, FontSpec, LandLabelKind, Rgb } from "@/mapwright/lib/ink/types";
-import { FRAME_WIDTH } from "@/mapwright/lib/land/detailParams";
+import { DETAIL_WIDTH } from "@/mapwright/lib/land/detailParams";
 import { landAt } from "@/mapwright/lib/land/eras";
 import { clamp } from "@/mapwright/lib/town/params";
 import type { Point } from "@/mapwright/public/types";
 
 /** The most names a sheet is asked to place. */
 export const MOST_CANDIDATES = 400;
-/** Hamlets are named only on a view this narrow or narrower, and only this many, nearest the middle. */
-const HAMLET_NAMES_WIDTH = FRAME_WIDTH;
-const MOST_HAMLETS = 16;
+/** Hamlets are named on every view that draws them, and only this many, nearest the middle (a name with no room is dropped, its house stays). */
+const HAMLET_NAMES_WIDTH = DETAIL_WIDTH;
+const MOST_HAMLETS = 120;
 /** Rivers are lettered from this near, and only the ones that carry this much. */
 const RIVER_NEAR = 1.1;
 const RIVER_FLOW = 400;
@@ -205,9 +206,14 @@ function features(draw: LandDraw, near: number, out: LandCandidate[]): void {
 function rivers(draw: LandDraw, near: number, out: LandCandidate[]): void {
   if (near < RIVER_NEAR) return;
   const { model, fonts } = draw;
-  for (const river of model.rivers) {
-    if (!river.name || river.brook || Math.max(...river.flow) < RIVER_FLOW) continue;
-    const lines = riverLines(draw, river);
+  // A river is lettered along its whole course: its reaches between lakes are often too short for a name.
+  const stems = stemsOf(model.rivers);
+  for (const stem of stems) {
+    const river = stem.map((i) => model.rivers[i]).find((r) => r.name);
+    if (!river || !river.name) continue;
+    const course = { ...river, points: stem.flatMap((i) => model.rivers[i].points), flow: stem.flatMap((i) => model.rivers[i].flow) };
+    if (Math.max(...course.flow) < RIVER_FLOW) continue;
+    const lines = riverLines(draw, course);
     if (lines.length === 0) continue;
     out.push({
       id: `river:${river.id}`,
@@ -218,7 +224,7 @@ function rivers(draw: LandDraw, near: number, out: LandCandidate[]): void {
       font: featureFont(fonts, "river", featureSize("river", near)),
       rgb: featureRgb(draw, "river"),
       alpha: 0.95,
-      anchor: river.points[Math.floor(river.points.length / 2)],
+      anchor: course.points[Math.floor(course.points.length / 2)],
       owner: null,
       place: { form: "along", lines },
     });

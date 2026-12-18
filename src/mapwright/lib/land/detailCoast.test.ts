@@ -13,8 +13,9 @@ import type { Point, View } from "@/mapwright/public/types";
 const recipe = rolledLand({ seed: 7 });
 const model = landOf(recipe);
 const ground = landGround(recipe);
-/** The repro of frame 08 (`/dev/mapwright?maker=land&seed=7&view=-96256,-32768,<width>`). */
-const view = (width: number): View => ({ cx: -96256, cy: -32768, width });
+/** A settled stretch of this land's coast (`/dev/mapwright?maker=land&seed=7&view=104448,-153600,<width>`). */
+const FRAME = { cx: 104448, cy: -153600 };
+const view = (width: number): View => ({ ...FRAME, width });
 const WIDTHS = [169_000, 100_000, 60_000, 30_000];
 const inside = (v: View, [x, y]: Point): boolean => Math.abs(x - v.cx) <= v.width / 2 && Math.abs(y - v.cy) <= (v.width * SHEET_H) / SHEET_W / 2;
 
@@ -89,7 +90,7 @@ describe("a region's coast", () => {
     for (const seed of [1, 3, 7]) {
       const own = rolledLand({ seed });
       const land = landOf(own);
-      const centres = [{ x: -96256, y: -32768 }, ...land.settlements.filter((s) => s.tier >= 1).slice(0, 5)];
+      const centres = [{ x: FRAME.cx, y: FRAME.cy }, ...land.settlements.filter((s) => s.tier >= 1).slice(0, 5)];
       for (const width of [169_000, 60_000]) {
         for (const c of centres) {
           const v = { cx: c.x, cy: c.y, width };

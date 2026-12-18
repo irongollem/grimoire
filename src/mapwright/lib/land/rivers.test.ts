@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { emptyGrid } from "@/mapwright/lib/land/grid";
 import { heightAt, landOf, rolledLand } from "@/mapwright/lib/land/landKit";
-import { BROOK_FLOW, drain, RIVER_FLOW, riversOf } from "@/mapwright/lib/land/rivers";
+import { landDetail } from "@/mapwright/lib/land/detail";
+import { inLake } from "@/mapwright/lib/land/lakes";
+import { seaOf } from "@/mapwright/lib/land/ocean";
+import { stemsOf } from "@/mapwright/lib/land/stems";
+import { BROOK_FLOW, chainsOf, drain, NAMED_CELLS, RIVER_FLOW, riversOf } from "@/mapwright/lib/land/rivers";
 import { nearestOnPolyline } from "@/mapwright/lib/polyline";
-import type { LandGrid } from "@/mapwright/public/land";
+import type { LandGrid, LandModel, LandRiver } from "@/mapwright/public/land";
 
 /** A lod-11 grid, `cols` by `rows`, all grass with rain of 1 a cell, the height whatever `height` says of (c, r). */
 function slope(cols: number, rows: number, height: (c: number, r: number) => number): LandGrid {
@@ -14,6 +18,9 @@ function slope(cols: number, rows: number, height: (c: number, r: number) => num
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) grid.height[r * cols + c] = height(c, r);
   return grid;
 }
+
+/** Metres under a basin's fill level from which a node is in a bowl (a lake's, or a breached one). */
+const BREACH_DEPTH = 0.5;
 
 describe("drain", () => {
   it("carries every cell's rain to the sea: what reaches the coast is all there was", () => {
@@ -35,7 +42,7 @@ describe("drain", () => {
     const bowl = (c: number, r: number): number => {
       if (c === 0) return -5;
       if (r >= 8 && r <= 12 && c >= 8 && c <= 12) return 20;
-      if (r >= 7 && r <= 13 && c >= 7 && c <= 13) return c === 13 && r === 7 ? 60 : 300;
+      if (r >= 7 && r <= 13 && c >= 7 && c <= 13) return c === 13 && r === 10 ? 60 : 300;
       return 100 + c;
     };
     const grid = slope(24, 20, bowl);
@@ -46,38 +53,121 @@ describe("drain", () => {
     let steps = 0;
     while (!sea[at] && steps++ < 200) at = down[at];
     expect(sea[at]).toBe(1);
-    // The way out of the bowl is through its one low rim cell, in the far corner from the sea.
+    // The way out of the bowl is through its one low rim cell, on the side away from the sea.
     const path = [floor];
     for (let cell = floor; !sea[cell]; cell = down[cell]) path.push(down[cell]);
-    expect(path).toContain(7 * 24 + 13);
+    expect(path).toContain(10 * 24 + 13);
     expect(depth[floor]).toBeGreaterThan(30);
     expect(depth[5 * 24 + 15]).toBeLessThan(5);
   });
 });
 
+const SEEDS = [1, 3, 7, 42, 100];
+
+/** Whether a stream's last point is where it says it ends: in the ocean, on the stream it joins, or in the lake it names. */
+function endsRight(model: LandModel, river: LandRiver, ocean: Uint8Array): boolean {
+  const { grid } = model;
+  const [x, y] = river.points[river.points.length - 1];
+  if (river.joins) {
+    const target = model.rivers.find((other) => other.id === river.joins);
+    return target !== undefined && nearestOnPolyline(target.points, x, y).distance < 1;
+  }
+  if (river.lake) {
+    const lake = model.lakes.find((l) => l.id === river.lake);
+    return lake !== undefined && (inLake([lake], x, y) || nearestOnPolyline([...lake.ring, lake.ring[0]], x, y).distance < grid.step);
+  }
+  // The ocean: the mouth is in water, with ocean on a node beside it, and not a pond's.
+  if (!river.sea || heightAt(grid, x, y) > 0) return false;
+  const c = Math.round(x / grid.step) - grid.ix0;
+  const r = Math.round(y / grid.step) - grid.iy0;
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if (ocean[(r + dr) * grid.cols + c + dc] === 1) return true;
+  return false;
+}
+
 describe("the rivers of a land", () => {
   const models = [3, 7, 11].map((seed) => landOf(rolledLand({ seed })));
 
-  it("ends every river and every brook in the sea or on the stream it joins, whatever bowls lie on the way", () => {
-    // Bug: a walk stopped at a deep bowl (SINK_DEPTH) left 19 of seed 7's 68 rivers, 48 of seed 1's 111, ending on dry land.
-    for (const seed of [1, 3, 7, 2, 5]) {
+  it("ends every river and every brook at the ocean, in a lake or on another stream, never in a pond", () => {
+    // Bug: drain() took any height at or below 0 for the sea, so a stream ended in a one-node pond inland (seed 7: 24 rivers
+    // and 28 brooks), and a walk stopped at a deep bowl left streams ending on dry land.
+    for (const seed of SEEDS) {
       const model = landOf(rolledLand({ seed }));
-      let seaEnds = 0;
-      let joined = 0;
+      const ocean = seaOf(model.grid);
       for (const river of model.rivers) {
-        const end = river.points[river.points.length - 1];
-        if (river.sea) {
-          expect(heightAt(model.grid, end[0], end[1])).toBeLessThanOrEqual(0);
-          seaEnds++;
-        } else {
-          const target = model.rivers.find((other) => other.id === river.joins);
-          expect(target, `${river.id} of seed ${seed} ends inland`).toBeDefined();
-          expect(nearestOnPolyline(target?.points ?? [], end[0], end[1]).distance).toBeLessThan(1);
-          joined++;
+        expect(endsRight(model, river, ocean), `${river.id} of seed ${seed}`).toBe(true);
+      }
+      expect(model.rivers.filter((river) => river.sea).length).toBeGreaterThan(10);
+      expect(model.rivers.filter((river) => river.lake).length).toBeGreaterThan(5);
+    }
+  });
+
+  it("ends every brook of a region the same way: at the ocean, in a lake or on a stream, and starts one below a lake at its spill", () => {
+    // Bug: region brooks stopped at a deep bowl (SINK_DEPTH) or ran into an inland pond as if it were the sea.
+    for (const seed of [7, 42]) {
+      const recipe = rolledLand({ seed });
+      const model = landOf(recipe);
+      const ocean = seaOf(model.grid);
+      let brooks = 0;
+      let intoLakes = 0;
+      for (const [cx, cy] of [[-98_304, -43_008], [-74_868, 89_432], [0, 0], [120_000, -80_000]]) {
+        const all = [...model.rivers, ...landDetail(model, recipe, { cx, cy, width: 40_000 }).brooks];
+        const whole = { ...model, rivers: all };
+        for (const brook of all.slice(model.rivers.length)) {
+          expect(endsRight(whole, brook, ocean), `${brook.id} of seed ${seed}`).toBe(true);
+          brooks++;
+          if (brook.lake) intoLakes++;
         }
       }
-      expect(seaEnds).toBeGreaterThan(10);
-      expect(joined).toBeGreaterThan(10);
+      expect(brooks).toBeGreaterThan(20);
+      // They run into the lakes (a brook that met one used to be dropped, or ended beside it), and some leave one.
+      expect(intoLakes).toBeGreaterThan(5);
+    }
+  });
+
+  it("never runs uphill: no stream climbs more than a few metres from node to node, on any seed", () => {
+    // Bug: a river drawn climbing out of a bowl (the flood's fill taken as a slope), up to 1.4 km in one case; the sink stop
+    // that held it was dropped, and 25 to 52 rivers a land climbed more than 50 m.
+    for (const seed of SEEDS) {
+      const model = landOf(rolledLand({ seed }));
+      const grid = model.grid;
+      const drainage = drain(grid, seed);
+      let worst = 0;
+      for (const chain of chainsOf(grid, drainage)) {
+        let low = Infinity;
+        for (const cell of chain.cells) {
+          // A breached bowl (under four nodes) is run through as through a cut in its rim: its pit is not climbed out of.
+          if (drainage.sea[cell] || drainage.basins.of[cell] >= 0 || drainage.depth[cell] > BREACH_DEPTH) continue;
+          low = Math.min(low, grid.height[cell]);
+          worst = Math.max(worst, grid.height[cell] - low);
+        }
+      }
+      expect(worst, `seed ${seed}`).toBeLessThan(10);
+    }
+  });
+
+  it("is not drawn climbing either: the line between its nodes keeps to the ground's contour and climbs no more than ten metres", () => {
+    // Bug: a vertex nudged up the slope, or a diagonal step between two higher nodes, drew a river that rose while the
+    // nodes under it fell (a quarter of the rivers read as climbing more than 10 m).
+    for (const seed of SEEDS) {
+      const { grid, rivers } = landOf(rolledLand({ seed }));
+      const { depth } = drain(grid, seed);
+      let worst = 0;
+      for (const river of rivers) {
+        let low = Infinity;
+        let climb = 0;
+        for (const [x, y] of river.points) {
+          // Over a bowl (any corner of the cell the point lies in) the ground is the pit's, not the river's bed.
+          const cx = Math.floor(x / grid.step) - grid.ix0;
+          const cy = Math.floor(y / grid.step) - grid.iy0;
+          if ([0, 1, grid.cols, grid.cols + 1].some((o) => depth[cy * grid.cols + cx + o] > BREACH_DEPTH)) continue;
+          const h = heightAt(grid, x, y);
+          low = Math.min(low, h);
+          climb = Math.max(climb, h - low);
+        }
+        worst = Math.max(worst, climb);
+      }
+      // (A short stream at the coast can read a little more where its mouth crosses the shore: 10 m up to 20 m.)
+      expect(worst, `seed ${seed}`).toBeLessThan(25);
     }
   });
 
@@ -96,7 +186,8 @@ describe("the rivers of a land", () => {
       }
       const biggest = model.rivers.filter((r) => !r.brook).reduce((a, b) => (b.flow[b.flow.length - 1] > a.flow[a.flow.length - 1] ? b : a));
       expect(biggest.flow[biggest.flow.length - 1]).toBeGreaterThan(10 * RIVER_FLOW);
-      expect(biggest.points.length).toBeGreaterThan(80);
+      // A lake cuts a river in two, so the biggest need not be the longest: some river still runs a long way.
+      expect(Math.max(...model.rivers.map((r) => r.points.length))).toBeGreaterThan(80);
     }
   });
 
@@ -132,9 +223,21 @@ describe("the rivers of a land", () => {
     expect(new Set(named.map((r) => r.name)).size).toBe(named.length);
     expect(named.every((river) => !river.brook)).toBe(true);
     expect(again.rivers.map((r) => r.name)).toEqual(model.rivers.map((r) => r.name));
-    // The biggest is named; a short one is not.
-    const sizes = model.rivers.filter((r) => !r.brook).sort((a, b) => b.flow[b.flow.length - 1] - a.flow[a.flow.length - 1]);
-    expect(sizes[0].name).toBeDefined();
+    // A river is counted through its lakes: the name sits on one reach of it, and only a river long enough has one.
+    const nodes = (i: number): number => (model.rivers[i].points.length - 1) / 8 + 1;
+    const stems = stemsOf(model.rivers);
+    for (const stem of stems) {
+      const names = stem.filter((i) => model.rivers[i].name);
+      expect(names.length).toBeLessThanOrEqual(1);
+      if (stem.reduce((n, i) => n + nodes(i), 0) < NAMED_CELLS - 1) expect(names).toEqual([]);
+    }
+    const weight = (stem: number[]): number => {
+      const mouth = model.rivers[stem[stem.length - 1]];
+      return mouth.flow[mouth.flow.length - 1] * stem.reduce((n, i) => n + nodes(i), 0);
+    };
+    const greatest = stems.reduce((a, b) => (weight(b) > weight(a) ? b : a));
+    expect(greatest.some((i) => model.rivers[i].name)).toBe(true);
+    expect(stems.some((stem) => stem.length > 1 && stem.some((i) => model.rivers[i].name))).toBe(true);
   });
 
   it("does not make rivers from a grid with no sea", () => {

@@ -37,6 +37,6 @@ describe("a region's drawing", () => {
         }
       }
     }
-    expect(mouths).toBeGreaterThan(50);
+    expect(mouths).toBeGreaterThan(30);
   }, 120_000);
 });

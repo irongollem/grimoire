@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { landOf, rolledLand } from "@/mapwright/lib/land/landKit";
 import { riverFlowOf } from "@/mapwright/lib/land/nodes";
 import { RIVER_FLOW } from "@/mapwright/lib/land/rivers";
-import { nodeOf } from "@/mapwright/lib/land/nodes";
-import { candidatesOf, oceanOf } from "@/mapwright/lib/land/sites";
+import { nodeOf, nodeX, nodeY } from "@/mapwright/lib/land/nodes";
+import { candidatesOf, oceanOf, PASS_FOOT } from "@/mapwright/lib/land/sites";
 
 const model = landOf(rolledLand({ seed: 7 }));
 const flow = riverFlowOf(model.grid, model.rivers);
@@ -30,6 +30,29 @@ describe("what a site is worth", () => {
     expect(scoreWith((g) => (g.cover[where] = 1))).toBeCloseTo(plainScore - 0.5, 9);
     expect(scoreWith((g) => (g.height[where] += 1300))).toBeCloseTo(plainScore - 1.25, 6);
     expect(scoreWith((g) => (g.warmth[where] = 0.1))).toBeCloseTo(plainScore - 2.4, 9);
+  });
+
+  it("is worth half a point more at the foot of a pass, within the foot's reach and not beyond it", () => {
+    // Bug: the foot of a pass worth nothing (or worth it everywhere), so no town gathers where a road comes through.
+    const { grid } = model;
+    const withPass = candidatesOf(grid, flow, [{ x: nodeX(grid, where), y: nodeY(grid, where) }], 7);
+    const before = new Map(base.map((c) => [c.index, c.score]));
+    let near = 0;
+    let far = 0;
+    for (const c of withPass) {
+      const dc = Math.abs((c.index % grid.cols) - (where % grid.cols));
+      const dr = Math.abs(Math.floor(c.index / grid.cols) - Math.floor(where / grid.cols));
+      const gain = c.score - (before.get(c.index) ?? NaN);
+      if (Math.max(dc, dr) <= PASS_FOOT) {
+        expect(gain, `node ${c.index}`).toBeCloseTo(0.5, 9);
+        near++;
+      } else {
+        expect(gain, `node ${c.index}`).toBe(0);
+        far++;
+      }
+    }
+    expect(near).toBeGreaterThan(5);
+    expect(far).toBeGreaterThan(100);
   });
 
   it("is more on a river, more again at its mouth, and a ford is a crossing", () => {

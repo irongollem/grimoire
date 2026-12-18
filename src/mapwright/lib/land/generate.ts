@@ -8,6 +8,7 @@ import { landGround } from "@/mapwright/lib/land/ground";
 import { featuresOf } from "@/mapwright/lib/land/features";
 import { groundOf } from "@/mapwright/lib/land/grid";
 import { landName } from "@/mapwright/lib/land/names";
+import { inLake, lakesAsWater, lakesOf } from "@/mapwright/lib/land/lakes";
 import { riverFlowOf } from "@/mapwright/lib/land/nodes";
 import { coastOf, shoalsOf } from "@/mapwright/lib/land/coast";
 import { passesOf } from "@/mapwright/lib/land/passes";
@@ -25,13 +26,17 @@ const PASSES_AT_REFERENCE = 10;
 export function generateLand(recipe: LandRecipe): LandModel {
   const ground = landGround(recipe);
   const grid = groundOf(ground, LAND_GRID_RECT, BASE_LOD);
-  const rivers = riversOf(grid, drain(grid, recipe.seed), recipe.seed);
+  const drainage = drain(grid, recipe.seed);
+  const rivers = riversOf(grid, drainage, recipe.seed);
+  const lakes = lakesOf(grid, drainage.basins).sort((a, b) => b.nodes - a.nodes || (a.id < b.id ? -1 : 1));
   const riverFlow = riverFlowOf(grid, rivers);
-  const pinned = pinnedPlaces(grid, recipe.pins);
-  const passes = [...passesOf(grid, Math.round(PASSES_AT_REFERENCE * landScale(grid))), ...pinned.passes];
-  const settlements = settle(grid, recipe.seed, riverFlow, passes, pinned.settlements);
-  const roads = roadsOf(grid, recipe.seed, settlements, riverFlow, passes);
-  const { realms, borders } = realmsOf(grid, recipe.seed, settlements, riverFlow);
+  // The people see the lakes as water: nobody settles, builds a road or holds a border on one. The ground itself is untouched.
+  const dry = lakesAsWater(grid, drainage.basins);
+  const pinned = pinnedPlaces(dry, recipe.pins);
+  const passes = [...passesOf(dry, Math.round(PASSES_AT_REFERENCE * landScale(grid))), ...pinned.passes];
+  const settlements = settle(dry, recipe.seed, riverFlow, passes, pinned.settlements);
+  const roads = roadsOf(dry, recipe.seed, settlements, riverFlow, passes);
+  const { realms, borders } = realmsOf(dry, recipe.seed, settlements, riverFlow);
   return {
     seed: recipe.seed,
     name: landName(recipe.seed),
@@ -39,11 +44,13 @@ export function generateLand(recipe: LandRecipe): LandModel {
     coast: coastOf(grid),
     shoals: shoalsOf(grid),
     rivers,
+    lakes,
     settlements,
     roads,
     borders,
     realms,
-    features: featuresOf(grid, recipe.seed),
+    // A name is not lettered on the water of a lake (a wood's name where the wood is under water).
+    features: featuresOf(grid, recipe.seed).filter((feature) => !inLake(lakes, feature.x, feature.y)),
     passes,
     ruins: pinned.ruins,
   };

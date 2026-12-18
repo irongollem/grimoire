@@ -11,6 +11,7 @@ import { RIVER_FLOW } from "@/mapwright/lib/land/rivers";
 import { ln } from "@/mapwright/lib/transcendental";
 import type { LandGrid, LandPass, SiteKind } from "@/mapwright/public/land";
 import type { Seed } from "@/mapwright/public/types";
+import { seaOf as oceanOf } from "@/mapwright/lib/land/ocean";
 
 export const SITE_HASH = stage("land.site");
 
@@ -37,38 +38,8 @@ export interface Candidate {
   coast: boolean;
 }
 
-/**
- * 1 on every water node that joins the sheet's rim by water: the ocean. A closed basin of water inland is a lake and
- * is 0, so a lake shore is never taken for a coast with a harbour on it.
- */
-export function oceanOf(grid: LandGrid): Uint8Array {
-  const { cols, rows, height } = grid;
-  const ocean = new Uint8Array(cols * rows);
-  const queue: number[] = [];
-  const open = (i: number): void => {
-    if (height[i] <= 0 && ocean[i] === 0) {
-      ocean[i] = 1;
-      queue.push(i);
-    }
-  };
-  for (let c = 0; c < cols; c++) {
-    open(c);
-    open((rows - 1) * cols + c);
-  }
-  for (let r = 0; r < rows; r++) {
-    open(r * cols);
-    open(r * cols + cols - 1);
-  }
-  for (let head = 0; head < queue.length; head++) {
-    const i = queue[head];
-    const c = i % cols;
-    if (c > 0) open(i - 1);
-    if (c < cols - 1) open(i + 1);
-    if (i >= cols) open(i - cols);
-    if (i < cols * (rows - 1)) open(i + cols);
-  }
-  return ocean;
-}
+/** The ocean (water that joins the sheet's rim); the one definition lives in ocean.ts so the drainage can ask it without a cycle. */
+export { oceanOf };
 
 /** Whether `mask` is set `reach` nodes from (c, r) in any of the four directions. */
 function maskNear(mask: ArrayLike<number>, cols: number, c: number, r: number, reach: number): boolean {

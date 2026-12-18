@@ -3,6 +3,7 @@ import { BIOME_INDEX } from "@/mapwright/lib/land/biome";
 import { generateLand } from "@/mapwright/lib/land/generate";
 import { landOf, rolledLand } from "@/mapwright/lib/land/landKit";
 import { BASE_LOD, LAND_GRID_RECT } from "@/mapwright/lib/land/params";
+import { drain } from "@/mapwright/lib/land/rivers";
 import { oceanOf } from "@/mapwright/lib/land/sites";
 import { LAND_SHEET } from "@/mapwright/public/land";
 
@@ -55,8 +56,11 @@ describe("generateLand", () => {
     expect(model.ruins).toEqual([]);
     expect(model.name.length).toBeGreaterThan(3);
     expect(model.seed).toBe(7);
+    const water = drain(model.grid, model.seed);
     for (let i = 0; i < model.grid.realm.length; i++) {
-      expect(model.grid.realm[i] >= 0).toBe(model.grid.height[i] > 0);
+      // (A lake is water to the people: no realm holds a node under one.)
+      const dry = model.grid.height[i] > 0 && water.basins.of[i] < 0;
+      expect(model.grid.realm[i] >= 0).toBe(dry);
     }
   });
 

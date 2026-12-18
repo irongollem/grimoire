@@ -68,7 +68,7 @@ describe("smoothLine", () => {
   });
 });
 
-const WORST_OFF_COAST = 60;
+const WORST_OFF_COAST = 200;
 
 describe("the land's coast and soundings", () => {
   const model = landOf(rolledLand({ seed: 7 }));

@@ -7,11 +7,11 @@
  */
 import { stage } from "@/mapwright/lib/hash";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
-import { CANVAS_UNIT, fieldOf, spotsOf, type LevelRule } from "@/mapwright/lib/ink/land/landStampKit";
+import { CANVAS_UNIT, canvasScale, fieldOf, spotsOf, type LevelRule } from "@/mapwright/lib/ink/land/landStampKit";
 import type { LandDraw } from "@/mapwright/lib/ink/land/landTypes";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
 import type { Box, OpSink, Weight } from "@/mapwright/lib/ink/types";
-import { clamp, lerp } from "@/mapwright/lib/town/params";
+import { clamp, lerp, smoothstep } from "@/mapwright/lib/town/params";
 
 const SPOT = stage("ink.land.stamp.mountain");
 
@@ -24,6 +24,8 @@ const RULE: LevelRule = { cell: 25 * CANVAS_UNIT, levels: 6, minU: 7, fullU: 12,
  * and no stamp of a coarser level moves.
  */
 const FINER_PEAKS = 0.82;
+/** The share a finer level keeps on a region's view: a range with air between its peaks, so its ridge line can be followed. */
+const FINER_PEAKS_REGION = 0.42;
 const FINER_HILLS = 0.5;
 /** A finer level's peaks stand only where the ridge is this much above the mountain line. */
 const FINER_RIDGE = 0.05;
@@ -37,6 +39,15 @@ const LEAST = 2.2;
 const SIMPLE = 4.5;
 /** Units: a peak narrower than this is a shaded outline, with no ribbing: the lesser peaks of a packed range are many. */
 const RIBBED = 12;
+/**
+ * Units: the smallest a peak is drawn, by how near the view is (`canvasScale`: 1 is the whole land). A region of
+ * peaks no wider than a thumb is a wallpaper; from the frame's width down the lesser peaks of the finer levels are
+ * left out, so a range is its big peaks and a ridge you can follow, and two ranges have ground between them.
+ * Hills keep to `HILL_FLOOR` of it.
+ */
+const REGION_FLOOR = 30;
+const HILL_FLOOR = 0.4;
+export const peakFloor = (scale: number): number => lerp(LEAST, REGION_FLOOR, smoothstep(1.5, 6, scale));
 /** The flank's shade, as a share of the wash. */
 const FLANK = 0.3;
 const HAT = 0.55;
@@ -66,19 +77,23 @@ export function placeMountains(draw: LandDraw): Stamp[] {
   const { sheet } = draw;
   const field = fieldOf(draw);
   const out: Stamp[] = [];
+  const scale = canvasScale(draw);
+  const floor = peakFloor(scale);
+  const peaks = lerp(FINER_PEAKS, FINER_PEAKS_REGION, smoothstep(1.5, 6, scale));
   for (const spot of spotsOf(draw, RULE, SPOT, 60 / sheet.k)) {
     if (!field.at(spot.x, spot.y) || field.height() <= 0) continue;
     const ridge = field.ridge();
     if (ridge <= HILL) continue;
     const finer = spot.level > 0;
     const mountain = ridge > MOUNTAIN + (finer ? FINER_RIDGE : 0);
-    if (mountain && finer && spot.pick >= FINER_PEAKS) continue;
+    if (mountain && finer && spot.pick >= peaks) continue;
     if (!mountain) {
       if (ridge <= HILL) continue;
       if (spot.h1 >= (finer ? FINER_HILLS : HILL_SHARE)) continue;
     }
     const z = mountain ? spot.u * (0.7 + clamp((ridge - MOUNTAIN) * 2.6, 0, 0.8)) * spot.grow : spot.u * (0.3 + (ridge - HILL) * 1.1) * spot.grow;
     if (z < LEAST) continue;
+    if (z < floor * (mountain ? 1 : HILL_FLOOR)) continue;
     // A stamp's foot must stand on land: not on the shore, not out over the water.
     if (!field.landAround(spot.x, spot.y, (0.8 * z) / sheet.k)) continue;
     const warmth = field.warmth();

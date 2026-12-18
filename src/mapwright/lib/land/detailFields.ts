@@ -5,6 +5,7 @@
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { BIOME_INDEX } from "@/mapwright/lib/land/biome";
+import { inLake } from "@/mapwright/lib/land/lakes";
 import { lockedHeight } from "@/mapwright/lib/land/detailCoast";
 import { densityAt, DETAIL_LOD, FIELDS_FULL, FIELDS_WIDTH } from "@/mapwright/lib/land/detailParams";
 import type { LandGround } from "@/mapwright/lib/land/ground";
@@ -71,7 +72,7 @@ export function fieldsOf(
       const [dx, dy] = direction(((k % 3) + rand01(seed, PLAN, rx, ry, 1 + k)) * ((2 * Math.PI) / 3));
       const cx = owner.x + dx * ring;
       const cy = owner.y + dy * ring;
-      if (!good(model.grid, ground, cx, cy)) continue;
+      if (!good(model.grid, ground, cx, cy) || inLake(model.lakes, cx, cy)) continue;
       const grow = pasture ? PASTURE_GROWTH : 1;
       const long = (HALF_LONG + HALF_LONG * rand01(seed, SHAPE, rx, ry, k)) * grow;
       const short = (HALF_SHORT + HALF_SHORT * rand01(seed, SHAPE, rx, ry, 100 + k)) * grow;

@@ -19,6 +19,7 @@ import {
 } from "@/mapwright/lib/land/detailParams";
 import { brooksOf } from "@/mapwright/lib/land/detailBrooks";
 import { fieldsOf } from "@/mapwright/lib/land/detailFields";
+import { inLake } from "@/mapwright/lib/land/lakes";
 import { groundOf } from "@/mapwright/lib/land/grid";
 import { landGround, type LandGround } from "@/mapwright/lib/land/ground";
 import { hamletName } from "@/mapwright/lib/land/detailNames";
@@ -86,6 +87,7 @@ function hamletsOf(
       if (x < rect.x0 || x > rect.x1 || y < rect.y0 || y > rect.y1) continue;
       if (x < LAND_SHEET.x0 + HAMLET_SPACING || x > LAND_SHEET.x1 - HAMLET_SPACING) continue;
       if (y < LAND_SHEET.y0 + HAMLET_SPACING || y > LAND_SHEET.y1 - HAMLET_SPACING) continue;
+      if (inLake(model.lakes, x, y)) continue;
       // The cheap draw first: the quality is at most 1, so a draw beyond the density can never pass.
       const draw = rand01(seed, THRESHOLD, cx, cy);
       if (draw >= density) continue;

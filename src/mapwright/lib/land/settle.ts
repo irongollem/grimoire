@@ -144,7 +144,9 @@ export function settle(
       tier: place.tier,
       born: bornOf(place.tier, hash),
       site: "pinned",
-      name: placeName(seed, ix, iy, coastOf.get(node) === true, taken),
+      // A pin that stands for a child place carries that place's name: the picture never letters one it invented
+      // (label code skips an empty name), so a player is not shown a place they have not been.
+      name: place.pin.locationId ? "" : placeName(seed, ix, iy, coastOf.get(node) === true, taken),
       realm: -1,
       pin: place.pin.id,
       ...(place.isolated ? { isolated: true } : {}),

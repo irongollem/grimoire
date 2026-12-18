@@ -178,39 +178,6 @@ export function clearingOf(settlements: readonly LandSettlement[], shownTier: (s
   };
 }
 
-/**
- * Whether a point lies in ground a region's own people have cleared: within a hamlet's clearing, or on (or just
- * beside) one of the fields round it. A forest sea would otherwise leave a hamlet no room for fields. Hamlets and
- * fields exist only at a region window, and only the ones the year has reached.
- */
-export function clearedByRegion(detail: LandDraw["detail"], growth: number): (x: number, y: number) => boolean {
-  const hamlets = (detail?.hamlets ?? []).filter((h) => h.born <= growth);
-  const reach = CLEARING[0] * CANVAS_UNIT;
-  const plots = (detail?.fields ?? [])
-    .filter((f) => f.born <= growth && f.ring.length > 0)
-    .map((f) => {
-      let x0 = Infinity;
-      let y0 = Infinity;
-      let x1 = -Infinity;
-      let y1 = -Infinity;
-      for (const [x, y] of f.ring) {
-        x0 = Math.min(x0, x);
-        y0 = Math.min(y0, y);
-        x1 = Math.max(x1, x);
-        y1 = Math.max(y1, y);
-      }
-      return { x0: x0 - FIELD_MARGIN, y0: y0 - FIELD_MARGIN, x1: x1 + FIELD_MARGIN, y1: y1 + FIELD_MARGIN };
-    });
-  return (x, y) => {
-    for (const h of hamlets) if (Math.abs(h.x - x) < reach && Math.abs(h.y - y) < reach && (h.x - x) * (h.x - x) + (h.y - y) * (h.y - y) < reach * reach) return true;
-    for (const p of plots) if (x >= p.x0 && x <= p.x1 && y >= p.y0 && y <= p.y1) return true;
-    return false;
-  };
-}
-
-/** Metres of bare ground kept round a field's box. */
-const FIELD_MARGIN = 120;
-
 /** The tier a settlement shows at a year: a village at its founding, then one tier each 0.2 of a year, up to its own. */
 export function tierAt(s: LandSettlement, growth: number): number {
   if (growth < s.born) return -1;

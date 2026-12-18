@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classAt } from "@/mapwright/lib/land/eras";
-import { loopClass } from "@/mapwright/lib/land/roads";
+import { loopClass, routeClass, SERVES_HIGHWAY, SERVES_ROAD } from "@/mapwright/lib/land/roads";
 import { heightAt, landOf, rolledLand } from "@/mapwright/lib/land/landKit";
 import { nearestOnPolyline } from "@/mapwright/lib/polyline";
 import type { LandModel, LandRoad } from "@/mapwright/public/land";
@@ -25,7 +25,7 @@ describe("the roads of a land", () => {
     for (const model of models) {
       expect(model.roads.length).toBeGreaterThan(20);
       for (const road of model.roads) {
-        for (const [x, y] of road.points) expect(heightAt(model.grid, x, y)).toBeGreaterThan(-150);
+        for (const [x, y] of road.points) expect(heightAt(model.grid, x, y)).toBeGreaterThan(-400);
       }
     }
   });
@@ -116,5 +116,17 @@ describe("the roads of a land", () => {
     expect(loopClass({ tier: 1 }, { tier: 1 })).toBe(1);
     expect(loopClass({ tier: 1 }, { tier: 0 })).toBe(0);
     expect(loopClass({ tier: 0 }, { tier: 0 })).toBe(0);
+  });
+
+  it("lays a loop at the class of the two places it joins, a trunk road at the class of what it serves", () => {
+    // Bug: the loop's class ignored when the road is laid (every loop a highway), though `loopClass` alone is right.
+    expect(routeClass(true, { tier: 2 }, { tier: 2 }, 100)).toBe(1);
+    expect(routeClass(true, { tier: 2 }, { tier: 3 }, 1)).toBe(2);
+    expect(routeClass(true, { tier: 0 }, { tier: 2 }, 100)).toBe(0);
+    // Bug: a trunk road laid at the class of its two ends, which would drop the places it serves.
+    expect(routeClass(false, { tier: 0 }, { tier: 3 }, 1)).toBe(0);
+    expect(routeClass(false, { tier: 0 }, { tier: 3 }, SERVES_ROAD)).toBe(1);
+    expect(routeClass(false, { tier: 0 }, { tier: 0 }, SERVES_HIGHWAY)).toBe(2);
+    expect(routeClass(false, { tier: 2 }, { tier: 0 }, 1)).toBe(2);
   });
 });

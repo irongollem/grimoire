@@ -19,6 +19,8 @@ export interface FloodRequest {
   seeds: readonly FloodSeed[];
   /** The cost at `to` when reached from `from`, itself at `cost`. Infinity blocks; below `cost` counts as `cost`. */
   relax: (cost: number, from: number, to: number) => number;
+  /** False to spread to the four neighbours only (default true: all eight). */
+  diagonals?: boolean;
 }
 
 export interface FloodResult {
@@ -37,7 +39,7 @@ interface Entry {
   index: number;
 }
 
-export function flood({ cols, rows, seeds, relax }: FloodRequest): FloodResult {
+export function flood({ cols, rows, seeds, relax, diagonals = true }: FloodRequest): FloodResult {
   const size = cols * rows;
   const cost = new Float64Array(size).fill(Infinity);
   const from = new Int32Array(size).fill(-1);
@@ -74,6 +76,7 @@ export function flood({ cols, rows, seeds, relax }: FloodRequest): FloodResult {
       for (let nc = Math.max(0, c - 1); nc <= Math.min(cols - 1, c + 1); nc++) {
         const to = nr * cols + nc;
         if (done[to]) continue;
+        if (!diagonals && nr !== r && nc !== c) continue;
         const next = Math.max(cost[at], relax(cost[at], at, to));
         // False for NaN and Infinity, so both block.
         if (!(next < cost[to])) continue;

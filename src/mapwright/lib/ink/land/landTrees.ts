@@ -6,18 +6,23 @@
  * thousands cost a few hundred: the colour of a crown goes to the wash, the lines and the knock-out of what is behind
  * go to the ink, so the ink is the same under every paint.
  */
-import { stage } from "@/mapwright/lib/hash";
+import { rand01, stage } from "@/mapwright/lib/hash";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
-import { CANVAS_UNIT, clearedByRegion, clearingOf, fieldOf, spotsOf, tierAt, type LevelRule, type Spot } from "@/mapwright/lib/ink/land/landStampKit";
+import { clearedByRegion } from "@/mapwright/lib/ink/land/landFarmland";
+import { CANVAS_UNIT, clearingOf, fieldOf, spotsOf, tierAt, type LevelRule, type Spot } from "@/mapwright/lib/ink/land/landStampKit";
 import type { LandDraw } from "@/mapwright/lib/ink/land/landTypes";
 import { graded, greened } from "@/mapwright/lib/ink/moods";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
 import { mix } from "@/mapwright/lib/ink/palette";
 import type { OpSink, Rgb } from "@/mapwright/lib/ink/types";
+import type { Seed } from "@/mapwright/public/types";
+import { DETAIL_WIDTH } from "@/mapwright/lib/land/detailParams";
 import { landAt } from "@/mapwright/lib/land/eras";
+import { lerp, smoothstep } from "@/mapwright/lib/town/params";
 import { direction } from "@/mapwright/lib/trig";
 
 const WOOD = stage("ink.land.stamp.wood");
+const GLADE = stage("ink.land.stamp.glade");
 const LONE = stage("ink.land.stamp.lone");
 
 /** The canvas's tree cell is 11.5 of its units (4.6 km). */
@@ -36,6 +41,29 @@ const RING = 12;
 
 /** A circle of `RING` points, as cos then sin. */
 const UNIT_RING: readonly number[] = Array.from({ length: RING }, (_, i) => direction((i / RING) * 2 * Math.PI)).flat();
+
+/** Metres: a glade's lattice cell. A region keeps its woods to stands, and between them the ground lies open. */
+const GLADE_CELL = 13_000;
+/** The share of a wood's ground the glades take at a region window, at their most. */
+const GLADES = 0.5;
+/** Widths (metres) where the glades begin to open, and where the region's drawing is all there. */
+export const GLADES_FROM = 320_000;
+export const GLADES_FULL = DETAIL_WIDTH;
+
+/** Smooth value noise 0..1 on a lattice of `GLADE_CELL` metres: where it is low the wood opens into a glade. */
+export function gladeNoise(seed: Seed, x: number, y: number): number {
+  const gx = x / GLADE_CELL;
+  const gy = y / GLADE_CELL;
+  const cx = Math.floor(gx);
+  const cy = Math.floor(gy);
+  const fx = smoothstep(0, 1, gx - cx);
+  const fy = smoothstep(0, 1, gy - cy);
+  const at = (i: number, j: number): number => rand01(seed, GLADE, i, j, 0);
+  return lerp(lerp(at(cx, cy), at(cx + 1, cy), fx), lerp(at(cx, cy + 1), at(cx + 1, cy + 1), fx), fy);
+}
+
+/** The noise below which a wood opens, at this view's width: none on the whole land, the most from the region's window down. */
+export const gladeLine = (width: number): number => GLADES * (1 - smoothstep(GLADES_FULL, GLADES_FROM, width));
 
 type Kind = "broad" | "fir" | "jungle";
 
@@ -91,14 +119,16 @@ export function placeTrees(draw: LandDraw): TreeRow[] {
   const field = fieldOf(draw);
   const era = landAt(draw.model, draw.growth);
   const clearedBase = clearingOf(era.settlements, (s) => tierAt(s, draw.growth));
-  const clearedRegion = clearedByRegion(draw.detail, draw.growth);
+  const clearedRegion = clearedByRegion(draw);
   const cleared = (x: number, y: number): boolean => clearedBase(x, y) || clearedRegion(x, y);
   const trees: Tree[] = [];
   const margin = 40 / sheet.k;
+  const glade = gladeLine(draw.view.width);
   for (const spot of spotsOf(draw, WOOD_RULE, WOOD, margin)) {
     if (!field.at(spot.x, spot.y) || field.height() <= 0) continue;
     const cover = field.cover();
     if (cover === 0 || cleared(spot.x, spot.y)) continue;
+    if (glade > 0 && gladeNoise(sheet.seed, spot.x, spot.y) < glade) continue;
     if (spot.level > 0 && spot.pick >= FINER_TREES) continue;
     const z = Math.min(spot.u, MOST_SIZE) * (0.42 + 0.2 * spot.h1) * spot.grow;
     if (z * 0.85 < LEAST_RADIUS) continue;

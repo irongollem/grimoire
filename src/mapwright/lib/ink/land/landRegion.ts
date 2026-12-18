@@ -7,6 +7,7 @@
  */
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import { drawRuns, roadRuns } from "@/mapwright/lib/ink/land/landRoads";
+import { FIELD_MOST, ownersOf, readable } from "@/mapwright/lib/ink/land/landFarmland";
 import { fieldOf } from "@/mapwright/lib/ink/land/landStampKit";
 import { house, roofOf, type Plot } from "@/mapwright/lib/ink/land/landSymbols";
 import type { LandDraw } from "@/mapwright/lib/ink/land/landTypes";
@@ -16,7 +17,6 @@ import { rand01, stage } from "@/mapwright/lib/hash";
 import { DETAIL_WIDTH, FIELDS_WIDTH, FRAME_WIDTH } from "@/mapwright/lib/land/detailParams";
 import { classAt } from "@/mapwright/lib/land/eras";
 import { lerp, smoothstep } from "@/mapwright/lib/town/params";
-import type { Point } from "@/mapwright/public/types";
 
 const HAMLET = stage("ink.land.hamlet");
 
@@ -24,16 +24,15 @@ const HAMLET = stage("ink.land.hamlet");
 const HOUSE_LEAST = 0.55;
 /** Metres of view width at which hamlets, tracks and fields have all come in. */
 const HAMLETS_NEAR = 40_000;
+/**
+ * Wider than this a hamlet is one small house, drawn like a village's and named beside it; a cluster of two to four
+ * houses at this scale is a black blob. Narrower, the cluster has room to be read.
+ */
+export const CLUSTER_WIDTH = HAMLETS_NEAR;
+/** Units: the house a hamlet is on a view wider than `CLUSTER_WIDTH`, before the ramp's share. */
+const SINGLE_HOUSE = 7.2;
 const TRACKS_NEAR = FRAME_WIDTH;
 const FIELDS_NEAR = FRAME_WIDTH;
-/**
- * A patch is drawn no smaller than this share of the sheet's width across (its corners from its middle), as frame 08
- * draws them: a few kilometres of field are a speck on a view of the region, so the whole layout of the owner's
- * patches grows about the owner until it reads, and never above one in `FIELD_MOST`.
- */
-const FIELD_LEAST = 0.011;
-const FIELD_MOST = 40;
-
 const hamletSize = (width: number): number => HOUSE_LEAST + (1 - HOUSE_LEAST) * smoothstep(DETAIL_WIDTH, HAMLETS_NEAR, width);
 
 /** A hamlet's houses: two to four, each offset from the hamlet's place by its own roll. */
@@ -79,6 +78,10 @@ export function drawHamlets(draw: LandDraw, sink: OpSink): void {
     const y = sheet.y(h.y);
     plot.mx = h.x;
     plot.my = h.y;
+    if (draw.view.width > CLUSTER_WIDTH) {
+      house(plot, x - 1, y + 3, SINGLE_HOUSE * (0.8 + 0.2 * scale), roofOf(draw, false));
+      continue;
+    }
     for (const home of houses(draw, x, y, scale)) house(plot, home.x, home.y, home.s, roofOf(draw, false));
   }
   brush.flush(sink);
@@ -96,22 +99,6 @@ export function drawTracks(draw: LandDraw, sink: OpSink): void {
   drawRuns(draw, sink, runs, fade);
 }
 
-/** The ring grown about its owner so that its patch is not a speck on this view (the ring itself is not changed). */
-function readable(ring: readonly Point[], owner: Point | null, viewWidth: number): Point[] {
-  let mx = 0;
-  let my = 0;
-  for (const [x, y] of ring) {
-    mx += x / ring.length;
-    my += y / ring.length;
-  }
-  let reach = 0;
-  for (const [x, y] of ring) reach += Math.sqrt((x - mx) * (x - mx) + (y - my) * (y - my)) / ring.length;
-  const grow = Math.min(FIELD_MOST, Math.max(1, (FIELD_LEAST * viewWidth) / reach));
-  if (grow === 1) return [...ring];
-  const [ox, oy] = owner ?? [mx, my];
-  return ring.map(([x, y]): Point => [ox + (x - ox) * grow, oy + (y - oy) * grow]);
-}
-
 /** Tilled land (a wash of straw, furrowed) and pasture (a light green, dotted), under the roads and the rivers. */
 export function drawFields(draw: LandDraw, sink: OpSink): void {
   const { sheet, growth, hand, pen, brush, view } = draw;
@@ -119,8 +106,7 @@ export function drawFields(draw: LandDraw, sink: OpSink): void {
   if (fields.length === 0) return;
   const fade = smoothstep(FIELDS_WIDTH, FIELDS_NEAR, view.width);
   const land = fieldOf(draw);
-  const owners = new Map<string, Point>();
-  for (const s of [...draw.model.settlements, ...(draw.detail?.hamlets ?? [])]) owners.set(s.id, [s.x, s.y]);
+  const owners = ownersOf(draw);
   const dots: number[] = [];
   for (const field of fields) {
     const ring = readable(field.ring, owners.get(field.of) ?? null, view.width);
