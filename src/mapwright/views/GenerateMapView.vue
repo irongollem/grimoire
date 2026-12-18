@@ -40,6 +40,14 @@
         :strokes="preview.recipe.value.town.strokes"
         :disabled="locked"
       />
+      <MapDrawLayer
+        v-if="preview.result.value && preview.recipe.value"
+        :draw="draw"
+        :canvas="canvas"
+        :view="preview.result.value.view"
+        :hand="preview.recipe.value.hand"
+        :disabled="locked"
+      />
       <MapMarksLayer
         v-if="preview.result.value && preview.recipe.value"
         :locks="locks"
@@ -103,6 +111,7 @@
           <MapBrushBar v-if="tool === 'paint'" :brush="brush" :units="preview.units.value" :disabled="locked" />
           <MapLockBar v-else-if="tool === 'lock'" :locks="locks" :disabled="locked" />
           <MapPlacesBar v-else-if="tool === 'places'" :pins="pins" :places="children" :wet="chosenIsWet" :disabled="locked" />
+          <MapDrawBar v-else-if="tool === 'draw'" :draw="draw" :disabled="locked" />
         </MapToolBar>
 
         <GenerateMapPanel
@@ -156,12 +165,15 @@ import { tierOf } from "@/lib/locations/tiers";
 import GenerateMapPanel from "@/mapwright/components/GenerateMapPanel.vue";
 import MapBrushBar from "@/mapwright/components/MapBrushBar.vue";
 import MapBrushLayer from "@/mapwright/components/MapBrushLayer.vue";
+import MapDrawBar from "@/mapwright/components/MapDrawBar.vue";
+import MapDrawLayer from "@/mapwright/components/MapDrawLayer.vue";
 import MapLockBar from "@/mapwright/components/MapLockBar.vue";
 import MapMarksLayer from "@/mapwright/components/MapMarksLayer.vue";
 import MapPlacesBar from "@/mapwright/components/MapPlacesBar.vue";
 import MapToolBar from "@/mapwright/components/MapToolBar.vue";
 import { useKeepMap } from "@/mapwright/composables/useKeepMap";
 import { useMapBrush } from "@/mapwright/composables/useMapBrush";
+import { useMapDraw } from "@/mapwright/composables/useMapDraw";
 import { useMapLocks } from "@/mapwright/composables/useMapLocks";
 import { usePlacePins } from "@/mapwright/composables/usePlacePins";
 import { useTownPreview } from "@/mapwright/composables/useTownPreview";
@@ -198,6 +210,12 @@ const keeper = useKeepMap();
 const brush = useMapBrush({
   strokes: () => preview.recipe.value?.town.strokes ?? [],
   commit: (strokes) => preview.change({ strokes }, "final"),
+  newId: () => crypto.randomUUID(),
+});
+const draw = useMapDraw({
+  drawn: () => preview.recipe.value?.town.drawn,
+  water: () => preview.result.value?.water ?? [],
+  commit: (drawn) => preview.change({ drawn }, "final"),
   newId: () => crypto.randomUUID(),
 });
 const ready = computed(() => preview.result.value !== null);
@@ -251,6 +269,7 @@ watch(tool, (now) => {
   brush.on.value = now === "paint";
   locks.on.value = now === "lock";
   pins.on.value = now === "places";
+  draw.on.value = now === "draw";
   if (!now) preview.release();
 });
 /** Histories and selections belong to the place as loaded. */
@@ -258,6 +277,7 @@ function forgetMarks() {
   brush.reset();
   locks.reset();
   pins.reset();
+  draw.reset();
 }
 
 const keyOf = (recipe: PlaceRecipe, units: string) => JSON.stringify([storedRecipe(recipe), units]);

@@ -57,6 +57,8 @@ export interface RenderResult {
   dropped: string[];
   counts: InkScene["counts"];
   notes: TownNote[];
+  /** The water on the sheet, one set of closed rings a body, so the screen can tell where a bridge may stand. */
+  water: Point[][][];
   fontsMissing: string[];
 }
 
@@ -171,6 +173,7 @@ export function createInkRunner(env: InkEnv): InkRunner & { dispose(): void } {
         dropped: [],
         counts: { buildings: model.buildings.length, standing: 0, ops: 0 },
         notes: model.notes,
+        water: model.water.map((body) => body.area),
         fontsMissing,
       };
     }
@@ -217,6 +220,7 @@ export function createInkRunner(env: InkEnv): InkRunner & { dispose(): void } {
         dropped: scene.dropped,
         counts: scene.counts,
         notes: model.notes,
+        water: model.water.map((body) => body.area),
         fontsMissing,
       };
     } catch (error) {

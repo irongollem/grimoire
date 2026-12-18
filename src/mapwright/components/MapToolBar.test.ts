@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import MapToolBar from "@/mapwright/components/MapToolBar.vue";
 
 describe("MapToolBar", () => {
-  const bar = (modelValue: "paint" | "lock" | "places" | null) => {
+  const bar = (modelValue: "paint" | "lock" | "places" | "draw" | null) => {
     const wrapper = mount(MapToolBar, {
       props: { modelValue, "onUpdate:modelValue": (next) => wrapper.setProps({ modelValue: next }) },
     });
@@ -16,7 +16,7 @@ describe("MapToolBar", () => {
     const wrapper = mount(MapToolBar, { props: { modelValue: "places" }, slots: { default: '<ul data-testid="list" />' } });
     const stuck = wrapper.findAll(".sticky");
     expect(stuck).toHaveLength(1);
-    expect(stuck[0].findAll("button")).toHaveLength(3);
+    expect(stuck[0].findAll("button")).toHaveLength(4);
     expect(stuck[0].find('[data-testid="list"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="list"]').exists()).toBe(true);
   });

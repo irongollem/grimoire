@@ -94,7 +94,7 @@ by `lib/terrain.ts` whichever way it was drawn; the recipe keeps it as drawn.
 ## Locks and places on the screen
 
 `composables/useMapLocks.ts` and `composables/usePlacePins.ts` hold the gesture rules; `components/MapMarksLayer.vue`
-is their pane over the canvas, `MapToolBar.vue` picks one of Paint, Lock and Places. A lock is a ring the DM draws
+is their pane over the canvas, `MapToolBar.vue` picks one of Paint, Lock, Places and Draw. A lock is a ring the DM draws
 (`lib/lock/lockRing.ts` hands it to `lockBlock` as a block's ring) and is taken by the drawing worker, which holds the
 model (an ink job with `output: "lock"`). Two locks may not overlap, and one the column cannot store is refused.
 A pin always stands for a child place (`lib/place/pins.ts`): placed or moved here it is a `TownRecipe.pins` entry of
@@ -104,6 +104,14 @@ moves it here. A pin dragged or removed in the Atlas is followed when the map is
 through the recipe's `keptView`, never through today's framing: the recipe's metres are the truth. Neither locks nor
 pins are drawn into the kept picture. On screen a pin's name is lettered at the sheet's scale (never under 9 px) and
 moved until it covers no dot and no other name (`lib/place/pinLabels.ts`). A lock is only taken while the picture on screen is the current recipe's.
+
+## Drawing by hand
+
+`composables/useMapDraw.ts` holds the gestures for the DM's own roads, walls, bridges and districts (`TownRecipe.drawn`,
+contract in `public/types.ts`, limits in `public/drawnLimits.ts`); `lib/draw/drawnEdit.ts` holds what may be made
+(a bridge stands on dry land at both ends and goes over water, which the render answer carries as `water`).
+`components/MapDrawLayer.vue` lays them over the canvas in the map's hand, tool out or not. The kept picture is drawn
+by the generator alone, so it shows them only once the generator reads `drawn`.
 
 ## Not here yet
 

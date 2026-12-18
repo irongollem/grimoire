@@ -106,7 +106,7 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
   function change(patch: Partial<TownRecipe>, quality: Quality = "final") {
     if (!recipe.value) return;
     // A mark on the map keeps the framing the DM is aiming at; anything else frames on the town again.
-    const marked = "strokes" in patch || "locks" in patch || "pins" in patch;
+    const marked = "strokes" in patch || "locks" in patch || "pins" in patch || "drawn" in patch;
     held = marked ? (held ?? result.value?.view ?? null) : null;
     recipe.value = { ...recipe.value, town: { ...recipe.value.town, ...patch } };
     void draw(quality);

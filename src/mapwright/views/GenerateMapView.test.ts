@@ -511,3 +511,67 @@ describe("GenerateMapView", () => {
     expect(env.jobs.at(-1)!.recipe.locks).toEqual([lock]);
   });
 });
+
+describe("GenerateMapView: drawing by hand", () => {
+  const drawDrag = async (wrapper: ReturnType<typeof screen>) => {
+    wrapper.get("canvas").element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 282.75 }) as DOMRect;
+    const pane = wrapper.get('[data-testid="draw-layer"]').element;
+    for (const [type, x] of [["pointerdown", 100], ["pointermove", 300], ["pointerup", 300]] as const) {
+      pane.dispatchEvent(new PointerEvent(type, { pointerId: 1, button: 0, clientX: x, clientY: 141.375, bubbles: true }));
+    }
+    await flushPromises();
+  };
+
+  async function drawingScreen() {
+    const wrapper = screen();
+    await flushPromises();
+    await landWithView();
+    await button(wrapper, "Draw").trigger("click");
+    return wrapper;
+  }
+
+  it("puts a drawn road in the recipe, holds the frame, and lets it go with the tool", async () => {
+    const wrapper = await drawingScreen();
+    await drawDrag(wrapper);
+    expect(env.jobs).toHaveLength(2);
+    expect(env.jobs[1].recipe.drawn).toMatchObject({ roads: [{ class: "street", points: [[-200, 0], [200, 0]] }] });
+    expect((env.jobs[1] as unknown as { view: unknown }).view).toEqual(VIEW);
+    await landWithView();
+    expect(wrapper.findAll("[data-drawn]")).toHaveLength(1);
+    await button(wrapper, "Draw").trigger("click");
+    expect((env.jobs[2] as unknown as { view: unknown }).view).toBeNull();
+  });
+
+  it("draws nothing once the tool is put away", async () => {
+    const wrapper = await drawingScreen();
+    await button(wrapper, "Draw").trigger("click");
+    await drawDrag(wrapper);
+    expect(env.jobs).toHaveLength(1);
+  });
+
+  it("refuses a bridge over dry ground, and takes it where the drawing says there is water", async () => {
+    const wrapper = await drawingScreen();
+    await button(wrapper, "Bridge").trigger("click");
+    await drawDrag(wrapper);
+    expect(env.jobs).toHaveLength(1);
+    env.placeRef!.value = { ...town };
+    await button(wrapper, "Reroll").trigger("click");
+    env.replies.at(-1)?.({
+      bitmap: { width: 4, height: 3, close: vi.fn() },
+      view: VIEW,
+      band: "town",
+      souls: 2800,
+      water: [[[[-20, -500], [20, -500], [20, 500], [-20, 500], [-20, -500]]]],
+    });
+    await flushPromises();
+    await drawDrag(wrapper);
+    expect(env.jobs.at(-1)!.recipe.drawn).toMatchObject({ bridges: [{ from: [-200, 0], to: [200, 0] }] });
+  });
+
+  it("asks before leaving with something drawn", async () => {
+    const wrapper = await drawingScreen();
+    await drawDrag(wrapper);
+    await landWithView();
+    expect(await env.leave[0]({})).toBe(false);
+  });
+});

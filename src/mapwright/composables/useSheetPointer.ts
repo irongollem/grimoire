@@ -48,6 +48,8 @@ export function useSheetPointer(inputs: {
     const hit = at(event);
     if (!hit) return;
     event.preventDefault();
+    // The press no longer moves focus, so a box being typed in is left by hand and its value taken first.
+    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
     pointer = event.pointerId;
     working = tool;
     inputs.svg.value?.setPointerCapture?.(event.pointerId);
