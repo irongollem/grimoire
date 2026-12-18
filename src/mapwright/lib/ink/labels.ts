@@ -49,6 +49,8 @@ const SOFT_HALO = [
 ] as const;
 /** At a city's height the bed grows: each pass is this much wider and denser, and a third, closest pass joins. */
 const CITY_HALO = { widen: 0.9, denser: 0.3, core: { width: 3.4, alpha: 0.8 } } as const;
+/** The narrow bed under a street name at city scale; a ward's is several times wider. */
+const STREET_BED = { width: 6, alpha: 0.5 } as const;
 /** Units kept between two halos; street names, which run side by side, keep more. */
 const CLEARANCE = 2;
 const STREET_CLEARANCE = 6;
@@ -61,7 +63,20 @@ const FILL = 0.92;
 /** Below this many units a metre a lane or track is named only where it runs well past its name. */
 const FAR_K = 0.6;
 const FAR_LANE_FACTOR = 1.6;
-const STREET_WINDOWS = [0.5, 0.3, 0.7];
+/*
+ * Where along a stretch a street's name is tried, nearest the middle first: a curved name takes the least bent of
+ * them, a straight one the first that stays on its chord.
+ */
+const STREET_WINDOWS = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82, 0.1, 0.9];
+/** A name's room beside the road reads as centred in the road when the road is this much wider than its capitals. */
+const ROAD_CENTRE_RATIO = 1.15;
+/** The share of a street stretch a long avenue's name is tracked out to fill, and the most it opens each gap, in ems. */
+const STREET_SHARE = 0.7;
+const STREET_SPREAD_MAX = 0.3;
+/** How far the road under a lane's or track's straight name may stray from the name's chord, in ems. */
+const LANE_SAG = 0.35;
+/** Bends are told apart by this many steps of (1 - cosine of the sharpest turn between two letters). */
+const BEND_STEPS = 400;
 const WATER_WINDOWS = [0.6, 0.4, 0.75, 0.25];
 /** Stretches of one way that are tried, longest first. */
 const STRETCHES = 3;
@@ -99,6 +114,8 @@ interface LinePath {
   path: Path;
   /** Units from the line's middle to its edge. */
   halfWidth: number;
+  /** The line is wide enough for its name to sit in it. */
+  centred: boolean;
 }
 
 export interface Candidate {
@@ -114,7 +131,7 @@ export interface Candidate {
   /** The model id of what is named. */
   ref: string;
   place:
-    | { form: "along"; lines: LinePath[]; centred: boolean; way: string | null; minFactor: number }
+    | { form: "along"; lines: LinePath[]; way: string | null; minFactor: number; curved: boolean }
     | { form: "around"; x: number; y: number; radius: number; centreFirst: boolean }
     | { form: "spaced"; x: number; y: number; cos: number; sin: number; length: number };
 }
@@ -180,9 +197,9 @@ function stretchesOf(roads: readonly Road[], t: number): { points: Point[]; top:
   return chains;
 }
 
-function visibleLines(sheet: Sheet, points: readonly Point[], halfWidth: number): LinePath[] {
+function visibleLines(sheet: Sheet, points: readonly Point[], halfWidth: number, centred: boolean): LinePath[] {
   const parts = clipPath(chaikin(project(sheet, points), 2), lineBox(sheet));
-  return parts.map((part) => ({ path: pathOf(part), halfWidth }));
+  return parts.map((part) => ({ path: pathOf(part), halfWidth, centred }));
 }
 
 export function labelCandidates(town: TownModel, t: number, sheet: Sheet, fonts: FontSet): Candidate[] {
@@ -205,10 +222,11 @@ export function labelCandidates(town: TownModel, t: number, sheet: Sheet, fonts:
       if (stretches.length === 0) continue;
       const top = Math.max(...stretches.map((s) => s.top));
       if (top < streetRules(sheet.k).minClass) continue;
+      const font = fonts.street[ROAD_CLASSES[top]];
       const lines = stretches
         .flatMap((s) => {
           const fill = Math.max(FILL_FLOORS[s.top], sheet.len(ROAD_WIDTHS[s.top]));
-          return visibleLines(sheet, s.points, fill / 2 + sheet.weight(1));
+          return visibleLines(sheet, s.points, fill / 2 + sheet.weight(1), fill >= ROAD_CENTRE_RATIO * capHeight(font));
         })
         .sort((a, b) => b.path.length - a.path.length)
         .slice(0, STRETCHES);
@@ -216,10 +234,11 @@ export function labelCandidates(town: TownModel, t: number, sheet: Sheet, fonts:
       const minFactor = sheet.k < FAR_K && top <= 1 ? FAR_LANE_FACTOR : 0;
       out.push({
         ...base,
-        font: fonts.street[ROAD_CLASSES[top]],
+        font,
         colour: "ink",
         anchor: stretches[0].points[0],
-        place: { form: "along", lines, centred: false, way: ref, minFactor },
+        // Streets and avenues are lettered along their curve; lanes and tracks stay straight.
+        place: { form: "along", lines, way: ref, minFactor, curved: top >= 2 },
       });
     } else if (label.kind === "water") {
       const { along } = label;
@@ -227,17 +246,17 @@ export function labelCandidates(town: TownModel, t: number, sheet: Sheet, fonts:
       const widths = town.water.find((w) => w.id === ref)?.course?.halfWidth;
       if (!widths) continue;
       const half = sheet.len(widths.reduce((sum, w) => sum + w, 0) / widths.length);
-      const lines = visibleLines(sheet, along, half)
+      const centred = 2 * half >= 1.3 * capHeight(fonts.water);
+      const lines = visibleLines(sheet, along, half, centred)
         .sort((a, b) => b.path.length - a.path.length)
         .slice(0, STRETCHES);
       if (lines.length === 0) continue;
-      const centred = 2 * half >= 1.3 * capHeight(fonts.water);
       out.push({
         ...base,
         font: fonts.water,
         colour: "water",
         anchor: along[0],
-        place: { form: "along", lines, centred, way: null, minFactor: 0 },
+        place: { form: "along", lines, way: null, minFactor: 0, curved: true },
       });
     } else if (label.at) {
       if (!sheet.visible(label.at[0], label.at[1], 0)) continue;
@@ -333,10 +352,10 @@ function straight(
 }
 
 /** The letters pushed apart to fill `length`, and the tracking that now lies between them. */
-function spread(lettering: Lettering, font: FontSpec, length: number) {
+function spread(lettering: Lettering, font: FontSpec, length: number, most = SPREAD_MAX) {
   const gaps = lettering.chars.length - 1;
   const room = gaps > 0 ? (length * FILL - lettering.width) / gaps : 0;
-  const extra = Math.max(0, Math.min(room, SPREAD_MAX * font.size));
+  const extra = Math.max(0, Math.min(room, most * font.size));
   const advances = lettering.advances.map((advance) => advance + extra);
   return {
     lettering: { ...lettering, advances, width: lettering.width + extra * gaps },
@@ -344,24 +363,91 @@ function spread(lettering: Lettering, font: FontSpec, length: number) {
   };
 }
 
-function onLine(line: LinePath, at: number, side: number, lettering: Lettering, font: FontSpec): LaidGlyph[] | null {
+function onLine(
+  line: LinePath,
+  at: number,
+  side: number,
+  lettering: Lettering,
+  font: FontSpec,
+  tracking = font.tracking,
+): LaidGlyph[] | null {
   const window = lettering.width / FILL;
   if (window > line.path.length) return null;
   const start = Math.max(0, Math.min(line.path.length - window, at * line.path.length - window / 2));
   const middle = readable(slicePath(line.path, start, start + window));
   const beside = side * (line.halfWidth + 0.62 * font.size);
-  return layGlyphs(pathOf(side === 0 ? middle : offsetPath(middle, beside)), lettering, font.size, font.tracking);
+  return layGlyphs(pathOf(side === 0 ? middle : offsetPath(middle, beside)), lettering, font.size, tracking);
+}
+
+/**
+ * A lane's or track's name, laid straight along the chord of its window, or null where the way under it strays
+ * from that chord by more than the name can bear: a straight name over a curving lane would leave the lane.
+ */
+function onChord(line: LinePath, at: number, side: number, lettering: Lettering, font: FontSpec): LaidGlyph[] | null {
+  const window = lettering.width / FILL;
+  if (window > line.path.length) return null;
+  const start = Math.max(0, Math.min(line.path.length - window, at * line.path.length - window / 2));
+  const piece = readable(slicePath(line.path, start, start + window));
+  const [a, b] = [piece[0], piece[piece.length - 1]];
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const length = Math.sqrt(dx * dx + dy * dy);
+  if (length === 0) return null;
+  const [cos, sin] = [dx / length, dy / length];
+  const sag = Math.max(...piece.map(([x, y]) => Math.abs((x - a[0]) * sin - (y - a[1]) * cos)));
+  if (sag > LANE_SAG * font.size) return null;
+  const beside = side * (line.halfWidth + 0.62 * font.size);
+  const x = (a[0] + b[0]) / 2 + sin * beside;
+  const y = (a[1] + b[1]) / 2 - cos * beside;
+  return straight(x, y, lettering, font, { cos, sin, tracking: font.tracking });
+}
+
+/** How sharply the sharpest neighbouring pair of letters turns, in steps. */
+function bend(glyphs: readonly LaidGlyph[]): number {
+  let worst = 0;
+  for (let i = 1; i < glyphs.length; i++) {
+    const turn = 1 - (glyphs[i - 1].cos * glyphs[i].cos + glyphs[i - 1].sin * glyphs[i].sin);
+    if (turn > worst) worst = turn;
+  }
+  return Math.round(worst * BEND_STEPS);
+}
+
+/** A street's name along its curve: spread over the stretch, then plain; in each, the least bent window first. */
+function* curvedSpots(place: Extract<Candidate["place"], { form: "along" }>, lettering: Lettering, font: FontSpec) {
+  for (const line of place.lines) {
+    if (line.path.length < place.minFactor * lettering.width) continue;
+    const sides = line.centred ? [0] : [1, -1];
+    const wide = spread(lettering, font, (line.path.length * STREET_SHARE) / FILL, STREET_SPREAD_MAX);
+    const close = { lettering, tracking: font.tracking };
+    for (const set of wide.tracking > close.tracking ? [wide, close] : [close]) {
+      const laid: { glyphs: LaidGlyph[]; bend: number }[] = [];
+      for (const at of STREET_WINDOWS) {
+        for (const side of sides) {
+          const glyphs = onLine(line, at, side, set.lettering, font, set.tracking);
+          if (glyphs) laid.push({ glyphs, bend: bend(glyphs) });
+        }
+      }
+      laid.sort((a, b) => a.bend - b.bend);
+      for (const { glyphs } of laid) yield glyphs;
+    }
+  }
 }
 
 /** Every spot a candidate may take, in the order it would like them. */
 function* spots(candidate: Candidate, lettering: Lettering): Generator<LaidGlyph[] | null> {
   const { place, font } = candidate;
   if (place.form === "along") {
-    const sides = place.centred ? [0] : [1, -1];
-    const windows = candidate.kind === "water" ? WATER_WINDOWS : STREET_WINDOWS;
+    if (candidate.kind === "street" && place.curved) {
+      yield* curvedSpots(place, lettering, font);
+      return;
+    }
     for (const line of place.lines) {
       if (line.path.length < place.minFactor * lettering.width) continue;
-      for (const at of windows) for (const side of sides) yield onLine(line, at, side, lettering, font);
+      const sides = line.centred ? [0] : [1, -1];
+      if (candidate.kind === "water") {
+        for (const at of WATER_WINDOWS) for (const side of sides) yield onLine(line, at, side, lettering, font);
+      } else {
+        for (const at of STREET_WINDOWS) for (const side of sides) yield onChord(line, at, side, lettering, font);
+      }
     }
   } else if (place.form === "around") {
     const { x, y, radius, centreFirst } = place;
@@ -435,6 +521,12 @@ function crossing(avoid: Avoid, candidate: Candidate, boxes: readonly Box[]): nu
   return cost;
 }
 
+/** The colours of the names a mood tints: water and landmark names. */
+export interface Tones {
+  water: Rgb;
+  rubric: Rgb;
+}
+
 /**
  * By priority, then id. A label takes its first spot that touches no other label, no `obstacles` box and not the
  * sheet's margin and crosses the least; with no such spot it is dropped and named.
@@ -446,6 +538,7 @@ export function placeLabels(
   measure: TextMeasurer,
   hand: HandSpec,
   avoid: Avoid,
+  tones: Tones = { water: WATER_INK, rubric: PIGMENTS.rubric },
 ): { placed: PlacedLabel[]; dropped: string[] } {
   const taken = boxGrid<{ box: Box; street: boolean; feature: boolean }>();
   for (const box of obstacles) taken.add(box, { box, street: false, feature: false });
@@ -512,7 +605,7 @@ export function placeLabels(
       kind: candidate.kind,
       text: lettering.text,
       font: candidate.font,
-      rgb: candidate.colour === "water" ? WATER_INK : candidate.colour === "rubric" ? PIGMENTS.rubric : hand.ink,
+      rgb: candidate.colour === "water" ? tones.water : candidate.colour === "rubric" ? tones.rubric : hand.ink,
       alpha: candidate.alpha * hand.inkAlpha,
       glyphs: best.glyphs
         .filter((g) => g.ch !== " ")
@@ -550,6 +643,12 @@ export function labelOps(placed: readonly PlacedLabel[], sink: OpSink, paper: Rg
     }));
   for (const label of placed) {
     for (const glyph of glyphsOf(label)) sink.push("ink", { ...glyph, alpha: HALO_ALPHA, halo: HALO_WIDTH, erase: true });
+    if (label.kind === "street" && city > 0) {
+      // A road's name at a city's height keeps one narrow bed, so roofs beside it do not eat the letters.
+      for (const glyph of glyphsOf(label)) {
+        sink.push("letters", { ...glyph, rgb: paper, alpha: STREET_BED.alpha * city, halo: STREET_BED.width });
+      }
+    }
     if (label.kind !== "district" && label.kind !== "landmark") continue;
     for (const { width, alpha } of beds) {
       for (const glyph of glyphsOf(label)) sink.push("letters", { ...glyph, rgb: paper, alpha, halo: width });
