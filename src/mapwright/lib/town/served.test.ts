@@ -355,3 +355,40 @@ describe.each(SEEDS)("drawn streets have a reason: $name", ({ make }) => {
     expect(shown.squares.slice(1).filter((s) => near(s.stages[0].ring[0], 90) === 0).map((s) => s.id)).toEqual([]);
   }, 60_000);
 });
+
+describe("the way to a placed pin", () => {
+  const PINS: [seed: number, x: number, y: number][] = [
+    [7, -450, -300],
+    [1, 400, 300],
+    [2, 300, -500],
+    [11, -600, 200],
+  ];
+
+  it.each(PINS)("seed %i: the spur to a place pin %i,%i is drawn at every size, joined at its inner end", (seed, x, y) => {
+    // Bug: the spur to a pin is generated but dated by when houses would reach it, and fronted by none, so it was
+    // drawn 0 segments of 30 (decision 7: roads route to pins) and the pin stood in the fields with no way to it.
+    const model = townOnGround(
+      recipe({ seed, pins: [{ id: "p", kind: "place", x, y }] }),
+      flatGround(),
+    );
+    const spur = model.roads.find((r) => r.kind === "spur" && r.points.some(([px, py]) => px === x && py === y));
+    expect(spur, "the generator made no spur for the pin: the case proves nothing").toBeDefined();
+    const whole = spur as Road;
+    for (const souls of [90, 600, 2800, 20000]) {
+      const shown = townAt(model, bornForPopulation(souls)).roads;
+      const pieces = shown.filter((r) => r.id === whole.id || r.id.startsWith(`${whole.id}:`));
+      expect(pieces.reduce((n, r) => n + r.points.length - 1, 0), `${souls} souls`).toBe(whole.points.length - 1);
+      const inner = whole.points[0];
+      const joined = shown.some((r) => !pieces.includes(r) && r.points.some(([px, py]) => Math.hypot(px - inner[0], py - inner[1]) < 1));
+      expect(joined, `${souls} souls: the spur's inner end meets a street drawn`).toBe(true);
+    }
+  });
+
+  it("marks only the spur that ends at a place pin, and leaves a town with no pin as it was", () => {
+    // Bug: every spur (a lane to a landmark, to a house) exempted from the fronted rule, so empty lanes return.
+    const bare = townOnGround(recipe({ seed: 7 }), flatGround());
+    expect(bare.roads.filter((r) => r.pinned)).toEqual([]);
+    const pinned = townOnGround(recipe({ seed: 7, pins: [{ id: "p", kind: "place", x: -450, y: -300 }] }), flatGround());
+    expect(pinned.roads.filter((r) => r.pinned).map((r) => r.id)).toEqual(["spur-900_-600"]);
+  });
+});

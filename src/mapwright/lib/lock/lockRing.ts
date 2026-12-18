@@ -4,8 +4,7 @@
  */
 import { nearestOnPolyline, simplifyLine } from "@/mapwright/lib/polyline";
 import { pointInRing, segmentHit } from "@/mapwright/lib/town/geom";
-import { lockBlock } from "@/mapwright/lib/town/locks";
-import { NEVER, type TownLock, type TownModel } from "@/mapwright/public/town";
+import type { TownLock } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
 
 /** Metres the stored ring may stray from the line drawn. */
@@ -52,12 +51,6 @@ export function lockAt(locks: readonly TownLock[], x: number, y: number, slop: n
     if (pointInRing(ring, x, y) || nearestOnPolyline([...ring, ring[0]], x, y).distance <= slop) return locks[i];
   }
   return null;
-}
-
-/** Everything the town has inside the ring, as a lock. `lockBlock` holds a block's ring; a drawn one stands in. */
-export function lockRing(model: TownModel, id: string, ring: Point[]): TownLock {
-  const drawn = { id, ring, born: 0, gone: NEVER, parent: null, ward: null, locked: false };
-  return lockBlock({ ...model, blocks: [drawn] }, id);
 }
 
 /** Nothing stands in the ring at any date, so there is nothing a lock would hold. */

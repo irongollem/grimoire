@@ -242,7 +242,7 @@ export function townOnGround(recipe: TownRecipe, ground: Ground): TownModel {
     notes: [...claims.notes, ...great.notes, ...streets.notes, ...gateNotes, ...lockNotes],
   };
   const rounded = toCentimetres(model, keep);
-  markFronted(rounded);
+  markFronted(rounded, recipe.pins);
   dropHeldEchoes(rounded);
   return rounded;
 }

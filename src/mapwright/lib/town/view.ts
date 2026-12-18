@@ -17,7 +17,7 @@ import { SLIDER_STEPS, soulsAtSlider } from "@/mapwright/lib/town/populationScal
 import type { Lot, Road, RoadClass, TownBand, TownModel } from "@/mapwright/public/town";
 import { ROAD_CLASSES } from "@/mapwright/public/town";
 import { subdivide } from "@/mapwright/lib/polyline";
-import type { Dated, Point, Stroke, View } from "@/mapwright/public/types";
+import type { Dated, Pin, Point, Stroke, View } from "@/mapwright/public/types";
 
 /** Metres: the narrowest sheet, and how the sheet widens with the town. */
 const MIN_WIDTH = 420;
@@ -249,6 +249,26 @@ function paintSamples(strokes: readonly Stroke[]): { at: Point; margin: number }
   return out;
 }
 
+/** Metres of a pin's own glyph and label, framed round it. */
+const PIN_MARGIN = 40;
+
+/** What else the DM put on the sheet, besides strokes: pins, and the rings of the locks. */
+export interface Placed {
+  pins?: readonly Pin[];
+  /** The rings of the recipe's locks. */
+  rings?: readonly (readonly Point[])[];
+}
+
+/** A pin is framed with its margin, a lock ring along its whole line. */
+function placedSamples({ pins = [], rings = [] }: Placed): { at: Point; margin: number }[] {
+  const out: { at: Point; margin: number }[] = pins.map((pin) => ({ at: [pin.x, pin.y], margin: PIN_MARGIN }));
+  for (const ring of rings) {
+    if (ring.length === 0) continue;
+    for (const at of subdivide([...ring, ring[0]] as Point[], PAINT_STEP)) out.push({ at, margin: 0 });
+  }
+  return out;
+}
+
 /** The painted samples within PAINT_REACH of the built ground at a step, with their margins, as one box. */
 function paintBox(samples: readonly { at: Point; margin: number }[], built: Box | null, centre: Point): Box | null {
   const near = built ?? { x0: centre[0], y0: centre[1], x1: centre[0], y1: centre[1] };
@@ -389,14 +409,20 @@ function grownToHold(model: TownModel, held: View, next: View, step: Step, aspec
  * The sheet framing the town at `t`, inside the model's bounds. `aspect` is width over height. Each step of the
  * slider's frame holds the one before it, so the sheet only widens and never slides away. It widens by at most
  * MAX_WIDEN_PER_STEP a step: the whole history is in the model, so a jump to come (a new wall ring) is eased in
- * over the growth before it.
+ * over the growth before it. The DM's strokes, pins and lock rings are framed where they lie near the built ground.
  */
-export function sheetFor(model: TownModel, t: number, aspect: number, strokes: readonly Stroke[] = []): View {
+export function sheetFor(
+  model: TownModel,
+  t: number,
+  aspect: number,
+  strokes: readonly Stroke[] = [],
+  placed: Placed = {},
+): View {
   const { x0, y0, x1, y1 } = model.bounds;
   const ground = Math.min(x1 - x0, (y1 - y0) * aspect);
   const found0 = stepsOf(model);
   const { town } = found0;
-  const samples = strokes.length > 0 ? paintSamples(strokes) : [];
+  const samples = [...(strokes.length > 0 ? paintSamples(strokes) : []), ...placedSamples(placed)];
   const steps =
     samples.length > 0
       ? found0.steps.map((step) => ({ ...step, paint: paintBox(samples, step.built, model.centre) }))

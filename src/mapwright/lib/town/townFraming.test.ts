@@ -509,6 +509,47 @@ describe("the sheet and the DM's paint", { timeout: 300_000 }, () => {
     }
   });
 
+  it.each([
+    [1, 400],
+    [5, 600],
+    [7, 900],
+  ])("seed %i at %i souls keeps a pin and a lock ring a few hundred metres out on the sheet", (seed, souls) => {
+    // Bug: sheetFor framed strokes only, so after a Reroll a pin beside the re-sited town fell off the sheet and
+    // was clamped to its edge on Keep, and a lock's ring ran off it.
+    const model = onFlat({ seed, population: souls });
+    const t = bornForPopulation(souls);
+    const [cx, cy] = model.centre;
+    const pins = [{ id: "p", kind: "place" as const, x: cx + 320, y: cy + 30 }];
+    const ring: Point[] = [[cx - 340, cy - 60], [cx - 300, cy - 60], [cx - 300, cy - 20], [cx - 340, cy - 20]];
+    const points: Point[] = [[pins[0].x, pins[0].y], ...ring];
+    for (const aspect of [1, 1.5]) {
+      const bare = sheetFor(model, t, aspect);
+      const view = sheetFor(model, t, aspect, [], { pins, rings: [ring] });
+      expect(holds(bare, aspect, points), "the bare sheet already holds it: the case proves nothing").toBe(false);
+      expect(holds(view, aspect, points)).toBe(true);
+    }
+  });
+
+  it("does not let a pin far in the country widen the sheet, and only widens a few percent a stop", () => {
+    // Bug: framing every pin whole, so one pin a kilometre out turns a village into a speck; or a pin that joins
+    // the frame at one stop lurching the sheet.
+    const model = onFlat({ seed: 5 });
+    const [cx, cy] = model.centre;
+    const far = [{ id: "f", kind: "place" as const, x: cx + 1400, y: cy }];
+    for (const souls of [400, 3000]) {
+      const t = bornForPopulation(souls);
+      expect(sheetFor(model, t, 1.5, [], { pins: far })).toEqual(sheetFor(model, t, 1.5));
+    }
+    const near = [{ id: "n", kind: "place" as const, x: cx + 330, y: cy }];
+    let last = sheetFor(model, bornForPopulation(SLIDER_SOULS[0]), 1.5, [], { pins: near });
+    for (const souls of SLIDER_SOULS) {
+      const view = sheetFor(model, bornForPopulation(souls), 1.5, [], { pins: near });
+      expect(view.width, `${souls}`).toBeGreaterThanOrEqual(last.width - 1e-6);
+      expect(view.width, `${souls}`).toBeLessThanOrEqual(last.width * 1.04 + 1e-6);
+      last = view;
+    }
+  });
+
   it("does not let a stroke far in the country widen the sheet", () => {
     // Bug: framing every stroke whole, so one forest a kilometre out turns a village into a speck on a huge sheet.
     // Paint beyond PAINT_REACH of the built ground moves nothing, and a long river is framed only by the part near.

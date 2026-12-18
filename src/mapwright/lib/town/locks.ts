@@ -133,7 +133,11 @@ function stretches(road: Road, ring: readonly Point[], served: ReturnType<typeof
 export function lockBlock(model: TownModel, blockId: string): TownLock {
   const block = model.blocks.find((b) => b.id === blockId);
   if (!block) throw new Error(`lockBlock: no block ${blockId}`);
-  const { ring } = block;
+  return lockRing(model, blockId, block.ring);
+}
+
+/** Everything the town has inside a ring, as a lock: a block's ring, or one a DM drew. */
+export function lockRing(model: TownModel, id: string, ring: Point[]): TownLock {
   const served = servedOf(model);
   const holds = ([x, y]: Point) => pointInRing(ring, x, y);
   const centred = (of: readonly Point[]) => holds(ringCentroid(of));
@@ -149,7 +153,7 @@ export function lockBlock(model: TownModel, blockId: string): TownLock {
     if (holds([trees[i], trees[i + 1]])) grown.push(...trees.slice(i, i + 6));
   }
   return copy({
-    id: blockId,
+    id,
     ring,
     roads: model.roads.flatMap((road) => stretches(road, ring, served)),
     lots: model.lots.filter((lot) => lotIds.has(lot.id)),

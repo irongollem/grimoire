@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { isEmptyLock, lockAt, lockRing, ringFrom, ringsOverlap } from "@/mapwright/lib/lock/lockRing";
+import { isEmptyLock, lockAt, ringFrom, ringsOverlap } from "@/mapwright/lib/lock/lockRing";
+import { lockRing } from "@/mapwright/lib/town/locks";
 import { townOnGround } from "@/mapwright/lib/town/generate";
 import { pointInRing, ringCentroid } from "@/mapwright/lib/town/geom";
 import { testGround } from "@/mapwright/lib/town/testGround";

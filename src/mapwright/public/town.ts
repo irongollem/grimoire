@@ -136,6 +136,12 @@ export interface Road {
    * the renderer culls to the sheet. Absent is none.
    */
   fronted?: number[];
+  /**
+   * The way to a "place" pin (decision 7: roads route to pins). The pin is what it serves, as a landmark is what a
+   * landmark's spur serves, so it is drawn from the founding, as a trail at least, whatever stands beside it
+   * (served.ts, `markFronted`). Absent for every other road.
+   */
+  pinned?: true;
 }
 
 export interface Block extends Dated {

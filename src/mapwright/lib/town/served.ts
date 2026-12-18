@@ -12,7 +12,7 @@ import { Heap } from "@/mapwright/lib/heap";
 import { nearestOnPolyline, nearestOnSegment } from "@/mapwright/lib/polyline";
 import { pointInRing, ringCentroid } from "@/mapwright/lib/town/geom";
 import { NEVER, type Road, type TownModel } from "@/mapwright/public/town";
-import type { Point } from "@/mapwright/public/types";
+import type { Pin, Point } from "@/mapwright/public/types";
 
 /** Metres past a landmark's own radius, and off a gate, within which a street serves it. */
 const DOOR = 25;
@@ -176,7 +176,8 @@ function waysBack(edges: readonly Edge[], nodes: number): { ready: Float64Array;
 function uses(model: TownModel, edges: readonly Edge[]): { houses: Float64Array; any: Float64Array } {
   // A lane belongs where houses front it, or as the way to one.
   const houses = Float64Array.from(edges, (edge) => edge.road.fronted?.[edge.i] ?? NEVER);
-  const any = houses.slice();
+  // The way to a placed pin serves the pin, from the founding.
+  const any = Float64Array.from(houses, (date, k) => (edges[k].road.pinned ? 0 : date));
   const doors = [
     ...model.landmarks.map((m) => ({ at: m.at, within: m.radius + DOOR, born: m.stages[0]?.born ?? NEVER })),
     ...model.walls.flatMap((w) => w.gates.map((g) => ({ at: g.at, within: GATE_AT, born: w.born }))),
@@ -274,8 +275,12 @@ export function naturalServedOf(model: TownModel): Served {
   return compute(model, false);
 }
 
-/** Sets on each road, by segment, when the first house fronting it was born: what a street is drawn for. */
-export function markFronted(model: TownModel): void {
+/**
+ * Sets on each road, by segment, when the first house fronting it was born: what a street is drawn for. And marks
+ * the spur that ends at a "place" pin, which is drawn for the pin: at least a trail from the founding, wherever
+ * the town's growth would have it reach.
+ */
+export function markFronted(model: TownModel, pins: readonly Pin[] = []): void {
   const byId = new Map(model.roads.map((road) => [road.id, road]));
   for (const road of model.roads) road.fronted = Array.from({ length: Math.max(0, road.points.length - 1) }, () => NEVER);
   for (const lot of model.lots) {
@@ -284,6 +289,16 @@ export function markFronted(model: TownModel): void {
     const [a, b] = lot.frontage;
     const { segment } = nearestOnPolyline(road.points, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
     road.fronted[segment] = Math.min(road.fronted[segment], lot.born);
+  }
+  for (const pin of pins) {
+    if (pin.kind !== "place") continue;
+    const road = model.roads.find((r) => {
+      const end = r.points[r.points.length - 1];
+      return r.kind === "spur" && r.points.length > 1 && Math.abs(end[0] - pin.x) < 0.01 && Math.abs(end[1] - pin.y) < 0.01;
+    });
+    if (!road) continue;
+    road.pinned = true;
+    road.since[0] = road.since[0].map(() => 0);
   }
 }
 
