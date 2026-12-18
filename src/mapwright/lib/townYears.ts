@@ -75,11 +75,11 @@ export function momentAt(year: number | null, line: Timeline, peak: number, decl
 }
 
 /**
- * The souls a title plate and the Year readout both say, from the souls the drawing houses: a waning town has
- * lost some. A ruined or abandoned one is not counted at all; both say what stands instead.
+ * The souls a title plate and the Year readout both say, from the souls the drawing houses: fewer the further the
+ * place has fallen. The plate prints the number only while it wanes; a ruin's plate says what stands.
  */
 export function soulsSaid(housed: number, decline: Decline): number {
-  if (decline !== "waning") return housed;
-  const left = Math.round(housed * (1 - fallenShare("waning")));
+  if (decline === "none") return housed;
+  const left = Math.round(housed * (1 - fallenShare(decline)));
   return left >= 100 ? Math.round(left / 10) * 10 : left;
 }

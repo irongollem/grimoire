@@ -71,11 +71,12 @@ const grouped = (n: number) => n.toLocaleString("en-US");
 
 const said = computed(() => {
   const standing = recipe.decline === "none" || (year !== null && year < timeline.since) ? "none" : recipe.decline;
-  if (year !== null && standing === "ruined") return `In ${year} the place lay in ruins.`;
-  if (year !== null && standing === "abandoned") return `In ${year} the place stood abandoned.`;
   if (souls === null) return null;
-  if (year !== null) return `In ${year} about ${grouped(soulsSaid(souls, standing))} souls lived here. Population above is today's.`;
-  return standing === "waning" ? `About ${grouped(soulsSaid(souls, standing))} souls live here today.` : null;
+  const left = grouped(soulsSaid(souls, standing));
+  if (year === null) return standing === "none" ? null : `About ${left} souls live here today.`;
+  if (standing === "ruined") return `In ${year} the place lay in ruins, with about ${left} souls left.`;
+  if (standing === "abandoned") return `In ${year} the place stood abandoned, with about ${left} souls left.`;
+  return `In ${year} about ${left} souls lived here. Population above is today's.`;
 });
 
 const foundedFrom = computed(() => {

@@ -59,10 +59,11 @@ describe("momentAt", () => {
 });
 
 describe("soulsSaid", () => {
-  it("takes a fifth off a waning town only, to two figures", () => {
+  it("counts fewer the further a place has fallen, to two figures", () => {
     expect(soulsSaid(2790, "waning")).toBe(2230);
     expect(soulsSaid(2790, "none")).toBe(2790);
-    expect(soulsSaid(2790, "ruined")).toBe(2790);
+    expect(soulsSaid(2790, "ruined")).toBe(1060);
+    expect(soulsSaid(2790, "abandoned")).toBe(220);
     expect(soulsSaid(60, "waning")).toBe(48);
   });
 });

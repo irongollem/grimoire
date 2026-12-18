@@ -33,9 +33,16 @@ describe("MapYearControls", () => {
     expect(wrapper.text()).toContain("Not yet waning in 1360 (from 1472).");
   });
 
-  it("counts no souls in a ruined year (bug: a number the plate does not print)", () => {
-    const wrapper = controls({ recipe: { ...recipe, decline: "ruined" }, year: 1480 });
-    expect(wrapper.text()).toContain("In 1480 the place lay in ruins.");
+  it.each([
+    ["ruined", "In 1480 the place lay in ruins, with about 1,060 souls left."],
+    ["abandoned", "In 1480 the place stood abandoned, with about 220 souls left."],
+  ] as const)("says how few were left in a %s year (bug: the full count in a fallen town)", (decline, line) => {
+    const wrapper = controls({ recipe: { ...recipe, decline }, year: 1480 });
+    expect(wrapper.text()).toContain(line);
+  });
+
+  it("says how few live in a ruin today", () => {
+    expect(controls({ recipe: { ...recipe, decline: "ruined" } }).text()).toContain("About 1,060 souls live here today.");
   });
 
   it("treats the slider at its far end as today (bug: today looked at as a past year)", async () => {
