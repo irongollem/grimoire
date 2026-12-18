@@ -3,7 +3,8 @@
  * units, purely; `renderScene` plays the list on a canvas. Tests read the list and never need a canvas.
  */
 import type { Label, TownBand, TownModel } from "@/mapwright/public/town";
-import type { Culture, Decline, InkPin, MapUnits } from "@/mapwright/public/ink";
+import type { DeclineCore } from "@/mapwright/lib/ink/decline";
+import type { Culture, Decline, DeclineCause, InkPin, MapUnits } from "@/mapwright/public/ink";
 import type { Point, Seed, View } from "@/mapwright/public/types";
 import type { HandSpec } from "@/mapwright/lib/ink/hands";
 import type { FontSet } from "@/mapwright/lib/ink/fonts";
@@ -197,6 +198,8 @@ export interface TitleBlock {
   souls: number;
   /** The decline: a ruined or abandoned place's plate says what stands ("Ruins of a town"), not a count of souls. */
   decline?: Decline;
+  /** Why it fell: the plate says "in the grip of frost" where it would say only "waning". Ignored without a decline. */
+  cause?: DeclineCause;
   dateLine?: string;
 }
 
@@ -215,6 +218,10 @@ export interface DrawInput {
   culture: Culture;
   /** How far the place has fallen: which buildings are shells, which walls broken, what has grown over. */
   decline: Decline;
+  /** Why it fell (already `causeOf`: never set while the decline is none). Absent is the plain, even decline. */
+  cause?: DeclineCause;
+  /** The town's heart, set together with `cause`; `fallsAt` reads it. */
+  core?: DeclineCore;
   pen: Pen;
   brush: Brush;
   furniture: Furniture;

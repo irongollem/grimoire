@@ -11,12 +11,14 @@ import { rand01, stage } from "@/mapwright/lib/hash";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
 import { cultureHouse, cultureOwns } from "@/mapwright/lib/ink/cultureStanding";
 import { frameOf, strokeOf, type HouseSpec, type Kit, type Standing } from "@/mapwright/lib/ink/standingFrame";
-import { falls, GAP_HOLDS, isIntact, RESISTANCE } from "@/mapwright/lib/ink/decline";
+import { falls, fallsAt, GAP_HOLDS, type FallContext, type FallWhere, isIntact, RESISTANCE } from "@/mapwright/lib/ink/decline";
 import type { Roofing } from "@/mapwright/lib/ink/inkRoofs";
 import type { Pen, PenStroke, Pigment, Weight } from "@/mapwright/lib/ink/types";
 import { lerp, quantise } from "@/mapwright/lib/town/params";
 import type { Decline } from "@/mapwright/public/ink";
+import type { Building } from "@/mapwright/public/town";
 import type { Point, Seed } from "@/mapwright/public/types";
+import { ringCentroid } from "@/mapwright/lib/town/geom";
 
 const RUBBLE = stage("ink.decline.rubble");
 const JAG = stage("ink.decline.jag");
@@ -32,10 +34,18 @@ export const plain = (decline: Decline | undefined): boolean => !decline || isIn
  * What has become of this house. A ruined or abandoned town's fallen houses are shells; a waning town's are patched,
  * and a few of those (the same `falls` asked once more, by another name) are shells already.
  */
-export function houseState(decline: Decline | undefined, id: string): HouseState {
-  if (!decline || isIntact(decline) || !falls(decline, id, RESISTANCE.house)) return "whole";
+export function houseState(decline: Decline | undefined, id: string, where?: FallWhere): HouseState {
+  if (!decline || isIntact(decline)) return "whole";
+  const fell = (key: string) => (where ? fallsAt(decline, where, key, RESISTANCE.house, where.at[0], where.at[1]) : falls(decline, key, RESISTANCE.house));
+  if (!fell(id)) return "whole";
   if (decline !== "waning") return "shell";
-  return falls(decline, `${id}:gone`, RESISTANCE.house) ? "shell" : "patched";
+  return fell(`${id}:gone`) ? "shell" : "patched";
+}
+
+/** A house's `where`: the draw input's cause and core at the footprint's centroid; undefined without a cause, so the plain path is untouched. */
+export function houseWhere(ctx: FallContext, building: Building): FallWhere | undefined {
+  if (!ctx.cause) return undefined;
+  return { cause: ctx.cause, core: ctx.core, at: ringCentroid(building.parts[0].ring) };
 }
 
 /**

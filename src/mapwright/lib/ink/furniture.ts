@@ -20,6 +20,7 @@ import { placePins } from "@/mapwright/lib/ink/furniturePins";
 import { PIGMENTS } from "@/mapwright/lib/ink/palette";
 import { firstGrapheme, graphemes } from "@/mapwright/lib/ink/text";
 import type { Box, FontSpec, Furniture, Sheet, TextMeasurer, TitleBlock } from "@/mapwright/lib/ink/types";
+import { plateSentence } from "@/mapwright/lib/ink/plateLine";
 import type { Culture, MapUnits } from "@/mapwright/public/ink";
 import type { Seed } from "@/mapwright/public/types";
 
@@ -118,26 +119,7 @@ function titleRuns(title: TitleBlock, fonts: FontSet, measure: TextMeasurer): { 
     wholeFit >= SMALLEST ? whole : shortened(whole, fonts.title, measure, room / SMALLEST - initialWidth, 1);
   const fit = Math.min(1, room / (initialWidth + textWidth(rest, fonts.title, measure)));
 
-  const band = title.band.slice(0, 1).toUpperCase() + title.band.slice(1);
-  const souls = `${grouped(title.souls)} souls`;
-  // Print sets the line as a heading; a written hand says it as a sentence. A land has no souls to count.
-  const plain = title.band === "land" ? "" : title.band;
-  const sentence =
-    title.band === "land"
-      ? fonts.subtitle.caps
-        ? "Land  ·  its realms, roads and rivers"
-        : "A land of realms, roads and rivers"
-      : title.decline === "ruined"
-        ? `Ruins of a ${plain}`
-        : title.decline === "abandoned"
-          ? `Abandoned ${plain}`
-          : title.decline === "waning"
-            ? fonts.subtitle.caps
-              ? `${band}  ·  about ${souls}`
-              : `${band} of about ${souls}`
-            : fonts.subtitle.caps
-              ? `${band}  ·  ${souls}`
-              : `${band} of ${souls}`;
+  const sentence = plateSentence({ band: title.band, souls: `${grouped(title.souls)} souls`, decline: title.decline, cause: title.cause }, !!fonts.subtitle.caps);
   const subtitle = fitted(printed(sentence, fonts.subtitle), fonts.subtitle, measure, room);
   const date = title.dateLine ? fitted(title.dateLine, fonts.date, measure, room) : null;
 

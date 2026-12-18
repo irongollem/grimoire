@@ -48,6 +48,7 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
         mood: of.mood,
         culture: of.culture,
         decline: then?.decline ?? of.decline,
+        ...(then?.cause && { cause: then.cause }),
         units: units.value,
         labels: true,
         furniture: true,

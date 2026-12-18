@@ -25,6 +25,8 @@ import type { Box, DrawInput, InkScene, OpSink, Quality, TextMeasurer } from "@/
 import { bandOf } from "@/mapwright/lib/town/params";
 import { soulsSaid } from "@/mapwright/lib/townYears";
 import { populationAt, townAt } from "@/mapwright/lib/town/view";
+import { causeOf } from "@/mapwright/lib/ink/decline";
+import { coreOf } from "@/mapwright/lib/ink/declineCore";
 import type { InkOptions } from "@/mapwright/public/ink";
 import type { TownModel } from "@/mapwright/public/town";
 import type { Seed, View } from "@/mapwright/public/types";
@@ -81,6 +83,7 @@ export function buildScene(input: SceneInput): InkScene {
   const sheet = makeSheet(view, size, seed);
   const elevation = hand.projection === "elevation";
   const town = momentFor(input, elevation);
+  const cause = causeOf(options.decline, options.cause);
 
   const list = createOpList();
   const sink: OpSink = {
@@ -98,6 +101,7 @@ export function buildScene(input: SceneInput): InkScene {
     mood,
     culture: options.culture,
     decline: options.decline,
+    ...(cause && { cause, core: coreOf(model) }),
     pen: parts.ink ? createPen(hand, sheet) : nullPen,
     brush: parts.base ? createBrush(paint, mood, sheet) : nullBrush,
     furniture: proceduralFurniture,
@@ -121,7 +125,7 @@ export function buildScene(input: SceneInput): InkScene {
     const [titled] = town.labels.find((label) => label.kind === "town")?.texts.slice(-1) ?? [];
     const name = options.title.name ?? titled?.text ?? band;
     // A waning town's plate counts the souls left; a ruined or abandoned one's says what stands.
-    const title = { name, band, souls: soulsSaid(souls, options.decline), decline: options.decline, dateLine: options.title.dateLine };
+    const title = { name, band, souls: soulsSaid(souls, options.decline, cause), decline: options.decline, cause, dateLine: options.title.dateLine };
     const laid = proceduralFurniture.layout(sheet, title, options.units, fonts, measure);
     obstacles.push(...laid.boxes);
     plan = laid.plan;

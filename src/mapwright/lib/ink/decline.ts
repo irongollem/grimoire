@@ -6,8 +6,8 @@
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { quantise } from "@/mapwright/lib/town/params";
-import type { Decline } from "@/mapwright/public/ink";
-import type { Seed } from "@/mapwright/public/types";
+import type { Decline, DeclineCause } from "@/mapwright/public/ink";
+import type { Point, Seed } from "@/mapwright/public/types";
 
 /**
  * What falls is a choice about the THING (its id or its place), never about the recipe's seed: a reroll of the seed
@@ -16,10 +16,11 @@ import type { Seed } from "@/mapwright/public/types";
 const FIXED: Seed = 0x0dec11e;
 
 /**
- * WHERE ROUND 2'S GENERATOR DECIDES WHICH THINGS FALL FIRST LATER. Today a thing falls by a hash of its id, so decline
- * is an even scatter. The generator will read the recipe's decline in `lib/town/generate.ts` and mark what falls
- * first (the outer ring and the poor wards before the market, the unwatched bridge before the gate), and this file
- * will read the mark instead of the hash. Nothing in the model depends on it yet; keep that reading in one place.
+ * WHERE THE GENERATOR DECIDES WHICH THINGS FALL FIRST LATER. Today a thing falls by a hash of its id. For the ink
+ * side the hook is answered by `DrawInput.core` and `fallsAt` below: a cause (frost) weights the same hash by how far
+ * the thing stands from the town's heart, so the outskirts empty first. What remains for the generator, in
+ * `lib/town/generate.ts`, is deciding by ward and by role (the poor wards before the market, the unwatched bridge
+ * before the gate), which a distance cannot say. Nothing in the model depends on it yet; keep that reading in one place.
  */
 export const GENERATOR_DECLINE_HOOK = "lib/town/generate.ts";
 
@@ -61,6 +62,64 @@ export function falls(decline: Decline, id: string, resistance = 0): boolean {
   return rand01(FIXED, FALL, hashOf(id), 0) < fallenShare(decline, resistance);
 }
 
+/** The town's heart, in metres of model space: the keep's place or the middle of its houses, and how far its farthest house stands. */
+export interface DeclineCore {
+  x: number;
+  y: number;
+  r: number;
+  /** The mean reach of the town's houses: weights are divided by their value here, so a cause moves WHICH houses fall and not how many. */
+  mean: number;
+}
+
+/** What a layer knows about the fall beyond the step: why, and where the heart is. Absent cause is the plain decline. */
+export interface FallContext {
+  cause?: DeclineCause;
+  core?: DeclineCore;
+}
+
+/** The cause that applies: none when nothing has fallen, whatever was asked. Every layer asks this one function. */
+export const causeOf = (decline: Decline, cause: DeclineCause | undefined): DeclineCause | undefined => (isIntact(decline) ? undefined : cause);
+
+/** 0 at the core, 1 at the edge of the town, clamped. */
+export function reachOf(core: DeclineCore, x: number, y: number): number {
+  const dx = x - core.x;
+  const dy = y - core.y;
+  return Math.min(1, Math.sqrt(dx * dx + dy * dy) / core.r);
+}
+
+/** How much more (or less) of a thing falls at this reach under this cause: the outskirts first, the core last. */
+function weightOf(cause: DeclineCause, reach: number): number {
+  switch (cause) {
+    case "frost":
+      return 0.35 + 1.3 * reach;
+  }
+}
+
+/**
+ * The town-wide share a cause leaves fallen: the plain step's, for every cause. A cause changes WHICH things fall,
+ * never how many, so a plate or the Year readout counts the same souls with or without it.
+ */
+export const townShare = (decline: Decline, _cause?: DeclineCause): number => fallenShare(decline);
+
+/**
+ * `falls`, weighted by where the thing stands. With no cause (or no core) it is exactly `falls`; under a cause the
+ * share is scaled by the reach, capped so it never exceeds 1, and decided by the same hash of the id.
+ */
+export function fallsAt(decline: Decline, ctx: FallContext | undefined, id: string, resistance: number, x: number, y: number): boolean {
+  const cause = ctx?.cause;
+  if (!cause || !ctx.core) return falls(decline, id, resistance);
+  if (isIntact(decline)) return false;
+  const share = fallenShare(decline, resistance);
+  if (share <= 0) return false;
+  const weighted = share * (weightOf(cause, reachOf(ctx.core, x, y)) / weightOf(cause, ctx.core.mean));
+  return rand01(FIXED, FALL, hashOf(id), 0) < weighted;
+}
+
+/** A house's place in the fall: the context plus where it stands (its footprint's centroid, the one answer every layer uses). */
+export interface FallWhere extends FallContext {
+  at: Point;
+}
+
 /** A landmark has fallen (kept its silhouette, breached), by its own resistance for the step. */
 export const landmarkFalls = (decline: Decline | undefined, landmarkId: string): boolean =>
   !!decline && !isIntact(decline) && falls(decline, `landmark:${landmarkId}`, LANDMARK_HOLDS[decline]);
@@ -88,9 +147,9 @@ const LIT_SHARE: Record<Decline, number> = { none: 1, waning: 0.55, ruined: 0.25
  * Whether a lit window may glow at the house or lamp with this id: a shell never, and the others a thinning share, so
  * a waning town has about half its lights and an abandoned one a few. Intact answers true without asking anything.
  */
-export function stillLit(decline: Decline, id: string): boolean {
+export function stillLit(decline: Decline, id: string, where?: FallWhere): boolean {
   if (!decline || isIntact(decline)) return true;
-  if (falls(decline, id, RESISTANCE.house)) return false;
+  if (where ? fallsAt(decline, where, id, RESISTANCE.house, where.at[0], where.at[1]) : falls(decline, id, RESISTANCE.house)) return false;
   return rand01(FIXED, LIT, hashOf(id), 0) < LIT_SHARE[decline];
 }
 

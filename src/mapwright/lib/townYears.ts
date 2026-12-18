@@ -3,9 +3,9 @@
  * town grew. The generator already draws any earlier size of the same town, so this only says which size and
  * whether the decline had begun.
  */
-import { fallenShare } from "@/mapwright/lib/ink/decline";
+import { townShare } from "@/mapwright/lib/ink/decline";
 import { bandOf, clamp } from "@/mapwright/lib/town/params";
-import type { Decline } from "@/mapwright/public/ink";
+import type { Decline, DeclineCause } from "@/mapwright/public/ink";
 import type { TownBand } from "@/mapwright/public/town";
 
 export const GROWTHS = ["steady", "early", "late"] as const;
@@ -65,26 +65,29 @@ export function timelineOf(of: TimelineInput): Timeline {
 export interface Moment {
   population: number;
   decline: Decline;
+  /** Why it fell; present only while the place stands fallen in that year. */
+  cause?: DeclineCause;
 }
 
 /** The town as it stood in `year`; null for today. A declining town stops growing the year its decline begins. */
-export function momentAt(year: number | null, line: Timeline, peak: number, decline: Decline): Moment | null {
+export function momentAt(year: number | null, line: Timeline, peak: number, decline: Decline, cause?: DeclineCause): Moment | null {
   if (year === null || year >= line.today) return null;
   const full = decline === "none" ? line.today : line.since;
   const before = decline !== "none" && year < line.since;
   const stands = before ? "none" : decline;
-  if (year >= full || full <= line.founded) return { population: peak, decline: stands };
+  const why = stands === "none" || !cause ? {} : { cause };
+  if (year >= full || full <= line.founded) return { population: peak, decline: stands, ...why };
   const share = GROWN[line.growth](Math.max(0, (year - line.founded) / (full - line.founded)));
   const first = Math.min(peak, FOUNDING_SOULS);
-  return { population: Math.round(first + (peak - first) * share), decline: stands };
+  return { population: Math.round(first + (peak - first) * share), decline: stands, ...why };
 }
 
 /**
  * The souls a title plate and the Year readout both say, from the souls the drawing houses: fewer the further the
  * place has fallen. The plate prints the number only while it wanes; a ruin's plate says what stands.
  */
-export function soulsSaid(housed: number, decline: Decline): number {
+export function soulsSaid(housed: number, decline: Decline, cause?: DeclineCause): number {
   if (decline === "none") return housed;
-  const left = Math.round(housed * (1 - fallenShare(decline)));
+  const left = Math.round(housed * (1 - townShare(decline, cause)));
   return left >= 100 ? Math.round(left / 10) * 10 : left;
 }

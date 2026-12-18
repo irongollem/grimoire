@@ -6,8 +6,8 @@
  * lanes run between them. Every house is either standing or in the wash under them, never neither.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
-import { fallenStanding, houseState } from "@/mapwright/lib/ink/declineBuildings";
-import { landmarkFalls, landmarkLit, stillLit, towerFalls } from "@/mapwright/lib/ink/decline";
+import { fallenStanding, houseState, houseWhere } from "@/mapwright/lib/ink/declineBuildings";
+import { type FallContext, landmarkFalls, landmarkLit, stillLit, towerFalls } from "@/mapwright/lib/ink/decline";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import { HEAVY_BELOW, KEPT_CLEAR, streetsOf, type Streets } from "@/mapwright/lib/ink/inkStreets";
 import { yardStandings } from "@/mapwright/lib/ink/cultureYard";
@@ -103,6 +103,7 @@ function placeHouse(
   wobble: number,
   culture: Culture,
   decline: Decline,
+  fall: FallContext = {},
 ): Placement | null {
   const { seed, k } = sheet;
   const centre = houseCentre(building);
@@ -132,7 +133,7 @@ function placeHouse(
       chimney: roll(3) < 1 / 7,
       heavy: k < HEAVY_BELOW,
       culture,
-      ...(decline && !stillLit(decline, building.id) && { dark: true }),
+      ...(decline && !stillLit(decline, building.id, houseWhere(fall, building)) && { dark: true }),
     };
   };
   const slid = (shift: number): Point => (fit ? [centre[0] + fit.n[0] * shift, centre[1] + fit.n[1] * shift] : centre);
@@ -285,11 +286,11 @@ export function planTown(input: DrawInput): MonkPlan {
     const inView = sheet.visible(cx, cy, 25);
     const placed =
       inView && (!elders || elders.has(building.id))
-        ? placeHouse(building, lots.get(building.lot), streets, never, level, crowd, sheet, input.hand.wobble, input.culture, input.decline)
+        ? placeHouse(building, lots.get(building.lot), streets, never, level, crowd, sheet, input.hand.wobble, input.culture, input.decline, input)
         : null;
     if (placed) {
       const standing = houseStanding(placed.spec, `house:${building.id}`, placed.at);
-      const state = input.decline ? houseState(input.decline, building.id) : "whole";
+      const state = input.decline ? houseState(input.decline, building.id, houseWhere(input, building)) : "whole";
       out.push(state === "whole" ? standing : fallenStanding(standing, placed.spec, state));
       housed.push({ building, size: placed.spec.size });
     }

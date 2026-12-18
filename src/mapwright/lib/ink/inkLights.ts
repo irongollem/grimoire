@@ -6,6 +6,7 @@
  * drawn with the houses themselves (`standing.ts`); this file gives them the glow and draws the lamps.
  */
 import { stillLit } from "@/mapwright/lib/ink/decline";
+import { houseWhere } from "@/mapwright/lib/ink/declineBuildings";
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { flat, insideRings, pathLength, pointAlong, touches, viewRect } from "@/mapwright/lib/ink/inkGeometry";
 import { centroidOf, longestEdge } from "@/mapwright/lib/ink/inkRoofs";
@@ -52,7 +53,7 @@ function windows(input: DrawInput, sink: OpSink): void {
     if (!sheet.visible(cx, cy, 8)) continue;
     if (rand01(sheet.seed, WINDOW, quantise(cx), quantise(cy), 0) >= share) continue;
     // A shell has no windows left, and a thinning town leaves most of its houses dark.
-    if (decline && !stillLit(decline, building.id)) continue;
+    if (decline && !stillLit(decline, building.id, houseWhere(input, building))) continue;
     const long = longestEdge(part.ring) * sheet.k;
     const r = clamp(long * 0.085, 0.8, 1.9) * mood.lit.size;
     const [r0, r1] = part.ridge;

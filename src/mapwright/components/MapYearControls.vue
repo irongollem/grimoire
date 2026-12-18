@@ -27,7 +27,6 @@
 <script setup lang="ts">
 /** The year on the map (#1456, decision 5): look back along the town's growth, and say when it began to fall. */
 import { computed, ref, watch } from "vue";
-import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import ChoiceRow, { type Choice } from "@/mapwright/components/ChoiceRow.vue";
 import YearSlider from "@/mapwright/components/YearSlider.vue";
