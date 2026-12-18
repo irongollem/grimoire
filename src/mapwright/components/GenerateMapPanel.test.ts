@@ -108,3 +108,24 @@ describe("GenerateMapPanel's Look section", () => {
     expect(wrapper.emitted("units")).toEqual([["metres"]]);
   });
 });
+
+describe("GenerateMapPanel on a short screen", () => {
+  it("tightens the whole panel and the Look rows when the screen is short, so Light, Season and Water sit within reach (bug: six full-height rows burying the mood a long scroll down on a landscape tablet)", () => {
+    const wrapper = panel();
+    const short = (el: Element) => el.className.includes("max-height");
+    expect(short(wrapper.element)).toBe(true);
+    const look = wrapper.find("[class*='border-t'] > div").element;
+    expect(short(look)).toBe(true);
+    const choiceRow = wrapper.find("[class*='border-t'] > div > div").element;
+    expect(short(choiceRow)).toBe(true);
+  });
+
+  it("lifts Look above the shape sliders on a short screen and keeps the sliders first in the document (bug: Look left under five sliders, or the DOM order, and so the tab order, reshuffled)", () => {
+    const wrapper = panel();
+    const section = wrapper.find("section").element;
+    expect(section.className).toContain("max-height");
+    expect(section.className).toContain("order-1");
+    const shape = wrapper.findAll("input[type='range']")[1].element.closest("[class*='order-3']");
+    expect(shape).not.toBeNull();
+  });
+});

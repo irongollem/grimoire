@@ -34,7 +34,7 @@ const YARD_SHARE: Record<Culture, number> = { human: 0, dwarven: 0, elven: 0.45,
  * Units per metre below which no yard is placed: from a city's height a house is a few units across and a yard a
  * speck, and finding free ground for thousands of them is the cost, not the drawing. The great crowns still show.
  */
-const YARD_FROM = 1.3;
+export const YARD_FROM = 1.3;
 const SPECK = 1;
 /** Radii in units from which a tree is drawn whole and a garden has its patch and its shrubs. */
 const WHOLE = 3;

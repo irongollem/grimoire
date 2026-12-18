@@ -203,7 +203,7 @@ export const proceduralFurniture: Furniture = {
     return { boxes, plan };
   },
 
-  draw(sink, opaque, hand, _pen, rubric = PIGMENTS.rubric) {
+  draw(sink, opaque, hand, _pen, rubric = PIGMENTS.rubric, green = null) {
     const plan = opaque as Plan;
     const write = (run: Run) =>
       lettering(
@@ -223,7 +223,7 @@ export const proceduralFurniture: Furniture = {
     const sheetBox = { x0: inset, y0: inset, x1: plan.width - inset, y1: plan.height - inset };
     const { culture } = plan;
     if (culture === "human") doubleRule(sink, sheetBox, gap, plan.borderWidths, hand, plan.seed, 0);
-    else cultureBorder(sink, culture, sheetBox, plan.borderWidths, hand, plan.seed, rubric);
+    else cultureBorder(sink, culture, sheetBox, plan.borderWidths, hand, plan.seed, rubric, green);
 
     fillRect(sink, "furniture", plan.plate, hand.paperRgb, 0.96);
     if (culture === "human") doubleRule(sink, plan.plate, 3.5, plan.plateWidths, hand, plan.seed, 100);

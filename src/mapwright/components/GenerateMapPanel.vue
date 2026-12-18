@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-col gap-4">
+  <div class="flex flex-col gap-4 [@media(max-height:56rem)]:gap-3">
     <RecipeSlider
       label="Population"
       :value="sliderAtSouls(recipe.town.population)"
@@ -13,44 +13,47 @@
     />
     <p v-if="holds" class="-mt-2 text-caption text-muted-foreground" role="status">{{ holds }}</p>
 
-    <div class="flex flex-col items-start gap-1">
+    <div class="flex flex-col gap-4 [@media(max-height:56rem)]:order-3 [@media(max-height:56rem)]:gap-3">
+      <div class="flex flex-col items-start gap-1">
+        <RecipeSlider
+          class="self-stretch"
+          label="Order"
+          :value="percent(recipe.town.order ?? UNSET_ORDER)"
+          :marks="['Grown', 'Planned']"
+          :value-text="orderText"
+          :disabled="disabled"
+          @commit="(at) => $emit('change', { order: at / 100 }, 'final')"
+        />
+        <AppButton
+          v-if="recipe.town.order !== null"
+          variant="link"
+          size="inline-caption"
+          label="Let the town choose"
+          :disabled="disabled"
+          @click="$emit('change', { order: null }, 'final')"
+        />
+      </div>
+
       <RecipeSlider
-        class="self-stretch"
-        label="Order"
-        :value="percent(recipe.town.order ?? UNSET_ORDER)"
-        :marks="['Grown', 'Planned']"
-        :value-text="orderText"
+        v-for="slider in SHAPE_SLIDERS"
+        :key="slider.key"
+        :label="slider.label"
+        :value="percent(recipe.town[slider.key])"
+        :marks="slider.marks"
         :disabled="disabled"
-        @commit="(at) => $emit('change', { order: at / 100 }, 'final')"
-      />
-      <AppButton
-        v-if="recipe.town.order !== null"
-        variant="link"
-        size="inline-caption"
-        label="Let the town choose"
-        :disabled="disabled"
-        @click="$emit('change', { order: null }, 'final')"
+        @commit="(at) => $emit('change', { [slider.key]: at / 100 }, 'final')"
       />
     </div>
 
-    <RecipeSlider
-      v-for="slider in SHAPE_SLIDERS"
-      :key="slider.key"
-      :label="slider.label"
-      :value="percent(recipe.town[slider.key])"
-      :marks="slider.marks"
-      :disabled="disabled"
-      @commit="(at) => $emit('change', { [slider.key]: at / 100 }, 'final')"
-    />
-
+    <!-- A short screen (a landscape tablet, a small window) tightens every gap and lifts Look above the shape sliders, so the mood is within reach. -->
     <!-- Open on a desk or a tablet, shut on a phone: six rows of choices are a screen of their own up there. -->
-    <AccordionSection v-model:open="lookOpen" title="Look">
-      <div class="flex flex-col gap-4">
+    <AccordionSection v-model:open="lookOpen" title="Look" class="[@media(max-height:56rem)]:order-1">
+      <div class="flex flex-col gap-4 [@media(max-height:56rem)]:gap-2">
         <ChoiceRow v-for="row in lookRows" :key="row.label" :row="row" :disabled="disabled" />
       </div>
     </AccordionSection>
 
-    <ChoiceRow :row="unitsRow" :disabled="disabled" />
+    <ChoiceRow :row="unitsRow" :disabled="disabled" class="[@media(max-height:56rem)]:order-4" />
   </div>
 </template>
 

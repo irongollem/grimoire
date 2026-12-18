@@ -14,6 +14,7 @@ import {
   chamfered,
   circlePoints,
   leaf,
+  taperedLeaf,
   onSide,
   sidesOf,
   spiral,
@@ -104,9 +105,16 @@ function dwarvenBorder(sink: OpSink, box: Box, widths: Widths, hand: HandSpec, s
   strokeShape(sink, "furniture", shapeOf(runes, false), hand.ink, hand.inkAlpha, Math.max(1, widths[1] + 1.1));
 }
 
-const WAVE = 26;
+/** A leaf of the elven vine: `VINE_LEAF.length` long and `VINE_LEAF.width` across at its widest half (about 2.4 times the old leaf's area). */
+export const VINE_LEAF = { length: 8.6, width: 2.3 } as const;
+/** The vine's stem: its gentle wave is this long and this deep, and a leaf grows every half wave. */
+const WAVE = 38;
+const SWAY = 2;
 
-/** A vine between two thin rules, a leaf at every crest and a curl in each corner. */
+/**
+ * One stem running the length of a side with a long leaf on alternate sides every half wave, pointing the way the
+ * stem runs, and a tendril curling off it between every third pair; a curl and a leaf in each corner.
+ */
 function elvenBorder(sink: OpSink, box: Box, widths: Widths, hand: HandSpec, seed: Seed, rubric: Rgb): void {
   const sides = sidesOf(box);
   const thin = Math.max(0.7, widths[1] + 0.7);
@@ -114,27 +122,35 @@ function elvenBorder(sink: OpSink, box: Box, widths: Widths, hand: HandSpec, see
   const vines: number[][] = [];
   const leaves: number[][] = [];
   const buds: number[] = [];
+  const mid = DEPTH / 2;
   sides.forEach((side, s) => {
     rules.push(ruleLine(side, 0, side.length, 0, hand, seed, s * 4));
     rules.push(ruleLine(side, CORNER, side.length - CORNER, DEPTH, hand, seed, s * 4 + 1));
-    // The vine runs from one curl to the next; its leaves turn out and in by turns.
     const run = side.length - 2 * CORNER;
-    const crests = Math.max(1, Math.round(run / (WAVE / 2)));
+    const halves = Math.max(2, Math.round(run / (WAVE / 2)));
+    const steps = halves * 8;
+    const stem = (u: number) => mid + SWAY * Math.sin((TAU * (u - CORNER) * halves) / (2 * run));
     const vine: number[] = [];
-    const steps = crests * 8;
     for (let i = 0; i <= steps; i++) {
       const u = CORNER + (run * i) / steps;
-      const [, sin] = direction((TAU * (i / steps) * crests) / 2);
-      vine.push(...onSide(side, u, DEPTH / 2 + 1.5 * sin));
+      vine.push(...onSide(side, u, stem(u)));
     }
     vines.push(vine);
-    for (let k = 0; k < crests; k++) {
-      const u = CORNER + (run * (k + 0.5)) / crests;
-      // The vine's sine is +1 at every even crest and -1 at every odd one.
-      const lean = k % 2 === 0 ? 1 : -1;
-      const base = onSide(side, u, DEPTH / 2 + 1.5 * lean);
-      const [dx, dy] = alongSide(side, 0.9, 0.44 * lean);
-      leaves.push(leaf(base[0], base[1], dx, dy, 6.4, 1.4));
+    for (let k = 0; k < halves; k++) {
+      // A leaf springs at every bend of the stem and sweeps forward across the band to the other side.
+      const u = CORNER + (run * (k + 0.5 - 0.12)) / halves;
+      const toOuter = k % 2 === 0 ? -1 : 1;
+      const base = onSide(side, u, stem(u));
+      const [dx, dy] = alongSide(side, Math.cos(0.7), toOuter * Math.sin(0.7));
+      leaves.push(taperedLeaf(base[0], base[1], dx, dy, VINE_LEAF.length, VINE_LEAF.width));
+      // A tendril curls off the stem where it crosses the middle, on the side the leaf did not take, its end a bud.
+      if (k % 3 === 0 && k + 1 < halves) {
+        const tu = CORNER + (run * (k + 1)) / halves;
+        const [ox, oy] = onSide(side, tu, mid - toOuter * 1.7);
+        const curl = spiral(ox, oy, 0.4, 1.6, 1.1, toOuter > 0 ? 0.4 + s * (TAU / 4) : 3.5 + s * (TAU / 4));
+        vines.push([...onSide(side, tu, mid), ...curl]);
+        buds.push(curl[curl.length - 2], curl[curl.length - 1], 0.9);
+      }
     }
     // The curl of this side's first corner, with a leaf pointing in and a bud on its end.
     const [cx, cy] = onSide(side, 5.5, 5.5);
@@ -142,10 +158,10 @@ function elvenBorder(sink: OpSink, box: Box, widths: Widths, hand: HandSpec, see
     vines.push(curl);
     buds.push(curl[curl.length - 2], curl[curl.length - 1], 1.2);
     const [lx, ly] = alongSide(side, 0.707, 0.707);
-    leaves.push(leaf(cx + lx * 0.6, cy + ly * 0.6, lx, ly, 4.6, 1.1));
+    leaves.push(taperedLeaf(cx + lx * 0.6, cy + ly * 0.6, lx, ly, 6.6, 3.2));
   });
   strokeShape(sink, "furniture", shapeOf(rules, false), hand.ink, hand.inkAlpha, thin);
-  strokeShape(sink, "furniture", shapeOf(vines, false), hand.ink, hand.inkAlpha, thin + 0.1);
+  strokeShape(sink, "furniture", shapeOf(vines, false), hand.ink, hand.inkAlpha, thin + 0.2);
   fillShape(sink, "furniture", shapeOf(leaves, true), hand.ink, hand.inkAlpha * 0.78);
   sink.push("furniture", { t: "discs", xyr: new Float32Array(buds), rgb: rubric, alpha: 1 });
 }
@@ -153,7 +169,7 @@ function elvenBorder(sink: OpSink, box: Box, widths: Widths, hand: HandSpec, see
 const BUMP = 9.4;
 
 /** A scalloped hedge: round bumps along each side, a flower in some, and a round bush in each corner. */
-function halflingBorder(sink: OpSink, box: Box, widths: Widths, hand: HandSpec, seed: Seed, rubric: Rgb): void {
+function halflingBorder(sink: OpSink, box: Box, widths: Widths, hand: HandSpec, seed: Seed, rubric: Rgb, green: Rgb | null): void {
   const sides = sidesOf(box);
   const thin = Math.max(0.7, widths[1] + 0.7);
   const hedge: number[][] = [];
@@ -190,7 +206,10 @@ function halflingBorder(sink: OpSink, box: Box, widths: Widths, hand: HandSpec, 
     chains.push(circlePoints(cx, cy, 4.9, 24));
     flower(cx, cy, 2);
   });
-  fillShape(sink, "furniture", shapeOf(hedge, true), hand.ink, hand.inkAlpha * 0.2);
+  // The hedge is green where the paint has colour: a wash under its ink. It lies on the furniture layer, which the
+  // fade at the sheet's edge does not cover and which is relisted on every draw, so a change of paint reaches it.
+  if (green) fillShape(sink, "furniture", shapeOf(hedge, true), green, 0.8);
+  fillShape(sink, "furniture", shapeOf(hedge, true), hand.ink, hand.inkAlpha * (green ? 0.14 : 0.2));
   strokeShape(sink, "furniture", shapeOf(chains, false), hand.ink, hand.inkAlpha, thin + 0.2);
   strokeShape(sink, "furniture", shapeOf(rules, false), hand.ink, hand.inkAlpha, thin);
   sink.push("furniture", { t: "discs", xyr: new Float32Array(petals), rgb: rubric, alpha: 1 });
@@ -206,10 +225,11 @@ export function cultureBorder(
   hand: HandSpec,
   seed: Seed,
   rubric: Rgb,
+  green: Rgb | null = null,
 ): void {
   if (culture === "dwarven") dwarvenBorder(sink, box, widths, hand, seed);
   else if (culture === "elven") elvenBorder(sink, box, widths, hand, seed, rubric);
-  else halflingBorder(sink, box, widths, hand, seed, rubric);
+  else halflingBorder(sink, box, widths, hand, seed, rubric, green);
 }
 
 /** The rule round the title plate: cut corners and bosses, leaves in the corners, or round bushes. */

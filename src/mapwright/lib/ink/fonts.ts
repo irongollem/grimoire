@@ -118,11 +118,11 @@ function dwarven(written: boolean): FontSet {
 /** Tall and thin: Cormorant Garamond, small capitals wide-set and an italic that leans like a stem in wind. */
 function elven(written: boolean): FontSet {
   const family = "Cormorant Garamond";
-  const flow = (size: number, tracking = 0.02) => sized(family, 500, size, { italic: true, tracking });
+  const flow = (size: number, tracking = 0.02) => sized(family, 600, size, { italic: true, tracking });
   return {
     culture: "elven",
     title: sized(family, 600, written ? 42 : 40, { caps: true, tracking: 0.24 }),
-    initial: written ? sized(family, 500, 66, { italic: true }) : null,
+    initial: written ? sized(family, 600, 66, { italic: true }) : null,
     subtitle: written ? flow(20, 0.04) : sized(family, 600, 14.5, { caps: true, tracking: 0.24 }),
     date: flow(18.5),
     street: { trail: flow(16), lane: flow(16.5), street: flow(18), avenue: flow(20) },

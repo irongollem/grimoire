@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   GENERATOR_CULTURE_HOOK,
   crownScale,
+  chunkyRing,
   culturePart,
   frameAt,
   leafOf,
@@ -97,6 +98,7 @@ describe("the human culture", () => {
 });
 
 interface Run {
+  view: typeof TEST_VIEW;
   culture: Culture;
   hand: Hand;
   town: TownModel;
@@ -106,8 +108,8 @@ interface Run {
 }
 
 function plan(culture: Culture, over: Partial<Run> = {}) {
-  const o: Run = { culture, hand: "surveyor", town: testTown(), t: 1, furniture: proceduralFurniture, quality: "final", ...over };
-  const sheet = makeSheet(TEST_VIEW, SIZE, TEST_SEED);
+  const o: Run = { view: TEST_VIEW, culture, hand: "surveyor", town: testTown(), t: 1, furniture: proceduralFurniture, quality: "final", ...over };
+  const sheet = makeSheet(o.view, SIZE, TEST_SEED);
   const hand = HAND_SPECS[o.hand];
   const spy = spyPen();
   const list = createOpList();
@@ -573,5 +575,122 @@ describe("a leaf roof under a night's lit windows", () => {
     });
     for (const [x, y] of windows) expect(leaves.some((ring) => pointInRing(ring, x, y) || ring.some((p) => Math.hypot(p[0] - x, p[1] - y) < 2))).toBe(true);
     void frameAt;
+  });
+});
+
+/** Area of a closed polygon given as x,y pairs. */
+const areaOfFlat = (pts: readonly number[]): number => {
+  let sum = 0;
+  const n = pts.length / 2;
+  for (let i = 0; i < n; i++) sum += pts[2 * i] * pts[2 * ((i + 1) % n) + 1] - pts[2 * ((i + 1) % n)] * pts[2 * i + 1];
+  return Math.abs(sum) / 2;
+};
+
+describe("a dwarven house is blocky", () => {
+  it("is drawn wider and squarer than the model's footprint, never smaller, and no more than a bound larger", () => {
+    // Bug: the dwarven footprint only squared, so a long thin hall still reads as a human cottage on a phone.
+    const town = townWith(house("b1", rect(0, 0, 24, 7)));
+    const human = areaOfFlat(outlines(plan("human", { town }).spy)[0]);
+    const dwarven = areaOfFlat(outlines(plan("dwarven", { town }).spy)[0]);
+    expect(dwarven / human).toBeGreaterThan(1.2);
+    expect(dwarven / human).toBeLessThan(1.8);
+    const g = ringFrame(chunkyRing(rect(0, 0, 24, 7)));
+    expect(g.hs / g.hl).toBeGreaterThan(7 / 24 + 0.05);
+  });
+
+  it("keeps a speck's footprint as the model has it, and a skewed L alone", () => {
+    // Bug: a hut two units long grown into a blot, or a hollow L filled in.
+    const hut = rect(0, 0, 2, 1);
+    const part = { ring: hut, ridge: [hut[0], hut[1]] as [Point, Point] };
+    expect(culturePart("dwarven", part, 2.4).ring).toEqual(hut);
+    expect(areaOfFlat(culturePart("dwarven", { ...part, ring: rect(0, 0, 20, 7) }, 40).ring.flat())).toBeGreaterThan(20 * 7 * 1.2);
+    const ell: Point[] = [[0, 0], [20, 0], [20, 6], [8, 6], [8, 20], [0, 20]];
+    expect(chunkyRing(ell)).toEqual(ell);
+  });
+
+  it("draws a heavier outline than the human house, from the smallest hall", () => {
+    // Bug: the thick stone line applied to the large halls only, so the town reads thin from afar.
+    const weight = (culture: Culture, ring: Point[]) => {
+      const { spy } = plan(culture, { town: townWith(house("b1", ring)) });
+      return spy.calls.filter((c) => c.kind === "edges" && c.closed && c.stroke.id === "building")[0].stroke.weight as number;
+    };
+    expect(weight("dwarven", rect(0, 0, 1.8, 1.2))).toBeGreaterThan(weight("human", rect(0, 0, 1.8, 1.2)));
+    expect(weight("dwarven", rect(0, 0, 24, 7))).toBeGreaterThanOrEqual(weight("human", rect(0, 0, 24, 7)));
+  });
+
+  it("darkens the slab's rim: one path round the wall and back round the parapet, so the middle is left clear", () => {
+    // Bug: the parapet ruled and nothing under it, so the flat roof has no dark rim.
+    const slab = slabOf(rect(0, 0, 24, 12), 3.8, 5, false);
+    for (const [x, y] of slab.rim) expect(x >= -1e-9 && x <= 24 + 1e-9 && y >= -1e-9 && y <= 12 + 1e-9).toBe(true);
+    // The wall goes round one way and the parapet the other: the rim's signed area is the band's, not the whole.
+    const signed = (ring: Point[]) => ring.reduce((sum, [x, y], i) => sum + (x * ring[(i + 1) % ring.length][1] - ring[(i + 1) % ring.length][0] * y), 0) / 2;
+    const band = Math.abs(signed(rect(0, 0, 24, 12))) - Math.abs(signed(slab.parapet));
+    expect(Math.abs(signed(slab.rim))).toBeCloseTo(band, 6);
+    expect(slab.joints.length).toBeGreaterThan(6);
+    for (const [a, b] of slab.joints) for (const [x, y] of [a, b]) expect(pointInRing(slab.parapet, x, y) || Math.abs(x - 0) < 24).toBe(true);
+    expect(slabOf(rect(0, 0, 24, 12), 3.8, 5, true).joints).toHaveLength(0);
+  });
+});
+
+describe("an elven house has a body under its leaf", () => {
+  it("draws the walls' outline beside the leaf's, enclosing it, for every house the leaf roofs", () => {
+    // Bug: the leaf drawn alone, so the house is a scattered leaf with no walls under it.
+    const town = townWith(house("b1", rect(0, 0, 24, 8)), house("b2", rect(40, 0, 52, 12)));
+    const bodies = (culture: Culture) => plan(culture, { town }).spy.calls.filter((c) => c.kind === "edges" && c.closed && c.stroke.id === "building-body");
+    expect(bodies("human")).toHaveLength(0);
+    expect(bodies("dwarven")).toHaveLength(0);
+    expect(bodies("halfling")).toHaveLength(0);
+    const body = bodies("elven");
+    expect(body).toHaveLength(2);
+    const leaf = outlines(plan("elven", { town }).spy);
+    expect(areaOfFlat(body[0].pts)).toBeGreaterThan(areaOfFlat(leaf[0]) * 1.15);
+  });
+
+  it("leaves a speck without a body, as it has no leaf", () => {
+    // Bug: a walled outline round a hut two units long.
+    const town = townWith(house("b1", rect(0, 0, 0.6, 0.5)));
+    expect(plan("elven", { town }).spy.calls.filter((c) => c.stroke.id === "building-body")).toHaveLength(0);
+  });
+});
+
+describe("a city seen from far", () => {
+  const cityTown = () => {
+    const town = townWith(house("b1", rect(0, 0, 24, 8)));
+    town.blocks = [{ id: "k1", born: 0, gone: NEVER, parent: null, ward: null, locked: false, ring: rect(-10, -10, 40, 30) }];
+    return town;
+  };
+  const far = { view: { cx: 0, cy: 0, width: 1600 } };
+  const extras = (culture: Culture, over: Partial<Run> = {}) => {
+    const run = plan(culture, { town: cityTown(), ...far, ...over });
+    return { calls: run.spy.calls, ops: run.list };
+  };
+
+  it("gives each non-human culture something of its own in the blocks, and the human none", () => {
+    // Bug: the culture only changing the roofs, so at a city's height the four peoples draw alike.
+    const sig = (culture: Culture, blocks: boolean) => {
+      const town = cityTown();
+      if (!blocks) town.blocks = [];
+      return JSON.stringify(plan(culture, { town, ...far }).list, (_k, v) => (v instanceof Float32Array ? Array.from(v) : v));
+    };
+    expect(sig("human", true)).toBe(sig("human", false));
+    for (const culture of OTHERS) expect(sig(culture, true)).not.toBe(sig(culture, false));
+    expect(extras("human").calls.filter((c) => c.stroke.id === "culture-block")).toHaveLength(0);
+    expect(extras("dwarven").calls.some((c) => c.stroke.id === "culture-block")).toBe(true);
+  });
+
+  it("puts nothing in a block that is not born, and nothing in a block a street split", () => {
+    // Bug: courtyards drawn on blocks that do not stand yet.
+    const unborn = cityTown();
+    unborn.blocks[0].born = 0.9;
+    expect(plan("dwarven", { town: unborn, t: 0.5, ...far }).spy.calls.some((c) => c.stroke.id === "culture-block")).toBe(false);
+    const split = cityTown();
+    split.blocks[0].gone = 0.4;
+    expect(plan("dwarven", { town: split, t: 0.5, ...far }).spy.calls.some((c) => c.stroke.id === "culture-block")).toBe(false);
+  });
+
+  it("is not drawn when the sheet is close enough for yards", () => {
+    // Bug: both the yards and the block extras drawn at a hamlet's height, doubling the trees.
+    const run = plan("dwarven", { town: cityTown() });
+    expect(run.spy.calls.some((c) => c.stroke.id === "culture-block")).toBe(false);
   });
 });

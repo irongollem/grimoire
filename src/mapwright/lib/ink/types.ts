@@ -219,7 +219,8 @@ export interface DrawInput {
 export interface Furniture {
   /** `boxes` are what lettering must keep clear of; `plan` goes back into `draw`. */
   layout(sheet: Sheet, title: TitleBlock, units: MapUnits, fonts: FontSet, measure: TextMeasurer): { boxes: Box[]; plan: unknown };
-  draw(sink: OpSink, plan: unknown, hand: HandSpec, pen: Pen, rubric?: Rgb): void;
+  /** `green` is the colour of a hedge's wash where the paint has colour, null where it is ink only. */
+  draw(sink: OpSink, plan: unknown, hand: HandSpec, pen: Pen, rubric?: Rgb, green?: Rgb | null): void;
   tree(pen: Pen, brush: Brush, x: number, y: number, r: number, style: "disc" | "cloud" | "standing", key: number, mood: MoodSpec): void;
   /**
    * The pins' markers and name plates on the "overlay" layer, above the lettering and the furniture. A plate is

@@ -6,6 +6,7 @@
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { culturePart, frameAt, leafVeins, ringFrame, slabOf } from "@/mapwright/lib/ink/cultureBuildings";
+import { inkCultureCity } from "@/mapwright/lib/ink/cultureCity";
 import { inkCultureYards } from "@/mapwright/lib/ink/cultureYard";
 import { cityness } from "@/mapwright/lib/ink/hands";
 import { inkLandmarks } from "@/mapwright/lib/ink/inkLandmarks";
@@ -264,10 +265,17 @@ export function createRoofing(input: DrawInput, sink: OpSink): Roofing {
     const g = ringFrame(ring);
     const stroke = (extra: number, alpha: number) => ({ id: `${look.id}-roof`, weight: 0 as Weight, alpha, key: key + extra });
     const seg = (a: Point, b: Point, extra: number, alpha: number) => pen.tick(sheet.x(a[0]), sheet.y(a[1]), sheet.x(b[0]), sheet.y(b[1]), stroke(extra, alpha));
-    if (look.detail === "basic") return seg(frameAt(g, 0, -g.hs * 0.7), frameAt(g, 0, g.hs * 0.7), 1, 0.7);
+    if (look.detail === "basic") {
+      // A small hall is one dark block of stone with its one course, so a town of them reads from far.
+      return seg(frameAt(g, 0, -g.hs * 0.7), frameAt(g, 0, g.hs * 0.7), 1, 0.7);
+    }
     const slab = slabOf(ring, k, sheet.seed, draft);
     pen.edges(project(slab.parapet), true, stroke(30, 0.8));
     if (slab.step.length) pen.edges(project(slab.step), true, stroke(31, 0.8));
+    // The dark rim and the stone's bond.
+    // One path a house, and only below a city's height, where each one more costs the ink a measurable share.
+    if (city < 0.5) shaded.push(oriented(project(slab.rim)));
+    slab.joints.forEach(([a, b], i) => seg(a, b, 200 + i, 0.32));
     slab.courses.forEach(([a, b], i) => seg(a, b, 40 + i, 0.55));
     if (hand.roof === "shade") {
       const shade = shadedHalf(ring, axis);
@@ -513,6 +521,8 @@ function drawBuildings(roofing: Roofing, town: TownModel): void {
   const inCity = city > 0.5;
 
   const culture = roofing.input.culture;
+  // From a city's height a culture shows in its blocks; laid first so the washes under the roofs stay under them.
+  inkCultureCity(roofing, town.blocks, roofing.input.t);
   parts.forEach(({ part: standing, building, index }, i) => {
     const [cx, cy] = centroidOf(building.parts[0].ring);
     const swell = swollen(standing, k);
@@ -527,10 +537,19 @@ function drawBuildings(roofing: Roofing, town: TownModel): void {
     // Straw and earth roofs a few units across are lost in the worn ground; terracotta still says "house".
     const human = (small || inCity) && thatch !== "stone" ? "roof" : thatch;
     const { pigment, stone, soften } = cultureRoof(culture, human, thatch);
-    const weight: Weight = inCity || long >= HEAVY ? 2 : small ? 0 : 1;
+    // Dwarven stone is ruled heavier than anything thatched, from the smallest hall up.
+    const weight: Weight = inCity || long >= (culture === "dwarven" ? MEDIUM : HEAVY) ? 2 : small && culture !== "dwarven" ? 0 : 1;
     const path = roofing.outline(part.ring, culture === "dwarven");
     const base = flat(part.ring).map((v, n) => (n % 2 === 0 ? sheet.x(v) : sheet.y(v)));
     roofing.shadow(part.ring, 1 + 0.6 * city);
+    // An elven house has walls under its leaf: the model's footprint, pale, with its own thin outline.
+    const body = culture === "elven" && city < 0.5 && part.ring !== swell.ring ? swell.ring : null;
+    if (body) {
+      const bodyBase = flat(body).map((v, n) => (n % 2 === 0 ? sheet.x(v) : sheet.y(v)));
+      roofing.wash(bodyBase, "stone", 1);
+      roofing.erase(bodyBase);
+      roofing.input.pen.edges(roofing.outline(body), true, { id: "building-body", weight: 1, key: keyAt(cx, cy, index + 7), alpha: 0.9 });
+    }
     roofing.wash(base, pigment, strength * soften);
     roofing.erase(base);
     if (inCity && stone) roofing.slate([...base]);

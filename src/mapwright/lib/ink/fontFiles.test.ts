@@ -54,7 +54,7 @@ describe("the renderer's faces", () => {
       }
     }
     expect([...new Set(facesFor("quill", "elven").map((f) => `${f.family} ${f.weight} ${f.style}`))].sort()).toEqual([
-      "Cormorant Garamond 500 italic",
+      "Cormorant Garamond 600 italic",
       "Cormorant Garamond 600 normal",
     ]);
   });

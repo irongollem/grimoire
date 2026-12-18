@@ -1,6 +1,6 @@
 <template>
-  <div class="flex flex-col gap-1.5">
-    <span class="text-label-lg">{{ row.label }}</span>
+  <div class="flex flex-col gap-1.5 [@media(max-height:56rem)]:gap-0.5">
+    <span class="text-label-lg [@media(max-height:56rem)]:text-label-md">{{ row.label }}</span>
     <SegmentedControl
       :model-value="row.value"
       :options="row.options"

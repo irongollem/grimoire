@@ -135,7 +135,7 @@ export function buildScene(input: SceneInput): InkScene {
     : { placed: [], dropped: [] };
   // The halos cut the linework, so this follows everything else on the ink layer.
   labelOps(lettering.placed, sink, hand.paperRgb, cityness(sheet.k));
-  if (options.furniture) proceduralFurniture.draw(sink, plan, hand, draw.pen, mood.tones.rubric);
+  if (options.furniture) proceduralFurniture.draw(sink, plan, hand, draw.pen, mood.tones.rubric, paint.ground ? mood.pigment("green") : null);
 
   const ground = parts.base ? groundWash(town, t, sheet, paint, mood) : null;
   return {

@@ -111,6 +111,26 @@ export function squaredRing(ring: readonly Point[]): Point[] {
   return [frameAt(g, -g.hl, -g.hs), frameAt(g, g.hl, -g.hs), frameAt(g, g.hl, g.hs), frameAt(g, -g.hl, g.hs)];
 }
 
+/** How much longer, wider and at most how square (across over along) a dwarven hall is drawn than the model's lot. */
+const CHUNK_ALONG = 1.05;
+const CHUNK_ACROSS = 1.3;
+const CHUNK_SQUARE = 0.75;
+/** A footprint shorter than this many units across is a speck and is not grown. */
+export const CHUNK_FROM = 3.5;
+
+/**
+ * The squared footprint, broader: a dwarven hall is a block of stone, so a long thin footprint is drawn wider and
+ * squarer than the model's. Only a plain rectangle is grown; an L is left as it is, and so is a speck (the caller's).
+ */
+export function chunkyRing(ring: readonly Point[]): Point[] {
+  const squared = squaredRing(ring);
+  if (squared.length !== 4 || ring.length !== 4) return squared;
+  const g = ringFrame(squared);
+  const hl = g.hl * CHUNK_ALONG;
+  const hs = Math.max(g.hs, Math.min(g.hl * CHUNK_SQUARE, g.hs * CHUNK_ACROSS));
+  return [frameAt(g, -hl, -hs), frameAt(g, hl, -hs), frameAt(g, hl, hs), frameAt(g, -hl, hs)];
+}
+
 /** How far a leaf of half length `hl` and half width `sag` stands out from its axis at `along`: a circular arc. */
 function bulgeAt(hl: number, sag: number, along: number): number {
   const radius = (hl * hl + sag * sag) / (2 * sag || 1);
@@ -200,7 +220,7 @@ export function roundedRing(ring: readonly Point[], coarse: boolean): Point[] {
 
 /** The part as its builders draw it, its ring and the ridge along it; the human one is the model's own part. */
 export function culturePart<T extends { ring: Point[]; ridge: [Point, Point] }>(culture: Culture, part: T, units: number): T {
-  if (culture === "dwarven") return { ...part, ring: squaredRing(part.ring) };
+  if (culture === "dwarven") return { ...part, ring: units >= CHUNK_FROM ? chunkyRing(part.ring) : squaredRing(part.ring) };
   if (culture === "elven" && units >= 2.5) return { ...part, ...leafOf(part.ring, units >= 9 ? 6 : units >= 5 ? 4 : 2) };
   if (culture === "halfling" && units >= ROUND_FROM) return { ...part, ring: roundedRing(part.ring, units < 7) };
   return part;
@@ -220,6 +240,10 @@ export interface Slab {
   step: Point[];
   /** Short courses across the rim, as pairs of points, outer then inner. */
   courses: [Point, Point][];
+  /** The rim between the wall and the parapet, to be darkened, as one path: the wall round, then the parapet back the other way (nonzero winding leaves the middle empty). */
+  rim: Point[];
+  /** The stone's bond on the slab's face: rows and staggered joints, as pairs of points; empty on a small roof. */
+  joints: [Point, Point][];
 }
 
 /** The slab of a dwarven roof: parapet, step and the coursing across the rim, from its size in units. */
@@ -240,5 +264,21 @@ export function slabOf(ring: readonly Point[], k: number, seed: Seed, draft: boo
       for (const side of [-1, 1]) courses.push([frameAt(g, along, side * g.hs), frameAt(g, along, side * (g.hs - inset))]);
     }
   }
-  return { parapet, step, courses };
+  const outer = rect(0);
+  const rim = [...outer, outer[0], parapet[0], parapet[3], parapet[2], parapet[1], parapet[0]];
+  const joints: [Point, Point][] = [];
+  if (!draft && long >= 14) {
+    const [hl, hs] = [g.hl - inset, g.hs - inset];
+    const rows = Math.min(4, Math.max(2, Math.floor((2 * hs * k) / 5)));
+    const cols = Math.min(6, Math.max(2, Math.floor((2 * hl * k) / 9)));
+    const level = (j: number) => -hs + (2 * hs * j) / rows;
+    for (let j = 1; j < rows; j++) joints.push([frameAt(g, -hl, level(j)), frameAt(g, hl, level(j))]);
+    for (let j = 0; j < rows; j++) {
+      for (let i = 0; i < cols; i++) {
+        const along = -hl + (2 * hl * (i + 0.5 + 0.5 * (j % 2))) / (cols + 0.5);
+        joints.push([frameAt(g, along, level(j)), frameAt(g, along, level(j + 1))]);
+      }
+    }
+  }
+  return { parapet, step, courses, rim, joints };
 }

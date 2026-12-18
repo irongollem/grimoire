@@ -33,34 +33,34 @@ function wedge(x: number, y: number, angle: number, tip: number, base: number, s
   return { dark: [x, y, ...at(angle - spread, base), ...at(angle, tip)], light: [x, y, ...at(angle, tip), ...at(angle + spread, base)] };
 }
 
-/** A square rose with its corners cut: a bold cross of kites, four short ones between, notches at the corners. */
+/** A square rose with its corners cut: a heavy double rim, a bold cross of kites, four short ones between, a chiselled key at each wind. */
 function dwarvenCompass(sink: OpSink, x: number, y: number, hand: HandSpec, rubric: Rgb): void {
   const accent = accentOf(hand, rubric);
   const half = (h: number) => ({ x0: x - h, y0: y - h, x1: x + h, y1: y + h });
-  fillShape(sink, "furniture", shapeOf([chamfered(half(38), 11)], true), hand.paperRgb, 0.72);
-  strokeShape(sink, "furniture", shapeOf([chamfered(half(38), 11)], true), hand.ink, hand.inkAlpha, 1.7);
-  strokeShape(sink, "furniture", shapeOf([chamfered(half(33), 9)], true), hand.ink, hand.inkAlpha * 0.7, 0.7);
+  fillShape(sink, "furniture", shapeOf([chamfered(half(41), 13)], true), hand.paperRgb, 0.86);
+  strokeShape(sink, "furniture", shapeOf([chamfered(half(41), 13)], true), hand.ink, hand.inkAlpha, 3);
+  strokeShape(sink, "furniture", shapeOf([chamfered(half(34), 10)], true), hand.ink, hand.inkAlpha, 1.6);
   for (const long of [false, true]) {
     const parts = [0, 1, 2, 3].map((i) =>
-      wedge(x, y, long ? (i * TAU) / 4 : (i * TAU) / 4 + TAU / 8, long ? (i === 3 ? 35 : 33) : 22, long ? 9 : 7, long ? 0.56 : 0.6),
+      wedge(x, y, long ? (i * TAU) / 4 : (i * TAU) / 4 + TAU / 8, long ? (i === 3 ? 37 : 34) : 24, long ? 12 : 9, long ? 0.62 : 0.66),
     );
     fillShape(sink, "furniture", shapeOf(parts.map((p) => p.dark), true), long ? hand.ink : accent, hand.inkAlpha);
     fillShape(sink, "furniture", shapeOf(parts.map((p) => p.light), true), hand.paperRgb, 1);
-    strokeShape(sink, "furniture", shapeOf(parts.flatMap((p) => [p.dark, p.light]), true), hand.ink, hand.inkAlpha, 0.9);
+    strokeShape(sink, "furniture", shapeOf(parts.flatMap((p) => [p.dark, p.light]), true), hand.ink, hand.inkAlpha, 1.5);
   }
-  // A cut block in each chamfer, and the north tip's heavy notch.
-  const blocks = [-1, 1].flatMap((sx) => [-1, 1].map((sy) => [x + sx * 27, y + sy * 27, 2.2]));
+  const block = (cx: number, cy: number, rx: number, ry: number) => [cx - rx, cy - ry, cx + rx, cy - ry, cx + rx, cy + ry, cx - rx, cy + ry];
+  // A cut block in each chamfer, and a key of stone across the rim at each wind, the north one standing out.
+  const blocks = [-1, 1].flatMap((sx) => [-1, 1].map((sy) => block(x + sx * 29, y + sy * 29, 3.6, 3.6)));
+  const keys = [block(x, y + 37.5, 8, 3.8), block(x - 37.5, y, 3.8, 8), block(x + 37.5, y, 3.8, 8)];
+  fillShape(sink, "furniture", shapeOf([...blocks, ...keys, block(x, y - 40.5, 9, 3.4)], true), hand.ink, hand.inkAlpha);
+  // The notch cut into each key, so it reads as chiselled.
   fillShape(
     sink,
     "furniture",
-    shapeOf(
-      blocks.map(([cx, cy, r]) => [cx - r, cy - r, cx + r, cy - r, cx + r, cy + r, cx - r, cy + r]),
-      true,
-    ),
-    hand.ink,
-    hand.inkAlpha,
+    shapeOf([block(x, y + 37.5, 1.6, 1.6), block(x - 37.5, y, 1.6, 1.6), block(x + 37.5, y, 1.6, 1.6), block(x, y - 40.5, 1.8, 1.4)], true),
+    hand.paperRgb,
+    1,
   );
-  fillShape(sink, "furniture", shapeOf([[x - 6, y - 38, x + 6, y - 38, x + 6, y - 44, x - 6, y - 44]], true), hand.ink, hand.inkAlpha);
 }
 
 /** A flower of leaves: long ones to the four winds, short ones between, a thin ring and a small hub. */
@@ -156,11 +156,14 @@ function vineBar(sink: OpSink, x: number, y: number, length: number, height: num
   strokeShape(sink, "furniture", shapeOf([...main, ...lesser, ...below], true), hand.ink, hand.inkAlpha, 0.8);
 }
 
+/** Three pebbles to a quarter, twelve in all: a few, clearly apart, rather than a string of beads. */
+export const PEBBLES_PER_QUARTER = 3;
+
 /** A row of round pebbles, those of the first and third quarter dark. */
 function pebbleBar(sink: OpSink, x: number, y: number, length: number, height: number, hand: HandSpec): void {
   const quarter = length / 4;
-  const count = Math.max(2, Math.round(quarter / (height - 0.2)));
-  const r = Math.min(height / 2, quarter / count / 2);
+  const count = PEBBLES_PER_QUARTER;
+  const r = Math.min(height * 0.62, (quarter / count / 2) * 0.78);
   const dark: number[] = [];
   const light: number[] = [];
   for (let q = 0; q < 4; q++) {

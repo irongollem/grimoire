@@ -51,6 +51,25 @@ export function leaf(x: number, y: number, dx: number, dy: number, length: numbe
   return [...leafSide(x, y, dx, dy, length, width, 1), ...reversed(leafSide(x, y, dx, dy, length, width, -1))];
 }
 
+/**
+ * A leaf of a vine: narrow at its stalk, widest a third of the way out and drawn out to a fine point, `width` being
+ * its half-width at the widest. One side of it when `side` is given, else the closed leaf.
+ */
+export function taperedLeaf(x: number, y: number, dx: number, dy: number, length: number, width: number): number[] {
+  const side = (s: 1 | -1) => {
+    const out: number[] = [];
+    // t^0.7 (1-t)^1.3 peaks at t = 0.35; scaled so that the peak is 1.
+    const peak = 0.35 ** 0.7 * 0.65 ** 1.3;
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8;
+      const bulge = (s * width * t ** 0.7 * (1 - t) ** 1.3) / peak;
+      out.push(x + dx * length * t - dy * bulge, y + dy * length * t + dx * bulge);
+    }
+    return out;
+  };
+  return [...side(1), ...reversed(side(-1))];
+}
+
 /** An outward spiral of `turns` turns from radius `from` to `to` about (cx, cy), starting at `start` radians. */
 export function spiral(cx: number, cy: number, from: number, to: number, turns: number, start: number): number[] {
   const steps = Math.round(turns * 14);

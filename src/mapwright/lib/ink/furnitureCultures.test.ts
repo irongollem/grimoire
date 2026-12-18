@@ -7,6 +7,8 @@ import { moodSpec } from "@/mapwright/lib/ink/moods";
 import { createOpList, fakeMeasurer, spyPen } from "@/mapwright/lib/ink/opList";
 import { makeSheet } from "@/mapwright/lib/ink/sheet";
 import type { Box, Op, Rgb, TitleBlock } from "@/mapwright/lib/ink/types";
+import { VINE_LEAF } from "@/mapwright/lib/ink/furnitureCultureFrames";
+import { PEBBLES_PER_QUARTER } from "@/mapwright/lib/ink/furnitureCultureMarks";
 import { CULTURES, HANDS, type Culture, type Hand, type Mood } from "@/mapwright/public/ink";
 
 const SIZE = { width: 1600, height: 1131 };
@@ -16,12 +18,12 @@ const MADE = CULTURES.filter((c): c is Exclude<Culture, "human"> => c !== "human
 const DAY: Mood = { light: "day", season: "summer", water: "water" };
 const NIGHT: Mood = { light: "night", season: "summer", water: "water" };
 
-function drawn(hand: Hand, culture: Culture, mood: Mood = DAY, title = village, on = sheet) {
+function drawn(hand: Hand, culture: Culture, mood: Mood = DAY, title = village, on = sheet, green: Rgb | null = null) {
   const spec = moodSpec(mood, HAND_SPECS[hand]);
   const fonts = fontsFor(hand, culture);
   const { boxes, plan } = proceduralFurniture.layout(on, title, "feet", fonts, fakeMeasurer);
   const sink = createOpList();
-  proceduralFurniture.draw(sink, plan, spec.hand, spyPen(), spec.tones.rubric);
+  proceduralFurniture.draw(sink, plan, spec.hand, spyPen(), spec.tones.rubric, green);
   const pins = createOpList();
   const pin = { id: "p", x: 0, y: 0, label: "The Rat", state: "linked" as const };
   const pinBoxes = proceduralFurniture.pins(pins, [{ pin, x: 500, y: 400 }], boxes, SIZE, fonts, fakeMeasurer, spec.tones);
@@ -216,6 +218,67 @@ describe("a culture's furniture", () => {
       const { sink } = drawn("quill", culture, DAY, village, tiny);
       expect(words(sink.layers.furniture)).not.toContain("feet");
       expect(sink.layers.furniture.length).toBeGreaterThan(10);
+    }
+  });
+});
+
+/** Twice the area of the leaf the vine had before it was redrawn as a vine (length 6.4, width 1.4: about 12 square units). */
+const OLD_LEAF_AREA = 12;
+const area = (points: ArrayLike<number>, from: number, to: number) => {
+  let sum = 0;
+  for (let i = from; i < to; i++) {
+    const j = i + 1 < to ? i + 1 : from;
+    sum += points[2 * i] * points[2 * j + 1] - points[2 * j] * points[2 * i + 1];
+  }
+  return Math.abs(sum) / 2;
+};
+
+describe("the elven vine", () => {
+  it.each(HANDS)("has leaves at least twice the size of the old ones, each tapering to a point (%s)", (hand) => {
+    // Bug: a vine of tiny leaves that reads as a braid at phone size.
+    const top = { x0: 0, y0: 0, x1: SIZE.width, y1: 20 };
+    const fills = drawn(hand, "elven").sink.layers.furniture.filter((op) => op.t === "fill" && inside(extent(op)[0], top));
+    const leaves = fills.flatMap((op) => {
+      if (op.t !== "fill") return [];
+      const { points, starts } = op.shape;
+      return Array.from(starts, (from, k) => ({ n: (k + 1 < starts.length ? starts[k + 1] : points.length / 2) - from, from })).map(({ n, from }) => area(points, from, from + n));
+    });
+    expect(leaves.length).toBeGreaterThan(10);
+    for (const a of leaves) expect(a).toBeGreaterThanOrEqual(OLD_LEAF_AREA * 2);
+    expect(VINE_LEAF.length / VINE_LEAF.width).toBeGreaterThan(3);
+  });
+});
+
+describe("the halfling scale bar and hedge", () => {
+  it.each(HANDS)("has a dozen pebbles, not a string of beads (%s)", (hand) => {
+    // Bug: a pebble for every few units of the bar, forty on a long one, so it reads as a necklace.
+    const { sink, boxes } = drawn(hand, "halfling");
+    const box = boxes[1];
+    const dark = sink.layers.furniture.flatMap((op) => (op.t === "discs" && same(op.rgb, HAND_SPECS[hand].ink) && inside(extent(op)[0], box) ? [op.xyr.length / 3] : []));
+    const count = dark.reduce((a, b) => a + b, 0);
+    expect(PEBBLES_PER_QUARTER * 4).toBeGreaterThanOrEqual(12);
+    expect(count).toBeGreaterThanOrEqual(12);
+    expect(count).toBeLessThanOrEqual(16);
+  });
+
+  const GREEN: Rgb = [120, 160, 80];
+  it.each(HANDS)("is green where the paint has colour and not where it is ink only (%s)", (hand) => {
+    // Bug: a hedge that stays ink-brown on a coloured map, or one that brings a green onto an ink-only sheet.
+    const greens = (green: Rgb | null) =>
+      drawn(hand, "halfling", DAY, village, sheet, green).sink.layers.furniture.filter((op) => "rgb" in op && same(op.rgb, GREEN));
+    expect(greens(null)).toEqual([]);
+    const ops = greens(GREEN);
+    expect(ops.length).toBeGreaterThan(0);
+    for (const op of ops) expect(op.t).toBe("fill");
+    // The ink of the hedge still lies over it, so it reads as a hedge and not a coloured block.
+    expect(drawn(hand, "halfling", DAY, village, sheet, GREEN).sink.layers.wash).toEqual([]);
+  });
+
+  it("leaves the human and the other cultures without a wash even when the paint has colour", () => {
+    // Bug: every culture's frame washed green, or the human sheet changed by the paint.
+    for (const culture of CULTURES.filter((c) => c !== "halfling")) {
+      const ops = drawn("quill", culture, DAY, village, sheet, GREEN).sink.layers.furniture;
+      expect(ops.filter((op) => "rgb" in op && same(op.rgb, GREEN))).toEqual([]);
     }
   });
 });

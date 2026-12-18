@@ -18,8 +18,8 @@ import cinzel600 from "@fontsource/cinzel/files/cinzel-latin-600-normal.woff2?ur
 import cinzel600x from "@fontsource/cinzel/files/cinzel-latin-ext-600-normal.woff2?url";
 import cinzel800 from "@fontsource/cinzel/files/cinzel-latin-800-normal.woff2?url";
 import cinzel800x from "@fontsource/cinzel/files/cinzel-latin-ext-800-normal.woff2?url";
-import cormorant500i from "@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-italic.woff2?url";
-import cormorant500ix from "@fontsource/cormorant-garamond/files/cormorant-garamond-latin-ext-500-italic.woff2?url";
+import cormorant600i from "@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-italic.woff2?url";
+import cormorant600ix from "@fontsource/cormorant-garamond/files/cormorant-garamond-latin-ext-600-italic.woff2?url";
 import cormorant600 from "@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff2?url";
 import cormorant600x from "@fontsource/cormorant-garamond/files/cormorant-garamond-latin-ext-600-normal.woff2?url";
 import fondamento400 from "@fontsource/fondamento/files/fondamento-latin-400-normal.woff2?url";
@@ -61,7 +61,7 @@ export const FACES: readonly Face[] = [
   // Alegreya upright for the halflings. Each is a weight of a package the app already ships.
   ...faces("Cinzel", 800, "normal", cinzel800, cinzel800x),
   ...faces("Cormorant Garamond", 600, "normal", cormorant600, cormorant600x),
-  ...faces("Cormorant Garamond", 500, "italic", cormorant500i, cormorant500ix),
+  ...faces("Cormorant Garamond", 600, "italic", cormorant600i, cormorant600ix),
   ...faces("Alegreya", 500, "normal", alegreyaRoman500, alegreyaRoman500x),
   ...faces("Alegreya", 700, "normal", alegreyaRoman700, alegreyaRoman700x),
 ];
