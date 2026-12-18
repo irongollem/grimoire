@@ -189,7 +189,6 @@ describe("a land as a display list", () => {
     const start = Date.now();
     scene({ seed: 99 });
     const ms = Date.now() - start;
-    console.info(`land scene, whole land, ratio 1: ${ms} ms`);
     expect(ms).toBeLessThan(1500);
   });
 });

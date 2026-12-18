@@ -48,17 +48,12 @@ describe("what stands on a land, drawn", () => {
 
   it("costs a bounded number of ops: the whole land, and a region window", () => {
     // Bug: a stamp per op, so a forest costs a hundred thousand and the sheet stalls.
-    const t0 = Date.now();
     const whole = scene({ seed: 7 });
-    const wholeMs = Date.now() - t0;
     expect(whole.counts.ops).toBeLessThan(5_000);
     const view = viewAt(-120_000, 20_000, 70_000);
     const detail = landDetail(realmed, rolledLand(), view);
-    const t1 = Date.now();
     const region = scene({ view, detail });
-    const regionMs = Date.now() - t1;
     expect(region.counts.ops).toBeLessThan(12_000);
-    console.info(`land stamps: whole land ${whole.counts.ops} ops in ${wholeMs} ms, region ${region.counts.ops} ops in ${regionMs} ms`);
   });
 
   it("is stable: one digest of the ink for each hand", () => {

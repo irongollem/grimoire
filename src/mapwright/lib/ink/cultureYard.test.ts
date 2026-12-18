@@ -227,7 +227,8 @@ describe("the walls a yard keeps clear of", () => {
     const patches = spy.calls.filter((c) => c.stroke.id === "garden-patch");
     expect(patches.length).toBeGreaterThan(1);
     for (const c of patches) {
-      let [sy, n] = [0, c.pts.length / 2];
+      const n = c.pts.length / 2;
+      let sy = 0;
       for (let i = 1; i < c.pts.length; i += 2) sy += c.pts[i];
       const y = (sy / n - s.height / 2) / s.k + 6;
       expect(Math.abs(y)).toBeGreaterThan(WALL_CLEAR);
