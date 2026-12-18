@@ -2,7 +2,7 @@
 
 The procedural town and land maker (epic #1456, design 12; the record is in
 [cartographer.md](../../context/features/cartographer.md#design-record-mapwright)). A second map maker beside the
-Cartographer, not a mode of it. So far this slice is the kernel, the town generator, the ink renderer, and the Roll a map screen (with its brush, locks and child-place pins) that keeps a town's map on
+Cartographer, not a mode of it. So far this slice is the kernel, the town generator, the land generator, the ink renderer, and the Roll a map screen (with its brush, locks and child-place pins) that keeps a town's map on
 its place (what Keep writes is in [world-building.md](../../context/features/world-building.md), "Roll a map").
 `public/placeRecipe.ts` is the stored shape (`locations.map_recipe`) and its parser, which rebuilds the recipe field by
 field: a new field on `TownRecipe` must be read there or a reopened map loses it.
@@ -115,6 +115,18 @@ Select picks, moves and deletes. A bridge is checked against every new picture's
 marked and kept for the DM to move or delete. `components/MapDrawLayer.vue` lays the drawing over the canvas in the
 map's hand. The kept picture is drawn by the generator alone, so while `PICTURE_CARRIES_DRAWN` is false the overlay
 shows with the tool away too; set it true in the change that makes the generator read `drawn`.
+
+## The land generator (`lib/land/`)
+
+`generateLand(recipe)` (`generate.ts`) returns a `LandModel` (`public/land.ts`): a `LandGrid` over the whole sheet at lod 11 (height, ridge, warmth, wetness, biome, cover, shore, realm, edge), coast, soundings, rivers and brooks, named features, settlements, roads, borders, realms, passes and ruins. Typed arrays, so structured-clone safe but not JSON. About 330 to 530 ms in node (the ground is about 200). Stages, in order: `landGround` and `groundOf` (the seed's continent as one proposal to `compileTerrain`, so the brush outranks it), `coastOf`/`shoalsOf`, `drain` and `riversOf`, `featuresOf`, pins, passes, `settle`, `roads`, `realms`.
+
+- **It never reads `recipe.growth`.** `landAt(model, growth)` (`eras.ts`) chooses what exists by then; coast, rivers and the grid never change.
+- **Climate is generated**: warmth and wetness (`climate.ts`) colour the ground (`biomeOf`) and decide woods, firs and jungle; a `desert` or `ice` stroke overrides them.
+- **A pin is placed first** and generated sites keep clear of it; a pin on water is nudged to land within four nodes, else kept where it was put and marked `isolated`. A `ruin` is never a settlement.
+- **The region** is `landDetail(model, recipe, view)`: hamlets, tracks, fields and finer brooks from one continuous rule of the view's width. It refines the grid with `groundOf` at a finer lod and never moves what the base drew. The thresholds are in `detailParams.ts`.
+- **Names** (`names.ts`) are keyed by lattice position and unique per kind.
+- The land's drawing is `lib/ink/land/` (`buildLandScene`, same `InkScene` as a town's); the worker runs it as a `LandRenderJob` (`lib/ink/land/landJobs.ts`), the bench is `/dev/mapwright?maker=land` (params in `views/devQuery.ts`: `maker`, `landmass`, `broken`, `climate`, `growth`, `zoning`, `strokes`, `pins`, `view`). `public/landRecipe.ts` reads a stored land.
+- **Known limits (accepted).** A bowl is a sink, not a lake; brooks in a region are the base lattice's tributaries (2 km nodes, smoothed), not a finer drainage; realm names run straight; villages are named only from about a 450 km view and nearer; mountains in a region window read dense; the roll screen, windows and handoff are not built.
 
 ## Not here yet
 
