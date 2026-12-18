@@ -11,6 +11,7 @@ import { rand01, stage } from "@/mapwright/lib/hash";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
 import { cultureHouse, cultureOwns } from "@/mapwright/lib/ink/cultureStanding";
 import { frameOf, strokeOf, type HouseSpec, type Kit, type Standing } from "@/mapwright/lib/ink/standingFrame";
+import { frostCapElevation, frostCapPlan, frostOf, frostShellElevation, frostShellPlan, driftAt } from "@/mapwright/lib/ink/declineFrost";
 import { falls, fallsAt, GAP_HOLDS, type FallContext, type FallWhere, isIntact, RESISTANCE } from "@/mapwright/lib/ink/decline";
 import type { Roofing } from "@/mapwright/lib/ink/inkRoofs";
 import type { Pen, PenStroke, Pigment, Weight } from "@/mapwright/lib/ink/types";
@@ -110,9 +111,11 @@ export function scrubAt(pen: Pen, seed: Seed, cx: number, cy: number, r: number,
 }
 
 /** A garden gone to scrub, standing in the monk's pass. */
-export function scrubStanding(id: string, at: Point, x: number, y: number, r: number, key: number): Standing {
+export function scrubStanding(id: string, at: Point, x: number, y: number, r: number, key: number, frost = false): Standing {
   const box = { x0: x - 1.1 * r, y0: y - 0.9 * r, x1: x + 1.1 * r, y1: y + 0.3 * r };
-  return { id, kind: "tree", x, y: y + 0.3 * r, at, box, erase: [], draw: ({ pen, seed }) => scrubAt(pen, seed, x, y, r, key) };
+  // Under frost the garden is a drift, not scrub.
+  const draw = ({ pen, seed, brush, mood }: Kit) => (frost ? driftAt(pen, brush, seed, mood, x, y, r, key) : scrubAt(pen, seed, x, y, r, key));
+  return { id, kind: "tree", x, y: y + 0.3 * r, at, box, erase: [], draw };
 }
 
 /** A zigzag from `from` to `to`, its middle points raised by up to `rise` by hash: a wall broken along its top. */
@@ -131,7 +134,7 @@ const at2 = (a: Point, b: Point, f: number): Point => [lerp(a[0], b[0], f), lerp
 const onRoof = (roof: readonly Point[], u: number, v: number): Point => at2(at2(roof[0], roof[1], v), at2(roof[3], roof[2], v), u);
 
 /** The shell of a house in elevation: the same silhouette lifted, the walls with a broken top, a hole and rubble at the foot. */
-function drawShell(kit: Kit, spec: HouseSpec): void {
+function drawShell(kit: Kit, spec: HouseSpec, frost = false): void {
   const { pen, brush, seed } = kit;
   const frame = frameOf(spec);
   const { key, size } = spec;
@@ -140,8 +143,10 @@ function drawShell(kit: Kit, spec: HouseSpec): void {
   const weight: Weight = spec.heavy || size >= 22 ? 2 : 1;
   const stone = spec.culture === "dwarven" || spec.kind === "keep";
   const rise = size * 0.1;
-  const front = [a, b, c, ...broken(seed, key, c, d, 4, rise).slice(1), a];
-  const side = [b, s0b, s1b, ...broken(seed, key + 1, s1b, c, 3, rise).slice(1)];
+  const frontTop = broken(seed, key, c, d, 4, rise);
+  const sideTop = broken(seed, key + 1, s1b, c, 3, rise);
+  const front = [a, b, c, ...frontTop.slice(1), a];
+  const side = [b, s0b, s1b, ...sideTop.slice(1)];
   brush.wash(shapeOf([flatten(front.slice(0, -1)), flatten(side)], true), { id: "standing-ground", pigment: "paper", strength: 1, knockout: true, key });
   brush.wash(shapeOf([flatten(side)], true), { id: "standing-side", pigment: stone ? "stone" : "earth", strength: spec.heavy ? 0.6 : 0.4, key });
   brush.wash(shapeOf([flatten(front.slice(0, -1))], true), { id: "standing-face", pigment: stone ? "stone" : "earth", strength: spec.heavy ? 0.4 : 0.25, key });
@@ -158,6 +163,7 @@ function drawShell(kit: Kit, spec: HouseSpec): void {
       pen.tick(...frame.at(-frame.fw * 0.5, -frame.wh * f), ...frame.at(frame.fw * 0.5, -frame.wh * f), strokeOf(0, key, 4, { alpha: 0.4 }));
     }
   }
+  if (frost) return frostShellElevation(kit, spec, [frontTop, sideTop]);
   const foot = [a, b, s0b];
   for (let i = 0; i < (size >= 14 ? 4 : 2); i++) {
     const [fx, fy] = at2(foot[i % 3], foot[(i + 1) % 3], 0.2 + 0.6 * rand01(seed, RUBBLE, key, i));
@@ -193,11 +199,12 @@ function drawBreach(kit: Kit, spec: HouseSpec): void {
 }
 
 /** A house as its decline has left it, in the monk's elevation: the same footprint and place, drawn fallen. */
-export function fallenStanding(base: Standing, spec: HouseSpec, state: Exclude<HouseState, "whole"> | "breached"): Standing {
+export function fallenStanding(base: Standing, spec: HouseSpec, state: Exclude<HouseState, "whole"> | "breached", frost = false): Standing {
   const draw = (kit: Kit) => {
-    if (state === "shell") return drawShell(kit, spec);
+    if (state === "shell") return drawShell(kit, spec, frost);
     base.draw(kit);
-    return state === "patched" ? drawPatch(kit, spec) : drawBreach(kit, spec);
+    if (state === "breached") return drawBreach(kit, spec);
+    return frost ? frostCapElevation(kit, spec, frameOf(spec).roof) : drawPatch(kit, spec);
   };
   // The shell lifts what the whole house did; the culture's own hull is the safe silhouette to lift.
   const erase = state === "shell" && cultureOwns(spec) ? [cultureHouse(spec).hull.flatMap(([x, y]) => [x, y])] : base.erase;
@@ -225,7 +232,11 @@ export function drawPlanShell(roofing: Roofing, shell: PlanShell): void {
   const { path, key, ring } = shell;
   const wall: Weight = shell.weight < 2 ? ((shell.weight + 1) as Weight) : shell.weight;
   const stroke: PenStroke = { id: "building", weight: wall, key, ...(roofing.hue && { rgb: roofing.hue }) };
-  pen.edges(path, true, stroke, gapSkips(decline, shell.id, ring.length));
+  const skip = gapSkips(decline, shell.id, ring.length);
+  pen.edges(path, true, stroke, skip);
+  const frost = frostOf(roofing.input);
+  if (frost) frostShellPlan(roofing.input, roofing.wash, path, key, shell.long, skip);
+  if (frost) return;
   if (shell.city || shell.long < 5) return;
   // The wall's thickness: a second, finer line a step inside.
   let cx = 0;
@@ -244,6 +255,7 @@ export function drawPlanShell(roofing: Roofing, shell: PlanShell): void {
 /** The patch on a mended roof in plan, and the boards across it. */
 export function drawPlanPatch(roofing: Roofing, ring: readonly Point[], roof: Pigment, key: number): void {
   const { sheet, pen } = roofing.input;
+  if (frostOf(roofing.input)) return frostCapPlan(roofing.input, roofing.wash, flatten(ring).map((v, i) => (i % 2 === 0 ? sheet.x(v) : sheet.y(v))), key);
   const patch = patchRing(ring);
   const path = flatten(patch).map((v, i) => (i % 2 === 0 ? sheet.x(v) : sheet.y(v)));
   roofing.wash(path, patchPigment(roof), 0.75);

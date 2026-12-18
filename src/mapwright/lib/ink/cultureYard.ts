@@ -7,6 +7,7 @@
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import type { Roofing } from "@/mapwright/lib/ink/inkRoofs";
+import { driftAt, frostOf } from "@/mapwright/lib/ink/declineFrost";
 import { houseState, houseWhere, scrubAt, scrubStanding } from "@/mapwright/lib/ink/declineBuildings";
 import { frameAt, ringFrame } from "@/mapwright/lib/ink/cultureBuildings";
 import { insideRings } from "@/mapwright/lib/ink/inkGeometry";
@@ -257,6 +258,8 @@ export function inkCultureYards(roofing: Roofing, town: TownModel, t: number): v
   if (YARD_SHARE[culture] === 0) return;
   const { k, seed } = sheet;
   if (k < YARD_FROM) return;
+  // The garden of a house that has fallen: scrub, or under frost a drift.
+  const gone = (x: number, y: number, r: number, key: number) => (frostOf(roofing.input) ? driftAt(pen, roofing.brush, seed, mood, x, y, r, key) : scrubAt(pen, seed, x, y, r, key));
   const taken = takenGround(town, t, sheet);
   const lots = lotsOf(town);
   const dots: number[] = [];
@@ -274,7 +277,7 @@ export function inkCultureYards(roofing: Roofing, town: TownModel, t: number): v
       const sr = r * k;
       if (decline && houseState(decline, building.id, houseWhere(roofing.input, building)) !== "whole") {
         // The garden of a house that has fallen has gone to scrub.
-        scrubAt(pen, seed, sheet.x(spot[0]), sheet.y(spot[1]), Math.max(2, sr * 1.4), keyAt(spot[0], spot[1], 14));
+        gone(sheet.x(spot[0]), sheet.y(spot[1]), Math.max(2, sr * 1.4), keyAt(spot[0], spot[1], 14));
         continue;
       }
       if (sr >= WHOLE) furniture.tree(pen, roofing.brush, sheet.x(spot[0]), sheet.y(spot[1]), sr, hand.tree, keyAt(spot[0], spot[1], 11), mood);
@@ -290,7 +293,7 @@ export function inkCultureYards(roofing: Roofing, town: TownModel, t: number): v
     const units = r * k;
     if (units < SPECK) continue;
     if (decline && houseState(decline, building.id, houseWhere(roofing.input, building)) !== "whole") {
-      scrubAt(pen, seed, x, y, Math.max(2, units * 1.2), key);
+      gone(x, y, Math.max(2, units * 1.2), key);
       continue;
     }
     if (units < PATCH) {
@@ -372,7 +375,7 @@ export function yardStandings(input: DrawInput, houses: readonly { building: Bui
       const key = keyAt(spot[0], spot[1], 13);
       const id = `yard:${building.id}`;
       const fallen = decline && houseState(decline, building.id, houseWhere(input, building)) !== "whole";
-      const made = fallen ? scrubStanding(id, spot, x, y, r * 0.8, key) : culture === "elven" ? treeStanding(id, spot, x, y, r, key, "whole") : shrubStanding(id, spot, x, y, r * 0.8, key);
+      const made = fallen ? scrubStanding(id, spot, x, y, r * 0.8, key, frostOf(input)) : culture === "elven" ? treeStanding(id, spot, x, y, r, key, "whole") : shrubStanding(id, spot, x, y, r * 0.8, key);
       if (grid.overlaps(made.box)) continue;
       thing = made;
       break;

@@ -6,6 +6,7 @@
  * lanes run between them. Every house is either standing or in the wash under them, never neither.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
+import { frostOf } from "@/mapwright/lib/ink/declineFrost";
 import { fallenStanding, houseState, houseWhere } from "@/mapwright/lib/ink/declineBuildings";
 import { type FallContext, landmarkFalls, landmarkLit, stillLit, towerFalls } from "@/mapwright/lib/ink/decline";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
@@ -291,7 +292,7 @@ export function planTown(input: DrawInput): MonkPlan {
     if (placed) {
       const standing = houseStanding(placed.spec, `house:${building.id}`, placed.at);
       const state = input.decline ? houseState(input.decline, building.id, houseWhere(input, building)) : "whole";
-      out.push(state === "whole" ? standing : fallenStanding(standing, placed.spec, state));
+      out.push(state === "whole" ? standing : fallenStanding(standing, placed.spec, state, frostOf(input)));
       housed.push({ building, size: placed.spec.size });
     }
     // An elder that will not clear an avenue or a wall joins the wash: left out of both, its frontage read as empty ground.

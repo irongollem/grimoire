@@ -48,6 +48,17 @@ export function roadFade(decline: Decline, cls: number): number {
   return 0;
 }
 
+/**
+ * How far a road's stretch has faded where it lies, `roadFade` under a cause: frost drifts over the outer end of a
+ * road first (and over a waning town's outer lanes, which the plain decline leaves bare), the core's streets last.
+ * With no cause (or no core) it is exactly `roadFade`.
+ */
+export function roadFadeAt(decline: Decline, ctx: FallContext | undefined, cls: number, x: number, y: number): number {
+  if (!ctx?.cause || !ctx.core) return roadFade(decline, cls);
+  const base = decline === "waning" ? ([0.3, 0.15, 0, 0][cls] ?? 0) : roadFade(decline, cls);
+  return Math.min(1, base * (0.55 + 0.9 * reachOf(ctx.core, x, y)));
+}
+
 /** Whether the decline is the plain drawing. Every layer asks this first, so `none` costs nothing and changes nothing. */
 export const isIntact = (decline: Decline) => decline === "none";
 

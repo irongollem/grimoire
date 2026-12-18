@@ -5,13 +5,15 @@
  * `falls(...)` in `decline.ts` by the thing's id, never a roll of this file's own.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
-import { falls, isIntact, RESISTANCE, towerFalls } from "@/mapwright/lib/ink/decline";
+import { fallsAt, isIntact, RESISTANCE, towerFalls } from "@/mapwright/lib/ink/decline";
+import { driftDiscs, frostOf, frostRubbleOps, frostTree } from "@/mapwright/lib/ink/declineFrost";
 import { gridAt, insideRings } from "@/mapwright/lib/ink/inkGeometry";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import type { DrawInput, OpSink } from "@/mapwright/lib/ink/types";
 import { quantise } from "@/mapwright/lib/town/params";
 import { direction } from "@/mapwright/lib/trig";
-import type { Wall } from "@/mapwright/public/town";
+import { houseState, houseWhere } from "@/mapwright/lib/ink/declineBuildings";
+import type { Building, Wall } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
 
 const RUBBLE = stage("ink.decline.rubble");
@@ -77,7 +79,7 @@ export function breakWall(input: DrawInput, wall: Wall): BrokenWall {
     const gone = pieces.map((piece, i) => {
       const [mx, my] = piece[Math.floor(piece.length / 2)];
       const gate = wall.gates.some(({ at }) => (at[0] - mx) * (at[0] - mx) + (at[1] - my) * (at[1] - my) < (GATE_KEEP * WALL_PIECE) * (GATE_KEEP * WALL_PIECE));
-      if (gate || !falls(decline, `wall:${wall.ring}:${ri}:${i}`, RESISTANCE.wall)) return false;
+      if (gate || !fallsAt(decline, input, `wall:${wall.ring}:${ri}:${i}`, RESISTANCE.wall, mx, my)) return false;
       if (decline === "waning" && gaps >= WANING_GAPS) return false;
       gaps++;
       return true;
@@ -107,6 +109,7 @@ export function towerFell(input: DrawInput, [x, y]: Point): boolean {
 
 /** A few stones lying where a wall broke or a tower fell. */
 export function rubbleOps(input: DrawInput, sink: OpSink, at: readonly Point[], reach = 4): void {
+  if (frostOf(input)) return frostRubbleOps(input, sink, at, reach);
   const { sheet, hand } = input;
   const discs: number[] = [];
   for (const [x, y] of at) {
@@ -130,8 +133,8 @@ export function rubbleOps(input: DrawInput, sink: OpSink, at: readonly Point[], 
 }
 
 /** Whether this bridge is broken: a span missing in the middle, a stump at each bank. */
-export function bridgeBroken(input: DrawInput, id: string): boolean {
-  return falls(input.decline, `bridge:${id}`, RESISTANCE.bridge);
+export function bridgeBroken(input: DrawInput, id: string, at: Point): boolean {
+  return fallsAt(input.decline, input, `bridge:${id}`, RESISTANCE.bridge, at[0], at[1]);
 }
 
 /** Grass tufts on the edges of the roads that are fading, as discs of green ink. */
@@ -148,7 +151,7 @@ export function tuftOps(input: DrawInput, sink: OpSink, run: Float32Array, id: s
       const x = ax + ((bx - ax) * s) / (span || 1);
       const y = ay + ((by - ay) * s) / (span || 1);
       const [qx, qy] = [Math.round(x), Math.round(y)];
-      if (!falls(decline, `${id}:tuft:${qx}_${qy}`, RESISTANCE.tuft)) continue;
+      if (!fallsAt(decline, input, `${id}:tuft:${qx}_${qy}`, RESISTANCE.tuft, x, y)) continue;
       const across = (rand01(sheet.seed, TUFT, qx, qy) - 0.5) * 3.2 * fade;
       const nx = -(by - ay) / (span || 1);
       const ny = (bx - ax) / (span || 1);
@@ -158,12 +161,18 @@ export function tuftOps(input: DrawInput, sink: OpSink, run: Float32Array, id: s
       }
     }
   }
+  if (frostOf(input)) return driftDiscs(input, sink, discs);
   if (discs.length) sink.push("ink", { t: "discs", xyr: Float32Array.from(discs), rgb: mood.greenInk, alpha: 0.75 });
 }
 
-/** A garden or a field gone to scrub: by the id of the lot or the field. */
-export function scrubbed(input: DrawInput, id: string): boolean {
-  return falls(input.decline, id, 0);
+/** A garden or a field gone to scrub (under frost, to snow): by the id of the lot or the field, at the place it lies. */
+export function scrubbed(input: DrawInput, id: string, at: Point): boolean {
+  return fallsAt(input.decline, input, id, 0, at[0], at[1]);
+}
+
+/** Whether a lot's garden has gone wild: its house's own state, so the garden agrees with the roof (under frost, at the house's centroid); a lot with no house by the lot's id. */
+export function lotFallen(input: DrawInput, house: Building | undefined, lotId: string, at: Point): boolean {
+  return house ? houseState(input.decline, house.id, houseWhere(input, house)) !== "whole" : scrubbed(input, lotId, at);
 }
 
 /** Tufts of scrub in a ring of metres, a few for a garden: at the hand's own green. */
@@ -181,6 +190,7 @@ export function scrubIn(input: DrawInput, sink: OpSink, ring: readonly Point[], 
     const r = Math.max(0.9, sheet.len(0.7 + 0.6 * rand01(sheet.seed, SCRUB, qx, qy, 40 + i)));
     discs.push(sheet.x(x), sheet.y(y), r, sheet.x(x) + r * 1.1, sheet.y(y) - r * 0.4, r * 0.7, sheet.x(x) - r, sheet.y(y) - r * 0.2, r * 0.65);
   }
+  if (frostOf(input)) return driftDiscs(input, sink, discs, 0.9);
   if (discs.length) sink.push("ink", { t: "discs", xyr: Float32Array.from(discs), rgb: mood.greenInk, alpha: 0.6 });
 }
 
@@ -286,11 +296,11 @@ export function inkOvergrowth(input: DrawInput, sink: OpSink): void {
   const bigTrees = decline === "abandoned";
   for (let cy = rangeY[0]; cy <= rangeY[1]; cy++) {
     for (let cx = rangeX[0]; cx <= rangeX[1]; cx++) {
-      const grows = falls(decline, `scrub:${cx}_${cy}`, RESISTANCE.scrub);
-      const tree = falls(decline, `tree:${cx}_${cy}`, RESISTANCE.tree);
-      if (!grows && !tree) continue;
       const x = (cx + 0.15 + 0.7 * rand01(sheet.seed, SCRUB, cx, cy, 0)) * size;
       const y = (cy + 0.15 + 0.7 * rand01(sheet.seed, SCRUB, cx, cy, 1)) * size;
+      const grows = fallsAt(decline, input, `scrub:${cx}_${cy}`, RESISTANCE.scrub, x, y);
+      const tree = fallsAt(decline, input, `tree:${cx}_${cy}`, RESISTANCE.tree, x, y);
+      if (!grows && !tree) continue;
       if (!sheet.visible(x, y, 6)) continue;
       free ??= freeGround(input);
       const roll = rand01(sheet.seed, SCRUB, cx, cy, 2);
@@ -304,11 +314,15 @@ export function inkOvergrowth(input: DrawInput, sink: OpSink): void {
       }
     }
   }
-  if (scrub.length) sink.push("ink", { t: "discs", xyr: Float32Array.from(scrub), rgb: mood.greenInk, alpha: mood.bare ? 0.45 : 0.7 });
+  if (scrub.length) {
+    if (frostOf(input)) driftDiscs(input, sink, scrub);
+    else sink.push("ink", { t: "discs", xyr: Float32Array.from(scrub), rgb: mood.greenInk, alpha: mood.bare ? 0.45 : 0.7 });
+  }
   trees.sort((a, b) => a.y - b.y || a.x - b.x);
   for (const tree of trees) {
     const [px, py] = [sheet.x(tree.x), sheet.y(tree.y)];
-    input.furniture.tree(pen, brush, px, py, Math.max(tree.r, 2.4), hand.tree, tree.key, mood);
+    if (frostOf(input)) frostTree(pen, brush, px, py, Math.max(tree.r, 2.4), hand.tree, tree.key, mood);
+    else input.furniture.tree(pen, brush, px, py, Math.max(tree.r, 2.4), hand.tree, tree.key, mood);
   }
   pen.flush(sink, "ink");
 }

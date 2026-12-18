@@ -3,7 +3,8 @@
  * casing first and then the erase of every fill, so junctions clean themselves. A bridge or ford is laid on top.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
-import { isIntact, roadFade } from "@/mapwright/lib/ink/decline";
+import { isIntact, roadFade, roadFadeAt } from "@/mapwright/lib/ink/decline";
+import { frostOf } from "@/mapwright/lib/ink/declineFrost";
 import { bridgeBroken, tuftOps } from "@/mapwright/lib/ink/declineLand";
 import { cityness } from "@/mapwright/lib/ink/hands";
 import { flat, isDraft, pathLength, pointAlong, ribbon, touches, viewRect, washShape } from "@/mapwright/lib/ink/inkGeometry";
@@ -37,6 +38,15 @@ const FADE_WASH = 0.5;
 const GRASS_WASH = 0.3;
 /** The fade from which a road's casing is broken into dashes. */
 const BROKEN_EDGE = 0.5;
+/** Under frost: the fade at a run's middle from which snow lies over it, and how heavily. */
+const DRIFT_FROM = 0.35;
+const DRIFT_WASH = 0.6;
+
+/** How far this stretch of road has faded at its middle: by class, and under a cause by how far out it lies. */
+function fadeOf(input: DrawInput, run: Run): number {
+  const [x, y] = run.metres[Math.floor(run.metres.length / 2)];
+  return roadFadeAt(input.decline, input, run.cls, x, y);
+}
 
 /** One stretch of one class, smoothed, in metres and in sheet units. */
 interface Run {
@@ -204,7 +214,7 @@ export function inkRoads(input: DrawInput, sink: OpSink): void {
   if (!isDraft(input)) retouch(input, runs, junctionTest(town.roads));
   pen.flush(sink, "ink");
   if (!isIntact(input.decline)) {
-    for (const run of runs) tuftOps(input, sink, run.units, `road:${run.road}`, roadFade(input.decline, run.cls));
+    for (const run of runs) tuftOps(input, sink, run.units, `road:${run.road}`, fadeOf(input, run));
   }
 
   for (const { cls, fill } of classes) {
@@ -213,7 +223,12 @@ export function inkRoads(input: DrawInput, sink: OpSink): void {
     const shape = washShape(ribbons);
     const fade = roadFade(input.decline, cls);
     brush.wash(shape, { id: `road:${cls}`, pigment: "paper", strength: (cls === 1 ? 0.9 : 1) * (1 - FADE_WASH * fade), knockout: true, key: keyAt(0, 0, cls) });
-    if (fade > 0) brush.wash(shape, { id: `road:${cls}:grass`, pigment: "green", strength: GRASS_WASH * fade, key: keyAt(0, 0, 200 + cls) });
+    if (frostOf(input)) {
+      // Frost drifts the road over where it has faded: the grass wash is snow, and the outer stretches carry more of it.
+      if (fade > 0) brush.wash(shape, { id: `road:${cls}:grass`, pigment: "snow", strength: GRASS_WASH * fade, key: keyAt(0, 0, 200 + cls) });
+      const outer = runs.filter((run) => run.cls === cls && fadeOf(input, run) >= DRIFT_FROM).map((run) => ribbon(run.units, fill / 2, true));
+      if (outer.length) brush.wash(washShape(outer), { id: `road:${cls}:drift`, pigment: "snow", strength: DRIFT_WASH, key: keyAt(0, 0, 300 + cls) });
+    } else if (fade > 0) brush.wash(shape, { id: `road:${cls}:grass`, pigment: "green", strength: GRASS_WASH * fade, key: keyAt(0, 0, 200 + cls) });
     // A lane is earth; from a city's height every way is tinged with it, or the streets glare between the roofs.
     const warm = (cls === 1 ? 0.3 : 0) + (cls === 3 ? 0.15 : 0.3) * cityness(sheet.k);
     if (warm > 0) brush.wash(shape, { id: `road:${cls}:warm`, pigment: "earth", strength: warm, key: keyAt(0, 0, 100 + cls) });
@@ -258,7 +273,7 @@ export function inkBridges(input: DrawInput, sink: OpSink): void {
       continue;
     }
     // A broken bridge is two stubs from the banks with the middle gone; a whole one is one span, exactly as it was.
-    const broken = !isIntact(input.decline) && bridgeBroken(input, bridge.id);
+    const broken = !isIntact(input.decline) && bridgeBroken(input, bridge.id, [(ax + bx) / 2, (ay + by) / 2]);
     const spans: { id: string; from: Point; to: Point }[] = broken
       ? [
           { id: ":a", from: [x0, y0], to: [x0 + (x1 - x0) * STUB, y0 + (y1 - y0) * STUB] },

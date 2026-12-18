@@ -5,6 +5,7 @@
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { insideRings, isDraft, nestedWinding, openRing, pathLength, pointAlong, touches, viewRect } from "@/mapwright/lib/ink/inkGeometry";
+import { freezeOf, iceSheet, type Freeze } from "@/mapwright/lib/ink/frostWater";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
 import type { DrawInput, OpSink, Sheet, Weight } from "@/mapwright/lib/ink/types";
@@ -248,6 +249,24 @@ function frozenBanks(input: DrawInput, body: WaterBody, sink: OpSink): void {
   });
 }
 
+/**
+ * Frost's banks: a dust of rime along the shore (winter on top of frost: a wide drift of snow), laid under the bank
+ * line. The ice itself is `iceSheet`'s; this is the land's edge.
+ */
+function dustedBanks(input: DrawInput, body: WaterBody, sink: OpSink, freeze: Freeze): void {
+  const { town, sheet, mood } = input;
+  const rect = viewRect(sheet, 30);
+  const area = waterArea(body);
+  const margin = marginOf(body, sheet);
+  const lines = body.kind === "river" ? shoresOf(area, town.bounds) : body.banks;
+  for (const bank of lines) {
+    if (bank.length < 2 || !touches(rect, bank)) continue;
+    const shape = shapeOf([sheet.ring(chaikin(bank, 2), 0)], false);
+    const [share, alpha, rgb] = freeze.winter ? [1.7, 0.85, mood.snowTone] : [0.9, 0.6, mood.frost];
+    sink.push("ink", { t: "stroke", shape, rgb, alpha, width: 2 * margin * share, cap: "round", join: "round" });
+  }
+}
+
 function waterlines(input: DrawInput, body: WaterBody): void {
   const { sheet, hand, pen, mood } = input;
   const { water } = mood.mood;
@@ -344,9 +363,9 @@ const MARK_MOST = 64;
  * What a frozen or burning water carries over all of its face, lakes and rivers alike: cracks in ice, dark crust
  * flecks and bright cooling ones on lava. Placed on a lattice of the map by position, so a pan keeps them.
  */
-function surface(input: DrawInput, body: WaterBody, sink: OpSink): void {
+function surface(input: DrawInput, body: WaterBody, sink: OpSink, freeze: Freeze | null): void {
   const { sheet, pen, mood } = input;
-  const { water } = mood.mood;
+  const water = freeze ? "ice" : mood.mood.water;
   if (water === "water") return;
   const rect = viewRect(sheet, 10);
   const area = waterArea(body);
@@ -360,7 +379,7 @@ function surface(input: DrawInput, body: WaterBody, sink: OpSink): void {
   for (let iy = Math.floor(rect.y0 / cell); iy * cell < rect.y1; iy++) {
     for (let ix = Math.floor(rect.x0 / cell); ix * cell < rect.x1; ix++) {
       const roll = (extra: number) => rand01(sheet.seed, water === "ice" ? CRACK : FLECK, ix, iy, extra);
-      if (roll(0) > (water === "ice" ? 0.5 : 0.55)) continue;
+      if (roll(0) > (freeze ? freeze.cracks : water === "ice" ? 0.5 : 0.55)) continue;
       const mx = (ix + roll(1)) * cell;
       const my = (iy + roll(2)) * cell;
       if (!insideRings(rings, [mx, my])) continue;
@@ -391,7 +410,7 @@ function surface(input: DrawInput, body: WaterBody, sink: OpSink): void {
           points.push(sheet.x(cx), sheet.y(cy));
         }
         if (points.length < 4) return joints;
-        pen.line(points, false, { id: `crack:${body.id}:${ix}_${iy}:${key}`, weight: 1, rgb: mood.crack, alpha: 1, key: keyAt(mx, my, bodyKey + key) });
+        pen.line(points, false, { id: `crack:${body.id}:${ix}_${iy}:${key}`, weight: freeze?.crackWeight ?? 1, rgb: mood.crack, alpha: 1, key: keyAt(mx, my, bodyKey + key) });
         return joints;
       };
       const angle = roll(3) * 6.2832;
@@ -411,9 +430,18 @@ export function inkWater(input: DrawInput, sink: OpSink): void {
   const { town, hand, pen } = input;
   const draft = isDraft(input);
   for (const body of town.water) {
-    frozenBanks(input, body, sink);
+    const freeze = freezeOf(input);
+    if (freeze) {
+      const area = waterArea(body);
+      if (area.some((ring) => touches(viewRect(input.sheet, 30), ring))) {
+        iceSheet(input, body, sink, freeze, area);
+        dustedBanks(input, body, sink, freeze);
+      }
+    } else frozenBanks(input, body, sink);
     bankLines(input, body);
-    surface(input, body, sink);
+    surface(input, body, sink, freeze);
+    // A frozen river does not flow: no waterlines, no ripples.
+    if (freeze) continue;
     if (body.kind !== "river" || !body.course) continue;
     if (hand.water === "waterlines") waterlines(input, body);
     else if (!draft) ripples(input, body);
