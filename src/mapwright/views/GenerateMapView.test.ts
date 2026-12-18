@@ -1,7 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ref } from "vue";
+import { reactive, ref } from "vue";
 import GenerateMapView from "@/mapwright/views/GenerateMapView.vue";
 
 const env = vi.hoisted(() => ({
@@ -19,10 +19,11 @@ const env = vi.hoisted(() => ({
   changed: null as null | { value: string | null },
   discard: vi.fn(async () => false),
   placeRef: null as null | { value: unknown },
+  route: null as null | { params: { id: string } },
 }));
 
 vi.mock("vue-router", () => ({
-  useRoute: () => ({ params: { id: "p" } }),
+  useRoute: () => (env.route = reactive({ params: { id: "p" } })),
   useRouter: () => ({ replace: env.replace }),
   onBeforeRouteLeave: (guard: (to: unknown) => Promise<boolean>) => env.leave.push(guard),
   onBeforeRouteUpdate: vi.fn(),
@@ -71,6 +72,33 @@ const button = (wrapper: ReturnType<typeof screen>, label: string) =>
 
 async function land() {
   env.replies.at(-1)?.({ bitmap: { width: 4, height: 3, close: vi.fn() }, view: {}, band: "town", souls: 2800 });
+  await flushPromises();
+}
+
+const VIEW = { cx: 0, cy: 0, width: 800 };
+const paintButton = (wrapper: ReturnType<typeof screen>) => button(wrapper, "Paint");
+
+async function landWithView() {
+  env.replies.at(-1)?.({ bitmap: { width: 4, height: 3, close: vi.fn() }, view: VIEW, band: "town", souls: 2800 });
+  await flushPromises();
+}
+
+/** A screen with its first picture in and the brush out. */
+async function painting() {
+  const wrapper = screen();
+  await flushPromises();
+  await landWithView();
+  await paintButton(wrapper).trigger("click");
+  return wrapper;
+}
+
+/** A drag across the middle of the picture, 400 CSS px of it showing 800 m. */
+async function drag(wrapper: ReturnType<typeof screen>) {
+  wrapper.get("canvas").element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 282.75 }) as DOMRect;
+  const pane = wrapper.get('[data-testid="brush-layer"]').element;
+  for (const [type, x] of [["pointerdown", 100], ["pointermove", 300], ["pointerup", 300]] as const) {
+    pane.dispatchEvent(new PointerEvent(type, { pointerId: 1, button: 0, clientX: x, clientY: 141.375, bubbles: true }));
+  }
   await flushPromises();
 }
 
@@ -232,6 +260,56 @@ describe("GenerateMapView", () => {
     await flushPromises();
     await land();
     expect(wrapper.text()).toContain("Free, and uses no AI.");
+    expect(wrapper.text()).not.toMatch(/generat/i);
+  });
+
+  it("keeps the recipe with the stroke that was painted", async () => {
+    const wrapper = await painting();
+    await drag(wrapper);
+    await landWithView();
+    await button(wrapper, "Keep this map").trigger("click");
+    const [asked] = env.keep.mock.calls[0] as unknown as [{ draw: () => Promise<unknown> }];
+    void asked.draw().catch(() => {});
+    expect(env.jobs.at(-1)!.recipe.strokes).toMatchObject([{ kind: "water", paths: [[[-200, 0], [200, 0]]] }]);
+  });
+
+  it("asks before leaving a painted map, and not once the stroke is undone", async () => {
+    const wrapper = await painting();
+    expect(await env.leave[0]({})).toBe(true);
+    await drag(wrapper);
+    await landWithView();
+    expect(await env.leave[0]({})).toBe(false);
+    await button(wrapper, "Undo").trigger("click");
+    await landWithView();
+    env.confirm.mockClear();
+    expect(await env.leave[0]({})).toBe(true);
+    expect(env.confirm).not.toHaveBeenCalled();
+  });
+
+  it("offers no undo of strokes from before the place was loaded again", async () => {
+    const wrapper = await painting();
+    await drag(wrapper);
+    await landWithView();
+    env.changed!.value = "This place's picture was changed elsewhere.";
+    await flushPromises();
+    await button(wrapper, "Load the place again").trigger("click");
+    await flushPromises();
+    await landWithView();
+    expect(button(wrapper, "Undo").attributes("disabled")).toBeDefined();
+  });
+
+  it("puts the brush away when the route moves to another place", async () => {
+    const wrapper = await painting();
+    env.route!.params.id = "q";
+    env.placeRef!.value = { ...town, id: "q" };
+    await flushPromises();
+    await landWithView();
+    expect(paintButton(wrapper).attributes("aria-pressed")).toBe("false");
+    expect(wrapper.get('[data-testid="brush-layer"]').attributes("style")).toContain("pointer-events: none");
+  });
+
+  it("says Roll and never Generate on any brush control", async () => {
+    const wrapper = await painting();
     expect(wrapper.text()).not.toMatch(/generat/i);
   });
 

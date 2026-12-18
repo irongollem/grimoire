@@ -2,7 +2,7 @@
 
 The procedural town and land maker (epic #1456, design 12; the record is in
 [cartographer.md](../../context/features/cartographer.md#design-record-mapwright)). A second map maker beside the
-Cartographer, not a mode of it. So far this slice is the kernel, the town generator, the ink renderer, and the Generate screen that keeps a town's map on
+Cartographer, not a mode of it. So far this slice is the kernel, the town generator, the ink renderer, and the Roll a map screen (with its brush) that keeps a town's map on
 its place (what Keep writes is in [world-building.md](../../context/features/world-building.md), "Roll a map").
 `public/placeRecipe.ts` is the stored shape (`locations.map_recipe`) and its parser, which rebuilds the recipe field by
 field: a new field on `TownRecipe` must be read there or a reopened map loses it.
@@ -78,9 +78,20 @@ dates, angles, and any number the DM put there in a pin or a lock); nothing of i
 - `generateTown` is pure and JSON both ways; the screen runs it inside the ink worker (`lib/ink/inkJobs.ts`), which keeps
   the model while only the population changes.
 
+## The brush
+
+`composables/useMapBrush.ts` holds the gesture rules and `lib/brush/` the pure parts (screen point to metres, what an
+edit does to the recipe's strokes). `components/MapBrushLayer.vue` is the pane over the canvas and
+`components/MapBrushBar.vue` the toolbar and its keys (`[` `]`, Ctrl/Cmd+Z, Delete, Escape, through `useHotkeys`).
+An edit goes into the recipe being tried and the town is redrawn; nothing is stored until Keep, and Undo is the
+screen session's own.
+
+A cliff's high ground is on the left of the way it was drawn (`lib/strokes.ts`). A river is turned to run downhill
+by `lib/terrain.ts` whichever way it was drawn; the recipe keeps it as drawn.
+
 ## Not here yet
 
-A mountain channel.
+Pins and locks on the screen. A mountain channel.
 
 ## Drawing
 

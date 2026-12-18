@@ -32,6 +32,14 @@
         role="img"
         :aria-label="`Rolled map of ${place.name}`"
       />
+      <MapBrushLayer
+        v-if="preview.result.value && preview.recipe.value"
+        :brush="brush"
+        :canvas="canvas"
+        :view="preview.result.value.view"
+        :strokes="preview.recipe.value.town.strokes"
+        :disabled="locked"
+      />
       <LoadingSpinner v-if="!ready && !preview.failure.value" message="Surveying the town" />
       <div v-if="ready && preview.busy.value" class="pointer-events-none absolute top-3 left-3">
         <BannerLoader class="h-8" />
@@ -58,6 +66,13 @@
       class="flex min-h-0 flex-1 flex-col border-t border-border bg-card md:landscape:w-85 md:landscape:flex-none md:landscape:border-t-0 md:landscape:border-l lg:w-85 lg:flex-none lg:border-t-0 lg:border-l"
     >
       <!-- The right padding keeps the controls clear of the chat tab, which floats on the screen's right edge. -->
+      <MapBrushBar
+        v-if="preview.recipe.value"
+        class="max-h-[60%] shrink-0 overflow-y-auto border-b border-border px-4 py-3 pr-11 lg:px-6 lg:pr-11"
+        :brush="brush"
+        :units="preview.units.value"
+        :disabled="locked"
+      />
       <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 pr-11 lg:p-6 lg:pr-11">
         <header class="flex items-start gap-2">
           <AppButton
@@ -127,7 +142,10 @@ import { parseMapScale } from "@/lib/locations/mapScale";
 import { placeRoute } from "@/lib/locations/placeRoute";
 import { tierOf } from "@/lib/locations/tiers";
 import GenerateMapPanel from "@/mapwright/components/GenerateMapPanel.vue";
+import MapBrushBar from "@/mapwright/components/MapBrushBar.vue";
+import MapBrushLayer from "@/mapwright/components/MapBrushLayer.vue";
 import { useKeepMap } from "@/mapwright/composables/useKeepMap";
+import { useMapBrush } from "@/mapwright/composables/useMapBrush";
 import { useTownPreview } from "@/mapwright/composables/useTownPreview";
 import { startingRecipe } from "@/mapwright/lib/place/startingRecipe";
 import { offersGeneratedMap, parsePlaceRecipe, storedRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
@@ -157,6 +175,11 @@ const backTo = computed(() => (place.value ? placeRoute(placeId.value) : "/locat
 const canvas = useTemplateRef<HTMLCanvasElement>("canvas");
 const preview = useTownPreview(() => canvas.value);
 const keeper = useKeepMap();
+const brush = useMapBrush({
+  strokes: () => preview.recipe.value?.town.strokes ?? [],
+  commit: (strokes) => preview.change({ strokes }, "final"),
+  newId: () => crypto.randomUUID(),
+});
 
 const ready = computed(() => preview.result.value !== null);
 // A drawing that failed leaves the controls on: changing them is how the DM gets out of it.
@@ -221,12 +244,15 @@ async function reload() {
   await refetch();
   keeper.changed.value = null;
   opened = null;
+  brush.reset();
   preview.close();
   openPlace();
 }
 
 watch(placeId, () => {
   opened = null;
+  brush.reset();
+  brush.on.value = false;
   preview.close();
 });
 
