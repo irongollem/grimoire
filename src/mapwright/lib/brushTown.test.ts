@@ -96,8 +96,12 @@ function trees(model: TownModel, kind: (typeof TREE_KINDS)[number]): Thing[] {
 /** Born past every house: the sheet of the fully grown town. */
 const FULLY_GROWN = bornForPopulation(MAX_SOULS);
 
+// The sheet is a property of the model, not of each tree: asked afresh for every tree it was 95% of this file's time.
+const sheets = new WeakMap<TownModel, ReturnType<typeof sheetFor>>();
+
 function onSheet(model: TownModel, [x, y]: Point): boolean {
-  const view = sheetFor(model, FULLY_GROWN, SHEET_WIDTH / SHEET_HEIGHT);
+  const view = sheets.get(model) ?? sheetFor(model, FULLY_GROWN, SHEET_WIDTH / SHEET_HEIGHT);
+  sheets.set(model, view);
   return Math.abs(x - view.cx) <= view.width / 2 && Math.abs(y - view.cy) <= (view.width / 2) * (SHEET_HEIGHT / SHEET_WIDTH);
 }
 

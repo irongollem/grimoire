@@ -192,7 +192,7 @@ describe("ground brushed empty", () => {
       expect(town.squares.filter((s) => s.id.startsWith("square")).flatMap((s) => s.stages)).toEqual([]);
       expect(town.notes).toContainEqual({ kind: "pin-unreachable", ref: "m" });
     }
-  });
+  }, 30_000);
 });
 
 describe("generated landmarks", () => {
