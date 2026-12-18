@@ -7,6 +7,7 @@ import type { InkPin, MapUnits } from "@/mapwright/public/ink";
 import type { Point, Seed, View } from "@/mapwright/public/types";
 import type { HandSpec } from "@/mapwright/lib/ink/hands";
 import type { FontSet } from "@/mapwright/lib/ink/fonts";
+import type { Cliff } from "@/mapwright/lib/strokes";
 
 export type Rgb = readonly [number, number, number];
 
@@ -189,6 +190,8 @@ export interface DrawInput {
   pen: Pen;
   brush: Brush;
   furniture: Furniture;
+  /** The brushed cliffs' crests, high ground on the left, in metres. */
+  cliffs?: readonly Cliff[];
   /** "draft", while a slider is moving, leaves out the finest strokes. Absent is "final". */
   quality?: Quality;
 }

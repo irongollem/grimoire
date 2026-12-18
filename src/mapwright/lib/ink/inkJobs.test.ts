@@ -70,6 +70,15 @@ function harness(towns: () => TownModel = testTown, fonts: () => string[] = () =
 const grownTo = (population: number) => ({ recipe: { ...job().recipe, population } });
 
 describe("the ink runner", () => {
+  it("draws the recipe's brushed cliffs, which the model does not hold", async () => {
+    // Bug: the strokes' crests never handed to the scene, so a painted cliff does not show.
+    const { run } = harness();
+    const bare = await run(job());
+    const cliff = { id: "c", kind: "cliff" as const, radius: 60, paths: [[[-90, 40], [90, 40]] as [number, number][]] };
+    const painted = await run(job({ recipe: { ...job().recipe, strokes: [cliff] } }));
+    expect(painted.counts.ops).toBeGreaterThan(bare.counts.ops);
+  });
+
   it("hands the fonts every name it will letter, so a script they cannot draw is reported", async () => {
     // Bug: loadFonts called with the hand only, so fontsMissing stays empty for a Cyrillic or CJK name.
     const { run, loadFonts } = harness();

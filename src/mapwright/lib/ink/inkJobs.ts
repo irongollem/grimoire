@@ -7,6 +7,7 @@ import { cssFont } from "@/mapwright/lib/ink/raster";
 import { renderScene, type CanvasLike, type LayerCache, type MakeCanvas, type RenderCtx } from "@/mapwright/lib/ink/render";
 import { buildScene } from "@/mapwright/lib/ink/scene";
 import type { InkScene, Quality, TextMeasurer } from "@/mapwright/lib/ink/types";
+import { cliffEdges } from "@/mapwright/lib/strokes";
 import { generateTown } from "@/mapwright/lib/town/generate";
 import { bandOf, bornForPopulation } from "@/mapwright/lib/town/params";
 import { populationAt, sheetFor } from "@/mapwright/lib/town/view";
@@ -174,6 +175,7 @@ export function createInkRunner(env: InkEnv): InkRunner & { dispose(): void } {
         options,
         measure: env.measure,
         quality: job.quality,
+        cliffs: cliffEdges(recipe.strokes),
         parts: { base: !cache.base, ink: !cache.ink },
       });
       onPhase?.("scene");

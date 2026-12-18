@@ -1,13 +1,14 @@
 /*
  * The ground ink (#1456): everything under the buildings. Painter's order, bottom to top: relief hachures,
- * field strips, outlines and hedges, gardens, the woods, the wash of water, banks and ripples, trails, road
- * casings and then the erase of each road's width (so junctions clean themselves), squares, bridges, walls.
- * Roads and bridges, water and walls are in their own files; the walls are re-exported here as this module's seam.
+ * field strips, outlines and hedges, gardens, the woods, the brushed cliffs, the wash of water, banks and ripples, trails, road
+ * casings and then the erase of each road's width (so junctions clean themselves), cliff stairs, squares,
+ * bridges, walls. Cliffs, roads and bridges, water and walls are in their own files; the walls are re-exported here as this module's seam.
  *
  * Everything is keyed by position in metres and culled to the sheet, so a redraw of a grown town leaves what
  * was drawn as it was and a city of 50,000 costs what the sheet shows.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
+import { inkCliffStairs, inkCliffs, onCliffFace } from "@/mapwright/lib/ink/inkCliffs";
 import { cornered, gridAt, isDraft, touches, viewRect, washShape } from "@/mapwright/lib/ink/inkGeometry";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import { inkBridges, inkRoads } from "@/mapwright/lib/ink/inkRoads";
@@ -47,9 +48,11 @@ function relief(input: DrawInput, sink: OpSink): void {
   // From a city's height a hill is its wash; the strokes would only be grain.
   if (sheet.k < 0.8) return;
   const marks = town.outskirts.relief;
+  // A cliff's face has its own hachures.
+  const onFace = onCliffFace(input.cliffs ?? []);
   for (let i = 0; i + 3 < marks.length; i += 4) {
     const [x, y, fx, fy] = [marks[i], marks[i + 1], marks[i + 2], marks[i + 3]];
-    if (!sheet.visible(x, y, 20) || gridAt(town.ground.reach, x, y) <= t) continue;
+    if (!sheet.visible(x, y, 20) || gridAt(town.ground.reach, x, y) <= t || onFace(x, y)) continue;
     if (rand01(sheet.seed, HACHURE, quantise(x), quantise(y)) >= HACHURE_SHARE) continue;
     if (sheet.len(Math.sqrt((fx - x) * (fx - x) + (fy - y) * (fy - y))) < SHORTEST_HACHURE) continue;
     pen.line(
@@ -223,9 +226,11 @@ export function inkGround(input: DrawInput, sink: OpSink): void {
   fields(input, sink);
   gardens(input, sink);
   inkWoods(input, sink);
+  inkCliffs(input, sink);
   washWater(input);
   inkWater(input, sink);
   inkRoads(input, sink);
+  inkCliffStairs(input, sink);
   squares(input, sink);
   inkBridges(input, sink);
   inkWalls(input, sink);

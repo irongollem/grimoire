@@ -18,6 +18,7 @@ import { createPen, nullPen } from "@/mapwright/lib/ink/pen";
 import { makeSheet } from "@/mapwright/lib/ink/sheet";
 import { indexTown, momentAt, type TownIndex } from "@/mapwright/lib/ink/townIndex";
 import { LAYERS } from "@/mapwright/lib/ink/types";
+import type { Cliff } from "@/mapwright/lib/strokes";
 import type { Box, DrawInput, InkScene, OpSink, Quality, TextMeasurer } from "@/mapwright/lib/ink/types";
 import { bandOf } from "@/mapwright/lib/town/params";
 import { populationAt, townAt } from "@/mapwright/lib/town/view";
@@ -38,6 +39,8 @@ export interface SceneInput {
   measure: TextMeasurer;
   parts?: { base: boolean; ink: boolean };
   quality?: Quality;
+  /** The recipe's brushed cliffs; the model does not hold them. */
+  cliffs?: readonly Cliff[];
 }
 
 const indexes = new WeakMap<TownModel, TownIndex>();
@@ -91,6 +94,7 @@ export function buildScene(input: SceneInput): InkScene {
     brush: parts.base ? createBrush(paint, hand, sheet) : nullBrush,
     furniture: proceduralFurniture,
     quality: input.quality,
+    cliffs: input.cliffs,
   };
 
   paperOps(sink, sheet, hand);
