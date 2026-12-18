@@ -44,16 +44,34 @@ describe("generateLand", () => {
     expect(other.name).not.toBe(model.name);
   });
 
-  it("leaves what the next stage owns empty, with the realm channel at -1", () => {
-    // Bug: this stage inventing settlements or realms the next stage then doubles.
-    expect(model.settlements).toEqual([]);
-    expect(model.roads).toEqual([]);
-    expect(model.borders).toEqual([]);
-    expect(model.realms).toEqual([]);
-    expect(model.passes).toEqual([]);
+  it("fills the land's people and keeps the realm channel to the land", () => {
+    // Bug: a land with its ground and no one on it, or realms spilled onto the sea.
+    expect(model.settlements.length).toBeGreaterThan(40);
+    expect(model.roads.length).toBeGreaterThan(20);
+    expect(model.realms.length).toBeGreaterThan(1);
+    expect(model.borders.length).toBeGreaterThan(0);
+    expect(model.passes.length).toBeGreaterThan(0);
     expect(model.ruins).toEqual([]);
     expect(model.name.length).toBeGreaterThan(3);
     expect(model.seed).toBe(7);
+    for (let i = 0; i < model.grid.realm.length; i++) {
+      expect(model.grid.realm[i] >= 0).toBe(model.grid.height[i] > 0);
+    }
+  });
+
+  it("makes the same people from the same recipe, bit for bit, and other people from another seed", () => {
+    // Bug: a settlement, road or border that depends on the order of a hash table or on a run before it.
+    const again = generateLand(rolledLand({ seed: 7 }));
+    expect(again.settlements).toEqual(model.settlements);
+    expect(again.roads).toEqual(model.roads);
+    expect(again.borders).toEqual(model.borders);
+    expect(again.realms).toEqual(model.realms);
+    expect(again.passes).toEqual(model.passes);
+    expect(again.grid.realm).toEqual(model.grid.realm);
+    expect(again.grid.edge).toEqual(model.grid.edge);
+    const other = generateLand(rolledLand({ seed: 8 }));
+    expect(other.settlements.map((s) => s.name)).not.toEqual(model.settlements.map((s) => s.name));
+    expect(other.roads).not.toEqual(model.roads);
   });
 
   it("does not read the growth slider, which never reaches the terrain", () => {

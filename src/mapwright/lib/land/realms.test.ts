@@ -1,0 +1,106 @@
+import { describe, expect, it } from "vitest";
+import { heightAt, landOf, rolledLand } from "@/mapwright/lib/land/landKit";
+import { nodeOf } from "@/mapwright/lib/land/nodes";
+import { realmsOf } from "@/mapwright/lib/land/realms";
+import type { LandModel, LandSettlement } from "@/mapwright/public/land";
+
+const models: LandModel[] = [landOf(rolledLand({ seed: 7 })), landOf(rolledLand({ seed: 8 })), landOf(rolledLand({ seed: 9, broken: 0.9 }))];
+
+describe("the realms of a land", () => {
+  it("partition the land: every land node is held, the sea by none, each realm holds its seat", () => {
+    // Bug: a flood that leaves a corner of land unheld, spills realms onto the sea, or loses a seat to its neighbour.
+    for (const model of models) {
+      const { grid } = model;
+      expect(model.realms.length).toBeGreaterThanOrEqual(2);
+      expect(model.realms.length).toBeLessThanOrEqual(3);
+      for (let i = 0; i < grid.cols * grid.rows; i++) {
+        if (grid.height[i] > 0) expect(grid.realm[i]).toBeGreaterThanOrEqual(0);
+        else expect(grid.realm[i]).toBe(-1);
+      }
+      for (const realm of model.realms) {
+        const seat = model.settlements.find((s) => s.id === realm.seat);
+        expect(seat).toBeDefined();
+        expect(grid.realm[nodeOf(grid, seat?.x ?? 0, seat?.y ?? 0)]).toBe(realm.id);
+      }
+    }
+  });
+
+  it("seat the capital first and a city, never a village, at the others", () => {
+    // Bug: a realm seated in a hamlet, or the capital not the first seat.
+    for (const model of models) {
+      const tiers = model.realms.map((r) => model.settlements.find((s) => s.id === r.seat)?.tier);
+      expect(tiers[0]).toBe(3);
+      for (const tier of tiers.slice(1)) expect(tier).toBe(2);
+      expect(new Set(model.realms.map((r) => r.name)).size).toBe(model.realms.length);
+    }
+  });
+
+  it("gives every settlement the realm that holds its ground", () => {
+    // Bug: a settlement's realm read before the realms were laid, so the roll of realms and the map disagree.
+    for (const model of models) {
+      for (const s of model.settlements) {
+        expect(s.realm).toBe(model.grid.realm[nodeOf(model.grid, s.x, s.y)]);
+      }
+    }
+  });
+
+  it("draw borders on land, between two realms that exist, with those realms either side", () => {
+    // Bug: a border along the coast, or labelled with the wrong pair so the zoning colours the wrong side.
+    for (const model of models) {
+      const { grid } = model;
+      expect(model.borders.length).toBeGreaterThan(0);
+      for (const border of model.borders) {
+        const [a, b] = border.between;
+        expect(a).toBeLessThan(b);
+        expect(model.realms.some((r) => r.id === a)).toBe(true);
+        expect(model.realms.some((r) => r.id === b)).toBe(true);
+        const middle = border.points[Math.floor(border.points.length / 2)];
+        const around = new Set<number>();
+        for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+          around.add(grid.realm[nodeOf(grid, middle[0] + (dx * grid.step) / 2, middle[1] + (dy * grid.step) / 2)]);
+        }
+        expect(around.has(a) && around.has(b)).toBe(true);
+        const onLand = border.points.filter(([x, y]) => heightAt(grid, x, y) > 0).length;
+        // A border ends where it meets the coast, so its last point or two may sit a hair over the water.
+        expect(onLand / border.points.length).toBeGreaterThanOrEqual(0.8);
+        expect(border.born).toBeLessThanOrEqual(1);
+        expect(border.born).toBeGreaterThanOrEqual(Math.max(model.realms[a].born, model.realms[b].born));
+      }
+    }
+  });
+
+  it("measure the edge from the shore and from a border", () => {
+    // Bug: an edge that knows only the shore, so a realm's colour ignores where it ends.
+    const model = models[0];
+    const { grid } = model;
+    let atBorder = 0;
+    for (let i = 0; i < grid.cols * grid.rows; i++) {
+      if (grid.height[i] <= 0) expect(grid.edge[i]).toBe(0);
+    }
+    for (const border of model.borders) {
+      const [x, y] = border.points[Math.floor(border.points.length / 2)];
+      if (grid.edge[nodeOf(grid, x, y)] <= 1.5) atBorder++;
+    }
+    expect(atBorder).toBeGreaterThan(0);
+    // Deep in a realm, away from every shore and border, the edge is large.
+    expect(Math.max(...grid.edge)).toBeGreaterThan(8);
+  });
+
+  it("letter each realm inside itself, on land", () => {
+    // Bug: a name lettered in the sea or in the neighbour's land.
+    for (const model of models) {
+      for (const realm of model.realms) {
+        expect(model.grid.realm[nodeOf(model.grid, realm.label[0], realm.label[1])]).toBe(realm.id);
+      }
+    }
+  });
+
+  it("do not exist for a single settlement: no realms, no borders", () => {
+    // Bug: a land of one village given a kingdom, with a border to nowhere.
+    const base = landOf(rolledLand({ seed: 7 }));
+    const grid = { ...base.grid, realm: new Int8Array(base.grid.realm.length).fill(-1), edge: new Float32Array(base.grid.edge.length) };
+    const lone: LandSettlement = { ...base.settlements[0], realm: -1 };
+    expect(realmsOf(grid, 7, [lone], new Float32Array(grid.height.length))).toEqual({ realms: [], borders: [] });
+    expect(grid.realm.every((r) => r === -1)).toBe(true);
+  });
+});

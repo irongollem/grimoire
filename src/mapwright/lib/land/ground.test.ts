@@ -5,7 +5,7 @@ import { landGround } from "@/mapwright/lib/land/ground";
 import { findNode, landMasses, landShare, rolledLand } from "@/mapwright/lib/land/landKit";
 import { BASE_LOD, LAND_GRID_RECT } from "@/mapwright/lib/land/params";
 import { BIOMES, LAND_CLIMATES, LAND_SHEET, type LandGrid, type LandRecipe } from "@/mapwright/public/land";
-import type { Stroke } from "@/mapwright/public/types";
+import type { LandStrokeKind } from "@/mapwright/public/types";
 
 /** The base grid of a recipe, made once. */
 const bases = new Map<string, LandGrid>();
@@ -158,7 +158,7 @@ describe("the brush outranks the seed", () => {
   const grid = baseOf(recipe);
   const inland = findNode(grid, (i) => grid.height[i] > 0 && grid.edge[i] >= 6 && grid.ridge[i] === 0 && grid.biome[i] !== BIOME_INDEX.sand && grid.cover[i] === 0);
   const offshore = findNode(grid, (i) => grid.height[i] <= 0 && grid.shore[i] >= 6);
-  const dab = (kind: Stroke["kind"], at: [number, number]): LandRecipe =>
+  const dab = (kind: LandStrokeKind, at: [number, number]): LandRecipe =>
     rolledLand({ seed: 7, strokes: [{ id: "s", kind, paths: [[at]], radius: 30_000 }] });
   const sampleAt = (r: LandRecipe, at: [number, number]) => landGround(r).sample(at[0], at[1], BASE_LOD);
 

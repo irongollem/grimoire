@@ -122,6 +122,8 @@ export interface LandSettlement {
   pin?: string;
   /** A settlement no road reaches (an island, or a pin on its own). */
   isolated?: boolean;
+  /** The child place a "place" pin stands for. */
+  locationId?: string;
 }
 
 /** 0 track, 1 road, 2 highway: by the population the road serves, and it climbs with the year. */
@@ -208,3 +210,30 @@ export interface LandModel {
 export const ZONINGS = ["edges", "filled", "lines", "off"] as const;
 export type Zoning = (typeof ZONINGS)[number];
 export const DEFAULT_ZONING: Zoning = "edges";
+
+/** A patch of worked ground round a village or hamlet: tilled fields, or the pasture beyond them. */
+export interface LandField {
+  /** The settlement it belongs to. */
+  of: string;
+  kind: "tilled" | "pasture";
+  /** A closed ring, metres, first point not repeated. */
+  ring: Point[];
+  /** When it was first worked: after its settlement. */
+  born: number;
+}
+
+/**
+ * What a region shows besides the base land (frame 08): the same fields at a finer lod, and what only a close view
+ * can hold. It is one rule of the view's width, never a second generation: every list is empty when the view is wider
+ * than `DETAIL_WIDTH` (lib/land/detail.ts) and then `grid` is the base grid itself. Nothing in the base model moves.
+ */
+export interface LandDetail {
+  lod: number;
+  /** The window: height, ridge, warmth, wetness, biome and cover refined, and shore, realm and edge read off the base. */
+  grid: LandGrid;
+  /** Small settlements (tier 0) the coarse land has no room for; the same hamlet is shown at every narrower width. */
+  hamlets: LandSettlement[];
+  /** A track from each hamlet to the nearest road or settlement. */
+  tracks: LandRoad[];
+  fields: LandField[];
+}
