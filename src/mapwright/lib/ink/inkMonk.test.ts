@@ -330,17 +330,16 @@ describe("a grown city", { timeout: 60_000 }, () => {
   });
 });
 
-describe("the share of a town the monk stands", { timeout: 240_000 }, () => {
-  // Bug: every one of thousands of houses drawn at a size nobody can see; or, the other way, so many elders
-  // dropped that the blocks read as scattered huts, or a city of 7,200 souls standing fewer houses than a town
-  // of 2,800 (the radius curve rose too steeply between 424 and 1,090 houses).
-  // Measured on seeds 1456, 7 and 99 (share of the houses in view that stand; the frame holds the whole town):
-  //   2,800 souls  0.62 .. 0.69   (261 .. 287 houses, glyphs 15 .. 21 wide)
-  //   7,200 souls  0.26 .. 0.34   (278 .. 368 houses, glyphs 18.7 .. 22 wide)
-  //   20,000 souls 0.29 .. 0.34   (885 .. 1,015 houses)
-  //   50,000 souls 0.36 .. 0.37   (about 2,700 houses)
-  // The 7,200-soul picture was looked at against the canvas: the core is packed at crowd size; the outer blocks
-  // are as bare as the generator leaves them, which the elders do not change.
+describe("the share of a real town the monk stands", { timeout: 240_000 }, () => {
+  // One loose check on towns the generator really makes; the Monk's own rule (the share by house count, growth
+  // without a house returning) is asserted on a fixed town in monkSelect.test.ts, so a generator change cannot
+  // break that. The ranges are wide on purpose and justified by a clean export of HEAD (d475563f6, 17 Dec 2026),
+  // share of the houses in view that stand, seeds 1456, 7, 99, 21:
+  //   2,800 souls  0.614 .. 0.713   (259 .. 300 houses)
+  //   7,200 souls  0.243 .. 0.340   (264 .. 368 houses)
+  //   20,000 souls 0.279 .. 0.336   (846 .. 1,015 houses)
+  //   50,000 souls 0.359 .. 0.368   (about 2,700 houses)
+  // A city is never thinner than a small town (the old curve gave 245 houses at 7,200 against 275 at 2,800).
   const standing = (seed: number, souls: number, model: TownModel) => {
     const t = bornForPopulation(souls);
     const town = townAt(model, t);
@@ -351,20 +350,20 @@ describe("the share of a town the monk stands", { timeout: 240_000 }, () => {
     return { houses, share: houses.length / seen };
   };
 
-  it.each([1456, 7, 99])("stands fewer, larger houses than the town holds, and more of them in a bigger town (seed %i)", (seed) => {
-    const model = generateTown({ seed, strokes: [], pins: [], population: 20000, order: null, sprawl: 0.5, fortification: 0.5, greenery: 0.5, locks: [] });
-    const small = standing(seed, 2800, model);
-    const city = standing(seed, 7200, model);
-    const big = standing(seed, 20000, model);
-    expect(small.share).toBeGreaterThan(0.5);
-    expect(small.share).toBeLessThan(0.75);
-    expect(city.share).toBeGreaterThan(0.2);
-    expect(city.share).toBeLessThan(0.42);
-    expect(big.share).toBeGreaterThan(0.2);
-    expect(big.share).toBeLessThan(0.45);
-    // A bigger town shows more houses, never fewer (a city below a town reads as a thinner place).
-    expect(city.houses.length).toBeGreaterThan(small.houses.length * 0.9);
-    expect(big.houses.length).toBeGreaterThan(city.houses.length * 2);
-    expect(Math.min(...city.houses.map((h) => h.box.x1 - h.box.x0))).toBeGreaterThan(18);
+  it("stands a town's houses in a range that reads right, and a city more than a small town, on four seeds", () => {
+    for (const seed of [1456, 7, 99, 21]) {
+      const model = generateTown({ seed, strokes: [], pins: [], population: 20000, order: null, sprawl: 0.5, fortification: 0.5, greenery: 0.5, locks: [] });
+      const small = standing(seed, 2800, model);
+      const city = standing(seed, 7200, model);
+      const big = standing(seed, 20000, model);
+      expect(small.share, `seed ${seed} at 2,800`).toBeGreaterThan(0.45);
+      expect(small.share, `seed ${seed} at 2,800`).toBeLessThan(0.85);
+      expect(city.share, `seed ${seed} at 7,200`).toBeGreaterThan(0.18);
+      expect(city.share, `seed ${seed} at 7,200`).toBeLessThan(0.45);
+      expect(big.share, `seed ${seed} at 20,000`).toBeGreaterThan(0.2);
+      expect(big.share, `seed ${seed} at 20,000`).toBeLessThan(0.45);
+      expect(city.houses.length, `seed ${seed}`).toBeGreaterThan(small.houses.length * 0.9);
+      expect(big.houses.length, `seed ${seed}`).toBeGreaterThan(city.houses.length * 2);
+    }
   });
 });

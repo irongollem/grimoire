@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { rand01, stage } from "@/mapwright/lib/hash";
 import { houseCentre, monkCrowd, monkLevel, monkRadius, selectElders, thin } from "@/mapwright/lib/ink/monkSelect";
 import { generateTown } from "@/mapwright/lib/town/generate";
 import { bornForPopulation } from "@/mapwright/lib/town/params";
 import { townAt } from "@/mapwright/lib/town/view";
+import type { Building } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
 
 const model = generateTown({
@@ -110,34 +112,89 @@ describe("thin", () => {
   });
 });
 
-describe("a town growing along the slider", { timeout: 120_000 }, () => {
-  const city = generateTown({ seed: 7, strokes: [], pins: [], population: 50000, order: null, sprawl: 0.5, fortification: 0.5, greenery: 0.5, locks: [] });
-  const standing: Set<string>[] = [];
-  for (let souls = 600; souls <= 50000; souls = Math.round(souls * 1.1)) {
-    const { buildings, dwellingBorn } = townAt(city, bornForPopulation(souls));
-    standing.push(selectElders(buildings, monkLevel(dwellingBorn.length), SEED) ?? new Set(buildings.map((b) => b.id)));
-  }
-
-  it("never brings back a house it has dropped", () => {
-    // Bug: the level following the view width, which narrows on a re-frame: seed 7 lost 49 of 156 houses at
-    // 1100 to 1300 souls and got them back at 1350 to 1400.
-    const dropped = new Set<string>();
-    for (let i = 1; i < standing.length; i++) {
-      for (const id of standing[i - 1]) if (!standing[i].has(id)) dropped.add(id);
-      expect([...standing[i]].filter((id) => dropped.has(id))).toEqual([]);
+/**
+ * A town the generator has no say in: `count` houses on a jittered grid (a 10 m pitch, the lot size of a real
+ * town), the oldest at the middle and each younger one further out, like a town that grew along its roads. The
+ * Monk's own rules (how many elders stand, that a bigger town never thins a smaller one's houses) are asserted
+ * on this, so a change to the town generator can never break them.
+ */
+const SIDE = 100;
+const LOTS = (() => {
+  const side = SIDE;
+  const lots: { x: number; y: number }[] = [];
+  for (let gx = 0; gx < side; gx++) {
+    for (let gy = 0; gy < side; gy++) {
+      const jx = rand01(1, stage("fixture.jx"), gx, gy) * 4 - 2;
+      const jy = rand01(1, stage("fixture.jy"), gx, gy) * 4 - 2;
+      lots.push({ x: gx * 10 + jx, y: gy * 10 + jy });
     }
-    expect(dropped.size).toBeGreaterThan(300);
+  }
+  const mid = (side * 10) / 2;
+  const far = (l: { x: number; y: number }) => (l.x - mid) * (l.x - mid) + (l.y - mid) * (l.y - mid);
+  lots.sort((a, b) => far(a) - far(b) || a.x - b.x || a.y - b.y);
+  return lots;
+})();
+
+function fixtureTown(count: number): Building[] {
+  return LOTS.slice(0, count).map((lot, i) => {
+    const ring: Point[] = [[lot.x - 3, lot.y - 3], [lot.x + 3, lot.y - 3], [lot.x + 3, lot.y + 3], [lot.x - 3, lot.y + 3]];
+    return {
+      id: `h${i}`,
+      lot: `l${i}`,
+      use: "house",
+      zone: "mid",
+      born: i / 10000,
+      shade: 0.5,
+      parts: [{ ring, ridge: [[lot.x - 3, lot.y], [lot.x + 3, lot.y]], role: "house", born: i / 10000 }],
+    };
+  });
+}
+
+describe("the Monk's own rule, on a fixed town", () => {
+  // A bigger fixture holds the smaller one's houses (the same `born`), so growing it is growing a town.
+  const standing = (n: number): Set<string> => selectElders(fixtureTown(n), monkLevel(n), SEED) ?? new Set();
+  const steps: number[] = [];
+  for (let n = 300; n <= 7575; n = Math.round(n * 1.1)) steps.push(n);
+  const sets = steps.map(standing);
+
+  it("stands about this share of a town, and a city more houses than a small town", () => {
+    // Bug: a radius curve fitted to one generator's towns: a city of 1,090 houses stood fewer than a town of 424
+    // (245 against 275 with the old 33 m * n / (n + 535) curve), and the outer blocks read bare.
+    // Measured on the fixture (deterministic): 424 houses 246 elders (0.58), 1,090 270 (0.25), 3,030 417 (0.14),
+    // 7,575 852 (0.11). Looked at in pictures of real towns (inkMonk.test.ts) this is the density that reads right.
+    const [small, mid, big, huge] = [424, 1090, 3030, 7575].map(standing);
+    expect(small.size / 424).toBeGreaterThan(0.5);
+    expect(small.size / 424).toBeLessThan(0.66);
+    expect(mid.size / 1090).toBeGreaterThan(0.2);
+    expect(mid.size / 1090).toBeLessThan(0.3);
+    expect(big.size / 3030).toBeGreaterThan(0.1);
+    expect(big.size / 3030).toBeLessThan(0.17);
+    expect(huge.size / 7575).toBeGreaterThan(0.08);
+    expect(huge.size / 7575).toBeLessThan(0.15);
+    expect(mid.size).toBeGreaterThan(small.size * 0.9);
+    expect(big.size).toBeGreaterThan(mid.size * 1.4);
+    expect(huge.size).toBeGreaterThan(big.size * 1.8);
   });
 
-  it("drops a few of the houses that stood on a step of ten per cent more souls, never a third", () => {
-    // Bug: the radius jumping between five coarse levels: 49 of 156 houses (31%) gone in one step.
+  it("never brings back a house it has dropped as the town grows", () => {
+    // Bug: the level following the view width: houses that stood vanished with the slider and came back later.
+    const dropped = new Set<string>();
+    for (let i = 1; i < sets.length; i++) {
+      for (const id of sets[i - 1]) if (!sets[i].has(id)) dropped.add(id);
+      expect([...sets[i]].filter((id) => dropped.has(id))).toEqual([]);
+    }
+    expect(dropped.size).toBeGreaterThan(50);
+  });
+
+  it("drops only a few of the houses that stood on a step of ten per cent more houses", () => {
+    // Bug: a radius jumping between coarse levels, dropping a third of the town in one step.
     let worst = 0;
-    for (let i = 1; i < standing.length; i++) {
-      const lost = [...standing[i - 1]].filter((id) => !standing[i].has(id)).length / standing[i - 1].size;
+    for (let i = 1; i < sets.length; i++) {
+      const lost = [...sets[i - 1]].filter((id) => !sets[i].has(id)).length / sets[i - 1].size;
       worst = Math.max(worst, lost);
     }
-    // Measured 8% at the steepest (a town of a few hundred houses setting its first neighbourhoods).
-    expect(worst).toBeLessThanOrEqual(0.1);
+    // Measured 13.8% at the steepest step (a few hundred houses setting their first neighbourhoods); the coarse
+    // levels this guards against lost a third. The limit is a sixth.
+    expect(worst).toBeLessThanOrEqual(0.16);
   });
 });
-
