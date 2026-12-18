@@ -105,7 +105,7 @@ const BY_NAME: readonly Pigment[] = ["roof", "earth", "straw", "stone", "rubric"
 const scale = (c: Rgb, f: number): Rgb => [Math.round(c[0] * f), Math.round(c[1] * f), Math.round(c[2] * f)];
 
 /** The season's colours for the ground's greens: the pigment, the meadow and the waterside. */
-function greened(season: Season, c: Rgb): Rgb {
+export function greened(season: Season, c: Rgb): Rgb {
   if (season === "spring") return mix(c, [172, 216, 92], 0.62);
   if (season === "autumn") return mix(c, [196, 146, 74], 0.72);
   if (season === "winter") return mix(c, [214, 222, 218], 0.78);
@@ -128,7 +128,7 @@ function seasoned(season: Season, name: PlainPigment): Rgb {
   return base;
 }
 
-function graded(light: Light, c: Rgb): Rgb {
+export function graded(light: Light, c: Rgb): Rgb {
   if (light === "dusk") return scale(mix(c, DUSK_SUN, 0.3), 0.97);
   if (light === "night") return mix(scale(c, 0.5), NIGHT_PAPER, 0.35);
   return c;

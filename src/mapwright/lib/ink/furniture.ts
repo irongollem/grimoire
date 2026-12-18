@@ -37,9 +37,15 @@ const BORDER = { inset: 9, gap: 4.5, strip: 20 };
 const SCALE = { x: 34, up: 40, height: 7.5, longest: 430 };
 const METRES_PER_FOOT = 0.3048;
 
-const ROUND: Record<MapUnits, readonly number[]> = {
+/** A land's bar counts miles where a town's counts feet, and kilometres where it counts metres. */
+export type ScaleUnits = MapUnits | "miles" | "kilometres";
+const METRES_PER_UNIT: Record<ScaleUnits, number> = { feet: METRES_PER_FOOT, metres: 1, miles: 1609.344, kilometres: 1000 };
+
+const ROUND: Record<ScaleUnits, readonly number[]> = {
   feet: [5, 10, 20, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000],
   metres: [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000],
+  miles: [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500],
+  kilometres: [1, 2, 5, 10, 20, 50, 100, 200, 500],
 };
 
 /** 1234567 as "1,234,567", the same on every machine. */
@@ -55,8 +61,8 @@ export function grouped(n: number): string {
  * so small on the sheet that even the shortest round distance overruns has no bar: it is better left off than
  * drawn across the map.
  */
-export function scaleFor(k: number, units: MapUnits): { value: number; length: number } | null {
-  const unit = units === "feet" ? METRES_PER_FOOT : 1;
+export function scaleFor(k: number, units: ScaleUnits): { value: number; length: number } | null {
+  const unit = METRES_PER_UNIT[units];
   const fits = ROUND[units].filter((v) => v * unit * k <= SCALE.longest);
   const value = fits[fits.length - 1];
   return value === undefined ? null : { value, length: value * unit * k };
@@ -114,8 +120,15 @@ function titleRuns(title: TitleBlock, fonts: FontSet, measure: TextMeasurer): { 
 
   const band = title.band.slice(0, 1).toUpperCase() + title.band.slice(1);
   const souls = `${grouped(title.souls)} souls`;
-  // Print sets the line as a heading; a written hand says it as a sentence.
-  const sentence = fonts.subtitle.caps ? `${band}  ·  ${souls}` : `${band} of ${souls}`;
+  // Print sets the line as a heading; a written hand says it as a sentence. A land has no souls to count.
+  const sentence =
+    title.band === "land"
+      ? fonts.subtitle.caps
+        ? "Land  ·  its realms, roads and rivers"
+        : "A land of realms, roads and rivers"
+      : fonts.subtitle.caps
+        ? `${band}  ·  ${souls}`
+        : `${band} of ${souls}`;
   const subtitle = fitted(printed(sentence, fonts.subtitle), fonts.subtitle, measure, room);
   const date = title.dateLine ? fitted(title.dateLine, fonts.date, measure, room) : null;
 
@@ -145,7 +158,7 @@ function titleRuns(title: TitleBlock, fonts: FontSet, measure: TextMeasurer): { 
   return { runs, plate };
 }
 
-function scaleRuns(sheet: Sheet, units: MapUnits, fonts: FontSet, measure: TextMeasurer): (NonNullable<Plan["scale"]> & { box: Box }) | null {
+function scaleRuns(sheet: Sheet, units: ScaleUnits, fonts: FontSet, measure: TextMeasurer): (NonNullable<Plan["scale"]> & { box: Box }) | null {
   const bar = scaleFor(sheet.k, units);
   if (!bar) return null;
   const { value, length } = bar;
@@ -170,7 +183,7 @@ export const proceduralFurniture: Furniture = {
   layout(sheet, title, units, fonts, measure) {
     const { width, height } = sheet;
     const { runs, plate } = titleRuns(title, fonts, measure);
-    const scaled = scaleRuns(sheet, units, fonts, measure);
+    const scaled = scaleRuns(sheet, title.band === "land" ? (units === "feet" ? "miles" : "kilometres") : units, fonts, measure);
     const { box: scaleBox, ...scale } = scaled ?? { box: null };
     const x = width - 70;
     const y = height - 76;

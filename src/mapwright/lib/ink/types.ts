@@ -188,7 +188,8 @@ export interface PlacedLabel {
 
 export interface TitleBlock {
   name: string;
-  band: TownBand;
+  /** "land" titles a land: its plate reads "Land" in place of a band of souls, and its scale bar counts miles or kilometres. */
+  band: TownBand | "land";
   souls: number;
   dateLine?: string;
 }
