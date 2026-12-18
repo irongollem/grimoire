@@ -35,6 +35,14 @@ export interface Cliff {
 export const CLIFF_FACE = 16;
 /** The high ground fades out over this many radii. */
 export const CLIFF_TAIL = 3;
+/**
+ * Metres: how far the bare ground reaches past the face's foot and back from its lip. The town asks only a house's
+ * centre whether it may stand, on an 8 m grid, so the margin below is what keeps the walls off the rock.
+ */
+const CLIFF_APRON = 12;
+const CLIFF_LIP = 6;
+/** Metres over which bare ground gives way to the ground beside it. */
+const CLIFF_EDGE = 4;
 
 /** Metres. */
 export interface StrokeDepths {
@@ -258,7 +266,7 @@ function compile(stroke: Stroke, lines: readonly Line[]): Compiled | null {
 /** A crest ready to apply: each segment knows its place along the line and which way is high. */
 function compileCliff(stroke: Stroke, crest: readonly Point[]): Compiled {
   const tail = stroke.radius * CLIFF_TAIL;
-  const pad = Math.max(tail, CLIFF_FACE);
+  const pad = Math.max(tail, CLIFF_FACE + CLIFF_APRON);
   const along = arcLengths(crest);
   const total = along[along.length - 1];
   const normals = crest.slice(1).map(([x, y], i): Point => {
@@ -322,9 +330,10 @@ function applyCliff(mark: Compiled, point: TerrainPoint, x: number, y: number, {
   if (s > 0) g = 1 - smoothstep(s / info.tail);
   else if (s > -CLIFF_FACE) g = smoothstep((s + CLIFF_FACE) / CLIFF_FACE);
   point.height += rise * taper * g;
-  if (s <= 0 && s > -CLIFF_FACE) {
-    // The face is bare rock: nothing is built or planted on it.
-    const f = taper * smoothstep(Math.min(s + CLIFF_FACE, -s) / (CLIFF_FACE / 4));
+  const foot = -(CLIFF_FACE + CLIFF_APRON);
+  if (s < CLIFF_LIP && s > foot) {
+    // The face is bare rock, and nothing is built or planted on it or so near that it would hang over it.
+    const f = taper * smoothstep(Math.min(s - foot, CLIFF_LIP - s) / CLIFF_EDGE);
     point.clear = lerp(point.clear, 1, f);
     point.cover = lerp(point.cover, 0, f);
   }

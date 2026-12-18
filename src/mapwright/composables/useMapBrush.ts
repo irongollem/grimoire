@@ -117,7 +117,9 @@ export function useMapBrush(inputs: MapBrushInputs) {
     if (!current) return;
     const [x, y] = current.raw[0];
     // Once past the slop it stays a drag, even if the pointer comes back to where it started.
-    if (Math.hypot(point[0] - x, point[1] - y) >= slop) dragged = true;
+    const dx = point[0] - x;
+    const dy = point[1] - y;
+    if (Math.sqrt(dx * dx + dy * dy) >= slop) dragged = true;
     const next: BrushDraft = { ...current, raw: [...current.raw, point], fitted: null };
     draft.value = next;
     clearTimeout(pause);
