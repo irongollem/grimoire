@@ -4,6 +4,7 @@
  * of them abutting; a wall with four gates; a temple that grows from a shrine; fields outside the wall.
  * Births run from 0 to 0.6, so a `t` of 0.3 shows part of it and 1 shows all.
  */
+import { markFronted } from "@/mapwright/lib/town/served";
 import { NEVER } from "@/mapwright/public/town";
 import type { Building, Grid, Lot, Road, TownModel } from "@/mapwright/public/town";
 import type { Point, Seed, View } from "@/mapwright/public/types";
@@ -137,7 +138,7 @@ export function testTown(): TownModel {
   const halfWidth = [6, 7, 7, 8, 8];
   const templeAt: Point = [46, -36];
 
-  return {
+  const town: TownModel = {
     metresPerUnit: 1,
     bounds: { x0: -240, y0: -180, x1: 240, y1: 180 },
     centre: [0, 0],
@@ -354,4 +355,7 @@ export function testTown(): TownModel {
     ],
     notes: [],
   };
+  // A street is drawn where houses front it (served.ts), so the fixture's houses must say which they front.
+  markFronted(town);
+  return town;
 }
