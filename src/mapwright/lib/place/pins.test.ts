@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import { fractionOfPoint, keptPins, placedAt, reconciledPins, shownPins, withoutPlace, type ChildPlace } from "@/mapwright/lib/place/pins";
+import type { TownPinKind } from "@/mapwright/public/town";
+import type { Pin, View } from "@/mapwright/public/types";
+import type { MapPin } from "@/types/location.types";
+
+const VIEW: View = { cx: 100, cy: 0, width: 1600 };
+const inn: ChildPlace = { id: "inn", name: "The Gull", location_type: "inn", image_url: "sigil.webp" };
+const pin = (placeId: string, x: number, y: number): Pin<TownPinKind> => ({ id: `p-${placeId}`, kind: "place", x, y, locationId: placeId });
+const mapPin = (placeId: string, x: number, y: number, visible = true): MapPin => ({
+  child_location_id: placeId,
+  child_name: placeId,
+  child_type: "inn",
+  child_image_url: null,
+  x,
+  y,
+  visible_to_players: visible,
+});
+
+describe("shownPins", () => {
+  const shown = (over: Partial<Parameters<typeof shownPins>[0]>) =>
+    shownPins({ recipePins: [], rowPins: [], removed: new Set(), places: [inn], storedView: VIEW, view: VIEW, ...over });
+
+  it("shows an Atlas pin where the kept picture has it, though the sheet is now framed elsewhere", () => {
+    // Bug: an Atlas pin drawn at the same fraction of a new frame, so it seems to slide over the town.
+    const [only] = shown({ rowPins: [mapPin("mill", 0.75, 0.5)], view: { cx: 0, cy: 0, width: 400 } });
+    expect(only.at).toEqual([500, 0]);
+  });
+
+  it("keeps a pin on the same spot of the sheet where no rolled picture says where it was", () => {
+    const [only] = shown({ rowPins: [mapPin("mill", 0.75, 0.5)], storedView: null, view: { cx: 0, cy: 0, width: 400 } });
+    expect(only.at).toEqual([100, 0]);
+  });
+
+  it("prefers where the DM just put it, and drops what they took off", () => {
+    // Bug: a moved pin drawn twice, or a removed one coming back from the row.
+    const rowPins = [mapPin("inn", 0.5, 0.5), mapPin("mill", 0.75, 0.5)];
+    expect(shown({ rowPins, recipePins: [pin("inn", 30, 40)], removed: new Set(["mill"]) })).toEqual([
+      { placeId: "inn", name: "The Gull", at: [30, 40] },
+    ]);
+  });
+});
+
+describe("placedAt and withoutPlace", () => {
+  it("moves a child's own pin and never gives it a second", () => {
+    // Bug: two constraints for one place, each pulling roads to it.
+    const once = placedAt([], "inn", [10.04, 20], "new");
+    expect(once).toEqual([{ id: "new", kind: "place", x: 10, y: 20, locationId: "inn" }]);
+    expect(placedAt(once, "inn", [50, 60], "other")).toEqual([{ id: "new", kind: "place", x: 50, y: 60, locationId: "inn" }]);
+    expect(withoutPlace(once, "inn")).toEqual([]);
+  });
+});
+
+describe("reconciledPins", () => {
+  const at = fractionOfPoint([300, -200], VIEW);
+
+  it("leaves pins alone that agree, rounding and all", () => {
+    // Bug: every open nudging pins by a rounding error, reshaping the town and calling it unsaved.
+    expect(reconciledPins([pin("inn", 300, -200)], [mapPin("inn", at.x, at.y)], VIEW)).toBeNull();
+  });
+
+  it("follows a pin dragged in the Atlas and lets go of one taken off there", () => {
+    const moved = reconciledPins([pin("inn", 300, -200), pin("mill", 0, 0)], [mapPin("inn", 0.5, 0.5)], VIEW);
+    expect(moved).toEqual([pin("inn", 100, 0)]);
+  });
+
+  it("keeps a pin that was put on the sheet's edge because it lay beyond it", () => {
+    // Bug: a clamped pin pulling the recipe's pin in to the edge of the sheet.
+    const far = pin("inn", 2000, 0);
+    expect(reconciledPins([far], [mapPin("inn", 1, 0.5)], VIEW)).toBeNull();
+  });
+});
+
+describe("keptPins", () => {
+  const kept = (over: Partial<Parameters<typeof keptPins>[0]>) =>
+    keptPins({ carried: [], recipePins: [], removed: new Set(), places: [inn], view: VIEW, ...over });
+
+  it("writes a newly placed child with its name and sigil, where the new view shows it", () => {
+    // Bug: a placed pin that never reaches the Atlas, or reaches it without a name.
+    expect(kept({ recipePins: [pin("inn", 500, 0)] }).pins).toEqual([
+      { child_location_id: "inn", child_name: "The Gull", child_type: "inn", child_image_url: "sigil.webp", x: 0.75, y: 0.5, visible_to_players: true },
+    ]);
+  });
+
+  it("moves a pin already there without showing players a hidden one", () => {
+    // Bug: re-placing a secret place making it visible to players.
+    const out = kept({ carried: [mapPin("inn", 0.1, 0.1, false)], recipePins: [pin("inn", 100, 0)] });
+    expect(out.pins).toEqual([{ ...mapPin("inn", 0.5, 0.5, false) }]);
+  });
+
+  it("leaves out what was taken off and counts a pin beyond the sheet", () => {
+    const out = kept({ carried: [mapPin("mill", 0.5, 0.5)], removed: new Set(["mill"]), recipePins: [pin("inn", 5000, 0)] });
+    expect(out.pins.map((p) => [p.child_location_id, p.x])).toEqual([["inn", 1]]);
+    expect(out.clamped).toBe(1);
+  });
+});

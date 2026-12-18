@@ -6,14 +6,15 @@ import { createFontLoader } from "@/mapwright/lib/ink/fontFiles";
 import { cssFont } from "@/mapwright/lib/ink/raster";
 import { renderScene, type CanvasLike, type LayerCache, type MakeCanvas, type RenderCtx } from "@/mapwright/lib/ink/render";
 import { buildScene } from "@/mapwright/lib/ink/scene";
+import { lockRing } from "@/mapwright/lib/lock/lockRing";
 import type { InkScene, Quality, TextMeasurer } from "@/mapwright/lib/ink/types";
 import { cliffEdges } from "@/mapwright/lib/strokes";
 import { generateTown } from "@/mapwright/lib/town/generate";
 import { bandOf, bornForPopulation } from "@/mapwright/lib/town/params";
 import { populationAt, sheetFor } from "@/mapwright/lib/town/view";
 import type { Hand, InkOptions } from "@/mapwright/public/ink";
-import type { TownBand, TownModel, TownNote, TownRecipe } from "@/mapwright/public/town";
-import type { View } from "@/mapwright/public/types";
+import type { TownBand, TownLock, TownModel, TownNote, TownRecipe } from "@/mapwright/public/town";
+import type { Point, View } from "@/mapwright/public/types";
 
 /** Device pixels a canvas may hold: past about this, browsers refuse one. */
 export const MAX_PIXELS = 16_700_000;
@@ -31,7 +32,9 @@ export interface RenderJob {
   pixelRatio: number;
   /** Null frames the town at the recipe's population. */
   view: View | null;
-  output: "bitmap" | "png";
+  /** "lock" draws nothing: it takes `lock` from the town the job's recipe makes. */
+  output: "bitmap" | "png" | "lock";
+  lock?: { id: string; ring: Point[] };
   /** "draft" while a slider moves: ratio 1 and without the finest strokes. */
   quality?: Quality;
 }
@@ -46,6 +49,7 @@ export interface InkEvent {
 export interface RenderResult {
   bitmap?: ImageBitmap;
   png?: Blob;
+  lock?: TownLock;
   view: View;
   t: number;
   souls: number;

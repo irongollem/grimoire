@@ -64,10 +64,10 @@
  * draws the strokes and the one being painted. It draws nothing and takes no pointer while the brush is away, so
  * the page scrolls under a finger as before.
  */
-import { computed, shallowRef, useTemplateRef, watch } from "vue";
-import { useResizeObserver } from "@vueuse/core";
+import { computed, useTemplateRef, watch } from "vue";
 import type { MapBrush } from "@/mapwright/composables/useMapBrush";
-import { metresAt, sheetViewBox } from "@/mapwright/lib/brush/sheetPoint";
+import { useSheetPointer } from "@/mapwright/composables/useSheetPointer";
+import { sheetViewBox } from "@/mapwright/lib/brush/sheetPoint";
 import { arcLengths } from "@/mapwright/lib/polyline";
 import { CLIFF_FACE } from "@/mapwright/lib/strokes";
 import type { Point, Stroke, TownStrokeKind, View } from "@/mapwright/public/types";
@@ -89,55 +89,13 @@ const {
 
 const painting = computed(() => brush.on.value && !disabled);
 
-// The canvas sits centred in its parent, so both can move it.
-const box = shallowRef({ left: 0, top: 0, width: 0, height: 0 });
-function measure() {
-  if (!canvas) return;
-  box.value = { left: canvas.offsetLeft, top: canvas.offsetTop, width: canvas.offsetWidth, height: canvas.offsetHeight };
-}
-useResizeObserver(() => [canvas, canvas?.parentElement], measure);
-watch(() => [canvas, view], measure, { immediate: true, flush: "post" });
-
 const svg = useTemplateRef<SVGSVGElement>("svg");
-/** The one pointer that is painting. A second finger is not listened to. */
-let pointer: number | null = null;
-
-function at(event: PointerEvent): { point: Point; scale: number } | null {
-  const rect = canvas?.getBoundingClientRect();
-  if (!rect || !rect.width) return null;
-  return { point: metresAt(view, rect, event.clientX, event.clientY), scale: rect.width / view.width };
-}
-
-function down(event: PointerEvent) {
-  if (!painting.value || event.button !== 0 || brush.draft.value) return;
-  const hit = at(event);
-  if (!hit) return;
-  event.preventDefault();
-  pointer = event.pointerId;
-  svg.value?.setPointerCapture?.(event.pointerId);
-  // A finger wobbles more than a mouse before it means to drag.
-  const slop = event.pointerType === "touch" ? 10 : 4;
-  brush.begin(hit.point, { tapSlopMetres: slop / hit.scale });
-}
-
-function move(event: PointerEvent) {
-  if (event.pointerId !== pointer) return;
-  const hit = at(event);
-  if (hit) brush.to(hit.point);
-}
-
-function up(event: PointerEvent) {
-  if (event.pointerId !== pointer) return;
-  pointer = null;
-  brush.end();
-}
-
-/** The browser took the pointer away (a system gesture): the half-drawn stroke is not kept. */
-function abort(event: PointerEvent) {
-  if (event.pointerId !== pointer) return;
-  pointer = null;
-  brush.cancel();
-}
+const { box, down, move, up, abort } = useSheetPointer({
+  svg,
+  canvas: () => canvas,
+  view: () => view,
+  tool: () => (painting.value ? brush : null),
+});
 
 watch(
   () => disabled,

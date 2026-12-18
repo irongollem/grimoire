@@ -64,6 +64,7 @@ const town = {
   map_url: null,
   map_scale: null,
   map_recipe: null,
+  map_pins: [],
 };
 
 const screen = () => mount(GenerateMapView, { global: { stubs: { BannerLoader: true } } });
@@ -327,5 +328,80 @@ describe("GenerateMapView", () => {
     screen();
     await flushPromises();
     expect(env.jobs[0].recipe).toEqual(temperate);
+  });
+
+  const inn = { id: "inn", name: "The Gull", location_type: "inn", image_url: null, parent_id: "p" };
+  const mill = { child_location_id: "mill", child_name: "Mill", child_type: "other", child_image_url: null, x: 0.75, y: 0.5, visible_to_players: true };
+
+  /** A pointer on the marks pane at `x` CSS px; 400 of them show 800 m round the middle. */
+  async function mark(wrapper: ReturnType<typeof screen>, ...xs: number[]) {
+    wrapper.get("canvas").element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 282.75 }) as DOMRect;
+    const pane = wrapper.get('[data-testid="marks-layer"]').element;
+    const send = (type: string, x: number) =>
+      pane.dispatchEvent(new PointerEvent(type, { pointerId: 1, button: 0, clientX: x, clientY: 141.375, bubbles: true }));
+    send("pointerdown", xs[0]);
+    xs.slice(1).forEach((x) => send("pointermove", x));
+    send("pointerup", xs.at(-1)!);
+    await flushPromises();
+  }
+
+  it("draws the town round a place put on the map, and keeps it with the place's children", async () => {
+    env.places = [inn, { ...inn, id: "other", name: "Elsewhere", parent_id: "q" }];
+    const wrapper = screen();
+    await flushPromises();
+    await landWithView();
+    await button(wrapper, "Places").trigger("click");
+    expect(wrapper.text()).not.toContain("Elsewhere");
+    await button(wrapper, "The Gull").trigger("click");
+    await mark(wrapper, 300);
+    expect(env.jobs.at(-1)!.recipe.pins).toMatchObject([{ kind: "place", x: 200, y: 0, locationId: "inn" }]);
+    await landWithView();
+    await button(wrapper, "Keep this map").trigger("click");
+    expect(env.keep).toHaveBeenCalledWith(expect.objectContaining({ places: [expect.objectContaining({ id: "inn" })] }));
+  });
+
+  it("asks before leaving once an Atlas pin is taken off, and keeps it off", async () => {
+    // Bug: the removal not counted as a change, so it is silently lost.
+    env.place = { ...town, map_pins: [mill] };
+    const wrapper = screen();
+    await flushPromises();
+    await landWithView();
+    await button(wrapper, "Places").trigger("click");
+    await mark(wrapper, 300);
+    await button(wrapper, "Take off").trigger("click");
+    await flushPromises();
+    await landWithView();
+    expect(await env.leave[0]({})).toBe(false);
+    await button(wrapper, "Keep this map").trigger("click");
+    expect(env.keep).toHaveBeenCalledWith(expect.objectContaining({ removed: new Set(["mill"]) }));
+  });
+
+  it("draws round a pin where the Atlas has since dragged it", async () => {
+    // Bug: a reopened map built round where the pin used to be.
+    const pinned = { ...saved, town: { ...saved.town, pins: [{ id: "a", kind: "place", x: -100, y: 0, locationId: "mill" }] } };
+    env.place = { ...town, map_url: "old", map_recipe: pinned, map_pins: [mill] };
+    screen();
+    await flushPromises();
+    await landWithView();
+    expect(env.jobs.at(-1)!.recipe.pins).toMatchObject([{ id: "a", x: 200, y: 0 }]);
+  });
+
+  it("locks the ring drawn and keeps the lock in the recipe", async () => {
+    const wrapper = screen();
+    await flushPromises();
+    await landWithView();
+    await button(wrapper, "Lock").trigger("click");
+    wrapper.get("canvas").element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 282.75 }) as DOMRect;
+    const pane = wrapper.get('[data-testid="marks-layer"]').element;
+    for (const [type, x, y] of [["pointerdown", 100, 50], ["pointermove", 300, 50], ["pointermove", 300, 200], ["pointerup", 300, 200]] as const) {
+      pane.dispatchEvent(new PointerEvent(type, { pointerId: 1, button: 0, clientX: x, clientY: y, bubbles: true }));
+    }
+    await flushPromises();
+    const asked = env.jobs.at(-1) as unknown as { output: string; lock: { id: string; ring: [number, number][] } };
+    expect(asked.output).toBe("lock");
+    const lock = { ...asked.lock, roads: [], lots: [], buildings: [], landmarks: [], squares: [], trees: [0, 0, 1, 0, 2, 0], walls: [], names: {} };
+    env.replies.at(-1)!({ lock });
+    await flushPromises();
+    expect(env.jobs.at(-1)!.recipe.locks).toEqual([lock]);
   });
 });

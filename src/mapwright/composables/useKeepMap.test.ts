@@ -154,6 +154,22 @@ describe("useKeepMap", () => {
     expect(env.info).toHaveBeenCalledWith("1 pin was moved to the edge of the new map.");
   });
 
+  it("writes the places put on the map, and leaves off the ones taken off", async () => {
+    // Bug: the screen's places never handed to the write.
+    env.rows = [row("t1", { map_pins: [{ child_location_id: "mill", x: 0.5, y: 0.5 }] })];
+    env.updates = [{ data: [{ id: "p" }], error: null }];
+    const placed = { ...recipe, town: { ...recipe.town, pins: [{ id: "p", kind: "place" as const, x: 0, y: 0, locationId: "inn" }] } };
+    await useKeepMap().keep(
+      request({
+        place: place({ map_pins: [{ child_location_id: "mill", x: 0.5, y: 0.5 }] }),
+        places: [{ id: "inn", name: "The Gull", location_type: "inn", image_url: null }],
+        removed: new Set(["mill"]),
+        draw: async () => ({ png: new Blob(["x"]), view, recipe: placed }),
+      }),
+    );
+    expect((env.writes[0].values.map_pins as { child_location_id: string }[]).map((p) => p.child_location_id)).toEqual(["inn"]);
+  });
+
   it("keeps once for a double click", async () => {
     env.rows = [row("t1")];
     env.updates = [{ data: [{ id: "p" }], error: null }];

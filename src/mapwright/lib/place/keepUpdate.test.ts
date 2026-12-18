@@ -118,3 +118,25 @@ describe("replacesForeignPicture", () => {
     expect(replacesForeignPicture({ map_url, map_recipe })).toBe(expected);
   });
 });
+
+describe("keepUpdate with places put on the map", () => {
+  const view = { cx: 0, cy: 0, width: 1600 };
+  const atlas = (id: string, x: number): MapPin => ({ ...pin(x, 0.5), child_location_id: id });
+  const places = [{ id: "inn", name: "The Gull", location_type: "inn" as const, image_url: null }];
+  const placed = { ...recipe, town: { ...recipe.town, pins: [{ id: "p", kind: "place" as const, x: 400, y: 0, locationId: "inn" }] } };
+
+  it("sets a placed pin from the recipe, carries the rest and drops what was taken off", () => {
+    // Bug: a placed pin carried a second time from the old view, or a removed one surviving the keep.
+    const { update, clamped } = keepUpdate(
+      input(
+        { recipe: placed, oldView: { cx: 800, cy: 0, width: 1600 }, newView: view, places, removed: new Set(["gone"]) },
+        { map_pins: [atlas("inn", 0.99), atlas("mill", 0.25), atlas("gone", 0.5)] },
+      ),
+    );
+    expect(update.map_pins.map((p) => [p.child_location_id, p.x])).toEqual([
+      ["inn", 0.75],
+      ["mill", 0.75],
+    ]);
+    expect(clamped).toBe(0);
+  });
+});

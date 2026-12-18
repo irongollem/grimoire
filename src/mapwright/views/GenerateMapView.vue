@@ -40,6 +40,15 @@
         :strokes="preview.recipe.value.town.strokes"
         :disabled="locked"
       />
+      <MapMarksLayer
+        v-if="preview.result.value && preview.recipe.value"
+        :locks="locks"
+        :pins="pins"
+        :lock-list="preview.recipe.value.town.locks"
+        :canvas="canvas"
+        :view="preview.result.value.view"
+        :disabled="locked"
+      />
       <LoadingSpinner v-if="!ready && !preview.failure.value" message="Surveying the town" />
       <div v-if="ready && preview.busy.value" class="pointer-events-none absolute top-3 left-3">
         <BannerLoader class="h-8" />
@@ -87,13 +96,16 @@
         </header>
 
         <!-- Sticks to the top of the column once the title has scrolled away. -->
-        <MapBrushBar
+        <MapToolBar
           v-if="preview.recipe.value"
+          v-model="tool"
           class="sticky -top-4 z-10 shrink-0 border-b border-border bg-card py-3 lg:-top-6"
-          :brush="brush"
-          :units="preview.units.value"
           :disabled="locked"
-        />
+        >
+          <MapBrushBar v-if="tool === 'paint'" :brush="brush" :units="preview.units.value" :disabled="locked" />
+          <MapLockBar v-else-if="tool === 'lock'" :locks="locks" :disabled="locked" />
+          <MapPlacesBar v-else-if="tool === 'places'" :pins="pins" :places="children" :wet="chosenIsWet" :disabled="locked" />
+        </MapToolBar>
 
         <GenerateMapPanel
           v-if="preview.recipe.value"
@@ -128,7 +140,7 @@
  * Roll a map (#1456, design 12 frame 05), at `/locations/:id/generate`. Full screen like Edit map. The recipe
  * is tried on screen and only "Keep this map" writes anything.
  */
-import { computed, onBeforeUnmount, useTemplateRef, watch } from "vue";
+import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import BannerLoader from "@/components/brand/BannerLoader.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
@@ -146,11 +158,19 @@ import { tierOf } from "@/lib/locations/tiers";
 import GenerateMapPanel from "@/mapwright/components/GenerateMapPanel.vue";
 import MapBrushBar from "@/mapwright/components/MapBrushBar.vue";
 import MapBrushLayer from "@/mapwright/components/MapBrushLayer.vue";
+import MapLockBar from "@/mapwright/components/MapLockBar.vue";
+import MapMarksLayer from "@/mapwright/components/MapMarksLayer.vue";
+import MapPlacesBar from "@/mapwright/components/MapPlacesBar.vue";
+import MapToolBar from "@/mapwright/components/MapToolBar.vue";
 import { useKeepMap } from "@/mapwright/composables/useKeepMap";
 import { useMapBrush } from "@/mapwright/composables/useMapBrush";
+import { useMapLocks } from "@/mapwright/composables/useMapLocks";
+import { usePlacePins } from "@/mapwright/composables/usePlacePins";
 import { useTownPreview } from "@/mapwright/composables/useTownPreview";
+import type { MapTool } from "@/mapwright/lib/place/mapTool";
+import { reconciledPins, type ChildPlace } from "@/mapwright/lib/place/pins";
 import { startingRecipe } from "@/mapwright/lib/place/startingRecipe";
-import { offersGeneratedMap, parsePlaceRecipe, storedRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
+import { fitsStorage, offersGeneratedMap, parsePlaceRecipe, storedRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
 import { useAppUiStore } from "@/stores/ui/app";
 import { useCampaignStore } from "@/stores/campaign";
 import type { Location, LocationSummary, LocationType } from "@/types/location.types";
@@ -182,11 +202,6 @@ const brush = useMapBrush({
   commit: (strokes) => preview.change({ strokes }, "final"),
   newId: () => crypto.randomUUID(),
 });
-watch(
-  () => brush.on.value,
-  (on) => on || preview.release(),
-);
-
 const ready = computed(() => preview.result.value !== null);
 // A drawing that failed leaves the controls on: changing them is how the DM gets out of it.
 const locked = computed(() => keeper.keeping.value || (!ready.value && !preview.failure.value));
@@ -201,7 +216,61 @@ const summary = computed(() => {
 });
 
 /** The place as it was when the screen opened; keeping is refused if it holds something else by then. */
-let opened: { row: Location; key: string } | null = null;
+let opened: { row: Location; key: string; stored: boolean } | null = null;
+const openedRow = shallowRef<Location | null>(null);
+
+const children = computed<ChildPlace[]>(() =>
+  (places.value ?? []).filter((p) => p.parent_id === placeId.value).sort((a, b) => a.name.localeCompare(b.name)),
+);
+const locks = useMapLocks({
+  locks: () => preview.recipe.value?.town.locks ?? [],
+  town: () => preview.recipe.value?.town,
+  take: preview.takeLock,
+  fits: (next) => {
+    const of = preview.recipe.value;
+    return !!of && fitsStorage({ ...of, town: { ...of.town, locks: next } });
+  },
+  commit: (next) => preview.change({ locks: next }, "final"),
+  newId: () => crypto.randomUUID(),
+});
+const pins = usePlacePins({
+  recipePins: () => preview.recipe.value?.town.pins ?? [],
+  rowPins: () => openedRow.value?.map_pins ?? [],
+  places: () => children.value,
+  storedView: () => preview.storedView.value,
+  view: () => preview.result.value?.view ?? null,
+  commit: (next) => preview.change({ pins: next }, "final"),
+  newId: () => crypto.randomUUID(),
+});
+const chosenIsWet = computed(() => {
+  const pin = preview.recipe.value?.town.pins.find((p) => p.locationId === pins.chosen.value);
+  return !!pin && !!preview.result.value?.notes?.some((note) => note.kind === "pin-in-water" && note.ref === pin.id);
+});
+
+const tool = ref<MapTool | null>(null);
+watch(tool, (now) => {
+  brush.on.value = now === "paint";
+  locks.on.value = now === "lock";
+  pins.on.value = now === "places";
+  if (!now) preview.release();
+});
+/** Histories and selections belong to the place as loaded. */
+function forgetMarks() {
+  brush.reset();
+  locks.reset();
+  pins.reset();
+}
+
+// The Atlas may have dragged or removed a pin since this map was kept; the town is drawn round where they are now.
+watch(
+  () => preview.storedView.value,
+  (view) => {
+    const of = preview.recipe.value;
+    if (!view || !of || !opened?.stored) return;
+    const next = reconciledPins(of.town.pins, opened.row.map_pins, view);
+    if (next) preview.change({ pins: next });
+  },
+);
 
 const keyOf = (recipe: PlaceRecipe, units: string) => JSON.stringify([storedRecipe(recipe), units]);
 
@@ -241,7 +310,8 @@ function openPlace() {
   if (!stored && placesPending.value) return;
   const recipe = stored ?? firstRecipe(of);
   const units = parseMapScale(of.map_scale)?.unit === "km" ? "metres" : "feet";
-  opened = { row: of, key: keyOf(recipe, units) };
+  opened = { row: of, key: keyOf(recipe, units), stored: !!stored };
+  openedRow.value = of;
   preview.open(recipe, { name: of.name, stored: !!stored, units });
 }
 watch([place, placesPending], openPlace, { immediate: true, flush: "post" });
@@ -250,15 +320,17 @@ async function reload() {
   await refetch();
   keeper.changed.value = null;
   opened = null;
-  brush.reset();
+  openedRow.value = null;
+  forgetMarks();
   preview.close();
   openPlace();
 }
 
 watch(placeId, () => {
   opened = null;
-  brush.reset();
-  brush.on.value = false;
+  openedRow.value = null;
+  forgetMarks();
+  tool.value = null;
   preview.close();
 });
 
@@ -268,7 +340,8 @@ const guard = useUnsavedGuard({
   // A Keep in flight counts, changed or not: leaving then decides whether the map is saved.
   isDirty: () =>
     keeper.keeping.value ||
-    (!!opened && !!preview.recipe.value && keyOf(preview.recipe.value, preview.units.value) !== opened.key),
+    (!!opened && !!preview.recipe.value && keyOf(preview.recipe.value, preview.units.value) !== opened.key) ||
+    pins.removed.value.size > 0,
   ask: async () => {
     const leave = await keeper.discard(() =>
       confirm("This map has not been kept. Leave anyway?", { title: "Discard changes", confirmLabel: "Discard" }),
@@ -291,6 +364,8 @@ async function keepMap() {
     place: row,
     oldView: preview.storedView.value,
     unit: preview.units.value === "metres" ? "km" : "mi",
+    places: children.value,
+    removed: pins.removed.value,
     draw: preview.png,
   });
   // A DM already on their way elsewhere is not pulled back to the place.

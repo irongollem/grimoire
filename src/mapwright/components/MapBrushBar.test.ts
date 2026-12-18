@@ -58,8 +58,9 @@ describe("MapBrushBar", () => {
   });
 
   it("holds the kind and size to the selected stroke's while extending it", async () => {
-    const { wrapper, button, select } = bar();
-    await button("Paint").trigger("click");
+    const { wrapper, brush, button, select } = bar();
+    brush.on.value = true;
+    await flushPromises();
     expect(button("Extend selected").attributes("disabled")).toBeDefined();
     expect(button("Delete").attributes("disabled")).toBeDefined();
     select();
@@ -73,14 +74,16 @@ describe("MapBrushBar", () => {
     ["metres", "60 m"],
     ["feet", "195 ft"],
   ] as const)("says the painted width in %s, twice the radius", async (units, text) => {
-    const { wrapper, button } = bar({ units });
-    await button("Paint").trigger("click");
+    const { wrapper, brush } = bar({ units });
+    brush.on.value = true;
+    await flushPromises();
     expect(wrapper.text()).toContain(text);
   });
 
   it("says why a line too short to keep painted nothing", async () => {
     const { wrapper, brush, button } = bar();
-    await button("Paint").trigger("click");
+    brush.on.value = true;
+    await flushPromises();
     await button("River").trigger("click");
     brush.begin([500, 500], { tapSlopMetres: 5 });
     brush.to([510, 500]);

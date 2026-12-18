@@ -3,6 +3,7 @@
  * map_live, plan_size) are deliberately left alone.
  */
 import { parseMapScale } from "@/lib/locations/mapScale";
+import { keptPins, type ChildPlace } from "@/mapwright/lib/place/pins";
 import { SHEET_HEIGHT, SHEET_WIDTH } from "@/mapwright/public/ink";
 import { parsePlaceRecipe, stampRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
 import type { View } from "@/mapwright/public/types";
@@ -36,6 +37,9 @@ export interface KeepInput {
   newView: View;
   /** The view the place's current picture was drawn with; null when it was not drawn from a recipe. */
   oldView: View | null;
+  /** The place's children, and those of them the DM took off the map. */
+  places?: readonly ChildPlace[];
+  removed?: ReadonlySet<string>;
   /** The screen's choice; without one the place keeps the unit it has. */
   unit?: MapScale["unit"];
 }
@@ -52,18 +56,29 @@ export interface KeepUpdate {
 export function keepUpdate(input: KeepInput): { update: KeepUpdate; clamped: number } {
   const { row, newUrl, recipe, newView, oldView } = input;
   const unit = input.unit ?? parseMapScale(row.map_scale)?.unit ?? "mi";
-  const { pins, clamped } = oldView ? carryPins(row.map_pins, oldView, newView) : { pins: row.map_pins, clamped: 0 };
+  // A pin the recipe holds is set from the recipe, so only the others are carried (and counted) across.
+  const own = new Set(recipe.town.pins.map((pin) => pin.locationId));
+  const others = row.map_pins.filter((pin) => !own.has(pin.child_location_id));
+  const carried = oldView ? carryPins(others, oldView, newView) : { pins: others, clamped: 0 };
+  const moved = new Map(carried.pins.map((pin) => [pin.child_location_id, pin]));
+  const placed = keptPins({
+    carried: row.map_pins.map((pin) => moved.get(pin.child_location_id) ?? pin),
+    recipePins: recipe.town.pins,
+    removed: input.removed ?? new Set(),
+    places: input.places ?? [],
+    view: newView,
+  });
   return {
     update: {
       map_url: newUrl,
       map_motion: null,
       grid_calibration: null,
-      map_pins: pins,
+      map_pins: placed.pins,
       map_scale: scaleFor(newView, unit),
       // An interface has no index signature, so it does not satisfy Json on its own.
       map_recipe: stampRecipe(recipe, newUrl) as unknown as Json,
     },
-    clamped,
+    clamped: carried.clamped + placed.clamped,
   };
 }
 

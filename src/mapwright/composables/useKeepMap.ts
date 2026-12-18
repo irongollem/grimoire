@@ -14,6 +14,7 @@ import { reportHandledError } from "@/lib/observability/sentry";
 import { releaseStoredUrl } from "@/lib/storage";
 import { supabase } from "@/lib/supabase";
 import { keepUpdate, replacesForeignPicture } from "@/mapwright/lib/place/keepUpdate";
+import type { ChildPlace } from "@/mapwright/lib/place/pins";
 import { offersGeneratedMap, parsePlaceRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
 import type { View } from "@/mapwright/public/types";
 import type { Location, MapScale } from "@/types/location.types";
@@ -43,6 +44,9 @@ export interface KeepRequest {
   /** The view its recipe draws, which the place's pins sit on. */
   oldView: View | null;
   unit: MapScale["unit"];
+  /** The place's children, and those of them the DM took off the map. */
+  places?: readonly ChildPlace[];
+  removed?: ReadonlySet<string>;
   draw: () => Promise<{ png: Blob; view: View; recipe: PlaceRecipe }>;
 }
 
@@ -111,6 +115,8 @@ export function useKeepMap() {
         newView: drawn.view,
         oldView: request.oldView,
         unit: request.unit,
+        places: request.places,
+        removed: request.removed,
       });
       while (question) await question;
       if (discarded) return null;

@@ -131,3 +131,31 @@ describe("useTownPreview", () => {
     expect(ink.dispose).toHaveBeenCalled();
   });
 });
+
+describe("useTownPreview marks", () => {
+  it.each([["pins"], ["locks"]] as const)("holds the frame while %s change (bug: the sheet jumps from under the finger)", async (key) => {
+    const { preview } = host();
+    preview.open(recipe, { name: "Ashby", stored: false, units: "feet" });
+    ink.calls[0].resolve(reply(111));
+    await vi.waitFor(() => expect(preview.result.value).not.toBeNull());
+    preview.change({ [key]: [] });
+    expect((ink.calls[1].job as { view?: unknown }).view).toEqual({ cx: 111, cy: 0, width: 111 });
+  });
+
+  it("asks the worker for a lock with the recipe on screen, and draws nothing", async () => {
+    const { preview, canvas } = host();
+    preview.open(recipe, { name: "Ashby", stored: false, units: "feet" });
+    const ring: [number, number][] = [
+      [0, 0],
+      [9, 0],
+      [9, 9],
+    ];
+    const asked = preview.takeLock("l", ring);
+    const job = ink.calls[1].job as unknown as { output: string; lock: unknown; recipe: { seed: number } };
+    expect([job.output, job.lock, job.recipe.seed]).toEqual(["lock", { id: "l", ring }, recipe.town.seed]);
+    const before = canvas.width;
+    ink.calls[1].resolve({ lock: { id: "l" } });
+    expect(await asked).toEqual({ id: "l" });
+    expect(canvas.width).toBe(before);
+  });
+});

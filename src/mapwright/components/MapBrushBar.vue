@@ -1,17 +1,5 @@
 <template>
   <div class="flex flex-col gap-2">
-    <AppButton
-      variant="outline"
-      size="md"
-      class="self-start"
-      :icon="IconBrush"
-      label="Paint"
-      :active="brush.on.value"
-      :aria-pressed="brush.on.value"
-      :disabled="disabled"
-      @click="brush.on.value = !brush.on.value"
-    />
-
     <template v-if="brush.on.value">
       <SegmentedControl
         :model-value="brush.kind.value"
@@ -77,7 +65,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AppRange from "@/components/common/controls/AppRange.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
 import { useHotkeys, type HotkeyBinding } from "@/composables/useHotkeys";
-import { IconBrush, IconDelete, IconUndo } from "@/lib/icons";
+import { IconDelete, IconUndo } from "@/lib/icons";
 import type { MapBrush } from "@/mapwright/composables/useMapBrush";
 import { BRUSH_SIZES } from "@/mapwright/lib/brush/strokeEdit";
 import type { MapUnits } from "@/mapwright/public/ink";

@@ -2,7 +2,7 @@
 
 The procedural town and land maker (epic #1456, design 12; the record is in
 [cartographer.md](../../context/features/cartographer.md#design-record-mapwright)). A second map maker beside the
-Cartographer, not a mode of it. So far this slice is the kernel, the town generator, the ink renderer, and the Roll a map screen (with its brush) that keeps a town's map on
+Cartographer, not a mode of it. So far this slice is the kernel, the town generator, the ink renderer, and the Roll a map screen (with its brush, locks and child-place pins) that keeps a town's map on
 its place (what Keep writes is in [world-building.md](../../context/features/world-building.md), "Roll a map").
 `public/placeRecipe.ts` is the stored shape (`locations.map_recipe`) and its parser, which rebuilds the recipe field by
 field: a new field on `TownRecipe` must be read there or a reopened map loses it.
@@ -91,9 +91,20 @@ map under the pointer. Putting the brush away frames on the town again, which ca
 A cliff's high ground is on the left of the way it was drawn (`lib/strokes.ts`). A river is turned to run downhill
 by `lib/terrain.ts` whichever way it was drawn; the recipe keeps it as drawn.
 
+## Locks and places on the screen
+
+`composables/useMapLocks.ts` and `composables/usePlacePins.ts` hold the gesture rules; `components/MapMarksLayer.vue`
+is their pane over the canvas, `MapToolBar.vue` picks one of Paint, Lock and Places. A lock is a ring the DM draws
+(`lib/lock/lockRing.ts` hands it to `lockBlock` as a block's ring) and is taken by the drawing worker, which holds the
+model (an ink job with `output: "lock"`). Two locks may not overlap, and one the column cannot store is refused.
+A pin always stands for a child place (`lib/place/pins.ts`): placed or moved here it is a `TownRecipe.pins` entry of
+kind `place`, in metres, and Keep writes it to `map_pins` as a fraction of the new sheet. A pin the Atlas put on the
+picture is carried as before until the DM moves it here. A pin dragged or removed in the Atlas is followed when the
+map is reopened (`reconciledPins`). Neither locks nor pins are drawn into the kept picture.
+
 ## Not here yet
 
-Pins and locks on the screen. A mountain channel.
+A mountain channel.
 
 ## Drawing
 

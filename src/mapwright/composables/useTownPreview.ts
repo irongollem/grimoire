@@ -7,8 +7,8 @@ import { randomSeed } from "@/lib/utils";
 import { SHEET_HEIGHT, SHEET_WIDTH, type Hand, type MapUnits, type Paint } from "@/mapwright/public/ink";
 import { createInkClient, InkSupersededError, type RenderResult } from "@/mapwright/public/inkClient";
 import type { PlaceRecipe } from "@/mapwright/public/placeRecipe";
-import type { TownRecipe } from "@/mapwright/public/town";
-import type { View } from "@/mapwright/public/types";
+import type { TownLock, TownRecipe } from "@/mapwright/public/town";
+import type { Point, View } from "@/mapwright/public/types";
 
 type Quality = "draft" | "final";
 
@@ -37,7 +37,7 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
   /** The framing kept while the DM paints, so a stroke stays where it was drawn. Null frames on the town. */
   let held: View | null = null;
 
-  function job(of: PlaceRecipe, output: "bitmap" | "png", quality: Quality) {
+  function job(of: PlaceRecipe, output: "bitmap" | "png" | "lock", quality: Quality) {
     const screenRatio = Math.min(window.devicePixelRatio || 1, 2);
     return {
       recipe: { ...of.town, site: { ...of.town.site, name } },
@@ -113,8 +113,9 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
 
   function change(patch: Partial<TownRecipe>, quality: Quality = "final") {
     if (!recipe.value) return;
-    // Painting keeps the framing the DM is aiming at; anything else frames on the town again.
-    held = "strokes" in patch ? (held ?? result.value?.view ?? null) : null;
+    // A mark on the map keeps the framing the DM is aiming at; anything else frames on the town again.
+    const marked = "strokes" in patch || "locks" in patch || "pins" in patch;
+    held = marked ? (held ?? result.value?.view ?? null) : null;
     recipe.value = { ...recipe.value, town: { ...recipe.value.town, ...patch } };
     void draw(quality);
   }
@@ -125,7 +126,7 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
     void draw();
   }
 
-  /** The brush is put away: the sheet frames on the town as it now stands. */
+  /** The tools are put away: the sheet frames on the town as it now stands. */
   function release() {
     if (!held) return;
     held = null;
@@ -140,6 +141,15 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
   function reroll() {
     // Drawn outside the slice: nothing in src/mapwright reads entropy (`lib/determinism.test.ts`).
     change({ seed: randomSeed() });
+  }
+
+  /** A lock on everything the town on screen has inside the ring. Nothing is drawn or changed. */
+  async function takeLock(id: string, ring: Point[]): Promise<TownLock> {
+    const of = recipe.value;
+    if (!of) throw new Error("There is no map to lock yet.");
+    const answer = await client.render({ ...job(of, "lock", "final"), lock: { id, ring } });
+    if (!answer.lock) throw new Error("That part of the map could not be locked.");
+    return answer.lock;
   }
 
   /** The sheet as it will be kept, with the recipe and view it was drawn from. */
@@ -160,5 +170,5 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
     client.dispose();
   });
 
-  return { recipe, units, result, storedView, busy, failure, open, close, draw, change, restyle, release, setUnits, reroll, png };
+  return { recipe, units, result, storedView, busy, failure, open, close, draw, change, restyle, release, setUnits, reroll, takeLock, png };
 }
