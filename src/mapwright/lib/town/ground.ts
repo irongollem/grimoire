@@ -87,7 +87,7 @@ function mouthRadius(path: readonly Point[], half: number): number {
   return half / (0.35 + 0.65 * Math.sqrt(middle / along[along.length - 1]));
 }
 
-function isMainRiver({ paths, radius }: Stroke): boolean {
+export function isMainRiver({ paths, radius }: Stroke): boolean {
   const line = paths.flat();
   if (radius < MAIN_RADIUS || line.length === 0) return false;
   const along = arcLengths(line);

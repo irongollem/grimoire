@@ -9,7 +9,8 @@
 import { arterials } from "@/mapwright/lib/town/arterials";
 import { traceBlocks } from "@/mapwright/lib/town/blocks";
 import { buildHouses } from "@/mapwright/lib/town/buildings";
-import { rankClock } from "@/mapwright/lib/town/clock";
+import { baselineRecipe, plainClock, reachOf, weaveHouses, weaveRoads } from "@/mapwright/lib/town/baseline";
+import { rankClock, type Clock } from "@/mapwright/lib/town/clock";
 import { pointInRing, ringCentroid } from "@/mapwright/lib/town/geom";
 import { gradeRoads } from "@/mapwright/lib/town/grading";
 import { makeGround } from "@/mapwright/lib/town/ground";
@@ -21,11 +22,14 @@ import { MAX_BORN, SOULS_PER_DWELLING, tune } from "@/mapwright/lib/town/params"
 import { amongHouses, clearOfRuns } from "@/mapwright/lib/town/openPlaces";
 import { dropHeldEchoes, markFronted } from "@/mapwright/lib/town/served";
 import { makeSettlement } from "@/mapwright/lib/town/settlement";
+import { resample } from "@/mapwright/lib/polyline";
+import { DRY_GAP, lineClear, routeOnGround } from "@/mapwright/lib/town/routes";
 import { makeFrame } from "@/mapwright/lib/town/site";
 import type {
   Claims,
   Context,
   Corridor,
+  Frame,
   Ground,
   LandContext,
   OpenPlace,
@@ -84,11 +88,29 @@ function toCentimetres<T>(value: T, keep: ReadonlySet<number>): T {
 }
 
 export function generateTown(recipe: TownRecipe): TownModel {
-  return townOnGround(recipe, makeGround(recipe));
+  return townOnGround(recipe, makeGround(recipe), plainTown(recipe));
 }
 
-/** The generator on ground already made: tests give it a flat one. */
-export function townOnGround(recipe: TownRecipe, ground: Ground): TownModel {
+/** Everything the town grows from, up to the clock: what a painted run is held to outside the paint's reach. */
+interface Grown {
+  tuning: ReturnType<typeof tune>;
+  frame: Frame;
+  claims: Claims;
+  great: ReturnType<typeof arterials>;
+  settlement: Settlement;
+  walls: Corridor[];
+  streets: ReturnType<typeof growStreets>;
+  houses: ReturnType<typeof buildHouses>;
+  clock: Clock;
+}
+
+/** The town as if the brush had never touched it, grown whole; null when no stroke stays put (baseline.ts). */
+function plainTown(recipe: TownRecipe): { grown: Grown; near: (p: Point) => boolean } | null {
+  const plain = baselineRecipe(recipe);
+  return plain ? { grown: grow(plain, makeGround(plain), null), near: reachOf(recipe) } : null;
+}
+
+function grow(recipe: TownRecipe, ground: Ground, baseline: { grown: Grown; near: (p: Point) => boolean } | null): Grown {
   const keep = numbersIn([recipe.pins, recipe.locks], new Set());
   const tuning = tune(recipe);
   const frame = makeFrame({ recipe, ground, tuning });
@@ -96,8 +118,11 @@ export function townOnGround(recipe: TownRecipe, ground: Ground): TownModel {
   // them, centimetres, so a landmark generated fresh must stand on the same ones for the streets to meet it alike.
   const claims = toCentimetres(holdClaims(claimLandmarks({ recipe, ground, frame }), recipe.locks, frame), keep);
   const land: LandContext = { recipe, tuning, ground, frame, claims };
-  const great = arterials(land);
-  const settlement = makeSettlement({ ...land, arterials: great.roads });
+  const first = arterials(land);
+  const great = baseline ? { ...first, roads: weaveRoads(baseline.grown.great.roads, first.roads, baseline.near, dryLine(ground)) } : first;
+  const settled = makeSettlement({ ...land, arterials: great.roads });
+  // The outer wall is sized for the town the plain ground holds, not for what a brush has taken from it.
+  const settlement = baseline ? { ...settled, dwellingsBy: baseline.grown.settlement.dwellingsBy } : settled;
   const walls = contourWalls({
     seed: recipe.seed,
     tuning,
@@ -109,10 +134,32 @@ export function townOnGround(recipe: TownRecipe, ground: Ground): TownModel {
   });
   const context: Context = { ...land, settlement, walls };
 
-  const streets = growStreets({ ctx: context, arterials: great.roads });
-  const houses = buildHouses({ ctx: context, roads: streets.roads });
+  const grownStreets = growStreets({ ctx: context, arterials: great.roads });
+  const streets = baseline
+    ? { ...grownStreets, roads: weaveRoads(baseline.grown.streets.roads, grownStreets.roads, baseline.near, dryLine(ground)) }
+    : grownStreets;
+  const built = buildHouses({ ctx: context, roads: streets.roads });
+  if (!baseline) {
+    const houses = built;
+    return { tuning, frame, claims, great, settlement, walls, streets, houses, clock: rankClock(houses.buildings.map((b) => ({ id: b.id, raw: b.born }))) };
+  }
+  const woven = weaveHouses(baseline.grown.houses, built, baseline.near);
+  const houses = { lots: woven.lots, buildings: woven.buildings };
+  const clock = plainClock(baseline.grown.clock, houses.buildings, woven.fromPainted);
+  return { tuning, frame, claims, great, settlement, walls, streets, houses, clock };
+}
 
-  const clock = rankClock(houses.buildings.map((b) => ({ id: b.id, raw: b.born })));
+/** The way from one end of a patch of paint to the other: straight if it is dry, else routed round. */
+const dryLine = (ground: Ground) => (a: Point, b: Point): Point[] | null => {
+  if (lineClear([a, b], (x, y) => ground.waterGap(x, y) >= DRY_GAP && !ground.cliff(x, y))) return [];
+  const path = routeOnGround({ ground, from: a, to: b, lod: 3 });
+  return path && path.length > 2 ? resample(path, 14).slice(1, -1) : path ? [] : null;
+};
+
+/** The generator on ground already made: tests give it a flat one. */
+export function townOnGround(recipe: TownRecipe, ground: Ground, baseline: { grown: Grown; near: (p: Point) => boolean } | null = null): TownModel {
+  const keep = numbersIn([recipe.pins, recipe.locks], new Set());
+  const { tuning, frame, claims, great, settlement, walls, streets, houses, clock } = grow(recipe, ground, baseline);
   const { toBorn } = clock;
   const grownHouses = dated(houses.lots, houses.buildings, clock.bornOf, toBorn);
   const { walls: gated, notes: gateNotes } = gateWalls({
