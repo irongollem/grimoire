@@ -148,12 +148,16 @@ function farChanges(plain: TownModel, painted: TownModel, mark: Stroke, born: nu
   });
 }
 
-function expectUntouched(seed: number, mark: Stroke<TownStrokeKind>, population: number): void {
+/** Both sizes in one go, so a leak in the village does not hide what the town does. */
+function expectUntouched(seed: number, mark: Stroke<TownStrokeKind>): void {
   const plain = town(seed);
   const painted = town(seed, [mark]);
   // The stroke did something, or "nothing far changed" says nothing.
   expect(painted).not.toEqual(plain);
-  expect(farChanges(plain, painted, mark, bornForPopulation(population))).toEqual([]);
+  const changes = [VILLAGE, TOWN].flatMap((population) =>
+    farChanges(plain, painted, mark, bornForPopulation(population)).map((line) => `at ${population}: ${line}`),
+  );
+  expect(changes).toEqual([]);
 }
 
 describe("a stroke moves nothing it does not touch", () => {
@@ -164,8 +168,7 @@ describe("a stroke moves nothing it does not touch", () => {
     ["a cleared patch", 7, edge.clear],
     ["a cliff", 7, edge.cliff],
   ] as const)("%s at the edge leaves the rest of a village and a town where it was", (_name, seed, mark) => {
-    expectUntouched(seed, mark(seed), VILLAGE);
-    expectUntouched(seed, mark(seed), TOWN);
+    expectUntouched(seed, mark(seed));
   });
 });
 
