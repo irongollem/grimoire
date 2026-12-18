@@ -112,8 +112,9 @@ there (an ink job with `output: "hit"`, `lib/ink/townHit.ts`); `components/MapMa
 `usePlacePins` holds it as a draft, in the same Undo history as the pins. `lib/place/madePlace.ts` has the rules (the
 parent, the rolled name, what Keep creates) and `useKeepMap` creates the places before it writes the map that pins
 them. A made landmark is a recipe pin of its kind, and `lib/ink/unnamedPlaces.ts` leaves its name off the sheet: the
-kept picture is what players see. A made house has no recipe pin, because a `place` pin would clear the house away;
-it is a `map_pins` entry until the generator can hold a house.
+kept picture is what players see. A made house is a recipe pin of kind `house` carrying its building
+(`public/pinHouse.ts`, filled in by `lib/ink/townHit.ts`), so it stands through a Reroll and every slider; that pin is
+never dragged, a tap on a held house chooses its place, and `pinNote` words why the town left one out.
 
 ## Drawing by hand
 

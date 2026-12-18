@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  landmarkPinFor,
+  madePin,
   MADE_PLACE_TYPES,
   parentFor,
   placesToMake,
@@ -15,24 +15,33 @@ const made = (id: string, kind: "house" | "landmark"): MadePlace => ({
   location_type: "building",
   era_start: null,
   parent_id: "town",
-  target: { kind, id: `t-${id}`, landmark: kind === "house" ? null : "temple", name: null, at: [3, 4], rings: [] },
+  target: {
+    kind,
+    id: `t-${id}`,
+    landmark: kind === "house" ? null : "temple",
+    name: null,
+    at: [3, 4],
+    rings: [],
+    ...(kind === "house" ? { house: { id: "tapped", kind: "house" as const, x: 3, y: 4 } } : { angle: 1.2 }),
+  },
 });
 
 const square = (x: number): Point[] => [[x, 0], [x + 10, 0], [x + 10, 10], [x, 10]];
 const drawn = (x: number) => ({ id: `d${x}`, name: "Docks", ring: square(x) });
 
-describe("landmarkPinFor", () => {
-  it("pins a landmark in its own kind at the tapped spot, and never a house", () => {
-    expect(landmarkPinFor(made("fane", "landmark"), "pin")).toEqual({ id: "pin", kind: "temple", x: 3, y: 4, locationId: "fane" });
-    // Bug: a house pin in the recipe, which the generator clears ground for.
-    expect(landmarkPinFor(made("house", "house"), "pin")).toBeNull();
+describe("madePin", () => {
+  it.each([
+    ["a landmark in its own kind, facing as it did (bug: the pinned temple turned round)", "landmark", { kind: "temple", angle: 1.2 }],
+    ["a house with what the tap answered (bug: a place with nothing holding its house)", "house", { kind: "house" }],
+  ] as const)("pins %s", (_what, kind, expected) => {
+    expect(madePin(made("fane", kind), "pin")).toEqual({ id: "pin", x: 3, y: 4, locationId: "fane", ...expected });
   });
 });
 
 describe("placesToMake", () => {
-  it("makes every house, and only the landmarks the recipe still pins", () => {
+  it("makes only the places the recipe still pins (bug: a place taken off still created)", () => {
     const places = [made("house", "house"), made("kept", "landmark"), made("gone", "landmark")];
-    const pins = [{ id: "p", kind: "temple", x: 0, y: 0, locationId: "kept" }];
+    const pins = ["house", "kept"].map((locationId) => ({ id: locationId, kind: "temple", x: 0, y: 0, locationId }));
     expect(placesToMake(places, pins).map((p) => p.id)).toEqual(["house", "kept"]);
   });
 });

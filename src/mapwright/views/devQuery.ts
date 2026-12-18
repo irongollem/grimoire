@@ -232,7 +232,7 @@ export function parseDevQuery(query: Record<string, QueryValue>): DevState {
     paint: oneOf(query.paint, PAINTS) ?? d.paint,
     culture: oneOf(query.culture, CULTURES) ?? d.culture,
     decline: oneOf(query.decline, DECLINES) ?? d.decline,
-    cause: oneOf(query.cause, DECLINE_CAUSES),
+    cause: oneOf(query.cause, DECLINE_CAUSES) ?? undefined,
     light: oneOf(query.light, LIGHTS) ?? d.light,
     season: oneOf(query.season, SEASONS) ?? d.season,
     water: oneOf(query.water, WATER_KINDS) ?? d.water,

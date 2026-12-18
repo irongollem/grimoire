@@ -244,4 +244,13 @@ describe("useTownPreview's look back", () => {
     preview.look({ population: 960, decline: "none" });
     expect(ink.calls).toHaveLength(3);
   });
+
+  it("draws the same year again when only its cause changes (bug: frost chosen while looking back shows nothing)", () => {
+    const { preview } = host();
+    preview.open(recipe, { name: "Ashby", units: "feet" });
+    preview.look({ population: 960, decline: "waning" });
+    preview.look({ population: 960, decline: "waning", cause: "frost" });
+    expect(ink.calls).toHaveLength(3);
+    expect(job().options).toMatchObject({ cause: "frost" });
+  });
 });

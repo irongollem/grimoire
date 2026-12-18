@@ -91,7 +91,7 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
 
   /** Shows the town as it stood at another time, or today's again. */
   function look(moment: Moment | null, quality: InkQuality = "final") {
-    if (moment?.population === past?.population && moment?.decline === past?.decline && quality === "final" && !drafted) return;
+    if (moment?.population === past?.population && moment?.decline === past?.decline && moment?.cause === past?.cause && quality === "final" && !drafted) return;
     past = moment;
     drafted = quality === "draft";
     void draw(quality);

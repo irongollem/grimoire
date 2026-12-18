@@ -21,6 +21,12 @@ export interface PlaceTarget {
   at: Point;
   /** Its outlines, for showing which one was taken. */
   rings: Point[][];
+  /** A house's pin, to take its id and place (`pinHouse`): it carries the building, so it stands through a Reroll. */
+  house?: Pin<TownPinKind>;
+  /** The pin that already holds this house; absent for any other. */
+  pinned?: string;
+  /** The way a landmark faces, so that one pinned where it stands stays as it is. */
+  angle?: number;
 }
 
 export const MADE_PLACE_TYPES = ["building", "tavern", "inn", "store", "dungeon", "wilds"] as const satisfies readonly LocationType[];
@@ -37,17 +43,18 @@ export interface MadePlace {
   target: PlaceTarget;
 }
 
-/** The recipe pin of a made landmark; null for a house, which the town generator cannot hold yet. */
-export function landmarkPinFor(made: MadePlace, pinId: string): Pin<TownPinKind> | null {
-  const { kind, landmark, at } = made.target;
-  if (kind !== "landmark" || !landmark) return null;
-  return { id: pinId, kind: landmark, x: at[0], y: at[1], locationId: made.id };
+/** The recipe pin that holds what was made a place; null for a target the generator has nothing to pin. */
+export function madePin(made: MadePlace, pinId: string): Pin<TownPinKind> | null {
+  const { kind, landmark, at, angle, house } = made.target;
+  if (kind === "house") return house ? { ...house, id: pinId, locationId: made.id } : null;
+  if (!landmark) return null;
+  return { id: pinId, kind: landmark, x: at[0], y: at[1], locationId: made.id, ...(angle !== undefined && { angle }) };
 }
 
-/** The made places a Keep writes: every house, and each landmark whose pin the recipe still holds. */
+/** The made places a Keep writes: those whose pin the recipe still holds. */
 export function placesToMake(made: readonly MadePlace[], recipePins: readonly Pin[]): MadePlace[] {
   const pinned = new Set(recipePins.map((pin) => pin.locationId));
-  return made.filter((place) => place.target.kind === "house" || pinned.has(place.id));
+  return made.filter((place) => pinned.has(place.id));
 }
 
 /**

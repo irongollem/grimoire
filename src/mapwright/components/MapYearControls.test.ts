@@ -127,6 +127,22 @@ describe("MapYearControls", () => {
     expect((wrapper.get("#map-founded").element as HTMLInputElement).value).toBe("1100");
   });
 
+  it("asks why only of a place in decline, and leaves no cause behind on None (bug: frost on a thriving town)", async () => {
+    const wrapper = controls();
+    const causes = () => wrapper.find('[aria-label="Cause"]');
+    expect(causes().exists()).toBe(false);
+    for (const decline of ["waning", "ruined", "abandoned"] as const) {
+      await wrapper.setProps({ recipe: { ...recipe, decline } });
+      expect(causes().exists()).toBe(true);
+    }
+    expect(causes().findAll("button").map((b) => b.text())).toEqual(["None", "Frost"]);
+    expect(causes().get('[aria-pressed="true"]').text()).toBe("None");
+    await press(wrapper, "Frost");
+    await wrapper.setProps({ recipe: { ...recipe, decline: "ruined", declineCause: "frost" } });
+    await causes().findAll("button")[0].trigger("click");
+    expect(wrapper.emitted("restyle")).toStrictEqual([[{ declineCause: "frost" }], [{ declineCause: undefined }]]);
+  });
+
   it("puts the Since box away when looking before it, as frame 1360 does", () => {
     const wrapper = controls({ recipe: { ...recipe, decline: "waning" }, year: 1360 });
     expect(wrapper.find("#map-since").exists()).toBe(false);

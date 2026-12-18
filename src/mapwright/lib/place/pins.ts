@@ -6,6 +6,7 @@
  */
 import { pointInRing } from "@/mapwright/lib/town/geom";
 import { SHEET_HEIGHT, SHEET_WIDTH } from "@/mapwright/public/ink";
+import type { TownNote } from "@/mapwright/public/town";
 import type { Pin, Point, View } from "@/mapwright/public/types";
 import type { LocationType, MapPin } from "@/types/location.types";
 
@@ -198,4 +199,17 @@ export function pinsAsNow<P extends Parameters<typeof reconciledPins>[0][number]
   maxCoord: number,
 ): P[] {
   return (keptView ? (reconciledPins(pins, mapPins, keptView, maxCoord) as P[] | null) : null) ?? pins;
+}
+
+const PIN_NOTES: Partial<Record<TownNote["kind"], string>> = {
+  "pin-in-water": "That pin stands in the water.",
+  "house-in-water": "That house stands in water or on bare ground, so it is not drawn.",
+  "house-in-lock": "A lock holds that ground, so the house is not drawn.",
+  "house-unplaced": "A wall, a road, bare ground or another house is on that spot, so the house is not drawn.",
+};
+
+/** What the town says of one pin, in the DM's words; null when it has nothing to say. */
+export function pinNote(notes: readonly TownNote[] | undefined, pinId: string): string | null {
+  const said = notes?.find((note) => note.ref === pinId && PIN_NOTES[note.kind]);
+  return said ? PIN_NOTES[said.kind]! : null;
 }

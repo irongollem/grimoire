@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fractionOfPoint, keptPins, placedAt, reconciledPins, shownPins, withoutPlace, type ChildPlace, placeOn } from "@/mapwright/lib/place/pins";
+import { fractionOfPoint, keptPins, placedAt, reconciledPins, shownPins, withoutPlace, type ChildPlace, placeOn, pinNote } from "@/mapwright/lib/place/pins";
 import type { Point } from "@/mapwright/public/types";
 import { MAX_COORD } from "@/mapwright/public/lockShape";
 import type { TownPinKind } from "@/mapwright/public/town";
@@ -130,5 +130,21 @@ describe("a land's pins", () => {
   it("keep a distance a town could not hold (bug: a land's pin dragged in to 20 km)", () => {
     expect(placedAt([city], "inn", [200_000, 0], "n", LAND_MAX)).toEqual([{ ...city, x: 200_000 }]);
     expect(reconciledPins([city], [mapPin("inn", 0.75, 0.5)], view, LAND_MAX)).toEqual([{ ...city, x: 160_000 }]);
+  });
+});
+
+describe("pinNote", () => {
+  it.each([
+    ["house-in-water", "stands in water"],
+    ["house-in-lock", "A lock holds"],
+    ["house-unplaced", "is on that spot"],
+    ["pin-in-water", "pin stands in the water"],
+  ] as const)("says %s of its own pin only (bug: a house left out with no word why)", (kind, said) => {
+    expect(pinNote([{ kind, ref: "h1" }], "h1")).toContain(said);
+    expect(pinNote([{ kind, ref: "h2" }], "h1")).toBeNull();
+  });
+
+  it("says nothing of a note that is not about a pin's standing", () => {
+    expect(pinNote([{ kind: "gate-unmet", ref: "h1" }], "h1")).toBeNull();
   });
 });

@@ -6,6 +6,7 @@ import type { PlaceTarget } from "@/mapwright/lib/place/madePlace";
 import { nearestOnSegment } from "@/mapwright/lib/polyline";
 import { pointInRing, ringCentroid } from "@/mapwright/lib/town/geom";
 import { townAt } from "@/mapwright/lib/town/view";
+import { pinHouse } from "@/mapwright/public/pinHouse";
 import type { TownModel } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
 
@@ -47,9 +48,14 @@ export function hitTown(model: TownModel, t: number, point: Point, slopMetres: n
       name: town.labels.find((label) => label.kind === "landmark" && label.ref === landmark.id)?.texts[0].text ?? null,
       at: tenth(landmark.at),
       rings,
+      angle: landmark.angle,
     }));
   }
   for (const building of town.buildings) {
+    // From the whole model: what is on screen is filtered by the moment, and the pin carries the whole building.
+    const house = building.pinned === undefined ? pinHouse(model, building.id, building.id) : null;
+    // Without a lot there is nothing to hold it by.
+    if (!house && building.pinned === undefined) continue;
     const rings = building.parts.map((part) => part.ring);
     offer(distanceTo(rings, point), () => ({
       kind: "house",
@@ -58,6 +64,7 @@ export function hitTown(model: TownModel, t: number, point: Point, slopMetres: n
       name: null,
       at: tenth(ringCentroid(rings[0])),
       rings,
+      ...(house ? { house } : { pinned: building.pinned }),
     }));
   }
   return best;

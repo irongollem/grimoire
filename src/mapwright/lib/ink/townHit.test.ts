@@ -40,6 +40,7 @@ const temple: Landmark = {
 function town(buildings: Building[], landmarks: Landmark[] = [temple]): TownModel {
   return {
     ...testTown(),
+    lots: [{ ...testTown().lots[0], id: "lot" }],
     buildings,
     landmarks,
     labels: [
@@ -71,6 +72,7 @@ describe("hitTown", () => {
       name: null,
       at: [5, 5],
       rings: [square(0.02, 0), square(30, 0)],
+      house: expect.objectContaining({ kind: "house", x: 5.02, y: 5 }),
     });
   });
 
@@ -92,8 +94,15 @@ describe("hitTown", () => {
       name: "Shrine of Ione",
       at: [105, 5],
       rings: [square(100, 0)],
+      angle: 0,
     });
     expect(hitTown(model, 0.7, [115, 15], 0)?.name).toBe("Temple of Ione");
+  });
+
+  it("answers a pinned house with its pin and offers no second one (bug: two places on one house)", () => {
+    const model = town([{ ...house("house:h1", 0), pinned: "h1" }]);
+    expect(hitTown(model, 1, [5, 5], 0)).toMatchObject({ pinned: "h1" });
+    expect(hitTown(model, 1, [5, 5], 0)).not.toHaveProperty("house");
   });
 
   it("gives a landmark the tap where a house overlaps it (bug: the temple cannot be taken)", () => {

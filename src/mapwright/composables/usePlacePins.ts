@@ -5,7 +5,7 @@
  * drafts here until Keep writes them. The rules of what is shown and kept are `lib/place/pins.ts`.
  */
 import { computed, ref, shallowRef } from "vue";
-import { landmarkPinFor, type MadePlace, type PlaceTarget } from "@/mapwright/lib/place/madePlace";
+import { madePin, type MadePlace, type PlaceTarget } from "@/mapwright/lib/place/madePlace";
 import { PIN_RADIUS, placeOn, placedAt, shownPins, withoutPlace, type ChildPlace, type ShownPin } from "@/mapwright/lib/place/pins";
 import type { Pin, Point, View } from "@/mapwright/public/types";
 import type { MapPin } from "@/types/location.types";
@@ -44,9 +44,8 @@ export function usePlacePins<K extends string>(inputs: PlacePinsInputs<K | "plac
 
   /** The places made here and not yet written, the taken-off ones gone. */
   const made = shallowRef<readonly MadePlace[]>([]);
-  // A house is not held by the generator, so its draft has no pin in the recipe.
-  const houses = () => made.value.filter((place) => place.target.kind === "house");
-  const isHouse = (id: string) => houses().some((place) => place.id === id);
+  /** A house's pin carries its building, so it is never moved: elsewhere it would no longer be that house. */
+  const isHouse = (id: string) => inputs.recipePins().some((pin) => pin.locationId === id && pin.kind === "house");
   /** The place's children and the drafts: everything that can stand on the sheet. */
   const places = computed<ChildPlace[]>(() => [
     ...inputs.places(),
@@ -57,10 +56,7 @@ export function usePlacePins<K extends string>(inputs: PlacePinsInputs<K | "plac
     const view = inputs.view();
     if (!view) return [];
     const pins = shownPins({
-      recipePins: [
-        ...inputs.recipePins(),
-        ...houses().map((place) => ({ id: place.id, kind: "place", x: place.target.at[0], y: place.target.at[1], locationId: place.id })),
-      ],
+      recipePins: inputs.recipePins(),
       rowPins: inputs.rowPins(),
       removed: removed.value,
       places: places.value,
@@ -110,7 +106,6 @@ export function usePlacePins<K extends string>(inputs: PlacePinsInputs<K | "plac
   function to(point: Point): void {
     if (!start) return;
     if (distance(point, start) >= slop) dragged = true;
-    // A made house's pin stays on its roof: dragged elsewhere it would no longer be that house.
     if (dragged && held && !isHouse(held)) drag.value = { placeId: held, at: point };
   }
 
@@ -138,19 +133,20 @@ export function usePlacePins<K extends string>(inputs: PlacePinsInputs<K | "plac
 
   /** A building that already is a place is chosen rather than offered again. */
   function alreadyPlace(target: PlaceTarget): boolean {
-    const found = placeOn(target, shown.value, places.value);
+    const holder = inputs.recipePins().find((pin) => pin.id === target.pinned)?.locationId;
+    const found = holder ?? placeOn(target, shown.value, places.value);
     if (found) chosen.value = found;
     return found !== null;
   }
 
-  /** A new place from what was tapped. A landmark's pin goes into the recipe, so the town keeps it there. */
+  /** A new place from what was tapped. Its pin goes into the recipe, so the town keeps it there. */
   function make(place: MadePlace): void {
     cancel();
     if (alreadyPlace(place.target)) return;
     history.value = [...history.value, step()];
     made.value = [...made.value, place];
-    const pin = landmarkPinFor(place, inputs.newId());
-    // Only a town taps to make a place, so the landmark's kind is one of this map's.
+    const pin = madePin(place, inputs.newId());
+    // Only a town taps to make a place, so the pin's kind is one of this map's.
     if (pin) inputs.commit([...inputs.recipePins(), pin as Pin<K | "place">]);
   }
 
@@ -182,14 +178,12 @@ export function usePlacePins<K extends string>(inputs: PlacePinsInputs<K | "plac
     cancel();
     history.value = [...history.value, step()];
     if (inputs.rowPins().some((pin) => pin.child_location_id === id)) removed.value = new Set([...removed.value, id]);
-    const house = isHouse(id);
     // Taking a made place off the map is un-making it: nothing of it has been written.
     if (made.value.some((place) => place.id === id)) {
       made.value = made.value.filter((place) => place.id !== id);
       chosen.value = null;
     }
-    // A house draft is not in the recipe, so there is nothing to redraw.
-    if (!house) inputs.commit(withoutPlace(inputs.recipePins(), id));
+    inputs.commit(withoutPlace(inputs.recipePins(), id));
   }
 
   function undo(): void {
@@ -200,7 +194,7 @@ export function usePlacePins<K extends string>(inputs: PlacePinsInputs<K | "plac
     removed.value = previous.removed;
     made.value = previous.made;
     if (chosen.value && !places.value.some((place) => place.id === chosen.value)) chosen.value = null;
-    // Making or unmaking a house changes no pin, and a redraw of the same town would only flicker.
+    // Taking off a pin only the Atlas holds changes no recipe pin, and a redraw of the same town would only flicker.
     if (JSON.stringify(previous.pins) !== JSON.stringify(inputs.recipePins())) inputs.commit(previous.pins);
   }
 

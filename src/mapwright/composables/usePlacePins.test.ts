@@ -122,7 +122,15 @@ describe("making a tapped building a place", () => {
     location_type: "tavern",
     era_start: null,
     parent_id: "town",
-    target: { kind: "house", id: "b1", landmark: null, name: null, at: [100, 100], rings: [] },
+    target: {
+      kind: "house",
+      id: "b1",
+      landmark: null,
+      name: null,
+      at: [100, 100],
+      rings: [],
+      house: { id: "b1", kind: "house", x: 100, y: 100 },
+    },
   };
   const temple: MadePlace = {
     ...house,
@@ -142,11 +150,12 @@ describe("making a tapped building a place", () => {
     expect(tapped).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps a house's pin out of the recipe, which would clear the house from under it", () => {
-    const { tool, commit, now } = setup();
+  const housePin = { id: "n1", kind: "house", x: 100, y: 100, locationId: "new-house" };
+
+  it("puts a house's pin in the recipe, so the town holds it", () => {
+    const { tool, now } = setup();
     tool.make(house);
-    expect(commit).not.toHaveBeenCalled();
-    expect(now()).toEqual([]);
+    expect(now()).toEqual([housePin]);
     expect(tool.shown.value).toEqual([{ placeId: "new-house", name: "The Eel", at: [100, 100] }]);
   });
 
@@ -157,19 +166,18 @@ describe("making a tapped building a place", () => {
   });
 
   it("does not drag a house's pin off its roof", () => {
-    const { tool, drag, commit } = setup();
+    const { tool, drag, now } = setup();
     tool.make(house);
     drag([100, 100], [300, 300]);
-    expect(tool.shown.value[0].at).toEqual([100, 100]);
-    expect(commit).not.toHaveBeenCalled();
+    expect(now()).toEqual([housePin]);
   });
 
   it("lets go of a chosen house pin on a tap elsewhere instead of moving it", () => {
-    const { tool, drag, commit } = setup();
+    const { tool, drag, now } = setup();
     tool.make(house);
     tool.chosen.value = "new-house";
     drag([300, 300]);
-    expect(commit).not.toHaveBeenCalled();
+    expect(now()).toEqual([housePin]);
     expect(tool.chosen.value).toBeNull();
   });
 
@@ -181,6 +189,7 @@ describe("making a tapped building a place", () => {
     tool.remove();
     expect(tool.made.value).toEqual([]);
     expect(tool.places.value.map((place) => place.id)).toEqual(["inn"]);
+    expect(tool.shown.value).toEqual([]);
     tool.undo();
     expect(tool.made.value).toEqual([house]);
   });
@@ -213,6 +222,13 @@ describe("making a tapped building a place", () => {
     expect(tool.chosen.value).toBe(first.id);
     tool.make({ ...first, id: "again", target });
     expect(tool.made.value.map((place) => place.id)).toEqual([first.id]);
+  });
+
+  it("knows a held house by its pin even where the Atlas moved the mark (bug: a second place on one house)", () => {
+    const { tool } = setup();
+    tool.make(house);
+    expect(tool.alreadyPlace({ ...house.target, at: [900, 900], house: undefined, pinned: "n1" })).toBe(true);
+    expect(tool.chosen.value).toBe("new-house");
   });
 
   it("knows a kept place by the pin the Atlas holds on the roof, and leaves bare roofs free", () => {
@@ -276,22 +292,5 @@ describe("marking what a place is on a land", () => {
     expect(now()).toEqual([]);
     tool.setKind("city");
     expect(now()).toEqual([{ id: "n1", kind: "city", x: 160_000, y: 0, locationId: "inn" }]);
-  });
-});
-
-describe("marking a made house", () => {
-  it("gives it no recipe pin, which would clear the house from under it", () => {
-    const { tool, commit } = setup();
-    tool.make({
-      id: "new-house",
-      name: "The Eel",
-      location_type: "tavern",
-      era_start: null,
-      parent_id: "town",
-      target: { kind: "house", id: "b1", landmark: null, name: null, at: [100, 100], rings: [] },
-    });
-    tool.chosen.value = "new-house";
-    tool.setKind("temple");
-    expect(commit).not.toHaveBeenCalled();
   });
 });

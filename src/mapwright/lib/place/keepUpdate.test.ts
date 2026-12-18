@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { carryPins, keepUpdate, replacesForeignPicture, scaleFor, type KeepInput } from "@/mapwright/lib/place/keepUpdate";
 import { startingLandRecipe } from "@/mapwright/lib/place/startingLandRecipe";
 import { startingRecipe } from "@/mapwright/lib/place/startingRecipe";
-import { parsePlaceRecipe } from "@/mapwright/public/placeRecipe";
+import { type PlaceRecipe, parsePlaceRecipe } from "@/mapwright/public/placeRecipe";
 import type { MapPin } from "@/types/location.types";
 
 const pin = (x: number, y: number): MapPin => ({
@@ -153,9 +153,15 @@ describe("keepUpdate with places made on the map", () => {
     target: { kind: "house" as const, id: "h", landmark: null, name: null, at, rings: [] },
   });
 
-  it("pins a made house where it was tapped in the new view, hidden, and leaves it out of the recipe", () => {
-    // Bug: a house in the recipe (the generator clears ground for it), or a new pin shown to players.
-    const { update } = keepUpdate(input({ made: [house("gull", [800, 0])], revealed: new Set() }, { map_pins: [] }));
+  /** The recipe holds the house's pin, which is where its mark is set from. */
+  const holding = (x: number) => {
+    const of = input().recipe as PlaceRecipe;
+    return { ...of, town: { ...of.town, pins: [{ id: "h", kind: "house" as const, x, y: 0, locationId: "gull" }] } };
+  };
+
+  it("pins a made house where its recipe pin stands in the new view, hidden", () => {
+    // Bug: a new pin shown to players.
+    const { update } = keepUpdate(input({ recipe: holding(800), made: [house("gull", [800, 0])], revealed: new Set() }, { map_pins: [] }));
     expect(update.map_pins).toEqual([
       {
         child_location_id: "gull",
@@ -167,11 +173,10 @@ describe("keepUpdate with places made on the map", () => {
         visible_to_players: false,
       },
     ]);
-    expect(parsePlaceRecipe(update.map_recipe)?.town.pins).toEqual([]);
   });
 
   it("counts a made house beyond the sheet and holds it on the edge", () => {
-    const { update, clamped } = keepUpdate(input({ made: [house("gull", [5000, 0])] }, { map_pins: [] }));
+    const { update, clamped } = keepUpdate(input({ recipe: holding(5000), made: [house("gull", [5000, 0])] }, { map_pins: [] }));
     expect(update.map_pins[0].x).toBe(1);
     expect(clamped).toBe(1);
   });
@@ -179,7 +184,7 @@ describe("keepUpdate with places made on the map", () => {
   it("keeps the pin a house already has, with what the DM set on it", () => {
     // Bug: a second keep doubling the pin, or hiding one the DM has since shown.
     const held = { ...pin(0.75, 0.5), child_location_id: "gull" };
-    const { update } = keepUpdate(input({ made: [house("gull", [0, 0])] }, { map_pins: [held] }));
+    const { update } = keepUpdate(input({ recipe: holding(400), made: [house("gull", [0, 0])] }, { map_pins: [held] }));
     expect(update.map_pins).toEqual([{ ...held, x: 0.625 }]);
   });
 });

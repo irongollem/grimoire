@@ -56,7 +56,7 @@
           @click="pins.remove()"
         />
       </div>
-      <p v-if="wet" class="text-caption text-muted-foreground" role="status">That pin stands in the water.</p>
+      <p v-if="note" class="text-caption text-muted-foreground" role="status">{{ note }}</p>
     </template>
   </div>
 </template>
@@ -74,15 +74,15 @@ import type { ChildPlace } from "@/mapwright/lib/place/pins";
 const {
   pins,
   places,
-  wet = false,
+  note = null,
   disabled = false,
   kinds,
   tapMakes = true,
 } = defineProps<{
   pins: PlacePins;
   places: readonly ChildPlace[];
-  /** The chosen pin is in the water. */
-  wet?: boolean;
+  /** What the map says of the chosen pin: in the water, or a house it could not stand. */
+  note?: string | null;
   disabled?: boolean;
   /** What a place on this map can be marked as; without it there is no choice to make (a town). */
   kinds?: readonly { value: string; label: string }[];

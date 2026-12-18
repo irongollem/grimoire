@@ -67,7 +67,7 @@
         @cancel="asking = null"
         @pick="askAt"
       />
-      <MapPlacesBar v-else-if="tool === 'places'" :pins="pins" :places="pins.places.value" :wet="chosenIsWet" :disabled="locked" />
+      <MapPlacesBar v-else-if="tool === 'places'" :pins="pins" :places="pins.places.value" :note="chosenNote" :disabled="locked" />
       <MapDrawBar v-else-if="tool === 'draw'" :draw="draw" :disabled="locked" />
     </MapToolBar>
 
@@ -130,7 +130,7 @@ import { useTownPreview } from "@/mapwright/composables/useTownPreview";
 import { parentFor, type MadePlaceType, type PlaceTarget } from "@/mapwright/lib/place/madePlace";
 import { TOWN_BRUSH } from "@/mapwright/lib/brush/palettes";
 import { momentAt, timelineOf } from "@/mapwright/lib/townYears";
-import { pinsAsNow } from "@/mapwright/lib/place/pins";
+import { pinNote, pinsAsNow } from "@/mapwright/lib/place/pins";
 import { startingRecipe } from "@/mapwright/lib/place/startingRecipe";
 import { scaleUnit, screenUnits } from "@/mapwright/lib/place/units";
 import { fitsStorage, offersGeneratedMap, parsePlaceRecipe, storedRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
@@ -254,9 +254,9 @@ function makePlace(fields: { name: string; location_type: MadePlaceType; era_sta
   asking.value = null;
 }
 
-const chosenIsWet = computed(() => {
+const chosenNote = computed(() => {
   const pin = preview.recipe.value?.town.pins.find((p) => p.locationId === pins.chosen.value);
-  return !!pin && !!preview.result.value?.notes?.some((note) => note.kind === "pin-in-water" && note.ref === pin.id);
+  return pin ? pinNote(preview.result.value?.notes, pin.id) : null;
 });
 
 const { tool, year, lookAt, forget } = useRollTools({
