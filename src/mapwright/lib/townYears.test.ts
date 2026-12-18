@@ -22,6 +22,11 @@ describe("timelineOf", () => {
     expect(timelineOf({ today: 1492, eraStart: 1300, peak: 2800 })).toMatchObject({ founded: 1300, source: "atlas" });
   });
 
+  it("bounds a founding year at the years the recipe keeps (bug: era_start -2e9 made a slider of two billion years)", () => {
+    expect(timelineOf({ today: 1492, eraStart: -2_000_000_000, peak: 2800 }).founded).toBe(-MAX_YEAR);
+    expect(timelineOf({ today: 1492, eraStart: null, peak: 2800, founded: -2_000_000_000 }).founded).toBe(-MAX_YEAR);
+  });
+
   it("keeps the founding and the decline inside the years there are (bug: a slider whose minimum is past today)", () => {
     expect(timelineOf({ today: 1492, eraStart: 1600, peak: 90 })).toMatchObject({ founded: 1492, since: 1492 });
     expect(timelineOf({ today: 1492, eraStart: null, peak: 90, declineSince: 1000 }).since).toBe(1452);

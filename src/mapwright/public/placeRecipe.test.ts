@@ -365,3 +365,14 @@ describe("parsePlaceRecipe's year fields", () => {
     }
   });
 });
+
+describe("parsePlaceRecipe's declineCause", () => {
+  const read = (rest: object) => parsePlaceRecipe(stored({}, rest))!;
+
+  it("keeps a known cause and leaves the field out for an old recipe or a bad value (bug: an invented cause written back, or frost lost on reload)", () => {
+    expect(read({ decline: "ruined", declineCause: "frost" })).toMatchObject({ decline: "ruined", declineCause: "frost" });
+    for (const rest of [{}, { declineCause: "plague" }, { declineCause: 3 }, { declineCause: null }]) {
+      expect(Object.keys(read(rest))).not.toContain("declineCause");
+    }
+  });
+});

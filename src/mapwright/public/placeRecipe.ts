@@ -7,6 +7,8 @@ import { MAX_SOULS, MIN_SOULS, clamp } from "@/mapwright/lib/town/params";
 import {
   CULTURES,
   DECLINES,
+  DECLINE_CAUSES,
+  type DeclineCause,
   DEFAULT_CULTURE,
   DEFAULT_DECLINE,
   DEFAULT_MOOD,
@@ -47,6 +49,11 @@ export interface TownMapRecipe {
   culture: Culture;
   /** How far the place has fallen: ruins drawn over the same town. A finish, never part of the model. */
   decline: Decline;
+  /**
+   * Why it fell (`DECLINE_CAUSES`): absent is no cause, the plain decline. Only waning, ruined and abandoned take one;
+   * with decline none it is kept but draws nothing. A finish, never part of the model.
+   */
+  declineCause?: DeclineCause;
   /**
    * The year on the map (decision 5): when the town was founded, how it grew, and when its decline began. Each is
    * absent until the DM says; the year looked at is never stored.
@@ -231,6 +238,7 @@ export function parsePlaceRecipe(raw: unknown): PlaceRecipe | null {
     mood: parseMood(raw.mood),
     culture: isOneOf(raw.culture, CULTURES) ? raw.culture : DEFAULT_CULTURE,
     decline: isOneOf(raw.decline, DECLINES) ? raw.decline : DEFAULT_DECLINE,
+    ...(isOneOf(raw.declineCause, DECLINE_CAUSES) && { declineCause: raw.declineCause }),
     ...(isYear(raw.founded) && { founded: raw.founded }),
     ...(isOneOf(raw.growth, GROWTHS) && { growth: raw.growth }),
     ...(isYear(raw.declineSince) && { declineSince: raw.declineSince }),

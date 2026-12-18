@@ -13,7 +13,7 @@ import type { TownLock, TownRecipe } from "@/mapwright/public/town";
 import type { Point, View } from "@/mapwright/public/types";
 
 /** What can change about a recipe without growing the town again. */
-export type RecipeFinish = Partial<Pick<PlaceRecipe, "hand" | "paint" | "culture" | "decline" | "founded" | "growth" | "declineSince">> & {
+export type RecipeFinish = Partial<Pick<PlaceRecipe, "hand" | "paint" | "culture" | "decline" | "declineCause" | "founded" | "growth" | "declineSince">> & {
   mood?: Partial<Mood>;
 };
 
@@ -48,7 +48,7 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
         mood: of.mood,
         culture: of.culture,
         decline: then?.decline ?? of.decline,
-        ...(then?.cause && { cause: then.cause }),
+        ...((then ? then.cause : of.declineCause) && { cause: then ? then.cause : of.declineCause }),
         units: units.value,
         labels: true,
         furniture: true,

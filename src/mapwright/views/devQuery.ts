@@ -6,6 +6,8 @@ import { MAX_SOULS, MIN_SOULS, clamp } from "@/mapwright/lib/town/params";
 import {
   CULTURES,
   DECLINES,
+  DECLINE_CAUSES,
+  type DeclineCause,
   DEFAULT_CULTURE,
   DEFAULT_DECLINE,
   DEFAULT_MOOD,
@@ -62,6 +64,7 @@ export interface DevState {
   culture: Culture;
   /** How far the place has fallen. */
   decline: Decline;
+  cause?: DeclineCause;
   /** The mood, as three fields so each is one address parameter. */
   light: Light;
   season: Season;
@@ -86,7 +89,7 @@ export interface DevState {
 }
 
 /** What only the town reads: left out of a land's address, as the land's settings are left out of a town's. */
-const TOWN_ONLY: readonly (keyof DevState)[] = ["pop", "order", "sprawl", "fort", "green", "decline", "grid"];
+const TOWN_ONLY: readonly (keyof DevState)[] = ["pop", "order", "sprawl", "fort", "green", "decline", "cause", "grid"];
 const LAND_ONLY: readonly (keyof DevState)[] = ["landmass", "broken", "climate", "growth", "zoning", "strokes", "pins"];
 
 export const DEFAULT_STATE: DevState = {
@@ -229,6 +232,7 @@ export function parseDevQuery(query: Record<string, QueryValue>): DevState {
     paint: oneOf(query.paint, PAINTS) ?? d.paint,
     culture: oneOf(query.culture, CULTURES) ?? d.culture,
     decline: oneOf(query.decline, DECLINES) ?? d.decline,
+    cause: oneOf(query.cause, DECLINE_CAUSES),
     light: oneOf(query.light, LIGHTS) ?? d.light,
     season: oneOf(query.season, SEASONS) ?? d.season,
     water: oneOf(query.water, WATER_KINDS) ?? d.water,

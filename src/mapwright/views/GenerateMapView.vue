@@ -178,7 +178,7 @@ let yearQuality: "draft" | "final" = "final";
 function showYear() {
   const of = preview.recipe.value;
   if (!of || !timeline.value) return;
-  preview.look(momentAt(year.value, timeline.value, of.town.population, of.decline), yearQuality);
+  preview.look(momentAt(year.value, timeline.value, of.town.population, of.decline, of.declineCause), yearQuality);
 }
 // Anything that changes the town is a change to today's.
 function changeTown(...args: Parameters<typeof preview.change>) {

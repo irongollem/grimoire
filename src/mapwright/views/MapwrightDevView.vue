@@ -290,6 +290,7 @@ function townJob(of: DevState, ratio: number, output: "bitmap" | "png", detail: 
       paint: of.paint,
       culture: of.culture,
       decline: of.decline,
+      ...(of.cause && { cause: of.cause }),
       mood: { light: of.light, season: of.season, water: of.water },
       units: of.units,
       labels: of.labels,

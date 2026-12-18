@@ -48,7 +48,9 @@ export interface TimelineInput {
 }
 
 export function timelineOf(of: TimelineInput): Timeline {
-  const said = of.founded ?? of.eraStart;
+  // An era_start is unbounded in the Atlas; the slider is not, so a year of two billion cannot make a slider of two billion.
+  const told = of.founded ?? of.eraStart;
+  const said = told === null ? null : clamp(told, -MAX_YEAR, MAX_YEAR);
   const proposed = of.today - FOUNDED_AGO[bandOf(of.peak)];
   // No calendar says it has years before 1, and a new campaign starts at 1; one already dated earlier does.
   const first = said === null && of.today >= 1 && proposed < 1;
