@@ -378,46 +378,48 @@ describe("the green", () => {
 describe("a keep on a painted cliff", { timeout: 300_000 }, () => {
   const whole = (seed: number, strokes: Stroke<TownStrokeKind>[] = []) =>
     generateTown(recipe({ seed, strokes, population: 2600, fortification: 0.5 }));
-  /** A straight cliff from the town's middle plus these offsets, its crest line, and the model. */
-  function cliffTown(seed: number, [ax, ay, bx, by]: [number, number, number, number]) {
-    const [cx, cy] = whole(seed).centre;
+  /** A straight cliff 140 m long across the spot where the unpainted town's keep stands, turned `turn` quarters, its crest line, and the model. */
+  function cliffTown(seed: number, turn: number) {
+    const keep = whole(seed).landmarks.find((l) => l.kind === "keep");
+    if (!keep) throw new Error("no keep to paint a cliff over");
+    const [kx, ky] = keep.at;
+    const [dx, dy] = [[70, 0], [0, 70], [-70, 0], [0, -70]][turn];
     const mark: Stroke<TownStrokeKind> = {
       id: "c",
       kind: "cliff",
       radius: 40,
-      paths: [[[cx + ax, cy + ay], [cx + bx, cy + by]]],
+      paths: [[[Math.round(kx - dx), Math.round(ky - dy)], [Math.round(kx + dx), Math.round(ky + dy)]]],
     };
     return { mark, model: whole(seed, [mark]), crest: cliffEdges([mark])[0].points as Point[] };
   }
-  const SHAPES: [number, number, number, number][] = [
-    [240, -100, 230, 120],
-    [-130, 250, 130, 240],
-    [260, 120, -60, 260],
-  ];
 
   it("stands within 35 m of the crest, on its high side, with its buildings off the face", () => {
-    // Bug: the keep picking the highest of forty random spots and never noticing the cliff the DM painted 250 m
-    // away, so the castle sits on a plain beside it (measured 51 to 450 m from the crest); or standing on the face.
-    // A painted cliff also clears the ground round it, which a full 50 m disc cannot fit beside.
+    // Bug: the keep picking the highest of forty random spots and never noticing the cliff the DM painted over it,
+    // so the castle sits on a plain beside it (measured 51 to 450 m from the crest); or standing on the face.
+    // A keep stands where the unpainted town put it unless the paint reaches it (#1456: a stroke moves nothing beyond its
+    // reach), so the cliff is painted across that spot. It also clears the ground round it, which a full 50 m disc cannot fit beside.
     const bad: string[] = [];
+    let tried = 0;
     for (const seed of [7, 21, 13]) {
-      for (const shape of SHAPES) {
-        const { model, crest } = cliffTown(seed, shape);
+      for (const turn of [0, 1, 2, 3]) {
+        const { model, crest } = cliffTown(seed, turn);
         const keep = model.landmarks.find((l) => l.kind === "keep");
         if (!keep) {
           bad.push(`${seed}: no keep`);
           continue;
         }
+        tried++;
         const gap = nearestOnPolyline(crest, keep.at[0], keep.at[1]).distance;
-        if (gap > 35) bad.push(`${seed} ${shape}: ${gap.toFixed(0)} m from the crest`);
+        if (gap > 35) bad.push(`${seed} turn ${turn}: ${gap.toFixed(0)} m from the crest`);
         // The crest is straight here: one side of its chord is the face, and the donjon stays off it.
         const [a, b] = [crest[0], crest[crest.length - 1]];
         const side = ([x, y]: Point) => Math.sign((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]));
         const donjon = keep.stages[keep.stages.length - 1].parts.find((p) => p.role === "donjon");
-        for (const p of donjon?.ring ?? []) if (side(p) !== side(keep.at)) bad.push(`${seed} ${shape}: donjon over the crest`);
+        for (const p of donjon?.ring ?? []) if (side(p) !== side(keep.at)) bad.push(`${seed} turn ${turn}: donjon over the crest`);
       }
     }
     expect(bad).toEqual([]);
+    expect(tried).toBe(12);
   });
 
   it("is the same keep as before for a town with no cliff, and for a cliff far out of the keep's ring", () => {

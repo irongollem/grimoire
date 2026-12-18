@@ -376,8 +376,16 @@ export function makeGround(recipe: TownRecipe): Ground {
     courses.filter((course) => !brookIds.has(course.strokeId)),
     bounds,
   );
+  // Every piece of the main river, not just the one nearest the middle: a hill or a pond that cuts the river in two
+  // leaves the far piece where it was, and the far bank must stay the far bank beyond the cut. Seen from the
+  // nearest piece alone, the near piece's end extends as a line across the whole sheet and flips `side` for every
+  // field and wood a kilometre away (#1456).
   const mainLine = indexCourses(
-    mainCourse ? [{ ...mainCourse, halfWidth: mainCourse.points.map(() => 0) }] : [],
+    mainCourse
+      ? courses
+          .filter((course) => course.strokeId === mainCourse.strokeId)
+          .map((course) => ({ ...course, halfWidth: course.points.map(() => 0) }))
+      : [],
   );
 
   const woods = recipe.strokes.filter((stroke) => stroke.kind === "forest");

@@ -98,6 +98,25 @@ describe("makeGround rivers", () => {
     expect(ground.side(0, -200)).toBe(-1);
   });
 
+  it("keeps the far bank the far bank beyond a hill that dams the river in two", () => {
+    // Bug: `side` read only the piece of the main river nearest the middle, so on seed 13 a hill on the river cut it
+    // in two and the near piece's end, extended as a line, put every field and wood a kilometre east on the other
+    // bank (#1456).
+    const hill = stroke("high", [[297, -144], [277, -164]], 80);
+    const plain = makeGround(recipe({ seed: 13 }));
+    const painted = makeGround(recipe({ seed: 13, strokes: [hill] }));
+    // The river really is cut: the main piece is shorter than the whole river.
+    expect(painted.mainCourse!.points.length).toBeLessThan(plain.mainCourse!.points.length);
+    const flipped: string[] = [];
+    for (let x = -3000; x <= 3000; x += 250) {
+      for (let y = -3000; y <= 3000; y += 250) {
+        const far = Math.abs(x - 297) > 600 || Math.abs(y + 144) > 600;
+        if (far && plain.side(x, y) !== painted.side(x, y)) flipped.push(`${x},${y}`);
+      }
+    }
+    expect(flipped).toEqual([]);
+  });
+
   it("takes the wider of two rivers as the main one", () => {
     // The narrow one runs through the middle, so nearness alone would pick it.
     const narrow: Stroke<"river"> = { id: "narrow", kind: "river", paths: [[[-1500, 0], [1500, 0]]], radius: 6 };

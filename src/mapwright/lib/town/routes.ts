@@ -14,11 +14,11 @@ const SAMPLE = 4;
 const GRADE_COST = 6;
 /**
  * Extra cost of a metre on a cliff's face, over the 1 a level metre costs. A road crosses a face only by a stair,
- * and a stair is worth some way round: a square crossing is about 24 m of face, as dear as 400 m of level road, so
+ * and a stair is worth some way round: a square crossing is about 24 m of face, as dear as 580 m of level road, so
  * a road goes round the end of a short cliff and over a long one. A slanting crossing has more face to it, which
- * is what squares it.
+ * is what squares it (16 left seed 1456's spoke crossing at 64 degrees once the keep stayed beyond the paint, #1456).
  */
-const CLIFF_COST = 16;
+const CLIFF_COST = 24;
 
 /** Whether every point along the line, ends included, passes. */
 export function lineClear(points: readonly Point[], ok: (x: number, y: number) => boolean): boolean {

@@ -27,18 +27,66 @@ export function staysPut(stroke: Stroke): boolean {
   return stroke.kind !== "river" || !isMainRiver(stroke);
 }
 
-/** The recipe as if the brush had not touched it, main rivers excepted; null when no stroke stays put. */
+/** Whether the DM drew anything by hand: roads, walls, bridges or districts. */
+export const hasDrawn = (recipe: TownRecipe): boolean => {
+  const d = recipe.drawn;
+  return d !== undefined && d.roads.length + d.walls.length + d.bridges.length + d.districts.length > 0;
+};
+
+/**
+ * The recipe as if neither the brush nor the pen had touched it, main rivers excepted: no stroke that stays put and
+ * no drawn feature at all. Null when there is neither.
+ */
 export function baselineRecipe(recipe: TownRecipe): TownRecipe | null {
-  if (!recipe.strokes.some(staysPut)) return null;
-  return { ...recipe, strokes: recipe.strokes.filter((stroke) => !staysPut(stroke)) };
+  if (!recipe.strokes.some(staysPut) && !hasDrawn(recipe)) return null;
+  const { drawn: _drawn, ...rest } = recipe;
+  return { ...rest, strokes: recipe.strokes.filter((stroke) => !staysPut(stroke)) };
 }
 
-/** Whether a point is where the painted run, and not the baseline, is the town. */
+/** Metres past a drawn feature inside which the drawn run is the town: a road's verge, the street beside a wall. */
+export const DRAWN_REACH = 60;
+
+/**
+ * The lines the DM drew, each with its own reach in metres: a road's or wall's polyline, a district's ring closed
+ * on itself, a bridge's span. Every kind is here, so one buffer serves them all.
+ */
+export function drawnLines(recipe: TownRecipe): { path: Point[]; reach: number }[] {
+  const d = recipe.drawn;
+  if (!d) return [];
+  const reach = DRAWN_REACH + SEAM;
+  return [
+    ...d.roads.map((r) => ({ path: r.points, reach })),
+    ...d.walls.map((w) => ({ path: w.closed ? [...w.points, w.points[0]] : w.points, reach })),
+    ...d.bridges.map((b) => ({ path: [b.from, b.to], reach })),
+    ...d.districts.map((x) => ({ path: [...x.ring, x.ring[0]], reach })),
+  ];
+}
+
+/** Whether a point is within reach of anything the DM drew by hand. */
+export function drawnReach(recipe: TownRecipe): (p: Point) => boolean {
+  const lines = drawnLines(recipe);
+  return ([x, y]) => lines.some(({ path, reach }) => path.length > 0 && nearestOnPolyline(path, x, y).distance <= reach);
+}
+
+/** Whether a point is where the painted or drawn run, and not the baseline, is the town. */
 export function reachOf(recipe: TownRecipe): (p: Point) => boolean {
-  const marks = recipe.strokes
-    .filter(staysPut)
-    .map((stroke) => ({ paths: stroke.paths, reach: (stroke.kind === "cliff" ? CLIFF_TAIL : 1) * stroke.radius + SEAM }));
-  return ([x, y]) => marks.some((mark) => mark.paths.some((path) => path.length > 0 && nearestOnPolyline(path, x, y).distance <= mark.reach));
+  // Each path with its box grown by the reach: a point outside the box is not near, and most points are asked about far from the paint.
+  const marks = recipe.strokes.filter(staysPut).flatMap((stroke) => {
+    const reach = (stroke.kind === "cliff" ? CLIFF_TAIL : 1) * stroke.radius + SEAM;
+    return stroke.paths
+      .filter((path) => path.length > 0)
+      .map((path) => ({
+        path,
+        reach,
+        x0: Math.min(...path.map((p) => p[0])) - reach,
+        x1: Math.max(...path.map((p) => p[0])) + reach,
+        y0: Math.min(...path.map((p) => p[1])) - reach,
+        y1: Math.max(...path.map((p) => p[1])) + reach,
+      }));
+  });
+  const drawn = drawnReach(recipe);
+  return (p) =>
+    marks.some((m) => p[0] >= m.x0 && p[0] <= m.x1 && p[1] >= m.y0 && p[1] <= m.y1 && nearestOnPolyline(m.path, p[0], p[1]).distance <= m.reach) || drawn(p);
 }
 
 /**
@@ -56,6 +104,8 @@ export type Link = (a: Point, b: Point) => Point[] | null;
 interface Piece {
   points: Point[];
   raw: number[];
+  /** The painted run's, not the baseline's. */
+  painted: boolean;
 }
 
 /**
@@ -75,7 +125,7 @@ function weave(plain: RawRoad, painted: RawRoad, link: Link, near: (p: Point) =>
   );
   const pieces: Piece[] = [];
   const take = (from: RawRoad, a: number, b: number) => {
-    if (b > a) pieces.push({ points: from.points.slice(a, b), raw: from.raw.slice(a, b) });
+    if (b > a) pieces.push({ points: from.points.slice(a, b), raw: from.raw.slice(a, b), painted: from === painted });
   };
   let at = 0;
   mine.forEach(([first, last], i) => {
@@ -93,11 +143,24 @@ function weave(plain: RawRoad, painted: RawRoad, link: Link, near: (p: Point) =>
     points = [];
     raw = [];
   };
-  for (const piece of pieces) {
+  const linked = new Map<string, Point[] | null>();
+  const joined = (a: Point, b: Point) => {
+    const key = `${a}|${b}`;
+    if (!linked.has(key)) linked.set(key, link(a, b));
+    return linked.get(key) ?? null;
+  };
+  /** A step the baseline took itself is its own; only what the paint came between is joined. */
+  const steppedBy = (from: Point, to: Point) =>
+    plain.points.some((p, i) => p[0] === from[0] && p[1] === from[1] && plain.points[i + 1]?.[0] === to[0] && plain.points[i + 1]?.[1] === to[1]);
+  pieces.forEach((piece, k) => {
     const from = points[points.length - 1];
-    // A step the baseline took itself is its own; only what the paint came between is joined.
-    const stepped = from && plain.points.some((p, i) => p[0] === from[0] && p[1] === from[1] && plain.points[i + 1]?.[0] === piece.points[0][0] && plain.points[i + 1]?.[1] === piece.points[0][1]);
-    const between = from && !stepped ? link(from, piece.points[0]) : [];
+    // A painted piece that no way leads to or from would be a road of its own in the middle of nowhere: it is left out.
+    const next = pieces[k + 1];
+    const cutIn = from === undefined || (!steppedBy(from, piece.points[0]) && joined(from, piece.points[0]) === null);
+    const cutOut = next === undefined || joined(piece.points[piece.points.length - 1], next.points[0]) === null;
+    if (piece.painted && pieces.length > 1 && cutIn && cutOut) return;
+    const stepped = from && steppedBy(from, piece.points[0]);
+    const between = from && !stepped ? joined(from, piece.points[0]) : [];
     // No way round: the road ends here, and the part past the paint is a road of its own.
     if (between === null) close();
     for (const p of between ?? []) {
@@ -106,7 +169,7 @@ function weave(plain: RawRoad, painted: RawRoad, link: Link, near: (p: Point) =>
     }
     points.push(...piece.points);
     raw.push(...piece.raw);
-  }
+  });
   close();
   return roads;
 }

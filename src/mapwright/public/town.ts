@@ -235,6 +235,10 @@ export interface Wall extends Dated {
   runs: Point[][];
   gates: Gate[];
   towers: Point[];
+  /** The id of the DM's drawn wall this is (drawnWalls.ts); absent for a wall the generator raised. */
+  drawnId?: string;
+  /** For a drawn stretch that stands in a ring the generator raised: that ring's number (it takes its date, and its gates seed its suburbs). */
+  follows?: number;
 }
 
 export type WardKind = "market" | "temple" | "castle" | "docks" | "crafts" | "slums" | "residential" | "suburb";
@@ -295,7 +299,7 @@ export interface Label {
 }
 
 export interface TownNote {
-  kind: "pin-unreachable" | "pin-in-water" | "road-dropped" | "gate-unmet" | "lock-in-water";
+  kind: "pin-unreachable" | "pin-in-water" | "road-dropped" | "gate-unmet" | "lock-in-water" | "bridge-dropped";
   ref: string;
 }
 

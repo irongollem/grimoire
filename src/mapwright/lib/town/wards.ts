@@ -5,7 +5,7 @@
 import { randRange, stage } from "@/mapwright/lib/hash";
 import { direction } from "@/mapwright/lib/trig";
 import { pointInRing, ringCentroid } from "@/mapwright/lib/town/geom";
-import { idAt, TOWN_HALF } from "@/mapwright/lib/town/params";
+import { idAt, TOWN_HALF, WALL_RINGS } from "@/mapwright/lib/town/params";
 import type { Frame, Ground, Nucleus } from "@/mapwright/lib/town/stageTypes";
 import {
   NEVER,
@@ -27,7 +27,7 @@ const JITTER = 80;
 /** Residential wards stop where the town does, and stand off the special seeds. */
 const EDGE_RAW = 1.3;
 const APART = 150;
-const OUTSIDE_GATE = 40;
+export const OUTSIDE_GATE = 40;
 const ACROSS_BRIDGE = 120;
 /** A river between a lot and a seed counts as this many extra metres. */
 const RIVER_PENALTY = 200;
@@ -57,9 +57,12 @@ const distance = (a: Point, b: Point) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0])
 
 function suburbSeeds(frame: Frame, walls: readonly Wall[]): Seeding[] {
   const out: Seeding[] = [];
-  const built = walls.filter((w) => w.born < NEVER);
-  const outermost = Math.max(...built.map((w) => w.ring));
-  for (const wall of built.filter((w) => w.ring === outermost)) {
+  // A drawn stretch beside a ring (ring numbers from WALL_RINGS.length) is no outer ring of its own: it is part of the
+  // ring it stands in, and its gates seed the suburbs the gates it replaced did.
+  const ringOf = (w: Wall) => w.follows ?? w.ring;
+  const built = walls.filter((w) => w.born < NEVER && ringOf(w) < WALL_RINGS.length);
+  const outermost = Math.max(...built.map(ringOf));
+  for (const wall of built.filter((w) => ringOf(w) === outermost)) {
     for (const gate of wall.gates) {
       const [tx, ty] = direction(gate.angle);
       // The gate's angle runs along the wall, so out is whichever normal leads away from the centre.

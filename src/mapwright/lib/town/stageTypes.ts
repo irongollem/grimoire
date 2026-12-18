@@ -107,6 +107,11 @@ export interface RawRoad {
   raw: number[];
   /** A name the site or the generator already gave it: "High", "Bridge", a road in from the land. */
   stem: string | null;
+  /**
+   * 0 trail to 3 avenue: a road the DM drew, which is that class from the founding and no better, whatever the
+   * town grows into (grading.ts). Absent for every road the generator laid.
+   */
+  drawnClass?: 0 | 1 | 2 | 3;
 }
 
 /** The segments of the roads, for streets and houses to keep clear of each other. spatial.ts makes it. */

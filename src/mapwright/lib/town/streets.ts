@@ -207,6 +207,8 @@ export function growStreets(input: { ctx: Context; arterials: readonly RawRoad[]
     if (target.distance < door.radius + 6) continue;
     const end = junction(target.segment, target.t);
     const bp = end.point;
+    // A great road that crosses a cliff by a stair is no place for a spur to join: the face is bare rock.
+    if (ground.cliff(bp[0], bp[1])) continue;
     const length = distance(door.at, bp);
     const inset = Math.max(0, door.radius - 4);
     const from: Point = [mx + ((bp[0] - mx) / length) * inset, my + ((bp[1] - my) / length) * inset];

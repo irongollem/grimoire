@@ -47,9 +47,12 @@ interface Thing {
   slack?: number;
   /** A thing with a body (a house, a lot, a field): compared whole, and only when all of it is beyond the reach. A line is compared point by point. */
   whole?: true;
+  /** What else about the thing must hold beyond the reach: a lot's ward kind, the town's crossing. */
+  tag?: string;
 }
 
 const TREE_SLACK = 40;
+const FIELD_SLACK = 60;
 function trees(model: TownModel, kind: (typeof TREE_KINDS)[number]): Thing[] {
   const all = model.outskirts.trees;
   const out: Thing[] = [];
@@ -62,6 +65,12 @@ function trees(model: TownModel, kind: (typeof TREE_KINDS)[number]): Thing[] {
 }
 
 const LAYERS: Record<string, (model: TownModel) => Thing[]> = {
+  // The town's own middle and its crossing: a stroke near the middle once moved the centre across the river (#1456).
+  frame: (m) => [{ id: "centre", born: 0, points: [m.centre], whole: true, tag: JSON.stringify(m.crossing) }],
+  ward: (m) => {
+    const kinds = new Map(m.wards.map((w) => [w.id, w.kind]));
+    return m.lots.map((l) => ({ id: l.id, born: l.born, points: l.ring, whole: true, tag: `${l.ward === null ? null : kinds.get(l.ward)}` }));
+  },
   building: (m) => m.buildings.map((b) => ({ id: b.id, born: b.born, points: b.parts.flatMap((p) => p.ring), whole: true })),
   lot: (m) => m.lots.map((l) => ({ id: l.id, born: l.born, points: l.ring, whole: true })),
   // By vertex, not by id: a road the paint cuts in two goes on as two roads, and the far part is still the baseline's.
@@ -70,7 +79,8 @@ const LAYERS: Record<string, (model: TownModel) => Thing[]> = {
     m.landmarks.map((l) => ({ id: l.id, born: l.stages[0].born, points: [l.at, ...l.stages.flatMap((s) => s.parts.flatMap((p) => p.ring))], whole: true })),
   square: (m) => m.squares.map((q) => ({ id: q.id, born: q.stages[0].born, points: q.stages.flatMap((s) => s.ring), whole: true })),
   wall: (m) => m.walls.map((w) => ({ id: w.id, born: w.born, points: w.runs.flat() })),
-  field: (m) => m.outskirts.fields.map((f) => ({ id: JSON.stringify(f.ring), born: f.born, points: f.ring, whole: true })),
+  // A field gives way to a lot the painted run put in: a lot's centre is inside the reach and its yard runs up to FIELD_SLACK past it.
+  field: (m) => m.outskirts.fields.map((f) => ({ id: JSON.stringify(f.ring), born: f.born, points: f.ring, whole: true, slack: FIELD_SLACK })),
   wood: (m) => trees(m, "wood"),
   lone: (m) => trees(m, "lone"),
   orchard: (m) => trees(m, "orchard"),
@@ -80,18 +90,18 @@ const LAYERS: Record<string, (model: TownModel) => Thing[]> = {
 const margin = (mark: Stroke) => (mark.kind === "cliff" ? mark.radius * CLIFF_TAIL : mark.radius) + MARGIN;
 
 /** What differs beyond every stroke's reach, among the things on the map at `born`: one line a layer with the count. */
-export function farChanges(plain: TownModel, painted: TownModel, marks: readonly Stroke[], born: number, only?: readonly string[]): string[] {
+export function farChanges(plain: TownModel, painted: TownModel, marks: readonly Stroke[], born: number): string[] {
   const farBy = (extra: number) => ([x, y]: Point) =>
     marks.every((mark) => mark.paths.every((path) => path.length === 0 || nearestOnPolyline(path, x, y).distance > margin(mark) + extra));
   return Object.entries(LAYERS)
-    .filter(([layer]) => !only || only.includes(layer))
     .flatMap(([layer, of]) => {
       const farParts = (model: TownModel) =>
         new Map(
           of(model)
             .filter((thing) => thing.born <= born)
-            .map((thing) => [thing.id, thing.whole ? (thing.points.every(farBy(thing.slack ?? 0)) ? thing.points : []) : thing.points.filter(farBy(thing.slack ?? 0))] as const)
-            .filter(([, points]) => points.length > 0),
+            .map((thing) => [thing.id, thing.whole ? (thing.points.every(farBy(thing.slack ?? 0)) ? thing.points : []) : thing.points.filter(farBy(thing.slack ?? 0)), thing.tag] as const)
+            .filter(([, points]) => points.length > 0)
+            .map(([id, points, tag]) => [id, [points, tag]] as const),
         );
       const before = farParts(plain);
       const after = farParts(painted);
@@ -165,6 +175,40 @@ function gridOf(model: TownModel) {
     }
   }
   return cells;
+}
+
+/** The longest step of any wall, the places two walls cross, and the houses a wall runs through (as `wall > house`). */
+export function wallClashes(model: TownModel): { longest: number; crossings: string[]; throughHouses: string[] } {
+  const segs = model.walls.flatMap((w) => w.runs.flatMap((run) => run.slice(1).map((q, i) => ({ id: w.id, p: run[i], q, at: i }))));
+  const longest = Math.max(0, ...segs.map(({ p, q }) => Math.sqrt((q[0] - p[0]) * (q[0] - p[0]) + (q[1] - p[1]) * (q[1] - p[1]))));
+  const crossings: string[] = [];
+  for (let i = 0; i < segs.length; i++) {
+    for (let j = i + 1; j < segs.length; j++) {
+      // Neighbours on one wall share a point; only a wall meeting itself or another counts.
+      if (segs[i].id === segs[j].id && Math.abs(i - j) <= 1) continue;
+      if (segmentsCross(segs[i].p, segs[i].q, segs[j].p, segs[j].q)) crossings.push(`${segs[i].id} x ${segs[j].id} at ${segs[i].p}`);
+    }
+  }
+  const cells = gridOf(model);
+  const hit = new Set<string>();
+  for (const { id, p, q } of segs) {
+    for (let cx = Math.floor(Math.min(p[0], q[0]) / CELL); cx <= Math.floor(Math.max(p[0], q[0]) / CELL); cx++) {
+      for (let cy = Math.floor(Math.min(p[1], q[1]) / CELL); cy <= Math.floor(Math.max(p[1], q[1]) / CELL); cy++) {
+        for (const { id: house, ring } of cells.get(`${cx},${cy}`) ?? []) {
+          if (inside(ring, p) || inside(ring, q) || edges(ring).some(([r, t]) => segmentsCross(p, q, r, t))) hit.add(`${id} > ${house}`);
+        }
+      }
+    }
+  }
+  return { longest, crossings, throughHouses: [...hit].sort() };
+}
+
+/** The roads with a step longer than `over` metres: a straight chord laid across ground the paint left no street on. */
+export function roadsWithLongSteps(model: TownModel, over: number): string[] {
+  return model.roads
+    .filter((r) => r.points.slice(1).some((p, i) => (p[0] - r.points[i][0]) * (p[0] - r.points[i][0]) + (p[1] - r.points[i][1]) * (p[1] - r.points[i][1]) > over * over))
+    .map((r) => r.id)
+    .sort();
 }
 
 /** Pairs of buildings whose footprints overlap, as sorted id pairs. */

@@ -10,6 +10,7 @@
  */
 import { Heap } from "@/mapwright/lib/heap";
 import { nearestOnPolyline, nearestOnSegment } from "@/mapwright/lib/polyline";
+import { DRAWN_ROAD } from "@/mapwright/lib/town/drawnIds";
 import { pointInRing, ringCentroid } from "@/mapwright/lib/town/geom";
 import { NEVER, type Road, type TownModel } from "@/mapwright/public/town";
 import type { Pin, Point } from "@/mapwright/public/types";
@@ -106,8 +107,12 @@ interface Edge {
   through: boolean;
 }
 
-/** The great roads, which lead off the sheet and are drawn whether or not anyone lives beside them. */
-const isThrough = (road: Road) => road.kind === "arterial" || road.kind === "bridge";
+/**
+ * The great roads, which lead off the sheet and are drawn whether or not anyone lives beside them, and the roads
+ * the DM drew, which are there from the founding whatever stands beside them and which a street that joins one
+ * is served by.
+ */
+const isThrough = (road: Road) => road.kind === "arterial" || road.kind === "bridge" || road.id.startsWith(DRAWN_ROAD);
 
 function edgesOf(roads: readonly Road[]): { edges: Edge[]; nodes: number } {
   const ids = new Map<string, number>();

@@ -148,6 +148,14 @@ describe("a road on the baseline and on the painted ground", () => {
     expect(woven[1].raw).toEqual([0.5, 0.5, 0.5]);
   });
 
+  it("leaves out a stretch of the painted run that no way leads to or from, rather than a road of its own in the middle of the paint", () => {
+    // Bug: with no way round on either side, the painted detour stood alone as a road of two points joined to nothing (`~1`).
+    const plain = road("a", [300, 260, 220, 180, 100, 0, -100, -180, -220, -260]);
+    const painted = road("a", [300, 260, 220, 180, 90, 40, -90, -180, -220, -260]);
+    const woven = weaveRoads([plain], [painted], near, () => null);
+    expect(woven.map((r) => r.points.map(([x]) => x))).toEqual([[300, 260, 220, 180], [-180, -220, -260]]);
+  });
+
   it("is on the map from the same moment when its early end is cut off", () => {
     // Bug: a road whose first houses stood where the pond is, dated later by the cut, so the rest of it came and went with the population differently from the baseline.
     const plain = road("a", [0, 30, 60, 90, 300, 330, 360], [0.1, 0.1, 0.1, 0.2, 0.4, 0.5, 0.6]);

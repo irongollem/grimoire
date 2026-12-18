@@ -5,6 +5,7 @@
  */
 import { rand01, randInt, stage, type StageKey } from "@/mapwright/lib/hash";
 import { arcLengths } from "@/mapwright/lib/polyline";
+import { drawnDistrictLabels } from "@/mapwright/lib/town/drawnDistricts";
 import { ringCentroid, segmentHit } from "@/mapwright/lib/town/geom";
 import {
   BELT_NAMES,
@@ -16,10 +17,10 @@ import {
   TRADES,
   WARD_NAMES,
 } from "@/mapwright/lib/town/nameParts";
-import { idAt, MAX_BORN, quantise } from "@/mapwright/lib/town/params";
+import { idAt, MAX_BORN, quantise, WALL_RINGS } from "@/mapwright/lib/town/params";
 import { direction } from "@/mapwright/lib/trig";
 import type { Label, Landmark, Lot, Road, Square, Wall, Ward, WaterBody } from "@/mapwright/public/town";
-import type { Point, Seed } from "@/mapwright/public/types";
+import type { DrawnDistrict, Point, Seed } from "@/mapwright/public/types";
 
 const ST_TOWN = stage("town.names.town");
 const ST_RIVER = stage("town.names.river");
@@ -538,6 +539,7 @@ function districtLabels(
   wards: readonly Ward[],
   water: readonly WaterBody[],
   lots: readonly Lot[],
+  districts: readonly DrawnDistrict[],
 ): Label[] {
   const out: Label[] = [];
   const barriers = barriersOf(walls, water);
@@ -546,7 +548,8 @@ function districtLabels(
   };
 
   const housed = nearLots(lots.map((lot) => ringCentroid(lot.ring)), BELT_NEAR);
-  const rings = [...new Set(walls.map((w) => w.ring))]
+  // The rings the generator raised: a drawn stretch beside one is not a circle of its own.
+  const rings = [...new Set(walls.filter((w) => w.ring < WALL_RINGS.length).map((w) => w.ring))]
     .sort((a, b) => a - b)
     .flatMap((ring) => {
       const own = walls.filter((w) => w.ring === ring).sort((a, b) => byText(a.id, b.id));
@@ -598,15 +601,18 @@ function districtLabels(
 
   // No name is printed twice. Oldest first, so a later ward never renames an earlier one; a kind with no
   // name left goes unnamed.
-  const used = new Set<string>();
+  // The DM's own district names come first: a generated ward that would print one takes the next name.
+  const drawn = drawnDistrictLabels(districts, wards, lots, (centroids) => placeFromLots(centroids, barriers));
+  for (const entry of drawn.labels) add(entry.id, entry.born, entry.text, entry.ref, entry.at, entry.span);
+  const used = drawn.used;
   for (const ward of [...wards].sort((a, b) => a.born - b.born || byText(a.id, b.id))) {
     if (ward.kind === "market" || ward.kind === "residential") continue;
     const id = idAt(`district:${ward.kind}:`, ward.seed[0], ward.seed[1]);
     const names: readonly string[] = WARD_NAMES[ward.kind];
     const first = names.indexOf(pick<string>(names, seed, ST_WARD, ward.seed));
-    const text = names.map((_, k) => names[(first + k) % names.length]).find((name) => !used.has(name));
+    const text = names.map((_, k) => names[(first + k) % names.length]).find((name) => !used.has(name.toLowerCase()));
     if (text === undefined) continue;
-    used.add(text);
+    used.add(text.toLowerCase());
     const own = lots.filter((lot) => lot.ward === ward.id).map((lot) => ringCentroid(lot.ring));
     const placed = placeFromLots(own, barriers);
     if (placed) add(id, ward.born, text, ward.id, placed.at, placed.span);
@@ -641,6 +647,8 @@ export function makeLabels(input: {
   water: readonly WaterBody[];
   /** The final lots, so a ward is named where it was built. */
   lots: readonly Lot[];
+  /** The districts the DM drew, whose names beat the generated ones. */
+  districts?: readonly DrawnDistrict[];
 }): Label[] {
   const { seed, overrides } = input;
   const locked = input.locked ?? new Map<string, Label["texts"]>();
@@ -651,7 +659,7 @@ export function makeLabels(input: {
     ...streetLabels(seed, input.roads, input.stems, locked),
     ...landmarkLabels(seed, input.landmarks),
     ...squareLabels(input.squares, input.mainSquare, locked),
-    ...districtLabels(seed, input.centre, input.crossing, input.walls, input.wards, input.water, input.lots),
+    ...districtLabels(seed, input.centre, input.crossing, input.walls, input.wards, input.water, input.lots, input.districts ?? []),
   ];
   for (const entry of labels) {
     const held = locked.get(entry.id);

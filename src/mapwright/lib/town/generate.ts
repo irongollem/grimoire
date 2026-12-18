@@ -7,10 +7,14 @@
  * other date follows from that. Locked blocks are laid over the finished town (locks.ts).
  */
 import { arterials, LOCK_ROAD } from "@/mapwright/lib/town/arterials";
+import { holdDistricts } from "@/mapwright/lib/town/drawnDistricts";
+import { isDrawnCorridor, layDrawnWalls } from "@/mapwright/lib/town/drawnWalls";
+import { drawnRoads } from "@/mapwright/lib/town/drawnRoads";
 import { lockBorn, strandedLocks } from "@/mapwright/lib/town/lockSite";
 import { traceBlocks } from "@/mapwright/lib/town/blocks";
 import { buildHouses } from "@/mapwright/lib/town/buildings";
 import { weaveClaims, weaveOpenPlaces, weaveWalls } from "@/mapwright/lib/town/baselineWalls";
+import { weaveWards } from "@/mapwright/lib/town/baselineWards";
 import { clearSeam } from "@/mapwright/lib/town/seam";
 import { baselineRecipe, plainClock, reachOf, weaveHouses, weaveRoads } from "@/mapwright/lib/town/baseline";
 import { rankClock, type Clock } from "@/mapwright/lib/town/clock";
@@ -95,7 +99,55 @@ function toCentimetres<T>(value: T, keep: ReadonlySet<number>): T {
 }
 
 export function generateTown(recipe: TownRecipe): TownModel {
-  return townOnGround(recipe, makeGround(recipe), plainTown(recipe));
+  const ground = makeGround(recipe);
+  const baseline = plainTown(recipe);
+  // A town with nothing painted or drawn is its own baseline: grown once, it serves the next painted run too (the DM
+  // paints, then paints again, and the town beside the paint was not asked about).
+  if (baseline === null && recipe.locks.length === 0) {
+    const made = grow(recipe, ground, null);
+    kept(recipe, () => made);
+    const model = build(recipe, ground, null, [], made);
+    modelOf.set(made, model);
+    return model;
+  }
+  return townOnGround(recipe, ground, baseline);
+}
+
+/** The baselines' own towns, built when a painted run first asks for the wards they gave the ground beyond the paint. */
+const modelOf = new WeakMap<Grown, TownModel>();
+function baselineModel(grown: Grown): TownModel {
+  let model = modelOf.get(grown);
+  if (!model) modelOf.set(grown, (model = build(grown.recipe, grown.ground, null, grown.sited, grown)));
+  return model;
+}
+
+/** The last baselines grown, by recipe without its population (which only picks the moment): grown towns are not edited. */
+const BASELINES = 2;
+const baselines = new Map<string, Grown>();
+
+/** Every key sorted, so one recipe has one key however it was built. */
+function stable(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
+  if (value !== null && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    return `{${Object.keys(record).filter((k) => record[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${stable(record[k])}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+/** The baseline of a recipe grown already, or grown now by `make` and kept. */
+function kept(plain: TownRecipe, make: () => Grown): Grown {
+  const key = stable({ ...plain, population: 0 });
+  const held = baselines.get(key);
+  if (held) {
+    baselines.delete(key);
+    baselines.set(key, held);
+    return held;
+  }
+  const grown = make();
+  baselines.set(key, grown);
+  while (baselines.size > BASELINES) baselines.delete(baselines.keys().next().value as string);
+  return grown;
 }
 
 /** Everything the town grows from, up to the clock: what a painted run is held to outside the paint's reach. */
@@ -111,18 +163,24 @@ interface Grown {
   clock: Clock;
   /** The locks this town was sited round: a painted run is grown round the same ones. */
   sited: readonly TownLock[];
+  /** The ground this was grown on: the wards of a painted run are seeded from the baseline's, so far wards keep their kind. */
+  ground: Ground;
+  recipe: TownRecipe;
 }
 
 /** The town as if the brush had never touched it, grown whole; null when no stroke stays put (baseline.ts). */
 function plainTown(recipe: TownRecipe): { grown: Grown; near: (p: Point) => boolean } | null {
   const plain = baselineRecipe(recipe);
   if (!plain) return null;
-  const ground = makeGround(plain);
-  const first = grow(plain, ground, null);
-  // Grown as the same recipe without its strokes is: a lock the plain town leaves stranded is sited again here
-  // too, so the baseline, which is the town outside the paint, serves the lock whatever the paint is.
-  const stranded = plain.locks.length === 0 ? [] : strandedOf(plain.locks, build(plain, ground, null, [], first));
-  return { grown: stranded.length === 0 ? first : grow(plain, ground, null, stranded), near: reachOf(recipe) };
+  const grown = kept(plain, () => {
+    const ground = makeGround(plain);
+    const first = grow(plain, ground, null);
+    // Grown as the same recipe without its strokes is: a lock the plain town leaves stranded is sited again here
+    // too, so the baseline, which is the town outside the paint, serves the lock whatever the paint is.
+    const stranded = plain.locks.length === 0 ? [] : strandedOf(plain.locks, build(plain, ground, null, [], first));
+    return stranded.length === 0 ? first : grow(plain, ground, null, stranded);
+  });
+  return { grown, near: reachOf(recipe) };
 }
 
 const strandedOf = (locks: TownRecipe["locks"], town: TownModel) =>
@@ -136,7 +194,9 @@ function grow(
 ): Grown {
   const keep = numbersIn([recipe.pins, recipe.locks], new Set());
   const tuning = tune(recipe);
-  const frame = makeFrame({ recipe, ground, tuning });
+  // The town's middle, its crossing and its banks are the baseline's: a stroke that cuts the main river or lowers the
+  // ground by the crossing must not move the centre across the river and with it every ward and field (#1456).
+  const frame = baseline ? baseline.grown.frame : makeFrame({ recipe, ground, tuning });
   // Rounded here, ahead of everything that is drawn from them: a lock holds the landmarks as the model gave
   // them, centimetres, so a landmark generated fresh must stand on the same ones for the streets to meet it alike.
   const claimed = toCentimetres(holdClaims(claimLandmarks({ recipe, ground, frame }), recipe.locks, frame), keep);
@@ -144,7 +204,14 @@ function grow(
   const claims = baseline ? weaveClaims(baseline.grown.claims, claimed, baseline.near) : claimed;
   const land: LandContext = { recipe, tuning, ground, frame, claims };
   const first = arterials({ ...land, sited });
-  const great = baseline ? { ...first, roads: weaveRoads(baseline.grown.great.roads, first.roads, baseline.near, dryLine(ground)) } : first;
+  const laid = baseline ? { ...first, roads: weaveRoads(baseline.grown.great.roads, first.roads, baseline.near, dryLine(ground)) } : first;
+  // The DM's own roads and bridges join the great roads: streets meet them as they meet any road.
+  const drawn = drawnRoads(recipe, ground);
+  const great = {
+    roads: [...laid.roads, ...drawn.roads],
+    bridges: [...laid.bridges, ...drawn.bridges],
+    notes: [...laid.notes, ...drawn.notes],
+  };
   const settled = makeSettlement({ ...land, arterials: great.roads, sited });
   // The outer wall is sized for the town the plain ground holds, not for what a brush has taken from it.
   const settlement = baseline
@@ -152,9 +219,11 @@ function grow(
         ...settled,
         dwellingsBy: baseline.grown.settlement.dwellingsBy,
         openPlaces: weaveOpenPlaces(baseline.grown.settlement.openPlaces, settled.openPlaces, baseline.near),
+        // The suburbs the wards are seeded from stand where the baseline put them beyond the paint.
+        nuclei: [...baseline.grown.settlement.nuclei.filter((n) => !baseline.near([n.x, n.y])), ...settled.nuclei.filter((n) => baseline.near([n.x, n.y]))],
       }
     : settled;
-  const contour = contourWalls({
+  const generated = contourWalls({
     seed: recipe.seed,
     tuning,
     ground,
@@ -163,7 +232,9 @@ function grow(
     keepOut: wallKeepOut(claims, recipe.locks),
     pins: recipe.pins,
   });
-  const walls = baseline ? weaveWalls(baseline.grown.walls, contour, baseline.near) : contour;
+  // The generated rings are woven onto the baseline first, and the DM's walls are laid on what is left: a drawn wall
+  // cuts the ring where it stands and moves nothing else of it.
+  const walls = layDrawnWalls(baseline ? weaveWalls(baseline.grown.walls, generated, baseline.near) : generated, recipe.drawn?.walls ?? []);
   const context: Context = { ...land, settlement, walls };
 
   const grownStreets = growStreets({ ctx: context, arterials: great.roads });
@@ -173,18 +244,19 @@ function grow(
   const built = buildHouses({ ctx: context, roads: streets.roads });
   if (!baseline) {
     const houses = built;
-    return { tuning, frame, claims, great, settlement, walls, streets, houses, clock: rankClock(houses.buildings.map((b) => ({ id: b.id, raw: b.born }))), sited };
+    return { tuning, frame, claims, great, settlement, walls, streets, houses, clock: rankClock(houses.buildings.map((b) => ({ id: b.id, raw: b.born }))), sited, ground, recipe };
   }
   const woven = clearSeam(weaveHouses(baseline.grown.houses, built, baseline.near), streets.roads);
   const houses = { lots: woven.lots, buildings: woven.buildings };
   const clock = plainClock(baseline.grown.clock, houses.buildings, woven.fromPainted);
-  return { tuning, frame, claims, great, settlement, walls, streets, houses, clock, sited };
+  return { tuning, frame, claims, great, settlement, walls, streets, houses, clock, sited, ground, recipe };
 }
 
 /** The way from one end of a patch of paint to the other: straight if it is dry, else routed round. */
 const dryLine = (ground: Ground) => (a: Point, b: Point): Point[] | null => {
-  if (lineClear([a, b], (x, y) => ground.waterGap(x, y) >= DRY_GAP && !ground.cliff(x, y))) return [];
-  const path = routeOnGround({ ground, from: a, to: b, lod: 3 });
+  // Brushed forest is no way through either: a street is not laid across a patch the paint has made a wood.
+  if (lineClear([a, b], (x, y) => ground.waterGap(x, y) >= DRY_GAP && !ground.cliff(x, y) && !ground.brushedForest(x, y))) return [];
+  const path = routeOnGround({ ground, from: a, to: b, lod: 3, blocked: (x, y) => ground.brushedForest(x, y) });
   return path && path.length > 2 ? resample(path, 14).slice(1, -1) : path ? [] : null;
 };
 
@@ -263,10 +335,11 @@ function build(
   // The souls are those of the houses that stand, locked ones included.
   const dwellingBorn = buildings.map((b) => b.born).sort((a, b) => a - b);
 
-  const { wards, lots, blocks } = assignWards({
+  const laidWards = assignWards({
     seed: recipe.seed,
     frame,
-    ground,
+    // Seeded from the baseline's ground: a pond or a hill must not turn a slum seed 200 m off into a district of another kind.
+    ground: baseline ? baseline.grown.ground : ground,
     landmarks,
     walls: townWalls,
     lots: town.lots,
@@ -274,13 +347,18 @@ function build(
     lockRings: recipe.locks.map((lock) => lock.ring),
     nuclei: settlement.nuclei,
   });
+  const { wards, lots, blocks } = holdDistricts(
+    baseline ? weaveWards(baselineModel(baseline.grown), laidWards, baseline.near) : laidWards,
+    recipe.drawn?.districts ?? [],
+  );
 
   const outskirts = makeOutskirts({
     seed: recipe.seed,
     tuning,
     ground,
     frame,
-    settlement,
+    // The country is tilled and planted by the time the town arrives, and that is the baseline's beyond the paint.
+    settlement: baseline ? { ...settlement, raw: (x, y) => (baseline.near([x, y]) ? settlement.raw(x, y) : baseline.grown.settlement.raw(x, y)) } : settlement,
     claims,
     roads: streets.roads,
     buildings: houses.buildings,
@@ -309,6 +387,7 @@ function build(
     wards,
     water: ground.water,
     lots,
+    districts: recipe.drawn?.districts,
   });
 
   const model: TownModel = {
@@ -351,7 +430,8 @@ export function datedOuterRing(walls: Corridor[], settlement: Settlement, target
   if (target === null) return walls;
   const born = toBorn(outerRingRaw(settlement, target));
   if (born >= NEVER || born > MAX_BORN - 0.03) return walls;
-  return walls.map((wall) => (wall.ring === 2 ? { ...wall, born } : wall));
+  // A drawn stretch stands as late as the ring it is part of.
+  return walls.map((wall) => (wall.ring === 2 || (isDrawnCorridor(wall) && wall.follows === 2) ? { ...wall, born } : wall));
 }
 
 /**

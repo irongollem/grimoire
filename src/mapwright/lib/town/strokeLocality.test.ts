@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 import { generateTown } from "@/mapwright/lib/town/generate";
 import { ringCentroid } from "@/mapwright/lib/town/geom";
 import { lockBlock } from "@/mapwright/lib/town/locks";
-import { blockAround, farChanges, housesUnderRoads, overlappingHouses, pondsBesideGreatRoad, recipe, stroke, town } from "@/mapwright/lib/town/strokeKit";
+import { blockAround, farChanges, housesUnderRoads, overlappingHouses, pondsBesideGreatRoad, recipe, roadsWithLongSteps, stroke, town, wallClashes } from "@/mapwright/lib/town/strokeKit";
 import { bornForPopulation } from "@/mapwright/lib/town/params";
 import type { Point, TownStrokeKind } from "@/mapwright/public/types";
 
@@ -35,7 +35,7 @@ const turned = (offsets: Point[], quarters: number): Point[] =>
     return p;
   });
 
-const cases = SEEDS.flatMap((seed, n) =>
+const spread = SEEDS.flatMap((seed, n) =>
   KINDS.map(([name, kind, radius, offsets]) => ({
     name: `${name}, seed ${seed}`,
     seed,
@@ -43,16 +43,22 @@ const cases = SEEDS.flatMap((seed, n) =>
   })),
 );
 
-const TOWN_ONLY = ["building", "lot", "road", "landmark", "square", "wall"];
+/** Every kind painted beside the middle of the town, where it can cut the main river or take the market: the town's frame, wards and country must stay. */
+const BESIDE_MIDDLE: Point[] = [[-200, -150], [-150, -180]];
+const middle = [13, 99, 7, 21].flatMap((seed) =>
+  KINDS.map(([name, kind, radius]) => ({
+    name: `${name} beside the middle, seed ${seed}`,
+    seed,
+    marks: () => [stroke(seed, kind, Math.max(radius, 40), ...BESIDE_MIDDLE)],
+  })),
+);
+const cases = [...spread, ...middle];
 
 function changesAt(seed: number, marks: ReturnType<(typeof cases)[number]["marks"]>) {
   const painted = town(seed, marks);
   expect(painted).not.toEqual(town(seed));
-  // A hill is the one brush after which the far country differs: seed 13's ground.side flips on fields and woods a
-  // kilometre beyond it, whatever the town does, so the town itself is what is held for a hill.
-  const only = marks.some((mark) => mark.kind === "high") ? TOWN_ONLY : undefined;
   return POPULATIONS.flatMap((population) =>
-    farChanges(town(seed), painted, marks, bornForPopulation(population), only).map((line) => `at ${population}: ${line}`),
+    farChanges(town(seed), painted, marks, bornForPopulation(population)).map((line) => `at ${population}: ${line}`),
   );
 }
 
@@ -70,7 +76,11 @@ describe("a stroke leaves the town's growth alone beyond its reach", () => {
   it.each([
     ["a hill", 13, () => [stroke(13, "high", 80, [-260, 260], [-240, 280])]],
     ["a cleared patch", 7, () => [stroke(7, "clear", 40, [-290, -200], [-260, -220])]],
+    // Bug: a keep (seed 7, 481_-147) and a keep 136 m out (seed 99) gone, because the kind re-sited inside the paint replaced the far one.
+    ["a cleared patch beside the keep", 7, () => [stroke(7, "clear", 40, [100, -120], [140, -100])]],
   ] as const)("%s as the walls and landmarks first found it (seed %i)", (_name, seed, marks) => {
+    // Bug: a hill dammed the main river into two pieces and `ground.side` read only the near piece, so every field,
+    // wood and tree a kilometre away on that side flipped (seed 13: 5 fields, 1,185 wood trees, 16 lone trees).
     // Bug: a wall ring that moved 376 to 1,939 m and landmarks 67 to 353 m past the brush, because they were not woven.
     expect(changesAt(seed, marks())).toEqual([]);
   });
@@ -111,5 +121,28 @@ describe("the seam of a painted town is clean", () => {
     // Bug: the woven road (a chord across the town) through 15 houses (seed 7) and 10 (seed 99).
     const painted = town(seed, pondsBesideGreatRoad(seed));
     expect({ overlapping: overlappingHouses(painted), under: housesUnderRoads(painted) }).toEqual({ overlapping: [], under: [] });
+  });
+});
+
+describe("the walls of a painted town", () => {
+  it.each(cases)("$name: no step longer than the plain town's, no wall through a house, no wall across another", ({ seed, marks }) => {
+    // Bug: woven walls spliced with no join: a 113 to 118 m step where the plain town's longest is 87 (seeds 1456 and 7),
+    // a wall through a house (seed 13) and a wall across another (seed 1456).
+    const plain = wallClashes(town(seed));
+    const painted = wallClashes(town(seed, marks()));
+    expect({ longest: Math.round(painted.longest) <= Math.round(plain.longest), crossings: painted.crossings, throughHouses: painted.throughHouses }).toEqual({
+      longest: true,
+      crossings: plain.crossings,
+      throughHouses: plain.throughHouses,
+    });
+  });
+});
+
+describe("the streets of a painted town", () => {
+  it("lay no straight chord across a forest patch the paint made, where the plain town has none", () => {
+    // Bug: seed 7's street st-402_478_-425_489 went straight through the patch as one 182 m step, 16 to 101 m past the brush.
+    const marks = [stroke(7, "forest", 30, [-300, 200], [-270, 220])];
+    const plain = roadsWithLongSteps(town(7), 120);
+    expect(roadsWithLongSteps(town(7, marks), 120).filter((id) => !plain.includes(id))).toEqual([]);
   });
 });

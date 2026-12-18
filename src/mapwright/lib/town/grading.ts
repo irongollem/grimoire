@@ -59,12 +59,19 @@ function street(reached: number, outskirts: boolean): Dates {
   return dates;
 }
 
+/**
+ * A road the DM drew is its class from the founding on, at every vertex, and never a better one: the town's own
+ * reckoning of upgrades is not applied to it, so a lane drawn is a lane at a hamlet's size and a city's.
+ */
+const drawnDates = (drawn: 0 | 1 | 2 | 3): Dates => [0, 1, 2, 3].map((c) => (c <= drawn ? 0 : NEVER)) as Dates;
+
 export function gradeRoads(input: { roads: readonly RawRoad[]; toBorn: ToBorn; frame: Frame }): Road[] {
   const { roads, toBorn, frame } = input;
-  return roads.map(({ id, way, kind, points, raw }): Road => {
+  return roads.map(({ id, way, kind, points, raw, drawnClass }): Road => {
     const copy = points.map(([x, y]): Point => [x, y]);
     const great = kind === "arterial" || kind === "bridge";
     const dates = points.map(([x, y], i) => {
+      if (drawnClass !== undefined) return drawnDates(drawnClass);
       const place = frame.sBase(x, y);
       // A great road is older than the town, so its stored raw time says nothing: the ground decides.
       if (great) return arterial(toBorn(place), place <= MARKET_RAW);

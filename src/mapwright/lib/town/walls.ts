@@ -11,6 +11,7 @@ import {
   nearestOnSegment,
   resample,
 } from "@/mapwright/lib/polyline";
+import { isDrawnCorridor, thinnedTowers } from "@/mapwright/lib/town/drawnWalls";
 import { segmentHit } from "@/mapwright/lib/town/geom";
 import {
   bandOf,
@@ -704,7 +705,10 @@ export function gateWalls(input: {
       gates.push(gate);
     }
     gates.sort(byPlace);
-    const towers = corridor.runs.flatMap((run) => {
+    // The DM's wall is the DM's: its own material, and its towers thinned from the vertices they drew.
+    const drawn = isDrawnCorridor(corridor) ? corridor : null;
+    const towers = (drawn ? [thinnedTowers(corridor.runs)] : corridor.runs).flatMap((run) => {
+      if (drawn) return run.filter((v) => gates.every((g) => distance(g.at, v) > TOWER_CLEAR));
       const closed =
         run.length > 1 && distance(run[0], run[run.length - 1]) === 0;
       return (closed ? run.slice(0, -1) : run).filter((v) =>
@@ -714,10 +718,11 @@ export function gateWalls(input: {
     return {
       ring: corridor.ring,
       born: corridor.born,
-      kind: kindAt(corridor.born),
+      kind: drawn ? drawn.kind : kindAt(corridor.born),
       runs: corridor.runs,
       gates,
       towers,
+      ...(drawn ? { drawnId: drawn.drawnId, ...(drawn.follows !== null ? { follows: drawn.follows } : {}) } : {}),
     };
   });
 
