@@ -114,6 +114,17 @@ describe("useTownPreview", () => {
     expect(viewOf(5)).toBeNull();
   });
 
+  it("keeps a picture framed as a reopen would frame it, with the brush still out (bug: pins carried from a frame no reopen gives)", async () => {
+    const { preview } = host();
+    preview.open(recipe, { name: "Ashby", stored: false, units: "feet" });
+    ink.calls[0].resolve(reply(100));
+    await vi.waitFor(() => expect(preview.result.value).not.toBeNull());
+    preview.change({ strokes: [] });
+    void preview.png();
+    expect((ink.calls[2].job as unknown as { output: string; view: unknown }).output).toBe("png");
+    expect((ink.calls[2].job as unknown as { view: unknown }).view).toBeNull();
+  });
+
   it("stops the worker when the screen goes", () => {
     const { wrapper } = host();
     wrapper.unmount();

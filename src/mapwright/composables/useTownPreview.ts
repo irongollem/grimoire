@@ -146,7 +146,11 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
   async function png(): Promise<{ png: Blob; view: View; recipe: PlaceRecipe }> {
     const of = recipe.value;
     if (!of) throw new Error("There is no map to keep yet.");
+    // A reopened recipe frames on the town, so a kept picture never carries the frame held for painting.
+    const painting = held !== null;
+    held = null;
     const answer = await client.render(job(of, "png", "final"));
+    if (painting) void draw();
     if (!answer.png) throw new Error("The map could not be saved as a picture.");
     return { png: answer.png, view: answer.view, recipe: of };
   }

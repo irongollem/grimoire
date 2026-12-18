@@ -107,18 +107,6 @@ const COVER = stage("terrain.cover");
 /** How wide, in noise units, the edge of a wood is between open ground and closed canopy. */
 const COVER_EDGE = 0.15;
 
-/**
- * A river is drawn source first, and the source is the high end. A DM paints it either way, so one drawn uphill
- * is turned round (every path, and the order of the paths): the lower end is the mouth. A tie keeps the drawing.
- */
-function turnDownhill(stroke: Stroke, height: (x: number, y: number) => number): Stroke {
-  const first = stroke.paths[0]?.[0];
-  const lastPath = stroke.paths[stroke.paths.length - 1];
-  const last = lastPath?.[lastPath.length - 1];
-  if (!first || !last || !(height(first[0], first[1]) < height(last[0], last[1]))) return stroke;
-  return { ...stroke, paths: stroke.paths.map((path) => path.slice().reverse()).reverse() };
-}
-
 export function compileTerrain(spec: TerrainSpec, propose?: Proposal): Terrain {
   const { seed, profile } = spec;
   const octaves: FbmSpec = { top: profile.top, bottom: profile.bottom, gain: profile.gain };
@@ -166,10 +154,7 @@ export function compileTerrain(spec: TerrainSpec, propose?: Proposal): Terrain {
       settled.apply(point, x, y);
       return point.height;
     };
-    strokes = compileStrokes(
-      spec.strokes.map((stroke) => (stroke.kind === "river" ? turnDownhill(stroke, before) : stroke)),
-      depths,
-    );
+    strokes = compileStrokes(spec.strokes, depths, before);
   } else {
     strokes = compileStrokes(spec.strokes, depths);
   }

@@ -46,8 +46,9 @@ export interface Stroke<K extends StrokeKind = StrokeKind> {
   kind: K;
   /**
    * The pen-down paths: one, plus one for each time the shape was extended. An area kind covers their union
-   * (they are not joined up; a path of one point is a dab). For "river" each runs on from the one before,
-   * source first. For "cliff" each is a cliff of its own (not joined), and the high ground lies to the left of
+   * (they are not joined up; a path of one point is a dab). For "river" paths whose ends meet
+   * (within the radius) run on as one channel, one ending on another's side flows into it, and paths that do not
+   * touch are channels of their own. For "cliff" each is a cliff of its own (not joined), and the high ground lies to the left of
    * the direction drawn, y pointing south.
    */
   paths: Point[][];

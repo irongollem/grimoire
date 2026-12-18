@@ -249,6 +249,18 @@ describe("undo and delete", () => {
   });
 });
 
+describe("Extend selected on the shape itself", () => {
+  it("dabs it larger", () => {
+    // Bug: a tap inside the selected lake only selecting it again, so it can never be dabbed bigger.
+    const { brush, drag, now } = setup([lake]);
+    drag([0, 0], [0, 0]);
+    brush.mode.value = "extend";
+    drag([20, 0], [20, 0]);
+    expect(now()).toEqual([{ ...lake, paths: [...lake.paths, [[20, 0]]] }]);
+    expect(brush.selectedId.value).toBe("lake");
+  });
+});
+
 describe("size", () => {
   it.each([
     ["water", 1, 40],

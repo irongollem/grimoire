@@ -5,7 +5,7 @@
  * Every height operation here is 1-Lipschitz in the height it receives (two samples never come out further
  * apart than they went in). The terrain relies on that to bound its level-of-detail error.
  */
-import { arcLengths, chaikin, nearestOnSegment, polylineBounds, subdivide } from "@/mapwright/lib/polyline";
+import { arcLengths, chaikin, nearestOnPolyline, nearestOnSegment, polylineBounds, subdivide } from "@/mapwright/lib/polyline";
 import type { Point, Rect, Stroke, StrokeKind } from "@/mapwright/public/types";
 
 export interface TerrainPoint {
@@ -149,15 +149,72 @@ const EFFECTS: Record<Exclude<StrokeKind, "cliff">, Effect> = {
   },
 };
 
-function courseOf(stroke: Stroke): Course | null {
-  const drawn: Point[] = [];
-  for (const path of stroke.paths) {
-    for (const point of path) {
-      const last = drawn[drawn.length - 1];
-      if (!last || point[0] !== last[0] || point[1] !== last[1]) drawn.push(point);
-    }
+/** A path without repeated points. */
+function distinct(path: readonly Point[]): Point[] {
+  const out: Point[] = [];
+  for (const point of path) {
+    const last = out[out.length - 1];
+    if (!last || point[0] !== last[0] || point[1] !== last[1]) out.push(point);
   }
-  if (drawn.length < 2) return null;
+  return out;
+}
+
+const gap = (a: Point, b: Point): number => {
+  const dx = a[0] - b[0];
+  const dy = a[1] - b[1];
+  return Math.sqrt(dx * dx + dy * dy);
+};
+
+/** The two lines as one, when an end of one is within `reach` of an end of the other; the closest pair of ends. */
+function joined(a: Point[], b: Point[], reach: number): Point[] | null {
+  const ends = [
+    { gap: gap(a[a.length - 1], b[0]), of: () => [...a, ...b] },
+    { gap: gap(a[0], b[b.length - 1]), of: () => [...b, ...a] },
+    { gap: gap(a[a.length - 1], b[b.length - 1]), of: () => [...a, ...[...b].reverse()] },
+    { gap: gap(a[0], b[0]), of: () => [...[...a].reverse(), ...b] },
+  ];
+  const best = ends.reduce((near, end) => (end.gap < near.gap ? end : near));
+  return best.gap <= reach ? distinct(best.of()) : null;
+}
+
+/**
+ * The channels of a river stroke: paths whose ends meet run on as one, and the rest stay apart, with no water
+ * between them. With `height` (the ground before any river), each channel is turned to run downhill, except that
+ * one ending on the side of another flows into it.
+ */
+function channelsOf(stroke: Stroke, height?: (x: number, y: number) => number): Point[][] {
+  const reach = stroke.radius;
+  let channels: Point[][] = [];
+  for (const path of stroke.paths) {
+    let line = distinct(path);
+    if (line.length === 0) continue;
+    for (let again = true; again; ) {
+      again = false;
+      for (let i = 0; i < channels.length; i++) {
+        const one = joined(channels[i], line, reach);
+        if (!one) continue;
+        line = one;
+        channels = channels.filter((_, at) => at !== i);
+        again = true;
+        break;
+      }
+    }
+    channels.push(line);
+  }
+  channels = channels.filter((channel) => channel.length >= 2);
+  if (!height) return channels;
+  return channels.map((channel) => {
+    const first = channel[0];
+    const last = channel[channel.length - 1];
+    const onAnother = ([x, y]: Point) =>
+      channels.some((other) => other !== channel && nearestOnPolyline(other, x, y).distance <= reach);
+    const meets = [onAnother(first), onAnother(last)];
+    const turn = meets[0] !== meets[1] ? meets[0] : height(first[0], first[1]) < height(last[0], last[1]);
+    return turn ? [...channel].reverse() : channel;
+  });
+}
+
+function courseOf(stroke: Stroke, drawn: readonly Point[]): Course {
   // Both steps are local, and the spacing is the brush's own: a river drawn further keeps its upper course.
   const points = chaikin(subdivide(drawn, stroke.radius / 2), 2);
   const along = arcLengths(points);
@@ -346,6 +403,8 @@ function outside(box: Rect, x: number, y: number): boolean {
 export function compileStrokes(
   strokes: readonly Stroke[],
   depths: StrokeDepths,
+  /** The ground before any river, which turns the DM's rivers downhill. Left out, a river runs as drawn. */
+  height?: (x: number, y: number) => number,
 ): {
   /** The rivers, less whatever a later mark dried out. */
   courses: readonly Course[];
@@ -370,21 +429,15 @@ export function compileStrokes(
       }
       continue;
     }
-    let course: Course | null = null;
-    let lines: Line[];
-    if (stroke.kind === "river") {
-      course = courseOf(stroke);
-      if (!course) continue;
-      lines = [course];
-    } else {
-      lines = stroke.paths.map((points) => ({ points, halfWidth: points.map(() => stroke.radius) }));
-    }
+    const channels = stroke.kind === "river" ? channelsOf(stroke, height).map((line) => courseOf(stroke, line)) : null;
+    const lines: Line[] =
+      channels ?? stroke.paths.map((points) => ({ points, halfWidth: points.map(() => stroke.radius) }));
     const mark = compile(stroke, lines);
     if (!mark) continue;
     compiled.push(mark);
     const after = compiled.length;
-    if (course) {
-      drawn.push({ after, course, lines: [] });
+    if (channels) {
+      for (const course of channels) drawn.push({ after, course, lines: [] });
     } else if (stroke.kind === "water" || stroke.kind === "sea") {
       // A dab is a line of one point, which the clipping drops.
       drawn.push({ after, lines: stroke.paths.map((path) => subdivide(path, stroke.radius)) });

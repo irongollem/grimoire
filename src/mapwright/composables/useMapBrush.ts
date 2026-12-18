@@ -151,12 +151,13 @@ export function useMapBrush(inputs: MapBrushInputs) {
   function tap(stroke: BrushDraft): void {
     const [x, y] = stroke.raw[0];
     const hit = strokeAt(inputs.strokes(), x, y, slop);
-    if (hit) {
+    // A line kind has no dab: fitPath answers null for one point.
+    const dab = fitPath([stroke.raw[0]], stroke.kind, stroke.radius);
+    // Extending, a tap on the shape being extended is paint: it is how a lake is dabbed larger.
+    if (hit && !(dab && hit.id === target)) {
       picked.value = hit.id;
       return;
     }
-    // A line kind has no dab: fitPath answers null for one point.
-    const dab = fitPath([stroke.raw[0]], stroke.kind, stroke.radius);
     if (dab) paint(stroke, dab);
     // A dab onto the stroke being extended keeps it selected, or the next one would start a new shape.
     if (!dab || !target) picked.value = null;

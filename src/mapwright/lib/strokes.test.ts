@@ -236,7 +236,36 @@ describe("river courses", () => {
         ],
       ]),
     ];
-    expect(sample(gapped, 100, 0).height).toBe(-8);
+    // Extend selected, somewhere else: a second channel, and no ditch dug between the two.
+    expect(sample(gapped, 100, 0).height).toBe(20);
+    expect(compileStrokes(gapped, depths).courses).toHaveLength(2);
+  });
+
+  const paths = (...lines: Point[][]) => [extended("river", lines)];
+  const downEast = (x: number) => -x;
+  const ends = (course: { points: Point[] }) => [course.points[0], course.points[course.points.length - 1]];
+
+  it("joins a path drawn from either end of the river, whichever way it was drawn", () => {
+    // Bug: only "the next path starts where the last ended" joining, so an extension upstream is a second river.
+    const [course, more] = compileStrokes(paths([[100, 0], [200, 0]], [[100, 0], [0, 0]]), depths, downEast).courses;
+    expect(more).toBeUndefined();
+    expect(ends(course)).toEqual([[0, 0], [200, 0]]);
+  });
+
+  it("turns each separate channel downhill on its own", () => {
+    // Bug: one direction decided for the whole stroke, so the second river runs uphill.
+    const courses = compileStrokes(paths([[0, 0], [100, 0]], [[100, 300], [0, 300]]), depths, downEast).courses;
+    expect(courses.map(ends)).toEqual([[[0, 0], [100, 0]], [[0, 300], [100, 300]]]);
+  });
+
+  it("runs a tributary into the river it was drawn onto, mouth at the junction", () => {
+    // Bug: the branch chained onto the far end of the river, or flowing away from it because its foot is higher.
+    const courses = compileStrokes(
+      paths([[0, 0], [100, 0], [200, 0]], [[100, 0.5], [100, 200]]),
+      depths,
+      (x, y) => -x - y,
+    ).courses;
+    expect(courses.map((course) => ends(course)[1])).toEqual([[200, 0], [100, 0.5]]);
   });
 
   it.each<[string, Point[]]>([
