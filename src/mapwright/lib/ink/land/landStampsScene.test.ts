@@ -63,8 +63,9 @@ describe("what stands on a land, drawn", () => {
 
   it("is stable: one digest of the ink for each hand", () => {
     // Bug: a draw that reads a clock, a counter or an unseeded random, so a redraw changes the map. The numbers move
-    // with the generator (a change to the land's ground moves every one): re-pin them from this test's own output.
-    expect(HANDS.map((hand) => digest(as(hand).layers.ink))).toEqual(PINS);
+    // with the generator (a change to the land's ground moves every one): re-pin them from this test's own output. The
+    // names are left out: a stamp's pin should not move with a name.
+    expect(HANDS.map((hand) => digest(scene({ options: landOptions({ hand, labels: false }) }).layers.ink))).toEqual(PINS);
   });
 });
 

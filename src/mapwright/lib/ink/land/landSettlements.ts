@@ -62,7 +62,7 @@ export function placeSettlements(draw: LandDraw): Placed[] {
 const markRadius = (draw: LandDraw, tier: number): number => MARK[tier] * (1 + ZOOM_GAIN * 0.5 * smoothstep(1.5, 5, canvasScale(draw)));
 
 /** The box a place takes on the sheet, for the lettering to keep clear of. */
-function boxOf(draw: LandDraw, p: Placed): Box {
+export function boxOf(draw: LandDraw, p: Placed): Box {
   if (p.detailed) return { x0: p.x - p.r * 1.3, y0: p.y - p.r * (p.tier >= 2 ? 1.5 : 1), x1: p.x + p.r * 1.3, y1: p.y + p.r * 0.6 };
   const rr = markRadius(draw, p.tier) + 2;
   return { x0: p.x - rr, y0: p.y - rr, x1: p.x + rr, y1: p.y + rr };

@@ -1,0 +1,268 @@
+/*
+ * What a land may name at a year and a view (#1456, story 10): the places born by the year at the tier it has grown
+ * them to, the realms that exist, the seas, ranges and woods, the rivers the view is near enough to letter, the named
+ * passes and ruins, and, on a close region, the few hamlets nearest the middle. Each carries the size, face and tone
+ * it is lettered at and the way its spot is searched; none is ever shrunk. The list is bounded and sorted in the order
+ * the placer takes it: the greater first, the older before the younger, then by id.
+ */
+import { boxOf, placeSettlements } from "@/mapwright/lib/ink/land/landSettlements";
+import { hamletBoxes, hamletsIn } from "@/mapwright/lib/ink/land/landRegion";
+import {
+  featureFont,
+  featureRgb,
+  featureSize,
+  hamletFont,
+  hamletSize,
+  nearness,
+  placeFont,
+  placeSize,
+  realmFont,
+} from "@/mapwright/lib/ink/land/landLabelKit";
+import { realmShapes } from "@/mapwright/lib/ink/land/landRealmShape";
+import { riverLines } from "@/mapwright/lib/ink/land/landRiverLines";
+import type { LandDraw } from "@/mapwright/lib/ink/land/landTypes";
+import { graded } from "@/mapwright/lib/ink/moods";
+import { mix } from "@/mapwright/lib/ink/palette";
+import { ZONE_TONES } from "@/mapwright/lib/ink/land/landGroundWash";
+import type { LinePath } from "@/mapwright/lib/ink/streetSpots";
+import { letter } from "@/mapwright/lib/ink/textPath";
+import type { Box, FontSpec, LandLabelKind, Rgb } from "@/mapwright/lib/ink/types";
+import { DETAIL_WIDTH } from "@/mapwright/lib/land/detailParams";
+import { landAt } from "@/mapwright/lib/land/eras";
+import { clamp } from "@/mapwright/lib/town/params";
+import type { Point } from "@/mapwright/public/types";
+
+/** The most names a sheet is asked to place. */
+export const MOST_CANDIDATES = 400;
+/** Hamlets are named only on a view this narrow or narrower, and only this many, nearest the middle. */
+const HAMLET_NAMES_WIDTH = DETAIL_WIDTH * 0.375;
+const MOST_HAMLETS = 12;
+/** Rivers are lettered from this near, and only the ones that carry this much. */
+const RIVER_NEAR = 1.1;
+const RIVER_FLOW = 400;
+/** Units: a realm's name is set no smaller than this, and no larger than that. */
+const REALM_LEAST = 14;
+const REALM_MOST = 32;
+/** The share of a realm's long reach its name may fill. */
+const REALM_FILL = 0.9;
+
+export type Placing =
+  | { form: "beside"; box: Box }
+  | { form: "centred"; x: number; y: number }
+  | { form: "axis"; x: number; y: number; axes: (readonly [number, number])[] }
+  | { form: "along"; lines: LinePath[] };
+
+export interface LandCandidate {
+  id: string;
+  kind: LandLabelKind;
+  /** The order names are taken in: the greater first. */
+  weight: number;
+  born: number;
+  text: string;
+  font: FontSpec;
+  rgb: Rgb;
+  alpha: number;
+  /** Metres: keys the hand's letter jitter. */
+  anchor: Point;
+  /** The symbol the name stands beside, which it may stand close to. */
+  owner: string | null;
+  /** Where its letters must stand: a sea's name on water, a realm's mostly on land. Anywhere where absent. */
+  ground?: "water" | "land";
+  place: Placing;
+}
+
+/** What a land names, in the order of the placer's turns. */
+const WEIGHT = { capital: 100, city: 90, realm: 85, sea: 80, town: 70, range: 60, river: 55, peak: 52, wood: 50, desert: 50, mark: 40, village: 35, hamlet: 30 } as const;
+const PLACE_WEIGHT = [WEIGHT.village, WEIGHT.town, WEIGHT.city, WEIGHT.capital] as const;
+
+export interface Candidates {
+  list: LandCandidate[];
+  /** Names that cannot be set at a legible size and so are never offered to the placer. */
+  tooSmall: string[];
+}
+
+function places(draw: LandDraw, near: number, out: LandCandidate[]): void {
+  const { fonts, hand, mood } = draw;
+  for (const p of placeSettlements(draw)) {
+    const size = placeSize(p.tier, near);
+    if (size === null || p.s.name.trim() === "") continue;
+    out.push({
+      id: `place:${p.s.id}`,
+      kind: "place",
+      weight: PLACE_WEIGHT[p.tier],
+      born: p.s.born,
+      text: p.s.name,
+      font: placeFont(fonts, p.tier, size),
+      rgb: p.tier === 3 ? mood.tones.rubric : hand.ink,
+      alpha: 0.96,
+      anchor: [p.s.x, p.s.y],
+      owner: `place:${p.s.id}`,
+      place: { form: "beside", box: boxOf(draw, p) },
+    });
+  }
+}
+
+function hamlets(draw: LandDraw, near: number, out: LandCandidate[]): void {
+  const { view, fonts, hand } = draw;
+  if (view.width > HAMLET_NAMES_WIDTH) return;
+  const boxes = hamletBoxes(draw);
+  const nearest = hamletsIn(draw)
+    .map((h, i) => ({ h, box: boxes[i], d: (h.x - view.cx) * (h.x - view.cx) + (h.y - view.cy) * (h.y - view.cy) }))
+    .filter((e) => e.h.name.trim() !== "")
+    .sort((a, b) => a.d - b.d || (a.h.id < b.h.id ? -1 : 1))
+    .slice(0, MOST_HAMLETS);
+  for (const { h, box } of nearest) {
+    out.push({
+      id: `place:${h.id}`,
+      kind: "place",
+      weight: WEIGHT.hamlet,
+      born: h.born,
+      text: h.name,
+      font: hamletFont(fonts, hamletSize(near)),
+      rgb: hand.ink,
+      alpha: 0.9,
+      anchor: [h.x, h.y],
+      owner: `place:${h.id}`,
+      place: { form: "beside", box },
+    });
+  }
+}
+
+/** A realm's name in its zone's colour, darkened toward the ink, large and wide-set across its long axis. */
+function realms(draw: LandDraw, out: LandCandidate[], tooSmall: string[]): void {
+  const { sheet, model, fonts, measure, mood, hand, growth, view } = draw;
+  const shapes = realmShapes(model.grid);
+  for (const realm of landAt(model, growth).realms) {
+    const shape = shapes.get(realm.id);
+    const [mx, my] = realm.label;
+    if (realm.name.trim() === "" || !sheet.visible(mx, my, -0.1 * view.width)) continue;
+    const id = `realm:${realm.id}`;
+    // A realm that holds no ground has nothing to letter across.
+    if (!shape) {
+      tooSmall.push(id);
+      continue;
+    }
+    // The reach the name has along its axis, and the size the realm's own spread asks for, shrunk (never squashed) to fit.
+    const reach = sheet.len(shape.reach) * REALM_FILL;
+    const wanted = clamp(sheet.len(Math.sqrt(shape.area)) * 0.075, REALM_LEAST + 3, REALM_MOST);
+    const width = letter(realm.name, realmFont(fonts, wanted), measure).width;
+    const size = width > reach ? (wanted * reach) / width : wanted;
+    if (size < REALM_LEAST) {
+      tooSmall.push(id);
+      continue;
+    }
+    // On dark paper the ink is the light one, and a zone's tone needs more of it to be read.
+    const lit = hand.ink[0] + hand.ink[1] + hand.ink[2] > hand.paperRgb[0] + hand.paperRgb[1] + hand.paperRgb[2];
+    const tone = mix(graded(mood.mood.light, ZONE_TONES[realm.id % ZONE_TONES.length]), hand.ink, lit ? 0.8 : 0.58);
+    out.push({
+      id,
+      kind: "realm",
+      weight: WEIGHT.realm,
+      born: realm.born,
+      text: realm.name,
+      font: realmFont(fonts, size),
+      rgb: tone,
+      alpha: 0.78,
+      anchor: realm.label,
+      owner: null,
+      ground: "land",
+      place: { form: "axis", x: sheet.x(mx), y: sheet.y(my), axes: halfTilts(shape.cos, shape.sin) },
+    });
+  }
+}
+
+/** The realm's own lean, the half of it, and level: the leans its name is tried at, in that order. */
+function halfTilts(cos: number, sin: number): (readonly [number, number])[] {
+  const mid = Math.sqrt((1 + cos) / 2);
+  return [[cos, sin], [mid, sin / (2 * mid)], [1, 0]];
+}
+
+const FEATURE_LOOK = { sea: "sea", range: "range", peak: "peak", wood: "wood", desert: "desert" } as const;
+
+function features(draw: LandDraw, near: number, out: LandCandidate[]): void {
+  const { sheet, model, fonts, hand } = draw;
+  for (const f of model.features) {
+    if (f.name.trim() === "" || !sheet.visible(f.x, f.y, 0)) continue;
+    const look = FEATURE_LOOK[f.kind];
+    out.push({
+      id: `feature:${f.kind}:${f.name}`,
+      kind: f.kind === "sea" ? "sea" : "feature",
+      weight: WEIGHT[look],
+      born: 0,
+      text: f.name,
+      font: featureFont(fonts, look, featureSize(look, near)),
+      rgb: featureRgb(draw, look),
+      alpha: look === "sea" ? 0.82 : 0.92 * hand.inkAlpha,
+      anchor: [f.x, f.y],
+      owner: null,
+      ...(f.kind === "sea" ? { ground: "water" as const } : {}),
+      place: { form: "centred", x: sheet.x(f.x), y: sheet.y(f.y) },
+    });
+  }
+}
+
+function rivers(draw: LandDraw, near: number, out: LandCandidate[]): void {
+  if (near < RIVER_NEAR) return;
+  const { model, fonts } = draw;
+  for (const river of model.rivers) {
+    if (!river.name || river.brook || Math.max(...river.flow) < RIVER_FLOW) continue;
+    const lines = riverLines(draw, river);
+    if (lines.length === 0) continue;
+    out.push({
+      id: `river:${river.id}`,
+      kind: "river",
+      weight: WEIGHT.river,
+      born: 0,
+      text: river.name,
+      font: featureFont(fonts, "river", featureSize("river", near)),
+      rgb: featureRgb(draw, "river"),
+      alpha: 0.95,
+      anchor: river.points[Math.floor(river.points.length / 2)],
+      owner: null,
+      place: { form: "along", lines },
+    });
+  }
+}
+
+/** Named passes and ruins, small and italic, beside their marks. */
+function marks(draw: LandDraw, near: number, symbols: ReadonlyMap<string, Box>, out: LandCandidate[]): void {
+  const { model, fonts } = draw;
+  const named = [
+    ...model.passes.map((m, i) => ({ id: `pass:${i}`, m })),
+    ...model.ruins.map((m, i) => ({ id: `ruin:${i}`, m })),
+  ];
+  for (const { id, m } of named) {
+    const box = symbols.get(id);
+    if (!m.name || !box) continue;
+    out.push({
+      id: `mark:${id}`,
+      kind: "mark",
+      weight: WEIGHT.mark,
+      born: 0,
+      text: m.name,
+      font: featureFont(fonts, "mark", featureSize("mark", near)),
+      rgb: featureRgb(draw, "mark"),
+      alpha: 0.9,
+      anchor: [m.x, m.y],
+      owner: id,
+      place: { form: "beside", box },
+    });
+  }
+}
+
+/** The greater first, then the older, then by id; bounded, so a crowded view stays cheap. */
+export const byTurn = (a: LandCandidate, b: LandCandidate): number =>
+  b.weight - a.weight || a.born - b.born || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+export function landCandidates(draw: LandDraw, symbols: ReadonlyMap<string, Box>): Candidates {
+  const near = nearness(draw);
+  const list: LandCandidate[] = [];
+  const tooSmall: string[] = [];
+  places(draw, near, list);
+  hamlets(draw, near, list);
+  if (draw.options.zoning !== "off") realms(draw, list, tooSmall);
+  features(draw, near, list);
+  rivers(draw, near, list);
+  marks(draw, near, symbols, list);
+  return { list: list.sort(byTurn).slice(0, MOST_CANDIDATES), tooSmall };
+}

@@ -43,7 +43,7 @@ function houses(draw: LandDraw, hx: number, hy: number, scale: number): { x: num
 }
 
 /** The hamlets that exist at the year and stand in the view. */
-function hamletsIn(draw: LandDraw) {
+export function hamletsIn(draw: LandDraw) {
   const { sheet, growth } = draw;
   return (draw.detail?.hamlets ?? []).filter((h) => h.born <= growth && sheet.visible(h.x, h.y, 10 / sheet.k));
 }

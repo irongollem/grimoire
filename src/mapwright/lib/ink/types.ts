@@ -175,9 +175,12 @@ export interface Box {
   y1: number;
 }
 
+/** What a land's names are: a place, a realm, a sea, a river, a feature of the land (a range, a wood, a desert), a pass or a ruin. */
+export type LandLabelKind = "place" | "realm" | "sea" | "river" | "feature" | "mark";
+
 export interface PlacedLabel {
   id: string;
-  kind: Label["kind"] | "pin";
+  kind: Label["kind"] | LandLabelKind | "pin";
   text: string;
   font: FontSpec;
   rgb: Rgb;

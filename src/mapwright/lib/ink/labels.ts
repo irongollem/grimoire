@@ -392,7 +392,7 @@ function* spots(candidate: Candidate, lettering: Lettering): Generator<LaidGlyph
 }
 
 /** The hand's unsteady letters, the same for one label whatever the view. */
-function jittered(glyphs: LaidGlyph[], candidate: Candidate, sheet: Sheet, hand: HandSpec) {
+export function jittered(glyphs: LaidGlyph[], candidate: Pick<Candidate, "anchor">, sheet: Sheet, hand: HandSpec) {
   const [qx, qy] = [quantise(candidate.anchor[0]), quantise(candidate.anchor[1])];
   const { rotate, baseline, scale } = hand.glyphJitter;
   return glyphs.map((glyph, i) => {

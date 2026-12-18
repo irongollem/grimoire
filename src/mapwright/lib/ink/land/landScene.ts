@@ -11,6 +11,7 @@ import { proceduralFurniture } from "@/mapwright/lib/ink/furniture";
 import { fadeMask, grainTile, granulationTile, paperOps } from "@/mapwright/lib/ink/groundWash";
 import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
 import { landGroundWash } from "@/mapwright/lib/ink/land/landGroundWash";
+import { landLabelOps } from "@/mapwright/lib/ink/land/landLabelKit";
 import { landLabels, landRoads, landSettlements, landStamps } from "@/mapwright/lib/ink/land/landHooks";
 import { borderOps, coastOps, riverOps } from "@/mapwright/lib/ink/land/landLines";
 import type { LandDraw, LandSceneInput } from "@/mapwright/lib/ink/land/landTypes";
@@ -121,6 +122,8 @@ export function buildLandScene(input: LandSceneInput): InkScene {
   const placed = options.pins.map((pin) => ({ pin, x: sheet.x(pin.x), y: sheet.y(pin.y) }));
   obstacles.unshift(...proceduralFurniture.pins(sink, placed, obstacles, size, fonts, measure, mood.tones));
   const lettering = options.labels ? landLabels(draw, obstacles) : { placed: [], dropped: [] };
+  // The halos cut the linework, so this follows everything else on the ink layer.
+  landLabelOps(lettering.placed, sink, hand.paperRgb);
   if (options.furniture) proceduralFurniture.draw(sink, plan, hand, draw.pen, mood.tones.rubric, paint.ground ? mood.pigment("green") : null);
 
   const realms = new Set(model.realms.filter((realm) => realm.born <= growth).map((realm) => realm.id));
