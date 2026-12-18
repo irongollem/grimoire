@@ -4,7 +4,8 @@
  * before it is drawn, so a nave and its transept cross as one building. Enclosures are walls, drawn by the walls' own code. What a landmark is made of is read
  * from the part's role; nothing here knows a kind by name.
  */
-import { gapSkips, landmarkFalls, rubbleIn } from "@/mapwright/lib/ink/declineBuildings";
+import { gapSkips, rubbleIn } from "@/mapwright/lib/ink/declineBuildings";
+import { landmarkFalls } from "@/mapwright/lib/ink/decline";
 import { rand01, stage } from "@/mapwright/lib/hash";
 import type { Roofing } from "@/mapwright/lib/ink/inkRoofs";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
@@ -134,7 +135,7 @@ function drawPart(roofing: Roofing, landmark: Landmark, source: BuildingPart, in
     planks(roofing, ring, key);
   }
   const { decline } = roofing.input;
-  const gaps = fallen && decline ? gapSkips(sheet.seed, decline, `landmark:${landmark.id}:${index}`, ring.length, 0.5) : undefined;
+  const gaps = fallen && decline ? gapSkips(decline, `landmark:${landmark.id}:${index}`, ring.length, 0.5) : undefined;
   pen.edges(roofing.outline(ring), true, { id: "landmark", weight: look.weight, key }, gaps);
   if (fallen && detail !== "mini") rubbleIn(pen, sheet.seed, ring, (m) => sheet.x(m), (m) => sheet.y(m), 3, key);
   roofing.commit();
@@ -191,7 +192,7 @@ export function inkLandmarks(roofing: Roofing): void {
     if (stage.mound) drawMound(roofing, landmark, stage.mound);
     if (stage.enclosure) drawEnclosure(roofing, landmark, stage.enclosure);
     if (landmark.kind === "temple" && sheet.k > 1.1) drawGraves(roofing, landmark);
-    const fallen = landmarkFalls(sheet.seed, decline, landmark.id);
+    const fallen = landmarkFalls(decline, landmark.id);
     stage.parts.forEach((part, index) => drawPart(roofing, landmark, part, index, fallen));
   }
 }

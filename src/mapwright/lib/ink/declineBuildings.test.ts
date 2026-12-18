@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { falls, fallenShare, stillLit } from "@/mapwright/lib/ink/decline";
-import { gapSkips, houseState, landmarkFalls, patchRing } from "@/mapwright/lib/ink/declineBuildings";
+import { gapSkips, houseState, patchRing } from "@/mapwright/lib/ink/declineBuildings";
+import { landmarkFalls } from "@/mapwright/lib/ink/decline";
 import { NIGHT, digestOf, draw, idsIn, landmarkIdWhere, townOf } from "@/mapwright/lib/ink/declineKit";
-import { TEST_SEED, testTown } from "@/mapwright/lib/ink/testTown";
+import { testTown } from "@/mapwright/lib/ink/testTown";
 import { CULTURES, DECLINES, DEFAULT_MOOD, type Culture, type Hand } from "@/mapwright/public/ink";
 
 /** Recorded from the buildings' layers as they were before decline existed (testTown at t 1). */
@@ -62,19 +63,25 @@ describe("which houses fall", () => {
   it("follows the one answer in decline.ts: a shell is a house that falls, and the share grows with the step", () => {
     // Bug: a layer rolling its own dice, so a roof is gone and its window still lit.
     const ids = Array.from({ length: 400 }, (_, i) => `h${i}`);
-    const share = (decline: "waning" | "ruined" | "abandoned") => ids.filter((id) => falls(TEST_SEED, decline, id)).length / ids.length;
+    const share = (decline: "waning" | "ruined" | "abandoned") => ids.filter((id) => falls(decline, id)).length / ids.length;
     expect(share("waning")).toBeLessThan(share("ruined"));
     expect(share("ruined")).toBeLessThan(share("abandoned"));
     for (const id of ids) {
-      expect(houseState(TEST_SEED, "ruined", id) === "shell").toBe(falls(TEST_SEED, "ruined", id));
-      expect(houseState(TEST_SEED, "none", id)).toBe("whole");
+      expect(houseState("ruined", id) === "shell").toBe(falls("ruined", id));
+      expect(houseState("none", id)).toBe("whole");
     }
     expect(Math.abs(share("ruined") - fallenShare("ruined"))).toBeLessThan(0.08);
+    // Bug: a step's share changed (ruined 0.62 to 0.26) and every test above still held, since they compare the step to itself.
+    const many = Array.from({ length: 3000 }, (_, i) => `x${i}`);
+    const among = (decline: "waning" | "ruined" | "abandoned") => many.filter((id) => falls(decline, id)).length / many.length;
+    expect(Math.abs(among("waning") - 0.2)).toBeLessThan(0.03);
+    expect(Math.abs(among("ruined") - 0.62)).toBeLessThan(0.03);
+    expect(Math.abs(among("abandoned") - 0.92)).toBeLessThan(0.03);
   });
 
   it("makes a waning town's fallen houses patched, with a few already shells", () => {
     // Bug: a waning town drawn as a ruined one, or with no roof mended at all.
-    const states = Array.from({ length: 600 }, (_, i) => houseState(TEST_SEED, "waning", `h${i}`));
+    const states = Array.from({ length: 600 }, (_, i) => houseState("waning", `h${i}`));
     expect(states.filter((s) => s === "patched").length).toBeGreaterThan(40);
     expect(states.filter((s) => s === "shell").length).toBeLessThan(states.filter((s) => s === "patched").length);
     expect(states.filter((s) => s === "shell").length).toBeGreaterThan(0);
@@ -83,11 +90,11 @@ describe("which houses fall", () => {
   it("never makes a ring of wall all gaps, and gives the same gaps to the same house", () => {
     // Bug: a shell that vanishes (every edge fallen) or whose gaps move at a redraw.
     for (let i = 0; i < 200; i++) {
-      const skip = gapSkips(TEST_SEED, "abandoned", `h${i}`, 4);
+      const skip = gapSkips("abandoned", `h${i}`, 4);
       if (skip) expect(skip.some((s) => !s)).toBe(true);
-      expect(gapSkips(TEST_SEED, "abandoned", `h${i}`, 4)).toEqual(skip);
+      expect(gapSkips("abandoned", `h${i}`, 4)).toEqual(skip);
     }
-    const gaps = (decline: "ruined" | "abandoned") => Array.from({ length: 200 }, (_, i) => gapSkips(TEST_SEED, decline, `h${i}`, 4)?.filter(Boolean).length ?? 0).reduce((a, b) => a + b, 0);
+    const gaps = (decline: "ruined" | "abandoned") => Array.from({ length: 200 }, (_, i) => gapSkips(decline, `h${i}`, 4)?.filter(Boolean).length ?? 0).reduce((a, b) => a + b, 0);
     expect(gaps("abandoned")).toBeGreaterThan(gaps("ruined"));
   });
 
@@ -131,7 +138,7 @@ describe("a fallen house in plan", () => {
     // Bug: the plan deciding for itself which houses are shells.
     const ids = Array.from({ length: 48 }, (_, i) => `h${i}`);
     const inner = draw("surveyor", "human", townOf(ids), "ruined").spy.calls.filter((c) => c.stroke.id === "building-inner").length;
-    expect(inner).toBe(ids.filter((id) => falls(TEST_SEED, "ruined", id)).length);
+    expect(inner).toBe(ids.filter((id) => falls("ruined", id)).length);
   });
 
   it("mends a waning roof: the patch is there and the ridge is not", () => {
@@ -185,8 +192,8 @@ describe("a fallen landmark", () => {
     // Bug: a landmark that falls with the houses around it, or a temple lost while the town is only thinning.
     const ids = Array.from({ length: 800 }, (_, i) => i);
     const count = (of: (i: number) => boolean) => ids.filter(of).length;
-    const lm = (d: "waning" | "ruined" | "abandoned") => count((i) => landmarkFalls(TEST_SEED, d, `L${i}`));
-    const hs = (d: "waning" | "ruined" | "abandoned") => count((i) => falls(TEST_SEED, d, `h${i}`));
+    const lm = (d: "waning" | "ruined" | "abandoned") => count((i) => landmarkFalls(d, `L${i}`));
+    const hs = (d: "waning" | "ruined" | "abandoned") => count((i) => falls(d, `h${i}`));
     expect(lm("waning")).toBe(0);
     expect(lm("ruined")).toBeGreaterThan(0);
     expect(lm("ruined")).toBeLessThan(hs("ruined") * 0.6);
@@ -217,8 +224,8 @@ describe("lights in a decline", () => {
 
   it("asks the same question of a house in the lights as in the roofs", () => {
     // Bug: a shell with a lit window.
-    for (let i = 0; i < 300; i++) if (falls(TEST_SEED, "ruined", `h${i}`)) expect(stillLit(TEST_SEED, "ruined", `h${i}`)).toBe(false);
-    expect(stillLit(TEST_SEED, "none", "h1")).toBe(true);
+    for (let i = 0; i < 300; i++) if (falls("ruined", `h${i}`)) expect(stillLit("ruined", `h${i}`)).toBe(false);
+    expect(stillLit("none", "h1")).toBe(true);
   });
 
   it("lights fewer windows in the monk's elevation too", () => {

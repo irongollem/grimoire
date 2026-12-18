@@ -559,7 +559,7 @@ function drawBuildings(roofing: Roofing, town: TownModel): void {
     const weight: Weight = inCity || long >= (culture === "dwarven" ? MEDIUM : HEAVY) ? 2 : small && culture !== "dwarven" ? 0 : 1;
     const path = roofing.outline(part.ring, culture === "dwarven");
     const base = flat(part.ring).map((v, n) => (n % 2 === 0 ? sheet.x(v) : sheet.y(v)));
-    const state = decline ? houseState(sheet.seed, decline, building.id) : "whole";
+    const state = decline ? houseState(decline, building.id) : "whole";
     if (state === "shell") {
       // No roof, no shadow, no wash: the ground shows through the walls.
       roofing.erase(base);

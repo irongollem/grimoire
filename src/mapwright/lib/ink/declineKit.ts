@@ -2,7 +2,7 @@
  * What the decline tests share (#1456): a town of the houses and landmarks you name, the buildings' layers drawn
  * over it with a spy pen and a recording brush, and a digest of what they drew. Test only.
  */
-import { landmarkFalls } from "@/mapwright/lib/ink/declineBuildings";
+import { landmarkFalls } from "@/mapwright/lib/ink/decline";
 import { houseState, type HouseState } from "@/mapwright/lib/ink/declineBuildings";
 import { house, rect, townWith, SIZE } from "@/mapwright/lib/ink/cultureTestKit";
 import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
@@ -29,13 +29,13 @@ export interface Drawn {
 /** The ids `a0, a1, ...` whose house is in this state at this decline, the first `n` of them. */
 export function idsIn(state: HouseState, decline: Decline, n: number, prefix = "h"): string[] {
   const out: string[] = [];
-  for (let i = 0; out.length < n && i < 4000; i++) if (houseState(TEST_SEED, decline, `${prefix}${i}`) === state) out.push(`${prefix}${i}`);
+  for (let i = 0; out.length < n && i < 4000; i++) if (houseState(decline, `${prefix}${i}`) === state) out.push(`${prefix}${i}`);
   return out;
 }
 
 /** A landmark id that has fallen (or has not) at this decline. */
 export function landmarkIdWhere(fallen: boolean, decline: Decline): string {
-  for (let i = 0; i < 4000; i++) if (landmarkFalls(TEST_SEED, decline, `L${i}`) === fallen) return `L${i}`;
+  for (let i = 0; i < 4000; i++) if (landmarkFalls(decline, `L${i}`) === fallen) return `L${i}`;
   throw new Error("no such landmark id");
 }
 
@@ -49,8 +49,8 @@ export function townOf(ids: readonly string[]): TownModel {
   return town;
 }
 
-export function draw(hand: Hand, culture: Culture, town: TownModel, decline: Decline | undefined, mood: Mood = DEFAULT_MOOD, view = TEST_VIEW): Drawn {
-  const sheet = makeSheet(view, SIZE, TEST_SEED);
+export function draw(hand: Hand, culture: Culture, town: TownModel, decline: Decline | undefined, mood: Mood = DEFAULT_MOOD, view = TEST_VIEW, seed = TEST_SEED): Drawn {
+  const sheet = makeSheet(view, SIZE, seed);
   const spec = HAND_SPECS[hand];
   const spy = spyPen();
   const list = createOpList();

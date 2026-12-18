@@ -6,7 +6,7 @@ import { inkOvergrowth } from "@/mapwright/lib/ink/declineLand";
 import { inkBridges, inkRoads } from "@/mapwright/lib/ink/inkRoads";
 import { inkGround } from "@/mapwright/lib/ink/inkGround";
 import { inkWalls } from "@/mapwright/lib/ink/inkWalls";
-import { TEST_SEED, testTown } from "@/mapwright/lib/ink/testTown";
+import { testTown } from "@/mapwright/lib/ink/testTown";
 import type { Op } from "@/mapwright/lib/ink/types";
 import { DECLINES, HANDS, PAINTS, type Decline } from "@/mapwright/public/ink";
 import type { Bridge, TownModel, Wall } from "@/mapwright/public/town";
@@ -90,7 +90,7 @@ describe("a fallen wall", () => {
     // Bug: a roll that follows the order of the draw, so a pan or a redraw moves the gaps.
     const a = breakWall(inputOf("ruined").input, wall);
     expect(breakWall(inputOf("ruined", "monk").input, wall)).toEqual(a);
-    expect(falls(TEST_SEED, "ruined", "wall:0:0:0", 0.25)).toBe(falls(TEST_SEED, "ruined", "wall:0:0:0", 0.25));
+    expect(falls("ruined", "wall:0:0:0", 0.25)).toBe(falls("ruined", "wall:0:0:0", 0.25));
   });
 
   it("is drawn as fewer stone strokes and with stones where it broke", () => {

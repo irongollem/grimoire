@@ -5,13 +5,12 @@
  * `falls(...)` in `decline.ts` by the thing's id, never a roll of this file's own.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
-import { falls, isIntact, RESISTANCE } from "@/mapwright/lib/ink/decline";
+import { falls, isIntact, RESISTANCE, towerFalls } from "@/mapwright/lib/ink/decline";
 import { gridAt, insideRings } from "@/mapwright/lib/ink/inkGeometry";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import type { DrawInput, OpSink } from "@/mapwright/lib/ink/types";
 import { quantise } from "@/mapwright/lib/town/params";
 import { direction } from "@/mapwright/lib/trig";
-import type { Decline } from "@/mapwright/public/ink";
 import type { Wall } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
 
@@ -25,10 +24,6 @@ export const WALL_PIECE = 24;
 const WANING_GAPS = 2;
 /** A piece within this share of a piece's length of a gate stands: the gate stays recognisable longest. */
 const GATE_KEEP = 0.9;
-/** How well scrub, trees and road tufts hold out against `falls`: high, so only a share of the free ground grows over. */
-const SCRUB_RESISTANCE = 0.85;
-const TREE_RESISTANCE = 0.9;
-const TUFT_RESISTANCE = 0.73;
 /** Metres between candidate places for scrub and trees, least. */
 const CELL = 12;
 /** Metres a free place keeps from a road's centre line, before the crown's own radius. */
@@ -73,7 +68,7 @@ export interface BrokenWall {
 
 /** A wall with the pieces that fell taken out; `falls` by piece id, and the pieces by a gate stand. */
 export function breakWall(input: DrawInput, wall: Wall): BrokenWall {
-  const { sheet, decline } = input;
+  const { decline } = input;
   const runs: Point[][] = [];
   const rubble: Point[] = [];
   let gaps = 0;
@@ -82,7 +77,7 @@ export function breakWall(input: DrawInput, wall: Wall): BrokenWall {
     const gone = pieces.map((piece, i) => {
       const [mx, my] = piece[Math.floor(piece.length / 2)];
       const gate = wall.gates.some(({ at }) => (at[0] - mx) * (at[0] - mx) + (at[1] - my) * (at[1] - my) < (GATE_KEEP * WALL_PIECE) * (GATE_KEEP * WALL_PIECE));
-      if (gate || !falls(sheet.seed, decline, `wall:${wall.ring}:${ri}:${i}`, RESISTANCE.wall)) return false;
+      if (gate || !falls(decline, `wall:${wall.ring}:${ri}:${i}`, RESISTANCE.wall)) return false;
       if (decline === "waning" && gaps >= WANING_GAPS) return false;
       gaps++;
       return true;
@@ -106,8 +101,8 @@ export function breakWall(input: DrawInput, wall: Wall): BrokenWall {
 }
 
 /** Whether a stone tower of this wall is a stump. */
-export function towerFell(input: DrawInput, wall: Wall, [x, y]: Point): boolean {
-  return falls(input.sheet.seed, input.decline, `wall:${wall.ring}:tower:${quantise(x)}_${quantise(y)}`, RESISTANCE.wall);
+export function towerFell(input: DrawInput, [x, y]: Point): boolean {
+  return towerFalls(input.decline, x, y);
 }
 
 /** A few stones lying where a wall broke or a tower fell. */
@@ -136,14 +131,7 @@ export function rubbleOps(input: DrawInput, sink: OpSink, at: readonly Point[], 
 
 /** Whether this bridge is broken: a span missing in the middle, a stump at each bank. */
 export function bridgeBroken(input: DrawInput, id: string): boolean {
-  return falls(input.sheet.seed, input.decline, `bridge:${id}`, RESISTANCE.bridge);
-}
-
-/** How far a road has faded into grass, 0 to 1: the tracks and lanes first, a ruined town keeps its streets. */
-export function roadFade(decline: Decline, cls: number): number {
-  if (decline === "abandoned") return [0.85, 0.7, 0.5, 0.35][cls] ?? 0;
-  if (decline === "ruined") return [0.6, 0.4, 0, 0][cls] ?? 0;
-  return 0;
+  return falls(input.decline, `bridge:${id}`, RESISTANCE.bridge);
 }
 
 /** Grass tufts on the edges of the roads that are fading, as discs of green ink. */
@@ -160,7 +148,7 @@ export function tuftOps(input: DrawInput, sink: OpSink, run: Float32Array, id: s
       const x = ax + ((bx - ax) * s) / (span || 1);
       const y = ay + ((by - ay) * s) / (span || 1);
       const [qx, qy] = [Math.round(x), Math.round(y)];
-      if (!falls(sheet.seed, decline, `${id}:tuft:${qx}_${qy}`, TUFT_RESISTANCE)) continue;
+      if (!falls(decline, `${id}:tuft:${qx}_${qy}`, RESISTANCE.tuft)) continue;
       const across = (rand01(sheet.seed, TUFT, qx, qy) - 0.5) * 3.2 * fade;
       const nx = -(by - ay) / (span || 1);
       const ny = (bx - ax) / (span || 1);
@@ -175,7 +163,7 @@ export function tuftOps(input: DrawInput, sink: OpSink, run: Float32Array, id: s
 
 /** A garden or a field gone to scrub: by the id of the lot or the field. */
 export function scrubbed(input: DrawInput, id: string): boolean {
-  return falls(input.sheet.seed, input.decline, id, 0);
+  return falls(input.decline, id, 0);
 }
 
 /** Tufts of scrub in a ring of metres, a few for a garden: at the hand's own green. */
@@ -298,8 +286,8 @@ export function inkOvergrowth(input: DrawInput, sink: OpSink): void {
   const bigTrees = decline === "abandoned";
   for (let cy = rangeY[0]; cy <= rangeY[1]; cy++) {
     for (let cx = rangeX[0]; cx <= rangeX[1]; cx++) {
-      const grows = falls(sheet.seed, decline, `scrub:${cx}_${cy}`, SCRUB_RESISTANCE);
-      const tree = falls(sheet.seed, decline, `tree:${cx}_${cy}`, TREE_RESISTANCE);
+      const grows = falls(decline, `scrub:${cx}_${cy}`, RESISTANCE.scrub);
+      const tree = falls(decline, `tree:${cx}_${cy}`, RESISTANCE.tree);
       if (!grows && !tree) continue;
       const x = (cx + 0.15 + 0.7 * rand01(sheet.seed, SCRUB, cx, cy, 0)) * size;
       const y = (cy + 0.15 + 0.7 * rand01(sheet.seed, SCRUB, cx, cy, 1)) * size;

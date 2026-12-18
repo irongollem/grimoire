@@ -11,7 +11,7 @@ import { rand01, stage } from "@/mapwright/lib/hash";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
 import { cultureHouse, cultureOwns } from "@/mapwright/lib/ink/cultureStanding";
 import { frameOf, strokeOf, type HouseSpec, type Kit, type Standing } from "@/mapwright/lib/ink/standingFrame";
-import { falls, isIntact, RESISTANCE } from "@/mapwright/lib/ink/decline";
+import { falls, GAP_HOLDS, isIntact, RESISTANCE } from "@/mapwright/lib/ink/decline";
 import type { Roofing } from "@/mapwright/lib/ink/inkRoofs";
 import type { Pen, PenStroke, Pigment, Weight } from "@/mapwright/lib/ink/types";
 import { lerp, quantise } from "@/mapwright/lib/town/params";
@@ -32,31 +32,18 @@ export const plain = (decline: Decline | undefined): boolean => !decline || isIn
  * What has become of this house. A ruined or abandoned town's fallen houses are shells; a waning town's are patched,
  * and a few of those (the same `falls` asked once more, by another name) are shells already.
  */
-export function houseState(seed: Seed, decline: Decline | undefined, id: string): HouseState {
-  if (!decline || isIntact(decline) || !falls(seed, decline, id, RESISTANCE.house)) return "whole";
+export function houseState(decline: Decline | undefined, id: string): HouseState {
+  if (!decline || isIntact(decline) || !falls(decline, id, RESISTANCE.house)) return "whole";
   if (decline !== "waning") return "shell";
-  return falls(seed, decline, `${id}:gone`, RESISTANCE.house) ? "shell" : "patched";
+  return falls(decline, `${id}:gone`, RESISTANCE.house) ? "shell" : "patched";
 }
-
-/**
- * How well a landmark holds out at each step: waning never touches one, ruined takes about a quarter of them, abandoned
- * about three in four. They fall last, and the ones that fall keep their silhouette.
- */
-const LANDMARK_HOLDS: Record<Decline, number> = { none: 1, waning: 1, ruined: 0.6, abandoned: 0.25 };
-
-/** A fallen landmark, by its own resistance for the step. */
-export const landmarkFalls = (seed: Seed, decline: Decline | undefined, landmarkId: string): boolean =>
-  !!decline && !isIntact(decline) && falls(seed, decline, `landmark:${landmarkId}`, LANDMARK_HOLDS[decline]);
-
-/** How well a shell's wall holds out against the gap a run of it has lost: abandoned walls are mostly foundations. */
-const GAP_HOLDS: Record<Decline, number> = { none: 1, waning: 1, ruined: 0.55, abandoned: 0.4 };
 
 /**
  * Which edges of a ring have fallen out of the wall, by the id of the thing and the edge: some of them, never all, so
  * a shell is still a ring with gaps in it. Undefined when none is lost.
  */
-export function gapSkips(seed: Seed, decline: Decline, id: string, count: number, holds = GAP_HOLDS[decline]): boolean[] | undefined {
-  const skip = Array.from({ length: count }, (_, i) => falls(seed, decline, `${id}:gap${i}`, holds));
+export function gapSkips(decline: Decline, id: string, count: number, holds = GAP_HOLDS[decline]): boolean[] | undefined {
+  const skip = Array.from({ length: count }, (_, i) => falls(decline, `${id}:gap${i}`, holds));
   if (skip.every(Boolean)) skip[0] = false;
   return skip.some(Boolean) ? skip : undefined;
 }
@@ -228,7 +215,7 @@ export function drawPlanShell(roofing: Roofing, shell: PlanShell): void {
   const { path, key, ring } = shell;
   const wall: Weight = shell.weight < 2 ? ((shell.weight + 1) as Weight) : shell.weight;
   const stroke: PenStroke = { id: "building", weight: wall, key, ...(roofing.hue && { rgb: roofing.hue }) };
-  pen.edges(path, true, stroke, gapSkips(sheet.seed, decline, shell.id, ring.length));
+  pen.edges(path, true, stroke, gapSkips(decline, shell.id, ring.length));
   if (shell.city || shell.long < 5) return;
   // The wall's thickness: a second, finer line a step inside.
   let cx = 0;

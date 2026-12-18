@@ -193,7 +193,10 @@ export interface TitleBlock {
   name: string;
   /** "land" titles a land: its plate reads "Land" in place of a band of souls, and its scale bar counts miles or kilometres. */
   band: TownBand | "land";
+  /** The souls the plate counts: for a waning town, those left, not those the model housed. */
   souls: number;
+  /** The decline: a ruined or abandoned place's plate says what stands ("Ruins of a town"), not a count of souls. */
+  decline?: Decline;
   dateLine?: string;
 }
 

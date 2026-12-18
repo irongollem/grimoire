@@ -58,6 +58,16 @@ describe("furniture", () => {
     expect(initial).toMatchObject({ font: FONTS.quill.initial, rgb: [138, 43, 34] });
   });
 
+  it("says what stands: souls left when waning, ruins or abandoned otherwise", () => {
+    // Bug: a ruined town's plate still counting 600 souls, or a waning one counting the souls it had.
+    const said = (decline: TitleBlock["decline"], souls = 480) => words(drawn("quill", { ...village, souls, decline }).sink.layers.furniture);
+    expect(said("waning")).toContain("HarmereVillage of about 480 souls");
+    expect(said("ruined")).toContain("HarmereRuins of a village");
+    expect(said("abandoned")).toContain("HarmereAbandoned village");
+    expect(words(drawn("surveyor", { ...village, souls: 480, decline: "waning" }).sink.layers.furniture)).toContain("HARMEREVILLAGE·ABOUT480SOULS");
+    expect(said("ruined")).not.toContain("souls");
+  });
+
   it("leaves no empty date line", () => {
     // Bug: a town without a date drawing "undefined", or keeping the plate as tall as with one.
     const plain = drawn("quill", { name: "Harmere", band: "village", souls: 600 });

@@ -58,10 +58,10 @@ export function digestOf(scene: InkScene): string {
 }
 
 /** A layer's drawing input over the fixture (or another town) with a spy pen, and the list the ops go to. */
-export function inputOf(decline: Decline, hand: Hand = "surveyor", model: TownModel = testTown()) {
+export function inputOf(decline: Decline, hand: Hand = "surveyor", model: TownModel = testTown(), seed = TEST_SEED) {
   const spec = HAND_SPECS[hand];
   const mood = moodSpec(DEFAULT_MOOD, spec);
-  const sheet = makeSheet(TEST_VIEW, SIZE, TEST_SEED);
+  const sheet = makeSheet(TEST_VIEW, SIZE, seed);
   const pen = spyPen();
   const input: DrawInput = {
     town: townAt(model, 1), t: 1, sheet, hand: spec, mood, culture: "human", decline, pen,

@@ -3,8 +3,8 @@
  * casing first and then the erase of every fill, so junctions clean themselves. A bridge or ford is laid on top.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
-import { isIntact } from "@/mapwright/lib/ink/decline";
-import { bridgeBroken, roadFade, tuftOps } from "@/mapwright/lib/ink/declineLand";
+import { isIntact, roadFade } from "@/mapwright/lib/ink/decline";
+import { bridgeBroken, tuftOps } from "@/mapwright/lib/ink/declineLand";
 import { cityness } from "@/mapwright/lib/ink/hands";
 import { flat, isDraft, pathLength, pointAlong, ribbon, touches, viewRect, washShape } from "@/mapwright/lib/ink/inkGeometry";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";

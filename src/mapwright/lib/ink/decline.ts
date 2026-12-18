@@ -5,8 +5,15 @@
  * a house that is a shell in the roofs is a shell in its lights, its yard and its trees.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
+import { quantise } from "@/mapwright/lib/town/params";
 import type { Decline } from "@/mapwright/public/ink";
 import type { Seed } from "@/mapwright/public/types";
+
+/**
+ * What falls is a choice about the THING (its id or its place), never about the recipe's seed: a reroll of the seed
+ * with a house locked leaves that house standing or fallen exactly as it was. So every hash here uses this one seed.
+ */
+const FIXED: Seed = 0x0dec11e;
 
 /**
  * WHERE ROUND 2'S GENERATOR DECIDES WHICH THINGS FALL FIRST LATER. Today a thing falls by a hash of its id, so decline
@@ -22,10 +29,23 @@ const FALL = stage("ink.decline.fall");
 const SHARE: Record<Decline, number> = { none: 0, waning: 0.2, ruined: 0.62, abandoned: 0.92 };
 
 /**
- * How well a kind of thing holds out: a landmark's resistance 0.8 means it falls at a fifth of the ordinary share, so
- * a ruined temple is still a temple. 0 is an ordinary house; 1 never falls.
+ * How well a kind of thing holds out: a resistance of 0.8 falls at a fifth of the ordinary share. 0 is an ordinary
+ * house; 1 never falls. Scrub, trees and road tufts are the shares of free ground that grow over.
  */
-export const RESISTANCE = { house: 0, wall: 0.25, bridge: 0.15, landmark: 0.8 } as const;
+export const RESISTANCE = { house: 0, wall: 0.25, bridge: 0.15, scrub: 0.85, tree: 0.9, tuft: 0.73 } as const;
+
+/** How well a landmark holds out at each step: waning never touches one, ruined takes about a quarter, abandoned about 69%. */
+export const LANDMARK_HOLDS: Record<Decline, number> = { none: 1, waning: 1, ruined: 0.6, abandoned: 0.25 };
+
+/** How well a shell's wall holds out against the gap a run of it has lost: abandoned walls are mostly foundations. */
+export const GAP_HOLDS: Record<Decline, number> = { none: 1, waning: 1, ruined: 0.55, abandoned: 0.4 };
+
+/** How far a road has faded into grass, 0 to 1: the tracks and lanes first, a ruined town keeps its streets. */
+export function roadFade(decline: Decline, cls: number): number {
+  if (decline === "abandoned") return [0.85, 0.7, 0.5, 0.35][cls] ?? 0;
+  if (decline === "ruined") return [0.6, 0.4, 0, 0][cls] ?? 0;
+  return 0;
+}
 
 /** Whether the decline is the plain drawing. Every layer asks this first, so `none` costs nothing and changes nothing. */
 export const isIntact = (decline: Decline) => decline === "none";
@@ -36,10 +56,21 @@ export function fallenShare(decline: Decline, resistance = 0): number {
 }
 
 /** Whether the thing with this id, at this place, has fallen: the same answer in every layer and on every engine. */
-export function falls(seed: Seed, decline: Decline, id: string, resistance = 0): boolean {
+export function falls(decline: Decline, id: string, resistance = 0): boolean {
   if (isIntact(decline)) return false;
-  return rand01(seed, FALL, hashOf(id), 0) < fallenShare(decline, resistance);
+  return rand01(FIXED, FALL, hashOf(id), 0) < fallenShare(decline, resistance);
 }
+
+/** A landmark has fallen (kept its silhouette, breached), by its own resistance for the step. */
+export const landmarkFalls = (decline: Decline | undefined, landmarkId: string): boolean =>
+  !!decline && !isIntact(decline) && falls(decline, `landmark:${landmarkId}`, LANDMARK_HOLDS[decline]);
+
+/**
+ * Whether a stone tower of a town wall is a stump. One decision per tower, keyed by where it stands and nothing else,
+ * asked by the plan hands (a stump and rubble) and by the monk (no tower, rubble at its foot) alike.
+ */
+export const towerFalls = (decline: Decline | undefined, x: number, y: number): boolean =>
+  !!decline && falls(decline, `tower:${quantise(x)}_${quantise(y)}`, RESISTANCE.wall);
 
 /** A thing's id as a number, so the choice follows the id and not its place in a list. FNV-1a over the code units. */
 function hashOf(id: string): number {
@@ -57,8 +88,15 @@ const LIT_SHARE: Record<Decline, number> = { none: 1, waning: 0.55, ruined: 0.25
  * Whether a lit window may glow at the house or lamp with this id: a shell never, and the others a thinning share, so
  * a waning town has about half its lights and an abandoned one a few. Intact answers true without asking anything.
  */
-export function stillLit(seed: Seed, decline: Decline, id: string): boolean {
+export function stillLit(decline: Decline, id: string): boolean {
   if (!decline || isIntact(decline)) return true;
-  if (falls(seed, decline, id, RESISTANCE.house)) return false;
-  return rand01(seed, LIT, hashOf(id), 0) < LIT_SHARE[decline];
+  if (falls(decline, id, RESISTANCE.house)) return false;
+  return rand01(FIXED, LIT, hashOf(id), 0) < LIT_SHARE[decline];
+}
+
+/** Whether a landmark's windows glow at night: never a fallen one, and an abandoned town's great buildings are dim like its houses. */
+export function landmarkLit(decline: Decline | undefined, landmarkId: string): boolean {
+  if (!decline || isIntact(decline)) return true;
+  if (landmarkFalls(decline, landmarkId)) return false;
+  return rand01(FIXED, LIT, hashOf(`landmark:${landmarkId}`), 0) < LIT_SHARE[decline];
 }

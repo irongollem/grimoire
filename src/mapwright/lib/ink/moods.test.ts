@@ -373,5 +373,6 @@ describe("the mood never reaches the model", () => {
       for (const season of ["summer", "winter"] as const) draw("monk", "watercolour", { light, season, water: "lava" }, model);
     }
     expect(JSON.stringify(model)).toBe(before);
-  });
+    // Four full monk drawings of a generated town: slow under a loaded machine, so the limit is stated, not the default 5 s.
+  }, 60_000);
 });

@@ -121,14 +121,23 @@ function titleRuns(title: TitleBlock, fonts: FontSet, measure: TextMeasurer): { 
   const band = title.band.slice(0, 1).toUpperCase() + title.band.slice(1);
   const souls = `${grouped(title.souls)} souls`;
   // Print sets the line as a heading; a written hand says it as a sentence. A land has no souls to count.
+  const plain = title.band === "land" ? "" : title.band;
   const sentence =
     title.band === "land"
       ? fonts.subtitle.caps
         ? "Land  ·  its realms, roads and rivers"
         : "A land of realms, roads and rivers"
-      : fonts.subtitle.caps
-        ? `${band}  ·  ${souls}`
-        : `${band} of ${souls}`;
+      : title.decline === "ruined"
+        ? `Ruins of a ${plain}`
+        : title.decline === "abandoned"
+          ? `Abandoned ${plain}`
+          : title.decline === "waning"
+            ? fonts.subtitle.caps
+              ? `${band}  ·  about ${souls}`
+              : `${band} of about ${souls}`
+            : fonts.subtitle.caps
+              ? `${band}  ·  ${souls}`
+              : `${band} of ${souls}`;
   const subtitle = fitted(printed(sentence, fonts.subtitle), fonts.subtitle, measure, room);
   const date = title.dateLine ? fitted(title.dateLine, fonts.date, measure, room) : null;
 

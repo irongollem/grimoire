@@ -6,8 +6,8 @@
  * lanes run between them. Every house is either standing or in the wash under them, never neither.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
-import { fallenStanding, houseState, landmarkFalls } from "@/mapwright/lib/ink/declineBuildings";
-import { falls, RESISTANCE, stillLit } from "@/mapwright/lib/ink/decline";
+import { fallenStanding, houseState } from "@/mapwright/lib/ink/declineBuildings";
+import { landmarkFalls, landmarkLit, stillLit, towerFalls } from "@/mapwright/lib/ink/decline";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import { HEAVY_BELOW, KEPT_CLEAR, streetsOf, type Streets } from "@/mapwright/lib/ink/inkStreets";
 import { yardStandings } from "@/mapwright/lib/ink/cultureYard";
@@ -132,7 +132,7 @@ function placeHouse(
       chimney: roll(3) < 1 / 7,
       heavy: k < HEAVY_BELOW,
       culture,
-      ...(decline && !stillLit(seed, decline, building.id) && { dark: true }),
+      ...(decline && !stillLit(decline, building.id) && { dark: true }),
     };
   };
   const slid = (shift: number): Point => (fit ? [centre[0] + fit.n[0] * shift, centre[1] + fit.n[1] * shift] : centre);
@@ -194,6 +194,8 @@ function landmarkStanding(landmark: Landmark, sheet: Sheet, culture: Culture, de
   const least = kind === "church" ? (heavy ? 44 : 26) : heavy ? 32 : 18;
   const size = clamp(long * 1.2 * sheet.k, least, 52);
   const [cos] = direction(landmark.angle);
+  // A fallen landmark is dark, and in a thinning town the rest are dim like its houses; `dark` is read as the house is drawn.
+  const dark = !landmarkLit(decline, landmark.id);
   const spec: HouseSpec = {
     kind,
     x: sheet.x(centre[0]),
@@ -207,10 +209,11 @@ function landmarkStanding(landmark: Landmark, sheet: Sheet, culture: Culture, de
     chimney: false,
     heavy,
     culture,
+    ...(dark && { dark: true }),
   };
   const standing = houseStanding(spec, `landmark:${landmark.id}`, centre, true);
   // A fallen landmark is the same building with a breach in it, never a shell: a church keeps its tower.
-  out.push(landmarkFalls(sheet.seed, decline, landmark.id) ? fallenStanding(standing, { ...spec, dark: true }, "breached") : standing);
+  out.push(landmarkFalls(decline, landmark.id) ? fallenStanding(standing, spec, "breached") : standing);
 }
 
 /** Towers stand thinned by the elder rule along their wall, so a wide view does not make a picket fence. */
@@ -221,7 +224,7 @@ function towerStandings(owner: string, centres: readonly Point[], level: MonkLev
   for (const [mx, my] of thin(centres, (at) => at, apart)) {
     if (!sheet.visible(mx, my, 20)) continue;
     // A fallen tower is not drawn: the wall's own broken run is what the eye reads, and a missing tower is a gap in it.
-    if (decline && falls(sheet.seed, decline, `tower:${owner}:${quantise(mx)}_${quantise(my)}`, RESISTANCE.wall)) continue;
+    if (towerFalls(decline, mx, my)) continue;
     out.push(towerStanding(`tower:${owner}:${quantise(mx)}_${quantise(my)}`, [mx, my], sheet.x(mx), sheet.y(my), width, keyAt(mx, my, 3), sheet.k < HEAVY_BELOW));
   }
 }
@@ -286,7 +289,7 @@ export function planTown(input: DrawInput): MonkPlan {
         : null;
     if (placed) {
       const standing = houseStanding(placed.spec, `house:${building.id}`, placed.at);
-      const state = input.decline ? houseState(sheet.seed, input.decline, building.id) : "whole";
+      const state = input.decline ? houseState(input.decline, building.id) : "whole";
       out.push(state === "whole" ? standing : fallenStanding(standing, placed.spec, state));
       housed.push({ building, size: placed.spec.size });
     }
@@ -297,7 +300,7 @@ export function planTown(input: DrawInput): MonkPlan {
     if (!sheet.visible(landmark.at[0], landmark.at[1], landmark.radius + 20)) continue;
     landmarkStanding(landmark, sheet, input.culture, input.decline, out);
     const fence = landmark.stages[0].enclosure;
-    if (fence?.kind === "curtain") towerStandings(landmark.id, fence.towers, level, sheet, input.decline, out);
+    if (fence?.kind === "curtain") towerStandings(landmark.id, fence.towers, level, sheet, undefined, out);
   }
   for (const wall of town.walls) wallStandings(wall, level, sheet, input.decline, out);
   treeStandings(town, sheet, input.culture, out);

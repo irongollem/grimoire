@@ -337,7 +337,7 @@ export function inkWalls(input: DrawInput, sink: OpSink): void {
     const broken = breakWall(input, wall);
     inkWall(input, sink, { id: `wall:${wall.ring}`, runs: broken.runs, closed: false, centre: town.centre }, style);
     inkGate(input, sink, wall, style);
-    const stumps = style === "stone" ? wall.towers.filter((tower) => towerFell(input, wall, tower)) : [];
+    const stumps = style === "stone" ? wall.towers.filter((tower) => towerFell(input, tower)) : [];
     if (style === "stone") {
       inkTowers(input, sink, `wall:${wall.ring}:tower`, wall.towers.filter((tower) => !stumps.includes(tower)));
       inkTowers(input, sink, `wall:${wall.ring}:stump`, stumps, TOWER_RADIUS, STUMP);

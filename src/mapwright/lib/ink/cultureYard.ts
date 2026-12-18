@@ -272,7 +272,7 @@ export function inkCultureYards(roofing: Roofing, town: TownModel, t: number): v
       const spot = yardSpot(building, seed, r, taken, 0, lots.get(building.lot));
       if (!spot) continue;
       const sr = r * k;
-      if (decline && houseState(seed, decline, building.id) !== "whole") {
+      if (decline && houseState(decline, building.id) !== "whole") {
         // The garden of a house that has fallen has gone to scrub.
         scrubAt(pen, seed, sheet.x(spot[0]), sheet.y(spot[1]), Math.max(2, sr * 1.4), keyAt(spot[0], spot[1], 14));
         continue;
@@ -289,7 +289,7 @@ export function inkCultureYards(roofing: Roofing, town: TownModel, t: number): v
     const key = keyAt(spot[0], spot[1], 12);
     const units = r * k;
     if (units < SPECK) continue;
-    if (decline && houseState(seed, decline, building.id) !== "whole") {
+    if (decline && houseState(decline, building.id) !== "whole") {
       scrubAt(pen, seed, x, y, Math.max(2, units * 1.2), key);
       continue;
     }
@@ -371,7 +371,7 @@ export function yardStandings(input: DrawInput, houses: readonly { building: Bui
       const [x, y] = [sheet.x(spot[0]), sheet.y(spot[1])];
       const key = keyAt(spot[0], spot[1], 13);
       const id = `yard:${building.id}`;
-      const fallen = decline && houseState(seed, decline, building.id) !== "whole";
+      const fallen = decline && houseState(decline, building.id) !== "whole";
       const made = fallen ? scrubStanding(id, spot, x, y, r * 0.8, key) : culture === "elven" ? treeStanding(id, spot, x, y, r, key, "whole") : shrubStanding(id, spot, x, y, r * 0.8, key);
       if (grid.overlaps(made.box)) continue;
       thing = made;
