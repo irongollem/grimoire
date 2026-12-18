@@ -10,6 +10,9 @@ import type { HandSpec } from "@/mapwright/lib/ink/hands";
 import type { Pigment, Rgb } from "@/mapwright/lib/ink/types";
 import { DEFAULT_MOOD, type Light, type Mood, type Season } from "@/mapwright/public/ink";
 
+/** In spring a crown whose roll (0..1) is above this is in blossom: about two in five. */
+export const BLOSSOM_FROM = 0.6;
+
 export type PlainPigment = Exclude<Pigment, "paper">;
 
 /** The sheet at night, and the warm parchment its linework turns into. */
@@ -83,6 +86,8 @@ export interface MoodSpec {
   lit: { windows: number; lamps: number; glow: number; window: Rgb; lamp: Rgb; size: number };
   /** Trees without crowns. */
   bare: boolean;
+  /** The pale of a river's or lake's frozen margin in winter: frost-white at night. */
+  frost: Rgb;
   /** The ink of an ice crack: dark against pale ice by day, frost-white on the dark ice of night. */
   crack: Rgb;
   /** The ink of a bank, where the water makes it its own (lava's black-red); absent is the hand's. */
@@ -101,7 +106,7 @@ const scale = (c: Rgb, f: number): Rgb => [Math.round(c[0] * f), Math.round(c[1]
 
 /** The season's colours for the ground's greens: the pigment, the meadow and the waterside. */
 function greened(season: Season, c: Rgb): Rgb {
-  if (season === "spring") return mix(c, [146, 198, 98], 0.45);
+  if (season === "spring") return mix(c, [172, 216, 92], 0.62);
   if (season === "autumn") return mix(c, [196, 146, 74], 0.72);
   if (season === "winter") return mix(c, [214, 222, 218], 0.78);
   return c;
@@ -111,7 +116,7 @@ function seasoned(season: Season, name: PlainPigment): Rgb {
   const base = PIGMENTS[name];
   if (season === "summer") return base;
   if (name === "green") return greened(season, base);
-  if (season === "spring") return name === "straw" ? mix(base, [194, 206, 126], 0.35) : base;
+  if (season === "spring") return name === "straw" ? mix(base, [208, 224, 116], 0.55) : base;
   if (season === "autumn") {
     if (name === "straw") return mix(base, [216, 168, 88], 0.5);
     return name === "earth" ? mix(base, [206, 160, 108], 0.3) : base;
@@ -245,6 +250,7 @@ function build(mood: Mood, hand: HandSpec): MoodSpec {
     },
     deep: light === "night" ? NIGHT_DEEP : moodied.ink,
     ground: groundOf(mood, pigment),
+    frost: light === "night" ? [226, 238, 250] : [196, 224, 242],
     crack: light === "night" ? [236, 248, 255] : [38, 78, 116],
     snow: winter ? 0.72 : 0,
     snowTone: light === "night" ? NIGHT_SNOW_GROUND : graded(light, SNOW_GROUND),
@@ -279,6 +285,7 @@ function plain(hand: HandSpec): MoodSpec {
     tones: { water: WATER_INK, rubric: PIGMENTS.rubric, hot: HOT_PIN },
     deep: hand.ink,
     ground,
+    frost: [196, 224, 242],
     crack: WATER_INK,
     snow: 0,
     snowTone: SNOW_GROUND,

@@ -4,10 +4,10 @@
  * three dashed waterlines for the ruled hand, scattered ripples (dense near the banks) for the quill.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
-import { insideRings, isDraft, nestedWinding, openRing, touches, viewRect } from "@/mapwright/lib/ink/inkGeometry";
+import { insideRings, isDraft, nestedWinding, openRing, pathLength, pointAlong, touches, viewRect } from "@/mapwright/lib/ink/inkGeometry";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
-import type { DrawInput, OpSink, Weight } from "@/mapwright/lib/ink/types";
+import type { DrawInput, OpSink, Sheet, Weight } from "@/mapwright/lib/ink/types";
 import { arcLengths, chaikin } from "@/mapwright/lib/polyline";
 import { direction } from "@/mapwright/lib/trig";
 import { lerp, quantise } from "@/mapwright/lib/town/params";
@@ -18,6 +18,7 @@ import type { Point } from "@/mapwright/public/types";
 const RIPPLE = stage("ink.water.ripple");
 const CRACK = stage("ink.water.crack");
 const FLECK = stage("ink.water.fleck");
+const FROST = stage("ink.water.frost");
 /** Units of width below which a river is left plain: banks and water, nothing on it. */
 const NARROW = 24;
 
@@ -189,6 +190,64 @@ function bankLines(input: DrawInput, body: WaterBody): void {
   });
 }
 
+/** Metres of ice margin on a lake or sea, where the water lies still. */
+const STILL_MARGIN = 5;
+/** Units a margin is least drawn at, in the metre scale of a city sheet, and the least of a lake's above a river's. */
+const LEAST_MARGIN = { river: 3.2, still: 5.5 };
+/** A river's margin in metres: a little, and more the wider (so the slower) it runs, to a most. */
+const RIVER_MARGIN = { base: 1.4, perMetre: 0.12, most: 6 };
+/** Metres between the hatch ticks across a margin, where the paint lays no colour of its own to show it. */
+const FROST_TICK = 7;
+
+/** Units of frozen margin along a body's banks: wider on a lake than on a narrow, quick river, and never too fine to see. */
+function marginOf(body: WaterBody, sheet: Sheet): number {
+  const half = body.course?.halfWidth;
+  if (!half || !half.length) return Math.max(sheet.len(STILL_MARGIN), LEAST_MARGIN.still);
+  const width = (2 * half.reduce((sum, w) => sum + w, 0)) / half.length;
+  return Math.max(sheet.len(Math.min(RIVER_MARGIN.most, RIVER_MARGIN.base + RIVER_MARGIN.perMetre * width)), LEAST_MARGIN.river);
+}
+
+/**
+ * Winter on open water: the banks freeze first, a pale margin inside the water's edge (two passes, the outer
+ * faint, so it thins into the open water) and a few short ticks across it, which carry it on a sheet whose paint
+ * lays no colour. Water that is already ice or lava, and every other season, has none.
+ */
+function frozenBanks(input: DrawInput, body: WaterBody, sink: OpSink): void {
+  const { town, sheet, pen, mood } = input;
+  if (mood.mood.season !== "winter" || mood.mood.water !== "water") return;
+  const rect = viewRect(sheet, 30);
+  const area = waterArea(body);
+  if (!area.some((ring) => touches(rect, ring))) return;
+  const clip = shapeOf(area.map((ring) => sheet.ring(ring, 0)), true);
+  const margin = marginOf(body, sheet);
+  const lines = body.kind === "river" ? shoresOf(area, town.bounds) : body.banks;
+  lines.forEach((bank, index) => {
+    if (bank.length < 2 || !touches(rect, bank)) return;
+    const path = sheet.ring(chaikin(bank, 2), 0);
+    const shape = shapeOf([path], false);
+    // The strokes lie centred on the bank; the clip leaves what falls on the water.
+    for (const [share, alpha] of [[1, 0.5], [0.6, 0.75]] as const) {
+      sink.push("ink", { t: "stroke", shape, clip, rgb: mood.frost, alpha, width: 2 * margin * share, cap: "round", join: "round" });
+    }
+    const inward = landSide(bank, area);
+    const length = pathLength(path);
+    const step = Math.max(3, sheet.len(FROST_TICK));
+    for (let d = step / 2; d < length; d += step) {
+      const at = pointAlong(path, d);
+      const [ox, oy] = inward(at.ux, at.uy);
+      if (rand01(sheet.seed, FROST, quantise(at.x), quantise(at.y), index) > 0.65) continue;
+      const reach = margin * (0.45 + 0.4 * rand01(sheet.seed, FROST, quantise(at.x), quantise(at.y), 99));
+      pen.tick(at.x, at.y, at.x - ox * reach, at.y - oy * reach, {
+        id: `frost:${body.id}:${index}:${quantise(at.x)}_${quantise(at.y)}`,
+        weight: 0,
+        rgb: mood.waterInk,
+        alpha: 0.65,
+        key: keyAt(at.x, at.y, 3),
+      });
+    }
+  });
+}
+
 function waterlines(input: DrawInput, body: WaterBody): void {
   const { sheet, hand, pen, mood } = input;
   const { water } = mood.mood;
@@ -352,6 +411,7 @@ export function inkWater(input: DrawInput, sink: OpSink): void {
   const { town, hand, pen } = input;
   const draft = isDraft(input);
   for (const body of town.water) {
+    frozenBanks(input, body, sink);
     bankLines(input, body);
     surface(input, body, sink);
     if (body.kind !== "river" || !body.course) continue;

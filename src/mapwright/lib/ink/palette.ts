@@ -28,7 +28,7 @@ export const PIGMENTS: Record<Exclude<Pigment, "paper">, Rgb> = {
   rubric: [138, 43, 34],
   shadow: [43, 32, 25],
   russet: [176, 104, 52],
-  blossom: [236, 206, 208],
+  blossom: [248, 218, 228],
   snow: [236, 240, 246],
 };
 

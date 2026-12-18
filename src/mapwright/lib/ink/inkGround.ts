@@ -71,7 +71,7 @@ function relief(input: DrawInput, sink: OpSink): void {
 
 function fieldWash(shade: number, spring: boolean): { pigment: "straw" | "green" | "earth"; strength: number } {
   // Spring has more of the fields sown and coming up green.
-  if (spring && shade < 0.45) return { pigment: "green", strength: 0.3 };
+  if (spring && shade < 0.62) return { pigment: "green", strength: 0.42 };
   if (shade < 0.3) return { pigment: "straw", strength: 0.3 };
   if (shade < 0.62) return { pigment: "green", strength: 0.27 };
   return { pigment: "earth", strength: shade < 0.85 ? 0.22 : 0.12 };

@@ -144,7 +144,7 @@ function parseLand(raw: unknown): TownLand | undefined {
 
 function parseNames(raw: unknown): Record<string, string> | undefined {
   if (!isObject(raw)) return undefined;
-  const texts = Object.entries(raw).filter((e): e is [string, string] => typeof e[1] === "string");
+  const texts = Object.entries(raw).filter((e): e is [string, string] => typeof e[1] === "string" && e[1].trim() !== "");
   return Object.fromEntries(texts.slice(0, MAX_NAMES).map(([id, text]) => [id, text.slice(0, MAX_TEXT)]));
 }
 

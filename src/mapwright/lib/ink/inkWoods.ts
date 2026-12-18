@@ -5,6 +5,7 @@
  * a crown would be a dot, one crown stands for those of its patch of ground.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
+import { BLOSSOM_FROM } from "@/mapwright/lib/ink/moods";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
 import { TREE_STRIDE } from "@/mapwright/lib/ink/townIndex";
 import type { DrawInput, OpSink, Sheet, WashStroke } from "@/mapwright/lib/ink/types";
@@ -175,7 +176,20 @@ export function inkWoods(input: DrawInput, sink: OpSink): void {
   }
   // A share of crowns turns in autumn; a few blossom in spring.
   if (season === "autumn") wash("wood:russet", (c) => (c.roll > 0.3 && c.roll < 0.72 ? blob(c, 0.97) : null), { pigment: "russet", strength: 0.62 });
-  if (season === "spring") wash("wood:blossom", (c) => (c.roll > 0.84 ? blob(c, 0.82) : null), { pigment: "blossom", strength: 0.55 });
+  if (season === "spring") {
+    wash("wood:blossom", (c) => (c.roll > BLOSSOM_FROM ? blob(c, 0.9) : null), { pigment: "blossom", strength: 0.85 });
+    // Petals off the trees in bloom, on the ground round their feet.
+    const specks: number[] = [];
+    for (const c of crowns) {
+      if (c.roll <= BLOSSOM_FROM) continue;
+      for (let i = 0; i < 3; i++) {
+        const [dx, dy] = UNIT[Math.floor(rand01(sheet.seed, WOOD_CROWN, quantise(c.x), quantise(c.y), 1 + i) * POINTS)];
+        const out = c.r * (1.15 + 0.5 * rand01(sheet.seed, WOOD_CROWN, quantise(c.x), quantise(c.y), 9 + i));
+        specks.push(c.x + dx * out, c.y + dy * out, 0.55);
+      }
+    }
+    if (specks.length) sink.push("ink", { t: "discs", xyr: Float32Array.from(specks), rgb: mood.pigment("blossom"), alpha: 0.8 });
+  }
   const fine = Math.min(1, crowns[0].r / 5);
   sink.push("ink", {
     t: "stroke",

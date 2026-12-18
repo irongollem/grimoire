@@ -125,6 +125,16 @@ describe("useTownPreview", () => {
     expect((ink.calls[2].job as unknown as { view: unknown }).view).toBeNull();
   });
 
+  it("keeps the map in its mood, hand and paint (bug: a kept picture drawn in the default mood)", () => {
+    const { preview } = host();
+    const mood = { light: "night", season: "winter", water: "lava" } as const;
+    preview.open({ ...recipe, hand: "quill", paint: "ink", mood }, { name: "Oakford", units: "feet" });
+    void preview.png();
+    const job = ink.calls[ink.calls.length - 1].job as unknown as { output: string; options: { mood: unknown; hand: unknown; paint: unknown } };
+    expect(job.output).toBe("png");
+    expect([job.options.mood, job.options.hand, job.options.paint]).toEqual([mood, "quill", "ink"]);
+  });
+
   it("stops the worker when the screen goes", () => {
     const { wrapper } = host();
     wrapper.unmount();

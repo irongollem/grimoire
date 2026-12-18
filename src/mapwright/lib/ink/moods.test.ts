@@ -297,7 +297,7 @@ describe("water", () => {
 
   it("branches ice cracks: a crack has strokes off its joints", () => {
     // Bug: cracks that are single straight strokes, so none reads as a crack in a sheet of ice.
-    const strokes = crackStrokes("ice").flatMap((op) => subpathsOf(op.shape));
+    const strokes = crackStrokes("ice").flatMap((op) => subpathsOf(op.shape).map((path) => Array.from(path)));
     const joints = (path: readonly number[]) => Array.from({ length: path.length / 2 - 2 }, (_, i) => [path[2 + 2 * i], path[3 + 2 * i]]);
     const branches = strokes.filter((path, i) =>
       strokes.some((other, j) => j !== i && joints(other).some(([x, y]) => Math.hypot(x - path[0], y - path[1]) < 0.5)),

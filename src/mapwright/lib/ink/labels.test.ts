@@ -129,6 +129,33 @@ describe("placing labels", () => {
     expect(turns(TEST_VIEW).some(([, sin]) => sin !== 0)).toBe(true);
   });
 
+  it("drops a name with no letters, of every kind, and still places the rest", () => {
+    // Bug: a street named "" laid zero glyphs and placeLabels threw reading the middle glyph of none.
+    const sheet = makeSheet(TEST_VIEW, SIZE, TEST_SEED);
+    const candidates = labelCandidates(testTown(), 1, sheet, FONTS.surveyor);
+    const kinds = new Set(candidates.map((c) => c.kind));
+    expect([...kinds].sort()).toEqual(["district", "landmark", "square", "street", "water"]);
+    const blank = (c: (typeof candidates)[number], i: number) => ({ ...c, text: i % 2 === 0 ? "" : "   " });
+    const blanked = candidates.map((c, i) => (c.kind === "landmark" ? c : blank(c, i)));
+    const avoid = labelAvoid(testTown(), 1, sheet);
+    const hand = HAND_SPECS.surveyor;
+    const { placed, dropped } = placeLabels(blanked, [], sheet, fakeMeasurer, hand, avoid);
+    const named = candidates.filter((c) => c.kind === "landmark").map((c) => c.id);
+    expect(dropped).toEqual(expect.arrayContaining(candidates.filter((c) => c.kind !== "landmark").map((c) => c.id)));
+    expect(placed.map((l) => l.id).sort()).toEqual(placed.map((l) => l.id).filter((id) => named.includes(id)).sort());
+    expect(placed.length).toBeGreaterThan(0);
+  });
+
+  it("offers no candidate for a label whose text is blank", () => {
+    // Bug: a blank street name offered to be placed at all.
+    const points: Point[] = [[-100, 40], [100, 40]];
+    for (const text of ["", "  "]) {
+      const sheet = makeSheet(TEST_VIEW, SIZE, TEST_SEED);
+      expect(labelCandidates(wayOf(points, 3, text), 1, sheet, FONTS.surveyor)).toEqual([]);
+    }
+    expect(place(wayOf(points, 3, "")).placed).toEqual([]);
+  });
+
   it("reports a street too short for its name", () => {
     // Bug: a name run past the end of a stub of road, or lost with nobody told.
     const points: Point[] = [[0, 40], [6, 40]];
@@ -370,6 +397,30 @@ describe("naming big streets along their curve", () => {
     expect(lane.dropped).toEqual([]);
     const zig: Point[] = Array.from({ length: 13 }, (_, i): Point => [-60 + 10 * i, 40 + (i % 2) * 16]);
     expect(place(wayOf(zig, 1, "Tanner Lane")).dropped).toEqual(["street:w"]);
+  });
+
+  it("falls back to plain spacing when the tracked-out name has no room but the plain one has", () => {
+    // Bug: a long avenue's name dropped for want of a spot for its opened-out form, when its plain form fits.
+    const straightWay: Point[] = [[-100, 40], [100, 40]];
+    const town = wayOf(straightWay, 3, "Tanner Avenue");
+    const free = place(town);
+    expect(free.placed).toHaveLength(1);
+    const font = free.placed[0].font;
+    const plain = letter("Tanner Avenue", font, fakeMeasurer).width;
+    // The tracked-out name spans most of the stretch; with both flanks walled off only the plain one fits between.
+    const sheet = makeSheet(TEST_VIEW, SIZE, TEST_SEED);
+    const [mid, y] = [sheet.x(0), sheet.y(40)];
+    const room = plain / 2 + 6;
+    const walls: Box[] = [
+      { x0: mid - 4 * plain, y0: y - 80, x1: mid - room, y1: y + 80 },
+      { x0: mid + room, y0: y - 80, x1: mid + 4 * plain, y1: y + 80 },
+    ];
+    const { placed, dropped } = place(town, 1, "surveyor", walls);
+    expect(dropped).toEqual([]);
+    expect(placed).toHaveLength(1);
+    const glyphs = placed[0].glyphs;
+    const span = Math.hypot(glyphs[glyphs.length - 1].x - glyphs[0].x, glyphs[glyphs.length - 1].y - glyphs[0].y);
+    expect(span).toBeLessThan(1.05 * plain);
   });
 
   it("gives the names of water and landmarks the tones it is handed, and today's by default", () => {

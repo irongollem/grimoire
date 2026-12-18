@@ -8,7 +8,7 @@ import { shapeOf } from "@/mapwright/lib/ink/opList";
 import { PAPER, PIGMENTS, mix } from "@/mapwright/lib/ink/palette";
 import { graphemes, needsWholeRun } from "@/mapwright/lib/ink/text";
 import type { HandSpec } from "@/mapwright/lib/ink/hands";
-import type { MoodSpec } from "@/mapwright/lib/ink/moods";
+import { BLOSSOM_FROM, type MoodSpec } from "@/mapwright/lib/ink/moods";
 import type {
   Box,
   Brush,
@@ -239,7 +239,9 @@ export function treeStamp(
   const h = rand01(0, TREE, key, 0);
   const h2 = rand01(0, TREE, key, 1);
   const ink = { id: "tree", rgb: mood.greenInk, breaks: false };
-  const green = { id: "tree", pigment: "green" as const, strength: 0.72 + 0.2 * h2, key };
+  // A share of the crowns of spring are in blossom, the same share as the woods'.
+  const leaf = mood.mood.season === "spring" && h2 > BLOSSOM_FROM ? ("blossom" as const) : ("green" as const);
+  const green = { id: "tree", pigment: leaf, strength: 0.72 + 0.2 * h2, key };
   if (mood.bare) {
     bareTree(pen, brush, x, y, r, style, key, ink, h);
     return;

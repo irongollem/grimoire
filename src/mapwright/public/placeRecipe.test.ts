@@ -92,6 +92,11 @@ describe("parsePlaceRecipe", () => {
     expect([town.strokes, town.pins, town.locks, town.names]).toEqual([[stroke], [pin], [lock], { a: "A" }]);
   });
 
+  it("drops empty and blank names (bug: an imported recipe's empty name hides a street's real label)", () => {
+    const town = parsed({ names: { a: "", b: "  ", c: "High Street" } });
+    expect(town.names).toEqual({ c: "High Street" });
+  });
+
   it("drops broken site entries (bug: a river without ends crashes the ground stage)", () => {
     const town = parsed({
       site: {
