@@ -68,25 +68,40 @@ export function drawnReach(recipe: TownRecipe): (p: Point) => boolean {
   return ([x, y]) => lines.some(({ path, reach }) => path.length > 0 && nearestOnPolyline(path, x, y).distance <= reach);
 }
 
+/**
+ * Where the painted or drawn run, and not the baseline, is the town. `painted(p)` is the stricter question the seam band
+ * must not answer: whether a stroke's own footprint (its radius) is on `p`. A thing the paint does not cover keeps its
+ * place however near the band it stands. `drawn(p)` is the reach of the drawn features alone.
+ */
+export type Reach = ((p: Point) => boolean) & { painted?: (p: Point) => boolean; drawn?: (p: Point) => boolean };
+
 /** Whether a point is where the painted or drawn run, and not the baseline, is the town. */
-export function reachOf(recipe: TownRecipe): (p: Point) => boolean {
+export function reachOf(recipe: TownRecipe): Reach {
   // Each path with its box grown by the reach: a point outside the box is not near, and most points are asked about far from the paint.
   const marks = recipe.strokes.filter(staysPut).flatMap((stroke) => {
     const reach = (stroke.kind === "cliff" ? CLIFF_TAIL : 1) * stroke.radius + SEAM;
     return stroke.paths
       .filter((path) => path.length > 0)
-      .map((path) => ({
-        path,
-        reach,
-        x0: Math.min(...path.map((p) => p[0])) - reach,
-        x1: Math.max(...path.map((p) => p[0])) + reach,
-        y0: Math.min(...path.map((p) => p[1])) - reach,
-        y1: Math.max(...path.map((p) => p[1])) + reach,
-      }));
+      .map((path) => {
+        let x0 = Infinity;
+        let x1 = -Infinity;
+        let y0 = Infinity;
+        let y1 = -Infinity;
+        // A loop, not Math.min(...path): a long path would overflow the call's argument limit.
+        for (const [x, y] of path) {
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
+        }
+        return { path, reach, radius: stroke.radius, x0: x0 - reach, x1: x1 + reach, y0: y0 - reach, y1: y1 + reach };
+      });
   });
   const drawn = drawnReach(recipe);
-  return (p) =>
-    marks.some((m) => p[0] >= m.x0 && p[0] <= m.x1 && p[1] >= m.y0 && p[1] <= m.y1 && nearestOnPolyline(m.path, p[0], p[1]).distance <= m.reach) || drawn(p);
+  const near: Reach = (p) => marks.some((m) => p[0] >= m.x0 && p[0] <= m.x1 && p[1] >= m.y0 && p[1] <= m.y1 && nearestOnPolyline(m.path, p[0], p[1]).distance <= m.reach) || drawn(p);
+  near.painted = (p) => marks.some((m) => p[0] >= m.x0 && p[0] <= m.x1 && p[1] >= m.y0 && p[1] <= m.y1 && nearestOnPolyline(m.path, p[0], p[1]).distance <= m.radius);
+  near.drawn = drawn;
+  return near;
 }
 
 /**
@@ -94,7 +109,11 @@ export function reachOf(recipe: TownRecipe): (p: Point) => boolean {
  * what is left far from the paint would come and go with the population differently from the baseline's.
  */
 function bornEarly(raw: number[], of: RawRoad): number[] {
-  if (raw.length > 0) raw[0] = Math.min(raw[0], ...of.raw);
+  if (raw.length === 0) return raw;
+  // A loop, not Math.min(...of.raw): a road with a long raw list would overflow the call's argument limit.
+  let earliest = raw[0];
+  for (const r of of.raw) if (r < earliest) earliest = r;
+  raw[0] = earliest;
   return raw;
 }
 

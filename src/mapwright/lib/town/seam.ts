@@ -8,8 +8,10 @@ import type { RawBuilding, RawLot, RawRoad } from "@/mapwright/lib/town/stageTyp
 import type { Point } from "@/mapwright/public/types";
 
 const CELL = 40;
-/** Neighbouring terraced houses may share a wall: each footprint is drawn in by this much a side before the test (the generator lets two boxes overlap by 0.5 m). */
-const IN = 0.4;
+/** Neighbouring terraced houses may share a wall: each footprint is drawn in by this much a side before the test (the generator lets two boxes overlap by 0.5 m, so a little over half of it a side). */
+const PAIR_IN = 0.26;
+/** A street has no terraced-wall allowance: a house it touches at all is dropped. */
+const ROAD_IN = 0.01;
 
 interface Foot {
   id: string;
@@ -17,17 +19,17 @@ interface Foot {
   box: [number, number, number, number];
 }
 
-function shrink(ring: readonly Point[]): Point[] {
+function shrink(ring: readonly Point[], inset: number): Point[] {
   const mx = ring.reduce((sum, p) => sum + p[0], 0) / ring.length;
   const my = ring.reduce((sum, p) => sum + p[1], 0) / ring.length;
-  // Every side moves in by IN metres: the ring is scaled by what is left of its nearest side's distance from the middle.
+  // Every side moves in by `inset` metres: the ring is scaled by what is left of its nearest side's distance from the middle.
   let near = Infinity;
   ring.forEach(([x, y], i) => {
     const [nx, ny] = ring[(i + 1) % ring.length];
     const len = Math.sqrt((nx - x) * (nx - x) + (ny - y) * (ny - y)) || 1;
     near = Math.min(near, Math.abs((nx - x) * (my - y) - (ny - y) * (mx - x)) / len);
   });
-  const k = near > IN ? 1 - IN / near : 0;
+  const k = near > inset ? 1 - inset / near : 0;
   return ring.map(([x, y]): Point => [mx + (x - mx) * k, my + (y - my) * k]);
 }
 
@@ -48,10 +50,10 @@ function ringsOverlap(a: readonly Point[], b: readonly Point[]): boolean {
   return a.some((p) => inside(b, p)) || b.some((p) => inside(a, p)) || sides(a).some(([p, q]) => cuts(p, q, b));
 }
 
-function feet(buildings: readonly RawBuilding[]): Foot[] {
+function feet(buildings: readonly RawBuilding[], inset: number): Foot[] {
   return buildings.flatMap((b) =>
     b.parts.map((part) => {
-      const ring = shrink(part.ring);
+      const ring = shrink(part.ring, inset);
       const xs = ring.map((p) => p[0]);
       const ys = ring.map((p) => p[1]);
       return { id: b.id, ring, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as Foot["box"] };
@@ -79,7 +81,7 @@ export function clearSeam(
   roads: readonly RawRoad[],
 ): { lots: RawLot[]; buildings: RawBuilding[]; fromPainted: ReadonlySet<string> } {
   const dropped = new Set<string>();
-  const all = feet(woven.buildings);
+  const all = feet(woven.buildings, PAIR_IN);
   const theirs = all.filter((foot) => !woven.fromPainted.has(foot.id));
   const baseline = gridOf(theirs);
   for (const foot of all) {
@@ -91,7 +93,7 @@ export function clearSeam(
     }
   }
 
-  const standing = gridOf(all.filter((foot) => !dropped.has(foot.id)));
+  const standing = gridOf(feet(woven.buildings, ROAD_IN).filter((foot) => !dropped.has(foot.id)));
   for (const road of roads) {
     for (let i = 0; i + 1 < road.points.length; i++) {
       const [p, q] = [road.points[i], road.points[i + 1]];

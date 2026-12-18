@@ -3,6 +3,7 @@
  * claims, and the open places. Each is the baseline's wherever the paint does not reach and the painted run's
  * where it does, so a wall never moves a kilometre away from a pond and no temple is lost past the brush.
  */
+import type { Reach } from "@/mapwright/lib/town/baseline";
 import { segmentHit } from "@/mapwright/lib/town/geom";
 import { assignRuns, runsOf } from "@/mapwright/lib/town/seamRuns";
 import type { Claims, Corridor, OpenPlace } from "@/mapwright/lib/town/stageTypes";
@@ -113,7 +114,12 @@ export function weaveWalls(plain: readonly Corridor[], painted: readonly Corrido
 export function weaveClaims(plain: Claims, painted: Claims, near: (p: Point) => boolean): Claims {
   type Mark = Claims["landmarks"][number];
   const key = (l: Mark) => (l.pin === null ? l.kind : `pin:${l.pin}`);
-  const kept = plain.landmarks.filter((l) => !near(l.at));
+  // A landmark is re-sited by paint only where a stroke's own footprint covers it (the seam band joins the two runs and
+  // moves nothing the paint does not touch), and by a drawn feature where its middle is in that feature's reach.
+  const { painted: paint, drawn } = near as Reach;
+  const footprint = (l: Mark) => [l.at, ...l.stages.flatMap((st) => [...st.parts.flatMap((part) => part.ring), ...(st.enclosure?.ring ?? [])])];
+  const touched = (l: Mark) => (paint ? !!drawn?.(l.at) || footprint(l).some(paint) : near(l.at));
+  const kept = plain.landmarks.filter((l) => !touched(l));
   const stands = new Set(kept.map(key));
   // A kind re-sited inside the paint never replaces the one that stands beyond: the town holds one of each.
   const mine = painted.landmarks.filter((l) => near(l.at) && !stands.has(key(l)));
@@ -122,7 +128,12 @@ export function weaveClaims(plain: Claims, painted: Claims, near: (p: Point) => 
   const at = (l: Mark) => (r: Claims["reserves"][number]) => l.at[0] === r.x && l.at[1] === r.y && l.radius === r.r;
   // The painted run's reserve of a landmark it dropped goes with it; one of a landmark it re-sited where it was stays.
   const dropt = (r: Claims["reserves"][number]) => dropped.some((l) => at(l)(r));
-  const reserves = [...plain.reserves.filter((r) => !near([r.x, r.y]) && !gone.some((l) => at(l)(r))), ...painted.reserves.filter((r) => near([r.x, r.y]) && !dropt(r))];
+  const holds = (r: Claims["reserves"][number]) => kept.some((l) => at(l)(r));
+  const reserves = [
+    ...plain.reserves.filter((r) => (!near([r.x, r.y]) || holds(r)) && !gone.some((l) => at(l)(r))),
+    // What a kept landmark holds is the baseline's own, so the painted run's copy of it is not added a second time.
+    ...painted.reserves.filter((r) => near([r.x, r.y]) && !dropt(r) && !holds(r)),
+  ];
   const onPlaza = near([plain.plaza.x, plain.plaza.y]);
   // Where the painted run stands as the baseline does, the list is as the generator made it: what is built from it
   // (the arterials, in an order that breaks ties) must not see a different town for the same landmarks.

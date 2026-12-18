@@ -429,6 +429,41 @@ describe("a keep on a painted cliff", { timeout: 120_000 }, () => {
     expect(tried).toBe(12);
   });
 
+  // Only the cases that fail with the footprint guard removed: water at any gap and clear at 50 m passed either way.
+  it.each([
+    ["clear", 20],
+    ["cliff", 20],
+    ["cliff", 50],
+    ["cliff", 90],
+  ] as const)("keeps the keep exactly where it stands when a %s stroke stops %i m short of it", (kind, gap) => {
+    // Bug: the keep re-sited, or gone, because it lay in the seam band (stroke radius + 100 m, a cliff's 3r + 100) round
+    // a stroke that does not cover it. Maintainer rule: paint moves nothing it does not touch.
+    const bad: string[] = [];
+    for (const seed of [7, 21, 13]) {
+      const keep = whole(seed).landmarks.find((l) => l.kind === "keep");
+      if (!keep) throw new Error("no keep");
+      const [kx, ky] = keep.at;
+      // The stroke's edge stands `gap` metres off the keep's whole footprint (buildings and curtain), on its +y side.
+      const reach = Math.max(...keep.stages.flatMap((st) => [...st.parts.flatMap((part) => part.ring), ...(st.enclosure?.ring ?? [])].map((q) => q[1] - ky)));
+      const d = Math.max(0, reach) + 40 + gap;
+      const mark: Stroke<TownStrokeKind> = { id: "s", kind, radius: 40, paths: [[[Math.round(kx - 70), Math.round(ky + d)], [Math.round(kx + 70), Math.round(ky + d)]]] };
+      const painted = whole(seed, [mark]).landmarks.find((l) => l.kind === "keep");
+      if (!painted) bad.push(`${seed}: keep gone`);
+      else if (JSON.stringify([painted.at, painted.stages]) !== JSON.stringify([keep.at, keep.stages])) bad.push(`${seed}: keep moved`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("re-sites the keep when a stroke does cover its footprint (the guard is not a blanket freeze)", () => {
+    // Bug: the stops-short rule keeping every landmark, so a pond painted over the keep left the castle standing in the water.
+    const keep = whole(13).landmarks.find((l) => l.kind === "keep");
+    if (!keep) throw new Error("no keep");
+    const [kx, ky] = keep.at;
+    const mark: Stroke<TownStrokeKind> = { id: "s", kind: "water", radius: 40, paths: [[[Math.round(kx - 70), Math.round(ky)], [Math.round(kx + 70), Math.round(ky)]]] };
+    const painted = whole(13, [mark]).landmarks.find((l) => l.kind === "keep");
+    expect(painted === undefined || JSON.stringify(painted.at) !== JSON.stringify(keep.at)).toBe(true);
+  });
+
   it("is the same keep as before for a town with no cliff, and for a cliff far out of the keep's ring", () => {
     // Bug: the crest search disturbing every town that has no cliff painted in reach.
     for (const seed of [7, 21, 13]) {

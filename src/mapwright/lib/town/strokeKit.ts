@@ -137,7 +137,7 @@ function ringsOverlap(a: readonly Point[], b: readonly Point[]): boolean {
   return edges(a).some(([p, q]) => edges(b).some(([r, s]) => segmentsCross(p, q, r, s)));
 }
 /** Terraced houses may share a wall: each footprint is drawn in by 0.4 m a side (the generator lets two boxes overlap by 0.5 m) before the test. */
-function drawnIn(ring: readonly Point[]): Point[] {
+function drawnIn(ring: readonly Point[], inset: number): Point[] {
   const mx = ring.reduce((sum, p) => sum + p[0], 0) / ring.length;
   const my = ring.reduce((sum, p) => sum + p[1], 0) / ring.length;
   // Every side moves in by IN metres: the ring is scaled by what is left of its nearest side's distance from the middle.
@@ -147,10 +147,13 @@ function drawnIn(ring: readonly Point[]): Point[] {
     const len = Math.sqrt((nx - x) * (nx - x) + (ny - y) * (ny - y)) || 1;
     near = Math.min(near, Math.abs((nx - x) * (my - y) - (ny - y) * (mx - x)) / len);
   });
-  const k = near > IN ? 1 - IN / near : 0;
+  const k = near > inset ? 1 - inset / near : 0;
   return ring.map(([x, y]): Point => [mx + (x - mx) * k, my + (y - my) * k]);
 }
 const IN = 0.4;
+/** Two terraced neighbours of one ground overlap by at most 0.5 m, so a house pair is drawn in by a little over half of that a side; a road has no such allowance. */
+const PAIR_IN = 0.26;
+const ROAD_IN = 0.01;
 const bounds = (ring: readonly Point[]) => ({
   x0: Math.min(...ring.map((p) => p[0])),
   x1: Math.max(...ring.map((p) => p[0])),
@@ -160,11 +163,11 @@ const bounds = (ring: readonly Point[]) => ({
 
 const CELL = 40;
 /** Buildings by the grid cells their parts touch, to ask who is near without comparing all pairs. */
-function gridOf(model: TownModel) {
+function gridOf(model: TownModel, inset = IN) {
   const cells = new Map<string, { id: string; ring: Point[] }[]>();
   for (const b of model.buildings) {
     for (const part of b.parts) {
-      const ring = drawnIn(part.ring);
+      const ring = drawnIn(part.ring, inset);
       const box = bounds(ring);
       for (let cx = Math.floor(box.x0 / CELL); cx <= Math.floor(box.x1 / CELL); cx++) {
         for (let cy = Math.floor(box.y0 / CELL); cy <= Math.floor(box.y1 / CELL); cy++) {
@@ -214,7 +217,7 @@ export function roadsWithLongSteps(model: TownModel, over: number): string[] {
 /** Pairs of buildings whose footprints overlap, as sorted id pairs. */
 export function overlappingHouses(model: TownModel): string[] {
   const found = new Set<string>();
-  for (const list of gridOf(model).values()) {
+  for (const list of gridOf(model, PAIR_IN).values()) {
     for (let i = 0; i < list.length; i++) {
       for (let j = i + 1; j < list.length; j++) {
         if (list[i].id === list[j].id) continue;
@@ -228,7 +231,7 @@ export function overlappingHouses(model: TownModel): string[] {
 
 /** Buildings a road runs through, as `road > building`. */
 export function housesUnderRoads(model: TownModel): string[] {
-  const cells = gridOf(model);
+  const cells = gridOf(model, ROAD_IN);
   const found = new Set<string>();
   for (const road of model.roads) {
     for (let i = 0; i + 1 < road.points.length; i++) {

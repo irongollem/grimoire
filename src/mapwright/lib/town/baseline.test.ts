@@ -116,6 +116,14 @@ describe("a road on the baseline and on the painted ground", () => {
     expect(weaveRoads([plain], [painted], near, () => null)).toEqual([plain]);
   });
 
+  it("takes a road with a very long raw list without overflowing the call stack", () => {
+    // Bug: Math.min(...raw) threw a RangeError for a legal road whose raw list runs to the hundred thousands.
+    const plain = road("a", [300, 260, 220, 180, 100, 0, -100, -180, -220], Array.from({ length: 200_000 }, (_, i) => 0.5 + (i % 7) / 100));
+    const painted = road("a", [300, 260, 220, 180, 90]);
+    const [woven] = weaveRoads([plain], [painted], near, straight);
+    expect(woven.raw[0]).toBe(0.5);
+  });
+
   it("goes the painted way where the paint is, and on as the baseline past it", () => {
     // The street runs through the pond in the baseline and stops at its shore on the painted ground.
     const plain = road("a", [300, 260, 220, 180, 100, 0, -100, -180, -220]);
