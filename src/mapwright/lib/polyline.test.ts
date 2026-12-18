@@ -5,6 +5,7 @@ import {
   nearestOnPolyline,
   polylineBounds,
   resample,
+  simplifyLine,
   subdivide,
 } from "@/mapwright/lib/polyline";
 import type { Point } from "@/mapwright/public/types";
@@ -144,3 +145,20 @@ describe("polylineBounds", () => {
     ).toEqual({ x0: -3, y0: -2, x1: 5, y1: 6 });
   });
 });
+
+describe("simplifyLine", () => {
+  it("drops points within the tolerance of the line and keeps both ends", () => {
+    // Bug: an end dropped, so a stroke shrinks every time it is simplified.
+    const line: [number, number][] = [[0, 0], [10, 0.4], [20, 0], [30, 5], [40, 0]];
+    expect(simplifyLine(line, 1)).toEqual([[0, 0], [20, 0], [30, 5], [40, 0]]);
+    expect(simplifyLine(line, 0)).toEqual(line);
+  });
+
+  it("keeps a corner and copies its input", () => {
+    // Bug: a tolerance compared to the wrong distance drops the one point that turns the line.
+    const out = simplifyLine([[0, 0], [50, 0], [50, 50]], 5);
+    expect(out).toEqual([[0, 0], [50, 0], [50, 50]]);
+    expect(simplifyLine([[1, 1], [2, 2]], 5)).toEqual([[1, 1], [2, 2]]);
+  });
+});
+

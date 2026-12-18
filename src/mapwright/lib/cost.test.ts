@@ -15,6 +15,7 @@ function fake(height: (x: number, y: number) => number, at?: (x: number, y: numb
     residual: () => 0,
     courses: [],
     waterLines: [],
+    cliffs: [],
   };
 }
 
@@ -128,3 +129,20 @@ describe("terrainCost", () => {
     expect(() => cost({ overlays: [{ kind: "along", points: [], radius: 1, factor: 0 }] })).toThrow(/above 0/);
   });
 });
+
+describe("terrainCost across a cliff", () => {
+  const withCliff: Terrain = { ...flat, cliffs: [{ strokeId: "c", points: [[0.5, -10], [0.5, 10]] }] };
+
+  it("blocks a step over the crest when the spec says null, and prices it otherwise", () => {
+    // Bug: null read as free, or a cliff that only counts when the step ends on it.
+    expect(cost({ cliff: null }, withCliff)(0, 0, 1, 0)).toBe(Infinity);
+    expect(cost({ cliff: 6 }, withCliff)(0, 0, 1, 0)).toBe(7);
+    expect(cost({ cliff: null }, withCliff)(1, 0, 2, 0)).toBe(1);
+  });
+
+  it("ignores a cliff when the spec leaves it out", () => {
+    // Bug: a road that shuns cliffs it was never asked to.
+    expect(cost({}, withCliff)(0, 0, 1, 0)).toBe(1);
+  });
+});
+

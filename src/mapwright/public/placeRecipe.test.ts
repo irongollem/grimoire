@@ -192,3 +192,39 @@ describe("offersGeneratedMap", () => {
     expect(offersGeneratedMap({ ...bare, ...over })).toBe(false);
   });
 });
+
+describe("brush limits", () => {
+  const path = (n: number) => Array.from({ length: n }, (_, i) => [i, 0]);
+  const brush = (paths: number[][][], extra: object = {}) => ({ ...stroke, id: "b", kind: "forest", paths, ...extra });
+
+  it("round trips a cliff stroke", () => {
+    // Bug: cliff missing from the kinds the parser knows, so a saved cliff vanishes on reload.
+    const cliff = { id: "c", kind: "cliff", paths: [[[0, 0], [50, 10]]], radius: 40 };
+    expect(parsed({ strokes: [cliff] }).strokes).toEqual([cliff]);
+  });
+
+  it("drops a path over 500 points", () => {
+    // Bug: one huge path reaches the compiler, which makes a segment for each.
+    expect(parsed({ strokes: [brush([path(500)]), brush([path(501)], { id: "x" })] }).strokes.map((s) => s.id)).toEqual(["b"]);
+  });
+
+  it("drops a stroke over 2000 points in all, though each path is small", () => {
+    // Bug: the per-path limit alone lets 64 paths of 500 through.
+    const five = (n: number) => Array.from({ length: 4 }, () => path(n));
+    expect(parsed({ strokes: [brush(five(500))] }).strokes).toHaveLength(1);
+    expect(parsed({ strokes: [brush([...five(500), path(1)])] }).strokes).toEqual([]);
+  });
+
+  it("drops a stroke of over 64 paths", () => {
+    // Bug: unbounded pen-downs in one stroke.
+    expect(parsed({ strokes: [brush(Array.from({ length: 64 }, () => path(1)))] }).strokes).toHaveLength(1);
+    expect(parsed({ strokes: [brush(Array.from({ length: 65 }, () => path(1)))] }).strokes).toEqual([]);
+  });
+
+  it("keeps strokes in order until the recipe's budget of 20000 points is spent", () => {
+    // Bug: the budget counted per stroke only, so 500 full strokes are stored.
+    const full = Array.from({ length: 11 }, (_, i) => brush(Array.from({ length: 4 }, () => path(500)), { id: `s${i}` }));
+    expect(parsed({ strokes: full }).strokes.map((s) => s.id)).toEqual(full.slice(0, 10).map((s) => s.id));
+  });
+});
+

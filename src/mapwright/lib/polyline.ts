@@ -116,3 +116,32 @@ export function polylineBounds(points: readonly Point[], pad: number): Rect {
   }
   return box;
 }
+
+/**
+ * Douglas-Peucker: the fewest of the points that keep every dropped one within `tolerance` of the line. Both
+ * ends stay. Iterative, so a long stroke cannot overflow the stack.
+ */
+export function simplifyLine(points: readonly Point[], tolerance: number): Point[] {
+  if (points.length < 3) return points.map(([x, y]): Point => [x, y]);
+  const keep = Array.from({ length: points.length }, () => false);
+  keep[0] = true;
+  keep[points.length - 1] = true;
+  const pending: [number, number][] = [[0, points.length - 1]];
+  while (pending.length > 0) {
+    const [from, to] = pending.pop() as [number, number];
+    let far = -1;
+    let farDistance = tolerance;
+    for (let i = from + 1; i < to; i++) {
+      const { distance } = nearestOnSegment(points[from], points[to], points[i][0], points[i][1]);
+      if (distance > farDistance) {
+        farDistance = distance;
+        far = i;
+      }
+    }
+    if (far >= 0) {
+      keep[far] = true;
+      pending.push([from, far], [far, to]);
+    }
+  }
+  return points.filter((_, i) => keep[i]).map(([x, y]): Point => [x, y]);
+}

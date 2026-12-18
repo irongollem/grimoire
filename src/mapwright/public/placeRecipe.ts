@@ -5,6 +5,14 @@ import { tierOf } from "@/lib/locations/tiers";
 import { MAX_SOULS, MIN_SOULS, clamp } from "@/mapwright/lib/town/params";
 import { HANDS, PAINTS, type Hand, type Paint } from "@/mapwright/public/ink";
 import { MAX_COORD, MAX_TEXT, isCoord, isLock, isNumber, isPoint, isText } from "@/mapwright/public/lockShape";
+import {
+  MAX_PATHS,
+  MAX_PATH_POINTS,
+  MAX_RECIPE_STROKE_POINTS,
+  MAX_STROKE_POINTS,
+  MAX_STROKE_RADIUS,
+  MAX_STROKES,
+} from "@/mapwright/public/strokeLimits";
 import { TOWN_PIN_KINDS, type TownLand, type TownRecipe, type TownSite } from "@/mapwright/public/town";
 import { TOWN_STROKES, type Pin, type Stroke } from "@/mapwright/public/types";
 import type { Location, LocationType } from "@/types/location.types";
@@ -24,10 +32,6 @@ export const DEFAULT_POPULATION = 2800;
 
 // Bounds no DM meets, so that a recipe from an import or a hand-edited file cannot hang or exhaust the generator.
 const MAX_SEED = 4_294_967_295;
-const MAX_STROKES = 500;
-const MAX_STROKE_POINTS = 20_000;
-const MAX_PATHS = 64;
-const MAX_STROKE_RADIUS = 2_000;
 const MAX_PINS = 500;
 const MAX_LOCKS = 5_000;
 const MAX_RIVERS = 8;
@@ -63,13 +67,14 @@ function isStroke(v: unknown): v is Stroke<TownRecipe["strokes"][number]["kind"]
     isRadius(v.radius, MAX_STROKE_RADIUS) &&
     Array.isArray(v.paths) &&
     v.paths.length <= MAX_PATHS &&
-    v.paths.every((path) => Array.isArray(path) && path.length <= MAX_STROKE_POINTS && path.every(isPoint))
+    v.paths.every((path) => Array.isArray(path) && path.length <= MAX_PATH_POINTS && path.every(isPoint)) &&
+    v.paths.reduce((sum: number, path: unknown[]) => sum + path.length, 0) <= MAX_STROKE_POINTS
   );
 }
 
 /** Strokes in order until their points together reach the budget. */
 function parseStrokes(raw: unknown) {
-  let left = MAX_STROKE_POINTS;
+  let left = MAX_RECIPE_STROKE_POINTS;
   return listOf(raw, isStroke, MAX_STROKES).filter((stroke) => {
     left -= stroke.paths.reduce((sum, path) => sum + path.length, 0);
     return left >= 0;

@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { nearestOnPolyline } from "@/mapwright/lib/polyline";
-import { clipCourses, clipLines, compileStrokes, type TerrainPoint } from "@/mapwright/lib/strokes";
+import { cliffEdges, CLIFF_FACE, clipCourses, clipLines, compileStrokes, type TerrainPoint } from "@/mapwright/lib/strokes";
 import { LAND_STROKES, TOWN_STROKES, type Point, type Stroke, type StrokeKind } from "@/mapwright/public/types";
 
 const depths = { waterDepth: 8, rise: 100 };
-const kinds: StrokeKind[] = [...new Set<StrokeKind>([...TOWN_STROKES, ...LAND_STROKES])];
+// A cliff is a line with a sign, not a mask round it, so it has its own describe below.
+const kinds: StrokeKind[] = [...new Set<StrokeKind>([...TOWN_STROKES, ...LAND_STROKES])].filter((kind) => kind !== "cliff");
 
 /** Every field away from 0 and 1, so a change in either direction shows. */
 const base = (height = 20): TerrainPoint => ({ height, cover: 0.5, clear: 0.5, arid: 0.5, frozen: 0.5 });
@@ -367,5 +368,93 @@ describe("a later mark over water", () => {
   it("gives no water line for a mark that is not water", () => {
     // Bug: every painted path reported as something to cross.
     expect(compileStrokes([stroke("forest"), stroke("high")], depths).waterLines).toEqual([]);
+  });
+});
+
+describe("cliff strokes", () => {
+  // Travelling east (+x) with y south, the left hand is north: negative y is the high side.
+  const east: Point[] = [
+    [0, 0],
+    [400, 0],
+  ];
+  const cliff = (path: Point[] = east, radius = 60): Stroke => extended("cliff", [path], radius);
+  const at = (x: number, y: number, strokes = [cliff()]) => sample(strokes, x, y);
+
+  it("raises the left of the line by the drop and leaves the right at the old height", () => {
+    // Bug: the sign of the normal flipped, so the high ground is where the face should be.
+    expect(at(200, -1).height).toBeGreaterThan(115);
+    expect(at(200, 1).height).toBeGreaterThan(115);
+    expect(at(200, CLIFF_FACE + 1).height).toBe(20);
+    expect(at(200, -100).height).toBeGreaterThan(20);
+  });
+
+  it("puts the high ground on the north of an eastbound line and the south of a westbound one", () => {
+    // Bug: the stroke's direction ignored, so both ways round drop the same side.
+    expect(at(200, -40).height).toBeGreaterThan(at(200, 40).height);
+    const west = [cliff([...east].reverse() as Point[])];
+    expect(at(200, 40, west).height).toBeGreaterThan(at(200, -40, west).height);
+    expect(at(200, -40, west).height).toBe(20);
+  });
+
+  it("fades the high ground to nothing at three radii", () => {
+    // Bug: a tail that never ends, so the whole sheet is lifted.
+    expect(at(200, -90).height).toBeCloseTo(70, 0);
+    expect(at(200, -179).height).toBeGreaterThan(20);
+    expect(at(200, -179).height).toBeLessThan(21);
+    expect(at(200, -181).height).toBe(20);
+  });
+
+  it("has no effect beyond the ends and grows in along them", () => {
+    // Bug: no taper, so a cliff stops with a wall of rock where it began.
+    expect(at(-20, -1).height).toBe(20);
+    expect(at(420, -1).height).toBe(20);
+    expect(at(5, -1).height).toBeLessThan(at(60, -1).height);
+    expect(at(60, -1).height).toBeCloseTo(at(340, -1).height, 6);
+  });
+
+  it("makes the face bare: clear, no cover, and only on the low side", () => {
+    // Bug: houses, trees or fields are free to stand on a face when only the height changes.
+    const face = at(200, 8);
+    expect([face.clear, face.cover]).toEqual([1, 0]);
+    expect(at(200, -8)).toEqual({ ...base(), height: at(200, -8).height });
+    expect(at(200, 2 * CLIFF_FACE).clear).toBe(0.5);
+  });
+
+  it("is not water", () => {
+    // Bug: a cliff counted among the water lines, so a ford is made across it.
+    expect(compileStrokes([cliff()], depths).waterLines).toEqual([]);
+  });
+
+  it("keeps each path its own cliff, not joined", () => {
+    // Bug: paths joined end to end, so a cliff runs between two separate edges.
+    const two = extended("cliff", [east, [[0, 300], [400, 300]]]);
+    expect(compileStrokes([two], depths).cliffs).toHaveLength(2);
+    expect(sample([two], 200, 150).height).toBe(20);
+  });
+
+  it("is not moved by a stroke it does not touch (1-Lipschitz in the incoming height)", () => {
+    // Bug: a height set rather than added, so two samples drawn closer come out further apart.
+    const a = at(200, -30);
+    const b = sample([cliff()], 200, -30, base(30));
+    expect(b.height - a.height).toBeCloseTo(10, 9);
+  });
+
+  it("drops a cliff's crest where a later stroke floods it, and keeps the rest", () => {
+    // Bug: ink draws a cliff through a lake.
+    const lake = extended("water", [[[200, 0]]], 40);
+    const edges = compileStrokes([cliff(), lake], depths).cliffs;
+    expect(edges.length).toBeGreaterThan(1);
+    for (const { points } of edges) {
+      for (const [x, y] of points) expect(Math.hypot(x - 200, y)).toBeGreaterThanOrEqual(30);
+    }
+    expect(compileStrokes([lake, cliff()], depths).cliffs).toHaveLength(1);
+  });
+
+  it("gives the crest with no depths, and nothing for a line of one point", () => {
+    // Bug: the editor's ticks need the drawn geometry, and a dab must not crash the compiler.
+    expect(cliffEdges([cliff()])[0].points[0]).toEqual([0, 0]);
+    expect(cliffEdges([cliff([[5, 5]])])).toEqual([]);
+    expect(cliffEdges([cliff([[5, 5], [5, 5]])])).toEqual([]);
+    expect(sample([cliff([[5, 5]])], 5, 5)).toEqual(base());
   });
 });

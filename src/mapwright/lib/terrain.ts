@@ -10,7 +10,7 @@
 import { stage } from "@/mapwright/lib/hash";
 import { nodeCeil, nodeFloor, stepOf } from "@/mapwright/lib/lattice";
 import { fbm, fbmResidual, type FbmSpec } from "@/mapwright/lib/noise";
-import { clipCourses, clipLines, compileStrokes, type Course, type TerrainPoint } from "@/mapwright/lib/strokes";
+import { clipCourses, clipLines, compileStrokes, type Cliff, type Course, type TerrainPoint } from "@/mapwright/lib/strokes";
 import type { Point, Rect, Seed, Stroke } from "@/mapwright/public/types";
 
 /** What the sliders come to. Each generator has its own table from sliders to this. */
@@ -93,6 +93,8 @@ export interface Terrain {
   readonly courses: readonly Course[];
   /** The courses and the brushed lines of water, for seeing a crossing narrower than a step. */
   readonly waterLines: readonly (readonly Point[])[];
+  /** The brushed cliffs' crests, high ground on the left, less what a later stroke drowned. */
+  readonly cliffs: readonly Cliff[];
 }
 
 /** 2048 x 2048: more is a mistake in the lod, and would take the worker down with it. */
@@ -105,17 +107,27 @@ const COVER = stage("terrain.cover");
 /** How wide, in noise units, the edge of a wood is between open ground and closed canopy. */
 const COVER_EDGE = 0.15;
 
+/**
+ * A river is drawn source first, and the source is the high end. A DM paints it either way, so one drawn uphill
+ * is turned round (every path, and the order of the paths): the lower end is the mouth. A tie keeps the drawing.
+ */
+function turnDownhill(stroke: Stroke, height: (x: number, y: number) => number): Stroke {
+  const first = stroke.paths[0]?.[0];
+  const lastPath = stroke.paths[stroke.paths.length - 1];
+  const last = lastPath?.[lastPath.length - 1];
+  if (!first || !last || !(height(first[0], first[1]) < height(last[0], last[1]))) return stroke;
+  return { ...stroke, paths: stroke.paths.map((path) => path.slice().reverse()).reverse() };
+}
+
 export function compileTerrain(spec: TerrainSpec, propose?: Proposal): Terrain {
   const { seed, profile } = spec;
   const octaves: FbmSpec = { top: profile.top, bottom: profile.bottom, gain: profile.gain };
   const depths = { waterDepth: profile.waterDepth, rise: profile.rise };
   const proposed = compileStrokes(spec.proposed ?? [], depths);
-  const strokes = compileStrokes(spec.strokes, depths);
   const pins = spec.pins.filter((pin) => pin.radius > 0);
   const footing = 0.25 * profile.waterDepth;
 
-  /** The DM's marks: pins, then the brush over them. */
-  function mark(point: TerrainPoint, x: number, y: number): void {
+  function pinned(point: TerrainPoint, x: number, y: number): void {
     for (const pin of pins) {
       const dx = x - pin.x;
       const dy = y - pin.y;
@@ -123,18 +135,10 @@ export function compileTerrain(spec: TerrainSpec, propose?: Proposal): Terrain {
       const m = t * t * (3 - 2 * t);
       point.height += m * (Math.max(point.height, footing) - point.height);
     }
-    strokes.apply(point, x, y);
   }
 
-  /** Whether the DM's marks turn water here into land. */
-  function dry(x: number, y: number): boolean {
-    const probe: TerrainPoint = { height: -profile.waterDepth, cover: 0, clear: 0, arid: 0, frozen: 0 };
-    mark(probe, x, y);
-    return probe.height >= 0 && probe.height > -profile.waterDepth;
-  }
-
-  /** `wantCover` skips the second noise field where only the height is read, as a path search does. */
-  function sample(x: number, y: number, lod: number, wantCover: boolean): TerrainPoint {
+  /** The seed's height at one place, where the ground starts before any brushed river is laid. */
+  function seeded(x: number, y: number, lod: number, wantCover: boolean): TerrainPoint {
     const point: TerrainPoint = {
       height: profile.bias + profile.relief * fbm(seed, HEIGHT, x, y, octaves, lod),
       cover: 0,
@@ -149,6 +153,43 @@ export function compileTerrain(spec: TerrainSpec, propose?: Proposal): Terrain {
     }
     propose?.(point, x, y, lod);
     proposed.apply(point, x, y);
+    return point;
+  }
+
+  let strokes: ReturnType<typeof compileStrokes>;
+  if (spec.strokes.some((stroke) => stroke.kind === "river")) {
+    // Which way a river runs is read off the ground it does not itself make, at full detail.
+    const settled = compileStrokes(spec.strokes.filter((stroke) => stroke.kind !== "river"), depths);
+    const before = (x: number, y: number): number => {
+      const point = seeded(x, y, profile.bottom, false);
+      pinned(point, x, y);
+      settled.apply(point, x, y);
+      return point.height;
+    };
+    strokes = compileStrokes(
+      spec.strokes.map((stroke) => (stroke.kind === "river" ? turnDownhill(stroke, before) : stroke)),
+      depths,
+    );
+  } else {
+    strokes = compileStrokes(spec.strokes, depths);
+  }
+
+  /** The DM's marks: pins, then the brush over them. */
+  function mark(point: TerrainPoint, x: number, y: number): void {
+    pinned(point, x, y);
+    strokes.apply(point, x, y);
+  }
+
+  /** Whether the DM's marks turn water here into land. */
+  function dry(x: number, y: number): boolean {
+    const probe: TerrainPoint = { height: -profile.waterDepth, cover: 0, clear: 0, arid: 0, frozen: 0 };
+    mark(probe, x, y);
+    return probe.height >= 0 && probe.height > -profile.waterDepth;
+  }
+
+  /** `wantCover` skips the second noise field where only the height is read, as a path search does. */
+  function sample(x: number, y: number, lod: number, wantCover: boolean): TerrainPoint {
+    const point = seeded(x, y, lod, wantCover);
     mark(point, x, y);
     if (point.height < 0) point.cover = 0;
     return point;
@@ -184,5 +225,6 @@ export function compileTerrain(spec: TerrainSpec, propose?: Proposal): Terrain {
     residual: (lod) => profile.relief * fbmResidual(octaves, lod),
     courses: [...clipCourses(proposed.courses, dry), ...strokes.courses],
     waterLines: [...clipLines(proposed.waterLines, dry), ...strokes.waterLines],
+    cliffs: strokes.cliffs,
   };
 }

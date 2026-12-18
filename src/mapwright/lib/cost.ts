@@ -27,6 +27,8 @@ export interface CostSpec {
   arid?: number;
   frozen?: number;
   clear?: number;
+  /** Added multiplier for a step that meets a brushed cliff; null blocks it. Left out, a cliff costs nothing. */
+  cliff?: number | null;
   overlays?: readonly CostOverlay[];
 }
 
@@ -93,6 +95,7 @@ export function terrainCost(terrain: Terrain, spec: CostSpec, lod: number): Cost
   const wantPoint = spec.cover !== 0 || !!spec.arid || !!spec.frozen || !!spec.clear;
 
   const water = segmentIndex(terrain.waterLines, cell, 0);
+  const cliffs = spec.cliff === undefined ? null : segmentIndex(terrain.cliffs.map((cliff) => cliff.points), cell, 0);
   const overlays = (spec.overlays ?? []).map((overlay) => ({
     overlay,
     near: segmentIndex([overlay.points], cell, overlay.kind === "along" ? overlay.radius : 0),
@@ -147,6 +150,10 @@ export function terrainCost(terrain: Terrain, spec: CostSpec, lod: number): Cost
     multiplier += (spec.arid ?? 0) * to.arid + (spec.frozen ?? 0) * to.frozen + (spec.clear ?? 0) * to.clear;
     if (grade > 0) multiplier += (spec.uphill ?? 0) * grade;
     if (wet) multiplier += spec.water ?? 0;
+    if (cliffs?.(p, q, (line) => meet(p, q, line))) {
+      if (spec.cliff === null) return Infinity;
+      multiplier += spec.cliff ?? 0;
+    }
 
     // Two roads side by side are one road: the best factor, not both.
     let road = 1;

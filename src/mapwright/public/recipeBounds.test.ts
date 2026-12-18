@@ -30,11 +30,12 @@ describe("a recipe from a file is bounded before the generator sees it (#1456)",
 
   it("caps every list", () => {
     const pins = Array.from({ length: 2000 }, (_, i) => ({ id: `${i}`, kind: "market", x: 0, y: 0 }));
-    const path = Array.from({ length: 15_000 }, () => [0, 0]);
-    const stroke = { id: "s", kind: "water", radius: 5, paths: [path] };
-    const town = townOf({ pins, strokes: [stroke, { ...stroke, id: "t" }], names: { a: "x".repeat(10_000) } });
+    const paths = Array.from({ length: 4 }, () => Array.from({ length: 500 }, () => [0, 0]));
+    const stroke = { id: "s", kind: "water", radius: 5, paths };
+    const strokes = Array.from({ length: 12 }, (_, i) => ({ ...stroke, id: `s${i}` }));
+    const town = townOf({ pins, strokes, names: { a: "x".repeat(10_000) } });
     expect(town.pins).toHaveLength(500);
-    expect(town.strokes).toHaveLength(1);
+    expect(town.strokes).toHaveLength(10);
     expect(town.names!.a).toHaveLength(200);
   });
 

@@ -25,6 +25,17 @@ export interface Course {
   halfWidth: number[];
 }
 
+/** A cliff's crest, the line the ground drops along, high ground on its left. Metres. */
+export interface Cliff {
+  strokeId: string;
+  points: Point[];
+}
+
+/** Metres: the width of the face, the steep band on the low side of the crest. */
+export const CLIFF_FACE = 16;
+/** The high ground fades out over this many radii. */
+export const CLIFF_TAIL = 3;
+
 /** Metres. */
 export interface StrokeDepths {
   waterDepth: number;
@@ -37,12 +48,24 @@ const FEATHER = 0.25;
 /** How many neighbouring segments share one outer box, so a sample can pass over all of them at once. */
 const BLOCK = 16;
 
+/** What a segment of a crest knows beyond its ends. */
+interface CliffPart {
+  alongA: number;
+  alongB: number;
+  /** Unit normal to the left of travel, which is the high side. */
+  normal: Point;
+  /** The neighbours' normals, for the sign of a point nearest a vertex. */
+  before: Point | null;
+  after: Point | null;
+}
+
 interface Segment {
   a: Point;
   b: Point;
   halfA: number;
   halfB: number;
   box: Rect;
+  cliff?: CliffPart;
 }
 
 interface Block {
@@ -55,6 +78,7 @@ interface Compiled {
   radius: number;
   box: Rect;
   blocks: Block[];
+  cliff?: { tail: number; total: number; end: number };
 }
 
 /** One path ready to compile, with a half-width for each of its points. */
@@ -80,7 +104,8 @@ const flood: Effect = (point, m, _spine, { waterDepth }) => {
   point.cover = lerp(point.cover, 0, m);
 };
 
-const EFFECTS: Record<StrokeKind, Effect> = {
+/** A cliff is not a mask round a line, so it has no effect here: see applyCliff. */
+const EFFECTS: Record<Exclude<StrokeKind, "cliff">, Effect> = {
   water: flood,
   sea: flood,
   river: flood,
@@ -131,6 +156,29 @@ function courseOf(stroke: Stroke): Course | null {
   const total = along[along.length - 1];
   const halfWidth = along.map((length) => stroke.radius * (0.35 + 0.65 * Math.sqrt(length / total)));
   return { strokeId: stroke.id, points, halfWidth };
+}
+
+/** One cliff path as a crest: no repeated points, cut to the face's width and rounded. Null for less than a line. */
+function crestOf(path: readonly Point[]): Point[] | null {
+  const kept: Point[] = [];
+  for (const point of path) {
+    const last = kept[kept.length - 1];
+    if (!last || point[0] !== last[0] || point[1] !== last[1]) kept.push(point);
+  }
+  return kept.length < 2 ? null : chaikin(subdivide(kept, CLIFF_FACE), 2);
+}
+
+/** Every cliff of the strokes as drawn, for ink and for what needs only geometry. A later stroke's water is not applied. */
+export function cliffEdges(strokes: readonly Stroke[]): Cliff[] {
+  const out: Cliff[] = [];
+  for (const stroke of strokes) {
+    if (stroke.kind !== "cliff" || !(stroke.radius > 0)) continue;
+    for (const path of stroke.paths) {
+      const points = crestOf(path);
+      if (points) out.push({ strokeId: stroke.id, points });
+    }
+  }
+  return out;
 }
 
 /** The index ranges, end exclusive, of the stretches of a line that no dry point or dry midpoint breaks. */
@@ -207,6 +255,81 @@ function compile(stroke: Stroke, lines: readonly Line[]): Compiled | null {
   return { kind: stroke.kind, radius: stroke.radius, box: union(blocks.map((block) => block.box)), blocks };
 }
 
+/** A crest ready to apply: each segment knows its place along the line and which way is high. */
+function compileCliff(stroke: Stroke, crest: readonly Point[]): Compiled {
+  const tail = stroke.radius * CLIFF_TAIL;
+  const pad = Math.max(tail, CLIFF_FACE);
+  const along = arcLengths(crest);
+  const total = along[along.length - 1];
+  const normals = crest.slice(1).map(([x, y], i): Point => {
+    const dx = x - crest[i][0];
+    const dy = y - crest[i][1];
+    const length = Math.sqrt(dx * dx + dy * dy);
+    return length > 0 ? [dy / length, -dx / length] : [0, 0];
+  });
+  const segments = normals.map((normal, i): Segment => {
+    const a: Point = [crest[i][0], crest[i][1]];
+    const b: Point = [crest[i + 1][0], crest[i + 1][1]];
+    const cliff = { alongA: along[i], alongB: along[i + 1], normal, before: normals[i - 1] ?? null, after: normals[i + 1] ?? null };
+    return { a, b, halfA: 0, halfB: 0, box: polylineBounds([a, b], pad), cliff };
+  });
+  const blocks: Block[] = [];
+  for (let i = 0; i < segments.length; i += BLOCK) {
+    const group = segments.slice(i, i + BLOCK);
+    blocks.push({ box: union(group.map((segment) => segment.box)), segments: group });
+  }
+  return {
+    kind: "cliff",
+    radius: stroke.radius,
+    box: union(blocks.map((block) => block.box)),
+    blocks,
+    cliff: { tail, total, end: Math.min(4 * CLIFF_FACE, total / 2) },
+  };
+}
+
+/** Drop, taper along the line, and the face, as in the design: a function of position and nothing else. */
+function applyCliff(mark: Compiled, point: TerrainPoint, x: number, y: number, { rise }: StrokeDepths): void {
+  const info = mark.cliff as NonNullable<Compiled["cliff"]>;
+  let distance = Infinity;
+  let best: Segment | null = null;
+  let bestT = 0;
+  for (const block of mark.blocks) {
+    if (outside(block.box, x, y)) continue;
+    for (const segment of block.segments) {
+      if (outside(segment.box, x, y)) continue;
+      const hit = nearestOnSegment(segment.a, segment.b, x, y);
+      if (hit.distance < distance) {
+        distance = hit.distance;
+        best = segment;
+        bestT = hit.t;
+      }
+    }
+  }
+  const part = best?.cliff;
+  if (!best || !part) return;
+  let [nx, ny] = part.normal;
+  // At a bend both segments are equally near, so their normals decide together which side this is.
+  const neighbour = bestT === 0 ? part.before : bestT === 1 ? part.after : null;
+  if (neighbour) {
+    nx += neighbour[0];
+    ny += neighbour[1];
+  }
+  const from = bestT === 1 ? best.b : best.a;
+  const s = (x - from[0]) * nx + (y - from[1]) * ny > 0 ? distance : -distance;
+  const along = part.alongA + bestT * (part.alongB - part.alongA);
+  const taper = smoothstep(Math.min(along, info.total - along) / info.end);
+  let g = 0;
+  if (s > 0) g = 1 - smoothstep(s / info.tail);
+  else if (s > -CLIFF_FACE) g = smoothstep((s + CLIFF_FACE) / CLIFF_FACE);
+  point.height += rise * taper * g;
+  if (s <= 0 && s > -CLIFF_FACE) {
+    // The face is bare rock: nothing is built or planted on it.
+    const f = taper * smoothstep(Math.min(s + CLIFF_FACE, -s) / (CLIFF_FACE / 4));
+    point.clear = lerp(point.clear, 1, f);
+    point.cover = lerp(point.cover, 0, f);
+  }
+}
+
 function outside(box: Rect, x: number, y: number): boolean {
   return x < box.x0 || x > box.x1 || y < box.y0 || y > box.y1;
 }
@@ -219,13 +342,25 @@ export function compileStrokes(
   courses: readonly Course[];
   /** The courses and the drawn lines of water and sea, for seeing a crossing narrower than a path's step. */
   waterLines: readonly (readonly Point[])[];
+  /** The crests of the cliffs, less the stretches a later stroke drowns. */
+  cliffs: readonly Cliff[];
   apply(point: TerrainPoint, x: number, y: number): void;
 } {
   const compiled: Compiled[] = [];
   /** Water as drawn, with the index of the first stroke that came after it. */
   const drawn: { after: number; course?: Course; lines: Point[][] }[] = [];
+  const crests: { after: number; strokeId: string; points: Point[] }[] = [];
   for (const stroke of strokes) {
     if (!(stroke.radius > 0)) continue;
+    if (stroke.kind === "cliff") {
+      for (const path of stroke.paths) {
+        const points = crestOf(path);
+        if (!points) continue;
+        compiled.push(compileCliff(stroke, points));
+        crests.push({ after: compiled.length, strokeId: stroke.id, points });
+      }
+      continue;
+    }
     let course: Course | null = null;
     let lines: Line[];
     if (stroke.kind === "river") {
@@ -252,6 +387,10 @@ export function compileStrokes(
     for (let i = first; i < compiled.length; i++) {
       const stroke = compiled[i];
       if (outside(stroke.box, x, y)) continue;
+      if (stroke.cliff) {
+        applyCliff(stroke, point, x, y, depths);
+        continue;
+      }
       let distance = Infinity;
       let half = 0;
       for (const block of stroke.blocks) {
@@ -269,7 +408,7 @@ export function compileStrokes(
       const feather = FEATHER * half;
       const m = smoothstep((half + feather - distance) / (2 * feather));
       const spine = smoothstep(1 - distance / stroke.radius);
-      EFFECTS[stroke.kind](point, m, spine, depths);
+      EFFECTS[stroke.kind as Exclude<StrokeKind, "cliff">](point, m, spine, depths);
     }
   }
 
@@ -280,6 +419,20 @@ export function compileStrokes(
       applyFrom(first, probe, x, y);
       return probe.height >= 0 && probe.height > -depths.waterDepth;
     };
+  }
+
+  /** Whether the strokes from `first` on put water here. */
+  function drownedFrom(first: number): (x: number, y: number) => boolean {
+    return (x, y) => {
+      const probe: TerrainPoint = { height: 1, cover: 0, clear: 0, arid: 0, frozen: 0 };
+      applyFrom(first, probe, x, y);
+      return probe.height < 0;
+    };
+  }
+
+  const cliffs: Cliff[] = [];
+  for (const { after, strokeId, points } of crests) {
+    for (const piece of clipLines([points], drownedFrom(after))) cliffs.push({ strokeId, points: piece });
   }
 
   const courses: Course[] = [];
@@ -296,5 +449,5 @@ export function compileStrokes(
     }
   }
 
-  return { courses, waterLines, apply: (point, x, y) => applyFrom(0, point, x, y) };
+  return { courses, waterLines, cliffs, apply: (point, x, y) => applyFrom(0, point, x, y) };
 }

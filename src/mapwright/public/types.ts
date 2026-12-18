@@ -34,7 +34,7 @@ export interface View {
   width: number;
 }
 
-export const TOWN_STROKES = ["water", "river", "high", "forest", "clear"] as const;
+export const TOWN_STROKES = ["water", "river", "high", "forest", "clear", "cliff"] as const;
 export const LAND_STROKES = ["sea", "land", "range", "forest", "desert", "ice"] as const;
 export type TownStrokeKind = (typeof TOWN_STROKES)[number];
 export type LandStrokeKind = (typeof LAND_STROKES)[number];
@@ -47,10 +47,11 @@ export interface Stroke<K extends StrokeKind = StrokeKind> {
   /**
    * The pen-down paths: one, plus one for each time the shape was extended. An area kind covers their union
    * (they are not joined up; a path of one point is a dab). For "river" each runs on from the one before,
-   * source first.
+   * source first. For "cliff" each is a cliff of its own (not joined), and the high ground lies to the left of
+   * the direction drawn, y pointing south.
    */
   paths: Point[][];
-  /** Brush radius in metres. For "river": the half-width at the mouth. */
+  /** Brush radius in metres. For "river": the half-width at the mouth. For "cliff": how far the high ground runs back. */
   radius: number;
 }
 

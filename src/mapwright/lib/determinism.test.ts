@@ -77,6 +77,7 @@ describe("Mapwright draws the same map everywhere", () => {
 
   /*
    * A change in any of these numbers redraws every stored map. Change one only on purpose.
+   * The height, cover and route moved once when a brushed river began to run downhill: this terrain's is drawn uphill.
    */
   it("still hashes, shapes, routes and turns as it did", () => {
     // Bug: an innocent refactor of the maths.
@@ -99,9 +100,9 @@ describe("Mapwright draws the same map everywhere", () => {
       turns: fold(turns),
     }).toEqual({
       hash: 3682831285,
-      height: 1883902894,
-      cover: 1614294761,
-      route: 2422074396,
+      height: 2706380965,
+      cover: 3006368678,
+      route: 3302078226,
       turns: 4001141541,
     });
   });

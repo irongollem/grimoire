@@ -183,3 +183,50 @@ describe("compileTerrain", () => {
     expect(() => compileTerrain(spec()).window({ rect, lod: 2 })).toThrow(/inside out/);
   });
 });
+
+describe("a brushed river runs downhill", () => {
+  const flat = { relief: 0, bias: 5 };
+  const west = stroke("high", [[-300, 0]], 120);
+  const river = (path: [number, number][]): Stroke => ({ id: "r", kind: "river", paths: [path], radius: 10 });
+  const downhill: [number, number][] = [[300, 0], [100, 0], [-300, 0]].reverse() as [number, number][];
+  const courseOf = (path: [number, number][]) => compileTerrain(spec({ strokes: [west, river(path)] }, flat)).courses;
+
+  it("turns a river drawn uphill, so drawing it either way gives the same course", () => {
+    // Bug: the DM's drawing order taken as the flow, so a river drawn from the sea runs up the valley.
+    const uphill = [...downhill].reverse();
+    expect(courseOf(uphill)).toEqual(courseOf(downhill));
+    const [course] = courseOf(uphill);
+    expect(course.points[0][0]).toBeCloseTo(-300, 6);
+  });
+
+  it("starts at the higher end and keeps every path's order when turned", () => {
+    // Bug: points reversed but not the order of the extensions, leaving a river that doubles back.
+    const split: Stroke = { id: "r", kind: "river", radius: 10, paths: [[[300, 0], [200, 0]], [[200, 0], [-300, 0]]] };
+    const flipped = compileTerrain(spec({ strokes: [west, split] }, flat)).courses;
+    const whole = courseOf([[300, 0], [200, 0], [-300, 0]]);
+    expect(flipped).toEqual(whole);
+  });
+
+  it("keeps the drawn direction on level ground", () => {
+    // Bug: a tie broken at random, so the same recipe flows two ways on two machines.
+    for (const path of [[[-300, 0], [300, 0]], [[300, 0], [-300, 0]]] as [number, number][][]) {
+      const [course] = compileTerrain(spec({ strokes: [river(path)] }, flat)).courses;
+      expect(course.points[0][0]).toBeCloseTo(path[0][0], 6);
+    }
+  });
+
+  it("leaves a recipe with no river exactly as before", () => {
+    // Bug: the settled pass changing the ground of a map that has no brushed river.
+    const strokes = [west, stroke("water", [[0, 100]]), stroke("high", [[100, 150]])];
+    const a = compileTerrain(spec({ strokes }));
+    expect(PLACES.map(([x, y]) => a.at(x, y, 2))).toEqual(PLACES.map(([x, y]) => compileTerrain(spec({ strokes })).at(x, y, 2)));
+    expect(a.courses).toEqual([]);
+  });
+
+  it("hands on the cliffs it was drawn with", () => {
+    // Bug: terrain.cliffs left empty, so ink and cost never see a cliff.
+    const cliff: Stroke = { id: "c", kind: "cliff", radius: 30, paths: [[[-100, 0], [100, 0]]] };
+    expect(compileTerrain(spec({ strokes: [cliff] })).cliffs.map((c) => c.strokeId)).toEqual(["c"]);
+  });
+});
+
