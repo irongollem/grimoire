@@ -13,7 +13,7 @@ import {
   textWidth,
   treeStamp,
 } from "@/mapwright/lib/ink/furnitureStandins";
-import { cultureBorder, culturePlateRule } from "@/mapwright/lib/ink/furnitureCultureFrames";
+import { FRAME_INSET, FRAME_STRIP, cultureBorder, culturePlateRule } from "@/mapwright/lib/ink/furnitureCultureFrames";
 import { cultureCompass, cultureScaleBar } from "@/mapwright/lib/ink/furnitureCultureMarks";
 import { capHeight, type FontSet } from "@/mapwright/lib/ink/fonts";
 import { placePins } from "@/mapwright/lib/ink/furniturePins";
@@ -189,7 +189,7 @@ export const proceduralFurniture: Furniture = {
       compass: { x, y, north },
       measure,
     };
-    const { strip } = BORDER;
+    const strip = fonts.culture === "human" ? BORDER.strip : FRAME_STRIP;
     const boxes: Box[] = [
       // Room for the rules running past the plate's corners.
       { x0: plate.x0 - 8, y0: plate.y0 - 8, x1: plate.x1 + 8, y1: plate.y1 + 8 },
@@ -219,9 +219,10 @@ export const proceduralFurniture: Furniture = {
         run.scale,
       );
 
-    const { inset, gap } = BORDER;
-    const sheetBox = { x0: inset, y0: inset, x1: plan.width - inset, y1: plan.height - inset };
+    const { gap } = BORDER;
     const { culture } = plan;
+    const inset = culture === "human" ? BORDER.inset : FRAME_INSET;
+    const sheetBox = { x0: inset, y0: inset, x1: plan.width - inset, y1: plan.height - inset };
     if (culture === "human") doubleRule(sink, sheetBox, gap, plan.borderWidths, hand, plan.seed, 0);
     else cultureBorder(sink, culture, sheetBox, plan.borderWidths, hand, plan.seed, rubric, green);
 

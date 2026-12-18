@@ -1,8 +1,8 @@
 /*
  * The builders' cultures in plan (#1456): how a footprint is drawn when dwarves, elves or halflings built it. Only
  * ink: the model's footprints, walls and trees are never changed, and the human drawing is what a recipe without a
- * culture gets, op for op. A dwarven footprint is squared and ruled crisp with a flat slab roof, an elven one is a
- * leaf of two arcs meeting in points, a halfling's has rounded corners.
+ * culture gets, op for op. A dwarven footprint is squared and ruled crisp with a flat slab roof, an elven one has a
+ * gable roof drawn in to a point at both ends, a leaf that is a house, a halfling's has rounded corners.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { quantise } from "@/mapwright/lib/town/params";
@@ -21,11 +21,6 @@ const KEEP = stage("ink.culture.keep");
 
 /** Long side in units from which a halfling roof is rounded: before it the corner is under a unit. */
 const ROUND_FROM = 3.5;
-
-/** A footprint narrower than this share of its length takes a lengthwise leaf; a squatter one a diagonal leaf. */
-const LEAF_SQUAT = 0.62;
-/** Share of the room inside the footprint that a diagonal leaf fills: the rest is margin for rounding. */
-const LEAF_FILL = 0.96;
 
 /** Share of the town's trees an elven hand draws as great crowns, and how much larger they are. */
 const ELVEN_GREAT_SHARE = 0.45;
@@ -131,48 +126,49 @@ export function chunkyRing(ring: readonly Point[]): Point[] {
   return [frameAt(g, -hl, -hs), frameAt(g, hl, -hs), frameAt(g, hl, hs), frameAt(g, -hl, hs)];
 }
 
-/** How far a leaf of half length `hl` and half width `sag` stands out from its axis at `along`: a circular arc. */
-function bulgeAt(hl: number, sag: number, along: number): number {
-  const radius = (hl * hl + sag * sag) / (2 * sag || 1);
-  return Math.sqrt(Math.max(0, radius * radius - along * along)) - (radius - sag);
-}
-
-/** A leaf and the ridge it is drawn along: the ridge's two ends are its tips. */
+/** A leaf roof and the ridge it is drawn along: the ridge's two ends are its tips. */
 export interface Leaf {
   ring: Point[];
   ridge: [Point, Point];
 }
 
-/**
- * A leaf: two arcs meeting in points. A long footprint takes its leaf along its length; a squat one, whose arcs would
- * round into a ball, takes it along a diagonal, tips at two corners, inside the rectangle either way.
- */
-export function leafOf(ring: readonly Point[], steps: number): Leaf {
-  const g = ringFrame(ring);
-  const long = g.hs < g.hl * LEAF_SQUAT;
-  const diag = Math.sqrt(g.hl * g.hl + g.hs * g.hs) || 1;
-  // Along a diagonal the leaf lies in the kite from corner to corner, whose widest corners are 2 hl hs / diag off the
-  // diagonal and a little along it. A parabola of sag s keeps inside the kite's straight sides at its outermost step
-  // when s (1 + e) (1 + a) is at most that width, with e the step's share of the half length and a the corners' offset.
-  const half = long ? g.hl : diag;
-  const lastStep = 1 - 2 / steps;
-  const offset = Math.abs(g.hl * g.hl - g.hs * g.hs) / (diag * diag);
-  const sag = long ? g.hs : (LEAF_FILL * ((2 * g.hl * g.hs) / diag)) / ((1 + lastStep) * (1 + offset));
-  const frame = long ? g : { ...g, ux: (g.ux * g.hl + g.uy * g.hs) / diag, uy: (g.uy * g.hl - g.ux * g.hs) / diag };
-  const top: Point[] = [];
-  const bottom: Point[] = [];
-  for (let i = 0; i <= steps; i++) {
-    const e = (2 * i) / steps - 1;
-    const across = i === 0 || i === steps ? 0 : long ? bulgeAt(half, sag, e * half) : sag * (1 - e * e);
-    top.push(frameAt(frame, e * half, -across));
-    bottom.push(frameAt(frame, e * half, across));
-  }
-  return { ring: [...top, ...bottom.slice(1, -1).reverse()], ridge: [top[0], top[steps]] };
+/** A leaf roof's end narrows so that the width left is the square of the length left, and the end bows out like a leaf's: written with squares and roots, as the determinism rule asks. The length of a leaf roof's tapering end is next. */
+/** The length of a leaf roof's tapering end: a little more than its half width, never more than half its length. */
+function taperOf(hl: number, hs: number): number {
+  return Math.min(hs * 1.25, hl * 0.5);
+}
+
+/** The half width of a leaf roof at `along` from its middle: the full width on the straight, narrowing to a point. */
+function leafWidth(hl: number, hs: number, along: number): number {
+  const taper = taperOf(hl, hs);
+  const out = Math.abs(along) - (hl - taper);
+  if (out <= 0) return hs;
+  const left = Math.max(0, 1 - out / taper);
+  return hs * left * left;
 }
 
 /**
- * The veins of an elven roof: short strokes from the ridge out toward the leaf's tip on both sides, as pairs of
- * points, along the ridge's own direction.
+ * An elven roof: a gable with straight eaves along the house's length and both ends drawn in to a point, a leaf
+ * that is a house. It lies in the footprint's own bounding rectangle, touching its long sides and ends only at the
+ * tips and the eaves, so the walls stand round it and it never sticks out of the lot. `steps` is how finely each
+ * pointed end is drawn.
+ */
+export function leafOf(ring: readonly Point[], steps: number): Leaf {
+  const g = ringFrame(ring);
+  const taper = taperOf(g.hl, g.hs);
+  const bits = 2 * Math.max(1, Math.ceil(steps / 4));
+  const end = (sign: 1 | -1): Point[] =>
+    Array.from({ length: bits + 1 }, (_, i) => {
+      const across = (2 * i) / bits - 1;
+      return frameAt(g, sign * (g.hl - taper * Math.sqrt(Math.abs(across))), across * g.hs * sign);
+    });
+  // Along the far end from one eave to the other, then back along the near one: a closed ring.
+  return { ring: [...end(1), ...end(-1)], ridge: [frameAt(g, -g.hl, 0), frameAt(g, g.hl, 0)] };
+}
+
+/**
+ * The veins of an elven roof: short strokes from the ridge out toward the eave on both sides, as pairs of points,
+ * along the ridge's own direction, each ending inside the roof.
  */
 export function leafVeins(ring: readonly Point[], ux: number, uy: number): [Point, Point][] {
   const g = frameAlong(ring, ux, uy);
@@ -180,8 +176,7 @@ export function leafVeins(ring: readonly Point[], ux: number, uy: number): [Poin
   for (const e of [-0.6, -0.25, 0.1, 0.45]) {
     const from = e * g.hl;
     const to = from + 0.3 * g.hl;
-    // Inside the leaf's arcs, which never fall below a parabola of the same width.
-    const reach = g.hs * (1 - (to / g.hl) * (to / g.hl)) * 0.86;
+    const reach = Math.min(g.hs * (1 - (to / g.hl) * (to / g.hl)) * 0.86, leafWidth(g.hl, g.hs, to) * 0.8);
     for (const side of [-1, 1]) veins.push([frameAt(g, from, 0), frameAt(g, to, side * reach)]);
   }
   return veins;

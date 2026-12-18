@@ -249,6 +249,26 @@ describe("the elven vine", () => {
   });
 });
 
+describe("a culture's frame on a small screen", () => {
+  it.each(MADE.flatMap((culture) => HANDS.map((hand) => [culture, hand] as const)))(
+    "is a band over twice as deep as the human double rule, with a tint filled across it (%s, %s)",
+    (culture, hand) => {
+      // Bug: a frame drawn as thin as the human border, which a map shrunk to a phone's width loses altogether.
+      const depth = (c: Culture) => {
+        const top = drawn(hand, c).boxes[3];
+        const marks = drawn(hand, c).sink.layers.furniture.flatMap(extent).filter((m) => inside(m, top) && m.x0 > 100 && m.x1 < SIZE.width - 100);
+        return Math.max(...marks.map((m) => m.y1)) - Math.min(...marks.map((m) => m.y0));
+      };
+      expect(depth(culture)).toBeGreaterThanOrEqual(2 * depth("human") - 4);
+      // A fill spans the band's whole length along the sheet's top: the stone, leaf tint or hedge.
+      const wide = drawn(hand, culture).sink.layers.furniture.some(
+        (op) => op.t === "fill" && Math.max(...extent(op).map((m) => m.x1)) - Math.min(...extent(op).map((m) => m.x0)) > SIZE.width * 0.8,
+      );
+      expect(wide).toBe(true);
+    },
+  );
+});
+
 describe("the halfling scale bar and hedge", () => {
   it.each(HANDS)("has a dozen pebbles, not a string of beads (%s)", (hand) => {
     // Bug: a pebble for every few units of the bar, forty on a long one, so it reads as a necklace.

@@ -12,7 +12,7 @@ import { TEST_SEED, TEST_VIEW, testTown } from "@/mapwright/lib/ink/testTown";
 import type { Box, Brush, DrawInput, Shape, WashStroke } from "@/mapwright/lib/ink/types";
 import { pointInRing } from "@/mapwright/lib/town/geom";
 import { townAt } from "@/mapwright/lib/town/view";
-import { NEVER } from "@/mapwright/public/town";
+import { NEVER, type TownModel } from "@/mapwright/public/town";
 import { CULTURES, DEFAULT_MOOD, type Culture } from "@/mapwright/public/ink";
 import type { Point } from "@/mapwright/public/types";
 
@@ -209,9 +209,19 @@ describe("the monk's plan under a culture", () => {
     expect(draw()).toEqual(draw());
   });
 
+  /** The fixture's lots are exactly as wide as their houses, which leaves no yard beside one; these have a side yard each. */
+  const roomy = (): TownModel => {
+    const town = testTown();
+    town.lots = town.lots.map((lot) => {
+      const mid = lot.ring.reduce((sum, p) => sum + p[0], 0) / lot.ring.length;
+      return { ...lot, ring: lot.ring.map(([x, y]): Point => [mid + (x - mid) * 2.2, y]) };
+    });
+    return town;
+  };
+
   it("sets an elven tree or a halfling's shrubs beside houses, and none for a human or a dwarven town", () => {
     // Bug: a yard drawn for every culture, or for none.
-    const yards = (culture: Culture) => planTown(inputOf(culture, 1)).things.filter((thing) => thing.id.startsWith("yard:"));
+    const yards = (culture: Culture) => planTown(inputOf(culture, 1, roomy())).things.filter((thing) => thing.id.startsWith("yard:"));
     expect(yards("elven").length).toBeGreaterThan(0);
     expect(yards("halfling").length).toBeGreaterThan(0);
     expect(yards("human")).toHaveLength(0);
@@ -233,7 +243,7 @@ describe("the monk's plan under a culture", () => {
 
   it.each(["elven", "halfling"] as const)("keeps %s yards off every house's box and every other yard's", (culture) => {
     // Bug: a tree standing over a house, so its erase lifts the wall off the ink.
-    const things = planTown(inputOf(culture, 1)).things;
+    const things = planTown(inputOf(culture, 1, roomy())).things;
     const yards = things.filter((thing) => thing.id.startsWith("yard:"));
     expect(yards.length).toBeGreaterThan(0);
     const stands = things.filter((thing) => !thing.id.startsWith("yard:") && thing.kind !== "tree");

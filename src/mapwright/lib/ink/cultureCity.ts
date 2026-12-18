@@ -17,12 +17,12 @@ import type { Point } from "@/mapwright/public/types";
 const CROWN = stage("ink.culture.crown");
 
 /** Sheet units between two crowns along a street, and the radius of one. */
-const CROWN_GAP = 11;
-const CROWN_R = 1.3;
+const CROWN_GAP = 10;
+const CROWN_R = 1.8;
 /** Sheet units a crown stands inside the block's edge. */
 const CROWN_STEP = 2.6;
 /** The most crowns, shrubs one block takes: a block is a few hundred units round at most. */
-const MOST = 10;
+const MOST = 12;
 /** How far a garden's middle is drawn inside the block's rim: the share it keeps of the way to the centre. */
 const GARDEN_KEEP = 0.62;
 
@@ -54,9 +54,9 @@ export function inkCultureCity(roofing: Roofing, blocks: readonly Block[], t: nu
     const flatRing = ring.flatMap(([x, y]) => [sheet.x(x), sheet.y(y)]);
     if (culture === "dwarven") {
       courtyards.push(flatRing);
-      pen.edges(flatRing, true, { id: "culture-block", weight: 1, key, alpha: 0.8 });
+      pen.edges(flatRing, true, { id: "culture-block", weight: 2, key, alpha: 0.9 });
     } else if (culture === "halfling") {
-      roofing.brush.wash(shapeOf([inset(ring, GARDEN_KEEP).flatMap(([x, y]) => [sheet.x(x), sheet.y(y)])], true), { id: "halfling-block", pigment: "green", strength: 0.45, key });
+      roofing.brush.wash(shapeOf([inset(ring, GARDEN_KEEP).flatMap(([x, y]) => [sheet.x(x), sheet.y(y)])], true), { id: "halfling-block", pigment: "green", strength: 0.8, key });
       for (let i = 0; i < 4; i++) {
         const [px, py] = inset(ring, 0.3 + 0.5 * rand01(seed, CROWN, Math.round(cx), Math.round(cy), i))[Math.floor(rand01(seed, CROWN, Math.round(cx), Math.round(cy), 20 + i) * ring.length)];
         shrubs.push(sheet.x(px), sheet.y(py), 0.9);
@@ -67,12 +67,12 @@ export function inkCultureCity(roofing: Roofing, blocks: readonly Block[], t: nu
       let placed = 0;
       for (let i = 0; i < ring.length && placed < MOST; i++) {
         const [a, b] = [ring[i], ring[(i + 1) % ring.length]];
-        const len = Math.hypot(b[0] - a[0], b[1] - a[1]) * k;
+        const len = Math.sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1])) * k;
         for (let d = CROWN_GAP - carried; d < len && placed < MOST; d += CROWN_GAP, placed++) {
           const f = d / len;
           const [x, y] = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
           // A step inside the edge, toward the block's middle, clear of the street's own fill.
-          const away = Math.hypot(cx - x, cy - y) || 1;
+          const away = Math.sqrt((cx - x) * (cx - x) + (cy - y) * (cy - y)) || 1;
           const step = CROWN_STEP / k / away;
           crowns.push(sheet.x(x + (cx - x) * step), sheet.y(y + (cy - y) * step), CROWN_R);
         }
@@ -82,7 +82,7 @@ export function inkCultureCity(roofing: Roofing, blocks: readonly Block[], t: nu
     }
   }
   const { sink } = roofing;
-  if (courtyards.length) sink.push("ink", { t: "fill", shape: shapeOf(courtyards, true), rgb: mood.deep, alpha: 0.08 * mood.shade });
+  if (courtyards.length) sink.push("ink", { t: "fill", shape: shapeOf(courtyards, true), rgb: mood.deep, alpha: 0.16 * mood.shade });
   if (crowns.length) sink.push("ink", { t: "discs", xyr: Float32Array.from(crowns), rgb: mood.greenInk, alpha: mood.bare ? 0.5 : 0.75, outline: { rgb: mood.greenInk, alpha: 0.9, width: 0.7 } });
   if (shrubs.length) sink.push("ink", { t: "discs", xyr: Float32Array.from(shrubs), rgb: mood.greenInk, alpha: 0.35, outline: { rgb: mood.greenInk, alpha: 0.9, width: 0.7 } });
 }

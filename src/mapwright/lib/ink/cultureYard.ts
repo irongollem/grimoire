@@ -1,8 +1,8 @@
 /*
  * What grows beside the houses of a culture (#1456): elves keep a small tree in the gaps between their houses,
  * halflings a patch of garden green with shrubs and a few rows. Both are ink only, placed in the free ground of the
- * house's own lot (never over a building and never on a road), by hash of the house's place, so a redraw of a
- * grown town keeps what it had. The houses themselves are `inkRoofs.ts` and `standing.ts`.
+ * house's own lot (never over a building, a road, a wall or the water), by hash of the house's place, so a redraw of
+ * a grown town keeps what it had. The houses themselves are `inkRoofs.ts` and `standing.ts`.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
@@ -18,7 +18,7 @@ import { treeStanding } from "@/mapwright/lib/ink/standing";
 import { pointInRing } from "@/mapwright/lib/town/geom";
 import { clamp, quantise } from "@/mapwright/lib/town/params";
 import { direction12 } from "@/mapwright/lib/ink/standingFrame";
-import type { Building, TownModel } from "@/mapwright/public/town";
+import type { Building, Lot, TownModel } from "@/mapwright/public/town";
 import type { Culture } from "@/mapwright/public/ink";
 import type { Standing } from "@/mapwright/lib/ink/standingFrame";
 import type { Box, DrawInput, Sheet } from "@/mapwright/lib/ink/types";
@@ -44,6 +44,8 @@ const PATCH = 2.2;
 const TRIES = 8;
 /** Metres a yard keeps from every house. */
 const FROM_HOUSE = 0.7;
+/** Metres from a wall's line a yard keeps clear: half the stone's thickness and the ditch and stakes of a palisade beside it. */
+export const WALL_CLEAR = 5.5;
 
 /** Whether a point is within `reach` of the edges of a ring, without making a point or a root for each edge. */
 function nearEdge(ring: readonly Point[], x: number, y: number, reach: number): boolean {
@@ -96,9 +98,11 @@ export function takenGround(town: TownModel, t: number, sheet: Sheet): Taken {
       }
     }
   }
+  const wallCells = wallGrid(town, t);
   return {
     free: (x, y, r) => {
       if (streets.covers(x, y) || inWater(x, y) || squares.some((ring) => pointInRing(ring, x, y))) return false;
+      if (wallCells.near(x, y, r + WALL_CLEAR)) return false;
       const reach = r + FROM_HOUSE;
       for (let a = cell(x - reach); a <= cell(x + reach); a++) {
         for (let b = cell(y - reach); b <= cell(y + reach); b++) {
@@ -108,6 +112,47 @@ export function takenGround(town: TownModel, t: number, sheet: Sheet): Taken {
       // The disc's rim is on a road too, not only its middle.
       for (const [dx, dy] of RIM) if (streets.covers(x + dx * r, y + dy * r)) return false;
       return true;
+    },
+  };
+}
+
+/** The wall segments of the town, filed by place, so that whether a disc touches a wall's band is a few distances. */
+function wallGrid(town: TownModel, t: number): { near(x: number, y: number, reach: number): boolean } {
+  const cells = new Map<number, [number, number, number, number][]>();
+  const cell = (v: number) => Math.floor(v / CELL);
+  const key = (a: number, b: number) => a * 100003 + b;
+  for (const wall of town.walls) {
+    if (wall.born > t) continue;
+    for (const run of wall.runs) {
+      for (let i = 0; i + 1 < run.length; i++) {
+        const seg: [number, number, number, number] = [run[i][0], run[i][1], run[i + 1][0], run[i + 1][1]];
+        // Every cell the segment's box spans: a wall's segments are short, so the box is a few cells.
+        for (let a = cell(Math.min(seg[0], seg[2])); a <= cell(Math.max(seg[0], seg[2])); a++) {
+          for (let b = cell(Math.min(seg[1], seg[3])); b <= cell(Math.max(seg[1], seg[3])); b++) {
+            const list = cells.get(key(a, b));
+            if (list) list.push(seg);
+            else cells.set(key(a, b), [seg]);
+          }
+        }
+      }
+    }
+  }
+  if (!cells.size) return { near: () => false };
+  return {
+    near: (x, y, reach) => {
+      const limit = reach * reach;
+      for (let a = cell(x - reach); a <= cell(x + reach); a++) {
+        for (let b = cell(y - reach); b <= cell(y + reach); b++) {
+          for (const [ax, ay, bx, by] of cells.get(key(a, b)) ?? []) {
+            const [ex, ey] = [bx - ax, by - ay];
+            const len2 = ex * ex + ey * ey;
+            const u = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / len2));
+            const [dx, dy] = [x - (ax + ex * u), y - (ay + ey * u)];
+            if (dx * dx + dy * dy < limit) return true;
+          }
+        }
+      }
+      return false;
     },
   };
 }
@@ -156,10 +201,10 @@ const RIM: readonly Point[] = [
 
 /**
  * A point of free ground beside a house, a radius `r` clear of it: off one of its ends or sides, as a tree or a
- * garden is planted, from the house's own place so the same house always gets the same spot. Null when the house
- * is hemmed in.
+ * garden is planted, from the house's own place so the same house always gets the same spot, and inside the
+ * house's own `lot` when it is given. Null when the house is hemmed in.
  */
-export function yardSpot(building: Building, seed: Seed, r: number, taken: Taken, salt = 0): Point | null {
+export function yardSpot(building: Building, seed: Seed, r: number, taken: Taken, salt = 0, lot?: Lot): Point | null {
   const part = building.parts[0];
   if (!part) return null;
   const g = ringFrame(part.ring);
@@ -171,9 +216,25 @@ export function yardSpot(building: Building, seed: Seed, r: number, taken: Taken
     const slide = (rand01(seed, SPOT, qx, qy, 1 + 2 * i + salt) - 0.5) * 0.7;
     const [along, across] = side < 2 ? [(side === 0 ? 1 : -1) * (g.hl + r + FROM_HOUSE + lap), slide * g.hs * 2] : [slide * g.hl * 2, (side === 2 ? 1 : -1) * (g.hs + r + FROM_HOUSE + lap)];
     const [x, y] = frameAt(g, along, across);
-    if (taken.free(x, y, r)) return [x, y];
+    // In the house's own lot when the model has one for it: a neighbour's garden is the neighbour's.
+    if (taken.free(x, y, r) && (!lot || pointInRing(lot.ring, x, y))) return [x, y];
+  }
+  if (!lot) return null;
+  // A lot is narrower than the ground round a house: try its corners and its back, a way from the house toward each.
+  const at = Math.floor(rand01(seed, SPOT, qx, qy, 90 + salt) * lot.ring.length);
+  for (let i = 0; i < lot.ring.length; i++) {
+    const [vx, vy] = lot.ring[(at + i) % lot.ring.length];
+    for (const f of [0.8, 0.6]) {
+      const [x, y] = [g.cx + (vx - g.cx) * f, g.cy + (vy - g.cy) * f];
+      if (pointInRing(lot.ring, x, y) && taken.free(x, y, r)) return [x, y];
+    }
   }
   return null;
+}
+
+/** The lots of the town by id, to find the one a house stands in. */
+function lotsOf(town: TownModel): ReadonlyMap<string, Lot> {
+  return new Map(town.lots.map((lot) => [lot.id, lot]));
 }
 
 /** Whether the house at (x, y) has a yard at all, by the hash of its place. */
@@ -196,6 +257,7 @@ export function inkCultureYards(roofing: Roofing, town: TownModel, t: number): v
   const { k, seed } = sheet;
   if (k < YARD_FROM) return;
   const taken = takenGround(town, t, sheet);
+  const lots = lotsOf(town);
   const dots: number[] = [];
   const shrubs: number[] = [];
   for (const building of town.buildings) {
@@ -206,7 +268,7 @@ export function inkCultureYards(roofing: Roofing, town: TownModel, t: number): v
     const roll = rand01(seed, SHARE, quantise(cx), quantise(cy), 1);
     if (culture === "elven") {
       const r = 1.6 + 0.9 * roll;
-      const spot = yardSpot(building, seed, r, taken);
+      const spot = yardSpot(building, seed, r, taken, 0, lots.get(building.lot));
       if (!spot) continue;
       const sr = r * k;
       if (sr >= WHOLE) furniture.tree(pen, roofing.brush, sheet.x(spot[0]), sheet.y(spot[1]), sr, hand.tree, keyAt(spot[0], spot[1], 11), mood);
@@ -215,7 +277,7 @@ export function inkCultureYards(roofing: Roofing, town: TownModel, t: number): v
     }
     // A halfling's garden: a patch of green with a few round shrubs and a row of plants.
     const r = 2.6 + 1.6 * roll;
-    const spot = yardSpot(building, seed, r, taken);
+    const spot = yardSpot(building, seed, r, taken, 0, lots.get(building.lot));
     if (!spot) continue;
     const [x, y] = [sheet.x(spot[0]), sheet.y(spot[1])];
     const key = keyAt(spot[0], spot[1], 12);
@@ -227,7 +289,7 @@ export function inkCultureYards(roofing: Roofing, town: TownModel, t: number): v
       continue;
     }
     const patch = blob(seed, x, y, units, key);
-    brush.wash(shapeOf([patch], true), { id: "halfling-garden", pigment: "green", strength: 0.55, key });
+    brush.wash(shapeOf([patch], true), { id: "halfling-garden", pigment: "green", strength: 0.9, key });
     pen.line(patch, true, { id: "garden-patch", weight: 0, rgb: mood.greenInk, alpha: 0.6, key });
     const count = units >= 3.5 ? 4 : 2;
     for (let i = 0; i < count; i++) {
@@ -285,18 +347,26 @@ export function yardStandings(input: DrawInput, houses: readonly { building: Bui
   const { seed, k } = sheet;
   if (k < YARD_FROM) return;
   const taken = takenGround(town, t, sheet);
+  const lots = lotsOf(town);
   const grid = boxGrid(out.map((thing) => thing.box));
   for (const { building, size } of houses) {
     const [cx, cy] = houseCentre(building);
     if (!hasYard(culture, seed, cx, cy)) continue;
     const r = clamp(size * 0.26, 3.2, 9);
-    const spot = yardSpot(building, seed, r / k, taken, 3);
-    if (!spot) continue;
-    const [x, y] = [sheet.x(spot[0]), sheet.y(spot[1])];
-    const key = keyAt(spot[0], spot[1], 13);
-    const id = `yard:${building.id}`;
-    const thing = culture === "elven" ? treeStanding(id, spot, x, y, r, key, "whole") : shrubStanding(id, spot, x, y, r * 0.8, key);
-    if (grid.overlaps(thing.box)) continue;
+    // In the elevation a house, a wall and a tree stand tall over the ground behind them: a spot a thing's box covers is passed over for the next the hash gives.
+    let thing: Standing | null = null;
+    for (const salt of [3, 4, 5, 6]) {
+      const spot = yardSpot(building, seed, r / k, taken, salt, lots.get(building.lot));
+      if (!spot) break;
+      const [x, y] = [sheet.x(spot[0]), sheet.y(spot[1])];
+      const key = keyAt(spot[0], spot[1], 13);
+      const id = `yard:${building.id}`;
+      const made = culture === "elven" ? treeStanding(id, spot, x, y, r, key, "whole") : shrubStanding(id, spot, x, y, r * 0.8, key);
+      if (grid.overlaps(made.box)) continue;
+      thing = made;
+      break;
+    }
+    if (!thing) continue;
     grid.add(thing.box);
     out.push(thing);
   }

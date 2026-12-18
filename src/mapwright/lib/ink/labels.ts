@@ -6,7 +6,7 @@
  */
 import { boxGrid, grown, overlaps, turnedBox } from "@/mapwright/lib/ink/collide";
 import type { BoxGrid } from "@/mapwright/lib/ink/collide";
-import { capHeight } from "@/mapwright/lib/ink/fonts";
+import { capHeight, districtStep } from "@/mapwright/lib/ink/fonts";
 import type { FontSet } from "@/mapwright/lib/ink/fonts";
 import { cityness } from "@/mapwright/lib/ink/hands";
 import type { HandSpec } from "@/mapwright/lib/ink/hands";
@@ -111,10 +111,12 @@ export interface Candidate {
   anchor: Point;
   /** The model id of what is named. */
   ref: string;
+  /** Sizes, as shares of the face's own, a name that finds no room is tried at before it is dropped; none for a name that is not to shrink. */
+  shrinks?: readonly number[];
   place:
     | { form: "along"; lines: LinePath[]; way: string | null; minFactor: number; curved: boolean }
     | { form: "around"; x: number; y: number; radius: number; centreFirst: boolean }
-    | { form: "spaced"; x: number; y: number; cos: number; sin: number; length: number };
+    | { form: "spaced"; x: number; y: number; cos: number; sin: number; length: number; step: number; wider: boolean };
 }
 
 type Soft =
@@ -197,7 +199,15 @@ export function labelCandidates(town: TownModel, t: number, sheet: Sheet, fonts:
     // A name of no letters has nothing to place.
     if (!entry || label.kind === "town" || entry.text.trim() === "") continue;
     const { id, kind, priority, ref } = label;
-    const base = { id, kind, priority, ref, text: entry.text, alpha: 1 };
+    const base = {
+      id,
+      kind,
+      priority,
+      ref,
+      text: entry.text,
+      alpha: 1,
+      ...(fonts.culture !== "human" ? { shrinks: CULTURE_SHRINKS } : {}),
+    };
 
     if (label.kind === "street") {
       const stretches = stretchesOf(ways.get(ref) ?? [], t);
@@ -249,7 +259,7 @@ export function labelCandidates(town: TownModel, t: number, sheet: Sheet, fonts:
           font: fonts.district,
           colour: "ink",
           anchor: label.at,
-          place: { form: "spaced", ...districtAxis(label.at, label.span, sheet) },
+          place: { form: "spaced", ...districtAxis(label.at, label.span, sheet), step: districtStep(fonts), wider: fonts.culture !== "human" },
         });
       } else {
         const radius = clearance(label, town, t);
@@ -310,6 +320,26 @@ export function labelAvoid(town: TownModel, t: number, sheet: Sheet): Avoid {
   return grid;
 }
 
+/** Where a district name looks for room: across (in its own widths) and down (in lines). */
+const SPACED_SEARCH: readonly (readonly [number, number])[] = [0, -0.75, 0.75].flatMap((dx) =>
+  [0, 1, -1, 2, -2, 3, -3].map((rows) => [dx, rows] as const),
+);
+const SPACED_FURTHER: readonly (readonly [number, number])[] = [0, -0.75, 0.75, -1.5, 1.5].flatMap((dx) =>
+  [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5].filter((rows) => !SPACED_SEARCH.some(([x, y]) => x === dx && y === rows)).map((rows) => [dx, rows] as const),
+);
+
+/** A culture's name that finds no room is set this much smaller, step by step, before it is dropped. */
+const CULTURE_SHRINKS: readonly number[] = [0.92, 0.84, 0.76];
+
+/** A culture's name: it has a second try at a smaller size and a wider search. */
+const rescuable = (c: Candidate): boolean => Boolean(c.shrinks) || (c.place.form === "spaced" && c.place.wider);
+
+const shrunk = (font: FontSpec, factor: number): FontSpec => ({
+  ...font,
+  size: font.size * factor,
+  tracking: font.tracking * factor,
+});
+
 /** Every spot a candidate may take, in the order it would like them. */
 function* spots(candidate: Candidate, lettering: Lettering): Generator<LaidGlyph[] | null> {
   const { place, font } = candidate;
@@ -344,17 +374,18 @@ function* spots(candidate: Candidate, lettering: Lettering): Generator<LaidGlyph
     ];
     for (const [dx, dy] of offsets) yield straight(x + dx, y + dy, lettering, font);
   } else {
-    const line = font.size * 1.4;
+    // The rows a name tries are a fixed pitch of the hand, not of the face, so a culture's smaller capitals look as far for room as the human ones.
+    const line = place.step * 1.4;
     const wide = spread(lettering, font, place.length);
     const close = { lettering, tracking: font.tracking };
+    // A culture's name sits in a place of its own, so it also looks a little further for room, after the human search.
+    const tries = place.wider ? [...SPACED_SEARCH, ...SPACED_FURTHER] : SPACED_SEARCH;
     for (const set of wide.tracking > close.tracking ? [wide, close] : [close]) {
-      for (const dx of [0, -0.75, 0.75]) {
-        for (const rows of [0, 1, -1, 2, -2, 3, -3]) {
-          const [along, down] = [dx * lettering.width, rows * line];
-          const x = place.x + place.cos * along - place.sin * down;
-          const y = place.y + place.sin * along + place.cos * down;
-          yield straight(x, y, set.lettering, font, { cos: place.cos, sin: place.sin, tracking: set.tracking });
-        }
+      for (const [dx, rows] of tries) {
+        const [along, down] = [dx * lettering.width, rows * line];
+        const x = place.x + place.cos * along - place.sin * down;
+        const y = place.y + place.sin * along + place.cos * down;
+        yield straight(x, y, set.lettering, font, { cos: place.cos, sin: place.sin, tracking: set.tracking });
       }
     }
   }
@@ -441,43 +472,57 @@ export function placeLabels(
   const order = [...candidates].sort(
     (a, b) => RANK[a.kind] - RANK[b.kind] || b.priority - a.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   );
-  for (const candidate of order) {
+  /** Lays one name; false when it finds no room (or is past its share), with nothing written. `rescue` lets a culture's name look further and go smaller. */
+  const lay = (named0: Candidate, rescue: boolean): boolean => {
+    const candidate: Candidate =
+      rescue || !rescuable(named0)
+        ? named0
+        : { ...named0, shrinks: undefined, place: named0.place.form === "spaced" ? { ...named0.place, wider: false } : named0.place };
     // A blank name has no letters to lay; it is dropped for every kind, never laid.
     if (candidate.text.trim() === "") {
-      dropped.push(candidate.id);
-      continue;
+      return false;
     }
-    const lettering = letter(candidate.text, candidate.font, measure);
     const street = candidate.kind === "street";
     // Past the sheet's share of street names, or saying one already written somewhere.
     if (street && (streets.length >= rules.most || (rules.gap > 0 && streets.some((s) => s.text === candidate.text)))) {
-      dropped.push(candidate.id);
-      continue;
+      return false;
     }
     const ward = candidate.kind === "district";
     // A ward is named once, and in a city only the few that matter, well apart.
     if (ward && (named.length >= wards.most || named.some((w) => w.text === candidate.text))) {
-      dropped.push(candidate.id);
-      continue;
+      return false;
     }
     const apart = (x: number, y: number) =>
       !ward || named.every((w) => (w.x - x) * (w.x - x) + (w.y - y) * (w.y - y) >= wards.gap * wards.gap);
-    let best: { glyphs: ReturnType<typeof jittered>; boxes: Box[]; cost: number } | null = null;
-    for (const spot of spots(candidate, lettering)) {
-      if (!spot) continue;
-      const glyphs = jittered(spot, candidate, sheet, hand);
-      const boxes = glyphs.map((g) =>
-        grown(turnedBox(g.x, g.y, g.cos, g.sin, g.half * g.scale, (candidate.font.size / 2) * g.scale), HALO_WIDTH / 2),
-      );
-      const middle = glyphs[Math.floor(glyphs.length / 2)];
-      if (!boxes.every((box) => free(box, street)) || (street && crowded(middle.x, middle.y)) || !apart(middle.x, middle.y)) continue;
-      const cost = crossing(avoid, candidate, boxes);
-      if (!best || cost < best.cost) best = { glyphs, boxes, cost };
-      if (cost === 0) break;
+    type Best = { glyphs: ReturnType<typeof jittered>; boxes: Box[]; cost: number };
+    const search = (c: Candidate, lettering: Lettering): Best | null => {
+      let best: Best | null = null;
+      for (const spot of spots(c, lettering)) {
+        if (!spot) continue;
+        const glyphs = jittered(spot, c, sheet, hand);
+        const boxes = glyphs.map((g) =>
+          grown(turnedBox(g.x, g.y, g.cos, g.sin, g.half * g.scale, (c.font.size / 2) * g.scale), HALO_WIDTH / 2),
+        );
+        const middle = glyphs[Math.floor(glyphs.length / 2)];
+        if (!boxes.every((box) => free(box, street)) || (street && crowded(middle.x, middle.y)) || !apart(middle.x, middle.y)) continue;
+        const cost = crossing(avoid, c, boxes);
+        if (!best || cost < best.cost) best = { glyphs, boxes, cost };
+        if (cost === 0) break;
+      }
+      return best;
+    };
+    // A culture's letters are the hand's own size at first; a place or district that finds no room goes smaller before it is dropped.
+    let best: Best | null = null;
+    let laid = candidate;
+    let lettering = letter(candidate.text, candidate.font, measure);
+    for (const factor of [1, ...(candidate.shrinks ?? [])]) {
+      laid = factor === 1 ? candidate : { ...candidate, font: shrunk(candidate.font, factor) };
+      lettering = letter(laid.text, laid.font, measure);
+      best = search(laid, lettering);
+      if (best) break;
     }
     if (!best) {
-      dropped.push(candidate.id);
-      continue;
+      return false;
     }
     for (const box of best.boxes) taken.add(box, { box, street, feature: !street });
     const middle = best.glyphs[Math.floor(best.glyphs.length / 2)];
@@ -487,7 +532,7 @@ export function placeLabels(
       id: candidate.id,
       kind: candidate.kind,
       text: lettering.text,
-      font: candidate.font,
+      font: laid.font,
       rgb: candidate.colour === "water" ? tones.water : candidate.colour === "rubric" ? tones.rubric : hand.ink,
       alpha: candidate.alpha * hand.inkAlpha,
       glyphs: best.glyphs
@@ -495,7 +540,13 @@ export function placeLabels(
         .map(({ ch, x, y, cos, sin, scale }) => ({ ch, x, y, cos, sin, scale })),
       boxes: best.boxes,
     });
-  }
+    return true;
+  };
+  // Every name has its turn at the size and reach the human lettering has; only what finds no room is then
+  // tried again, so a culture's name that squeezes in smaller can never take a place from one that fits.
+  const failed = order.filter((candidate) => !lay(candidate, false));
+  const rescued = new Set(failed.filter((candidate) => rescuable(candidate) && lay(candidate, true)).map((c) => c.id));
+  dropped.push(...failed.filter((candidate) => !rescued.has(candidate.id)).map((c) => c.id));
   return { placed, dropped };
 }
 

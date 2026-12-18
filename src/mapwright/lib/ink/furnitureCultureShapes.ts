@@ -58,11 +58,11 @@ export function leaf(x: number, y: number, dx: number, dy: number, length: numbe
 export function taperedLeaf(x: number, y: number, dx: number, dy: number, length: number, width: number): number[] {
   const side = (s: 1 | -1) => {
     const out: number[] = [];
-    // t^0.7 (1-t)^1.3 peaks at t = 0.35; scaled so that the peak is 1.
-    const peak = 0.35 ** 0.7 * 0.65 ** 1.3;
+    // t (1-t)^2 peaks at t = 1/3 with 4/27; scaled so that the peak is 1 (no powers: the drawing must not depend on the engine).
+    const peak = 4 / 27;
     for (let i = 0; i <= 8; i++) {
       const t = i / 8;
-      const bulge = (s * width * t ** 0.7 * (1 - t) ** 1.3) / peak;
+      const bulge = (s * width * t * (1 - t) * (1 - t)) / peak;
       out.push(x + dx * length * t - dy * bulge, y + dy * length * t + dx * bulge);
     }
     return out;

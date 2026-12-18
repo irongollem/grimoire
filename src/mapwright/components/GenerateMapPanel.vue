@@ -45,9 +45,10 @@
       />
     </div>
 
+    <!-- The card is flush with the panel (no side border, no side padding, no torn Vellum edge: `data-unbounded`), so the rows keep the panel's full width and Ink only does not wrap. -->
     <!-- A short screen (a landscape tablet, a small window) tightens every gap and lifts Look above the shape sliders, so the mood is within reach. -->
     <!-- Open on a desk or a tablet, shut on a phone: six rows of choices are a screen of their own up there. -->
-    <AccordionSection v-model:open="lookOpen" title="Look" class="[@media(max-height:56rem)]:order-1">
+    <AccordionSection v-model:open="lookOpen" title="Look" data-unbounded class="border-x-0 bg-transparent [&>button]:px-0 [&>div]:px-0 [@media(max-height:56rem)]:order-1">
       <div class="flex flex-col gap-4 [@media(max-height:56rem)]:gap-2">
         <ChoiceRow v-for="row in lookRows" :key="row.label" :row="row" :disabled="disabled" />
       </div>

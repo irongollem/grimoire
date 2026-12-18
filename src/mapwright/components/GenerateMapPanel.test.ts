@@ -129,3 +129,13 @@ describe("GenerateMapPanel on a short screen", () => {
     expect(shape).not.toBeNull();
   });
 });
+
+describe("GenerateMapPanel's Look rows", () => {
+  it("gives the rows the panel's full width: the card has no side border and no side padding (bug: 272px of row squeezed to 225px, so Ink only wrapped and Watercolour touched its edges)", () => {
+    const section = panel().find("section");
+    expect(section.classes().join(" ")).toContain("border-x-0");
+    expect(section.attributes("data-unbounded")).toBeDefined();
+    expect(section.classes().join(" ")).toContain("[&>button]:px-0");
+    expect(section.classes().join(" ")).toContain("[&>div]:px-0");
+  });
+});

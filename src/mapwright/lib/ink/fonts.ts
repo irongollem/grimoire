@@ -104,11 +104,11 @@ function dwarven(written: boolean): FontSet {
     initial: written ? cut(56, 800, 0) : null,
     subtitle: written ? cut(16, 600, 0.1) : sized("Cinzel", 600, 14, { caps: true, tracking: 0.2 }),
     date: cut(written ? 15 : 14.5, 600, 0.05),
-    street: { trail: cut(12.5), lane: cut(13), street: cut(14), avenue: cut(15.5) },
+    street: { trail: cut(11.5, 600, 0), lane: cut(12, 600, 0), street: cut(13, 600, 0.02), avenue: cut(15, 600, 0.03) },
     water: cut(17, 600, 0.3),
     landmark: cut(15.5, 800, 0.04),
     square: cut(14.5),
-    district: sized("Cinzel", 800, 14.5, { caps: true, tracking: 0.3 }),
+    district: sized("Cinzel", 800, 13.5, { caps: true, tracking: 0.16 }),
     scale: cut(12.5, 600, 0.04),
     north: cut(21, 800, 0),
     pin: cut(13.5, 800, 0.04),
@@ -129,7 +129,7 @@ function elven(written: boolean): FontSet {
     water: flow(23, 0.34),
     landmark: sized(family, 600, 19, { tracking: 0.02 }),
     square: flow(18),
-    district: sized(family, 600, 15.5, { caps: true, tracking: 0.38 }),
+    district: sized(family, 600, 14.5, { caps: true, tracking: 0.2 }),
     scale: flow(16.5, 0.03),
     north: sized(family, 600, 23),
     pin: sized(family, 600, 16.5),
@@ -150,7 +150,7 @@ function halfling(written: boolean): FontSet {
     water: sized(family, 400, 21, { italic: true, tracking: 0.22 }),
     landmark: warm(17.5, 700),
     square: warm(16.5),
-    district: sized(family, 700, 15, { caps: true, tracking: 0.18 }),
+    district: sized(family, 700, 14.5, { caps: true, tracking: 0.1 }),
     scale: warm(15),
     north: warm(21, 700, 0),
     pin: warm(15, 700, 0),
@@ -173,6 +173,16 @@ function culturesOf(culture: Exclude<Culture, "human">, monkInitial: FontSpec | 
     quill: written,
     monk: monkInitial ? { ...written, initial: monkInitial } : written,
   };
+}
+
+/**
+ * The size a district name's search for room steps by. Human steps by its own; a culture sets its capitals
+ * smaller, and stepping by that would look less far for room than the human name does, so a culture's name could
+ * be dropped where the human one is kept (seed 7, 2,800 souls, "Old Town"). It steps by the human size of its hand.
+ */
+export function districtStep(fonts: FontSet): number {
+  if (fonts.culture === "human") return fonts.district.size;
+  return fonts.initial ? FONTS.quill.district.size : FONTS.surveyor.district.size;
 }
 
 /**
