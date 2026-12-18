@@ -275,6 +275,10 @@ function ripples(input: DrawInput, body: WaterBody): void {
 
 /** Metres between the places a crack or a fleck may start, and the least that many to a view. */
 const MARK_CELL = 14;
+/** Ice cracks start on a wider lattice: fewer, longer and bolder. */
+const CRACK_CELL = 22;
+/** Metres of one jointed stretch of an ice crack. */
+const CRACK_STEP = 10;
 const MARK_MOST = 64;
 
 /**
@@ -289,7 +293,7 @@ function surface(input: DrawInput, body: WaterBody, sink: OpSink): void {
   const area = waterArea(body);
   const rings = area.filter((ring) => touches(rect, ring));
   if (!rings.length) return;
-  let cell = MARK_CELL;
+  let cell = water === "ice" ? CRACK_CELL : MARK_CELL;
   while (((rect.x1 - rect.x0) / cell) * ((rect.y1 - rect.y0) / cell) > MARK_MOST * MARK_MOST) cell *= 2;
   const bodyKey = stage(body.id);
   const flecks: number[] = [];
@@ -297,7 +301,7 @@ function surface(input: DrawInput, body: WaterBody, sink: OpSink): void {
   for (let iy = Math.floor(rect.y0 / cell); iy * cell < rect.y1; iy++) {
     for (let ix = Math.floor(rect.x0 / cell); ix * cell < rect.x1; ix++) {
       const roll = (extra: number) => rand01(sheet.seed, water === "ice" ? CRACK : FLECK, ix, iy, extra);
-      if (roll(0) > (water === "ice" ? 0.7 : 0.55)) continue;
+      if (roll(0) > (water === "ice" ? 0.5 : 0.55)) continue;
       const mx = (ix + roll(1)) * cell;
       const my = (iy + roll(2)) * cell;
       if (!insideRings(rings, [mx, my])) continue;
@@ -307,29 +311,36 @@ function surface(input: DrawInput, body: WaterBody, sink: OpSink): void {
         (roll(3) < 0.5 ? flecks : bright).push(x, y, sheet.len(0.5 + 0.9 * roll(4)) + 0.5);
         continue;
       }
-      // A crack: up to three jointed strokes of a few metres each, stopping where they would leave the water, and a
-      // branch off the first joint.
-      const length = 3 + 4 * roll(4);
-      const crack = (from: Point, angle: number, steps: number, key: number, alpha: number) => {
+      // A crack: four jointed strokes of ten metres or more, stopping where they would leave the water, and a branch
+      // off each of the first two joints. Fewer than there were and each one bold, so it reads at the sheet's size.
+      const length = CRACK_STEP * (1 + 0.6 * roll(4));
+      const crack = (from: Point, angle: number, steps: number, key: number): Point[] => {
+        const joints: Point[] = [from];
         const points: number[] = [sheet.x(from[0]), sheet.y(from[1])];
         let [ux, uy] = direction(angle);
         let [cx, cy] = from;
         for (let step = 0; step < steps; step++) {
-          const [bc, bs] = direction((rand01(sheet.seed, CRACK, ix, iy, 8 + step + key) - 0.5) * 1.4);
+          const [bc, bs] = direction((rand01(sheet.seed, CRACK, ix, iy, 8 + step + key) - 0.5) * 1.3);
           [ux, uy] = [ux * bc - uy * bs, ux * bs + uy * bc];
-          const next: Point = [cx + ux * length, cy + uy * length];
+          // Where the water ends the stretch is cut short, down to a quarter of itself, before the crack stops.
+          let reach = length;
+          while (reach > length / 4 && !insideRings(rings, [cx + ux * reach, cy + uy * reach])) reach /= 2;
+          const next: Point = [cx + ux * reach, cy + uy * reach];
           if (!insideRings(rings, next)) break;
           [cx, cy] = next;
+          joints.push(next);
           points.push(sheet.x(cx), sheet.y(cy));
         }
-        if (points.length < 4) return null;
-        pen.line(points, false, { id: `crack:${body.id}:${ix}_${iy}:${key}`, weight: 0, rgb: mood.waterInk, alpha, key: keyAt(mx, my, bodyKey + key) });
-        return [cx, cy] as Point;
+        if (points.length < 4) return joints;
+        pen.line(points, false, { id: `crack:${body.id}:${ix}_${iy}:${key}`, weight: 1, rgb: mood.crack, alpha: 1, key: keyAt(mx, my, bodyKey + key) });
+        return joints;
       };
       const angle = roll(3) * 6.2832;
-      crack([mx, my], angle, 3, 0, 0.9);
-      const [bx, by] = direction(angle);
-      crack([mx + bx * length, my + by * length], angle + (roll(5) < 0.5 ? 1 : -1) * (0.7 + 0.5 * roll(6)), 2, 20, 0.6);
+      const joints = crack([mx, my], angle, 4, 0);
+      [1, 2].forEach((joint, i) => {
+        const at = joints[joint];
+        if (at) crack(at, angle + (roll(5 + i) < 0.5 ? 1 : -1) * (0.7 + 0.5 * roll(7 + i)), 2, 20 + 20 * i);
+      });
     }
   }
   if (flecks.length) sink.push("ink", { t: "discs", xyr: Float32Array.from(flecks), rgb: [92, 24, 12], alpha: 0.55 });

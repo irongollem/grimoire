@@ -17,7 +17,11 @@ const NIGHT_PAPER: Rgb = [38, 44, 62];
 const NIGHT_INK: Rgb = [222, 210, 184];
 /** What stays darkest on a night sheet: shade fills, the paint's pooled rims, drop shadows. */
 const NIGHT_DEEP: Rgb = [12, 14, 26];
-const DUSK_ROSE: Rgb = [226, 150, 112];
+/** The low sun: amber on everything it reaches, the paper most of all. */
+const DUSK_SUN: Rgb = [250, 168, 88];
+const DUSK_PAPER: Rgb = [248, 200, 138];
+/** Greens at golden hour go olive-gold. */
+const DUSK_OLIVE: Rgb = [196, 166, 78];
 /** The warm yellow-orange of a lit window and of a lamp. */
 export const LIT_WINDOW: Rgb = [255, 205, 110];
 /** A lamp is a little redder than a window, a flame and not a room. */
@@ -32,10 +36,11 @@ const NIGHT_SNOW: Rgb = [176, 190, 214];
 const NIGHT_SNOW_GROUND: Rgb = [118, 134, 164];
 
 /** What a mood leaves of the light on a sheet: the share of houses with a lit window and of lamps kept. */
-const LIT: Record<Light, { windows: number; lamps: number; glow: number }> = {
-  day: { windows: 0, lamps: 0, glow: 0 },
-  dusk: { windows: 0.15, lamps: 0.45, glow: 0.6 },
-  night: { windows: 0.55, lamps: 1, glow: 1 },
+const LIT: Record<Light, MoodSpec["lit"]> = {
+  day: { windows: 0, lamps: 0, glow: 0, window: LIT_WINDOW, lamp: LIT_LAMP, size: 1 },
+  // On the amber paper of dusk a pale flame vanishes, so the first lights are a deeper orange and a little larger.
+  dusk: { windows: 0.3, lamps: 0.5, glow: 1.4, window: [240, 112, 20], lamp: [228, 88, 16], size: 1.9 },
+  night: { windows: 0.55, lamps: 1, glow: 1, window: LIT_WINDOW, lamp: LIT_LAMP, size: 1 },
 };
 
 export interface Glow {
@@ -67,17 +72,19 @@ export interface MoodSpec {
   /** The dotted or dashed trail across the country. */
   trailInk: Rgb;
   /** Ink of lettering that is not the hand's: water names and rubric. */
-  tones: { water: Rgb; rubric: Rgb };
+  tones: { water: Rgb; rubric: Rgb; hot: Rgb };
   /** The darkest mark of the sheet: pooled rims and shade fills darken with it, where the hand's own ink may be pale. */
   deep: Rgb;
   ground: GroundTones;
   /** 0 to 1: how much of the ground lies under snow. */
   snow: number;
   snowTone: Rgb;
-  /** Houses with a lit window, lamps kept, and how far a light's glow reaches, each 0 to 1. */
-  lit: { windows: number; lamps: number; glow: number };
+  /** Houses with a lit window, lamps kept, and how far a light's glow reaches, each 0 to 1; the colour of each light and the size of its mark as a multiple. */
+  lit: { windows: number; lamps: number; glow: number; window: Rgb; lamp: Rgb; size: number };
   /** Trees without crowns. */
   bare: boolean;
+  /** The ink of an ice crack: dark against pale ice by day, frost-white on the dark ice of night. */
+  crack: Rgb;
   /** The ink of a bank, where the water makes it its own (lava's black-red); absent is the hand's. */
   bankInk?: Rgb;
   /** The glow lava gives the ground round it. */
@@ -117,7 +124,7 @@ function seasoned(season: Season, name: PlainPigment): Rgb {
 }
 
 function graded(light: Light, c: Rgb): Rgb {
-  if (light === "dusk") return scale(mix(c, DUSK_ROSE, 0.2), 0.86);
+  if (light === "dusk") return scale(mix(c, DUSK_SUN, 0.3), 0.97);
   if (light === "night") return mix(scale(c, 0.5), NIGHT_PAPER, 0.35);
   return c;
 }
@@ -129,13 +136,22 @@ function pigmentOf(mood: Mood, name: PlainPigment): Rgb {
   if (name === "water" && water === "ice") return light === "night" ? [128, 158, 188] : graded(light, ICE);
   // Snow is what a night is lit by: it keeps the light, cold and blue, where the other pigments go dark.
   if (name === "snow") return light === "night" ? NIGHT_SNOW : graded(light, SNOW);
-  return graded(light, seasoned(season, name));
+  const seasonal = seasoned(season, name);
+  if (light === "dusk" && (name === "green" || name === "roof")) return graded(light, mix(seasonal, name === "green" ? DUSK_OLIVE : [214, 112, 60], 0.3));
+  return graded(light, seasonal);
 }
 
 function handOf(hand: HandSpec, light: Light): HandSpec {
   if (light === "day") return hand;
   if (light === "dusk") {
-    return { ...hand, paperRgb: scale(mix(hand.paperRgb, DUSK_ROSE, 0.16), 0.88), ink: mix(hand.ink, [60, 30, 28], 0.2) };
+    const { shadow } = hand;
+    return {
+      ...hand,
+      paperRgb: mix(hand.paperRgb, DUSK_PAPER, 0.55),
+      ink: mix(hand.ink, [74, 34, 24], 0.3),
+      // The sun is low: a shadow lies longer and darker.
+      shadow: shadow ? { dx: shadow.dx * 2.2, dy: shadow.dy * 1.7, alpha: shadow.alpha * 1.6 } : null,
+    };
   }
   return { ...hand, paperRgb: NIGHT_PAPER, ink: NIGHT_INK };
 }
@@ -146,6 +162,19 @@ function waterInkOf(mood: Mood): Rgb {
   if (water === "ice") return light === "night" ? [190, 220, 238] : [70, 118, 156];
   if (light === "night") return [128, 168, 186];
   return light === "dusk" ? graded(light, WATER_INK) : WATER_INK;
+}
+
+/** The red of every accent: the day's dark red, warmed by the low sun, and at night a rose that reads on dark paper. */
+function rubricOf(light: Light): Rgb {
+  if (light === "night") return [236, 132, 104];
+  return light === "dusk" ? mix(PIGMENTS.rubric, [182, 58, 34], 0.4) : PIGMENTS.rubric;
+}
+
+/** A pin that is hot, a brighter red than the rubric. */
+const HOT_PIN: Rgb = [178, 58, 44];
+function hotOf(light: Light): Rgb {
+  if (light === "night") return [255, 112, 84];
+  return light === "dusk" ? mix(HOT_PIN, [214, 70, 38], 0.4) : HOT_PIN;
 }
 
 function waterNameOf(mood: Mood): Rgb {
@@ -183,7 +212,7 @@ function groundOf(mood: Mood, pigment: (name: PlainPigment) => Rgb): GroundTones
   const { light, season, water } = mood;
   const dark = (c: Rgb): Rgb => (light === "night" ? NIGHT_DEEP : c);
   const inked = (c: Rgb): Rgb => (light === "night" ? mix(NIGHT_DEEP, c, 0.1) : c);
-  const green = (c: Rgb) => graded(light, greened(season, c));
+  const green = (c: Rgb) => graded(light, light === "dusk" ? mix(greened(season, c), DUSK_OLIVE, 0.3) : greened(season, c));
   return {
     lush: green([168, 186, 120]),
     waterside: green([146, 178, 122]),
@@ -211,10 +240,12 @@ function build(mood: Mood, hand: HandSpec): MoodSpec {
     waterInk: waterInkOf(mood),
     tones: {
       water: waterNameOf(mood),
-      rubric: light === "night" ? [226, 124, 98] : PIGMENTS.rubric,
+      rubric: rubricOf(light),
+      hot: hotOf(light),
     },
     deep: light === "night" ? NIGHT_DEEP : moodied.ink,
     ground: groundOf(mood, pigment),
+    crack: light === "night" ? [236, 248, 255] : [38, 78, 116],
     snow: winter ? 0.72 : 0,
     snowTone: light === "night" ? NIGHT_SNOW_GROUND : graded(light, SNOW_GROUND),
     lit: LIT[light],
@@ -245,9 +276,10 @@ function plain(hand: HandSpec): MoodSpec {
     greenInk: GREEN_INK,
     trailInk: [86, 58, 34],
     waterInk: WATER_INK,
-    tones: { water: WATER_INK, rubric: PIGMENTS.rubric },
+    tones: { water: WATER_INK, rubric: PIGMENTS.rubric, hot: HOT_PIN },
     deep: hand.ink,
     ground,
+    crack: WATER_INK,
     snow: 0,
     snowTone: SNOW_GROUND,
     lit: LIT.day,

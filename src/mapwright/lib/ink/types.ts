@@ -230,6 +230,8 @@ export interface Furniture {
     bounds: { width: number; height: number },
     fonts: FontSet,
     measure: TextMeasurer,
+    /** The mood's reds; absent is the day's. */
+    tones?: { rubric: Rgb; hot: Rgb },
   ): Box[];
 }
 

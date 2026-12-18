@@ -124,7 +124,7 @@ export function buildScene(input: SceneInput): InkScene {
   }
   // Pins follow the furniture's layout, so a name plate can keep clear of the title, the scale bar and the compass.
   const placed = options.pins.map((pin) => ({ pin, x: sheet.x(pin.x), y: sheet.y(pin.y) }));
-  obstacles.unshift(...proceduralFurniture.pins(sink, placed, obstacles, size, fonts, measure));
+  obstacles.unshift(...proceduralFurniture.pins(sink, placed, obstacles, size, fonts, measure, mood.tones));
 
   // Districts are a town's way of speaking; a village is one place.
   const districts = bandOf(populationAt(model, t)) === "town" || bandOf(populationAt(model, t)) === "city";

@@ -229,15 +229,15 @@ export const proceduralFurniture: Furniture = {
       plan.scale.runs.forEach(write);
     }
 
-    compassRose(sink, plan.compass.x, plan.compass.y, hand);
+    compassRose(sink, plan.compass.x, plan.compass.y, hand, rubric);
     write(plan.compass.north);
   },
 
   tree: treeStamp,
 
-  pins(sink, pins, avoid, bounds, fonts, measure) {
+  pins(sink, pins, avoid, bounds, fonts, measure, tones) {
     return placePins(pins, avoid, bounds, fonts.pin, measure).flatMap(({ pin, x, y, dx, dy }) =>
-      pinStamp(sink, pin, x, y, fonts.pin, measure, { dx, dy }),
+      pinStamp(sink, pin, x, y, fonts.pin, measure, { dx, dy }, tones),
     );
   },
 };

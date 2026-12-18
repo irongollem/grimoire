@@ -130,9 +130,9 @@ export function scaleBar(sink: OpSink, x: number, y: number, length: number, hei
 export const COMPASS_RADIUS = 44;
 
 /** An eight-pointed rose, each point half inked and half light, the four winds longest. */
-export function compassRose(sink: OpSink, x: number, y: number, hand: HandSpec): void {
+export function compassRose(sink: OpSink, x: number, y: number, hand: HandSpec, rubric: Rgb = PIGMENTS.rubric): void {
   const quill = hand.pen === "quill";
-  const accent = quill ? mix(PIGMENTS.rubric, PIGMENTS.roof, 0.2) : mix(PIGMENTS.roof, PIGMENTS.straw, 0.5);
+  const accent = quill ? mix(rubric, PIGMENTS.roof, 0.2) : mix(PIGMENTS.roof, PIGMENTS.straw, 0.5);
   const tilt = quill ? 0.03 : 0;
   const unit = COMPASS_RADIUS / 30;
   const at = (angle: number, r: number) => {
@@ -160,8 +160,6 @@ export function compassRose(sink: OpSink, x: number, y: number, hand: HandSpec):
   strokeShape(sink, "furniture", shapeOf([ring], true), hand.ink, 0.5, 0.6);
 }
 
-const HOT: Rgb = [178, 58, 44];
-
 /** Where a pin's marker and its name plate sit, before the plate is moved clear of anything. */
 export function pinGeometry(
   pin: InkPin,
@@ -186,11 +184,12 @@ export function pinStamp(
   font: FontSpec,
   measure: TextMeasurer,
   shift: { dx: number; dy: number },
+  tones: { rubric: Rgb; hot: Rgb } = { rubric: PIGMENTS.rubric, hot: [178, 58, 44] },
 ): Box[] {
   const paper = PAPER.surveyor;
   const free = pin.state === "free";
-  const body = free ? paper : pin.state === "hot" ? HOT : PIGMENTS.rubric;
-  const edge = free ? PIGMENTS.rubric : paper;
+  const body = free ? paper : pin.state === "hot" ? tones.hot : tones.rubric;
+  const edge = free ? tones.rubric : paper;
 
   // A pin is drawn on the overlay, above the lettering and the furniture, so nothing can hide it.
   const marker = shapeOf([[x, y - 30, x + 8, y - 20, x, y, x - 8, y - 20]], true);

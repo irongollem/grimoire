@@ -224,8 +224,8 @@ function litWindows(kit: Kit, spec: HouseSpec, frame: Frame): void {
   if (kit.mood.lit.windows <= 0 || rand01(kit.seed, LIT, spec.key, 0) >= kit.mood.lit.windows) return;
   const { fw, wh, dx, dy } = frame;
   const half = (cx: number, cy: number, w: number, h: number): [number, number, number, number] => [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2];
-  const w = Math.max(1.1, fw * 0.13);
-  const h = Math.max(1.3, wh * 0.26);
+  const w = Math.max(1.1, fw * 0.13) * kit.mood.lit.size;
+  const h = Math.max(1.3, wh * 0.26) * kit.mood.lit.size;
   if (spec.kind !== "church") {
     const doorX = spec.door * fw * 0.2;
     const [cx, cy] = frame.at(-doorX - Math.sign(doorX || 1) * fw * 0.12, -wh * 0.6);

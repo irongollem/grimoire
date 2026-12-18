@@ -11,7 +11,7 @@ import { inkWall } from "@/mapwright/lib/ink/inkWalls";
 import { TREE_STRIDE } from "@/mapwright/lib/ink/townIndex";
 import { houseCentre, monkCrowd, monkLevel, monkRadius, selectElders, thin, type MonkLevel } from "@/mapwright/lib/ink/monkSelect";
 import { lightGlow } from "@/mapwright/lib/ink/inkLights";
-import { LIT_WINDOW, type MoodSpec } from "@/mapwright/lib/ink/moods";
+import type { MoodSpec } from "@/mapwright/lib/ink/moods";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
 import type { Box, DrawInput, OpSink, PenStroke, Sheet, Weight } from "@/mapwright/lib/ink/types";
 import {
@@ -441,7 +441,7 @@ function litMarks(sink: OpSink, rects: readonly number[], mood: MoodSpec): void 
     glow.push((rects[i] + rects[i + 2]) / 2, (rects[i + 1] + rects[i + 5]) / 2, rects[i + 2] - rects[i]);
   }
   lightGlow(sink, glow, mood);
-  sink.push("ink", { t: "fill", shape: shapeOf(paths, true), rgb: LIT_WINDOW, alpha: 0.95 });
+  sink.push("ink", { t: "fill", shape: shapeOf(paths, true), rgb: mood.lit.window, alpha: 0.95 });
 }
 
 /**
