@@ -2,6 +2,8 @@
  * What a caller chooses about the drawing of a town (#1456, story 4). A hand, a paint and a mood change the drawing
  * and never the map; none reaches the generator.
  */
+import type { Zoning } from "@/mapwright/public/land";
+
 export const HANDS = ["surveyor", "quill", "monk"] as const;
 export type Hand = (typeof HANDS)[number];
 
@@ -73,3 +75,20 @@ export interface InkOptions {
 /** The sheet in sheet units; a device pixel is a unit times the pixel ratio. */
 export const SHEET_WIDTH = 1600;
 export const SHEET_HEIGHT = 1131;
+
+/**
+ * What a caller chooses about the drawing of a land (#1456, story 10): the town's choices that mean something on a
+ * land, and the realm zoning. A decline is a town's way of speaking and has no part here.
+ */
+export interface LandInkOptions {
+  hand: Hand;
+  paint: Paint;
+  mood: Mood;
+  culture: Culture;
+  zoning: Zoning;
+  units: MapUnits;
+  labels: boolean;
+  furniture: boolean;
+  pins: InkPin[];
+  title: { name?: string; dateLine?: string };
+}
