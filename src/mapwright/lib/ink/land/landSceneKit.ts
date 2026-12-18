@@ -93,7 +93,10 @@ export function digest(value: unknown): number {
     if (typeof v === "number") take(v);
     else if (typeof v === "string") for (let i = 0; i < v.length; i++) take(v.charCodeAt(i));
     else if (typeof v === "boolean") take(v ? 1 : 0);
-    else if (ArrayBuffer.isView(v)) for (const n of v as unknown as ArrayLike<number>) take(n);
+    else if (ArrayBuffer.isView(v)) {
+      const numbers = v as unknown as ArrayLike<number>;
+      for (let i = 0; i < numbers.length; i++) take(numbers[i]);
+    }
     else if (Array.isArray(v)) for (const item of v) walk(item);
     else if (v && typeof v === "object") {
       for (const key of Object.keys(v).sort()) {
