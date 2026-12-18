@@ -51,7 +51,7 @@ export function cliffFaceOf(cliffs: readonly Cliff[]): (x: number, y: number) =>
     });
   }
   return (x, y) => {
-    let best = REACH * REACH;
+    const best = REACH * REACH;
     let found: Piece | null = null;
     let bestSquare = Infinity;
     for (const piece of cells.get(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`) ?? []) {

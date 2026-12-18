@@ -75,11 +75,38 @@ describe("a road on the baseline and on the painted ground", () => {
     expect(weaveRoads([plain], [painted], near, straight)).toEqual([plain]);
   });
 
-  it("uses only the first stretch of the painted run's road inside the reach", () => {
-    // Bug: two separate stretches of a road, with a gap between, drawn as one.
+  it("takes every stretch of the painted run's road inside the reach, not only the first", () => {
+    // Bug: the painted run's first stretch alone drawn, and its second (where it comes back to the paint) dropped.
     const plain = road("a", [300, 260, 100, 0, -100, -260]);
     const painted = road("a", [300, 90, 300, 0, -100, -260]);
-    expect(weaveRoads([plain], [painted], near, straight)[0].points.map(([x]) => x)).toEqual([300, 260, 90, -260]);
+    expect(weaveRoads([plain], [painted], near, straight)[0].points.map(([x]) => x)).toEqual([300, 260, 90, 0, -100, -260]);
+  });
+
+  describe("beside two ponds", () => {
+    const twoPonds = reachOf(recipe([{ ...pond, id: "w", paths: [[[-500, 0], [-490, 0]]] }, { ...pond, id: "e", paths: [[[500, 0], [510, 0]]] }]));
+
+    it("keeps every vertex of the baseline between and beyond them", () => {
+      // Bug: the road's whole span from the first vertex in one reach to the last in the other replaced by the
+      // painted run's first stretch alone, a chord across the town (seed 7, 'art-spoke3': 726 m past any brush).
+      const xs = [-900, -800, -700, -600, -500, -400, -300, -200, -100, 0, 100, 200, 300, 400, 500, 600, 700, 800, 900];
+      const plain = road("a", xs);
+      // On the painted ground the road stops at each pond's shore and goes on at the far bank.
+      const painted = road("a", xs.filter((x) => Math.abs(x + 500) > 60 && Math.abs(x - 500) > 60));
+      const farOfBoth = xs.filter((x) => Math.abs(x + 500) > 130 && Math.abs(x - 500) > 130);
+      const [woven] = weaveRoads([plain], [painted], twoPonds, straight);
+      expect(woven.points.map(([x]) => x)).toEqual(expect.arrayContaining(farOfBoth));
+      expect(woven.points.map(([x]) => x)).toEqual(woven.points.map(([x]) => x).sort((a, b) => a - b));
+    });
+
+    it("keeps what lies between two reaches of one stroke the road leaves and comes back to", () => {
+      // Bug: a road that goes out of the paint's reach and returns drawn as one stretch, the far part lost.
+      const long: Painted = { id: "l", kind: "water", radius: 20, paths: [[[-300, 0], [300, 0]]] };
+      const u = (points: Point[]): RawRoad => ({ id: "u", way: "u", kind: "street", points, raw: points.map(() => 0.5), stem: null });
+      const plain = u([[-300, 10], [-300, 200], [-300, 400], [0, 400], [300, 400], [300, 200], [300, 10]]);
+      const painted = u([[-300, 60], [-300, 200], [-300, 400], [0, 400], [300, 400], [300, 200], [300, 60]]);
+      const [woven] = weaveRoads([plain], [painted], reachOf(recipe([long])), straight);
+      expect(woven.points).toEqual(expect.arrayContaining([[-300, 400], [0, 400], [300, 400]]));
+    });
   });
 
   it("does not reroute a step the baseline took across ground the link would refuse", () => {
@@ -108,6 +135,19 @@ describe("a road on the baseline and on the painted ground", () => {
     expect(weaveRoads([plain], [painted], near, refuse)[0].points.map(([x]) => x)).toEqual([300, 260, 220, 180]);
   });
 
+  it("keeps the far part of a road as a road of its own when there is no way round the paint", () => {
+    // Bug: the rest of the road dropped at the first refused link, so a street far from the paint ended in mid-air.
+    const plain = road("a", [300, 260, 220, 180, 100, 0, -100, -180, -220, -260]);
+    const painted = road("a", [300, 260, 220, 180, 90]);
+    const refuse: Link = (from) => (from[0] === 90 ? null : []);
+    const woven = weaveRoads([plain], [painted], near, refuse);
+    expect(woven.map((r) => r.points.map(([x]) => x))).toEqual([[300, 260, 220, 180, 90], [-180, -220, -260]]);
+    // The far part is a road with its own id, named as the road it was, and its dates are those it had.
+    expect(new Set(woven.map((r) => r.id)).size).toBe(2);
+    expect(woven[1].way).toBe("a");
+    expect(woven[1].raw).toEqual([0.5, 0.5, 0.5]);
+  });
+
   it("is on the map from the same moment when its early end is cut off", () => {
     // Bug: a road whose first houses stood where the pond is, dated later by the cut, so the rest of it came and went with the population differently from the baseline.
     const plain = road("a", [0, 30, 60, 90, 300, 330, 360], [0.1, 0.1, 0.1, 0.2, 0.4, 0.5, 0.6]);
@@ -119,6 +159,12 @@ describe("a road on the baseline and on the painted ground", () => {
   it("keeps only the painted run's own new roads inside the reach", () => {
     const fresh = road("b", [40, 80, 120, 300, 340]);
     expect(weaveRoads([], [fresh], near, straight)[0].points.map(([x]) => x)).toEqual([40, 80, 120]);
+  });
+
+  it("keeps every stretch clear of the paint of a baseline road the painted ground does not have", () => {
+    // Bug: only the first clear stretch kept, so a road through the paint lost its far end.
+    const plain = road("a", [300, 260, 100, 0, -100, -260, -300]);
+    expect(weaveRoads([plain], [], near, straight).map((r) => r.points.map(([x]) => x))).toEqual([[300, 260], [-260, -300]]);
   });
 
   it("pairs the k-th road of an id with the k-th on the other ground", () => {

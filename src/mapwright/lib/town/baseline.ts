@@ -13,6 +13,7 @@ import { nearestOnPolyline } from "@/mapwright/lib/polyline";
 import { CLIFF_TAIL } from "@/mapwright/lib/strokes";
 import type { Clock } from "@/mapwright/lib/town/clock";
 import { ringCentroid } from "@/mapwright/lib/town/geom";
+import { assignRuns, runsOf } from "@/mapwright/lib/town/seamRuns";
 import { isMainRiver } from "@/mapwright/lib/town/ground";
 import type { RawBuilding, RawLot, RawRoad } from "@/mapwright/lib/town/stageTypes";
 import type { TownRecipe } from "@/mapwright/public/town";
@@ -52,47 +53,62 @@ function bornEarly(raw: number[], of: RawRoad): number[] {
 /** The points, none when the way is straight, that carry a road from one end of the paint to the other; null if none can. */
 export type Link = (a: Point, b: Point) => Point[] | null;
 
+interface Piece {
+  points: Point[];
+  raw: number[];
+}
+
 /**
  * One road drawn on both grounds: the baseline's wherever the paint does not reach, and the painted run's own line
- * where it does. A road that leaves the paint behind goes on as the baseline, by a way round if the paint is in the
- * way, and ends where there is none. Whatever the two grounds do differently far from the paint is a ripple of the
- * growth, and the baseline stands.
+ * where it does, stretch by stretch: every separate run of the baseline's road inside the reach is replaced on its
+ * own, and what lies between two of them is the baseline's and never dropped. Where the paint is in the way the
+ * road goes round it; where there is no way round it ends, and the rest of it goes on as a road of its own.
  */
-function weave(plain: RawRoad, painted: RawRoad, link: Link, near: (p: Point) => boolean): RawRoad {
-  const first = plain.points.findIndex(near);
+function weave(plain: RawRoad, painted: RawRoad, link: Link, near: (p: Point) => boolean): RawRoad[] {
+  const mine = runsOf(plain.points, near);
   // The paint is not on the baseline's road, and the road is not drawn into it.
-  if (first < 0) return plain;
-  const last = plain.points.length - 1 - [...plain.points].reverse().findIndex(near);
-  const mine = (road: RawRoad) => road.points.flatMap((p, i) => (near(p) ? [i] : []));
-  const own = mine(painted);
-  // The painted run's first stretch inside the reach.
-  const run: number[] = [];
-  for (const i of own) {
-    if (run.length > 0 && i !== run[run.length - 1] + 1) break;
-    run.push(i);
-  }
-  const pieces = [
-    { points: plain.points.slice(0, first), raw: plain.raw.slice(0, first) },
-    { points: run.map((i) => painted.points[i]), raw: run.map((i) => painted.raw[i]) },
-    { points: plain.points.slice(last + 1), raw: plain.raw.slice(last + 1) },
-  ].filter((piece) => piece.points.length > 0);
-  const points: Point[] = [];
-  const raw: number[] = [];
+  if (mine.length === 0) return [plain];
+  const theirs = runsOf(painted.points, near);
+  const given = assignRuns(
+    mine.map(([a, b]) => plain.points.slice(a, b + 1)),
+    theirs.map(([a, b]) => painted.points.slice(a, b + 1)),
+  );
+  const pieces: Piece[] = [];
+  const take = (from: RawRoad, a: number, b: number) => {
+    if (b > a) pieces.push({ points: from.points.slice(a, b), raw: from.raw.slice(a, b) });
+  };
+  let at = 0;
+  mine.forEach(([first, last], i) => {
+    take(plain, at, first);
+    for (const j of given[i]) take(painted, theirs[j][0], theirs[j][1] + 1);
+    at = last + 1;
+  });
+  take(plain, at, plain.points.length);
+
+  const roads: RawRoad[] = [];
+  let points: Point[] = [];
+  let raw: number[] = [];
+  const close = () => {
+    if (points.length > 1) roads.push({ ...plain, id: roads.length === 0 ? plain.id : `${plain.id}~${roads.length}`, points, raw: roads.length === 0 ? bornEarly(raw, plain) : raw });
+    points = [];
+    raw = [];
+  };
   for (const piece of pieces) {
     const from = points[points.length - 1];
     // A step the baseline took itself is its own; only what the paint came between is joined.
     const stepped = from && plain.points.some((p, i) => p[0] === from[0] && p[1] === from[1] && plain.points[i + 1]?.[0] === piece.points[0][0] && plain.points[i + 1]?.[1] === piece.points[0][1]);
-    // The road goes round the paint, or ends there if it cannot.
     const between = from && !stepped ? link(from, piece.points[0]) : [];
-    if (between === null) break;
-    for (const p of between) {
+    // No way round: the road ends here, and the part past the paint is a road of its own.
+    if (between === null) close();
+    for (const p of between ?? []) {
       points.push(p);
       raw.push(raw[raw.length - 1]);
     }
     points.push(...piece.points);
     raw.push(...piece.raw);
   }
-  return { ...plain, points, raw: bornEarly(raw, plain) };
+  close();
+  return roads;
 }
 
 /** Roads on the baseline, with the painted run's where the strokes reach: by id, the baseline's order first. */
@@ -118,32 +134,30 @@ export function weaveRoads(
     had.add(key);
     const other = own.get(key);
     if (other) {
-      const woven = weave(road, other, link, near);
-      if (woven.points.length > 1) out.push(woven);
+      out.push(...weave(road, other, link, near));
     } else if (road.points.some(near)) {
       // The painted ground has no such road: what lies clear of the paint stays.
-      const kept = leading(road, (p) => !near(p));
-      if (kept) out.push(kept);
+      out.push(...stretches(road, (p) => !near(p)));
     } else {
       out.push(road);
     }
   }
   for (const { key, road } of keyed(painted)) {
     if (had.has(key)) continue;
-    const kept = leading(road, near);
-    if (kept) out.push(kept);
+    out.push(...stretches(road, near));
   }
   return out;
 }
 
-/** The first run of a road's points that pass, if it has two. */
-function leading(road: RawRoad, passes: (p: Point) => boolean): RawRoad | null {
-  const first = road.points.findIndex(passes);
-  if (first < 0) return null;
-  let end = first;
-  while (end < road.points.length && passes(road.points[end])) end++;
-  if (end - first < 2) return null;
-  return { ...road, points: road.points.slice(first, end), raw: bornEarly(road.raw.slice(first, end), road) };
+/** Every run of a road's points that pass, if it has two: the first keeps the road's id, the rest are roads of their own. */
+function stretches(road: RawRoad, passes: (p: Point) => boolean): RawRoad[] {
+  const out: RawRoad[] = [];
+  for (const [first, last] of runsOf(road.points, passes)) {
+    if (last - first < 1) continue;
+    const raw = road.raw.slice(first, last + 1);
+    out.push({ ...road, id: out.length === 0 ? road.id : `${road.id}~${out.length}`, points: road.points.slice(first, last + 1), raw: out.length === 0 ? bornEarly(raw, road) : raw });
+  }
+  return out;
 }
 
 /** The baseline's houses outside the reach and the painted run's inside it, each with its lot. */

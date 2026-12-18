@@ -1,115 +1,115 @@
 /*
  * A stroke moves nothing outside its reach, at every population (#1456, baseline.ts). brushTown.test.ts holds
- * the village and the town; this holds the whole of the town's future growth too, up to the 50,000-soul city, and
- * compares the land's woods everywhere, not only on the grown town's sheet.
+ * the village and the town; this sweeps seeds and kinds of stroke and holds roads, walls, landmarks, houses,
+ * squares, fields and woods beyond the reach to the stroke-free town, and the seam to be clean.
  *
  * Bug: the generator is a chain of searches, queues and whole-sheet counts, so a pond on the edge re-routed a
  * road, rippled the streets and moved the outer wall ring a kilometre away, at the sizes the slider reaches later.
  */
 import { describe, expect, it, vi } from "vitest";
-import { nearestOnPolyline } from "@/mapwright/lib/polyline";
-import { CLIFF_TAIL } from "@/mapwright/lib/strokes";
 import { generateTown } from "@/mapwright/lib/town/generate";
+import { ringCentroid } from "@/mapwright/lib/town/geom";
+import { lockBlock } from "@/mapwright/lib/town/locks";
+import { blockAround, farChanges, housesUnderRoads, overlappingHouses, pondsBesideGreatRoad, recipe, stroke, town } from "@/mapwright/lib/town/strokeKit";
 import { bornForPopulation } from "@/mapwright/lib/town/params";
-import { TREE_KINDS, type TownModel, type TownRecipe } from "@/mapwright/public/town";
-import type { Point, Stroke, TownStrokeKind } from "@/mapwright/public/types";
-
-/** The test of brushTown.test.ts: past the brush, this many metres. */
-const MARGIN = 120;
-const POPULATIONS = [400, 2600, 7200, 20000, 50000];
+import type { Point, TownStrokeKind } from "@/mapwright/public/types";
 
 vi.setConfig({ testTimeout: 180_000 });
 
-const recipe = (seed: number, strokes: Stroke<TownStrokeKind>[] = []): TownRecipe => ({
-  seed,
-  strokes,
-  pins: [],
-  population: 2600,
-  order: null,
-  sprawl: 0.5,
-  fortification: 0.5,
-  greenery: 0.5,
-  locks: [],
-});
+const POPULATIONS = [2600, 7200, 50000];
+const SEEDS = [5, 7, 13, 21, 99];
 
-const made = new Map<string, TownModel>();
-function town(seed: number, strokes: Stroke<TownStrokeKind>[] = []): TownModel {
-  const key = JSON.stringify([seed, strokes]);
-  const held = made.get(key) ?? generateTown(recipe(seed, strokes));
-  made.set(key, held);
-  return held;
-}
-
-function stroke(seed: number, kind: TownStrokeKind, radius: number, ...offsets: Point[]): Stroke<TownStrokeKind> {
-  const [x, y] = town(seed).centre;
-  return { id: kind, kind, radius, paths: [offsets.map(([dx, dy]): Point => [Math.round(x + dx), Math.round(y + dy)])] };
-}
-
-interface Thing {
-  id: string;
-  born: number;
-  points: Point[];
-}
-
-function trees(model: TownModel, kind: (typeof TREE_KINDS)[number]): Thing[] {
-  const all = model.outskirts.trees;
-  const out: Thing[] = [];
-  for (let i = 0; i < all.length; i += 6) {
-    if (TREE_KINDS[all[i + 5]] !== kind) continue;
-    const at: Point = [all[i], all[i + 1]];
-    out.push({ id: `${at}`, born: kind === "orchard" ? all[i + 3] : 0, points: [at] });
-  }
-  return out;
-}
-
-const LAYERS: Record<string, (model: TownModel) => Thing[]> = {
-  building: (m) => m.buildings.map((b) => ({ id: b.id, born: b.born, points: b.parts.flatMap((p) => p.ring) })),
-  lot: (m) => m.lots.map((l) => ({ id: l.id, born: l.born, points: l.ring })),
-  road: (m) => m.roads.map((r) => ({ id: r.id, born: Math.min(...r.since[0]), points: r.points })),
-  landmark: (m) =>
-    m.landmarks.map((l) => ({ id: l.id, born: l.stages[0].born, points: [l.at, ...l.stages.flatMap((s) => s.parts.flatMap((p) => p.ring))] })),
-  square: (m) => m.squares.map((q) => ({ id: q.id, born: q.stages[0].born, points: q.stages.flatMap((s) => s.ring) })),
-  wall: (m) => m.walls.map((w) => ({ id: w.id, born: w.born, points: w.runs.flat() })),
-  field: (m) => m.outskirts.fields.map((f) => ({ id: JSON.stringify(f.ring), born: f.born, points: f.ring })),
-  wood: (m) => trees(m, "wood"),
-  lone: (m) => trees(m, "lone"),
-  orchard: (m) => trees(m, "orchard"),
-};
-
-/** What differs beyond the stroke's reach, among the things on the map at `born`, one line a layer. */
-function farChanges(plain: TownModel, painted: TownModel, mark: Stroke, born: number): string[] {
-  const margin = (mark.kind === "cliff" ? mark.radius * CLIFF_TAIL : mark.radius) + MARGIN;
-  const far = ([x, y]: Point) => nearestOnPolyline(mark.paths[0], x, y).distance > margin;
-  return Object.entries(LAYERS).flatMap(([layer, of]) => {
-    const farParts = (model: TownModel) =>
-      new Map(
-        of(model)
-          .filter((thing) => thing.born <= born)
-          .map((thing) => [thing.id, thing.points.filter(far)] as const)
-          .filter(([, points]) => points.length > 0),
-      );
-    const before = farParts(plain);
-    const after = farParts(painted);
-    const changed = [...new Set([...before.keys(), ...after.keys()])].filter(
-      (id) => JSON.stringify(before.get(id)) !== JSON.stringify(after.get(id)),
-    );
-    return changed.length === 0 ? [] : [`${layer}: ${changed.length} changed`];
+/** Where each kind goes, metres from the middle of the town; turned a quarter more for each seed. */
+const KINDS: [name: string, kind: TownStrokeKind, radius: number, offsets: Point[]][] = [
+  ["a pond", "water", 25, [[280, -200], [300, -185]]],
+  ["a brook", "river", 3, [[-300, -120], [-60, -100], [240, -140]]],
+  ["a hill", "high", 80, [[-260, 260], [-240, 280]]],
+  ["a forest patch", "forest", 40, [[250, 250], [300, 230]]],
+  ["a cleared patch", "clear", 30, [[-290, -200], [-260, -220]]],
+  ["a cliff", "cliff", 25, [[220, 250], [310, 200]]],
+];
+const turned = (offsets: Point[], quarters: number): Point[] =>
+  offsets.map(([x, y]) => {
+    let p: Point = [x, y];
+    for (let i = 0; i < quarters; i++) p = [-p[1], p[0]];
+    return p;
   });
+
+const cases = SEEDS.flatMap((seed, n) =>
+  KINDS.map(([name, kind, radius, offsets]) => ({
+    name: `${name}, seed ${seed}`,
+    seed,
+    marks: () => [stroke(seed, kind, radius, ...turned(offsets, n % 4))],
+  })),
+);
+
+const TOWN_ONLY = ["building", "lot", "road", "landmark", "square", "wall"];
+
+function changesAt(seed: number, marks: ReturnType<(typeof cases)[number]["marks"]>) {
+  const painted = town(seed, marks);
+  expect(painted).not.toEqual(town(seed));
+  // A hill is the one brush after which the far country differs: seed 13's ground.side flips on fields and woods a
+  // kilometre beyond it, whatever the town does, so the town itself is what is held for a hill.
+  const only = marks.some((mark) => mark.kind === "high") ? TOWN_ONLY : undefined;
+  return POPULATIONS.flatMap((population) =>
+    farChanges(town(seed), painted, marks, bornForPopulation(population), only).map((line) => `at ${population}: ${line}`),
+  );
 }
 
 describe("a stroke leaves the town's growth alone beyond its reach", () => {
+  it.each(cases)("$name, from the village to the city of 50,000", ({ seed, marks }) => {
+    expect(changesAt(seed, marks())).toEqual([]);
+  });
+
+  it.each([7, 21, 99])("two small ponds beside one great road, seed %i", (seed) => {
+    // Bug: the road's whole span between the two ponds replaced by a chord through 14 houses (seed 7), or its far
+    // vertices lost (seeds 21 and 99).
+    expect(changesAt(seed, pondsBesideGreatRoad(seed))).toEqual([]);
+  });
+
   it.each([
-    ["a pond", 21, () => stroke(21, "water", 25, [280, -200], [300, -185])],
-    ["a forest patch", 7, () => stroke(7, "forest", 30, [-300, 200], [-270, 220])],
-    ["a forest patch on another seed", 99, () => stroke(99, "forest", 40, [250, 250], [300, 230])],
-    ["a cleared patch", 7, () => stroke(7, "clear", 30, [-290, -200], [-260, -220])],
-    ["a cliff", 7, () => stroke(7, "cliff", 25, [220, 250], [310, 200])],
-  ] as const)("%s, from the village to the city of 50,000", (_name, seed, mark) => {
-    const painted = town(seed, [mark()]);
-    expect(painted).not.toEqual(town(seed));
-    const changes = POPULATIONS.flatMap((population) =>
-      farChanges(town(seed), painted, mark(), bornForPopulation(population)).map((line) => `at ${population}: ${line}`),
-    );
+    ["a hill", 13, () => [stroke(13, "high", 80, [-260, 260], [-240, 280])]],
+    ["a cleared patch", 7, () => [stroke(7, "clear", 40, [-290, -200], [-260, -220])]],
+  ] as const)("%s as the walls and landmarks first found it (seed %i)", (_name, seed, marks) => {
+    // Bug: a wall ring that moved 376 to 1,939 m and landmarks 67 to 353 m past the brush, because they were not woven.
+    expect(changesAt(seed, marks())).toEqual([]);
+  });
+
+  it("two strokes, one reaching what the other reaches", () => {
+    const marks = [stroke(21, "water", 25, [280, -200], [300, -185]), stroke(21, "water", 20, [330, -140], [350, -120])];
+    expect(changesAt(21, marks)).toEqual([]);
+  });
+});
+
+describe("a stroke beside a locked block", () => {
+  it.each([5, 12])("a pond 400 m from a lock carried into seed %i's town leaves the town beyond its reach alone", (seed) => {
+    // Bug: the lock's great road and the houses round it kept only inside the pond's reach, so the baseline the
+    // painted run is held to was one the lock was not sited into.
+    const into = seed + 1000;
+    const lock = lockBlock(generateTown(recipe(seed)), blockAround(generateTown(recipe(seed)), 2800));
+    const bare = town(into, [], [lock]);
+    const [lx, ly] = ringCentroid(lock.ring);
+    const [cx, cy] = bare.centre;
+    const turn = Math.sqrt((ly - cy) * (ly - cy) + (lx - cx) * (lx - cx)) || 1;
+    const at: Point = [Math.round(lx - ((ly - cy) / turn) * 400), Math.round(ly + ((lx - cx) / turn) * 400)];
+    const marks = [{ id: "pond", kind: "water" as const, radius: 12, paths: [[at, [at[0] + 10, at[1] + 6] as Point]] }];
+    const painted = town(into, marks, [lock]);
+    expect(painted).not.toEqual(bare);
+    const changes = POPULATIONS.flatMap((population) => farChanges(bare, painted, marks, bornForPopulation(population)).map((line) => `at ${population}: ${line}`));
     expect(changes).toEqual([]);
+  });
+});
+
+describe("the seam of a painted town is clean", () => {
+  it.each(cases)("$name: no two houses overlap and no road runs through one", ({ seed, marks }) => {
+    // Bug: the baseline's houses and the painted run's meeting at the seam, built over one another or across a street.
+    const painted = town(seed, marks());
+    expect({ overlapping: overlappingHouses(painted), under: housesUnderRoads(painted) }).toEqual({ overlapping: [], under: [] });
+  });
+
+  it.each([7, 99])("two ponds beside one great road, seed %i: the woven street runs through no house", (seed) => {
+    // Bug: the woven road (a chord across the town) through 15 houses (seed 7) and 10 (seed 99).
+    const painted = town(seed, pondsBesideGreatRoad(seed));
+    expect({ overlapping: overlappingHouses(painted), under: housesUnderRoads(painted) }).toEqual({ overlapping: [], under: [] });
   });
 });

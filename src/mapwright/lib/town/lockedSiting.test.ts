@@ -9,23 +9,24 @@
  *    far side of a river with the town's houses between fails neither, which is what the hull is for.
  *  - joined: the roads drawn at that moment (townAt, so the served rule applies), their ends merged within
  *    MERGE metres or where an end lies on another road, form one piece that holds both the road nearest the
- *    centre and four fifths of the drawn street, by length, whose middle is inside the lock's ring
+ *    centre and 98% of the drawn street, by length, whose middle is inside the lock's ring
  */
 import { describe, expect, it } from "vitest";
 import { nearestOnSegment } from "@/mapwright/lib/polyline";
 import { generateTown } from "@/mapwright/lib/town/generate";
 import { pointInRing, ringCentroid } from "@/mapwright/lib/town/geom";
 import { lockBlock } from "@/mapwright/lib/town/locks";
+import { blockAround } from "@/mapwright/lib/town/strokeKit";
 import { bornForPopulation, MAX_BORN } from "@/mapwright/lib/town/params";
 import { populationAt, townAt } from "@/mapwright/lib/town/view";
-import { NEVER, type TownLock, type TownModel, type TownRecipe } from "@/mapwright/public/town";
+import { type TownLock, type TownModel, type TownRecipe } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
 
 const BUILT_GAP = 60;
 /** Ends this close count as one junction: a source town can leave a 7 m stretch undrawn inside a block. */
 const MERGE = 8;
-/** 'Joined' is nearly all of the lock's drawn street, not every metre of it. */
-const JOINED_SHARE = 0.8;
+/** 'Joined' is nearly all of the lock's drawn street: the one 8 m merge covers a source town's undrawn stretch. */
+const JOINED_SHARE = 0.98;
 
 const recipe = (over: Partial<TownRecipe> = {}): TownRecipe => ({
   seed: 7,
@@ -57,21 +58,6 @@ function hull(points: readonly Point[]): Point[] {
     return out;
   };
   return [...half(sorted), ...half([...sorted].reverse())];
-}
-
-/** The lock's source: the lasting block, with houses, whose first house is nearest to the souls given. */
-function blockAround(source: TownModel, souls: number): string {
-  const target = bornForPopulation(souls);
-  let best: { id: string; off: number } | null = null;
-  for (const block of source.blocks) {
-    if (block.gone < NEVER) continue;
-    const houses = source.buildings.filter((b) => pointInRing(block.ring, ...ringCentroid(b.parts[0].ring)));
-    if (houses.length < 4) continue;
-    const off = Math.abs(Math.min(...houses.map((h) => h.born)) - target);
-    if (!best || off < best.off) best = { id: block.id, off };
-  }
-  if (!best) throw new Error("no block to lock");
-  return best.id;
 }
 
 interface Audit {
@@ -172,5 +158,32 @@ describe("a lock stays part of the town it is carried into", { timeout: 600_000 
     // The control: the town the lock was taken from passes the same audit, so it is not asking for the impossible.
     expect({ lockSouls: first, controlBad: unfit(source) }).toEqual({ lockSouls: first, controlBad: [] });
     expect({ lockSouls: first, bad: unfit(model) }).toEqual({ lockSouls: first, bad: [] });
+  });
+});
+
+describe("a lock stays part of the town when a pond is painted far from it", { timeout: 600_000 }, () => {
+  // Bug: the plain town the painted run is held to was grown without the lock sited into it, so the lock's great
+  // road and the houses round it kept only inside the pond's reach, and a pond a kilometre away stranded the lock.
+  it.each(SEEDS.map((seed, n) => ({ seed, souls: n % 2 === 0 ? 2800 : 20000 })))("seed $seed lock of $souls souls, into seed +1000", ({ seed, souls }) => {
+    const source = generateTown(recipe({ seed }));
+    const lock = lockBlock(source, blockAround(source, souls));
+    const into = seed + 1000;
+    const bare = generateTown(recipe({ seed: into, locks: [lock] }));
+    // A small pond 900 m from the lock, on the line across the town from it.
+    const [lx, ly] = ringCentroid(lock.ring);
+    const [cx, cy] = bare.centre;
+    const turn = Math.sqrt((ly - cy) * (ly - cy) + (lx - cx) * (lx - cx)) || 1;
+    const pond: Point = [Math.round(lx - ((ly - cy) / turn) * 900), Math.round(ly + ((lx - cx) / turn) * 900)];
+    const painted = generateTown(
+      recipe({ seed: into, locks: [lock], strokes: [{ id: "pond", kind: "water", radius: 12, paths: [[pond, [pond[0] + 10, pond[1] + 6]]] }] }),
+    );
+    const first = lockSouls(source, lock);
+    const unfit = (town: TownModel) =>
+      MOMENTS.map((factor) => audit(town, lock, Math.min(bornForPopulation(first * factor), MAX_BORN))).filter(
+        (a) => !(a.gap <= BUILT_GAP && a.inHull && a.joined),
+      );
+    // The control: the same town without the pond serves the lock, so the pond is the only thing asked about.
+    expect({ lockSouls: first, controlBad: unfit(bare) }).toEqual({ lockSouls: first, controlBad: [] });
+    expect({ lockSouls: first, bad: unfit(painted) }).toEqual({ lockSouls: first, bad: [] });
   });
 });

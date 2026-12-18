@@ -7,6 +7,7 @@ import { generateTown, townOnGround } from "@/mapwright/lib/town/generate";
 import { bornForPopulation } from "@/mapwright/lib/town/params";
 import { nearestOnPolyline } from "@/mapwright/lib/polyline";
 import { testGround } from "@/mapwright/lib/town/testGround";
+import { markFronted } from "@/mapwright/lib/town/served";
 import { townAt } from "@/mapwright/lib/town/view";
 import { NEVER } from "@/mapwright/public/town";
 import type { Grid, Label, Road, TownModel, TownRecipe } from "@/mapwright/public/town";
@@ -107,6 +108,20 @@ describe("what a street is drawn for", () => {
   it("draws the great road alone while nobody lives anywhere", () => {
     // Bug: the whole street plan drawn from the start, lanes with no house (the empty web).
     expect(drawn(town({ roads: lanes }), 0.9)).toEqual({ high: 21 });
+  });
+
+  it("draws the lane that joins a locked block to the town from the block's first house, with no house fronting it", () => {
+    // Bug: the lane laid back from a locked block (locks.ts, id "lane...") counted as an empty street and left
+    // undrawn, so the block stood alone in the fields with the way to it missing. Nothing but the id marks it.
+    const lane = road("lane300_200", "spur", [0, 0], [0, 200], 0.3);
+    const model = town({ roads: [high, lane] });
+    markFronted(model);
+    expect(model.roads.find((r) => r.id === lane.id)?.pinned).toBe(true);
+    expect(drawn(model, 0.9)).toEqual({ high: 21, [lane.id]: 11 });
+    // The same road under any other name serves no house and is not drawn.
+    const stray = town({ roads: [high, road("south", "spur", [0, 0], [0, 200], 0.3)] });
+    markFronted(stray);
+    expect(drawn(stray, 0.9)).toEqual({ high: 21 });
   });
 
   it("draws a lane with its first house, and the way back to the great road with it, no farther", () => {

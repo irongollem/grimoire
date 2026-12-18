@@ -10,6 +10,8 @@ import { arterials, LOCK_ROAD } from "@/mapwright/lib/town/arterials";
 import { lockBorn, strandedLocks } from "@/mapwright/lib/town/lockSite";
 import { traceBlocks } from "@/mapwright/lib/town/blocks";
 import { buildHouses } from "@/mapwright/lib/town/buildings";
+import { weaveClaims, weaveOpenPlaces, weaveWalls } from "@/mapwright/lib/town/baselineWalls";
+import { clearSeam } from "@/mapwright/lib/town/seam";
 import { baselineRecipe, plainClock, reachOf, weaveHouses, weaveRoads } from "@/mapwright/lib/town/baseline";
 import { rankClock, type Clock } from "@/mapwright/lib/town/clock";
 import { pointInRing, ringCentroid } from "@/mapwright/lib/town/geom";
@@ -107,13 +109,24 @@ interface Grown {
   streets: ReturnType<typeof growStreets>;
   houses: ReturnType<typeof buildHouses>;
   clock: Clock;
+  /** The locks this town was sited round: a painted run is grown round the same ones. */
+  sited: readonly TownLock[];
 }
 
 /** The town as if the brush had never touched it, grown whole; null when no stroke stays put (baseline.ts). */
 function plainTown(recipe: TownRecipe): { grown: Grown; near: (p: Point) => boolean } | null {
   const plain = baselineRecipe(recipe);
-  return plain ? { grown: grow(plain, makeGround(plain), null), near: reachOf(recipe) } : null;
+  if (!plain) return null;
+  const ground = makeGround(plain);
+  const first = grow(plain, ground, null);
+  // Grown as the same recipe without its strokes is: a lock the plain town leaves stranded is sited again here
+  // too, so the baseline, which is the town outside the paint, serves the lock whatever the paint is.
+  const stranded = plain.locks.length === 0 ? [] : strandedOf(plain.locks, build(plain, ground, null, [], first));
+  return { grown: stranded.length === 0 ? first : grow(plain, ground, null, stranded), near: reachOf(recipe) };
 }
+
+const strandedOf = (locks: TownRecipe["locks"], town: TownModel) =>
+  strandedLocks({ locks, roads: town.roads, buildings: town.buildings, centre: town.centre });
 
 function grow(
   recipe: TownRecipe,
@@ -126,14 +139,22 @@ function grow(
   const frame = makeFrame({ recipe, ground, tuning });
   // Rounded here, ahead of everything that is drawn from them: a lock holds the landmarks as the model gave
   // them, centimetres, so a landmark generated fresh must stand on the same ones for the streets to meet it alike.
-  const claims = toCentimetres(holdClaims(claimLandmarks({ recipe, ground, frame }), recipe.locks, frame), keep);
+  const claimed = toCentimetres(holdClaims(claimLandmarks({ recipe, ground, frame }), recipe.locks, frame), keep);
+  // A landmark beyond the paint is where the baseline put it, and the ones the paint covers are claimed again.
+  const claims = baseline ? weaveClaims(baseline.grown.claims, claimed, baseline.near) : claimed;
   const land: LandContext = { recipe, tuning, ground, frame, claims };
   const first = arterials({ ...land, sited });
   const great = baseline ? { ...first, roads: weaveRoads(baseline.grown.great.roads, first.roads, baseline.near, dryLine(ground)) } : first;
   const settled = makeSettlement({ ...land, arterials: great.roads, sited });
   // The outer wall is sized for the town the plain ground holds, not for what a brush has taken from it.
-  const settlement = baseline ? { ...settled, dwellingsBy: baseline.grown.settlement.dwellingsBy } : settled;
-  const walls = contourWalls({
+  const settlement = baseline
+    ? {
+        ...settled,
+        dwellingsBy: baseline.grown.settlement.dwellingsBy,
+        openPlaces: weaveOpenPlaces(baseline.grown.settlement.openPlaces, settled.openPlaces, baseline.near),
+      }
+    : settled;
+  const contour = contourWalls({
     seed: recipe.seed,
     tuning,
     ground,
@@ -142,6 +163,7 @@ function grow(
     keepOut: wallKeepOut(claims, recipe.locks),
     pins: recipe.pins,
   });
+  const walls = baseline ? weaveWalls(baseline.grown.walls, contour, baseline.near) : contour;
   const context: Context = { ...land, settlement, walls };
 
   const grownStreets = growStreets({ ctx: context, arterials: great.roads });
@@ -151,12 +173,12 @@ function grow(
   const built = buildHouses({ ctx: context, roads: streets.roads });
   if (!baseline) {
     const houses = built;
-    return { tuning, frame, claims, great, settlement, walls, streets, houses, clock: rankClock(houses.buildings.map((b) => ({ id: b.id, raw: b.born }))) };
+    return { tuning, frame, claims, great, settlement, walls, streets, houses, clock: rankClock(houses.buildings.map((b) => ({ id: b.id, raw: b.born }))), sited };
   }
-  const woven = weaveHouses(baseline.grown.houses, built, baseline.near);
+  const woven = clearSeam(weaveHouses(baseline.grown.houses, built, baseline.near), streets.roads);
   const houses = { lots: woven.lots, buildings: woven.buildings };
   const clock = plainClock(baseline.grown.clock, houses.buildings, woven.fromPainted);
-  return { tuning, frame, claims, great, settlement, walls, streets, houses, clock };
+  return { tuning, frame, claims, great, settlement, walls, streets, houses, clock, sited };
 }
 
 /** The way from one end of a patch of paint to the other: straight if it is dry, else routed round. */
@@ -168,11 +190,14 @@ const dryLine = (ground: Ground) => (a: Point, b: Point): Point[] | null => {
 
 /** The generator on ground already made: tests give it a flat one. */
 export function townOnGround(recipe: TownRecipe, ground: Ground, baseline: { grown: Grown; near: (p: Point) => boolean } | null = null): TownModel {
-  const first = build(recipe, ground, baseline, []);
+  // A painted run is sited round the locks its baseline was, or the town beside the lock would differ from it.
+  const held = baseline?.grown.sited ?? [];
+  const first = build(recipe, ground, baseline, held);
   // A lock holds where it was whatever this town's site is, so a lock left alone in the fields is not a town with
   // a lock in it: the town is grown again with its centre's roads and its growth reaching the block.
-  const stranded = strandedLocks({ locks: recipe.locks, roads: first.roads, buildings: first.buildings, centre: first.centre });
-  return stranded.length === 0 ? first : build(recipe, ground, baseline, stranded);
+  const stranded = strandedOf(recipe.locks, first);
+  const more = stranded.filter((lock) => !held.some((h) => h.id === lock.id));
+  return more.length === 0 ? first : build(recipe, ground, baseline, [...held, ...more]);
 }
 
 function build(
@@ -180,9 +205,10 @@ function build(
   ground: Ground,
   baseline: { grown: Grown; near: (p: Point) => boolean } | null,
   sited: readonly TownLock[],
+  made: Grown = grow(recipe, ground, baseline, sited),
 ): TownModel {
   const keep = numbersIn([recipe.pins, recipe.locks], new Set());
-  const { tuning, frame, claims, great, settlement, walls, streets, houses, clock } = grow(recipe, ground, baseline, sited);
+  const { tuning, frame, claims, great, settlement, walls, streets, houses, clock } = made;
   const { toBorn } = clock;
   const grownHouses = dated(houses.lots, houses.buildings, clock.bornOf, toBorn);
   const { walls: gated, notes: gateNotes } = gateWalls({
