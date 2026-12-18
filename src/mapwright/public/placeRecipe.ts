@@ -4,16 +4,20 @@
 import { tierOf } from "@/lib/locations/tiers";
 import { MAX_SOULS, MIN_SOULS, clamp } from "@/mapwright/lib/town/params";
 import {
+  CULTURES,
+  DEFAULT_CULTURE,
   DEFAULT_MOOD,
   HANDS,
   LIGHTS,
   PAINTS,
   SEASONS,
   WATER_KINDS,
+  type Culture,
   type Hand,
   type Mood,
   type Paint,
 } from "@/mapwright/public/ink";
+import { parseDrawn } from "@/mapwright/public/drawnShape";
 import { MAX_COORD, MAX_TEXT, isCoord, isLock, isNumber, isPoint, isText } from "@/mapwright/public/lockShape";
 import {
   MAX_PATHS,
@@ -33,6 +37,8 @@ export interface TownMapRecipe {
   paint: Paint;
   /** The light, the season and the water: a finish like the paint, never part of the model. */
   mood: Mood;
+  /** Who built the town: its lettering, frame and buildings. A word on screen, never part of the model. */
+  culture: Culture;
   town: TownRecipe;
   /**
    * A snapshot: the view the kept picture was drawn with. The pins in `map_pins` are fractions of that picture,
@@ -173,6 +179,7 @@ export function parsePlaceRecipe(raw: unknown): PlaceRecipe | null {
   const site = parseSite(town.site);
   const names = parseNames(town.names);
   const land = parseLand(town.land);
+  const drawn = parseDrawn(town.drawn);
   const keptView = parseView(raw.keptView);
   return {
     maker: "town",
@@ -180,6 +187,7 @@ export function parsePlaceRecipe(raw: unknown): PlaceRecipe | null {
     hand: isOneOf(raw.hand, HANDS) ? raw.hand : DEFAULT_HAND,
     paint: isOneOf(raw.paint, PAINTS) ? raw.paint : DEFAULT_PAINT,
     mood: parseMood(raw.mood),
+    culture: isOneOf(raw.culture, CULTURES) ? raw.culture : DEFAULT_CULTURE,
     town: {
       seed: clamp(Math.trunc(town.seed), 0, MAX_SEED),
       strokes: parseStrokes(town.strokes),
@@ -192,6 +200,7 @@ export function parsePlaceRecipe(raw: unknown): PlaceRecipe | null {
       locks: listOf(town.locks, isLock, MAX_LOCKS),
       ...(site && { site }),
       ...(land && { land }),
+      ...(drawn && { drawn }),
       ...(names && { names }),
     },
   };

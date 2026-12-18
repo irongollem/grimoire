@@ -4,7 +4,7 @@
  * moment `t` that is drawn (`born <= t < gone`). Metres from the sheet's centre, x east, y south, so one
  * model unit is one metre.
  */
-import type { Dated, Point, Rect, RecipeCore, TownStrokeKind } from "@/mapwright/public/types";
+import type { Dated, Drawn, Point, Rect, RecipeCore, TownStrokeKind } from "@/mapwright/public/types";
 
 export const ROAD_CLASSES = ["trail", "lane", "street", "avenue"] as const;
 export type RoadClass = (typeof ROAD_CLASSES)[number];
@@ -104,6 +104,8 @@ export interface TownRecipe extends RecipeCore<TownStrokeKind, TownPinKind> {
   fortification: number;
   greenery: number;
   locks: TownLock[];
+  /** The DM's own roads, walls, bridges and districts; absent when none were drawn. */
+  drawn?: Drawn;
   site?: TownSite;
   land?: TownLand;
   /** The DM's own names, by label id. */

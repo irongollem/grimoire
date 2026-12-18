@@ -72,3 +72,45 @@ export interface RecipeCore<K extends StrokeKind = StrokeKind, P extends string 
   strokes: Stroke<K>[];
   pins: Pin<P>[];
 }
+
+export const DRAWN_ROAD_CLASSES = ["trail", "lane", "street", "avenue"] as const;
+export const DRAWN_WALL_KINDS = ["palisade", "stone"] as const;
+export type DrawnRoadClass = (typeof DRAWN_ROAD_CLASSES)[number];
+export type DrawnWallKind = (typeof DRAWN_WALL_KINDS)[number];
+
+/** A road the DM drew: laid as given, from the first population on. */
+export interface DrawnRoad {
+  id: string;
+  class: DrawnRoadClass;
+  points: Point[];
+}
+
+/** A wall the DM drew, in place of the generated ring where it runs. An open one is a stretch of wall. */
+export interface DrawnWall {
+  id: string;
+  kind: DrawnWallKind;
+  closed: boolean;
+  points: Point[];
+}
+
+/** A bridge the DM drew: the two ends, which lie on either bank. */
+export interface DrawnBridge {
+  id: string;
+  from: Point;
+  to: Point;
+}
+
+/** A district the DM drew: a closed ring that bounds a ward, and the name it goes by. */
+export interface DrawnDistrict {
+  id: string;
+  name: string;
+  ring: Point[];
+}
+
+/** What the DM drew by hand on a rolled map. Absent from a recipe when nothing was drawn. */
+export interface Drawn {
+  roads: DrawnRoad[];
+  walls: DrawnWall[];
+  bridges: DrawnBridge[];
+  districts: DrawnDistrict[];
+}
