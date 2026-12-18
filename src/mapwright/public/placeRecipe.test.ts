@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { reactive } from "vue";
 import { generatorFor, mapRecipePlaces, offersGeneratedMap, parsePlaceRecipe, storedRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
 
 const stroke = { id: "s", kind: "river", paths: [[[0, 0], [1, 1]]], radius: 4 };
@@ -228,3 +229,20 @@ describe("brush limits", () => {
   });
 });
 
+
+describe("a recipe read from a reactive row", () => {
+  it("can be sent to the drawing worker (bug: a kept map with paint or pins never draws again)", () => {
+    const row = reactive({
+      maker: "town",
+      town: {
+        seed: 1,
+        strokes: [{ id: "s", kind: "water", radius: 30, paths: [[[0, 0]]] }],
+        pins: [{ id: "p", kind: "place", x: 0, y: 0 }],
+        locks: [],
+      },
+    });
+    const parsed = parsePlaceRecipe(row)!;
+    expect(parsed.town.strokes).toHaveLength(1);
+    expect(() => structuredClone(parsed)).not.toThrow();
+  });
+});

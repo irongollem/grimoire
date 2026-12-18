@@ -134,7 +134,8 @@ function parseNames(raw: unknown): Record<string, string> | undefined {
 /** A `locations.map_recipe` value, or null when it is absent or not a map this app can draw again. */
 export function parsePlaceRecipe(raw: unknown): PlaceRecipe | null {
   if (!isObject(raw) || raw.maker !== "town" || !isObject(raw.town)) return null;
-  const town = raw.town;
+  // A copy: the row may be a reactive proxy, which the drawing worker cannot be sent.
+  const town = JSON.parse(JSON.stringify(raw.town)) as Fields;
   if (!isNumber(town.seed)) return null;
   const slider = (v: unknown) => (isNumber(v) ? clamp(v, 0, 1) : DEFAULT_SLIDER);
   const site = parseSite(town.site);
@@ -181,6 +182,12 @@ export function stampRecipe(recipe: PlaceRecipe, pictureUrl: string): PlaceRecip
 /** jsonb text is longer than JSON's by a space after each separator; this stays under the column's 1 MB check. */
 const MAX_STORED_BYTES = 1_000_000;
 
+/** Whether the column takes this recipe: a large locked part can carry more than it holds. */
+export function fitsStorage(recipe: PlaceRecipe): boolean {
+  const spaced = JSON.stringify(recipe).replace(/[,:]/g, "$& ");
+  return new TextEncoder().encode(spaced).length <= MAX_STORED_BYTES;
+}
+
 /**
  * A recipe from a backup or a bundle as it may be inserted: read through the parser, its places renamed, or null.
  * A raw value the column refuses would fail the whole batch of places.
@@ -189,8 +196,7 @@ export function importableRecipe(raw: unknown, to: (id: string) => string | null
   const parsed = parsePlaceRecipe(raw);
   if (!parsed) return null;
   const renamed = mapRecipePlaces(parsed, to) as PlaceRecipe;
-  const spaced = JSON.stringify(renamed).replace(/[,:]/g, "$& ");
-  return new TextEncoder().encode(spaced).length <= MAX_STORED_BYTES ? renamed : null;
+  return fitsStorage(renamed) ? renamed : null;
 }
 
 /**
