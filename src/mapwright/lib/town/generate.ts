@@ -213,7 +213,7 @@ function grow(
   const first = arterials({ ...land, sited });
   const laid = baseline ? { ...first, roads: weaveRoads(baseline.grown.great.roads, first.roads, baseline.near, dryLine(ground)) } : first;
   // The DM's own roads and bridges join the great roads: streets meet them as they meet any road.
-  const drawn = drawnRoads(recipe, ground);
+  const drawn = drawnRoads(recipe, ground, claims.landmarks);
   const great = {
     roads: [...laid.roads, ...drawn.roads],
     bridges: [...laid.bridges, ...drawn.bridges],

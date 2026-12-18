@@ -307,6 +307,8 @@ export interface TownNote {
     | "pin-unreachable"
     | "pin-in-water"
     | "road-dropped"
+    /** A drawn road kept only in part: water cut it and no drawn bridge carried it on; ref is the drawn road's way. */
+    | "road-clipped"
     | "gate-unmet"
     | "lock-in-water"
     | "bridge-dropped"
