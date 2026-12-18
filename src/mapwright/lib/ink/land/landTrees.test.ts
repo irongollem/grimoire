@@ -107,9 +107,10 @@ describe("the woods of a land", () => {
     expect(wood.length).toBeGreaterThan(300);
     const [a, b] = [wood[40], wood[200]];
     const hamlet = { id: "h", x: a.mx, y: a.my, tier: 0, born: 0.2, site: "plain", name: "H", realm: -1 } as const;
-    const plot = { of: "h", kind: "tilled", born: 0.2, ring: [[b.mx - 600, b.my - 400], [b.mx + 600, b.my - 400], [b.mx + 600, b.my + 400], [b.mx - 600, b.my + 400]] } as const;
+    const corner = (x: number, y: number): [number, number] => [x, y];
+    const plot = { of: "h", kind: "tilled" as const, born: 0.2, ring: [corner(b.mx - 600, b.my - 400), corner(b.mx + 600, b.my - 400), corner(b.mx + 600, b.my + 400), corner(b.mx - 600, b.my + 400)] };
     const model = spied().draw.model;
-    const detail = { grid: model.grid, hamlets: [hamlet], tracks: [], fields: [plot] } as const;
+    const detail = { grid: model.grid, hamlets: [hamlet], tracks: [], fields: [plot] };
     const clear = trees(spied({ view, detail: { ...detail, hamlets: [{ ...hamlet }], fields: [{ ...plot, ring: [...plot.ring] }] } }).draw);
     const reach = 3_000;
     expect(clear.length).toBeLessThan(open.length);
