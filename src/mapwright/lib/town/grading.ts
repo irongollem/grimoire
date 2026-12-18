@@ -37,10 +37,10 @@ const MARKET_RAW = WALL_RINGS[WALL_RINGS.length - 1].raw;
  * village's road would be, a lane that becomes a street only once the town has reached it; where the town never
  * reaches it stays a track for ever. `reached` is the born time the town gets to the vertex.
  */
-function arterial(reached: number, market: boolean, main: boolean): Dates {
+function arterial(reached: number, market: boolean): Dates {
   if (reached > MAX_BORN) return [0, NEVER, NEVER, NEVER];
-  // A village has one lane, its great road; every other great road is a track until the town era.
-  const lane = happens(Math.max(main ? VILLAGE : TOWN, reached - AHEAD));
+  // In a village every great road is a lane round the green.
+  const lane = happens(Math.max(VILLAGE, reached - AHEAD));
   if (market) {
     return [0, lane, happens(Math.max(TOWN, reached - AHEAD)), happens(Math.max(CITY, reached - AHEAD))];
   }
@@ -52,36 +52,22 @@ function street(reached: number, outskirts: boolean): Dates {
   // One class under the era it is born into.
   const laid = outskirts || reached < TOWN ? TRAIL : reached < CITY ? LANE : STREET;
   for (let c = TRAIL; c <= laid; c++) dates[c] = reached;
-  // A side road is made up into a lane no earlier than the town era: before it a village has the one lane.
-  if (laid < STREET) dates[laid + 1] = happens(Math.max(laid === TRAIL ? TOWN : 0, reached + PROMOTE_AFTER));
+  // A side road is made up into a lane once it has been walked for a while, in a village already; out on the
+  // outskirts not before the town era.
+  const floor = outskirts ? TOWN : VILLAGE;
+  if (laid < STREET) dates[laid + 1] = happens(Math.max(laid === TRAIL ? floor : 0, reached + PROMOTE_AFTER));
   return dates;
-}
-
-function squared(a: Point, b: Point): number {
-  return (a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]);
-}
-
-/** The village's one lane: the great road that passes nearest the centre, the lowest id if two do. */
-export function mainRoad(roads: readonly RawRoad[], centre: Point): string | null {
-  let best: { id: string; near: number } | null = null;
-  for (const road of roads) {
-    if (road.kind !== "arterial") continue;
-    const near = Math.min(...road.points.map((p) => squared(p, centre)));
-    if (best === null || near < best.near || (near === best.near && road.id < best.id)) best = { id: road.id, near };
-  }
-  return best === null ? null : best.id;
 }
 
 export function gradeRoads(input: { roads: readonly RawRoad[]; toBorn: ToBorn; frame: Frame }): Road[] {
   const { roads, toBorn, frame } = input;
-  const main = mainRoad(roads, frame.centre);
   return roads.map(({ id, way, kind, points, raw }): Road => {
     const copy = points.map(([x, y]): Point => [x, y]);
     const great = kind === "arterial" || kind === "bridge";
     const dates = points.map(([x, y], i) => {
       const place = frame.sBase(x, y);
       // A great road is older than the town, so its stored raw time says nothing: the ground decides.
-      if (great) return arterial(toBorn(place), place <= MARKET_RAW, id === main);
+      if (great) return arterial(toBorn(place), place <= MARKET_RAW);
       return street(toBorn(raw[i]), place > OUTSKIRTS_RAW);
     });
     return {

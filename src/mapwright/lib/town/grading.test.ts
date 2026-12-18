@@ -93,9 +93,11 @@ describe("gradeRoads", () => {
 
   it.each([
     // reached, dates of trail, lane, street, avenue
-    // A side road is not made up into a lane before the town era (1,000 souls, born 0.38).
-    [0.05, [0.05, 0.38, NEVER, NEVER]],
-    [0.2, [0.2, 0.38, NEVER, NEVER]],
+    // A side road is made up into a lane PROMOTE_AFTER (0.12) after it is laid, and never before the village era
+    // (150 souls, born 0.14).
+    [0.01, [0.01, 0.14, NEVER, NEVER]],
+    [0.05, [0.05, 0.17, NEVER, NEVER]],
+    [0.2, [0.2, 0.32, NEVER, NEVER]],
     [0.5, [0.5, 0.5, 0.62, NEVER]],
     [0.8, [0.8, 0.8, 0.8, NEVER]],
     [0.92, [0.92, 0.92, 0.92, NEVER]],
@@ -110,6 +112,23 @@ describe("gradeRoads", () => {
     expect(grade("spur", 0.95, 900).since.map((d) => d[0])).toEqual([0.95, 0.95 + 0.12, NEVER, NEVER]);
     expect(grade("spur", 1.25, 900).since.map((d) => d[0])).toEqual([1.25, NEVER, NEVER, NEVER]);
     expect(grade("street", 9).since.map((d) => d[0])).toEqual([NEVER, NEVER, NEVER, NEVER]);
+  });
+
+  it("makes every great road of a village a lane, not only the one nearest the centre", () => {
+    // Bug: the village's one lane. A second great road, 300 m out, stayed a track until the town era, so a
+    // village read as a ribbon along one road with the rest left to the fields.
+    const roads: RawRoad[] = [
+      { id: "a", way: "a", kind: "arterial", points: [[0, 0]], raw: [0], stem: null },
+      { id: "b", way: "b", kind: "arterial", points: [[300, 0]], raw: [0], stem: null },
+    ];
+    const village = bornForPopulation(600);
+    for (const road of gradeRoads({ roads, toBorn, frame })) expect(classAt(road, village), road.id).toBe("lane");
+  });
+
+  it("holds an outskirts side street a track until the town era, a village street not", () => {
+    // Bug: the village floor applied on the outskirts, so a far street was a lane at 150 souls.
+    expect(grade("street", 0.01, 900).since[1][0]).toBeCloseTo(bornForPopulation(1000), 9);
+    expect(grade("street", 0.01).since[1][0]).toBeCloseTo(bornForPopulation(150), 9);
   });
 
   it("keeps an outskirts street a track that becomes a lane, whatever the era", () => {

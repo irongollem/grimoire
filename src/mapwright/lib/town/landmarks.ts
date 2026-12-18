@@ -10,7 +10,7 @@ import { rand01, randRange, stage } from "@/mapwright/lib/hash";
 import { nearestOnPolyline } from "@/mapwright/lib/polyline";
 import { boxCorners } from "@/mapwright/lib/town/geom";
 import { LANDMARK_RADIUS, landmarkStage } from "@/mapwright/lib/town/landmarkPlans";
-import { idAt, quantise } from "@/mapwright/lib/town/params";
+import { bornForPopulation, idAt, quantise } from "@/mapwright/lib/town/params";
 import type { Claims, Frame, Ground, Plaza, RawLandmark, Reserve } from "@/mapwright/lib/town/stageTypes";
 import { angleOf, direction } from "@/mapwright/lib/trig";
 import type { LandmarkKind, Square, TownNote, TownPinKind, TownRecipe } from "@/mapwright/public/town";
@@ -22,6 +22,7 @@ const KEEP = stage("town.keep");
 const WELL = stage("town.well");
 const HALL = stage("town.hall");
 const GUILDHALL = stage("town.guildhall");
+const GREEN = stage("town.green");
 
 const PLAZA_HALF_WIDTH = 27;
 const PLAZA_HALF_DEPTH = 19;
@@ -33,6 +34,19 @@ const PIN_WATER_REACH = 40;
 /** Fractions of a half side, to feel the whole plaza for brushed ground. */
 const SPAN = [-1, -0.5, 0, 0.5, 1] as const;
 const TURN = 2 * Math.PI;
+
+/** A green is a ring of this many corners, each this share of the way out to the market's edge. */
+const GREEN_CORNERS = 9;
+const GREEN_REACH = [0.45, 0.7] as const;
+
+/** What a village is not big enough for, however soon its ground is reached. */
+const TOWN_BORN = bornForPopulation(1000);
+const TOWN_FORMS: ReadonlySet<string> = new Set(["keep", "hall", "guildhall", "docks", "market"]);
+
+/** The earliest born date a form of a landmark or a square may take. */
+export function earliestBorn(form: string): number {
+  return TOWN_FORMS.has(form) ? TOWN_BORN : 0;
+}
 
 /** Each landmark's forms in order, with the raw time of each. */
 const STAGES: Record<LandmarkKind, readonly (readonly [form: string, raw: number])[]> = {
@@ -308,12 +322,20 @@ export function claimLandmarks(input: { recipe: TownRecipe; ground: Ground; fram
       if (pin.kind === "market") notes.push({ kind: "pin-unreachable", ref: pin.id });
     }
   }
+  // Uneven, and well inside the market that succeeds it on the same ground.
+  const green = Array.from({ length: GREEN_CORNERS }, (_, i): Point => {
+    const reach = randRange(seed, GREEN, i, 0, GREEN_REACH[0], GREEN_REACH[1]);
+    const [c, s] = direction((i / GREEN_CORNERS) * TURN);
+    const u = c * reach * plaza.halfWidth;
+    const v = s * reach * plaza.halfDepth;
+    return [plaza.x + cos * u - sin * v, plaza.y + sin * u + cos * v];
+  });
   const square: Square = {
     id: idAt("square", plaza.x, plaza.y),
     stages: bare
       ? []
       : [
-          { born: 0.22, kind: "green", ring },
+          { born: 0.22, kind: "green", ring: green },
           { born: 0.5, kind: "market", ring },
         ],
   };

@@ -3,14 +3,14 @@
  * wing, and a croft behind it. Every draw is keyed by where it is drawn, so a change to one road leaves the
  * houses of the others alone. All `born` values here are raw time.
  *
- * A village is its lane: the great roads' early houses and their long tofts are placed first, so no side street
- * takes their ground, and they are dated ahead of the side streets so the clock fills the lane before them.
+ * A village is a cluster round its green: every road fills from the middle outward, side streets as soon as the
+ * great roads, so the young town grows several short lanes and not a ribbon. The great roads' early houses and
+ * their long tofts are still placed first, so no side street takes their ground.
  */
 import { rand01, randInt, stage } from "@/mapwright/lib/hash";
 import { arcLengths, nearestOnPolyline } from "@/mapwright/lib/polyline";
 import { boxCorners, boxesOverlap, boxHitsSegment, pointInRing, type Box } from "@/mapwright/lib/town/geom";
-import { mainRoad } from "@/mapwright/lib/town/grading";
-import { idAt, lerp, quantise, smoothstep } from "@/mapwright/lib/town/params";
+import { idAt, quantise } from "@/mapwright/lib/town/params";
 import { NEVER_RAW } from "@/mapwright/lib/town/settlement";
 import { createBoxIndex, createSegmentIndex } from "@/mapwright/lib/town/spatial";
 import type { Context, Quarter, RawBuilding, RawLot, RawRoad } from "@/mapwright/lib/town/stageTypes";
@@ -27,19 +27,21 @@ const STEADING = stage("town.steading");
 const CORE_END = 0.3;
 const MID_END = 0.68;
 
-/** Raw time under which a house is a village house; the village's ways fade out from VILLAGE_FADE. */
+/** Raw time under which a house on a great road is a village house, with a long toft behind it. */
 const VILLAGE_END = 0.5;
-const VILLAGE_FADE = 0.38;
-/** A village plot that will not go in is tried again this far on, so the lane has no holes beside a side street. */
-const INFILL_STEP = 4;
-/** How long the village waits before it builds along its other great roads. */
-const ROAD_LAG = 0.04;
 /**
- * No side street is built up before the village has filled its great roads: not before this raw time, and
- * a little later the farther out, so they still fill from the middle.
+ * Ground a village fills, as raw time (a town of a thousand souls reaches about this): a side street's houses on
+ * it are built with the great roads', so the village is a cluster and not a few arms.
+ */
+const VILLAGE_GROUND = 0.38;
+/**
+ * Beyond it no side street is built up before the great roads have filled: not before this raw time, and a
+ * little later the farther out, so a growing town still reaches out along its roads and fills from the middle.
  */
 const STREET_FROM = 0.7;
 const STREET_SPREAD = 0.2;
+/** A village plot that will not go in is tried again this far on, so the lane has no holes beside a side street. */
+const INFILL_STEP = 4;
 
 /** Farms stand in small groups round steading points, one point to a lattice cell at most. */
 const STEADING_SPACING = 260;
@@ -152,7 +154,7 @@ export function buildHouses(input: { ctx: Context; roads: readonly RawRoad[] }):
   buildings: RawBuilding[];
 } {
   const { ctx } = input;
-  const { ground, frame, claims, walls, tuning, settlement } = ctx;
+  const { ground, claims, walls, tuning, settlement } = ctx;
   const { seed } = ctx.recipe;
   const { bounds } = ground;
   const roads = [...input.roads].sort(marchOrder);
@@ -161,7 +163,6 @@ export function buildHouses(input: { ctx: Context; roads: readonly RawRoad[] }):
   for (const road of roads) streets.add(road);
   const houses = createBoxIndex();
   const crofts = createBoxIndex();
-  const main = mainRoad(roads, frame.centre);
 
   const inBounds = ([x, y]: Point) => x >= bounds.x0 && x <= bounds.x1 && y >= bounds.y0 && y <= bounds.y1;
 
@@ -284,16 +285,10 @@ export function buildHouses(input: { ctx: Context; roads: readonly RawRoad[] }):
       if (zone === "core") late = r * Math.sqrt(r) * 0.26;
       if (zone === "outer") late = r * 0.04;
       born = reached + late;
-      early = great && reached < VILLAGE_END;
-      const village = 1 - smoothstep(VILLAGE_FADE, VILLAGE_END, reached);
-      if (!great) {
+      if (!great && reached >= VILLAGE_GROUND) {
         born = Math.max(born, STREET_FROM + STREET_SPREAD * reached + r * 0.04);
-      } else if (village > 0) {
-        const lane = road.id === main || road.id.startsWith("art-stem");
-        // Along a great road the grain is left out, so the lane fills from the middle without holes.
-        const base = Math.max(street, frame.sBase(box.x, box.y));
-        born = lerp(born, base + (lane ? 0 : ROAD_LAG) + r * 0.04, village);
       }
+      early = great && reached < VILLAGE_END;
     }
     let wing: Box | null = null;
     if (zone !== "farm" && own(1) < 0.2) {

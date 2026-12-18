@@ -13,7 +13,7 @@ import { rankClock } from "@/mapwright/lib/town/clock";
 import { pointInRing, ringCentroid } from "@/mapwright/lib/town/geom";
 import { gradeRoads } from "@/mapwright/lib/town/grading";
 import { makeGround } from "@/mapwright/lib/town/ground";
-import { claimLandmarks } from "@/mapwright/lib/town/landmarks";
+import { claimLandmarks, earliestBorn } from "@/mapwright/lib/town/landmarks";
 import { holdClaims, layLocks, lockedNames, lockedThings, lockedTrees } from "@/mapwright/lib/town/locks";
 import { makeLabels } from "@/mapwright/lib/town/names";
 import { makeOutskirts } from "@/mapwright/lib/town/outskirts";
@@ -123,13 +123,17 @@ export function townOnGround(recipe: TownRecipe, ground: Ground): TownModel {
   const graded = gradeRoads({ roads: streets.roads, toBorn, frame });
   const marks = claims.landmarks.map((mark) => ({
     ...mark,
-    stages: mark.stages.map((s) => {
-      const born = toBorn(s.born);
+    stages: mark.stages.map((s, i) => {
+      // A pinned one stands from the founding in its first form, whatever the size.
+      const born = Math.max(toBorn(s.born), mark.pin !== null && i === 0 ? 0 : earliestBorn(s.form));
       return { ...s, born, parts: s.parts.map((part) => ({ ...part, born })) };
     }),
   }));
   const squares = [
-    { ...claims.square, stages: claims.square.stages.map((s) => ({ ...s, born: toBorn(s.born) })) },
+    {
+      ...claims.square,
+      stages: claims.square.stages.map((s) => ({ ...s, born: Math.max(toBorn(s.born), earliestBorn(s.kind)) })),
+    },
     ...openSquares(settlement.openPlaces, ground, gated.flatMap((wall) => wall.runs), recipe.locks, toBorn),
   ];
   const crossings = great.bridges.map((bridge) => ({

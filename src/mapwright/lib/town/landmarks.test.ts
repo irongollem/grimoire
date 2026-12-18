@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { townOnGround } from "@/mapwright/lib/town/generate";
+import { pointInRing } from "@/mapwright/lib/town/geom";
 import { LANDMARK_RADIUS } from "@/mapwright/lib/town/landmarkPlans";
 import { claimLandmarks } from "@/mapwright/lib/town/landmarks";
 import { bornForPopulation, tune } from "@/mapwright/lib/town/params";
@@ -344,5 +345,29 @@ describe("generated landmarks", () => {
       docks: [["docks", 0.42]],
     });
     expect(claims.square.stages.map((s) => [s.kind, s.born])).toEqual([["green", 0.22], ["market", 0.5]]);
+  });
+});
+
+describe("the green", () => {
+  const area = (ring: readonly (readonly number[])[]) =>
+    Math.abs(ring.reduce((sum, p, i) => sum + p[0] * ring[(i + 1) % ring.length][1] - ring[(i + 1) % ring.length][0] * p[1], 0)) / 2;
+
+  it("is a modest irregular patch inside the market that grows from it, on the same ground", () => {
+    // Bug: the green drawn as the market's whole 54 by 38 m rectangle, one big pale box on a hamlet.
+    for (const seed of SEEDS) {
+      const [green, market] = claimsOn(testGround({ river: RIVER }), { seed }).square.stages;
+      expect(green.kind).toBe("green");
+      expect(area(green.ring) / area(market.ring), `${seed}`).toBeLessThanOrEqual(0.45);
+      expect(area(green.ring) / area(market.ring), `${seed}`).toBeGreaterThanOrEqual(0.1);
+      expect(green.ring.length, `${seed}`).toBeGreaterThanOrEqual(7);
+      for (const [x, y] of green.ring) expect(pointInRing(market.ring, x, y), `${seed}`).toBe(true);
+    }
+  });
+
+  it("is the same on every build of a seed and another shape for another seed", () => {
+    // Bug: a green drawn from a running sequence, or one every town shares.
+    const rings = SEEDS.map((seed) => JSON.stringify(claimsOn(testGround(), { seed }).square.stages[0].ring));
+    expect(SEEDS.map((seed) => JSON.stringify(claimsOn(testGround(), { seed }).square.stages[0].ring))).toEqual(rings);
+    expect(new Set(rings).size).toBe(SEEDS.length);
   });
 });

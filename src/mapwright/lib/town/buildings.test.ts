@@ -258,26 +258,16 @@ describe("buildHouses", () => {
     expect(far.every((b) => b.born >= 0.9 && b.born < 0.94)).toBe(true);
   });
 
-  it("builds up no side street before the village's great roads", () => {
-    // Bug: side street houses ranked with the lane's, which leaves the lane half empty at 600 souls.
-    const { buildings } = run(context({ s: 0.2 }), [road("a", [[-300, 0], [300, 0]])]);
-    expect(buildings.length).toBeGreaterThan(20);
-    expect(buildings.every((b) => b.born >= 0.74)).toBe(true);
-  });
-
-  it("dates a village's great road houses by the plain distance, the lane first", () => {
-    // Bug: dated by the noisy ground, so the lane fills with holes; or every great road at once.
-    const base = context({ s: 0.2 });
-    const ctx = { ...base, frame: { ...base.frame, centre: [0, 0] as Point, sBase: () => 0.1 } };
-    const roads = [
-      road("a", [[0, 0], [300, 0]], { kind: "arterial" }),
-      road("b", [[0, 200], [300, 200]], { kind: "arterial" }),
-    ];
-    const { buildings, lots } = run(ctx, roads);
-    const born = (id: string) => buildings.filter((_, i) => lots[i].road === id).map((b) => b.born);
-    expect(born("a").length).toBeGreaterThan(10);
-    expect(born("a").every((b) => b >= 0.1 && b < 0.14)).toBe(true);
-    expect(born("b").every((b) => b >= 0.14 && b < 0.18)).toBe(true);
+  it("builds a village's side streets up with its great roads, and a town's after them", () => {
+    // Bug: side street houses held back to raw 0.74 even in the middle of a village, so at 600 souls the houses ran
+    // out along two or three great roads and the streets between them stood empty.
+    const village = run(context({ s: 0.2 }), [road("a", [[-300, 0], [300, 0]])]).buildings;
+    expect(village.length).toBeGreaterThan(20);
+    expect(village.every((b) => b.born >= 0.2 && b.born < 0.2 + 0.26)).toBe(true);
+    // Beyond the ground a village fills, the great roads go first.
+    const beyond = run(context({ s: 0.45 }), [road("a", [[-300, 0], [300, 0]])]).buildings;
+    expect(beyond.length).toBeGreaterThan(20);
+    expect(beyond.every((b) => b.born >= 0.7 + 0.2 * 0.45)).toBe(true);
   });
 
   it("lays the village's long tofts before a side street's houses, which keep off them", () => {
