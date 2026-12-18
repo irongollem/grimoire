@@ -85,6 +85,8 @@ edit does to the recipe's strokes). `components/MapBrushLayer.vue` is the pane o
 `components/MapBrushBar.vue` the toolbar and its keys (`[` `]`, Ctrl/Cmd+Z, Delete, Escape, through `useHotkeys`).
 An edit goes into the recipe being tried and the town is redrawn; nothing is stored until Keep, and Undo is the
 screen session's own.
+While the brush is out the sheet keeps its framing (`useTownPreview`), or a river that re-sites the town would move the
+map under the pointer. Putting the brush away frames on the town again, which can leave far paint off the sheet.
 
 A cliff's high ground is on the left of the way it was drawn (`lib/strokes.ts`). A river is turned to run downhill
 by `lib/terrain.ts` whichever way it was drawn; the recipe keeps it as drawn.

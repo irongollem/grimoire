@@ -56,8 +56,9 @@ describe("fitPath", () => {
     ["river", 12, 48, true],
     ["river", 4, 39.9, false],
     ["river", 4, 40, true],
-    ["cliff", 80, 319, false],
-    ["cliff", 80, 320, true],
+    // A cliff's radius is depth, not width: a village-sized cliff must not need four of them.
+    ["cliff", 80, 39.9, false],
+    ["cliff", 80, 40, true],
     ["water", 80, 1, true],
   ] as const)("%s of radius %d and length %d: kept %s", (kind, radius, length, kept) => {
     // Bug: a slip of the finger becoming a river, or the minimum applied to an area.

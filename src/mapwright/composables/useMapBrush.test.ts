@@ -33,7 +33,7 @@ describe("painting", () => {
     const { brush, commit, drag, now } = setup();
     drag([0, 0], [100, 0], [200, 0]);
     expect(commit).toHaveBeenCalledTimes(1);
-    expect(now()).toEqual([{ id: "n1", kind: "water", radius: 60, paths: [[[0, 0], [200, 0]]] }]);
+    expect(now()).toEqual([{ id: "n1", kind: "water", radius: 30, paths: [[[0, 0], [200, 0]]] }]);
     expect(brush.selectedId.value).toBe("n1");
     expect(brush.draft.value).toBeNull();
   });
@@ -168,7 +168,7 @@ describe("Extend selected", () => {
     expect(brush.selectedId.value).toBe("lake");
     // None of the tries while extending changed the brush's own settings.
     brush.mode.value = "new";
-    expect([brush.kind.value, brush.radius.value]).toEqual(["forest", 80]);
+    expect([brush.kind.value, brush.radius.value]).toEqual(["forest", 40]);
   });
 
   it("a dab on bare ground extends and stays selected", () => {
@@ -251,7 +251,7 @@ describe("undo and delete", () => {
 
 describe("size", () => {
   it.each([
-    ["water", 1, 70],
+    ["water", 1, 40],
     ["river", -1, 10],
   ] as const)("%s steps %d to %d and each kind keeps its own", (kind, direction, size) => {
     // Bug: one size shared by a 4 m river and a 300 m lake.
@@ -260,7 +260,7 @@ describe("size", () => {
     brush.resize(direction);
     expect(brush.radius.value).toBe(size);
     brush.kind.value = "forest";
-    expect(brush.radius.value).toBe(80);
+    expect(brush.radius.value).toBe(40);
     brush.kind.value = kind;
     expect(brush.radius.value).toBe(size);
   });

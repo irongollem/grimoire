@@ -96,6 +96,24 @@ describe("useTownPreview", () => {
     expect(canvas.width).not.toBe(333);
   });
 
+  it("keeps the framing while strokes are painted, and frames on the town again after (bug: the map jumps under the brush)", async () => {
+    const { preview } = host();
+    const viewOf = (i: number) => (ink.calls[i].job as unknown as { view: unknown }).view;
+    preview.open(recipe, { name: "Ashby", stored: false, units: "feet" });
+    ink.calls[0].resolve(reply(100));
+    await vi.waitFor(() => expect(preview.result.value).not.toBeNull());
+    preview.change({ strokes: [] });
+    ink.calls[1].resolve(reply(200));
+    await vi.waitFor(() => expect(preview.result.value?.view.width).toBe(200));
+    preview.change({ strokes: [] });
+    expect([viewOf(1), viewOf(2)]).toEqual([reply(100).view, reply(100).view]);
+    preview.release();
+    expect(viewOf(3)).toBeNull();
+    preview.change({ strokes: [] });
+    preview.change({ sprawl: 0.9 });
+    expect(viewOf(5)).toBeNull();
+  });
+
   it("stops the worker when the screen goes", () => {
     const { wrapper } = host();
     wrapper.unmount();

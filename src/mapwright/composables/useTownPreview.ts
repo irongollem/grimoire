@@ -34,6 +34,8 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
   let name = "";
   let wantsStoredView = false;
   let latest = 0;
+  /** The framing kept while the DM paints, so a stroke stays where it was drawn. Null frames on the town. */
+  let held: View | null = null;
 
   function job(of: PlaceRecipe, output: "bitmap" | "png", quality: Quality) {
     const screenRatio = Math.min(window.devicePixelRatio || 1, 2);
@@ -50,7 +52,7 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
       },
       size: { width: SHEET_WIDTH, height: SHEET_HEIGHT },
       pixelRatio: output === "png" ? KEEP_PIXEL_RATIO : quality === "draft" ? 1 : screenRatio,
-      view: null,
+      view: held,
       output,
       quality,
     };
@@ -92,6 +94,7 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
   /** Forgets the town; a reply still on its way is dropped. */
   function close() {
     latest += 1;
+    held = null;
     recipe.value = null;
     result.value = null;
     storedView.value = null;
@@ -110,6 +113,8 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
 
   function change(patch: Partial<TownRecipe>, quality: Quality = "final") {
     if (!recipe.value) return;
+    // Painting keeps the framing the DM is aiming at; anything else frames on the town again.
+    held = "strokes" in patch ? (held ?? result.value?.view ?? null) : null;
     recipe.value = { ...recipe.value, town: { ...recipe.value.town, ...patch } };
     void draw(quality);
   }
@@ -117,6 +122,13 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
   function restyle(patch: { hand?: Hand; paint?: Paint }) {
     if (!recipe.value) return;
     recipe.value = { ...recipe.value, ...patch };
+    void draw();
+  }
+
+  /** The brush is put away: the sheet frames on the town as it now stands. */
+  function release() {
+    if (!held) return;
+    held = null;
     void draw();
   }
 
@@ -144,5 +156,5 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
     client.dispose();
   });
 
-  return { recipe, units, result, storedView, busy, failure, open, close, draw, change, restyle, setUnits, reroll, png };
+  return { recipe, units, result, storedView, busy, failure, open, close, draw, change, restyle, release, setUnits, reroll, png };
 }

@@ -155,6 +155,9 @@ const COLOURS: Record<TownStrokeKind, string> = {
 
 const pointList = (points: readonly Point[]) => points.map(([x, y]) => `${x},${y}`).join(" ");
 
+/** Metres: a tick is shorter than the face it stands for, so the marks read over the map without covering it. */
+const TICK = CLIFF_FACE * 0.6;
+
 /** Hachures on the low side, which is the right of travel (y runs south), and a head showing the way drawn. */
 function cliffMarks(points: readonly Point[]): { ticks: string; arrow: string } {
   const lengths = arcLengths(points);
@@ -171,10 +174,10 @@ function cliffMarks(points: readonly Point[]): { ticks: string; arrow: string } 
     for (; next <= lengths[i]; next += 2 * CLIFF_FACE) {
       const x = ax + ux * (next - lengths[i - 1]);
       const y = ay + uy * (next - lengths[i - 1]);
-      ticks += `M${x} ${y}L${x - uy * CLIFF_FACE} ${y + ux * CLIFF_FACE}`;
+      ticks += `M${x} ${y}L${x - uy * TICK} ${y + ux * TICK}`;
     }
     // Overwritten by each later segment, so the head ends up on the last one.
-    const size = CLIFF_FACE * 1.5;
+    const size = CLIFF_FACE * 0.6;
     const [tx, ty] = [bx - ux * size, by - uy * size];
     arrow = `M${bx} ${by}L${tx - (uy * size) / 2} ${ty + (ux * size) / 2}L${tx + (uy * size) / 2} ${ty - (ux * size) / 2}Z`;
   }

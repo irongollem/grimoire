@@ -66,13 +66,6 @@
       class="flex min-h-0 flex-1 flex-col border-t border-border bg-card md:landscape:w-85 md:landscape:flex-none md:landscape:border-t-0 md:landscape:border-l lg:w-85 lg:flex-none lg:border-t-0 lg:border-l"
     >
       <!-- The right padding keeps the controls clear of the chat tab, which floats on the screen's right edge. -->
-      <MapBrushBar
-        v-if="preview.recipe.value"
-        class="max-h-[60%] shrink-0 overflow-y-auto border-b border-border px-4 py-3 pr-11 lg:px-6 lg:pr-11"
-        :brush="brush"
-        :units="preview.units.value"
-        :disabled="locked"
-      />
       <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 pr-11 lg:p-6 lg:pr-11">
         <header class="flex items-start gap-2">
           <AppButton
@@ -92,6 +85,15 @@
             <p class="text-caption text-muted-foreground">Free, and uses no AI.</p>
           </div>
         </header>
+
+        <!-- Sticks to the top of the column once the title has scrolled away. -->
+        <MapBrushBar
+          v-if="preview.recipe.value"
+          class="sticky -top-4 z-10 shrink-0 border-b border-border bg-card py-3 lg:-top-6"
+          :brush="brush"
+          :units="preview.units.value"
+          :disabled="locked"
+        />
 
         <GenerateMapPanel
           v-if="preview.recipe.value"
@@ -180,6 +182,10 @@ const brush = useMapBrush({
   commit: (strokes) => preview.change({ strokes }, "final"),
   newId: () => crypto.randomUUID(),
 });
+watch(
+  () => brush.on.value,
+  (on) => on || preview.release(),
+);
 
 const ready = computed(() => preview.result.value !== null);
 // A drawing that failed leaves the controls on: changing them is how the DM gets out of it.

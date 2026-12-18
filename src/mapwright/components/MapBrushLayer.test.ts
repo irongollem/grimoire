@@ -87,6 +87,6 @@ describe("MapBrushLayer", () => {
     await wrapper.setProps({ strokes: [cliff] });
     // Drawn east with y running south, the right hand points down the screen: positive y.
     const ticks = wrapper.get("path").attributes("d")!;
-    expect(ticks.startsWith("M16 0L16 16")).toBe(true);
+    expect(ticks.startsWith("M16 0L16 9.6")).toBe(true);
   });
 });

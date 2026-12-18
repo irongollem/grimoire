@@ -30,11 +30,11 @@ describe("MapBrushBar", () => {
   it("answers [ ] and Delete only while the brush is out", async () => {
     const { brush, strokes, select } = bar();
     press("]");
-    expect(brush.radius.value).toBe(60);
+    expect(brush.radius.value).toBe(30);
     brush.on.value = true;
     await flushPromises();
     press("]");
-    expect(brush.radius.value).toBe(70);
+    expect(brush.radius.value).toBe(40);
     select();
     press("Delete");
     expect(strokes.value).toEqual([]);
@@ -45,7 +45,7 @@ describe("MapBrushBar", () => {
     brush.on.value = true;
     await flushPromises();
     press("]");
-    expect(brush.radius.value).toBe(60);
+    expect(brush.radius.value).toBe(30);
   });
 
   it("drops the stroke in flight on Escape", async () => {
@@ -70,8 +70,8 @@ describe("MapBrushBar", () => {
   });
 
   it.each([
-    ["metres", "120 m"],
-    ["feet", "395 ft"],
+    ["metres", "60 m"],
+    ["feet", "195 ft"],
   ] as const)("says the painted width in %s, twice the radius", async (units, text) => {
     const { wrapper, button } = bar({ units });
     await button("Paint").trigger("click");

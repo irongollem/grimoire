@@ -24,12 +24,12 @@ export interface BrushSize {
 }
 
 export const BRUSH_SIZES: Record<TownStrokeKind, BrushSize> = {
-  water: { min: 10, max: 300, step: 10, start: 60 },
+  water: { min: 10, max: 300, step: 10, start: 30 },
   river: { min: 4, max: 40, step: 2, start: 12 },
-  high: { min: 20, max: 300, step: 10, start: 120 },
-  cliff: { min: 20, max: 200, step: 10, start: 80 },
-  forest: { min: 10, max: 300, step: 10, start: 80 },
-  clear: { min: 10, max: 300, step: 10, start: 60 },
+  high: { min: 20, max: 300, step: 10, start: 60 },
+  cliff: { min: 20, max: 200, step: 10, start: 40 },
+  forest: { min: 10, max: 300, step: 10, start: 40 },
+  clear: { min: 10, max: 300, step: 10, start: 30 },
 };
 
 /** A river or a cliff is a line: a tap does not make one, and its radius is not a width of ground. */
@@ -38,8 +38,9 @@ function isLineKind(kind: TownStrokeKind): boolean {
 }
 
 /** The shortest line worth keeping, in metres: a shorter one reads as a slip of the finger. */
-function shortestLine(radius: number): number {
-  return Math.max(40, 4 * radius);
+function shortestLine(kind: TownStrokeKind, radius: number): number {
+  // A cliff's radius is how far the high ground runs back, not a width, so it says nothing about length.
+  return kind === "cliff" ? 40 : Math.max(40, 4 * radius);
 }
 
 /** To 10 cm, inside the coordinates the parser accepts, with no point repeated. */
@@ -66,7 +67,7 @@ export function fitPath(raw: readonly Point[], kind: TownStrokeKind, radius: num
   if (path.length === 0) return null;
   if (isLineKind(kind)) {
     const lengths = arcLengths(path);
-    if (lengths[lengths.length - 1] < shortestLine(radius)) return null;
+    if (lengths[lengths.length - 1] < shortestLine(kind, radius)) return null;
   }
   return path;
 }
