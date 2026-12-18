@@ -100,14 +100,3 @@ export function landmarkLit(decline: Decline | undefined, landmarkId: string): b
   if (landmarkFalls(decline, landmarkId)) return false;
   return rand01(FIXED, LIT, hashOf(`landmark:${landmarkId}`), 0) < LIT_SHARE[decline];
 }
-
-/**
- * The souls a decline leaves, for the title plate and for any readout of the year: a waning town keeps the share its
- * houses keep (about, to ten once there are hundreds); ruined and abandoned places have no count to give. One
- * function, so the plate and the Year readout cannot disagree.
- */
-export function soulsLeft(decline: Decline | undefined, souls: number): number {
-  if (!decline || decline !== "waning") return souls;
-  const left = Math.round(souls * (1 - fallenShare("waning")));
-  return left >= 100 ? Math.round(left / 10) * 10 : left;
-}
