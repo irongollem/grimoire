@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(21);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 values
@@ -27,7 +27,9 @@ on conflict (campaign_id, user_id) do update set role = excluded.role, party_mem
 insert into public.locations (id, user_id, campaign_id, name, location_type, map_url, is_map_shared, audience, map_recipe) values
   ('14560000-0000-4000-8000-000000000050', '14560000-0000-4000-8000-000000000001', '14560000-0000-4000-8000-000000000010',
    'Harmere', 'town', 'https://example.invalid/harmere.webp', true, 'party',
-   '{"maker": "town", "hand": "quill", "paint": "flat", "town": {"seed": 7, "names": {"temple": "Secret shrine"}}}'::jsonb);
+   '{"maker": "town", "hand": "quill", "paint": "flat", "town": {"seed": 7, "names": {"temple": "Secret shrine"}}}'::jsonb),
+  ('14560000-0000-4000-8000-000000000051', '14560000-0000-4000-8000-000000000001', '14560000-0000-4000-8000-000000000010',
+   'Caldmark', 'region', 'https://example.invalid/caldmark.webp', false, 'party', null);
 
 select throws_ok(
   $$update public.locations set map_recipe = '[]'::jsonb where id = '14560000-0000-4000-8000-000000000050'$$,
@@ -41,6 +43,15 @@ select throws_ok(
 select throws_ok(
   $$update public.locations set map_recipe = '{"maker": "town", "hand": "quill", "paint": "flat"}'::jsonb where id = '14560000-0000-4000-8000-000000000050'$$,
   '23514', null, 'a town recipe without its town is refused');
+select throws_ok(
+  $$update public.locations set map_recipe = '{"maker": "land", "hand": "quill", "paint": "flat", "town": {}}'::jsonb where id = '14560000-0000-4000-8000-000000000050'$$,
+  '23514', null, 'a land recipe that holds a town and no land is refused');
+select lives_ok(
+  $$update public.locations set map_recipe = '{"maker": "land", "hand": "quill", "paint": "flat", "land": {"seed": 7}}'::jsonb where id = '14560000-0000-4000-8000-000000000051'$$,
+  'a land recipe is kept (#1456 decision 11)');
+select is(
+  (select map_recipe ->> 'maker' from public.locations where id = '14560000-0000-4000-8000-000000000051'),
+  'land', 'and reads back as a land');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"14560000-0000-4000-8000-000000000002","role":"authenticated"}', true);

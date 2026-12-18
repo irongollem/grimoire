@@ -1,4 +1,4 @@
--- #1456 stories 5 and 6: the recipe of a generated map, on the place it describes.
+-- #1456 stories 5, 6 and 10: the recipe of a generated map (a town or a land), on the place it describes.
 --
 -- One Fact, One Place:
 --   1. Where does this fact live today? Nowhere: no table holds a map's seed, sliders, strokes, pins, locks, hand or paint.
@@ -16,15 +16,16 @@ alter table public.locations
   add constraint locations_map_recipe_shape check (
     map_recipe is null or coalesce(
       jsonb_typeof(map_recipe) = 'object'
-      and map_recipe ->> 'maker' = 'town'
-      and jsonb_typeof(map_recipe -> 'town') = 'object'
+      -- A town map or a land map (#1456 decision 11); the maker names the key that holds its own recipe.
+      and map_recipe ->> 'maker' in ('town', 'land')
+      and jsonb_typeof(map_recipe -> (map_recipe ->> 'maker')) = 'object'
       and jsonb_typeof(map_recipe -> 'hand') = 'string'
       and jsonb_typeof(map_recipe -> 'paint') = 'string'
       and octet_length(map_recipe::text) <= 1048576,
       false));
 
 comment on column public.locations.map_recipe is
-  'The generated map''s recipe (#1456 decision 9): { maker, hand, paint, town }. The only record of the map; nothing derived from it is stored. DM-only: get_player_visible_locations returns null.';
+  'The generated map''s recipe (#1456 decision 9): { maker, hand, paint, town | land }, maker naming the key that holds it. The only record of the map; nothing derived from it is stored. DM-only: get_player_visible_locations returns null.';
 
 -- The function returns SETOF locations from a positional list, so a new column must be added to it.
 create or replace function public.get_player_visible_locations(p_campaign_id uuid DEFAULT NULL::uuid, p_location_id uuid DEFAULT NULL::uuid, p_play_as_member_id uuid DEFAULT NULL::uuid) RETURNS SETOF public.locations
