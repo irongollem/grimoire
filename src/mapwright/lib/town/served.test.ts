@@ -5,6 +5,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { generateTown, townOnGround } from "@/mapwright/lib/town/generate";
 import { bornForPopulation } from "@/mapwright/lib/town/params";
+import { nearestOnPolyline } from "@/mapwright/lib/polyline";
 import { testGround } from "@/mapwright/lib/town/testGround";
 import { townAt } from "@/mapwright/lib/town/view";
 import { NEVER } from "@/mapwright/public/town";
@@ -37,6 +38,20 @@ function road(id: string, kind: Road["kind"], a: Point, b: Point, since = 0.1): 
   const dates = points.map(() => since);
   const never = points.map(() => NEVER);
   return { id, way: id, kind, points, since: [dates, never, never, never] };
+}
+
+/** The roads with the date of the first house on each stretch: a house fronts the nearest road within 14 m. */
+function fronted(roads: readonly Road[], houses: [x: number, y: number, born: number][]): Road[] {
+  const dates = new Map(roads.map((r) => [r, r.points.slice(1).map(() => NEVER)]));
+  for (const [x, y, born] of houses) {
+    let best: { road: Road; segment: number; distance: number } | null = null;
+    for (const r of roads) {
+      const hit = nearestOnPolyline(r.points, x, y);
+      if (hit.distance <= 14 && (!best || hit.distance < best.distance)) best = { road: r, ...hit };
+    }
+    if (best) dates.get(best.road)![best.segment] = Math.min(dates.get(best.road)![best.segment], born);
+  }
+  return roads.map((r) => ({ ...r, fronted: dates.get(r) }));
 }
 
 const label = (id: string, kind: Label["kind"], ref: string, at: Point | null = null): Label => ({
@@ -73,8 +88,8 @@ function town(over: Partial<TownModel>, houses: [number, number, number][] = [])
     labels: [],
     notes: [],
     ...over,
-    // A list of their own: the dates are kept by it, and two towns here may share their roads.
-    roads: [...(over.roads ?? [])],
+    // A list of their own, and copies of the roads: the dates are kept by it, and two towns here may share them.
+    roads: fronted(over.roads ?? [], houses),
   };
 }
 
@@ -96,7 +111,7 @@ describe("what a street is drawn for", () => {
 
   it("draws a lane with its first house, and the way back to the great road with it, no farther", () => {
     // Bug: the house's own stretch alone, a lane floating in the fields; or the whole lane to its far end.
-    const model = town({ roads: lanes }, [[100, 230, 0.5]]);
+    const model = town({ roads: lanes }, [[100, 210, 0.5]]);
     expect(drawn(model, 0.4)).toEqual({ high: 21 });
     const after = townAt(model, 0.5);
     expect(after.roads.map((r) => r.id)).toEqual(["high", "south", "east"]);
@@ -110,14 +125,14 @@ describe("what a street is drawn for", () => {
   it("brings the way back whichever end of the lane was laid first", () => {
     // Bug: a lane laid towards the great road walked back from its far end, so it floats in the fields.
     const inward = road("south", "street", [0, 200], [0, 0]);
-    const model = town({ roads: [high, inward] }, [[30, 190, 0.5]]);
+    const model = town({ roads: [high, inward] }, [[10, 190, 0.5]]);
     expect(drawn(model, 0.5)).toEqual({ high: 21, south: 11 });
   });
 
   it("waits for a street to exist, whatever house stands there", () => {
     // Bug: a house beside a street not yet built puts it on the map early.
     const late = road("south", "street", [0, 0], [0, 200], 0.8);
-    const model = town({ roads: [high, late] }, [[30, 200, 0.2]]);
+    const model = town({ roads: [high, late] }, [[10, 200, 0.2]]);
     expect(drawn(model, 0.5)).toEqual({ high: 21 });
     expect(drawn(model, 0.8)).toEqual({ high: 21, south: 11 });
   });
@@ -137,7 +152,7 @@ describe("what a street is drawn for", () => {
   it("takes a moment culled of its lots and houses the same way", () => {
     // Bug: houses read from the lots, which the renderer culls to the sheet, so a pan takes streets away.
     const lot = { id: "l", born: 0.5, ring: [], frontage: [[100, 200], [110, 200]] as [Point, Point], road: "east", block: null, ward: null, garden: null };
-    const model = town({ roads: lanes, lots: [lot] }, [[100, 230, 0.5]]);
+    const model = town({ roads: lanes, lots: [lot] }, [[100, 210, 0.5]]);
     const culled = { ...model, lots: [], buildings: [] };
     expect(drawn(culled, 0.5)).toEqual(drawn(model, 0.5));
     expect(Object.keys(drawn(culled, 0.5))).toEqual(["high", "south", "east"]);
@@ -149,9 +164,9 @@ describe("what is named", () => {
 
   it("names a street only once it has houses, not for being the way to them", () => {
     // Bug: names on the great roads out in the fields and on the empty lane leading to a house.
-    const model = town({ roads: lanes, labels: names }, [[100, 230, 0.5]]);
+    const model = town({ roads: lanes, labels: names }, [[100, 210, 0.5]]);
     expect(texts(model, 0.4)).toEqual([]);
-    const after = town({ roads: lanes, labels: names }, [[100, 230, 0.5], [-100, 20, 0.7]]);
+    const after = town({ roads: lanes, labels: names }, [[100, 210, 0.5], [-100, 10, 0.7]]);
     expect(texts(after, 0.5)).toEqual(["east"]);
     expect(texts(after, 0.7)).toEqual(["high", "east"]);
   });
@@ -225,21 +240,25 @@ const SEEDS: { name: string; make: () => TownModel }[] = [
 ];
 
 /*
- * The most of the drawn streets, great roads apart, that may have no building within 45 m (a house's plot reaches
- * 30 m from a point of the reach grid, which is up to 12 m off the street). The canvas town
- * (mapwright.js, the same four seeds and sizes) never passes 6%. A hamlet-sized town is allowed more: its few
- * houses stand far apart and each brings its whole way back. Without the rule it was 39% to 76%.
+ * The most of the drawn streets, great roads apart, that may have no building corner within 25 m. A lane belongs
+ * where houses front it, or as the way to one, and a house is read as fronting the stretch its frontage is
+ * nearest (`road.fronted`). The canvas town (mapwright.js, the same seeds and sizes, measured the same way) has
+ * 2.2% to 4.7% empty at 800 souls, 2.0% to 7.5% at 2,800, 2.7% to 7.6% at 7,200 and 2.7% to 5.9% at 20,000. A
+ * hamlet-sized town is allowed what the canvas has: its few houses stand far apart and each brings its whole way
+ * back. These sit just above the worst of the four seeds here (3.4%, 10.8%, 0.7% and 0.2%; 2,800 is the seed
+ * with the tight sprawl, whose long spurs lead to landmarks). Before the rule it was 39% to 76%, and with houses
+ * read within 42 m of a street, as it was until the fronts, 14% to 25% at 2,800.
  */
 const LIMITS: [souls: number, share: number][] = [
-  [800, 0.2],
-  [2800, 0.12],
-  [7200, 0.05],
-  [20000, 0.02],
+  [800, 0.05],
+  [2800, 0.115],
+  [7200, 0.015],
+  [20000, 0.005],
 ];
 
 const through = (r: Road) => r.kind === "arterial" || r.kind === "bridge";
 
-const BESIDE = 45;
+const BESIDE = 25;
 
 /** Whether any building standing at `t` has a corner within `within` of the point. */
 function buildingsAt(model: TownModel, t: number) {
@@ -295,6 +314,23 @@ describe.each(SEEDS)("drawn streets have a reason: $name", ({ make }) => {
   beforeAll(() => {
     model = make();
   }, 60_000);
+
+  it("dates each stretch of street by the first house that fronts it, and no stretch without one", () => {
+    // Bug: a house read as fronting its neighbours' stretches too (lanes drawn that nobody lives on), or a lot's
+    // own stretch left undated (its street held back while it stands).
+    const byId = new Map(model.roads.map((r) => [r.id, r]));
+    const first = new Map<string, number>();
+    for (const lot of model.lots) {
+      const road = byId.get(lot.road) as Road;
+      const [a, b] = lot.frontage;
+      const { segment } = nearestOnPolyline(road.points, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+      const key = `${road.id} ${segment}`;
+      first.set(key, Math.min(first.get(key) ?? NEVER, lot.born));
+    }
+    const dates = model.roads.flatMap((r) => (r.fronted ?? []).map((date, i) => [`${r.id} ${i}`, date] as const));
+    expect(dates.length).toBeGreaterThan(100);
+    expect(dates.filter(([key, date]) => date !== (first.get(key) ?? NEVER)).map(([key]) => key)).toEqual([]);
+  });
 
   it.each(LIMITS)("at %i souls, little of the streets stands empty, all of it leads back, every name has houses", (souls, limit) => {
     const t = bornForPopulation(souls);

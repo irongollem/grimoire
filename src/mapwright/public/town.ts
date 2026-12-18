@@ -50,7 +50,15 @@ export interface TownSite {
 export interface TownLock {
   id: string;
   ring: Point[];
-  roads: { id: string; way: string; kind: Road["kind"]; points: Point[]; since: Road["since"] }[];
+  roads: {
+    id: string;
+    way: string;
+    kind: Road["kind"];
+    points: Point[];
+    since: Road["since"];
+    /** By segment: when the street was drawn and named in the town it was taken from. */
+    drawn: HeldDates[];
+  }[];
   lots: Lot[];
   buildings: Building[];
   landmarks: Landmark[];
@@ -102,6 +110,12 @@ export interface TownRecipe extends RecipeCore<TownStrokeKind, TownPinKind> {
   names?: Record<string, string>;
 }
 
+/** When a locked segment of road is drawn, and when its street has a name, as the town the lock came from had it. */
+export interface HeldDates {
+  from: number;
+  named: number;
+}
+
 export interface Road {
   id: string;
   /** Roads of one name share a way id. */
@@ -110,6 +124,18 @@ export interface Road {
   points: Point[];
   /** since[c][i]: when vertex i became at least class c. Non-decreasing in c. NEVER is not ever. */
   since: [trail: number[], lane: number[], street: number[], avenue: number[]];
+  /**
+   * By segment (vertex i to i + 1), and only where a lock holds the segment and its dates differ from what the
+   * town round it would give: what a lock was drawn with is kept, never dated again from this town's houses
+   * and neighbours. Absent or null is the town's own reckoning (served.ts).
+   */
+  drawn?: (HeldDates | null)[];
+  /**
+   * By segment: when the first lot whose street this is, and whose frontage is nearest this segment, was born
+   * (NEVER for none). A street is drawn where houses front it (served.ts); read here, not from the lots, which
+   * the renderer culls to the sheet. Absent is none.
+   */
+  fronted?: number[];
 }
 
 export interface Block extends Dated {

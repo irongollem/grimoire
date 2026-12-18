@@ -65,6 +65,7 @@ function roadPiecesAt(road: Road, from: Float64Array, t: number): Road[] {
       id: n === 0 ? road.id : `${road.id}:${n}`,
       points: road.points.slice(first, end),
       since: [trail.slice(first, end), lane.slice(first, end), street.slice(first, end), avenue.slice(first, end)],
+      ...(road.drawn ? { drawn: road.drawn.slice(first, end - 1) } : {}),
     };
   });
 }
@@ -169,6 +170,8 @@ interface Step {
   t: number;
   reach: number;
   built: Box | null;
+  /** The landmarks standing at the step, as one box. */
+  marks: Box | null;
 }
 
 /** A house this far past the outer ring's farthest point is in a suburb of its own. */
@@ -194,6 +197,26 @@ function boxOf(points: readonly Point[], into: Box | null): Box | null {
     box = box
       ? { x0: Math.min(box.x0, x), y0: Math.min(box.y0, y), x1: Math.max(box.x1, x), y1: Math.max(box.y1, y) }
       : { x0: x, y0: y, x1: x, y1: y };
+  }
+  return box;
+}
+
+/** A landmark is drawn a little outside its footprint (a wheel, a roof's overhang, its label). */
+const LANDMARK_MARGIN = 20;
+
+/** Every landmark standing by `t`, with its radius and a margin, as one box. */
+function marksBox(model: TownModel, t: number): Box | null {
+  let box: Box | null = null;
+  for (const mark of model.landmarks) {
+    const stages = mark.stages.filter((stage) => stage.born <= t);
+    if (stages.length === 0) continue;
+    const reach = mark.radius + LANDMARK_MARGIN;
+    const points: Point[] = [
+      [mark.at[0] - reach, mark.at[1] - reach],
+      [mark.at[0] + reach, mark.at[1] + reach],
+      ...stages.flatMap((stage) => [...stage.parts.flatMap((part) => part.ring), ...(stage.enclosure?.ring ?? [])]),
+    ];
+    box = boxOf(points, box);
   }
   return box;
 }
@@ -237,7 +260,8 @@ function stepsOf(model: TownModel): { steps: Step[]; town: Box | null } {
     const outer = standing.reduce((most, w) => Math.max(most, w.ring), -1);
     const built = standing.filter((w) => w.ring === outer).reduce((box, w) => boxOf(w.points, box), lotBox);
     if (!town && soulsAtBorn(t) >= TIGHT_TO) town = lotBox;
-    return { t, reach, built };
+    const marks = marksBox(model, t);
+    return { t, reach, built, marks };
   });
   // A model that never becomes a town has nothing to hold its frame to.
   const grows = model.dwellingBorn.length * SOULS_PER_DWELLING >= TIGHT_TO;
@@ -308,6 +332,7 @@ function grownToHold(model: TownModel, held: View, next: View, step: Step, aspec
   if (step.built && soulsAtBorn(step.t) > TIGHT_FROM) {
     corners.push([step.built.x0, step.built.y0], [step.built.x1, step.built.y1]);
   }
+  if (step.marks) corners.push([step.marks.x0, step.marks.y0], [step.marks.x1, step.marks.y1]);
   const b = edges(next);
   const all = boxOf(corners, b) as Box;
   const width = Math.min(Math.max(next.width, all.x1 - all.x0, (all.y1 - all.y0) * aspect), ground);

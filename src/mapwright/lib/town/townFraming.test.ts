@@ -188,6 +188,36 @@ describe("the wall rings of a grown city", { timeout: 300_000 }, () => {
   });
 });
 
+describe("every landmark stands wholly on the sheet", { timeout: 900_000 }, () => {
+  // A wheel, a roof's overhang and a keep's enclosure are drawn a little outside the footprint.
+  const DRAWN_MARGIN = 10;
+  const SEEDS = [5, 1456, 7, 99, 21, 13, 42];
+  const cases = SEEDS.flatMap((seed) => [90, 300, 600, 2800].map((souls) => [seed, souls] as const));
+  it.each(cases)("seed %i at %i souls: the footprint and enclosure of each landmark stand inside the sheet", (seed, souls) => {
+    // Bug: a sheet framed on the houses alone: at 90 souls the mill by the river, 150 to 210 m from the crossing,
+    // stood half off a 420 m sheet (seed 5), and a keep 380 m out was cut off at 600 souls.
+    const model = generateTown(recipe({ seed, population: souls }));
+    const t = bornForPopulation(souls);
+    const off: string[] = [];
+    for (const aspect of [1, 1.5]) {
+      const view = sheetFor(model, t, aspect);
+      const half = view.width / 2 - DRAWN_MARGIN;
+      const halfHeight = view.width / aspect / 2 - DRAWN_MARGIN;
+      for (const mark of model.landmarks) {
+        const stages = mark.stages.filter((stage) => stage.born <= t);
+        const points = stages.flatMap((stage) => [...stage.parts.flatMap((part) => part.ring), ...(stage.enclosure?.ring ?? [])]);
+        for (const [x, y] of points) {
+          if (Math.abs(x - view.cx) > half || Math.abs(y - view.cy) > halfHeight) {
+            off.push(`${mark.kind} at ${mark.at.map(Math.round).join(",")} (aspect ${aspect}) is off the sheet`);
+            break;
+          }
+        }
+      }
+    }
+    expect(off).toEqual([]);
+  });
+});
+
 describe("a ward's name sits on the ward's own lots", { timeout: 600_000 }, () => {
   const seg = (pts: Point[]) => pts.slice(1).map((b, i): [Point, Point] => [pts[i], b]);
   const centroid = (ring: Point[]): Point => [
@@ -235,6 +265,41 @@ describe("a ward's name sits on the ward's own lots", { timeout: 600_000 }, () =
   it("has put a crafts ward (the Guild Ward case) through the same check", () => {
     // Bug: the loop above skipping every crafts ward, which is the district that was named across the river.
     expect(craftsChecked.length).toBeGreaterThan(3);
+  });
+});
+
+describe("a belt's name stands among the houses of the belt", { timeout: 600_000 }, () => {
+  const centroid = (ring: Point[]): Point => [
+    ring.reduce((s, p) => s + p[0], 0) / ring.length,
+    ring.reduce((s, p) => s + p[1], 0) / ring.length,
+  ];
+  // About one block: the belt's own houses are the nearest ground to a name that stands on it.
+  const NEAR = 45;
+  const cases = [
+    [42, 50000],
+    [42, 20000],
+    [7, 50000],
+    [13, 50000],
+    [5, 50000],
+    [99, 50000],
+    [21, 50000],
+    [1456, 50000],
+  ] as const;
+  it.each(cases)("seed %i at %i souls: Inner City and Outer City and both ends of their span are by houses", (seed, souls) => {
+    // Bug: the name set where the belt is widest as seen from the centre, which on a bank the town has hardly
+    // reached is empty fields (seed 42 at 50,000 lettered OUTER CITY in the fields south of the river).
+    const model = generateTown(recipe({ seed, population: souls }));
+    const lots = model.lots.map((l) => centroid(l.ring));
+    let checked = 0;
+    for (const label of model.labels.filter((l) => l.id.startsWith("district:belt:"))) {
+      if (!label.at) continue;
+      for (const p of [label.at, ...(label.span ?? [])]) {
+        const gap = Math.min(...lots.map((o) => Math.hypot(o[0] - p[0], o[1] - p[1])));
+        expect(gap, `${label.id} at ${p.map(Math.round).join(",")} is ${Math.round(gap)} m from the nearest lot`).toBeLessThanOrEqual(NEAR);
+      }
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 });
 
@@ -316,6 +381,21 @@ describe("the outer ring stands round what the town has built", { timeout: 900_0
     };
   }
 
+  /** The share of the town's non-farm home-bank lots, born by the outer ring, that the straight way from the centre crosses it to reach. */
+  function outsideShare(model: TownModel): number {
+    const farms = new Set(model.buildings.filter((b) => b.use === "farm").map((b) => b.lot));
+    const river = model.water.filter((w) => w.kind === "river" && w.course).flatMap((r) => seg(r.course?.points ?? []));
+    const walls = model.walls.filter((w) => w.ring === 2);
+    const born = Math.min(...walls.map((w) => w.born));
+    const edges = walls.flatMap((w) => w.runs.flatMap(seg));
+    // The wall is on the town's own bank only, and a run broken by the river is no wall.
+    const lots = model.lots
+      .filter((l) => l.born <= born && !farms.has(l.id))
+      .map((l) => l.frontage[0])
+      .filter((p) => !river.some(([a, b]) => segmentHit(model.centre, p, a, b) !== null));
+    return lots.filter((p) => edges.some(([a, b]) => segmentHit(model.centre, p, a, b) !== null)).length / lots.length;
+  }
+
   const cases = ["real", "flat"].flatMap((kind) => [7, 11, 21, 31].map((seed) => [kind, seed] as const));
   it.each(cases)("%s ground, seed %i: it hugs the houses and holds no large empty ground", (kind, seed) => {
     // Bug: a ring at a radius rather than round the built ground, enclosing a field at 50,000 souls, or one
@@ -333,6 +413,26 @@ describe("the outer ring stands round what the town has built", { timeout: 900_0
     const full = bornForPopulation(0.85 * model.dwellingBorn.length * SOULS_PER_DWELLING);
     const tuned = Math.min(tune(of).wallBorn[2] ?? Number.NaN, full);
     expect(Math.abs(found.born - tuned), `born ${found.born} against ${tuned}`).toBeLessThanOrEqual(0.05);
+  });
+
+  // The sweep over how much the DM fortifies: 0.4 is where the third ring starts, 1 the earliest walls.
+  const sweep = [1456, 7, 99, 21, 13, 5].flatMap((seed) => [0.4, 0.7, 1].map((fortification) => ({ seed, fortification })));
+  it.each(sweep)("seed $seed, fortification $fortification: the ring is built round the lots and hugs them", (c) => {
+    // Bug: the wall following the built ground only at the default fortification: a ring raised early (1) or
+    // with the third ring just earned (0.4) at a fixed radius, with lots outside it or fields inside it.
+    const of = recipe({ seed: c.seed, fortification: c.fortification });
+    const ground = makeGround(of);
+    const model = townOnGround(of, ground);
+    expect(model.walls.map((w) => w.ring)).toEqual([0, 1, 2]);
+    const row = measure(model, ground);
+    // Limits just over the worst of the 18 (measured 18 Dec 2026: 3.4%, 59 m, 187 m, 102 m, 7.4%): the outer
+    // ring's suburbs stand outside it by design, so a few lots in a hundred are, and a ring raised at 0.4 has
+    // more empty ground inside it than at the default.
+    expect(outsideShare(model), "share of lots outside the ring").toBeLessThan(0.04);
+    expect(row.median, "median gap to the wall").toBeLessThanOrEqual(65);
+    expect(row.ninety, "90th centile gap").toBeLessThanOrEqual(200);
+    expect(row.widest, "widest empty disc").toBeLessThanOrEqual(110);
+    expect(row.open, "share farther than 40 m from a lot").toBeLessThanOrEqual(0.09);
   });
 });
 

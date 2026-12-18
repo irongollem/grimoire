@@ -8,6 +8,7 @@ import { nearestOnPolyline, nearestOnSegment } from "@/mapwright/lib/polyline";
 import { pointInRing, ringCentroid, segmentHit } from "@/mapwright/lib/town/geom";
 import { idAt } from "@/mapwright/lib/town/params";
 import { DRY_GAP, routeOnGround } from "@/mapwright/lib/town/routes";
+import { servedOf } from "@/mapwright/lib/town/served";
 import type { Claims, Frame, Ground, RawLandmark } from "@/mapwright/lib/town/stageTypes";
 import {
   NEVER,
@@ -15,6 +16,7 @@ import {
   type Building,
   type Landmark,
   type Gate,
+  type HeldDates,
   type Label,
   type Lot,
   type Road,
@@ -96,9 +98,9 @@ function inside(a: Point, b: Point, ring: readonly Point[]): [from: number, to: 
   return spans.filter((s) => s.within && !s.onEdge).map((s) => [s.from, s.to]);
 }
 
-/** The stretches of a road that belong to the block, cut at its vertices. */
-function stretches(road: Road, ring: readonly Point[]): LockRoad[] {
-  const { id, way, kind, points, since } = road;
+/** The runs of a road's vertices (first, last) that belong to the block. */
+function spansOf(road: Road, ring: readonly Point[]): [from: number, to: number][] {
+  const { points } = road;
   const spans: [from: number, to: number][] = [];
   for (let i = 0; i + 1 < points.length; i++) {
     if (inside(points[i], points[i + 1], ring).length === 0) continue;
@@ -106,7 +108,16 @@ function stretches(road: Road, ring: readonly Point[]): LockRoad[] {
     if (last && last[1] === i) last[1] = i + 1;
     else spans.push([i, i + 1]);
   }
-  return spans.map(([from, to]) => {
+  return spans;
+}
+
+/** The stretches of a road that belong to the block, cut at its vertices, with the dates it is drawn by. */
+function stretches(road: Road, ring: readonly Point[], served: ReturnType<typeof servedOf>): LockRoad[] {
+  const { id, way, kind, points, since } = road;
+  const drawn = served.roads.get(road) as Float64Array;
+  // The street's name is the way's own date in the town it was locked from, not that of the stretch alone.
+  const named = served.streetNames.get(way) ?? NEVER;
+  return spansOf(road, ring).map(([from, to]) => {
     const cut = (values: number[]) => values.slice(from, to + 1);
     return {
       id,
@@ -114,6 +125,7 @@ function stretches(road: Road, ring: readonly Point[]): LockRoad[] {
       kind,
       points: points.slice(from, to + 1),
       since: [cut(since[0]), cut(since[1]), cut(since[2]), cut(since[3])],
+      drawn: Array.from(drawn.slice(from, to), (date): HeldDates => ({ from: date, named })),
     };
   });
 }
@@ -122,6 +134,7 @@ export function lockBlock(model: TownModel, blockId: string): TownLock {
   const block = model.blocks.find((b) => b.id === blockId);
   if (!block) throw new Error(`lockBlock: no block ${blockId}`);
   const { ring } = block;
+  const served = servedOf(model);
   const holds = ([x, y]: Point) => pointInRing(ring, x, y);
   const centred = (of: readonly Point[]) => holds(ringCentroid(of));
   const lotsById = new Map(model.lots.map((lot) => [lot.id, lot]));
@@ -138,7 +151,7 @@ export function lockBlock(model: TownModel, blockId: string): TownLock {
   return copy({
     id: blockId,
     ring,
-    roads: model.roads.flatMap((road) => stretches(road, ring)),
+    roads: model.roads.flatMap((road) => stretches(road, ring, served)),
     lots: model.lots.filter((lot) => lotIds.has(lot.id)),
     buildings,
     landmarks: model.landmarks.filter((mark) => holds(mark.at)),
@@ -232,7 +245,7 @@ export function namesIn(model: TownModel, ring: readonly Point[]): TownLock["nam
   for (const square of model.squares) {
     if (holds(ringCentroid(square.stages[square.stages.length - 1].ring))) refs.add(`square:${square.id}`);
   }
-  for (const road of model.roads) if (stretches(road, ring).length > 0) refs.add(`street:${road.way}`);
+  for (const road of model.roads) if (spansOf(road, ring).length > 0) refs.add(`street:${road.way}`);
   const names: TownLock["names"] = {};
   for (const label of model.labels) {
     if (label.kind !== "landmark" && label.kind !== "square" && label.kind !== "street") continue;
@@ -408,6 +421,8 @@ interface Segment {
   origin: string;
   /** The earliest locked house of the lock it came with. */
   born: number;
+  /** When it was drawn and named in the town it was locked from. */
+  drawn: HeldDates | null;
 }
 
 const datesAt = (since: Road["since"], i: number): Dates => [since[0][i], since[1][i], since[2][i], since[3][i]];
@@ -418,9 +433,10 @@ const later = (a: Dates, b: Dates): Dates => [
   Math.max(a[3], b[3]),
 ];
 
-function roadOf(id: string, way: string, kind: Road["kind"], points: Point[], dates: Dates[]): Road {
+function roadOf(id: string, way: string, kind: Road["kind"], points: Point[], dates: Dates[], drawn?: (HeldDates | null)[]): Road {
   const column = (c: number) => dates.map((d) => d[c]);
-  return { id, way, kind, points, since: [column(0), column(1), column(2), column(3)] };
+  const road: Road = { id, way, kind, points, since: [column(0), column(1), column(2), column(3)] };
+  return drawn?.some((held) => held !== null) ? { ...road, drawn } : road;
 }
 
 /** Every segment the locks hold, once: neighbouring locks both keep the road between them. */
@@ -463,6 +479,7 @@ function lockedSegments(locks: readonly TownLock[]): Segment[] {
             kind: road.kind,
             origin,
             born: born < NEVER ? born : 0,
+            drawn: road.drawn[i],
           });
         }
       }
@@ -500,7 +517,7 @@ function chained(segments: readonly Segment[]): Road[] {
       const [first] = line;
       const id = lines.length === 1 ? `${origin}@lock` : idAt(`${origin}@lock_`, first.a[0], first.a[1]);
       const points = [first.a, ...line.map((s) => s.b)];
-      out.push(roadOf(id, first.way, first.kind, points, [first.from, ...line.map((s) => s.to)]));
+      out.push(roadOf(id, first.way, first.kind, points, [first.from, ...line.map((s) => s.to)], line.map((s) => s.drawn)));
     }
   }
   return out;
@@ -508,8 +525,8 @@ function chained(segments: readonly Segment[]): Road[] {
 
 /** What is left of a generated road outside the lock rings, keeping the segments a lock holds as they are. */
 function cutRoad(road: Road, rings: readonly Point[][], kept: ReadonlySet<string>): Road[] | null {
-  const pieces: { points: Point[]; dates: Dates[] }[] = [];
-  let open: { points: Point[]; dates: Dates[] } | null = null;
+  const pieces: { points: Point[]; dates: Dates[]; drawn: (HeldDates | null)[] }[] = [];
+  let open: { points: Point[]; dates: Dates[]; drawn: (HeldDates | null)[] } | null = null;
   let touched = false;
   for (let i = 0; i + 1 < road.points.length; i++) {
     const [a, b] = [road.points[i], road.points[i + 1]];
@@ -530,19 +547,21 @@ function cutRoad(road: Road, rings: readonly Point[][], kept: ReadonlySet<string
     const dates = (t: number) => (t === 0 ? datesAt(road.since, i) : t === 1 ? datesAt(road.since, i + 1) : ends);
     for (const [from, to] of left) {
       if (!open || from > 0) {
-        open = { points: [between(a, b, from)], dates: [dates(from)] };
+        open = { points: [between(a, b, from)], dates: [dates(from)], drawn: [] };
         pieces.push(open);
       }
       open.points.push(between(a, b, to));
       open.dates.push(dates(to));
+      // Only a whole segment kept as it is has its held dates; a stretch cut from one is the town's own.
+      open.drawn.push(gone.length === 0 ? road.drawn?.[i] ?? null : null);
       if (to < 1) open = null;
     }
     if (left.length === 0 || left[left.length - 1][1] < 1) open = null;
   }
   if (!touched) return null;
-  return pieces.map(({ points, dates }, n) => {
+  return pieces.map(({ points, dates, drawn }, n) => {
     const id = n === 0 ? road.id : idAt(`${road.id}~`, points[0][0], points[0][1]);
-    return roadOf(id, road.way, road.kind, points, dates);
+    return roadOf(id, road.way, road.kind, points, dates, drawn);
   });
 }
 
@@ -685,6 +704,8 @@ export function layLocks(input: { locks: readonly TownLock[]; ground: Ground; to
         dates[i] = one[c];
         dates[i + 1] = two[c];
       });
+      road.drawn ??= road.points.slice(1).map(() => null);
+      road.drawn[i] = segment.drawn;
     }
   }
   const whole = new Set<Road>();

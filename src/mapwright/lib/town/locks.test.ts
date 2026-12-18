@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { lockBlock, lockedThings, lockedTrees } from "@/mapwright/lib/town/locks";
+import { NEVER } from "@/mapwright/public/town";
 import type { Building, Landmark, Lot, Road, Square, TownModel } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
 
@@ -33,7 +34,9 @@ const lot = (id: string, x = 50): Lot => ({
 
 const road = (id: string, points: Point[]): Road => {
   const dates = (base: number) => points.map((_, i) => base + i / 100);
-  return { id, way: id, kind: "street", points, since: [dates(0.1), dates(0.2), dates(0.3), dates(0.4)] };
+  // Houses front the top road from 0.3, and no other.
+  const fronted = points.slice(1).map(() => (id === "edge" ? 0.3 : NEVER));
+  return { id, way: id, kind: "street", points, since: [dates(0.1), dates(0.2), dates(0.3), dates(0.4)], fronted };
 };
 
 const mark = (id: string, x: number, y: number): Landmark => ({
@@ -51,6 +54,9 @@ const plaza = (id: string, x: number, y: number): Square => ({
   stages: [{ born: 0, kind: "green", ring: square(x, y, 5) }],
 });
 
+/** The reach grid of a town hand drawn: no house in the fields. */
+const reach = () => ({ x0: -100, y0: -100, step: 10, cols: 50, rows: 40, values: Array<number>(2000).fill(NEVER) });
+
 const model = (): TownModel =>
   ({
     blocks: [{ id: "b1", born: 0, gone: 2, parent: null, ward: null, locked: false, ring: square(50, 50, 50) }],
@@ -67,6 +73,7 @@ const model = (): TownModel =>
     squares: [plaza("sq-in", 70, 70), plaza("sq-out", 300, 300)],
     outskirts: { trees: [10, 10, 2, 0, 2, 0, 200, 10, 2, 0, 2, 1, 90, 90, 3, 0.1, 0.5, 2] },
     walls: [],
+    ground: { reach: reach() },
     labels: [
       lettering("landmark:in", "landmark", "temple-in"),
       lettering("landmark:out", "landmark", "temple-out"),
@@ -124,6 +131,18 @@ describe("lockBlock", () => {
     expect(roads[0].way).toBe("edge");
     expect(roads[0].since[1]).toEqual(lane.slice(1, 4));
     expect(roads[0].since[3]).toEqual(avenue.slice(1, 4));
+  });
+
+  it("takes the date each stretch of road is drawn from and its street named from, as the town drew them", () => {
+    // Bug: a lock that holds a road's shape but not when it was drawn, so another town dates it again from its
+    // own houses and its own way back to a great road (the top road is drawn 0.3, when its houses stand).
+    const { roads } = lockBlock(model(), "b1");
+    expect(roads[0].drawn).toEqual([
+      { from: 0.3, named: 0.3 },
+      { from: 0.3, named: 0.3 },
+    ]);
+    // The loop has no house beside it and goes nowhere: never drawn, and its street never named.
+    expect(roads[1].drawn.every((held) => held.from === NEVER && held.named === NEVER)).toBe(true);
   });
 
   it("drops a segment that joins two points of the ring from outside", () => {

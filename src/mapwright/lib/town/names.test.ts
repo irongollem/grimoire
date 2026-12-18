@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { TRADES } from "@/mapwright/lib/town/nameParts";
 import { generateTown } from "@/mapwright/lib/town/generate";
 import { makeLabels } from "@/mapwright/lib/town/names";
-import type { Label, Landmark, Road, Wall, Ward, WaterBody } from "@/mapwright/public/town";
+import type { Label, Landmark, Lot, Road, Wall, Ward, WaterBody } from "@/mapwright/public/town";
 import type { Point, Seed } from "@/mapwright/public/types";
 
 type Input = Parameters<typeof makeLabels>[0];
@@ -83,6 +83,27 @@ const wall = (ring: number, born: number, x: number): Wall => ({
   ],
 });
 
+/** Houses on a grid every 30 m across the square of half-size `half`, east of `from` only. */
+function lotsAcross(half: number, from = -Infinity): Lot[] {
+  const out: Lot[] = [];
+  for (let x = -half; x <= half; x += 30) {
+    for (let y = -half; y <= half; y += 30) {
+      if (x < from) continue;
+      out.push({
+        id: `lot${x}_${y}`,
+        born: 0,
+        ring: [[x - 4, y - 4], [x + 4, y - 4], [x + 4, y + 4], [x - 4, y + 4]],
+        frontage: [[x - 4, y - 4], [x + 4, y - 4]],
+        road: "r",
+        block: null,
+        ward: null,
+        garden: null,
+      });
+    }
+  }
+  return out;
+}
+
 const ward = (kind: Ward["kind"], x: number, born: number): Ward => ({ id: `w${x}`, kind, seed: [x, 0], born });
 
 describe("labels", () => {
@@ -105,6 +126,7 @@ describe("labels", () => {
         landmarks: [late, after],
         squares: [{ id: "sq", stages: [{ born: 1.25, kind: "green", ring: [[0, 0], [10, 0], [10, 10]] }] }],
         walls: [wall(0, 0.5, 0), wall(1, 1.2, 50)],
+        lots: lotsAcross(120),
         wards: [ward("slums", 90, 1.1), ward("docks", -90, NEVER)],
       }),
     );
@@ -294,6 +316,7 @@ describe("labels", () => {
       input({
         crossing: [30, 40],
         walls: [wall(1, 0.8, 400), wall(0, 0.5, 5)],
+        lots: lotsAcross(450),
         wards: [ward("temple", 70, 0.6), ward("market", 80, 0.2), ward("residential", 85, 0.2), ward("suburb", 90, NEVER)],
       }),
     );
@@ -341,7 +364,7 @@ describe("labels", () => {
   it("names every belt between wall rings, born with the wall that closes it", () => {
     // Bug: only the old town lettered, a belt dated by the wrong wall, or its name outside the belt.
     const walls = [square(2, 0.9, 300), square(0, 0.4, 100), square(1, 0.6, 200)];
-    const labels = makeLabels(input({ walls }));
+    const labels = makeLabels(input({ walls, lots: lotsAcross(320) }));
     expect(labels.filter((l) => l.kind === "district").map((l) => [l.id, l.ref, l.texts])).toEqual([
       ["district:belt:1", "wall1", [{ born: 0.6, text: "Inner City" }]],
       ["district:belt:2", "wall2", [{ born: 0.9, text: "Outer City" }]],
@@ -363,10 +386,38 @@ describe("labels", () => {
     }
   });
 
+  it("names a belt among its houses, not where the belt is widest but empty", () => {
+    // Bug: the name set where the belt is widest as seen from the centre, which on a side the town has hardly
+    // reached is empty fields (seed 42 at 50,000 lettered OUTER CITY there).
+    const walls = [square(0, 0.4, 100), square(1, 0.6, 200), square(2, 0.9, 300)];
+    // Houses in one small cluster in the west, across both belts: the belt is as wide in the east, and empty.
+    const lots = lotsAcross(320).filter((lot) => lot.ring[0][0] < -120 && lot.ring[0][0] > -260 && Math.abs(lot.ring[0][1]) < 45);
+    expect(lots.length).toBeGreaterThan(8);
+    const labels = makeLabels(input({ walls, lots }));
+    for (const id of ["district:belt:1", "district:belt:2"]) {
+      const { at, span } = find(labels, id);
+      if (!at || !span) throw new Error("no place");
+      for (const [x, y] of [at, ...span]) {
+        const gap = Math.min(...lots.map((lot) => Math.hypot(lot.ring[0][0] + 4 - x, lot.ring[0][1] + 4 - y)));
+        expect(gap, `${id} at ${Math.round(x)},${Math.round(y)}`).toBeLessThanOrEqual(45);
+      }
+    }
+  });
+
+  it("leaves a belt with no houses at all unnamed", () => {
+    // Bug: a belt of empty ground lettered where it is widest.
+    const labels = makeLabels(input({ walls: [square(0, 0.4, 100), square(1, 0.6, 200)] }));
+    expect(labels.some((l) => l.id === "district:belt:1")).toBe(false);
+  });
+
   it("lets the DM rename a belt", () => {
     // Bug: belt labels added after the overrides are applied.
     const labels = makeLabels(
-      input({ walls: [square(0, 0.4, 100), square(1, 0.6, 200)], overrides: { "district:belt:1": "Eelmarket" } }),
+      input({
+        walls: [square(0, 0.4, 100), square(1, 0.6, 200)],
+        lots: lotsAcross(220),
+        overrides: { "district:belt:1": "Eelmarket" },
+      }),
     );
     expect(texts(labels, "district:belt:1")).toEqual([{ born: 0.6, text: "Eelmarket" }]);
   });

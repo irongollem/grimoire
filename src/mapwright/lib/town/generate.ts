@@ -18,7 +18,8 @@ import { holdClaims, layLocks, lockedNames, lockedThings, lockedTrees } from "@/
 import { makeLabels } from "@/mapwright/lib/town/names";
 import { makeOutskirts } from "@/mapwright/lib/town/outskirts";
 import { MAX_BORN, SOULS_PER_DWELLING, tune } from "@/mapwright/lib/town/params";
-import { clearOfRuns } from "@/mapwright/lib/town/openPlaces";
+import { amongHouses, clearOfRuns } from "@/mapwright/lib/town/openPlaces";
+import { dropHeldEchoes, markFronted } from "@/mapwright/lib/town/served";
 import { makeSettlement } from "@/mapwright/lib/town/settlement";
 import { makeFrame } from "@/mapwright/lib/town/site";
 import type {
@@ -56,7 +57,7 @@ const REACHED = 30;
 const WALL_CLEARANCE = 6;
 
 /** Keys whose numbers are not metres: dates on the born clock, angles, a shade, and grids already tidied. */
-const NOT_METRES = new Set(["born", "gone", "since", "dwellingBorn", "angle", "shade", "ground", "trees", "relief"]);
+const NOT_METRES = new Set(["born", "gone", "since", "dwellingBorn", "drawn", "fronted", "angle", "shade", "ground", "trees", "relief"]);
 
 /** Every number inside a value, for the ones the rounding must leave alone. */
 function numbersIn(value: unknown, into: Set<number>): Set<number> {
@@ -134,7 +135,11 @@ export function townOnGround(recipe: TownRecipe, ground: Ground): TownModel {
       ...claims.square,
       stages: claims.square.stages.map((s) => ({ ...s, born: Math.max(toBorn(s.born), earliestBorn(s.kind)) })),
     },
-    ...openSquares(settlement.openPlaces, ground, gated.flatMap((wall) => wall.runs), recipe.locks, toBorn),
+    // A small open place stands only among houses, so none is drawn bare in a field.
+    ...amongHouses(
+      openSquares(settlement.openPlaces, ground, gated.flatMap((wall) => wall.runs), recipe.locks, toBorn),
+      grownHouses.buildings.filter((b) => b.use !== "farm").map((b) => ({ at: ringCentroid(b.parts[0].ring), born: b.born })),
+    ),
   ];
   const crossings = great.bridges.map((bridge) => ({
     ...bridge,
@@ -228,11 +233,18 @@ export function townOnGround(recipe: TownRecipe, ground: Ground): TownModel {
     wards,
     water: ground.water,
     outskirts: { ...outskirts, trees: lockedTrees(outskirts.trees, recipe.locks) },
-    ground: { reach: reachGrid(ground.heightGrid, lots), height: ground.heightGrid, cover: ground.coverGrid },
+    ground: {
+      reach: reachGrid(ground.heightGrid, lots),
+      height: ground.heightGrid,
+      cover: ground.coverGrid,
+    },
     labels,
     notes: [...claims.notes, ...great.notes, ...streets.notes, ...gateNotes, ...lockNotes],
   };
-  return toCentimetres(model, keep);
+  const rounded = toCentimetres(model, keep);
+  markFronted(rounded);
+  dropHeldEchoes(rounded);
+  return rounded;
 }
 
 /**

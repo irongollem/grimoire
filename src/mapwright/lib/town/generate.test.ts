@@ -397,7 +397,7 @@ describe("a city of 50,000", { timeout: 60_000 }, () => {
 
 describe("the model's lengths", { timeout: 60_000 }, () => {
   /** Metres, as the model keeps them: not a date, an angle, a shade or a grid already tidied. */
-  const NOT_METRES = new Set(["born", "gone", "since", "dwellingBorn", "angle", "shade", "ground", "trees", "relief"]);
+  const NOT_METRES = new Set(["born", "gone", "since", "dwellingBorn", "drawn", "fronted", "angle", "shade", "ground", "trees", "relief"]);
   function lengths(value: unknown, out: number[] = []): number[] {
     if (typeof value === "number") out.push(value);
     else if (Array.isArray(value)) for (const entry of value) lengths(entry, out);

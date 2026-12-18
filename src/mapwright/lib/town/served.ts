@@ -3,23 +3,17 @@
  * serves stands, a name once its street, quarter or green has houses. The history in the model is unchanged.
  * Every answer is one date, found once per model, so what a moment shows every later one shows too.
  *
- * Houses are read from `ground.reach` (when a lot first stood within 30 m of each point of a grid), not from the
- * lots: the renderer culls lots and buildings to the sheet before it cuts the moment, and a pan must not take a
- * street away.
+ * A street is drawn for the houses that front it, read from `road.fronted` (when the first lot of each stretch was
+ * born), and a green and a quarter for the ground round them, read from `ground.reach` (when a lot first stood
+ * within 30 m of each point of a grid). Neither is read from the lots: the renderer culls lots and buildings to
+ * the sheet before it cuts the moment, and a pan must not take a street away.
  */
 import { Heap } from "@/mapwright/lib/heap";
-import { nearestOnSegment } from "@/mapwright/lib/polyline";
+import { nearestOnPolyline, nearestOnSegment } from "@/mapwright/lib/polyline";
 import { pointInRing, ringCentroid } from "@/mapwright/lib/town/geom";
 import { NEVER, type Road, type TownModel } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
 
-/**
- * In grid steps, the radius round a point of a street in which the reach grid is read: just enough that there is
- * always a grid point in it. With the grid's own 30 m that is a house beside the street.
- */
-const BESIDE = 0.72;
-/** Metres between the points of a street that are asked. */
-const SAMPLE = 8;
 /** Metres past a landmark's own radius, and off a gate, within which a street serves it. */
 const DOOR = 25;
 const GATE_AT = 8;
@@ -179,17 +173,9 @@ function waysBack(edges: readonly Edge[], nodes: number): { ready: Float64Array;
 }
 
 /** The earliest thing each segment serves: houses beside it, and the landmarks and gates it leads to. */
-function uses(model: TownModel, edges: readonly Edge[], reach: Reach): { houses: Float64Array; any: Float64Array } {
-  const houses = new Float64Array(edges.length).fill(NEVER);
-  const beside = BESIDE * model.ground.reach.step;
-  edges.forEach((edge, k) => {
-    const [p, q] = [edge.road.points[edge.i], edge.road.points[edge.i + 1]];
-    const steps = Math.max(1, Math.ceil(edge.length / SAMPLE));
-    for (let s = 0; s <= steps; s++) {
-      const found = reach.first(p[0] + ((q[0] - p[0]) * s) / steps, p[1] + ((q[1] - p[1]) * s) / steps, beside);
-      houses[k] = Math.min(houses[k], found);
-    }
-  });
+function uses(model: TownModel, edges: readonly Edge[]): { houses: Float64Array; any: Float64Array } {
+  // A lane belongs where houses front it, or as the way to one.
+  const houses = Float64Array.from(edges, (edge) => edge.road.fronted?.[edge.i] ?? NEVER);
   const any = houses.slice();
   const doors = [
     ...model.landmarks.map((m) => ({ at: m.at, within: m.radius + DOOR, born: m.stages[0]?.born ?? NEVER })),
@@ -210,11 +196,15 @@ function uses(model: TownModel, edges: readonly Edge[], reach: Reach): { houses:
   return { houses, any };
 }
 
-function compute(model: TownModel): Served {
+/**
+ * `held` false is the town's own reckoning, ignoring the dates a lock holds: what generate.ts compares them with
+ * to keep only the ones that differ.
+ */
+function compute(model: TownModel, held: boolean): Served {
   const reach = reachOf(model.ground.reach);
   const { edges, nodes } = edgesOf(model.roads);
+  const { houses, any } = uses(model, edges);
   const { ready, up } = waysBack(edges, nodes);
-  const { houses, any } = uses(model, edges, reach);
 
   const from = new Float64Array(edges.length).fill(NEVER);
   edges.forEach((edge, k) => {
@@ -238,12 +228,20 @@ function compute(model: TownModel): Served {
   });
 
   const roads = new Map(model.roads.map((road) => [road, new Float64Array(Math.max(0, road.points.length - 1))]));
+  // A segment a lock holds keeps the dates it was locked with: neither the way back to a great road nor the
+  // houses outside the ring are this town's to say, so a lock carried to another land draws as it was drawn.
+  const keptNames = new Map<string, number>();
   const streetNames = new Map<string, number>();
   edges.forEach((edge, k) => {
-    (roads.get(edge.road) as Float64Array)[edge.i] = from[k];
-    const named = Math.max(from[k], houses[k]);
-    streetNames.set(edge.road.way, Math.min(streetNames.get(edge.road.way) ?? NEVER, named));
+    const kept = held ? edge.road.drawn?.[edge.i] : null;
+    const date = kept ? kept.from : from[k];
+    const call = kept ? kept.named : Math.max(from[k], houses[k]);
+    (roads.get(edge.road) as Float64Array)[edge.i] = date;
+    const into = kept ? keptNames : streetNames;
+    into.set(edge.road.way, Math.min(into.get(edge.road.way) ?? NEVER, call));
   });
+  // A way with a locked stretch is named as the lock named it, whatever else of the way this town has.
+  for (const [way, date] of keptNames) streetNames.set(way, date);
 
   const quarterNames = new Map<string, number>();
   const { step } = model.ground.reach;
@@ -271,10 +269,45 @@ function compute(model: TownModel): Served {
 // Keyed by the roads, which a moment's model shares with the one it was culled from.
 const cache = new WeakMap<readonly Road[], Served>();
 
+/** The town's own reckoning, without the dates any lock holds, and not kept. */
+export function naturalServedOf(model: TownModel): Served {
+  return compute(model, false);
+}
+
+/** Sets on each road, by segment, when the first house fronting it was born: what a street is drawn for. */
+export function markFronted(model: TownModel): void {
+  const byId = new Map(model.roads.map((road) => [road.id, road]));
+  for (const road of model.roads) road.fronted = Array.from({ length: Math.max(0, road.points.length - 1) }, () => NEVER);
+  for (const lot of model.lots) {
+    const road = byId.get(lot.road);
+    if (!road || !road.fronted || road.points.length < 2) continue;
+    const [a, b] = lot.frontage;
+    const { segment } = nearestOnPolyline(road.points, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+    road.fronted[segment] = Math.min(road.fronted[segment], lot.born);
+  }
+}
+
+/**
+ * Keeps on each road only the held dates that differ from the town's own reckoning, so a lock just taken gives
+ * back the very model it was taken from, and the model says no more than it has to.
+ */
+export function dropHeldEchoes(model: TownModel): void {
+  if (!model.roads.some((road) => road.drawn)) return;
+  const own = naturalServedOf(model);
+  for (const road of model.roads) {
+    if (!road.drawn) continue;
+    const from = own.roads.get(road) as Float64Array;
+    const named = own.streetNames.get(road.way);
+    const kept = road.drawn.map((held, i) => (held && held.from === from[i] && held.named === named ? null : held));
+    if (kept.some((held) => held !== null)) road.drawn = kept;
+    else delete road.drawn;
+  }
+}
+
 export function servedOf(model: TownModel): Served {
   let found = cache.get(model.roads);
   if (!found) {
-    found = compute(model);
+    found = compute(model, true);
     cache.set(model.roads, found);
   }
   return found;

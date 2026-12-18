@@ -355,40 +355,84 @@ function blocked(a: Point, b: Point, edges: readonly Segment[]): boolean {
   return edges.some(([p, q]) => segmentHit(a, b, p, q) !== null);
 }
 
-/** Where the belt between two rings is widest as seen from the centre, and a span along it. */
+/** Whether a point is within `limit` metres of one of the points, looked up in a grid of cells that size. */
+function nearLots(points: readonly Point[], limit: number): (p: Point) => boolean {
+  const cells = new Map<string, Point[]>();
+  const key = (x: number, y: number) => `${Math.floor(x / limit)},${Math.floor(y / limit)}`;
+  for (const p of points) {
+    const held = cells.get(key(p[0], p[1]));
+    if (held) held.push(p);
+    else cells.set(key(p[0], p[1]), [p]);
+  }
+  return ([x, y]) => {
+    const cx = Math.floor(x / limit);
+    const cy = Math.floor(y / limit);
+    for (let i = cx - 1; i <= cx + 1; i++) {
+      for (let j = cy - 1; j <= cy + 1; j++) {
+        if (cells.get(`${i},${j}`)?.some((p) => (p[0] - x) * (p[0] - x) + (p[1] - y) * (p[1] - y) <= limit * limit)) return true;
+      }
+    }
+    return false;
+  };
+}
+
+/** A belt's name, and each end of its span, stands within this many metres of a lot: about a block. */
+const BELT_NEAR = 45;
+/** Along a ray the belt's name is tried at these shares of the way from the inner ring to the outer. */
+const BELT_STOPS = [0.5, 0.3, 0.7] as const;
+
+/**
+ * Where the belt between two rings is widest as seen from the centre, and a span along it, among the belt's
+ * houses: a belt is no uniform ring, and where the town has hardly reached its far bank the widest place is
+ * empty fields. `housed` says whether a point is by a lot.
+ */
 function beltPlace(
   centre: Point,
   inner: readonly Segment[],
   outer: readonly Segment[],
+  housed: (p: Point) => boolean,
 ): { at: Point; span: [Point, Point] } | null {
-  const within = (dx: number, dy: number) => {
-    const near = reach(centre, dx, dy, inner);
-    const far = reach(centre, dx, dy, outer);
-    return near === null || far === null || far <= near ? null : { near, far };
-  };
-  let best: { dx: number; dy: number; near: number; far: number } | null = null;
+  let best: { at: Point; span: [Point, Point]; width: number } | null = null;
   for (let i = 0; i < 2 * AXES; i++) {
     const [dx, dy] = direction((i / AXES) * Math.PI);
-    const hit = within(dx, dy);
-    if (hit && (!best || hit.far - hit.near > best.far - best.near + 0.001)) best = { dx, dy, ...hit };
+    const near = reach(centre, dx, dy, inner);
+    const far = reach(centre, dx, dy, outer);
+    if (near === null || far === null || far <= near) continue;
+    const width = far - near;
+    // A millimetre of margin, so rounding cannot turn a round belt off the level.
+    if (best && width <= best.width + 0.001) continue;
+    for (const stop of BELT_STOPS) {
+      const middle = near + width * stop;
+      const at: Point = [centre[0] + dx * middle + 0, centre[1] + dy * middle + 0];
+      if (!housed(at)) continue;
+      // Along the belt is across the ray. Start where a round belt would let it, and shorten until both ends
+      // fit in the belt and stand by houses.
+      const edge = middle + (far - middle) * SPAN_INSET;
+      let half = Math.sqrt(edge * edge - middle * middle);
+      const inBelt = (x: number, y: number) => {
+        const length = Math.sqrt((x - centre[0]) * (x - centre[0]) + (y - centre[1]) * (y - centre[1]));
+        const there = reach(centre, (x - centre[0]) / length, (y - centre[1]) / length, inner);
+        const out = reach(centre, (x - centre[0]) / length, (y - centre[1]) / length, outer);
+        return there !== null && out !== null && length > there && length < out;
+      };
+      const ends = (): [Point, Point] => [
+        [at[0] - dy * half, at[1] + dx * half],
+        [at[0] + dy * half, at[1] - dx * half],
+      ];
+      // A ray a river leaves unclosed meets no ring, so the belt there is taken as it stands; the houses are not.
+      const fits = () => ends().every(([x, y]) => inBelt(x, y) && housed([x, y]));
+      for (let tries = 0; tries < 8 && !fits(); tries++) half *= 0.7;
+      // A span that still has an end in the fields tries the belt farther in or out.
+      if (!ends().every(housed)) continue;
+      best = {
+        at,
+        span: leftToRight([at[0] - dy * half, at[1] + dx * half], [at[0] + dy * half, at[1] - dx * half]),
+        width,
+      };
+      break;
+    }
   }
-  if (!best) return null;
-  const { dx, dy, near, far } = best;
-  const middle = (near + far) / 2;
-  const at: Point = [centre[0] + dx * middle + 0, centre[1] + dy * middle + 0];
-  // Along the belt is across the ray. Start where a round belt would let it, and shorten until both ends fit.
-  const edge = middle + (far - middle) * SPAN_INSET;
-  let half = Math.sqrt(edge * edge - middle * middle);
-  const fits = (x: number, y: number) => {
-    const length = Math.sqrt((x - centre[0]) * (x - centre[0]) + (y - centre[1]) * (y - centre[1]));
-    const hit = within((x - centre[0]) / length, (y - centre[1]) / length);
-    return hit !== null && length > hit.near && length < hit.far;
-  };
-  for (let tries = 0; tries < 8; tries++) {
-    if (fits(at[0] - dy * half, at[1] + dx * half) && fits(at[0] + dy * half, at[1] - dx * half)) break;
-    half *= 0.7;
-  }
-  return { at, span: leftToRight([at[0] - dy * half, at[1] + dx * half], [at[0] + dy * half, at[1] - dx * half]) };
+  return best && { at: best.at, span: best.span };
 }
 
 /** Lots looked at when choosing which bank of the river a ward mostly lies on. */
@@ -501,6 +545,7 @@ function districtLabels(
     if (born <= MAX_BORN) out.push(label(id, "district", 30, ref, [{ born, text }], at, null, span));
   };
 
+  const housed = nearLots(lots.map((lot) => ringCentroid(lot.ring)), BELT_NEAR);
   const rings = [...new Set(walls.map((w) => w.ring))]
     .sort((a, b) => a - b)
     .flatMap((ring) => {
@@ -515,7 +560,7 @@ function districtLabels(
       add("district:old-town", wall.born, "Old Town", wall.id, at, spanThrough(at, wall.edges));
       return;
     }
-    const place = beltPlace(centre, rings[i - 1].edges, wall.edges);
+    const place = beltPlace(centre, rings[i - 1].edges, wall.edges, housed);
     if (!place) return;
     const text = BELT_NAMES[wall.ring - 1] ?? `Circle ${wall.ring + 1}`;
     add(`district:belt:${wall.ring}`, wall.born, text, wall.id, place.at, place.span);
