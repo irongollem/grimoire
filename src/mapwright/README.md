@@ -43,6 +43,11 @@ the ancestor, and `?own=1` rolls a map for the place itself instead.
   value at every finer level. Between those nodes a coarse level is off by at most `Terrain.residual(lod)`.
 - A view never enters a computation that makes structure.
 
+## Tests
+
+- `*.deep.test.ts` grows whole towns and lands: minutes of work, so `npm test` and CI skip it.
+- Any change under `src/mapwright` runs `npm run test:maps` before it is pushed.
+
 ## What must stay true
 
 - **Randomness is keyed by (seed, stage, x, y, extra)** (`lib/hash.ts`), never drawn in sequence. Renaming a

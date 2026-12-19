@@ -14,7 +14,10 @@ import path from "node:path";
 // so it is unit-tested here against fakes for the R2 binding and the origin.
 // The promo pipeline (scripts/promo) is the maintainer's own video tooling, run by hand and kept in source control only: no test of
 // it runs here or in CI, and nothing in the app imports it (the maintainer, 2 Dec 2026). Run its tests with `npm run promo:test`.
-const NOT_RUN = ["scripts/promo/**"];
+// `*.deep.test.ts` grows whole towns and lands (src/mapwright): minutes of work that only a change to the map makers can
+// break, so neither `npm test` nor CI runs it. `npm run test:maps` sets TEST_MAPS and runs those files alone.
+const DEEP = process.env.TEST_MAPS ? [] : ["**/*.deep.test.ts"];
+const NOT_RUN = ["scripts/promo/**", ...DEEP];
 
 const TEST_FILES = [
   "src/**/*.{test,spec}.ts",

@@ -3,7 +3,7 @@
  * anything drawn, and the same town with something drawn on it.
  */
 import { direction } from "@/mapwright/lib/trig";
-import { generateTown } from "@/mapwright/lib/town/generate";
+import { townFor } from "@/mapwright/lib/town/townMemo";
 import type { TownModel, TownRecipe } from "@/mapwright/public/town";
 import type { Drawn, Point } from "@/mapwright/public/types";
 
@@ -20,21 +20,12 @@ export const recipeOf = (seed: number, over: Partial<TownRecipe> = {}): TownReci
   ...over,
 });
 
-const plains = new Map<number, TownModel>();
-
 /** The town as it grows with nothing drawn. */
-export function plainTown(seed: number): TownModel {
-  let town = plains.get(seed);
-  if (!town) {
-    town = generateTown(recipeOf(seed));
-    plains.set(seed, town);
-  }
-  return town;
-}
+export const plainTown = (seed: number): TownModel => townFor(recipeOf(seed));
 
 /** The same town with something drawn on it. */
 export function drawnTown(seed: number, drawn: Partial<Drawn>, over: Partial<TownRecipe> = {}): TownModel {
-  return generateTown(recipeOf(seed, { ...over, drawn: { roads: [], walls: [], bridges: [], districts: [], ...drawn } }));
+  return townFor(recipeOf(seed, { ...over, drawn: { roads: [], walls: [], bridges: [], districts: [], ...drawn } }));
 }
 
 export const key = ([x, y]: Point) => `${x},${y}`;

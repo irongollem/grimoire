@@ -19,6 +19,7 @@
     "lint:fix": "oxlint --config oxlint.json --fix src/ scripts/ supabase/functions/ infra/ api/",
     "knip": "knip",
     "test": "node scripts/heavy-lock.mjs \"full test suite\" -- 'vitest run'",
+    "test:maps": "node scripts/heavy-lock.mjs \"map tests\" -- 'TEST_MAPS=1 vitest run .deep.test.ts'",
     "test:watch": "vitest",
     "verify": "npm run lint && npm run test && npm run build",
     "verify:db": "node scripts/heavy-lock.mjs \"db verify\" -- 'npm run db:reset && supabase test db && npm run db:check && npm run db:check:test && npm run db:check:embeds'",
