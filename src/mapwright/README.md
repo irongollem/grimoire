@@ -37,6 +37,7 @@ the ancestor, and `?own=1` rolls a map for the place itself instead.
 ink worker job, `output: "handoff"`), `lib/place/handoff.ts` puts it in the recipe as `town.site` / `town.land` (the
 snapshot at the last Keep) or honours `handoff: "loose"`, and `composables/useTownHandoff.ts` reads it for "Roll a
 map" only. Nothing that draws a kept town looks at the land.
+A river the land names keeps that name in the town, and where one joins another `lib/ink/confluence.ts` keeps each out of the other's water.
 
 ## Watching a town grow
 

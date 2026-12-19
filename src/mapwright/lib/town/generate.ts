@@ -397,7 +397,7 @@ function build(
   const labels = makeLabels({
     seed: recipe.seed,
     siteName: recipe.site?.name,
-    riverName: recipe.site?.rivers?.[0]?.name,
+    siteRivers: recipe.site?.rivers,
     overrides: recipe.names,
     locked: lockedNames(recipe.locks),
     centre: frame.centre,

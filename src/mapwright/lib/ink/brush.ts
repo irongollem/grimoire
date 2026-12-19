@@ -60,7 +60,7 @@ export function createBrush(paint: PaintSpec, mood: MoodSpec, sheet: Sheet): Bru
       if (stroke.rim && paint.rim) {
         ops.push({
           t: "stroke",
-          shape: laid,
+          shape: stroke.rimAlong ? shifted(stroke.rimAlong, roll(1) * 2 * paint.register, roll(2) * 2 * paint.register) : laid,
           clip: laid,
           rgb: mix(rgb, mood.deep, RIM_DEPTH),
           alpha: paint.rim.alpha,

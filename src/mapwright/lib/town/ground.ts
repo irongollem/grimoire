@@ -131,6 +131,12 @@ function siteRiver(seed: Seed, { enter, via, leave, width }: NonNullable<NonNull
   return { id: `site-river-${index}`, kind: "river", paths: [path], radius };
 }
 
+/** The point of a line nearest to another. */
+function onLine(line: readonly Point[], [x, y]: Point): Point {
+  const { segment, t } = nearestOnPolyline(line, x, y);
+  return [lerp(line[segment][0], line[segment + 1][0], t), lerp(line[segment][1], line[segment + 1][1], t)];
+}
+
 /** How far a point on the left of the coast's direction of travel is off the shore; null on the land side. */
 function coastSide(points: readonly Point[]): (x: number, y: number) => number | null {
   /** Unit normal to the left of segment i; y points south, so left of east is (0, -1). */
@@ -248,7 +254,11 @@ export function townTerrain(recipe: TownRecipe): {
   if (brushed.length === brookIds.size) {
     if (site?.rivers) {
       site.rivers.forEach((river, i) => {
-        const stroke = siteRiver(seed, river, i);
+        const main = site.rivers![0];
+        // One that joins the first is handed the point the first passes by, which its drawn line only nears:
+        // it ends on that line, so that its mouth lies wholly in the other's water.
+        const joins = i > 0 && !river.via && main.via?.[0] === river.leave[0] && main.via[1] === river.leave[1];
+        const stroke = siteRiver(seed, joins ? { ...river, leave: onLine(proposed[0].paths[0], river.leave) } : river, i);
         proposed.push(stroke);
         siteIds.add(stroke.id);
       });

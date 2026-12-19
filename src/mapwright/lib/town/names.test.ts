@@ -244,9 +244,10 @@ describe("labels", () => {
     expect(texts(labels, "street:gen")[0].text).not.toBe("Cobbler Track");
   });
 
-  it("gives the site's river name to the widest river only", () => {
-    // Bug: the first river in the array taking the name.
-    const labels = makeLabels(input({ water: [river(-300, 6), river(300, 12)], riverName: "The Serre" }));
+  it("gives a site river's name to the widest river when no course starts where the site's did", () => {
+    // Bug: a river painted over the site's loses its name, or the first river in the array takes it.
+    const siteRivers = [{ name: "The Serre", enter: [3200, 3200] as Point }];
+    const labels = makeLabels(input({ water: [river(-300, 6), river(300, 12)], siteRivers }));
     expect(texts(labels, "water:600_-1000")[0].text).toBe("The Serre");
     expect(texts(labels, "water:-600_-1000")[0].text).toMatch(/^River /);
   });
