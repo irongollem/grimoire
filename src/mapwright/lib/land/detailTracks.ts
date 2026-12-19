@@ -8,6 +8,7 @@ import type { LandGround } from "@/mapwright/lib/land/ground";
 import { nodeOf, onRiver } from "@/mapwright/lib/land/nodes";
 import { inLake } from "@/mapwright/lib/land/lakes";
 import { lockedHeight } from "@/mapwright/lib/land/detailCoast";
+import { regionShape } from "@/mapwright/lib/land/regionShape";
 import { DETAIL_LOD } from "@/mapwright/lib/land/detailParams";
 import { findPath, type CostField } from "@/mapwright/lib/path";
 import { chaikin } from "@/mapwright/lib/polyline";
@@ -57,6 +58,7 @@ export function tracksOf(
   hamlets: readonly LandSettlement[],
 ): LandRoad[] {
   const step = stepOf(DETAIL_LOD);
+  const shape = regionShape(model);
   const nodes = new Map<number, { height: number; ridge: number; cover: number }>();
   const at = (ix: number, iy: number) => {
     const key = (iy + 4_194_304) * 8_388_608 + (ix + 4_194_304);
@@ -65,7 +67,7 @@ export function tracksOf(
       const s = ground.sample(ix * step, iy * step, DETAIL_LOD);
       // A lake is water to a track, as the sea is.
       const wet = inLake(model.lakes, ix * step, iy * step);
-      known = { height: wet ? -1 : lockedHeight(model.grid, s.height, ix * step, iy * step), ridge: s.ridge, cover: s.cover };
+      known = { height: wet ? -1 : lockedHeight(shape.height(ix * step, iy * step), s.height), ridge: s.ridge, cover: s.cover };
       nodes.set(key, known);
     }
     return known;

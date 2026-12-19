@@ -73,7 +73,7 @@ const PINNED_LAND_7 = {
   passes: 2808065244,
   ruins: 2166136261,
   hamlets: 4152967253,
-  tracks: 481861018,
+  tracks: 3674560822,
   fields: 527490070,
   brooks: 2231552420,
 };
@@ -90,9 +90,9 @@ const PINNED_LAND_11 = {
   realms: 4091900764,
   passes: 12363374,
   ruins: 2166136261,
-  hamlets: 2164134111,
-  tracks: 2486788510,
-  fields: 2304928541,
+  hamlets: 4132794999,
+  tracks: 2961440089,
+  fields: 362406796,
   brooks: 3768798697,
 };
 

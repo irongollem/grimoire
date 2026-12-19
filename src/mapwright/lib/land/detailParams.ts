@@ -27,8 +27,8 @@ export const BROOKS_FLOOR = 1.5;
 export const HAMLET_CELL = 3072;
 /** A hamlet keeps this far from a settlement of the base land and from the sheet's edge. */
 export const HAMLET_SPACING = 4000;
-/** Nodes across a refined window, about: the lod is the coarsest that gives at least this many. */
-export const WINDOW_NODES = 100;
+/** Nodes across a refined window, about: the lod is the coarsest that gives at least this many. Fine enough for the coast's bends. */
+export const WINDOW_NODES = 160;
 export const FINEST_LOD = 6;
 /** The lod hamlets and fields read the ground at: a fixed one, so they are the same at every width. */
 export const DETAIL_LOD = 9;

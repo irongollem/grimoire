@@ -24,6 +24,7 @@ import { groundOf } from "@/mapwright/lib/land/grid";
 import { landGround, type LandGround } from "@/mapwright/lib/land/ground";
 import { hamletName } from "@/mapwright/lib/land/detailNames";
 import { lockToBase } from "@/mapwright/lib/land/detailCoast";
+import { regionAmount, regionModel } from "@/mapwright/lib/land/regionShape";
 import { nodeOf, onRiver, riverFlowOf } from "@/mapwright/lib/land/nodes";
 import { BASE_LOD, SHEET_H, SHEET_W } from "@/mapwright/lib/land/params";
 import { tracksOf } from "@/mapwright/lib/land/detailTracks";
@@ -58,11 +59,13 @@ export function landDetail(model: LandModel, recipe: LandRecipe, view: View): La
   const rect = rectOf(view);
   const lod = windowLod(view.width);
   const grid = groundOf(ground, rect, lod);
-  lockToBase(grid, model.grid);
-  const riverFlow = riverFlowOf(model.grid, model.rivers);
-  const hamlets = hamletsOf(model, ground, riverFlow, recipe.seed, view.width, rect);
-  const tracks = tracksOf(model, ground, riverFlow, hamlets);
-  const fields = fieldsOf(model, ground, hamlets, view.width, rect, recipe.seed);
+  lockToBase(grid, model, regionAmount(view.width));
+  // What the close view adds stands on the land as the close view draws it: its rivers, lakes, roads and coast.
+  const drawn = regionModel(model, 1);
+  const riverFlow = riverFlowOf(model.grid, drawn.rivers);
+  const hamlets = hamletsOf(drawn, ground, riverFlow, recipe.seed, view.width, rect);
+  const tracks = tracksOf(drawn, ground, riverFlow, hamlets);
+  const fields = fieldsOf(drawn, ground, hamlets, view.width, rect, recipe.seed);
   const brooks = brooksOf(model.grid, model.rivers, recipe.seed, view.width, rect);
   return { lod, grid, hamlets, tracks, fields, brooks };
 }
@@ -91,7 +94,7 @@ function hamletsOf(
       // The cheap draw first: the quality is at most 1, so a draw beyond the density can never pass.
       const draw = rand01(seed, THRESHOLD, cx, cy);
       if (draw >= density) continue;
-      const quality = hamletQuality(model.grid, ground, riverFlow, x, y);
+      const quality = hamletQuality(model, ground, riverFlow, x, y);
       if (quality <= 0 || draw >= density * quality) continue;
       if (model.settlements.some((s) => (s.x - x) * (s.x - x) + (s.y - y) * (s.y - y) < room)) continue;
       const node = nodeOf(model.grid, x, y);

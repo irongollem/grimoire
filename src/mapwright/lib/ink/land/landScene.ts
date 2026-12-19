@@ -23,6 +23,8 @@ import { createPen, nullPen } from "@/mapwright/lib/ink/pen";
 import { makeSheet } from "@/mapwright/lib/ink/sheet";
 import { LAYERS } from "@/mapwright/lib/ink/types";
 import type { Box, InkScene, OpSink } from "@/mapwright/lib/ink/types";
+import { contourLines, smoothLine } from "@/mapwright/lib/land/coast";
+import { regionAmount, regionModel } from "@/mapwright/lib/land/regionShape";
 import type { LandGrid } from "@/mapwright/public/land";
 import type { View } from "@/mapwright/public/types";
 
@@ -48,14 +50,16 @@ export function landDrawOf(input: LandSceneInput): LandDraw {
   const mood = moodSpec(options.mood, HAND_SPECS[options.hand]);
   const { hand } = mood;
   const sheet = makeSheet(view, size, seed);
-  // The window's heights are held to the base's coast (lib/land/detailCoast.ts), so the base's own coast and soundings
-  // are the ones drawn at every zoom: a closer view never redraws the shore under the rivers and roads already on it.
+  // A region draws the base's lines shaped (lib/land/regionShape.ts) and cuts its coast from the window's heights,
+  // which are held to the same shaping (lib/land/detailCoast.ts), so ground, coast, rivers and roads move as one.
   const finer = input.detail && input.detail.grid !== model.grid && covers(input.detail.grid, view, size) ? input.detail.grid : null;
+  const drawn = finer ? regionModel(model, regionAmount(view.width)) : model;
+  const coast = finer ? contourLines(finer, finer.height, 0).map((line) => smoothLine(line, 2)) : model.coast;
   return {
-    model,
+    model: drawn,
     grid: finer ?? model.grid,
-    coast: outOfLakes(model.coast, model.lakes),
-    shoals: model.shoals.map((lines) => outOfLakes(lines, model.lakes)),
+    coast: outOfLakes(coast, drawn.lakes),
+    shoals: drawn.shoals.map((lines) => outOfLakes(lines, drawn.lakes)),
     growth,
     detail: input.detail,
     view,
@@ -73,10 +77,10 @@ export function landDrawOf(input: LandSceneInput): LandDraw {
 }
 
 export function buildLandScene(input: LandSceneInput): InkScene {
-  const { model, growth, size, seed, options, measure } = input;
+  const { growth, size, seed, options, measure } = input;
   const parts = input.parts ?? { base: true, ink: true };
   const draw = landDrawOf(input);
-  const { sheet, mood, hand, paint, fonts, grid } = draw;
+  const { model, sheet, mood, hand, paint, fonts, grid } = draw;
 
   const list = createOpList();
   const sink: OpSink = {
