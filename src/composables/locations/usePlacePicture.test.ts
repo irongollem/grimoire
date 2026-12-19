@@ -23,7 +23,7 @@ vi.mock("@/composables/useToast", () => ({ useToast: () => ({ info: m.info, erro
 
 import { usePlacePicture } from "./usePlacePicture";
 
-const place = { id: "p1", map_url: "https://cdn/old.webp", map_motion: null, is_battle_map: false };
+const place = { id: "p1", map_url: "https://cdn/old.webp", map_motion: null, is_battle_map: false, map_recipe: null };
 const file = new File(["x"], "map.png");
 
 beforeEach(() => {
@@ -118,5 +118,35 @@ describe("usePlacePicture", () => {
     finish();
     await first;
     expect(m.store).toHaveBeenCalledTimes(1);
+  });
+
+  const rolled = { ...place, map_recipe: { maker: "town", town: { seed: 1 } } };
+
+  it("asks before replacing a rolled map's picture, saying its settings go too", async () => {
+    m.confirm.mockResolvedValue(false);
+    await usePlacePicture(rolled).setPicture(new File(["x"], "a.png"));
+    expect(m.confirm).toHaveBeenCalledWith(expect.stringContaining("rolled map's settings go with it"), expect.anything());
+    expect(m.store).not.toHaveBeenCalled();
+    expect(m.update).not.toHaveBeenCalled();
+  });
+
+  it("asks before replacing a rolled land's picture too (bug: a world's settings dropped unasked)", async () => {
+    m.confirm.mockResolvedValue(false);
+    await usePlacePicture({ ...place, map_recipe: { maker: "land", land: { seed: 1 } } }).setPicture(new File(["x"], "a.png"));
+    expect(m.confirm).toHaveBeenCalledWith(expect.stringContaining("rolled map's settings"), expect.anything());
+    expect(m.store).not.toHaveBeenCalled();
+  });
+
+  it("says a rolled land's settings go when its picture is removed", async () => {
+    m.confirm.mockResolvedValue(false);
+    await usePlacePicture({ ...place, map_recipe: { maker: "land", land: { seed: 1 } } }).removePicture();
+    expect(m.confirm).toHaveBeenLastCalledWith(expect.stringContaining("rolled map's settings"), expect.anything());
+  });
+
+  it("says the settings go when removing a rolled map's picture, and not for any other picture", async () => {
+    await usePlacePicture(rolled).removePicture();
+    expect(m.confirm).toHaveBeenLastCalledWith(expect.stringContaining("rolled map's settings"), expect.anything());
+    await usePlacePicture(place).removePicture();
+    expect(m.confirm).toHaveBeenLastCalledWith("Remove this picture? Its grid goes with it.", expect.anything());
   });
 });

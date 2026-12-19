@@ -60,7 +60,7 @@ export function useMapMeasure(options: {
   // Escape is the way out of any modal tool. Page layer, so an open dialog
   // (overlay layer) still gets it first.
   useHotkeys(
-    [{ combo: "escape", description: "Leave measure mode", handler: stop, hidden: true }],
+    [{ combo: "escape", description: "Leave measure mode", handler: stop, hidden: true, dismiss: true }],
     { enabled: measuring },
   );
 

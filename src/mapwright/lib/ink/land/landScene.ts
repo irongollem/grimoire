@@ -1,0 +1,135 @@
+/*
+ * A land at a year as a display list (#1456, story 10, design 12 frames 07 and 10). Pure, like `buildScene`: the
+ * same model, year, view and options give the same ops, and the same `InkScene` shape plays on `renderScene`
+ * unchanged. A hand, a paint, a mood and a zoning change the drawing and never the map. The painter's order is the
+ * canvas's: paper, the ground and sea, the soundings and coast, what stands on the land, the rivers, the borders,
+ * the roads, the settlements, then the lettering and the furniture.
+ */
+import { createBrush, nullBrush } from "@/mapwright/lib/ink/brush";
+import { fontsFor } from "@/mapwright/lib/ink/fonts";
+import { proceduralFurniture } from "@/mapwright/lib/ink/furniture";
+import { fadeMask, grainTile, granulationTile, paperOps } from "@/mapwright/lib/ink/groundWash";
+import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
+import { dryDraw, lakeOps, lakesAsLand, outOfLakes } from "@/mapwright/lib/ink/land/landLakes";
+import { LAND_CELL, landGroundWash } from "@/mapwright/lib/ink/land/landGroundWash";
+import { landLabelOps } from "@/mapwright/lib/ink/land/landLabelKit";
+import { landLabels, landRoads, landSettlements, landStamps } from "@/mapwright/lib/ink/land/landHooks";
+import { borderOps, coastOps, riverOps } from "@/mapwright/lib/ink/land/landLines";
+import type { LandDraw, LandSceneInput } from "@/mapwright/lib/ink/land/landTypes";
+import { moodSpec } from "@/mapwright/lib/ink/moods";
+import { createOpList } from "@/mapwright/lib/ink/opList";
+import { PAINT_SPECS } from "@/mapwright/lib/ink/paints";
+import { createPen, nullPen } from "@/mapwright/lib/ink/pen";
+import { makeSheet } from "@/mapwright/lib/ink/sheet";
+import { LAYERS } from "@/mapwright/lib/ink/types";
+import type { Box, InkScene, OpSink } from "@/mapwright/lib/ink/types";
+import type { LandGrid } from "@/mapwright/public/land";
+import type { View } from "@/mapwright/public/types";
+
+/** Metres of the sheet's own half height and half width that `view` shows. */
+function halves(view: View, size: { width: number; height: number }): { x: number; y: number } {
+  return { x: view.width / 2, y: (view.width * size.height) / size.width / 2 };
+}
+
+/** Whether `grid` holds every node the view needs: a window that stops short of an edge would paint sea there. */
+function covers(grid: LandGrid, view: View, size: { width: number; height: number }): boolean {
+  const half = halves(view, size);
+  const x0 = grid.ix0 * grid.step;
+  const y0 = grid.iy0 * grid.step;
+  const x1 = (grid.ix0 + grid.cols - 1) * grid.step;
+  const y1 = (grid.iy0 + grid.rows - 1) * grid.step;
+  return view.cx - half.x >= x0 && view.cx + half.x <= x1 && view.cy - half.y >= y0 && view.cy + half.y <= y1;
+}
+
+/** Everything one part of the drawing is handed: the sheet, the ground it reads, the hand, the mood and the pens. */
+export function landDrawOf(input: LandSceneInput): LandDraw {
+  const { model, growth, view, size, seed, options, measure } = input;
+  const parts = input.parts ?? { base: true, ink: true };
+  const mood = moodSpec(options.mood, HAND_SPECS[options.hand]);
+  const { hand } = mood;
+  const sheet = makeSheet(view, size, seed);
+  // The window's heights are held to the base's coast (lib/land/detailCoast.ts), so the base's own coast and soundings
+  // are the ones drawn at every zoom: a closer view never redraws the shore under the rivers and roads already on it.
+  const finer = input.detail && input.detail.grid !== model.grid && covers(input.detail.grid, view, size) ? input.detail.grid : null;
+  return {
+    model,
+    grid: finer ?? model.grid,
+    coast: outOfLakes(model.coast, model.lakes),
+    shoals: model.shoals.map((lines) => outOfLakes(lines, model.lakes)),
+    growth,
+    detail: input.detail,
+    view,
+    sheet,
+    hand,
+    mood,
+    paint: PAINT_SPECS[options.paint],
+    options,
+    fonts: fontsFor(options.hand, options.culture),
+    measure,
+    pen: parts.ink ? createPen(hand, sheet) : nullPen,
+    brush: parts.base ? createBrush(PAINT_SPECS[options.paint], mood, sheet) : nullBrush,
+    quality: input.quality,
+  };
+}
+
+export function buildLandScene(input: LandSceneInput): InkScene {
+  const { model, growth, size, seed, options, measure } = input;
+  const parts = input.parts ?? { base: true, ink: true };
+  const draw = landDrawOf(input);
+  const { sheet, mood, hand, paint, fonts, grid } = draw;
+
+  const list = createOpList();
+  const sink: OpSink = {
+    push: (layer, op) => {
+      if (!parts.ink && layer === "ink") return;
+      if (!parts.base && (layer === "ground" || layer === "wash")) return;
+      list.push(layer, op);
+    },
+  };
+
+  paperOps(sink, sheet, mood);
+  if (parts.base && paint.ground) {
+    sink.push("ground", { t: "image", image: "ground", tile: false, alpha: 1 });
+    if (paint.granulation) sink.push("ground", { t: "image", image: "granulation", tile: true, alpha: 1 });
+  }
+  lakeOps(draw, sink);
+  coastOps(draw, sink);
+  landStamps(dryDraw(draw), sink);
+  riverOps(draw, sink);
+  if (options.zoning !== "off") borderOps(draw, sink);
+  landRoads(draw, sink);
+  landSettlements(draw, sink);
+
+  const obstacles: Box[] = [];
+  let plan: unknown = null;
+  if (options.furniture) {
+    const name = options.title.name ?? model.name;
+    const laid = proceduralFurniture.layout(sheet, { name, band: "land", souls: 0, dateLine: options.title.dateLine, sentence: options.title.sentence }, options.units, fonts, measure);
+    obstacles.push(...laid.boxes);
+    plan = laid.plan;
+  }
+  // Pins follow the furniture's layout, so a name plate can keep clear of the title, the scale bar and the compass.
+  const placed = options.pins.map((pin) => ({ pin, x: sheet.x(pin.x), y: sheet.y(pin.y) }));
+  obstacles.unshift(...proceduralFurniture.pins(sink, placed, obstacles, size, fonts, measure, mood.tones));
+  const lettering = options.labels ? landLabels(draw, obstacles) : { placed: [], dropped: [] };
+  // The halos cut the linework, so this follows everything else on the ink layer.
+  landLabelOps(lettering.placed, sink, hand.paperRgb);
+  if (options.furniture) proceduralFurniture.draw(sink, plan, hand, draw.pen, mood.tones.rubric, paint.ground ? mood.pigment("green") : null);
+
+  const realms = new Set(model.realms.filter((realm) => realm.born <= growth).map((realm) => realm.id));
+  const ground = parts.base ? landGroundWash({ cell: input.quality === "draft" ? LAND_CELL * 2 : LAND_CELL, grid: lakesAsLand(grid, model.lakes), base: model.grid, realms, zoning: options.zoning, sheet, paint, mood }) : null;
+  return {
+    width: size.width,
+    height: size.height,
+    layers: list.layers,
+    images: {
+      ground: ground ?? undefined,
+      fade: fadeMask(sheet, mood),
+      grain: grainTile(seed, mood),
+      granulation: parts.base && paint.granulation ? granulationTile(seed, mood) : undefined,
+    },
+    placed: lettering.placed,
+    dropped: lettering.dropped,
+    counts: { buildings: 0, standing: 0, ops: LAYERS.reduce((count, layer) => count + list.layers[layer].length, 0) },
+  };
+}

@@ -5,6 +5,7 @@ import { shallowRef, toRaw, type ComputedRef, type Ref } from "vue";
 import type { BrushRegionMode, DungeonMapLayers, GroundRegion, GroundWallMode } from "@/types/dungeonMap.types";
 import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 import type { Disc } from "@/cartographer/lib/area";
+import { BRUSH_FIT_PAUSE_MS, brushSteps } from "@/lib/map/gestures/brushPath";
 import { applyBrushStroke } from "@/cartographer/lib/groundRegions";
 
 export function useEditorBrush(inputs: {
@@ -70,16 +71,10 @@ export function useEditorBrush(inputs: {
   function brushTo(x: number, y: number): void {
     if (!packRuntime.value || !brushBase) return;
     const r = brushRadius.value;
-    const from = brushLast;
-    const step = r / 3;
-    const dist = from ? Math.hypot(x - from[0], y - from[1]) : 0;
-    const n = from ? Math.max(1, Math.ceil(dist / step)) : 1;
-    for (let i = 1; i <= n; i++) {
-      const t = from ? i / n : 1;
-      const disc = { x: from ? from[0] + (x - from[0]) * t : x, y: from ? from[1] + (y - from[1]) * t : y, r };
-      brushDiscs.push(disc);
-      brushFootprint!.moveTo(disc.x + r, disc.y);
-      brushFootprint!.arc(disc.x, disc.y, r, 0, Math.PI * 2);
+    for (const [px, py] of brushSteps(brushLast, [x, y], r)) {
+      brushDiscs.push({ x: px, y: py, r });
+      brushFootprint!.moveTo(px + r, py);
+      brushFootprint!.arc(px, py, r, 0, Math.PI * 2);
     }
     brushLast = [x, y];
     brushResult.value = null;
@@ -87,7 +82,7 @@ export function useEditorBrush(inputs: {
     brushPause = setTimeout(() => {
       brushResult.value = computeBrush();
       scheduleRender();
-    }, 150);
+    }, BRUSH_FIT_PAUSE_MS);
     scheduleRender();
   }
 

@@ -160,6 +160,12 @@ export type MapMotion = {
 };
 
 /**
+ * A generated map's recipe as the row holds it (#1456), DM-only; read it with `parseMapRecipe`. Not the generated
+ * `Json`: unwrapping one more recursive column through `ref<Location>` is too deep for the checker.
+ */
+export type StoredMapRecipe = Record<string, unknown>;
+
+/**
  * A place, as the `locations` table holds it (`Tables<"locations">`) with the
  * jsonb columns read as their documented shapes and the two free-text
  * terrain columns as their unions. Notes on columns that need one:
@@ -244,6 +250,7 @@ export type Location = Omit<
   | "map_live"
   | "map_scale"
   | "map_motion"
+  | "map_recipe"
   | "plan_size"
   | "ai_provenance"
   | "setting_source"
@@ -260,6 +267,7 @@ export type Location = Omit<
   map_live: MapLive | null;
   map_scale: MapScale | null;
   map_motion: MapMotion | null;
+  map_recipe: StoredMapRecipe | null;
   plan_size: { cols: number; rows: number } | null;
   setting_source?: string | null;
   ai_provenance?: AiProvenance | null;

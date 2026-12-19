@@ -18,6 +18,8 @@ export interface BareLocationCandidate {
   player_summary: string | null;
   image_url: string | null;
   map_url: string | null;
+  /** `map_recipe`'s maker: a window on an ancestor's map is a map with no `map_url`. */
+  map_maker?: string | null;
   /** What the Cartographer's Publish writes; such a place has a map without a `map_url`. */
   map_layer_url: string | null;
 }
@@ -54,6 +56,7 @@ export function deriveBareRecords(
         (place) =>
           !place.image_url &&
           !place.map_url &&
+          place.map_maker !== "window" &&
           !place.map_layer_url &&
           ![place.description, place.player_summary].some(written),
       )

@@ -520,8 +520,14 @@ function bootBudgetPlugin(): Plugin {
    * measured on a build that has the app's environment (see the guard in
    * `closeBundle`). (406.0 + 28) x 1.067 = 463, so 465. A build without the
    * environment reads ~351 kB, and that number is meaningless; see the guard.
+   *
+   * Then Mapwright (#1456, 19 Dec 2026): main read 463.3 kB here and about
+   * 465.0 in CI and on Vercel, which add ~1.5 kB over a local build, so any
+   * feature tipped it. Its font URLs leaked into `vendor` and now have their
+   * own `map-fonts` group; what is left is +0.3 kB of the roll screen's
+   * utility classes in `app-boot.css`, which every route's CSS shares. 467.
    */
-  const BOOT_BUDGET_GZIP_BYTES = 465 * 1024;
+  const BOOT_BUDGET_GZIP_BYTES = 467 * 1024;
   // The build's real output directory (see swPlugin). Hard-coded to dist/, a
   // build with --outDir measured whatever stale dist/ happened to be lying
   // around, or failed when there was none.
@@ -938,6 +944,11 @@ export default defineConfig(({ command, mode }) => {
               // the catch-all `vendor` rule below would put it on the boot path.
               { name: "pdf-reader", test: /node_modules[\\/]pdfjs-dist/ },
               { name: "dates", test: /node_modules[\\/]date-fns/ },
+              // Mapwright's lettering imports some thirty font files as `?url`
+              // (lib/ink/fontFiles.ts). Each is a one-line module in
+              // node_modules, so the catch-all `vendor` rule put every URL on the
+              // boot path (+0.9 kB gzip, #1456). Only the map renderer reads them.
+              { name: "map-fonts", test: /node_modules[\\/]@fontsource[\\/].*\?url$/ },
               // Babel's runtime helpers are shared across many packages. Left
               // unassigned, rolldown co-located them with their biggest consumer
               // (jspdf, until 2 Dec 2026) inside a lazy chunk — and then `vendor`

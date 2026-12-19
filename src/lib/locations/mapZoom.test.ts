@@ -47,6 +47,7 @@ function place(over: Partial<Location> = {}): Location {
     map_live: null,
     map_motion: null,
     map_scale: null,
+    map_recipe: null,
     plan_size: null,
     era_start: null,
     era_end: null,

@@ -93,6 +93,16 @@ describe("distances", () => {
 });
 
 describe("formatDistance", () => {
+  it.each([
+    [0.1, "mi", "530 ft"],
+    [0.001, "mi", "10 ft"],
+    [0.2, "mi", "0.2 mi"],
+    [0.25, "km", "250 m"],
+    [0.3, "km", "0.3 km"],
+  ] as const)("words %s %s as %s (bug: a walk across a hamlet reads 0.1 mi)", (distance, unit, text) => {
+    expect(formatDistance(distance, unit)).toBe(text);
+  });
+
   it("keeps a decimal for short hops and drops it for long ones", () => {
     expect(formatDistance(3.456, "mi")).toBe("3.5 mi");
     expect(formatDistance(84.4, "mi")).toBe("84 mi");

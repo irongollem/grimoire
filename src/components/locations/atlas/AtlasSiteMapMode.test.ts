@@ -6,13 +6,19 @@ import AtlasSiteMapMode from "./AtlasSiteMapMode.vue";
 import { buildAtlasIndex } from "@/lib/locations/tree";
 import type { Location } from "@/types/location.types";
 
-const mocks = vi.hoisted(() => ({ push: vi.fn(), pins: [] as unknown[], roads: [] as unknown[] }));
+const mocks = vi.hoisted(() => ({ peek: vi.fn(), push: vi.fn(), pins: [] as unknown[], roads: [] as unknown[] }));
 
 vi.mock("vue-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("vue-router")>()),
   useRouter: () => ({ push: mocks.push }),
 }));
 vi.mock("@/composables/locations/useLocations", () => ({ useLocation: () => ({ data: ref(null) }) }));
+vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: vi.fn(), fromError: String }) }));
+vi.mock("@/mapwright/public/usePlaceMap", () => ({
+  peekWindow: mocks.peek,
+  shownView: (of: { map_recipe?: unknown }) => (of.map_recipe ? {} : null),
+  windowZoom: vi.fn(),
+}));
 vi.mock("@/composables/locations/usePlaceMapPins", () => ({
   usePlaceMapPins: () => ({ pins: ref(mocks.pins), candidates: ref([{ id: "inn", name: "The Inn" }]) }),
 }));
@@ -241,5 +247,19 @@ describe("AtlasSiteMapMode", () => {
     await flushPromises();
     expect(w.emitted("select")?.[0]).toEqual(["r1"]);
     expect(w.findComponent({ name: "SiteRoomCard" }).exists()).toBe(false);
+  });
+});
+
+describe("descending into a window", () => {
+  it("draws it first and zooms to its own ground at its own ratio", async () => {
+    // Bug: a window child, having no picture of its own, selected with no zoom, or zoomed at the pin ratio.
+    mocks.peek.mockResolvedValue({ url: "blob:w", at: { x: 0.25, y: 0.5 }, scale: 3 });
+    const town = place({ id: "town", location_type: "town", map_url: "t.webp", map_recipe: { maker: "town" } });
+    const quay = place({ id: "quay", parent_id: "town", location_type: "district" });
+    const wrapper = mountMode(town, [quay]);
+    wrapper.findComponent(LocationMapStub).vm.$emit("pin-click", "quay");
+    await flushPromises();
+    const plan = wrapper.findComponent({ name: "AtlasMapZoom" }).props("plan") as { origin: string; scale: number };
+    expect(plan).toMatchObject({ origin: "25% 50%", scale: 3 });
   });
 });

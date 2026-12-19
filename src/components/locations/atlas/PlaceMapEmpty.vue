@@ -5,7 +5,9 @@
        place that is not one brings its picture and then edits on the Map tab
        itself. A battle map is kept out of the Atlas's maps, so its card offers
        its own full-screen editor, or the way back into the Atlas. -->
+  <WindowFramer v-if="framing && windowHost" :location="location" :host="windowHost" @close="framing = false" />
   <section
+    v-else
     ref="zone"
     class="flex flex-col items-center gap-4 rounded-lg border-2 border-dashed px-6 py-12 text-center transition-colors"
     :class="dragging ? 'border-primary bg-primary/5' : 'border-border bg-muted/30'"
@@ -23,7 +25,13 @@
         Edit the battle map, or show it in the Atlas as a region.
       </p>
       <p v-else class="max-w-md text-body text-muted-foreground">
-        {{ isSite ? "Draw the floor plan, bring a scan, or start from an empty grid." : "Bring a picture of it and pin what is on it." }}
+        {{
+          isSite
+            ? "Draw the floor plan, bring a scan, or start from an empty grid."
+            : offered
+              ? "Roll one, or bring a picture of it and pin what is on it."
+              : "Bring a picture of it and pin what is on it."
+        }}
       </p>
     </div>
 
@@ -45,7 +53,9 @@
         @click="picture.setBattleMap(false)"
       />
       <AppButton v-if="isSite" variant="primary" :icon="IconEdit" label="Draw one" :disabled="busy" @click="onDraw" />
-      <AppButton :variant="isSite || location.is_battle_map ? 'outline' : 'primary'" :icon="IconUpload" label="Bring a map" :disabled="busy" @click="fileInput?.click()" />
+      <AppButton v-if="windowHost" variant="primary" :icon="IconMap" :label="`Show this part of ${windowHost.place.name}'s map`" :disabled="busy" @click="framing = true" />
+      <AppButton v-if="offered" :variant="windowHost ? 'outline' : 'primary'" :icon="IconDice" label="Roll a map" :disabled="busy" @click="router.push(generateMapRoute(location.id))" />
+      <AppButton :variant="isSite || location.is_battle_map || offered ? 'outline' : 'primary'" :icon="IconUpload" label="Bring a map" :disabled="busy" @click="fileInput?.click()" />
       <AppButton v-if="isSite" variant="outline" :icon="IconGrid" label="Blank grid" :disabled="busy" @click="onBlankGrid" />
     </div>
 
@@ -64,7 +74,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { BRING_ACCEPT } from "@/lib/mapImport/bringFile";
 import { useMapImportStore } from "@/stores/mapImport";
 import { useRouter } from "vue-router";
@@ -74,8 +84,11 @@ import { usePlacePicture } from "@/composables/locations/usePlacePicture";
 import { useUpdateLocation } from "@/composables/locations/useLocations";
 import { useToast } from "@/composables/useToast";
 import { pasteKeyLabel, usePasteFiles } from "@/composables/usePasteFiles";
-import { IconEdit, IconGrid, IconMap, IconUpload } from "@/lib/icons";
-import { mapEditorRoute, type MapEditorLayer } from "@/lib/locations/placeRoute";
+import { IconDice, IconEdit, IconGrid, IconMap, IconUpload } from "@/lib/icons";
+import { generateMapRoute, mapEditorRoute, type MapEditorLayer } from "@/lib/locations/placeRoute";
+import WindowFramer from "@/components/locations/atlas/WindowFramer.vue";
+import { offersGeneratedMap } from "@/mapwright/public/placeRecipe";
+import { useWindowHost } from "@/mapwright/public/usePlaceMap";
 import type { Location } from "@/types/location.types";
 
 /** A blank grid's starting size (#1125, frame 04): big enough to lay out a
@@ -83,11 +96,17 @@ import type { Location } from "@/types/location.types";
 const BLANK_GRID = { cols: 30, rows: 20 };
 
 const { location, isSite } = defineProps<{
-  location: Pick<Location, "id" | "name" | "source_map_id" | "is_battle_map" | "map_url" | "map_motion">;
+  location: Location;
   /** Site-tier places get the Drawing and Plan to start from; every other
    *  place brings a picture and pins what is on it, on the Map tab. */
   isSite: boolean;
 }>();
+
+const offered = computed(() => offersGeneratedMap(location));
+/** The ancestor this place could be a window on: a district of a rolled town, or a region of a rolled land. */
+const { host } = useWindowHost(() => (offered.value ? location : null));
+const windowHost = computed(() => (location.is_battle_map ? null : host.value));
+const framing = ref(false);
 
 const router = useRouter();
 const toast = useToast();

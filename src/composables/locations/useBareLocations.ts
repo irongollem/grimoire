@@ -19,7 +19,7 @@ export function useBareLocationCandidates() {
       return fetchAllRows<BareLocationCandidate>((from, to) =>
         supabase
           .from("locations")
-          .select("id, name, created_at, description, player_summary, image_url, map_url, map_layer_url")
+          .select("id, name, created_at, description, player_summary, image_url, map_url, map_layer_url, map_maker:map_recipe->>maker")
           .eq("campaign_id", campaignId)
           .order("id")
           .range(from, to),

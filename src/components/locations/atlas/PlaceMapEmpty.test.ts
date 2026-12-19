@@ -5,6 +5,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { useMapImportStore } from "@/stores/mapImport";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import PlaceMapEmpty from "./PlaceMapEmpty.vue";
+import type { Location, LocationType } from "@/types/location.types";
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
@@ -12,7 +13,10 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   toastError: vi.fn(),
   setBattleMap: vi.fn(),
+  host: { value: null as { place: { name: string } } | null },
 }));
+
+vi.mock("@/mapwright/public/usePlaceMap", () => ({ useWindowHost: () => ({ host: mocks.host }) }));
 
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("@/cartographer/public/composables/useOpenSiteDrawing", () => ({ useOpenSiteDrawing: () => ({ openDrawing: mocks.openDrawing }) }));
@@ -22,18 +26,32 @@ vi.mock("@/composables/locations/usePlacePicture", () => ({
 }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: mocks.toastError, fromError: (e: unknown) => String(e) }) }));
 
-const place = { id: "ash", name: "Ashmouth", source_map_id: null, is_battle_map: false, map_url: null, map_motion: null };
+const place: {
+  id: string;
+  name: string;
+  location_type: LocationType;
+  source_map_id: string | null;
+  is_battle_map: boolean;
+  map_url: string | null;
+  map_motion: null;
+  map_layer_url: string | null;
+  map_recipe: null;
+  plan_size: { cols: number; rows: number } | null;
+} = {
+  id: "ash", name: "Ashmouth", location_type: "tavern", source_map_id: null, is_battle_map: false, map_url: null, map_motion: null, map_layer_url: null, map_recipe: null, plan_size: null,
+};
 
 function mountCard(isSite: boolean, over: Partial<typeof place> = {}) {
-  return mount(PlaceMapEmpty, { props: { location: { ...place, ...over }, isSite } });
+  return mount(PlaceMapEmpty, { props: { location: { ...place, ...over } as unknown as Location, isSite } });
 }
 const press = (w: ReturnType<typeof mountCard>, label: string) =>
   w.findAllComponents(AppButton).find((b) => b.props("label") === label)!.vm.$emit("click");
 
 beforeEach(() => {
   setActivePinia(createPinia());
-  for (const m of Object.values(mocks)) m.mockReset();
+  for (const m of Object.values(mocks)) if ("mockReset" in m) m.mockReset();
   mocks.openDrawing.mockResolvedValue(undefined);
+  mocks.host.value = null;
   mocks.update.mockResolvedValue({});
 });
 
@@ -126,5 +144,46 @@ describe("PlaceMapEmpty", () => {
   it("offers an ordinary place neither battle-map action, and no editor", () => {
     const labels = mountCard(false).findAllComponents(AppButton).map((b) => b.props("label"));
     expect(labels).toEqual(["Bring a map"]);
+  });
+
+  const buttons = (over: Partial<typeof place>) =>
+    mountCard(false, over).findAllComponents(AppButton).map((b) => [b.props("label"), b.props("variant")]);
+
+  it.each(["town", "village", "city", "district", "world", "continent"] as const)(
+    "offers a %s a rolled map first, and Bring steps back (bug: no way into Mapwright from a bare town)",
+    async (location_type) => {
+      expect(buttons({ location_type })).toEqual([["Roll a map", "primary"], ["Bring a map", "outline"]]);
+      const w = mountCard(false, { location_type });
+      press(w, "Roll a map");
+      expect(mocks.push).toHaveBeenCalledWith("/locations/ash/generate");
+    },
+  );
+
+  it.each([
+    ["tavern", {}],
+    ["room", { location_type: "room" }],
+    ["town with a Drawing", { location_type: "town", map_layer_url: "https://x/d.png" }],
+    ["town with a Plan", { location_type: "town", plan_size: { cols: 2, rows: 2 } }],
+  ] as const)("offers a %s only Bring, as primary (bug: a rolled map over the wrong place or over work)", (_name, over) => {
+    expect(buttons(over)).toEqual([["Bring a map", "primary"]]);
+  });
+
+  it.each(["none", "search", "all"])("offers Roll a map with the campaign's AI at '%s' (bug: a free feature hidden as if it were AI)", async (ai_level) => {
+    const { useCampaignStore } = await import("@/stores/campaign");
+    useCampaignStore().$patch({ activeCampaign: { id: "c", ai_level } } as never);
+    expect(buttons({ location_type: "town" }).map(([label]) => label)).toContain("Roll a map");
+    expect(mountCard(false, { location_type: "town" }).text()).not.toMatch(/generat/i);
+  });
+
+  it("offers a battle map no generator (bug: a generated town replaces a fight's map)", () => {
+    expect(buttons({ location_type: "town", is_battle_map: true }).map(([label]) => label)).not.toContain("Roll a map");
+  });
+
+  it("offers an ancestor's map only where there is one to look at", () => {
+    // Bug: a window offered under an ancestor that was never rolled, which keeps a window onto nothing.
+    const has = () => mountCard(false, { location_type: "district" }).text().includes("Show this part of Harmere's map");
+    expect(has()).toBe(false);
+    mocks.host.value = { place: { name: "Harmere" } };
+    expect(has()).toBe(true);
   });
 });
