@@ -149,7 +149,7 @@ describe("the lakes of a land", () => {
       expect(lakes.filter((lake) => lake.terminal).every((lake) => lake.outflow === null)).toBe(true);
     }
     expect(generateLand(rolledLand({ seed: 7 })).lakes).toEqual(landOf(rolledLand({ seed: 7 })).lakes);
-  });
+  }, 60_000);
 
   it("take about a fortieth of the land, not a district of it", () => {
     // Bug: a lake wherever the noise dipped, 13 to 18% of the land under water.

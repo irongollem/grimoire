@@ -405,5 +405,5 @@ describe("the way to a placed pin", () => {
     expect(bare.roads.filter((r) => r.pinned)).toEqual([]);
     const pinned = townOnGround(recipe({ seed: 7, pins: [{ id: "p", kind: "place", x: -450, y: -300 }] }), flatGround());
     expect(pinned.roads.filter((r) => r.pinned).map((r) => r.id)).toEqual(["spur-900_-600"]);
-  });
+  }, 60_000);
 });

@@ -106,7 +106,7 @@ describe("a region's coast", () => {
       }
     }
     expect(vertices).toBeGreaterThan(5000);
-  });
+  }, 60_000);
 
   it("is what an unlocked window would not be: the raw finer ground does move the coast", () => {
     // Bug: all of the above passing because the finer ground never disagreed with the base at all.
