@@ -1,3 +1,4 @@
+import { seaOf } from "@/mapwright/lib/land/ocean";
 import { inLake } from "@/mapwright/lib/land/lakes";
 import { describe, expect, it } from "vitest";
 import { heightAt, landOf, findNode, rolledLand } from "@/mapwright/lib/land/landKit";
@@ -179,7 +180,9 @@ describe("pins on a land", () => {
   it("a pin on the water is nudged to the nearest land, or kept where it is and called isolated, never dropped", () => {
     // Bug: a pin in the sea silently dropped, or a settlement founded in the water without saying so.
     const sea = findNode(model.grid, (i) => model.grid.height[i] < -300 && model.grid.shore[i] > 12);
-    const shore = findNode(model.grid, (i) => model.grid.height[i] <= 0 && model.grid.shore[i] === 1);
+    // The sea's shore, not a lake's: a pin nudged onto an island in a lake is rightly isolated.
+    const ocean = seaOf(model.grid);
+    const shore = findNode(model.grid, (i) => ocean[i] === 1 && model.grid.shore[i] === 1);
     const land = landOf(rolledLand({ pins: [pin("deep", "city", sea[0], sea[1]), pin("edge", "city", shore[0], shore[1])] }));
     const deep = land.settlements.find((s) => s.pin === "deep");
     const edge = land.settlements.find((s) => s.pin === "edge");

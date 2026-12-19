@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { breach } from "@/mapwright/lib/land/breach";
 import { emptyGrid } from "@/mapwright/lib/land/grid";
 import { generateLand } from "@/mapwright/lib/land/generate";
 import { inLake, lakesOf, LAKE_HUGE, ringHas } from "@/mapwright/lib/land/lakes";
@@ -37,50 +38,67 @@ function worstClimb(grid: LandGrid): number {
 }
 
 describe("the lakes of a drainage", () => {
-  /** A valley down row 10 to the sea, with a pit of `wide` nodes in its floor. */
-  const pitted = (wide: number): LandGrid =>
-    made(30, 20, (c, r) => plain(c, r, (cc, rr) => (cc >= 15 && cc < 15 + wide && rr === 10 ? 20 : 100 + 2 * cc + 4 * Math.abs(rr - 10))));
+  /** A valley down row 10 to the sea, with a pit in its floor, `wide` by `tall` nodes and `floor` metres up. */
+  const pitted = (wide: number, tall: number, floor: number): LandGrid =>
+    made(60, 40, (c, r) => plain(c, r, (cc, rr) => (cc >= 30 && cc < 30 + wide && rr >= 10 && rr < 10 + tall ? floor : 100 + 2 * cc + 4 * Math.abs(rr - 10))));
 
-  it("breach a pit under four nodes: no lake is made of it, and the valley's river runs on through to the sea", () => {
-    // Bug: every pit of a node made a pond, hundreds of dots on a land and each river cut into pieces at them.
-    for (const wide of [1, 3]) {
-      const grid = pitted(wide);
-      const drainage = drain(grid, 1);
-      expect(drainage.basins.list, `a pit of ${wide}`).toEqual([]);
-      const through = riversOf(grid, drainage, 1).filter((river) => river.sea && river.points.some(([x]) => x > 18 * 2048));
-      expect(through.length, `a pit of ${wide}`).toBeGreaterThan(0);
+  it("cut through a bowl that is too small or too shallow: no lake, and the ground itself drains to the sea", () => {
+    // Bug: a land's every dip made a lake, a district of them where the frame draws a few.
+    for (const [wide, tall, floor] of [[3, 3, 20], [8, 4, 120]]) {
+      const grid = pitted(wide, tall, floor);
+      const drainage = breach(grid, 1);
+      expect(drainage.basins.list, `${wide} by ${tall}`).toEqual([]);
+      const lowest = Math.max(...drainage.depth);
+      expect(lowest, `${wide} by ${tall}`).toBeLessThan(0.5);
+      expect(riversOf(grid, drainage, 1).some((river) => river.sea && river.points.some(([x]) => x > 33 * 2048))).toBe(true);
     }
   });
 
-  it("make a lake of a pit of four nodes, and the stream ends in it instead of climbing out", () => {
-    // Bug: a deep bowl breached as a small one is, the river dipping 80 m into it and climbing out again.
-    const grid = pitted(4);
-    const drainage = drain(grid, 1);
+  it("make a lake of a deep broad bowl, and the stream ends in it instead of climbing out", () => {
+    // Bug: a deep bowl cut through as a small one is, the river dipping 100 m into it and climbing out again.
+    const grid = pitted(5, 4, 20);
+    const drainage = breach(grid, 1);
     expect(drainage.basins.list).toHaveLength(1);
-    expect(drainage.basins.list[0].cells).toHaveLength(4);
+    expect(drainage.basins.list[0].cells).toHaveLength(20);
     expect(worstClimb(grid)).toBeLessThan(10);
     const into = riversOf(grid, drainage, 1).filter((river) => river.lake === drainage.basins.list[0].id);
     expect(into.length).toBeGreaterThan(0);
     for (const river of into) expect(river.sea).toBe(false);
   });
 
+  it("keep a hill in a lake as an island: its ground is not water", () => {
+    // Bug: only the outer shore kept, so the hill was painted over and read as water.
+    const grid = made(60, 40, (c, r) =>
+      plain(c, r, (cc, rr) => {
+        if (cc === 14 && rr === 12) return 500;
+        if (cc >= 11 && cc <= 17 && rr >= 9 && rr <= 15) return 20;
+        if (cc >= 10 && cc <= 18 && rr >= 8 && rr <= 16) return cc === 18 && rr === 12 ? 90 : 300;
+        return null;
+      }),
+    );
+    const [lake] = lakesOf(grid, drain(grid, 1).basins, 1);
+    expect(lake.islands).toHaveLength(1);
+    expect(inLake([lake], 14 * 2048, 12 * 2048)).toBe(false);
+    expect(inLake([lake], 12 * 2048, 12 * 2048)).toBe(true);
+  });
+
   it("fill a bowl to its spill and let the river out where it spills: the surface is the pass, the river starts on the shore", () => {
     // Bug: a river leaving a lake from somewhere other than its spill (or from inside the water), or a lake drawn below its pass.
     const grid = made(40, 24, (c, r) =>
       plain(c, r, (cc, rr) => {
-        if (rr >= 8 && rr <= 12 && cc >= 8 && cc <= 12) return 20;
-        if (rr >= 7 && rr <= 13 && cc >= 7 && cc <= 13) return cc === 13 && rr === 10 ? 60 : 300;
+        if (rr >= 8 && rr <= 11 && cc >= 8 && cc <= 12) return 20;
+        if (rr >= 7 && rr <= 12 && cc >= 7 && cc <= 13) return cc === 13 && rr === 10 ? 60 : 300;
         return null;
       }),
     );
     const drainage = drain(grid, 1);
-    const [lake] = lakesOf(grid, drainage.basins);
+    const [lake] = lakesOf(grid, drainage.basins, 1);
     expect(drainage.basins.list).toHaveLength(1);
     expect(lake.terminal).toBe(false);
-    // The pass the water spills over is the plain beside the notch, 114 m, and the bowl's 25 nodes and the notch lie under it.
+    // The pass the water spills over is the plain beside the notch, 114 m, and the bowl's 20 nodes and the notch lie under it.
     expect(lake.level).toBeGreaterThan(113);
     expect(lake.level).toBeLessThan(116);
-    expect(lake.nodes).toBe(26);
+    expect(lake.nodes).toBe(21);
     expect(lake.outflow).not.toBeNull();
     const out = lake.outflow ?? [0, 0];
     expect(Math.abs(out[0] - 14 * 2048)).toBeLessThan(2048);
@@ -95,7 +113,7 @@ describe("the lakes of a drainage", () => {
 
   it("hold a bowl too big for one lake as a terminal lake of its lowest nodes, with the rest of the bowl draining into it", () => {
     // Bug: a bowl of 2,500 nodes filled to its spill as one 10,000 km2 lake, or its dry slopes left draining uphill over the rim.
-    const grid = made(60, 40, (c, r) =>
+    const grid = made(90, 60, (c, r) =>
       plain(c, r, (cc, rr) => {
         if (rr >= 8 && rr <= 32 && cc >= 8 && cc <= 32) return 20 + 4 * Math.abs(cc - 20) + 4 * Math.abs(rr - 20);
         if (rr >= 7 && rr <= 33 && cc >= 7 && cc <= 33) return cc === 33 && rr === 20 ? 90 : 400;
@@ -103,12 +121,13 @@ describe("the lakes of a drainage", () => {
       }),
     );
     const drainage = drain(grid, 1);
-    const [lake] = lakesOf(grid, drainage.basins);
+    const [lake] = lakesOf(grid, drainage.basins, 1);
     expect(lake.terminal).toBe(true);
-    expect(lake.nodes).toBe(LAKE_HUGE);
+    expect(lake.nodes * 2048 * 2048).toBeLessThanOrEqual(LAKE_HUGE);
+    expect(lake.nodes * 2048 * 2048).toBeGreaterThan(0.4 * LAKE_HUGE);
     expect(lake.outflow).toBeNull();
     // Water from the high side of the bowl runs down into the lake, not out over the rim.
-    const high = 10 * 60 + 10;
+    const high = 10 * 90 + 10;
     let at = high;
     for (let steps = 0; steps < 200 && drainage.basins.of[at] < 0; steps++) at = drainage.down[at];
     expect(drainage.basins.of[at]).toBe(0);
@@ -124,12 +143,41 @@ describe("the lakes of a land", () => {
     // Bug: a lake keyed by its place in a list, so rerolling something else renames or reorders the lakes.
     for (const seed of seeds) {
       const { lakes } = landOf(rolledLand({ seed }));
-      expect(lakes.length).toBeGreaterThan(20);
+      expect(lakes.length).toBeGreaterThan(10);
       expect(new Set(lakes.map((lake) => lake.id)).size).toBe(lakes.length);
       for (let i = 1; i < lakes.length; i++) expect(lakes[i].nodes).toBeLessThanOrEqual(lakes[i - 1].nodes);
-      expect(lakes.filter((lake) => lake.terminal).every((lake) => lake.outflow === null && lake.nodes === LAKE_HUGE)).toBe(true);
+      expect(lakes.filter((lake) => lake.terminal).every((lake) => lake.outflow === null)).toBe(true);
     }
     expect(generateLand(rolledLand({ seed: 7 })).lakes).toEqual(landOf(rolledLand({ seed: 7 })).lakes);
+  });
+
+  it("take about a fortieth of the land, not a district of it", () => {
+    // Bug: a lake wherever the noise dipped, 13 to 18% of the land under water.
+    for (const seed of [1, 7, 42]) {
+      const { grid, lakes } = landOf(rolledLand({ seed }));
+      let land = 0;
+      let wet = 0;
+      for (let i = 0; i < grid.height.length; i++) {
+        const x = (grid.ix0 + (i % grid.cols)) * grid.step;
+        const y = (grid.iy0 + Math.floor(i / grid.cols)) * grid.step;
+        const under = inLake(lakes, x, y);
+        if (under) wet++;
+        if (under || grid.height[i] > 0) land++;
+      }
+      expect(wet / land, `seed ${seed}`).toBeGreaterThan(0.015);
+      expect(wet / land, `seed ${seed}`).toBeLessThan(0.035);
+    }
+  });
+
+  it("name the large ones only, each differently", () => {
+    // Bug: every pond lettered, or the great lakes left nameless.
+    for (const seed of seeds) {
+      const { grid, lakes } = landOf(rolledLand({ seed }));
+      for (const lake of lakes) expect(lake.name !== undefined, lake.id).toBe(lake.nodes * grid.step * grid.step >= 220_000_000);
+      const names = lakes.flatMap((lake) => lake.name ?? []);
+      expect(names.length).toBeGreaterThan(0);
+      expect(new Set(names).size).toBe(names.length);
+    }
   });
 
   it("are not the ocean: no node inside a shore is ocean, so a lake never has a harbour or a mouth of the sea", () => {

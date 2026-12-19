@@ -58,15 +58,29 @@ export function lockToBase(grid: LandGrid, base: LandGrid): void {
       pinned[i] = pinned[i + 1] = pinned[i + cols] = pinned[i + cols + 1] = 1;
     }
   }
+  const stride = Math.max(1, Math.round(base.step / grid.step));
   for (let r = 0; r < rows; r++) {
     const y = (grid.iy0 + r) * grid.step;
     for (let c = 0; c < cols; c++) {
       const x = (grid.ix0 + c) * grid.step;
       const to = r * cols + c;
-      grid.height[to] = pinned[to] === 1 ? coarse[to] : lockedHeight(base, grid.height[to], x, y);
+      // A node the base has keeps the base's height, the cuts its drainage made included.
+      const shared = (grid.ix0 + c) % stride === 0 && (grid.iy0 + r) % stride === 0;
+      const at = nodeOf(base, x, y);
+      const made = grid.height[to];
+      grid.height[to] = pinned[to] === 1 || shared ? coarse[to] : lockedHeight(base, made, x, y);
+      // What grows on the node goes with its height: the base's where the node is the base's own, or where the
+      // base moved it across the shore (a bent coast).
+      if (shared || made > 0 !== grid.height[to] > 0) {
+        grid.ridge[to] = base.ridge[at];
+        grid.warmth[to] = base.warmth[at];
+        grid.wetness[to] = base.wetness[at];
+        grid.biome[to] = base.biome[at];
+        grid.cover[to] = base.cover[at];
+      }
       grid.shore[to] = smoothAt(base, base.shore, x, y);
       grid.edge[to] = smoothAt(base, base.edge, x, y);
-      grid.realm[to] = base.realm[nodeOf(base, x, y)];
+      grid.realm[to] = base.realm[at];
     }
   }
 }

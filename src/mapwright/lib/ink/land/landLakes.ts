@@ -11,7 +11,7 @@ import type { LandDraw } from "@/mapwright/lib/ink/land/landTypes";
 import { graded } from "@/mapwright/lib/ink/moods";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
 import type { OpSink, Rgb } from "@/mapwright/lib/ink/types";
-import { ringHas } from "@/mapwright/lib/land/lakes";
+import { inLake, onLake } from "@/mapwright/lib/land/lakes";
 import type { LandGrid, LandLake } from "@/mapwright/public/land";
 import type { Point } from "@/mapwright/public/types";
 
@@ -61,17 +61,19 @@ function shown(draw: LandDraw): LandLake[] {
   });
 }
 
+const shoresOf = (lake: LandLake): Point[][] => [lake.ring, ...lake.islands];
+
 /** The water of every lake on the wash layer, and its shore on the ink layer. */
 export function lakeOps(draw: LandDraw, sink: OpSink): void {
   const { pen, sheet, hand, paint } = draw;
   const lakes = shown(draw);
   if (lakes.length === 0) return;
   if (paint.ground) {
-    const rings = lakes.map((lake) => sheet.ring(closed(lake.ring), hand.wobble));
+    const rings = lakes.flatMap(shoresOf).map((shore) => sheet.ring(closed(shore), hand.wobble));
     sink.push("wash", { t: "fill", shape: shapeOf(rings, true), rgb: waterTone(draw), alpha: WATER_ALPHA });
   }
-  for (const lake of lakes) {
-    for (const run of visibleRuns(closed(lake.ring), sheet)) {
+  for (const shore of lakes.flatMap(shoresOf)) {
+    for (const run of visibleRuns(closed(shore), sheet)) {
       pen.line(sheet.ring(run, hand.wobble), false, { id: "coast", weight: 2, key: keyAt(run[0][0], run[0][1], 33) });
     }
   }
@@ -99,7 +101,7 @@ export function lakesAsSea(grid: LandGrid, lakes: readonly LandLake[]): LandGrid
     const r1 = Math.min(grid.rows - 1, Math.floor(box.y1 / grid.step) - grid.iy0);
     for (let r = r0; r <= r1; r++) {
       for (let c = c0; c <= c1; c++) {
-        if (ringHas(lake.ring, (grid.ix0 + c) * grid.step, (grid.iy0 + r) * grid.step)) height[r * grid.cols + c] = -1;
+        if (onLake(lake, (grid.ix0 + c) * grid.step, (grid.iy0 + r) * grid.step)) height[r * grid.cols + c] = -1;
       }
     }
   }
@@ -112,4 +114,24 @@ export function lakesAsSea(grid: LandGrid, lakes: readonly LandLake[]): LandGrid
 export function dryDraw(draw: LandDraw): LandDraw {
   const grid = lakesAsSea(draw.grid, draw.model.lakes);
   return grid === draw.grid ? draw : { ...draw, grid };
+}
+
+/** The lines of the sea's coast or soundings that are not under a lake: ground below the datum inside one has no coast. */
+export function outOfLakes(lines: Point[][], lakes: readonly LandLake[]): Point[][] {
+  return lines.filter((line) => line.filter(([x, y]) => inLake(lakes, x, y)).length < 0.8 * line.length);
+}
+
+/** `grid` with the nodes under a lake held on land, so the ground's wash lays no sea under its water. */
+export function lakesAsLand(grid: LandGrid, lakes: readonly LandLake[]): LandGrid {
+  let height: Float32Array | null = null;
+  let shore: Float32Array | null = null;
+  for (let i = 0; i < grid.height.length; i++) {
+    if (grid.height[i] > 0) continue;
+    if (!inLake(lakes, (grid.ix0 + (i % grid.cols)) * grid.step, (grid.iy0 + Math.floor(i / grid.cols)) * grid.step)) continue;
+    height ??= grid.height.slice();
+    shore ??= grid.shore.slice();
+    height[i] = 1;
+    shore[i] = 0;
+  }
+  return height && shore ? { ...grid, height, shore } : grid;
 }

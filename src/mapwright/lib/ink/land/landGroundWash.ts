@@ -63,6 +63,8 @@ const seaFade = Float32Array.from({ length: TABLE + 1 }, (_, i) => {
 const zoneFall = Float32Array.from({ length: TABLE + 1 }, (_, i) => pow(i / TABLE, 1.4));
 
 export interface LandWashInput {
+  /** Sheet units per raster cell; a draft takes a coarser one. */
+  cell?: number;
   /** The fields the picture is made from: the base grid, or a finer window over the view. */
   grid: LandGrid;
   /** The base grid: the realms and their edge live there only. */
@@ -113,8 +115,9 @@ const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 export function landGroundWash(input: LandWashInput): RasterImage | null {
   const { grid, base, realms, zoning, sheet, paint, mood } = input;
   if (!paint.ground) return null;
-  const cols = Math.round(sheet.width / LAND_CELL);
-  const rows = Math.round(sheet.height / LAND_CELL);
+  const cell = input.cell ?? LAND_CELL;
+  const cols = Math.round(sheet.width / cell);
+  const rows = Math.round(sheet.height / cell);
   const rgba = new Uint8ClampedArray(cols * rows * 4);
   const seed = sheet.seed;
   const [broad, fine] = paint.variance;
@@ -125,7 +128,7 @@ export function landGroundWash(input: LandWashInput): RasterImage | null {
   const paperRgb = mood.hand.paperRgb;
   const bloomEdge = mood.ground.bloomEdge;
   const { nodes, at: need } = tonesOf(grid, mood);
-  const pixelMetres = LAND_CELL / sheet.k;
+  const pixelMetres = cell / sheet.k;
   const baseStep = 1 << BASE_LOD;
   const gridCells = grid.step / baseStep;
   const zoneRgb = ZONE_TONES.map((tone) => graded(mood.mood.light, tone));
@@ -133,10 +136,10 @@ export function landGroundWash(input: LandWashInput): RasterImage | null {
   const lastC = grid.cols - 2;
   const lastR = grid.rows - 2;
   for (let r = 0; r < rows; r++) {
-    const y = (r + 0.5) * LAND_CELL;
+    const y = (r + 0.5) * cell;
     const my = sheet.view.cy + (y - sheet.height / 2) / sheet.k;
     for (let c = 0; c < cols; c++) {
-      const x = (c + 0.5) * LAND_CELL;
+      const x = (c + 0.5) * cell;
       const mx = sheet.view.cx + (x - sheet.width / 2) / sheet.k;
       const at = 4 * (r * cols + c);
 
@@ -197,7 +200,7 @@ export function landGroundWash(input: LandWashInput): RasterImage | null {
         }
         if (rim && away < 14) {
           // Where a wash stops, pigment gathers: a darker rim just inside the shore.
-          const units = Math.max(0, away) * LAND_CELL;
+          const units = Math.max(0, away) * cell;
           const pool = 0.1 * exp(-units / 2.5) + 0.06 * exp(-units / 6.5);
           lr += (rim[0] - lr) * pool * 2;
           lg += (rim[1] - lg) * pool * 2;

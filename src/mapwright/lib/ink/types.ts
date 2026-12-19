@@ -177,7 +177,7 @@ export interface Box {
 }
 
 /** What a land's names are: a place, a realm, a sea, a river, a feature of the land (a range, a wood, a desert), a pass or a ruin. */
-export type LandLabelKind = "place" | "realm" | "sea" | "river" | "feature" | "mark";
+export type LandLabelKind = "place" | "realm" | "sea" | "river" | "lake" | "feature" | "mark";
 
 export interface PlacedLabel {
   id: string;

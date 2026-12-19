@@ -42,6 +42,7 @@ const ST = {
   land: stage("land.name.land"),
   place: stage("land.name.place"),
   realm: stage("land.name.realm"),
+  lake: stage("land.name.lake"),
 };
 
 function pick<T>(list: readonly T[], seed: Seed, st: StageKey, x: number, y: number, extra: number): T {
@@ -73,6 +74,19 @@ export function freshName(
 
 export function landName(seed: Seed): string {
   return pick(STEMS, seed, ST.land, 9, 9, 0) + pick(LAND_ENDINGS, seed, ST.land, 9, 8, 0);
+}
+
+/** A large lake: "Ashford Water", "Loch Fenwell", "Greymere". */
+export function lakeName(seed: Seed, x: number, y: number, taken: Set<string>): string {
+  return freshName(
+    taken,
+    (draw) => {
+      const stem = pick(STEMS, seed, ST.lake, x, y, draw);
+      const whole = stem + pick(ENDINGS, seed, ST.lake, x, y, 100 + draw);
+      return [`${whole} Water`, `Loch ${whole}`, `${stem}mere`, `${stem} Mere`][randInt(seed, ST.lake, x, y, 4, 200 + draw)];
+    },
+    "The Still Water",
+  );
 }
 
 export function riverName(seed: Seed, x: number, y: number, taken: Set<string>): string {

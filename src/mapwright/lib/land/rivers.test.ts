@@ -19,9 +19,6 @@ function slope(cols: number, rows: number, height: (c: number, r: number) => num
   return grid;
 }
 
-/** Metres under a basin's fill level from which a node is in a bowl (a lake's, or a breached one). */
-const BREACH_DEPTH = 0.5;
-
 describe("drain", () => {
   it("carries every cell's rain to the sea: what reaches the coast is all there was", () => {
     // Bug: rain lost on the way down (a cell not passed to its parent, or passed twice).
@@ -109,7 +106,9 @@ describe("the rivers of a land", () => {
       const ocean = seaOf(model.grid);
       let brooks = 0;
       let intoLakes = 0;
-      for (const [cx, cy] of [[-98_304, -43_008], [-74_868, 89_432], [0, 0], [120_000, -80_000]]) {
+      // Windows on lakes a river leaves, where there is something below a spill to start from.
+      const windows = model.lakes.filter((lake) => lake.outflow).slice(0, 6).map((lake) => lake.ring[0]);
+      for (const [cx, cy] of windows) {
         const all = [...model.rivers, ...landDetail(model, recipe, { cx, cy, width: 40_000 }).brooks];
         const whole = { ...model, rivers: all };
         for (const brook of all.slice(model.rivers.length)) {
@@ -135,8 +134,7 @@ describe("the rivers of a land", () => {
       for (const chain of chainsOf(grid, drainage)) {
         let low = Infinity;
         for (const cell of chain.cells) {
-          // A breached bowl (under four nodes) is run through as through a cut in its rim: its pit is not climbed out of.
-          if (drainage.sea[cell] || drainage.basins.of[cell] >= 0 || drainage.depth[cell] > BREACH_DEPTH) continue;
+          if (drainage.sea[cell] || drainage.basins.of[cell] >= 0) continue;
           low = Math.min(low, grid.height[cell]);
           worst = Math.max(worst, grid.height[cell] - low);
         }
@@ -150,24 +148,24 @@ describe("the rivers of a land", () => {
     // nodes under it fell (a quarter of the rivers read as climbing more than 10 m).
     for (const seed of SEEDS) {
       const { grid, rivers } = landOf(rolledLand({ seed }));
-      const { depth } = drain(grid, seed);
+      const { basins } = drain(grid, seed);
       let worst = 0;
       for (const river of rivers) {
         let low = Infinity;
         let climb = 0;
         for (const [x, y] of river.points) {
-          // Over a bowl (any corner of the cell the point lies in) the ground is the pit's, not the river's bed.
+          // Over a lake (any corner of the cell the point lies in) the ground is its bed, not the river's.
           const cx = Math.floor(x / grid.step) - grid.ix0;
           const cy = Math.floor(y / grid.step) - grid.iy0;
-          if ([0, 1, grid.cols, grid.cols + 1].some((o) => depth[cy * grid.cols + cx + o] > BREACH_DEPTH)) continue;
+          if ([0, 1, grid.cols, grid.cols + 1].some((o) => basins.of[cy * grid.cols + cx + o] >= 0)) continue;
           const h = heightAt(grid, x, y);
           low = Math.min(low, h);
           climb = Math.max(climb, h - low);
         }
         worst = Math.max(worst, climb);
       }
-      // (A short stream at the coast can read a little more where its mouth crosses the shore: 10 m up to 20 m.)
-      expect(worst, `seed ${seed}`).toBeLessThan(25);
+      // (A short stream at the coast can read more where its mouth crosses the shore, up to 26 m on a bent one.)
+      expect(worst, `seed ${seed}`).toBeLessThan(30);
     }
   });
 
@@ -237,12 +235,41 @@ describe("the rivers of a land", () => {
     };
     const greatest = stems.reduce((a, b) => (weight(b) > weight(a) ? b : a));
     expect(greatest.some((i) => model.rivers[i].name)).toBe(true);
-    expect(stems.some((stem) => stem.length > 1 && stem.some((i) => model.rivers[i].name))).toBe(true);
+    // However many reaches its lakes cut it into, a river is named once.
+    for (const stem of stems) expect(stem.filter((i) => model.rivers[i].name).length).toBeLessThanOrEqual(1);
   });
 
   it("does not make rivers from a grid with no sea", () => {
     // Bug: a flood with no seed reading as every cell draining to cell 0.
     const grid = slope(12, 12, (c, r) => 50 + c + r);
     expect(riversOf(grid, drain(grid, 1), 1)).toEqual([]);
+  });
+});
+
+describe("a river over a flat", () => {
+  it("bends and never turns at right angles", () => {
+    // Bug: the four-way drainage drawn as it steps, a staircase of square corners across every plain.
+    const flat = slope(60, 60, (c) => (c === 0 ? -5 : 100));
+    for (const seed of [1, 2, 3]) {
+      let sharp = 0;
+      let turns = 0;
+      for (const river of riversOf(flat, drain(flat, seed), seed)) {
+        // Read at stretches of most of a node's step, so the smoothing's own small corners do not hide a square one.
+        const points = river.points.reduce<[number, number][]>((out, p) => {
+          const last = out[out.length - 1];
+          if (!last || (p[0] - last[0]) * (p[0] - last[0]) + (p[1] - last[1]) * (p[1] - last[1]) >= 1500 * 1500) out.push(p);
+          return out;
+        }, []);
+        for (let i = 1; i < points.length - 1; i++) {
+          const [ax, ay] = [points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]];
+          const [bx, by] = [points[i + 1][0] - points[i][0], points[i + 1][1] - points[i][1]];
+          const cos = (ax * bx + ay * by) / Math.sqrt((ax * ax + ay * ay) * (bx * bx + by * by));
+          turns++;
+          if (cos < 0.34) sharp++;
+        }
+      }
+      expect(turns, `seed ${seed}`).toBeGreaterThan(500);
+      expect(sharp / turns, `seed ${seed}`).toBeLessThan(0.005);
+    }
   });
 });

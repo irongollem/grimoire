@@ -1,31 +1,38 @@
 /*
- * The lakes of a land: every bowl the drainage fills before it spills. The priority flood (rivers.ts) leaves each
- * land node with the level its basin fills to (`cost`); a node that lies well under it is the floor of a lake, and the
- * lake is the water at that level over every node of the bowl below it. The ground is never carved: the surface is
- * the spill height, the nodes keep their heights, and a river runs into the lake and leaves it again by the pass.
- * A bowl too big to be one body of water with an outlet is held as a terminal lake that carries nothing on. A bowl of
- * fewer than `LAKE_SMALL` nodes is breached instead: no lake is made of it, and streams run through it along the way
- * the flood found out, as through a channel cut in its rim (the heights themselves are not changed).
+ * The lakes of a land: the bowls the drainage fills that are both deep and broad. The priority flood (rivers.ts)
+ * leaves each land node with the level its basin fills to (`cost`); a bowl is the nodes under that level. It is a lake,
+ * at its spill, when it is `LAKE_SPILL` deep and `LAKE_AREA` wide, or holds standing water of its own (a sea stroke
+ * inland); every other bowl is breached (breach.ts cuts its way out into the heights). A bowl too big to be one body
+ * of water with an outlet is held as a terminal lake that carries nothing on.
  */
+import { lakeName } from "@/mapwright/lib/land/names";
 import { flood } from "@/mapwright/lib/flood";
 import { contourLines, smoothLine } from "@/mapwright/lib/land/coast";
 import type { LandGrid, LandLake } from "@/mapwright/public/land";
-import type { Point } from "@/mapwright/public/types";
+import type { Point, Seed } from "@/mapwright/public/types";
 
-/** Metres a node lies under its basin's fill level to be a lake's floor (no stream climbs more than this: a bowl deeper than it is a lake). */
-export const LAKE_DEPTH = 5;
+/** Metres the deepest node must lie under the spill for a bowl to hold a lake. */
+export const LAKE_SPILL = 80;
+/** Square metres under water for a bowl to hold a lake. */
+export const LAKE_AREA = 60_000_000;
+/** The most of the land's ground the lakes take: the deepest bowls hold them, and the rest are breached. */
+export const LAKE_SHARE = 0.026;
+/** Nodes at or under the sea's level that make a bowl a lake whatever its depth: less is a speck, and is filled. */
+export const LAKE_WATER = 4;
 /**
- * Nodes over which a bowl is too big to be filled to its spill. It is held as a terminal lake of this many nodes, the
- * lowest ones, with no outflow: the rest of the bowl is dry land that drains into it (rivers.ts floods again).
+ * Square metres over which a bowl is too big to be filled to its spill. It is held as a terminal lake of this much,
+ * its lowest nodes, with no outflow: the rest of the bowl is dry land that drains into it (rivers.ts floods again).
  */
-export const LAKE_HUGE = 400;
-/** Nodes under which a bowl is breached: it would be a dot on the sheet, and would cut every river that met it. */
-export const LAKE_SMALL = 4;
+export const LAKE_HUGE = 300_000_000;
+/** An island smaller than this share of a node's ground is left under the water. */
+const ISLAND = 0.25;
+/** Square metres of water a lake needs to carry a name. */
+const NAMED_AREA = 220_000_000;
 /** Metres a node must lie under the fill level to count as under water at all (the flood's own slack is under this). */
 const SUBMERGED = 0.5;
 
-/** `of` while the bowls are found: the nodes of one already found too small to be a lake. */
-const BREACHED = -2;
+/** `of` while the bowls are found: the nodes of one already walked. */
+const SEEN = -2;
 
 /** One bowl of the drainage. */
 export interface Basin {
@@ -41,6 +48,23 @@ export interface Basin {
   spill: number;
   /** Where the water leaves, on the shore; null with no exit. */
   outflow: Point | null;
+}
+
+const hugeOf = (grid: LandGrid): number => Math.max(1, Math.round(LAKE_HUGE / (grid.step * grid.step)));
+
+/** The node a bowl is deepest at. */
+function floorOf(grid: LandGrid, cells: readonly number[]): number {
+  let floor = cells[0];
+  for (const cell of cells) if (grid.height[cell] < grid.height[floor]) floor = cell;
+  return floor;
+}
+
+/** The nodes a too-big bowl's lake holds: its own share of `LAKE_HUGE`, keyed by its floor, so no two big lakes are one size. */
+function capOf(grid: LandGrid, floor: number): number {
+  const gx = grid.ix0 + (floor % grid.cols);
+  const gy = grid.iy0 + Math.floor(floor / grid.cols);
+  const share = 0.45 + (((Math.imul(gx, 73_856_093) ^ Math.imul(gy, 19_349_663)) >>> 0) % 56) / 100;
+  return Math.max(1, Math.round(hugeOf(grid) * share));
 }
 
 export interface Basins {
@@ -61,60 +85,74 @@ function xy(grid: LandGrid, i: number): Point {
 }
 
 /**
- * The basins of a drainage: `cost` is the flood's fill level of every node and `down` where each drains to. A bowl is
- * every node that lies under its fill level (adjacent ones are filled to one level, to the flood's own slack) and joins
- * four ways a floor node: one a `LAKE_DEPTH` under it, or one at or below the sea's level. `skip` nodes are the sinks of a
- * terminal lake already.
+ * The lakes of a drainage: `cost` is the flood's fill level of every node and `down` where each drains to. A bowl is
+ * the nodes that lie under their fill level (or at or below the sea's), joined four ways. Standing water is always a
+ * lake; of the other bowls deep and broad enough, the deepest are, while the lakes' share of the land lasts. `skip`
+ * nodes are the sinks of a terminal lake already.
  */
 export function basinsOf(grid: LandGrid, sea: Uint8Array, cost: Float64Array, down: Int32Array, skip: ReadonlySet<number> = new Set()): Basins {
-  const { cols, rows, height } = grid;
+  const { cols, rows, height, step } = grid;
   const size = cols * rows;
   const of = new Int32Array(size).fill(-1);
   const list: Basin[] = [];
-  const reached = (i: number): boolean => !sea[i] && !skip.has(i) && Number.isFinite(cost[i]);
-  const submerged = (i: number): boolean => reached(i) && cost[i] - height[i] > SUBMERGED;
-  const seed = (i: number): boolean => reached(i) && (cost[i] - height[i] > LAKE_DEPTH || height[i] <= 0);
+  /** The nodes a bowl's lake would hold, and what made it one. */
+  const bowls: { cells: number[]; level: number; deepest: number; water: boolean }[] = [];
+  const submerged = (i: number): boolean => !sea[i] && !skip.has(i) && Number.isFinite(cost[i]) && (cost[i] - height[i] > SUBMERGED || height[i] <= 0);
 
   for (let start = 0; start < size; start++) {
-    if (of[start] !== -1 || !seed(start)) continue;
-    const index = list.length;
+    if (of[start] !== -1 || !submerged(start)) continue;
     const cells: number[] = [start];
-    of[start] = index;
+    // Marked so it is not grown again; only the lakes are marked for good, once every bowl is found.
+    of[start] = SEEN;
     let level = cost[start];
+    let deepest = 0;
+    let water = 0;
+    // What is left of a bowl round its terminal lake is no second lake: it is cut through, into that one.
+    let rim = false;
     for (let head = 0; head < cells.length; head++) {
       const at = cells[head];
       level = Math.min(level, cost[at]);
+      deepest = Math.max(deepest, cost[at] - height[at]);
+      if (height[at] <= 0) water++;
       const c = at % cols;
       for (const to of [c > 0 ? at - 1 : -1, c < cols - 1 ? at + 1 : -1, at >= cols ? at - cols : -1, at < size - cols ? at + cols : -1]) {
-        if (to < 0 || of[to] !== -1 || !(submerged(to) || seed(to))) continue;
-        of[to] = index;
+        if (to >= 0 && skip.has(to)) rim = true;
+        if (to < 0 || of[to] !== -1 || !submerged(to)) continue;
+        of[to] = SEEN;
         cells.push(to);
       }
     }
-    if (cells.length < LAKE_SMALL) {
-      // Breached: marked so it is not grown again, and unmarked once every bowl is found.
-      for (const cell of cells) of[cell] = BREACHED;
-      continue;
-    }
-    cells.sort((a, b) => a - b);
-    list.push({ id: idOf(grid, cells[0]), ...exitOf(grid, sea, cost, down, of, cells, level) });
+    const standing = water >= LAKE_WATER;
+    if (!rim && (standing || (deepest >= LAKE_SPILL && cells.length * step * step >= LAKE_AREA))) bowls.push({ cells, level, deepest, water: standing });
   }
-  for (let i = 0; i < size; i++) if (of[i] === BREACHED) of[i] = -1;
+  of.fill(-1);
+  let land = 0;
+  for (let i = 0; i < size; i++) if (!sea[i]) land++;
+  let room = LAKE_SHARE * land - skip.size;
+  bowls.sort((a, b) => Number(b.water) - Number(a.water) || b.deepest - a.deepest || a.cells[0] - b.cells[0]);
+  for (const bowl of bowls) {
+    const takes = bowl.cells.length <= hugeOf(grid) ? bowl.cells.length : capOf(grid, floorOf(grid, bowl.cells));
+    if (!bowl.water && takes > room) continue;
+    room -= takes;
+    for (const cell of bowl.cells) of[cell] = list.length;
+    bowl.cells.sort((a, b) => a - b);
+    list.push({ id: idOf(grid, bowl.cells[0]), ...exitOf(grid, sea, cost, down, of, bowl.cells, bowl.level) });
+  }
   return { of, list, cost };
 }
 
 /**
- * The lowest `LAKE_HUGE` nodes of every bowl that is bigger, each as one terminal lake: grown from the bowl's floor
+ * The lowest nodes of every bowl over `LAKE_HUGE`, each as one terminal lake: grown from the bowl's floor
  * by rising level, so its shore is the ground's own contour at the level it reaches.
  */
 export function terminalsOf(grid: LandGrid, basins: Basins): Basin[] {
   const { height } = grid;
+  const most = hugeOf(grid);
   const out: Basin[] = [];
   for (const basin of basins.list) {
-    if (basin.cells.length <= LAKE_HUGE) continue;
+    if (basin.cells.length <= most) continue;
     const inside = new Set(basin.cells);
-    let floor = basin.cells[0];
-    for (const cell of basin.cells) if (height[cell] < height[floor]) floor = cell;
+    const floor = floorOf(grid, basin.cells);
     const grown = flood({
       cols: grid.cols,
       rows: grid.rows,
@@ -122,7 +160,7 @@ export function terminalsOf(grid: LandGrid, basins: Basins): Basin[] {
       relax: (cost, _from, to) => (inside.has(to) ? Math.max(height[to], cost) : Infinity),
       diagonals: false,
     });
-    const cells = Array.from(grown.order.slice(0, LAKE_HUGE)).sort((a, b) => a - b);
+    const cells = Array.from(grown.order.slice(0, capOf(grid, floor))).sort((a, b) => a - b);
     let level = -Infinity;
     for (const cell of cells) level = Math.max(level, height[cell]);
     out.push({ id: idOf(grid, cells[0]), cells, level, terminal: true, exit: -1, spill: -1, outflow: null });
@@ -159,14 +197,15 @@ export function shoreOf(grid: LandGrid, before: number, cell: number, level: num
   return [ax + (bx - ax) * t, ay + (by - ay) * t];
 }
 
-function areaOf(ring: readonly Point[]): number {
+/** The area inside a closed ring (first point repeated), signed by the way it winds. */
+function turnOf(ring: readonly Point[]): number {
   let sum = 0;
   for (let i = 0; i < ring.length - 1; i++) sum += ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1];
-  return Math.abs(sum) / 2;
+  return sum / 2;
 }
 
-/** The outline of one basin: the contour of the ground at the water's level round it, the outermost ring. */
-function ringOf(grid: LandGrid, basin: Basin, basins: Basins, index: number): Point[] {
+/** The outline of one basin: the contour of the ground at the water's level round it, the largest ring, and the rings inside it. */
+function ringOf(grid: LandGrid, basin: Basin, basins: Basins, index: number): Pick<LandLake, "ring" | "islands"> {
   const { cols, rows, height } = grid;
   const { of, cost } = basins;
   let c0 = cols;
@@ -207,30 +246,39 @@ function ringOf(grid: LandGrid, basin: Basin, basins: Basins, index: number): Po
     }
   }
   const window: LandGrid = { ...grid, ix0: grid.ix0 + c0, iy0: grid.iy0 + r0, cols: nc, rows: nr };
-  let best: Point[] = [];
-  let bestArea = -1;
-  for (const line of contourLines(window, values, 0)) {
+  const lines = contourLines(window, values, 0).map((line) => {
     const smooth = smoothLine(line, 1);
-    const area = areaOf(smooth);
-    if (area > bestArea) {
-      best = smooth;
-      bestArea = area;
-    }
-  }
-  return best.length > 1 ? best.slice(0, -1) : best;
+    return { ring: smooth.length > 1 ? smooth.slice(0, -1) : smooth, area: turnOf(smooth) };
+  });
+  lines.sort((a, b) => Math.abs(b.area) - Math.abs(a.area));
+  const shore = lines[0]?.ring ?? [];
+  const way = Math.sign(lines[0]?.area ?? 1);
+  const least = ISLAND * grid.step * grid.step;
+  // The nonzero fill cuts an island out of its lake only if the two wind opposite ways; every shore winds the same way.
+  const islands = lines
+    .slice(1)
+    .filter((line) => Math.abs(line.area) >= least && ringHas(shore, line.ring[0][0], line.ring[0][1]))
+    .map((line) => (Math.sign(line.area) === 1 ? [...line.ring].reverse() : line.ring));
+  return { ring: way < 0 ? [...shore].reverse() : shore, islands };
 }
 
 /** The lakes of a land, keyed by where their first node lies on the lattice. */
-export function lakesOf(grid: LandGrid, basins: Basins): LandLake[] {
+export function lakesOf(grid: LandGrid, basins: Basins, seed: Seed): LandLake[] {
+  const taken = new Set<string>();
   return basins.list.map((basin, index) => {
-    return {
+    const lake: LandLake = {
       id: basin.id,
-      ring: ringOf(grid, basin, basins, index),
+      ...ringOf(grid, basin, basins, index),
       level: basin.level,
       outflow: basin.outflow,
       terminal: basin.terminal,
       nodes: basin.cells.length,
     };
+    if (basin.cells.length * grid.step * grid.step >= NAMED_AREA) {
+      const first = basin.cells[0];
+      lake.name = lakeName(seed, grid.ix0 + (first % grid.cols), grid.iy0 + Math.floor(first / grid.cols), taken);
+    }
+    return lake;
   });
 }
 
@@ -293,6 +341,11 @@ function indexOf(lakes: readonly LandLake[]): LakeIndex {
   return known;
 }
 
+/** Whether the point lies on the water of one lake: inside its shore and off its islands. */
+export function onLake(lake: LandLake, x: number, y: number): boolean {
+  return ringHas(lake.ring, x, y) && !lake.islands.some((island) => ringHas(island, x, y));
+}
+
 /** Whether the point lies on the water of any of `lakes`. */
 export function inLake(lakes: readonly LandLake[], x: number, y: number): boolean {
   if (lakes.length === 0) return false;
@@ -301,7 +354,7 @@ export function inLake(lakes: readonly LandLake[], x: number, y: number): boolea
   if (!near) return false;
   for (const k of near) {
     const box = index.boxes[k];
-    if (x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1 && ringHas(lakes[k].ring, x, y)) return true;
+    if (x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1 && onLake(lakes[k], x, y)) return true;
   }
   return false;
 }

@@ -42,7 +42,7 @@ const MOST_HAMLETS = 120;
 const RIVER_NEAR = 1.1;
 const RIVER_FLOW = 400;
 /** Units: a realm's name is set no smaller than this, and no larger than that. */
-const REALM_LEAST = 14;
+export const REALM_LEAST = 14;
 const REALM_MOST = 32;
 /** The share of a realm's long reach its name may fill. */
 const REALM_FILL = 0.9;
@@ -73,7 +73,7 @@ export interface LandCandidate {
 }
 
 /** What a land names, in the order of the placer's turns. */
-const WEIGHT = { capital: 100, city: 90, realm: 85, sea: 80, town: 70, range: 60, river: 55, peak: 52, wood: 50, desert: 50, mark: 40, village: 35, hamlet: 30 } as const;
+const WEIGHT = { capital: 100, city: 90, realm: 85, sea: 80, town: 70, range: 60, river: 55, peak: 52, wood: 50, desert: 50, lake: 54, mark: 40, village: 35, hamlet: 30 } as const;
 const PLACE_WEIGHT = [WEIGHT.village, WEIGHT.town, WEIGHT.city, WEIGHT.capital] as const;
 
 export interface Candidates {
@@ -231,6 +231,31 @@ function rivers(draw: LandDraw, near: number, out: LandCandidate[]): void {
   }
 }
 
+/** A large lake's name stands beside it, in the rivers' lettering. */
+function lakes(draw: LandDraw, near: number, out: LandCandidate[]): void {
+  const { sheet, model, fonts } = draw;
+  for (const lake of model.lakes) {
+    if (!lake.name) continue;
+    const xs = lake.ring.map(([x]) => sheet.x(x));
+    const ys = lake.ring.map(([, y]) => sheet.y(y));
+    const box = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+    if (box.x1 < 0 || box.y1 < 0 || box.x0 > sheet.width || box.y0 > sheet.height) continue;
+    out.push({
+      id: `lake:${lake.id}`,
+      kind: "lake",
+      weight: WEIGHT.lake,
+      born: 0,
+      text: lake.name,
+      font: featureFont(fonts, "river", featureSize("river", near)),
+      rgb: featureRgb(draw, "river"),
+      alpha: 0.95,
+      anchor: lake.ring[0],
+      owner: null,
+      place: { form: "beside", box },
+    });
+  }
+}
+
 /** Named passes and ruins, small and italic, beside their marks. */
 function marks(draw: LandDraw, near: number, symbols: ReadonlyMap<string, Box>, out: LandCandidate[]): void {
   const { model, fonts } = draw;
@@ -270,6 +295,7 @@ export function landCandidates(draw: LandDraw, symbols: ReadonlyMap<string, Box>
   if (draw.options.zoning !== "off") realms(draw, list, tooSmall);
   features(draw, near, list);
   rivers(draw, near, list);
+  lakes(draw, near, list);
   marks(draw, near, symbols, list);
   return { list: list.sort(byTurn).slice(0, MOST_CANDIDATES), tooSmall };
 }

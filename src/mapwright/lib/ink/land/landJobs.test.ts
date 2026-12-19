@@ -10,6 +10,7 @@ import { landOf, rolledLand } from "@/mapwright/lib/land/landKit";
 import { DEFAULT_MOOD } from "@/mapwright/public/ink";
 import type { LandDetail, LandModel, LandRecipe } from "@/mapwright/public/land";
 import type { View } from "@/mapwright/public/types";
+import { BASE_LOD } from "@/mapwright/lib/land/params";
 
 const region: View = { cx: 10_000, cy: -20_000, width: DETAIL_WIDTH / 4 };
 
@@ -176,7 +177,21 @@ describe("the land half of the ink runner", () => {
     const { width, height } = latest();
     expect(width * height).toBeLessThanOrEqual(MAX_PIXELS);
     await run(job({ quality: "draft" }));
-    expect(latest().width).toBe(400);
+    expect(latest().width).toBe(260);
+  });
+
+  it("draws a drag step on a coarser land with no names, and keeps the full lands through it", async () => {
+    // Bug: a slider drag making the full land at every step (700 ms each), or its drafts pushing the kept land out.
+    const { run, generateLand } = harness();
+    await run(job());
+    const draft = await run(job({ quality: "draft" }, { landmass: 0.7 }));
+    expect(generateLand.mock.calls[1]).toEqual([expect.anything(), BASE_LOD + 1]);
+    expect(draft.counts.ops).toBeGreaterThan(0);
+    expect(draft.dropped).toEqual([]);
+    await run(job({ quality: "draft" }, { landmass: 0.8 }));
+    await run(job());
+    await run(job({ quality: "draft" }, { growth: 0.3 }));
+    expect(generateLand).toHaveBeenCalledTimes(3);
   });
 
   it("refuses a job after dispose, and frees its layers", async () => {

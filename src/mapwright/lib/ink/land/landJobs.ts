@@ -10,8 +10,12 @@ import type { InkEnv, InkPhase } from "@/mapwright/lib/ink/inkJobs";
 import type { InkScene, Quality } from "@/mapwright/lib/ink/types";
 import { DETAIL_WIDTH } from "@/mapwright/lib/land/detailParams";
 import type { LandInkOptions } from "@/mapwright/public/ink";
+import { BASE_LOD } from "@/mapwright/lib/land/params";
 import { LAND_SHEET, type LandDetail, type LandModel, type LandRecipe } from "@/mapwright/public/land";
 import type { View } from "@/mapwright/public/types";
+
+/** Pixels per sheet unit while a slider moves: softer, and a step is in hand sooner. */
+const DRAFT_RATIO = 0.65;
 
 /** Lands kept at most: a land is tens of thousands of nodes in several channels, and its lists. */
 export const LANDS_KEPT = 2;
@@ -26,7 +30,7 @@ export interface LandRenderJob {
   /** Null frames the whole sheet. */
   view: View | null;
   output: "bitmap" | "png";
-  /** "draft" while a slider moves: ratio 1 and without the finest strokes. */
+  /** "draft" while a slider moves: fewer pixels, a coarser grid where the land is new, no lettering and the plainer strokes. */
   quality?: Quality;
 }
 
@@ -64,6 +68,8 @@ export function createLandHalf(env: LandEnv, stopped: () => boolean): LandHalf {
   /** Most recently used last. */
   let lands: { key: string; model: LandModel }[] = [];
   let closer: { key: string; detail: LandDetail } | null = null;
+  /** The coarse land of the last drag step; kept apart, so a drag never pushes a full land out. */
+  let coarse: { key: string; model: LandModel } | null = null;
   const cache: LayerCache = { base: null, ink: null };
   let keys = { base: "", ink: "" };
 
@@ -71,6 +77,14 @@ export function createLandHalf(env: LandEnv, stopped: () => boolean): LandHalf {
     const model = lands.find((entry) => entry.key === key)?.model ?? env.generateLand(recipe);
     lands = [...lands.filter((entry) => entry.key !== key), { key, model }].slice(-LANDS_KEPT);
     return model;
+  }
+
+  /** The land a draft draws: the full one when it is already made, else one on the next coarser grid. */
+  function draftFor(key: string, recipe: LandRecipe): { model: LandModel; full: boolean } {
+    const kept = lands.find((entry) => entry.key === key)?.model;
+    if (kept) return { model: kept, full: true };
+    if (coarse?.key !== key) coarse = { key, model: env.generateLand(recipe, BASE_LOD + 1) };
+    return { model: coarse.model, full: false };
   }
 
   function detailFor(key: string, model: LandModel, recipe: LandRecipe, view: View): LandDetail {
@@ -89,7 +103,9 @@ export function createLandHalf(env: LandEnv, stopped: () => boolean): LandHalf {
   }
 
   async function run(job: LandRenderJob, onPhase?: (phase: InkPhase) => void): Promise<LandRenderResult> {
-    const { recipe, options, size } = job;
+    const { recipe, size } = job;
+    const draft = job.quality === "draft";
+    const options = draft ? { ...job.options, labels: false } : job.options;
     const fontsMissing = await env.loadFonts(
       options.hand,
       options.culture,
@@ -100,17 +116,17 @@ export function createLandHalf(env: LandEnv, stopped: () => boolean): LandHalf {
     if (stopped()) throw new Error(STOPPED);
     // The year is the one thing in the recipe the land is not made of.
     const modelKey = JSON.stringify({ ...recipe, growth: 0 });
-    const model = landFor(modelKey, recipe);
+    const { model, full } = draft ? draftFor(modelKey, recipe) : { model: landFor(modelKey, recipe), full: true };
     const view = job.view ?? WHOLE_LAND;
-    const detail = view.width <= DETAIL_WIDTH ? detailFor(modelKey, model, recipe, view) : null;
+    const detail = full && view.width <= DETAIL_WIDTH ? detailFor(modelKey, model, recipe, view) : null;
     onPhase?.("model");
 
-    const wanted = job.quality === "draft" ? 1 : job.pixelRatio;
+    const wanted = draft ? DRAFT_RATIO : job.pixelRatio;
     const ratio = Math.min(wanted, Math.sqrt(MAX_PIXELS / (size.width * size.height)));
 
     // The year, the hand, the mood and the zoning change every layer; paint colours the base only; what is lettered
     // or pinned cuts the ink only.
-    const drawn = [modelKey, recipe.growth, view, size, ratio, job.quality ?? "final", options.hand, options.mood, options.culture, options.zoning, fontsMissing];
+    const drawn = [modelKey, full, recipe.growth, view, size, ratio, job.quality ?? "final", options.hand, options.mood, options.culture, options.zoning, fontsMissing];
     const next = {
       base: JSON.stringify([drawn, options.paint]),
       ink: JSON.stringify([drawn, options.labels, options.furniture, options.units, options.pins, options.title]),
@@ -173,6 +189,7 @@ export function createLandHalf(env: LandEnv, stopped: () => boolean): LandHalf {
     drop() {
       lands = [];
       closer = null;
+      coarse = null;
       release();
     },
   };

@@ -96,7 +96,7 @@ export interface InkEnv {
   loadFonts(hand: Hand, culture: Culture, texts?: readonly string[]): Promise<string[]>;
   measure: TextMeasurer;
   generate(recipe: TownRecipe): TownModel;
-  generateLand(recipe: LandRecipe): LandModel;
+  generateLand(recipe: LandRecipe, lod?: number): LandModel;
   detailLand(model: LandModel, recipe: LandRecipe, view: View): LandDetail;
   toBitmap(canvas: CanvasLike): Promise<ImageBitmap>;
   toPng(canvas: CanvasLike): Promise<Blob>;

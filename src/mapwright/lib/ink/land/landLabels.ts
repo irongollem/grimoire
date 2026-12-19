@@ -3,24 +3,25 @@
  * first (capital, cities, realms, seas, towns, ranges, rivers, woods, passes, villages, hamlets; the older before the
  * younger, then by id), and keeps the first spot that touches no other name, no symbol, nothing the furniture and the
  * pins hold and not the sheet's margin, preferring ground the stamps leave open. A name that finds no room is dropped
- * and listed; it is never set smaller. Because the order never depends on what the year added after a name, a later
+ * and listed; it is never set smaller, save a realm's (see `settings`). Because the order never depends on what the year added after a name, a later
  * year only claims room from the names that come after what it adds.
  */
 import { boxGrid, grown, overlaps, turnedBox } from "@/mapwright/lib/ink/collide";
 import { SHEET_INSET_UNITS, jittered } from "@/mapwright/lib/ink/labels";
 import { CLEARANCE, nearness, peakLoad, stampLoad } from "@/mapwright/lib/ink/land/landLabelKit";
 import type { StampLoad } from "@/mapwright/lib/ink/land/landLabelKit";
-import { landCandidates } from "@/mapwright/lib/ink/land/landLabelCandidates";
+import { REALM_LEAST, landCandidates } from "@/mapwright/lib/ink/land/landLabelCandidates";
 import type { LandCandidate } from "@/mapwright/lib/ink/land/landLabelCandidates";
-import { alongSpots, axisSpots, besideSpots, centredSpots } from "@/mapwright/lib/ink/land/landLabelSpots";
+import { afieldSpots, alongSpots, axisSpots, besideSpots, centredSpots } from "@/mapwright/lib/ink/land/landLabelSpots";
 import type { Spots } from "@/mapwright/lib/ink/land/landLabelSpots";
 import { fieldOf } from "@/mapwright/lib/ink/land/landStampKit";
 import { hamletsIn } from "@/mapwright/lib/ink/land/landRegion";
+import { mountainBoxes } from "@/mapwright/lib/ink/land/landMountains";
 import { placeSettlements, settlementBoxes } from "@/mapwright/lib/ink/land/landSettlements";
 import type { LandDraw, LandLabelPart } from "@/mapwright/lib/ink/land/landTypes";
 import { letter } from "@/mapwright/lib/ink/textPath";
 import type { Lettering } from "@/mapwright/lib/ink/textPath";
-import type { Box, PlacedLabel } from "@/mapwright/lib/ink/types";
+import type { Box, FontSpec, PlacedLabel } from "@/mapwright/lib/ink/types";
 import { nearestOnPolyline } from "@/mapwright/lib/polyline";
 
 /** A spot whose stamps cover no more than this is taken at once; a fuller one only if nothing opener is found (a name on stamps has its halo and its bed, so it is never refused for them). */
@@ -32,6 +33,8 @@ const WATER_SHARES = [1];
 const RANGE_KEEP = 24;
 /** The most of a realm's lettering, on average, that may stand on mountains and hills (a letter's box of the stamp raster is 0..1 covered). */
 const PEAK_SHARE = 0.08;
+/** The share of a realm's letters that must stand in its own land when its name is moved far to clear the mountains. */
+const HOME_SHARE = 0.4;
 /** Canvas units of nearness (1 is the whole land) from which a view is a region's: about 230 km across and narrower. */
 export const REGIONAL = 2.5;
 /** Share of a river's letters' height the letters keep from its line, besides the ink's own half width. */
@@ -54,12 +57,41 @@ export function symbolsOf(draw: LandDraw): { box: Box; owner: string }[] {
   return boxes.map((box, i) => ({ box, owner: owners[i] ?? "" }));
 }
 
-function spotsOf(c: LandCandidate, lettering: Lettering): Spots {
-  const { place, font } = c;
-  if (place.form === "beside") return besideSpots(place.box, lettering, font);
-  if (place.form === "centred") return centredSpots(place.x, place.y, lettering, font);
-  if (place.form === "axis") return axisSpots(place.x, place.y, place.axes, lettering, font);
-  return alongSpots(place.lines, lettering, font);
+/** A realm's name that lies across mountains at its full size is tried again at these shares of it. */
+const REALM_SHRINK = [1, 0.82, 0.68, 0.55] as const;
+
+/** A name cut in two at the space nearest its middle; null with no space. */
+function halved(text: string): [string, string] | null {
+  let at = -1;
+  for (let i = text.indexOf(" "); i >= 0; i = text.indexOf(" ", i + 1)) if (at < 0 || Math.abs(2 * i - text.length) < Math.abs(2 * at - text.length)) at = i;
+  return at < 0 ? null : [text.slice(0, at), text.slice(at + 1)];
+}
+
+/**
+ * The ways a name may be set, the best first. Most have one. A realm's that lies across mountains is tried in two
+ * lines, then smaller, never under the least size.
+ */
+function* settings(c: LandCandidate, measure: LandDraw["measure"]): Generator<{ font: FontSpec; lines: Lettering[] }> {
+  const halves = c.kind === "realm" ? halved(c.text) : null;
+  for (const share of c.kind === "realm" ? REALM_SHRINK : ([1] as const)) {
+    const font = share === 1 ? c.font : { ...c.font, size: c.font.size * share };
+    if (share < 1 && font.size < REALM_LEAST) return;
+    yield { font, lines: [letter(c.text, font, measure)] };
+    if (halves) yield { font, lines: halves.map((half) => letter(half, font, measure)) };
+  }
+}
+
+/** A setting's spots, and for a realm's name the far ones after them (`far` marks those). */
+function* spotsOf(c: LandCandidate, font: FontSpec, lines: readonly Lettering[]): Generator<{ spot: ReturnType<Spots["next"]>["value"]; far: boolean }> {
+  const { place } = c;
+  if (place.form === "axis") {
+    for (const spot of axisSpots(place.x, place.y, place.axes, lines, font)) yield { spot, far: false };
+    if (c.kind === "realm") for (const spot of afieldSpots(place.x, place.y, place.axes, lines, font)) yield { spot, far: true };
+    return;
+  }
+  const spots =
+    place.form === "beside" ? besideSpots(place.box, lines[0], font) : place.form === "centred" ? centredSpots(place.x, place.y, lines[0], font) : alongSpots(place.lines, lines[0], font);
+  for (const spot of spots) yield { spot, far: false };
 }
 
 type Item = { owner: string | null };
@@ -71,6 +103,7 @@ export function placeLand(
   symbols: readonly { box: Box; owner: string }[],
   load: StampLoad,
   peaks: StampLoad = () => 0,
+  mountains: readonly Box[] = [],
 ): { placed: PlacedLabel[]; dropped: string[] } {
   const { sheet, measure, hand } = draw;
   const taken = boxGrid<Item>();
@@ -81,6 +114,22 @@ export function placeLand(
     if (box.x0 < inside.x0 || box.y0 < inside.y0 || box.x1 > inside.x1 || box.y1 > inside.y1) return false;
     const room = grown(box, CLEARANCE);
     return taken.hits(room).every((other) => other.owner !== null && other.owner === owner);
+  };
+
+  const stamps = boxGrid<Box>();
+  for (const box of mountains) stamps.add(box, box);
+  /** How many mountain and hill stamps a name's letters lie across. */
+  const crossed = (boxes: readonly Box[]): number => new Set(boxes.flatMap((box) => stamps.hits(box))).size;
+  /** The share of the letters whose middle stands in the realm `id` names. */
+  const homeShare = (glyphs: readonly { x: number; y: number }[], id: string): number => {
+    const { grid } = draw.model;
+    const realm = Number(id.slice("realm:".length));
+    const at = (g: { x: number; y: number }) => {
+      const col = Math.round((sheet.view.cx + (g.x - sheet.width / 2) / sheet.k) / grid.step) - grid.ix0;
+      const row = Math.round((sheet.view.cy + (g.y - sheet.height / 2) / sheet.k) / grid.step) - grid.iy0;
+      return col >= 0 && row >= 0 && col < grid.cols && row < grid.rows ? grid.realm[row * grid.cols + col] : -1;
+    };
+    return glyphs.filter((g) => at(g) === realm).length / glyphs.length;
   };
 
   const ground = fieldOf(draw);
@@ -102,32 +151,38 @@ export function placeLand(
   const dropped: string[] = [];
   const rangeBoxes: Box[] = [];
   for (const c of list) {
-    const lettering = letter(c.text, c.font, measure);
-    let best: { glyphs: ReturnType<typeof jittered>; boxes: Box[]; load: number } | null = null;
-    // A sea's name is first looked for wholly on the open water, then, failing that, on water for the most of it.
-    for (const need of c.ground === "water" ? WATER_SHARES : [LAND_SHARE]) {
-      for (const spot of spotsOf(c, lettering)) {
-        if (!spot) continue;
-        const glyphs = jittered(spot, c, sheet, hand);
-        const boxes = glyphs.map((g) => grown(turnedBox(g.x, g.y, g.cos, g.sin, g.half * g.scale, (c.font.size / 2) * g.scale), 2.2));
-        if (!boxes.every((box) => free(box, c.owner))) continue;
-        if (c.place.form === "along") {
-          const keep = c.place.lines[0].halfWidth + RIVER_KEEP * c.font.size;
-          const lines = c.place.lines;
-          // The river's own line is never lettered over: no letter's middle is nearer to it than its ink and a margin.
-          if (glyphs.some((g) => lines.some((line) => nearestOnPolyline(line.path.points, g.x, g.y).distance < keep))) continue;
+    let best: { glyphs: ReturnType<typeof jittered>; boxes: Box[]; load: number; across: number; font: FontSpec } | null = null;
+    for (const { font, lines } of settings(c, measure)) {
+      if (best?.across === 0) break;
+      // A sea's name is first looked for wholly on the open water, then, failing that, on water for the most of it.
+      for (const need of c.ground === "water" ? WATER_SHARES : [LAND_SHARE]) {
+        for (const { spot, far } of spotsOf(c, font, lines)) {
+          // The far spots are only for a name no near spot keeps clear of the mountains.
+          if (far && best?.across === 0) break;
+          if (!spot) continue;
+          const glyphs = jittered(spot, c, sheet, hand);
+          const boxes = glyphs.map((g) => grown(turnedBox(g.x, g.y, g.cos, g.sin, g.half * g.scale, (font.size / 2) * g.scale), 2.2));
+          if (!boxes.every((box) => free(box, c.owner))) continue;
+          if (c.place.form === "along") {
+            const keep = c.place.lines[0].halfWidth + RIVER_KEEP * c.font.size;
+            const lines = c.place.lines;
+            // The river's own line is never lettered over: no letter's middle is nearer to it than its ink and a margin.
+            if (glyphs.some((g) => lines.some((line) => nearestOnPolyline(line.path.points, g.x, g.y).distance < keep))) continue;
+          }
+          if (c.ground === "water" && !boxes.every(onWater)) continue;
+          if (c.kind === "feature" && c.id.startsWith("feature:range:") && rangeBoxes.some((r) => boxes.some((b) => overlaps(grown(b, RANGE_KEEP), r)))) continue;
+          // A realm's name is never lettered across a range: it stands in open ground, or on a wood, but not on peaks.
+          if (c.kind === "realm" && regional && boxes.reduce((sum, box) => sum + peaks(box), 0) / boxes.length > PEAK_SHARE) continue;
+          if (c.ground === "land" && landShare(glyphs) < need) continue;
+          if (c.ground === "water" && 1 - landShare(glyphs) < need) continue;
+          if (far && homeShare(glyphs, c.id) < HOME_SHARE) continue;
+          const covered = boxes.reduce((sum, box) => sum + load(box), 0) / boxes.length;
+          const across = c.kind === "realm" ? crossed(boxes) : 0;
+          if (!best || across < best.across || (across === best.across && covered < best.load)) best = { glyphs, boxes, load: covered, across, font };
+          if (across === 0 && covered <= OPEN_ENOUGH) break;
         }
-        if (c.ground === "water" && !boxes.every(onWater)) continue;
-        if (c.kind === "feature" && c.id.startsWith("feature:range:") && rangeBoxes.some((r) => boxes.some((b) => overlaps(grown(b, RANGE_KEEP), r)))) continue;
-        // A realm's name is never lettered across a range: it stands in open ground, or on a wood, but not on peaks.
-        if (c.kind === "realm" && regional && boxes.reduce((sum, box) => sum + peaks(box), 0) / boxes.length > PEAK_SHARE) continue;
-        if (c.ground === "land" && landShare(glyphs) < need) continue;
-        if (c.ground === "water" && 1 - landShare(glyphs) < need) continue;
-        const covered = boxes.reduce((sum, box) => sum + load(box), 0) / boxes.length;
-        if (!best || covered < best.load) best = { glyphs, boxes, load: covered };
-        if (covered <= OPEN_ENOUGH) break;
+        if (best) break;
       }
-      if (best) break;
     }
     if (!best) {
       dropped.push(c.id);
@@ -138,8 +193,8 @@ export function placeLand(
     placed.push({
       id: c.id,
       kind: c.kind,
-      text: lettering.text,
-      font: c.font,
+      text: c.font.caps ? c.text.toUpperCase() : c.text,
+      font: best.font,
       rgb: c.rgb,
       alpha: c.alpha * hand.inkAlpha,
       glyphs: best.glyphs.filter((g) => g.ch !== " ").map(({ ch, x, y, cos, sin, scale }) => ({ ch, x, y, cos, sin, scale })),
@@ -156,6 +211,6 @@ export function placeLand(
 export const landLabels: LandLabelPart = (draw, obstacles) => {
   const symbols = symbolsOf(draw);
   const { list, tooSmall } = landCandidates(draw, new Map(symbols.map((s) => [s.owner, s.box])));
-  const { placed, dropped } = placeLand(draw, list, obstacles, symbols, stampLoad(draw), peakLoad(draw));
+  const { placed, dropped } = placeLand(draw, list, obstacles, symbols, stampLoad(draw), peakLoad(draw), mountainBoxes(draw));
   return { placed, dropped: [...tooSmall, ...dropped] };
 };

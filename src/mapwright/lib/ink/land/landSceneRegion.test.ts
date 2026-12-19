@@ -1,3 +1,4 @@
+import { outOfLakes } from "@/mapwright/lib/ink/land/landLakes";
 import { describe, expect, it } from "vitest";
 import { landDrawOf } from "@/mapwright/lib/ink/land/landScene";
 import { landInput } from "@/mapwright/lib/ink/land/landSceneKit";
@@ -23,8 +24,8 @@ describe("a region's drawing", () => {
           const detail = landDetail(model, recipe, view);
           const draw = landDrawOf(landInput({ model, view, detail, seed }));
           expect(draw.grid).toBe(detail.grid);
-          expect(draw.coast).toBe(model.coast);
-          expect(draw.shoals).toBe(model.shoals);
+          expect(draw.coast).toEqual(outOfLakes(model.coast, model.lakes));
+          expect(draw.shoals).toEqual(model.shoals.map((lines) => outOfLakes(lines, model.lakes)));
           for (const river of model.rivers) {
             if (!river.sea || river.brook) continue;
             const [x, y] = river.points[river.points.length - 1];

@@ -97,6 +97,10 @@ export interface LandLake {
   id: string;
   /** The shore, a closed ring in metres, first point not repeated. */
   ring: Point[];
+  /** The islands: ground that stands out of its water, each a closed ring inside `ring`, wound the other way. */
+  islands: Point[][];
+  /** Only a lake large enough to letter has a name. */
+  name?: string;
   /** Metres above the sea: the surface, the height the bowl spills at. */
   level: number;
   /** Where the water leaves it, on the shore; null for a terminal lake and for one that drains where no river can follow. */

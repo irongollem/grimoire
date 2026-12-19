@@ -64,4 +64,4 @@ describe("what stands on a land, drawn", () => {
   });
 });
 
-const PINS: number[] = [3092343261, 2823983452, 1395985130];
+const PINS: number[] = [185708358, 486749341, 854715149];

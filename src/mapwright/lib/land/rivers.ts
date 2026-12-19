@@ -8,13 +8,15 @@
  */
 import { flood } from "@/mapwright/lib/flood";
 import { heightAt } from "@/mapwright/lib/land/grid";
-import { basinsOf, shoreOf, terminalsOf, type Basins } from "@/mapwright/lib/land/lakes";
+import { basinsOf, shoreOf, terminalsOf, type Basin, type Basins } from "@/mapwright/lib/land/lakes";
 import { seaOf } from "@/mapwright/lib/land/ocean";
 import { stemsOf } from "@/mapwright/lib/land/stems";
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { BIOME_INDEX } from "@/mapwright/lib/land/biome";
 import { riverName } from "@/mapwright/lib/land/names";
 import { nearestOnPolyline } from "@/mapwright/lib/polyline";
+import { stepOf } from "@/mapwright/lib/lattice";
+import { BASE_LOD } from "@/mapwright/lib/land/params";
 import type { LandGrid, LandRiver } from "@/mapwright/public/land";
 import type { Point, Seed } from "@/mapwright/public/types";
 
@@ -62,7 +64,9 @@ export interface Drainage {
 
 /** What one cell's own rain comes to: wetter is more, a desert and the ice are much less. */
 function rainOf(grid: LandGrid, i: number): number {
-  const base = 0.35 + 1.3 * grid.wetness[i];
+  // By area, so a coarser lattice (a draft's) gathers the same rivers.
+  const share = (grid.step / stepOf(BASE_LOD)) * (grid.step / stepOf(BASE_LOD));
+  const base = share * (0.35 + 1.3 * grid.wetness[i]);
   if (grid.biome[i] === BIOME_INDEX.sand) return base * 0.3;
   if (grid.warmth[i] < 0.15) return base * 0.6;
   return base;
@@ -107,15 +111,18 @@ export function drain(grid: LandGrid, seed: Seed): Drainage {
   let reached = fill(new Set());
   let basins = basinsOf(grid, sea, reached.cost, reached.from);
   // A bowl too big for one lake with an outlet is a terminal lake of its lowest nodes, and the land round it drains in.
-  const terminals = terminalsOf(grid, basins);
-  if (terminals.length > 0) {
-    const sinks = new Set(terminals.flatMap((basin) => basin.cells));
+  // Flooding again can show another such bowl, so it is done until there is none.
+  const held: Basin[] = [];
+  const sinks = new Set<number>();
+  for (let more = terminalsOf(grid, basins); more.length > 0; more = terminalsOf(grid, basins)) {
+    held.push(...more);
+    for (const basin of more) for (const cell of basin.cells) sinks.add(cell);
     reached = fill(sinks);
     basins = basinsOf(grid, sea, reached.cost, reached.from, sinks);
-    for (const basin of terminals) {
-      for (const cell of basin.cells) basins.of[cell] = basins.list.length;
-      basins.list.push(basin);
-    }
+  }
+  for (const basin of held) {
+    for (const cell of basin.cells) basins.of[cell] = basins.list.length;
+    basins.list.push(basin);
   }
 
   const flow = new Float32Array(size);
@@ -254,6 +261,39 @@ export function riverVertex(grid: LandGrid, seed: Seed, cell: number): Point {
   return [gx * step + jx, gy * step + jy];
 }
 
+/** Metres the ground between two nodes may stand above the upper one for a stream to cross it on the diagonal. */
+const DIAGONAL_RISE = 1;
+
+/**
+ * The chain without the corners of its staircases. The drainage steps four ways, so across a flat a stream turns at
+ * right angles; where the ground between the node before a corner and the node after it is no higher than the stream,
+ * it runs straight across.
+ */
+export function slanted(grid: LandGrid, cells: readonly number[]): number[] {
+  const { cols, height } = grid;
+  const out = cells.length > 0 ? [cells[0]] : [];
+  for (let k = 1; k < cells.length; k++) {
+    const corner = cells[k];
+    const next = cells[k + 1];
+    if (next !== undefined) {
+      const from = out[out.length - 1];
+      const across = next - from;
+      if (Math.abs(across) === cols + 1 || Math.abs(across) === cols - 1) {
+        // The two nodes beside the diagonal: bilinear ground along it never climbs while their mean is no higher than the start.
+        const beside = (height[corner] + height[from + next - corner]) / 2;
+        if (beside <= height[from] + DIAGONAL_RISE && height[next] <= height[from] + DIAGONAL_RISE) {
+          out.push(next);
+          k++;
+          continue;
+        }
+      }
+    }
+    out.push(corner);
+  }
+  // A short stream keeps its corners: cut, it would be a speck under the length a stream must have.
+  return out.length < 3 ? [...cells] : out;
+}
+
 /** Corner cutting that carries a number along with each vertex, the ends pinned. */
 export function smoothWithFlow(points: Point[], flows: number[], times: number): { points: Point[]; flow: number[] } {
   let p = points;
@@ -353,7 +393,9 @@ export function riversOf(grid: LandGrid, drainage: Drainage, seed: Seed): LandRi
   const idOf = (index: number): string => `${chains[index].brook ? "brook" : "river"}-${index}`;
 
   chains.forEach((chain, index) => {
-    const { cells } = chain;
+    // The last step into water stays as it is: the mouth is worked out from its two nodes.
+    const wet = chain.sea || chain.lake >= 0;
+    const cells = wet ? [...slanted(grid, chain.cells.slice(0, -1)), chain.cells[chain.cells.length - 1]] : slanted(grid, chain.cells);
     const points: Point[] = [];
     const flows: number[] = [];
     let carried = 0;

@@ -1,3 +1,4 @@
+import { outOfLakes } from "@/mapwright/lib/ink/land/landLakes";
 import { describe, expect, it } from "vitest";
 import { scaleFor } from "@/mapwright/lib/ink/furniture";
 import { BROOK_FULL_AT, BROOK_NONE_AT, riverOps, riverWidth, visibleRuns } from "@/mapwright/lib/ink/land/landLines";
@@ -152,8 +153,8 @@ describe("the coast on a finer window", () => {
     const view = { cx: x, cy: y, width: 60_000 };
     const fine = landDrawOf(landInput({ view, detail: { grid: window } }));
     expect(fine.grid).toBe(window);
-    expect(fine.coast).toBe(model.coast);
-    expect(fine.shoals).toBe(model.shoals);
+    expect(fine.coast).toEqual(outOfLakes(model.coast, model.lakes));
+    expect(fine.shoals).toEqual(model.shoals.map((lines) => outOfLakes(lines, model.lakes)));
     expect(digest(model)).toBe(before);
     // A window that does not hold the view is left unused.
     const small = groundOf(landGround(rolledLand()), { x0: x - 1000, y0: y - 1000, x1: x + 1000, y1: y + 1000 }, 8);

@@ -3,11 +3,12 @@ import { grown, overlaps } from "@/mapwright/lib/ink/collide";
 import { fieldOf } from "@/mapwright/lib/ink/land/landStampKit";
 import { proceduralFurniture } from "@/mapwright/lib/ink/furniture";
 import { landLabelOps, placeSize } from "@/mapwright/lib/ink/land/landLabelKit";
-import { byTurn, landCandidates } from "@/mapwright/lib/ink/land/landLabelCandidates";
+import { REALM_LEAST, byTurn, landCandidates } from "@/mapwright/lib/ink/land/landLabelCandidates";
 import type { LandCandidate } from "@/mapwright/lib/ink/land/landLabelCandidates";
 import { landLabels, placeLand, symbolsOf } from "@/mapwright/lib/ink/land/landLabels";
 import { buildLandScene, landDrawOf } from "@/mapwright/lib/ink/land/landScene";
 import { landInput, landOptions, testLand, withRealms } from "@/mapwright/lib/ink/land/landSceneKit";
+import { mountainBoxes } from "@/mapwright/lib/ink/land/landMountains";
 import { nearness } from "@/mapwright/lib/ink/land/landLabelKit";
 import { tierAt } from "@/mapwright/lib/ink/land/landStampKit";
 import type { LandSceneInput } from "@/mapwright/lib/ink/land/landTypes";
@@ -98,7 +99,9 @@ describe("a name is never squashed", () => {
       const wanted = new Map(landCandidates(draw, new Map(symbols.map((s) => [s.owner, s.box]))).list.map((c) => [c.id, c.font.size]));
       expect(placed.length).toBeGreaterThan(5);
       for (const label of placed) {
-        expect(label.font.size).toBe(wanted.get(label.id));
+        // A realm's name alone may be set smaller, to stand clear of the mountains; never under the least it may be.
+        if (label.kind === "realm") expect(label.font.size).toBeGreaterThanOrEqual(REALM_LEAST);
+        else expect(label.font.size).toBe(wanted.get(label.id));
         expect(label.font.size).toBeGreaterThanOrEqual(8);
       }
     }
@@ -164,6 +167,19 @@ describe("a name is where the year has put what it names", () => {
 
 describe("realm names", () => {
   const realmed = withRealms(testLand());
+
+  it("lie across no mountain stamp", () => {
+    // Bug: a realm's name lettered over a range, hundreds of letters on peaks (60 stamps under one name on seed 7).
+    for (const seed of [1, 7, 42]) {
+      const { draw, placed } = lettered({ ...landFor(seed, WHOLE) });
+      const realms = placed.filter((label) => label.kind === "realm");
+      expect(realms.length, `seed ${seed}`).toBeGreaterThan(1);
+      const stamps = mountainBoxes(draw);
+      for (const label of realms) {
+        expect(stamps.filter((stamp) => label.boxes.some((box) => overlaps(box, stamp))), `${label.text} of seed ${seed}`).toEqual([]);
+      }
+    }
+  });
 
   it("are drawn unless the zoning is off, and the border still is", () => {
     // Bug: a zoning switch that hides the border and leaves the name, or the other way about.

@@ -18,8 +18,9 @@ import { angleOf, direction } from "@/mapwright/lib/trig";
 const SLICE = join(import.meta.dirname, "..");
 
 /** What the language leaves to the engine, or what differs from one run to the next. */
+// (`crypto.subtle.digest` is let through: it answers the same bytes the same way everywhere.)
 const BANNED =
-  /Math\.(random|sin|cos|tan|asin|acos|atan2?|sinh|cosh|tanh|asinh|acosh|atanh|exp|expm1|log|log1p|log2|log10|pow|cbrt|hypot)\b|Math\s*\[|\{[^{}]*\}\s*=\s*Math\b|\*\*|\bDate\b|\bperformance\.|\blocaleCompare\b|\bIntl\b|\bcrypto\b/g;
+  /Math\.(random|sin|cos|tan|asin|acos|atan2?|sinh|cosh|tanh|asinh|acosh|atanh|exp|expm1|log|log1p|log2|log10|pow|cbrt|hypot)\b|Math\s*\[|\{[^{}]*\}\s*=\s*Math\b|\*\*|\bDate\b|\bperformance\.|\blocaleCompare\b|\bIntl\b|\bcrypto\b(?!\.subtle\.digest\()/g;
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -82,40 +83,40 @@ function landDigests(seed: number) {
 
 /** Neither land has a ruin (only a pin makes one), so `ruins` is the digest of nothing in both. */
 const PINNED_LAND_7 = {
-  height: 392719935,
-  biome: 552021640,
-  realm: 296951077,
-  rivers: 3120207730,
-  lakes: 2595879110,
-  coast: 63964784,
-  settlements: 1179420550,
-  roads: 233445227,
-  borders: 3847999880,
-  realms: 3037709345,
-  passes: 2768954044,
+  height: 2989846708,
+  biome: 3982199925,
+  realm: 1858653528,
+  rivers: 2231219942,
+  lakes: 3758378224,
+  coast: 1682723964,
+  settlements: 3912237253,
+  roads: 3845352505,
+  borders: 4168286419,
+  realms: 2504546921,
+  passes: 2808065244,
   ruins: 2166136261,
-  hamlets: 631902457,
-  tracks: 244590727,
-  fields: 288665920,
-  brooks: 890895901,
+  hamlets: 4152967253,
+  tracks: 481861018,
+  fields: 527490070,
+  brooks: 2231552420,
 };
 const PINNED_LAND_11 = {
-  height: 2698443685,
-  biome: 326690101,
-  realm: 1635036344,
-  rivers: 2106714777,
-  lakes: 1457377406,
-  coast: 631272862,
-  settlements: 1464429371,
-  roads: 1603033537,
-  borders: 2216564292,
-  realms: 2989733888,
-  passes: 1891169025,
+  height: 2308463589,
+  biome: 1213033816,
+  realm: 3114573349,
+  rivers: 3516008855,
+  lakes: 2706859550,
+  coast: 2876904175,
+  settlements: 2458691670,
+  roads: 4042288200,
+  borders: 3505614370,
+  realms: 4091900764,
+  passes: 12363374,
   ruins: 2166136261,
-  hamlets: 1089698506,
-  tracks: 412765380,
-  fields: 3301650401,
-  brooks: 3763651557,
+  hamlets: 2164134111,
+  tracks: 2486788510,
+  fields: 2304928541,
+  brooks: 3768798697,
 };
 
 const terrain = compileTerrain({

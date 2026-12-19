@@ -10,8 +10,8 @@ import { fontsFor } from "@/mapwright/lib/ink/fonts";
 import { proceduralFurniture } from "@/mapwright/lib/ink/furniture";
 import { fadeMask, grainTile, granulationTile, paperOps } from "@/mapwright/lib/ink/groundWash";
 import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
-import { dryDraw, lakeOps } from "@/mapwright/lib/ink/land/landLakes";
-import { landGroundWash } from "@/mapwright/lib/ink/land/landGroundWash";
+import { dryDraw, lakeOps, lakesAsLand, outOfLakes } from "@/mapwright/lib/ink/land/landLakes";
+import { LAND_CELL, landGroundWash } from "@/mapwright/lib/ink/land/landGroundWash";
 import { landLabelOps } from "@/mapwright/lib/ink/land/landLabelKit";
 import { landLabels, landRoads, landSettlements, landStamps } from "@/mapwright/lib/ink/land/landHooks";
 import { borderOps, coastOps, riverOps } from "@/mapwright/lib/ink/land/landLines";
@@ -54,8 +54,8 @@ export function landDrawOf(input: LandSceneInput): LandDraw {
   return {
     model,
     grid: finer ?? model.grid,
-    coast: model.coast,
-    shoals: model.shoals,
+    coast: outOfLakes(model.coast, model.lakes),
+    shoals: model.shoals.map((lines) => outOfLakes(lines, model.lakes)),
     growth,
     detail: input.detail,
     view,
@@ -117,7 +117,7 @@ export function buildLandScene(input: LandSceneInput): InkScene {
   if (options.furniture) proceduralFurniture.draw(sink, plan, hand, draw.pen, mood.tones.rubric, paint.ground ? mood.pigment("green") : null);
 
   const realms = new Set(model.realms.filter((realm) => realm.born <= growth).map((realm) => realm.id));
-  const ground = parts.base ? landGroundWash({ grid, base: model.grid, realms, zoning: options.zoning, sheet, paint, mood }) : null;
+  const ground = parts.base ? landGroundWash({ cell: input.quality === "draft" ? LAND_CELL * 2 : LAND_CELL, grid: lakesAsLand(grid, model.lakes), base: model.grid, realms, zoning: options.zoning, sheet, paint, mood }) : null;
   return {
     width: size.width,
     height: size.height,

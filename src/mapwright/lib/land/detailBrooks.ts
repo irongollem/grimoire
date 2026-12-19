@@ -10,7 +10,7 @@
 import { BROOKS_FLOOR, BROOKS_FULL, BROOKS_WIDTH, densityAt } from "@/mapwright/lib/land/detailParams";
 import { heightAt } from "@/mapwright/lib/land/grid";
 import { latticeOf, nodeOf, nodeX, nodeY } from "@/mapwright/lib/land/nodes";
-import { BROOK_FLOW, drain, joinOf, riverVertex, SMOOTHING, smoothWithFlow, spillsOf, waterMouth, type Drainage } from "@/mapwright/lib/land/rivers";
+import { BROOK_FLOW, drain, joinOf, riverVertex, slanted, SMOOTHING, smoothWithFlow, spillsOf, waterMouth, type Drainage } from "@/mapwright/lib/land/rivers";
 import type { LandGrid, LandRiver } from "@/mapwright/public/land";
 import type { Point, Rect, Seed } from "@/mapwright/public/types";
 
@@ -191,8 +191,9 @@ export function brooksOf(grid: LandGrid, rivers: readonly LandRiver[], seed: See
     const known = built.get(index);
     if (known) return known;
     const chain = chains[index];
-    const points: Point[] = chain.cells.map((cell) => riverVertex(grid, seed, cell));
-    const flows = chain.cells.map((cell) => flow[cell]);
+    const course = slanted(grid, chain.cells);
+    const points: Point[] = course.map((cell) => riverVertex(grid, seed, cell));
+    const flows = course.map((cell) => flow[cell]);
     // A brook below a lake starts at the lake's spill, on its shore.
     const spill = basin.spills.get(chain.cells[0]);
     const outflow = spill === undefined ? null : basins.list[spill].outflow;

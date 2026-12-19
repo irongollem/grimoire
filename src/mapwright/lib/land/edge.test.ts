@@ -4,6 +4,7 @@ import { groundOf } from "@/mapwright/lib/land/grid";
 import { landGround } from "@/mapwright/lib/land/ground";
 import { rolledLand } from "@/mapwright/lib/land/landKit";
 import { BASE_LOD, LAND_GRID_RECT, SHEET_H, SHEET_W } from "@/mapwright/lib/land/params";
+import { breakStraights } from "@/mapwright/lib/land/straight";
 import { LAND_SHEET, type LandGrid } from "@/mapwright/public/land";
 import type { Point } from "@/mapwright/public/types";
 
@@ -127,11 +128,15 @@ function longestRuled(line: readonly Point[]): number {
 }
 
 describe("the coast", () => {
-  it("is ruler-straight nowhere: no stretch within 3 km of a straight line for more than 70 km, even where the land meets the rim", () => {
-    // Bug: the rim's clamp cutting the land off along a line, so a coast ran 76 to 380 km dead straight (and 233 km on seed 42's south).
+  it("is ruler-straight nowhere: no stretch within 3 km of a straight line for more than 34 km, even where the land meets the rim", () => {
+    // Bug: the rim's clamp cutting the land off along a line, so a coast ran 76 to 380 km dead straight, and 41 to 64 km
+    // stretches the noise alone left ruled.
     for (const seed of SEEDS) {
-      const worst = Math.max(...coastOf(baseOf(seed, MID)).map(longestRuled));
-      expect(worst / 1000, `seed ${seed}`).toBeLessThan(70);
+      const base = baseOf(seed, MID);
+      const grid = { ...base, height: base.height.slice(), ridge: base.ridge.slice(), warmth: base.warmth.slice(), wetness: base.wetness.slice(), biome: base.biome.slice(), cover: base.cover.slice(), shore: base.shore.slice(), edge: base.edge.slice() };
+      breakStraights(grid, seed);
+      const worst = Math.max(...coastOf(grid).map(longestRuled));
+      expect(worst / 1000, `seed ${seed}`).toBeLessThan(34);
     }
   });
 
