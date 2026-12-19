@@ -45,144 +45,146 @@
       screen edge. The row is always there (Reveal is on every place), so the
       header is still one fixed height per width.
     -->
-    <div class="flex min-h-14 flex-wrap items-start gap-3 sm:flex-nowrap">
-      <!--
-        The size must live on a wrapper, not on FocalImage itself: its root is
-        `w-full h-full` and is not run through `cn()`, so a size class passed in
-        does not override — it merely coexists, and `w-full` wins. This is a
-        sigil or coat of arms, not the location's map; unconstrained it fills the
-        pane and pushes every child row out of view.
-      -->
-      <div
-        v-if="!lowArt"
-        class="h-14 w-14 shrink-0 overflow-hidden rounded-md"
-        :style="{ backgroundColor: LOCATION_TYPE_COLORS[location.location_type] + '22' }"
-      >
-        <FocalImage
-          :src="location.image_url"
-          :alt="location.name"
-          format="portrait"
-          :render-width="200"
-          :focal-point="null"
-          :placeholder="placeholderUrl('location')"
-          record
-          class="h-full w-full object-cover"
-        />
-      </div>
-      <div class="min-w-0 flex-1">
-        <h2 class="truncate text-heading font-bold text-foreground">
-          {{ location.name || "Unnamed Location" }}
-        </h2>
-        <!-- "Ashmouth Undercroft · three levels" (#868, frame 06) — only
-             when this site actually stacks levels; a lone site says nothing
-             about levels at all. On its own line rather than an em-dash
-             beside the name, which would fight the truncating title for
-             room on a narrow pane. -->
-        <p v-if="levelsSuffix" class="text-caption text-muted-foreground">{{ levelsSuffix }}</p>
-        <div class="mt-0.5 flex flex-wrap items-center gap-1.5">
-          <span
-            class="rounded px-1.5 py-0.5 text-label font-bold"
-            :style="{
-              backgroundColor: LOCATION_TYPE_COLORS[location.location_type] + '22',
-              color: LOCATION_TYPE_COLORS[location.location_type],
-            }"
-          >
-            {{ LOCATION_TYPE_LABELS[location.location_type] }}
-          </span>
-          <span v-if="outOfEra" class="flex items-center gap-1 text-caption text-muted-foreground italic">
-            <IconClock class="h-3 w-3 shrink-0" />{{ eraLabel }}
-          </span>
-          <!--
-            Tags belong beside the type, not after the child list: below a long
-            set of tier groups they are past the fold and read as debris.
-          -->
-          <TagChip v-for="tag in shownTags" :key="tag">{{ tag }}</TagChip>
-          <!--
-            "Dungeon · tithe · flooded · [quest icon] 2 quests staged here"
-            (#868, frame 02) — a beat staged at this place OR any of its
-            rooms, so a DM scanning the Atlas sees a quest is waiting here
-            before exploring it. Silent at zero: most places never
-            carry a staged beat, and an always-on "0 quests" would be noise
-            on every other row.
-          -->
-          <span
-            v-if="stagedQuestCount > 0"
-            class="flex items-center gap-1 text-caption text-muted-foreground"
-          >
-            <IconQuest class="h-3 w-3 shrink-0" aria-hidden="true" />
-            {{ stagedQuestCount }} quest{{ stagedQuestCount === 1 ? "" : "s" }} staged here
-          </span>
-          <!-- Low art (#1179): the place's own picture waits behind a button; the sigil box above is gone. -->
-          <PortraitOnRequest v-if="lowArt" :src="location.image_url" :alt="location.name" label="Picture" />
+    <div class="@container">
+      <div class="flex min-h-14 flex-wrap items-start gap-3 @xl:flex-nowrap">
+        <!--
+          The size must live on a wrapper, not on FocalImage itself: its root is
+          `w-full h-full` and is not run through `cn()`, so a size class passed in
+          does not override — it merely coexists, and `w-full` wins. This is a
+          sigil or coat of arms, not the location's map; unconstrained it fills the
+          pane and pushes every child row out of view.
+        -->
+        <div
+          v-if="!lowArt"
+          class="h-14 w-14 shrink-0 overflow-hidden rounded-md"
+          :style="{ backgroundColor: LOCATION_TYPE_COLORS[location.location_type] + '22' }"
+        >
+          <FocalImage
+            :src="location.image_url"
+            :alt="location.name"
+            format="portrait"
+            :render-width="200"
+            :focal-point="null"
+            :placeholder="placeholderUrl('location')"
+            record
+            class="h-full w-full object-cover"
+          />
         </div>
-      </div>
-      <!--
-        No Build and no Open: the pane renders the same body as the detail
-        page did, and the map has its own tab (#1125). What is left up here
-        is Reveal, ambience, Explore (a site's alone) and Details (the Edit
-        form: name, description, type, and which floor this is).
-      -->
-      <!--
-        Below sm this is its own full-width row of 44px thumb targets
-        (`size="md"`), stretched so Reveal — whose size its own primitive owns
-        — grows to the same height as the rest. Above sm it is the compact row
-        beside the name it always was.
-      -->
-      <div class="flex w-full shrink-0 items-stretch gap-2 sm:w-auto sm:items-center sm:gap-1.5">
+        <div class="min-w-0 flex-1">
+          <h2 class="truncate text-heading font-bold text-foreground">
+            {{ location.name || "Unnamed Location" }}
+          </h2>
+          <!-- "Ashmouth Undercroft · three levels" (#868, frame 06) — only
+               when this site actually stacks levels; a lone site says nothing
+               about levels at all. On its own line rather than an em-dash
+               beside the name, which would fight the truncating title for
+               room on a narrow pane. -->
+          <p v-if="levelsSuffix" class="text-caption text-muted-foreground">{{ levelsSuffix }}</p>
+          <div class="mt-0.5 flex flex-wrap items-center gap-1.5">
+            <span
+              class="rounded px-1.5 py-0.5 text-label font-bold"
+              :style="{
+                backgroundColor: LOCATION_TYPE_COLORS[location.location_type] + '22',
+                color: LOCATION_TYPE_COLORS[location.location_type],
+              }"
+            >
+              {{ LOCATION_TYPE_LABELS[location.location_type] }}
+            </span>
+            <span v-if="outOfEra" class="flex items-center gap-1 text-caption text-muted-foreground italic">
+              <IconClock class="h-3 w-3 shrink-0" />{{ eraLabel }}
+            </span>
+            <!--
+              Tags belong beside the type, not after the child list: below a long
+              set of tier groups they are past the fold and read as debris.
+            -->
+            <TagChip v-for="tag in shownTags" :key="tag">{{ tag }}</TagChip>
+            <!--
+              "Dungeon · tithe · flooded · [quest icon] 2 quests staged here"
+              (#868, frame 02) — a beat staged at this place OR any of its
+              rooms, so a DM scanning the Atlas sees a quest is waiting here
+              before exploring it. Silent at zero: most places never
+              carry a staged beat, and an always-on "0 quests" would be noise
+              on every other row.
+            -->
+            <span
+              v-if="stagedQuestCount > 0"
+              class="flex items-center gap-1 text-caption text-muted-foreground"
+            >
+              <IconQuest class="h-3 w-3 shrink-0" aria-hidden="true" />
+              {{ stagedQuestCount }} quest{{ stagedQuestCount === 1 ? "" : "s" }} staged here
+            </span>
+            <!-- Low art (#1179): the place's own picture waits behind a button; the sigil box above is gone. -->
+            <PortraitOnRequest v-if="lowArt" :src="location.image_url" :alt="location.name" label="Picture" />
+          </div>
+        </div>
         <!--
-          Reveal sits beside Details because revealing is not editing: it
-          is the thing a DM does mid-session, and it should never cost a trip
-          through the full edit form.
+          No Build and no Open: the pane renders the same body as the detail
+          page did, and the map has its own tab (#1125). What is left up here
+          is Reveal, ambience, Explore (a site's alone) and Details (the Edit
+          form: name, description, type, and which floor this is).
         -->
-        <LocationRevealControl :location="location" />
-        <PresentControl kind="location" :id="location.id" size="sm" />
         <!--
-          This place's ambience, on request; it keeps playing after the DM
-          selects another place or leaves the Atlas entirely (see
-          useAmbiencePlayback). Icon-only: the pane is as wide as the tree
-          leaves it, and with Reveal, Explore and Details beside it a
-          labelled button squeezed the place's own name to three letters.
-          The tooltip names the scene, and `active` shows it is playing.
+          In a narrow pane (a phone, or a tablet beside the tree) this is its own
+          full-width row, so the buttons never squeeze the name out. In a wide one
+          it sits compact beside the name. Stretched in the row so Reveal, whose
+          size its own primitive owns, grows to the same height as the rest.
         -->
-        <AppButton
-          v-if="previewAmbience"
-          variant="outline"
-          :size="actionSize"
-          :icon="previewing ? IconStop : IconMusicNote"
-          icon-size="md"
-          :active="previewing"
-          :aria-label="previewing ? 'Stop ambience' : 'Play ambience'"
-          :tooltip="previewTooltip"
-          class="max-sm:flex-1"
-          @click="previewing ? stopPreview() : startPreview()"
-        />
-        <!-- Exploring (#1125 decision 9): the Play screen, with the party walking
-             this site's map. Only a site has anything to explore. -->
-        <AppButton
-          v-if="isSite"
-          variant="outline"
-          :size="actionSize"
-          :icon="IconPlay"
-          icon-size="md"
-          label="Explore"
-          aria-label="Explore"
-          tooltip="Explore this site at the table"
-          collapse-label-on-mobile
-          class="max-sm:flex-1"
-          @click="openExplore"
-        />
-        <AppButton
-          variant="outline"
-          :size="actionSize"
-          :icon="IconEdit"
-          icon-size="md"
-          label="Details"
-          aria-label="Details"
-          tooltip="Details"
-          collapse-label-on-mobile
-          class="max-sm:flex-1"
-          @click="openEdit"
-        />
+        <div class="flex w-full shrink-0 items-stretch gap-2 @xl:w-auto @xl:items-center @xl:gap-1.5">
+          <!--
+            Reveal sits beside Details because revealing is not editing: it
+            is the thing a DM does mid-session, and it should never cost a trip
+            through the full edit form.
+          -->
+          <LocationRevealControl :location="location" />
+          <PresentControl kind="location" :id="location.id" size="sm" />
+          <!--
+            This place's ambience, on request; it keeps playing after the DM
+            selects another place or leaves the Atlas entirely (see
+            useAmbiencePlayback). Icon-only: the pane is as wide as the tree
+            leaves it, and with Reveal, Explore and Details beside it a
+            labelled button squeezed the place's own name to three letters.
+            The tooltip names the scene, and `active` shows it is playing.
+          -->
+          <AppButton
+            v-if="previewAmbience"
+            variant="outline"
+            :size="actionSize"
+            :icon="previewing ? IconStop : IconMusicNote"
+            icon-size="md"
+            :active="previewing"
+            :aria-label="previewing ? 'Stop ambience' : 'Play ambience'"
+            :tooltip="previewTooltip"
+            class="max-sm:flex-1"
+            @click="previewing ? stopPreview() : startPreview()"
+          />
+          <!-- Exploring (#1125 decision 9): the Play screen, with the party walking
+               this site's map. Only a site has anything to explore. -->
+          <AppButton
+            v-if="isSite"
+            variant="outline"
+            :size="actionSize"
+            :icon="IconPlay"
+            icon-size="md"
+            label="Explore"
+            aria-label="Explore"
+            tooltip="Explore this site at the table"
+            collapse-label-on-mobile
+            class="max-sm:flex-1"
+            @click="openExplore"
+          />
+          <AppButton
+            variant="outline"
+            :size="actionSize"
+            :icon="IconEdit"
+            icon-size="md"
+            label="Details"
+            aria-label="Details"
+            tooltip="Details"
+            collapse-label-on-mobile
+            class="max-sm:flex-1"
+            @click="openEdit"
+          />
+        </div>
       </div>
     </div>
 
@@ -235,6 +237,7 @@
           :location="location"
           :index="index"
           :children="children"
+          :map="map"
           @select="$emit('select', $event)"
           @descend="$emit('select', $event)"
         />
@@ -336,6 +339,7 @@ import TabBar from "@/components/common/controls/TabBar.vue";
 import AtlasRecentPlaces from "@/components/locations/atlas/AtlasRecentPlaces.vue";
 import AtlasScaleRail from "@/components/locations/atlas/AtlasScaleRail.vue";
 import AtlasSiteMapMode from "@/components/locations/atlas/AtlasSiteMapMode.vue";
+import { usePlaceMap } from "@/mapwright/public/usePlaceMap";
 import PlaceMapEmpty from "@/components/locations/atlas/PlaceMapEmpty.vue";
 import AtlasPlacePicture from "@/components/locations/atlas/AtlasPlacePicture.vue";
 import AtlasTreeRow from "@/components/locations/atlas/AtlasTreeRow.vue";
@@ -461,7 +465,9 @@ function stopPreview(): void {
 // Which image layers this place actually has, for the Show bar's Picture and
 // Drawing pills (#884). `buildMapStack` is the one reader of the stack's
 // columns; this is that answer narrowed to two booleans.
-const mapStack = computed(() => buildMapStack(location));
+// The place's map as shown: for a window on an ancestor's map, drawn from that.
+const map = usePlaceMap(() => location);
+const mapStack = computed(() => buildMapStack(map.shown.value));
 const siteImageLayers = computed(() => ({ picture: !!mapStack.value.picture, drawing: !!mapStack.value.drawing }));
 /** The Overview's thumbnail: the drawing or the picture. A blank grid has no
  *  image to show, so it gets no thumbnail. */
@@ -534,7 +540,7 @@ const occupied = computed<ReadonlySet<LocationTier>>(() =>
  * Battle maps are excluded on purpose — they are tactical encounter art, not
  * geography, and the Atlas is not where a DM goes looking for one.
  */
-const hasMap = computed(() => hasAnyMapLayer(location) && !location?.is_battle_map);
+const hasMap = computed(() => (hasAnyMapLayer(map.shown.value) || map.isWindow.value) && !location?.is_battle_map);
 
 const outOfEra = computed(() =>
   location ? isLocationOutOfEra(location, todayYear) : false,

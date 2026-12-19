@@ -26,6 +26,7 @@ import {
 import { parseDrawn } from "@/mapwright/public/drawnShape";
 import { parseHouse } from "@/mapwright/public/houseShape";
 import { parseLandMapRecipe, type LandMapRecipe } from "@/mapwright/public/landRecipe";
+import { parseWindow, type WindowRecipe } from "@/mapwright/public/windowRecipe";
 import { MAX_COORD, MAX_TEXT, isCoord, isLock, isNumber, isPoint, isText } from "@/mapwright/public/lockShape";
 import {
   MAX_PATHS,
@@ -300,7 +301,9 @@ export function fitsStorage(recipe: MapRecipe): boolean {
  * A recipe from a backup or a bundle as it may be inserted: read through the parser, its places renamed, or null.
  * A raw value the column refuses would fail the whole batch of places.
  */
-export function importableRecipe(raw: unknown, to: (id: string) => string | null): MapRecipe | null {
+export function importableRecipe(raw: unknown, to: (id: string) => string | null): MapRecipe | WindowRecipe | null {
+  const window = parseWindow(raw);
+  if (window) return { maker: "window", window };
   const parsed = parseMapRecipe(raw);
   if (!parsed) return null;
   const renamed = mapRecipePlaces(parsed, to) as MapRecipe;

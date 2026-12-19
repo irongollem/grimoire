@@ -102,6 +102,8 @@ export interface ZoomPlan {
   origin: string;
   /** The location to select once the motion lands. */
   targetId: string;
+  /** How far the parent is magnified at the hand-over, where the child's ground is known (a window). */
+  scale?: number;
 }
 
 /**
@@ -157,6 +159,7 @@ export function planDescent(
    *  traced shape's own centroid, from `regionOrigin` below, rather than a
    *  pin's point. Falls back to the pin-anchor rule when omitted. */
   origin?: string,
+  scale?: number,
 ): ZoomPlan | null {
   if (!parent || !child || !canZoomBetween(parent, child)) return null;
   return {
@@ -165,6 +168,7 @@ export function planDescent(
     to: buildMapStack(child),
     origin: origin ?? anchorOrigin(parent, child.id),
     targetId: child.id,
+    scale,
   };
 }
 
@@ -201,14 +205,17 @@ export function regionOrigin(
 export function planAscent(
   child: ZoomEnd | null | undefined,
   parent: ZoomParent | null | undefined,
+  origin?: string,
+  scale?: number,
 ): ZoomPlan | null {
   if (!child || !parent || !canZoomBetween(parent, child)) return null;
   return {
     direction: "out",
     from: buildMapStack(child),
     to: buildMapStack(parent),
-    origin: anchorOrigin(parent, child.id),
+    origin: origin ?? anchorOrigin(parent, child.id),
     targetId: parent.id,
+    scale,
   };
 }
 

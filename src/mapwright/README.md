@@ -10,7 +10,25 @@ A place holds a town or a land (`MapRecipe`, told apart by `maker`; `generatorFo
 Outside the screens of one maker, read it with `parseMapRecipe` and `recipePins`, never the town's parser alone.
 
 `public/types.ts` holds the stored and shared shapes (seed, points, views, strokes, pins, growth time) and
-`public/town.ts` the town recipe and model. Outside the slice, the Atlas and campaign import use `public/placeRecipe.ts`.
+`public/town.ts` the town recipe and model. Outside the slice, the Atlas and campaign import use `public/placeRecipe.ts`, and the Atlas `public/usePlaceMap.ts` and
+`public/window.ts`.
+
+## Windows (decision 7)
+
+A child of a land (a region) or a district of a town can store only where it looks:
+`map_recipe = { maker: "window", window: { cx, cy, width } }`, in the ancestor's metres. The ancestor is the nearest
+one with a rolled and kept map that the same maker draws (`public/window.ts`, `windowHost`); nothing else is stored,
+and the database clears a window when its place is moved. A window has no picture: each DM's device draws it
+(`public/windowPicture.ts`, cached by what it is drawn from).
+
+**`public/usePlaceMap.ts` is how a surface reads a place's map.** `usePlaceMap(place)` gives `{ picture, pins, scale }`
+and `shown` (the place with `map_url`, `map_pins` and `map_scale` as they are shown) for any place, window or not, and
+`writePins`, which writes a window's pins to the ancestor. An Atlas surface takes these and never the columns for
+display; writes of a picture still go to the place itself, and a picture of its own replaces the window.
+`useWindowHost` says whether a place can be a window, `peekWindow` draws a child window ahead of a zoom into it.
+
+Roll a map on a window opens the ancestor framed on it (`composables/useInkPreview.ts`, `Lens`): marks are kept on
+the ancestor, and `?own=1` rolls a map for the place itself instead.
 
 ## Space and detail
 

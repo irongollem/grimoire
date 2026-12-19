@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { reactive } from "vue";
-import { generatorFor, importableRecipe, mapRecipePlaces, offersGeneratedMap, parseMapRecipe, parsePlaceRecipe, recipePins, storedRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
+import { generatorFor, importableRecipe, mapRecipePlaces, offersGeneratedMap, parseMapRecipe, parsePlaceRecipe, recipePins, storedRecipe, type MapRecipe, type PlaceRecipe } from "@/mapwright/public/placeRecipe";
 
 const stroke = { id: "s", kind: "river", paths: [[[0, 0], [1, 1]]], radius: 4 };
 const pin = { id: "p", kind: "temple", x: 1, y: 2, locationId: "loc-a" };
@@ -202,7 +202,7 @@ describe("a land recipe", () => {
   it("survives a campaign import with its places renamed (bug: a restored world loses its map)", () => {
     const out = importableRecipe(raw, (id) => `new-${id}`)!;
     expect(out.maker).toBe("land");
-    expect(recipePins(out)[0]).toMatchObject({ x: 90_000, locationId: "new-l1" });
+    expect(recipePins(out as MapRecipe)[0]).toMatchObject({ x: 90_000, locationId: "new-l1" });
   });
 
   it("is stored as it is, having no town name to strip (bug: Keep throws on a land)", () => {

@@ -11,6 +11,15 @@ import type { View } from "@/mapwright/public/types";
 export type InkQuality = "draft" | "final";
 export type InkOutput = "bitmap" | "png";
 
+/**
+ * A window on this map (decision 7): what the screen looks at and letters. It changes nothing that is kept, so the
+ * kept picture is framed and named as without it.
+ */
+export interface Lens {
+  view: View;
+  name: string;
+}
+
 const KEEP_PIXEL_RATIO = 2;
 
 /** A draft is quick, the kept picture is sharp on any screen, and the rest matches this one. */

@@ -71,3 +71,10 @@ describe("deriveBareRecords", () => {
     expect(result.total).toBe(10);
   });
 });
+
+describe("a place that is a window on another map", () => {
+  it("has a map, so it is not bare", () => {
+    // Bug: a district shown on its town's map nagged as a place with nothing.
+    expect(deriveBareRecords([], [place("a", { map_maker: "window" }), place("b")]).rows.map((r) => r.id)).toEqual(["b"]);
+  });
+});

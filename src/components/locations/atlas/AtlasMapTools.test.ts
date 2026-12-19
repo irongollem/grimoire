@@ -4,8 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AtlasMapTools from "./AtlasMapTools.vue";
 import type { MapTool } from "@/lib/locations/mapTool";
 
-const mocks = vi.hoisted(() => ({ push: vi.fn(), setPicture: vi.fn(), removePicture: vi.fn(), setBattleMap: vi.fn() }));
+const mocks = vi.hoisted(() => ({ update: vi.fn(), push: vi.fn(), setPicture: vi.fn(), removePicture: vi.fn(), setBattleMap: vi.fn() }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: mocks.push }) }));
+vi.mock("@/composables/locations/useLocations", () => ({ useUpdateLocation: () => ({ mutateAsync: mocks.update }) }));
+vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: vi.fn(), fromError: String }) }));
 vi.mock("@/composables/locations/usePlacePicture", () => ({
   usePlacePicture: () => ({
     busy: ref(false),

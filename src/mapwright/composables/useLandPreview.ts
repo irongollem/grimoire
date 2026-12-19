@@ -7,8 +7,9 @@
  * part of it, so the kept picture is always today's.
  */
 import { randomSeed } from "@/lib/utils";
-import { inkPixelRatio, useInkPreview, type InkOutput, type InkQuality } from "@/mapwright/composables/useInkPreview";
+import { inkPixelRatio, useInkPreview, type InkOutput, type InkQuality, type Lens } from "@/mapwright/composables/useInkPreview";
 import { SHEET_HEIGHT, SHEET_WIDTH, type Culture, type Hand, type MapUnits, type Mood, type Paint } from "@/mapwright/public/ink";
+import { landOptions } from "@/mapwright/lib/place/inkOptions";
 import type { LandRenderResult } from "@/mapwright/public/inkClient";
 import type { LandMapRecipe } from "@/mapwright/public/landRecipe";
 import type { LandRecipe, Zoning } from "@/mapwright/public/land";
@@ -18,10 +19,12 @@ export interface LandOpening {
   /** The land's name as lettered on the map; null letters the one the generator gave it. */
   name: string | null;
   units: MapUnits;
+  lens?: Lens | null;
 }
 
 export function useLandPreview(canvas: () => HTMLCanvasElement | null) {
   let name: string | null = null;
+  let lens: Lens | null = null;
   /** The window on the sheet; null shows the whole land. */
   let framed: View | null = null;
   /** The growth of the year being looked at; null is the recipe's own. Only the picture on screen shows it. */
@@ -37,23 +40,13 @@ export function useLandPreview(canvas: () => HTMLCanvasElement | null) {
   function job(of: LandMapRecipe, output: InkOutput, quality: InkQuality) {
     // Keep always keeps today's land.
     const then = output === "bitmap" ? past : null;
+    const through = output === "png" ? null : lens;
     return {
       recipe: then === null ? of.land : { ...of.land, growth: then },
-      options: {
-        hand: of.hand,
-        paint: of.paint,
-        mood: of.mood,
-        culture: of.culture,
-        zoning: of.zoning,
-        units: units.value,
-        labels: true,
-        furniture: true,
-        pins: [],
-        title: name === null ? {} : { name },
-      },
+      options: landOptions(of, { units: units.value, name: through?.name ?? name }),
       size: { width: SHEET_WIDTH, height: SHEET_HEIGHT },
       pixelRatio: inkPixelRatio(output, quality),
-      view: framed,
+      view: through?.view ?? framed,
       output,
       quality,
     };
@@ -70,6 +63,7 @@ export function useLandPreview(canvas: () => HTMLCanvasElement | null) {
   function open(next: LandMapRecipe, opening: LandOpening) {
     close();
     name = opening.name;
+    lens = opening.lens ?? null;
     framed = next.keptView ?? null;
     ink.show(next, opening.units);
   }

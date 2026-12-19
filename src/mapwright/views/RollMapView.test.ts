@@ -7,14 +7,21 @@ import RollMapView from "@/mapwright/views/RollMapView.vue";
 const env = vi.hoisted(() => ({
   place: null as unknown as { value: Record<string, unknown> | undefined },
   pending: null as unknown as { value: boolean },
-  route: null as unknown as { params: { id: string } },
+  route: null as unknown as { params: { id: string }; query: Record<string, string> },
+  host: null as unknown as { value: { id: string; recipe: { maker: string } } | null },
 }));
 vi.mock("vue-router", () => ({ useRoute: () => env.route }));
 vi.mock("@/composables/locations/useLocations", () => ({
   useLocation: () => ({ data: env.place, isPending: env.pending }),
 }));
+vi.mock("@/mapwright/public/usePlaceMap", () => ({ useWindowHost: () => ({ host: env.host, pending: { value: false } }) }));
 vi.mock("@/mapwright/views/GenerateMapView.vue", () => ({
-  default: { name: "Town", emits: ["maker"], template: `<button @click="$emit('maker', 'land')">town screen</button>` },
+  default: {
+    name: "Town",
+    props: ["through"],
+    emits: ["maker"],
+    template: `<button @click="$emit('maker', 'land')">town screen{{ through ? " through " + through.hostId + " for " + through.placeId : "" }}</button>`,
+  },
 }));
 vi.mock("@/mapwright/views/LandMapView.vue", () => ({
   default: { name: "Land", emits: ["maker"], template: `<button @click="$emit('maker', 'town')">land screen</button>` },
@@ -32,7 +39,8 @@ async function screen() {
 
 beforeEach(() => {
   setActivePinia(createPinia());
-  env.route = reactive({ params: { id: "p" } });
+  env.route = reactive({ params: { id: "p" }, query: {} });
+  env.host = ref(null);
   env.pending = ref(false);
   env.place = ref(place("town"));
 });
@@ -76,6 +84,24 @@ describe("RollMapView", () => {
     // The last place's row is still in hand: nothing is decided from it.
     expect(wrapper.text()).not.toContain("screen");
     env.place.value = place("town", null, "q");
+    await flushPromises();
+    expect(wrapper.text()).toBe("town screen");
+  });
+
+  const windowPlace = place("district", { maker: "window", window: { cx: 0, cy: 0, width: 300 } });
+
+  it("opens a window on its ancestor's map", async () => {
+    // Bug: a window opened as an unrolled place, so Keep writes a new map over it and the ancestor never changes.
+    env.place = ref(windowPlace);
+    env.host = ref({ id: "town1", recipe: { maker: "town" } });
+    expect((await screen()).text()).toBe("town screen through town1 for p");
+  });
+
+  it("opens a map of its own when the DM asked for one", async () => {
+    env.place = ref(windowPlace);
+    env.host = ref({ id: "town1", recipe: { maker: "town" } });
+    const wrapper = await screen();
+    env.route.query = { own: "1" };
     await flushPromises();
     expect(wrapper.text()).toBe("town screen");
   });

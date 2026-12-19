@@ -56,7 +56,11 @@ CREATE TABLE public.locations (
     CONSTRAINT locations_audience_members_check CHECK (((audience = 'members'::public.audience) = (cardinality(audience_members) > 0))),
     CONSTRAINT locations_climate_check CHECK ((climate = ANY (ARRAY['polar'::text, 'cold'::text, 'temperate'::text, 'warm'::text, 'tropical'::text, 'arid'::text, 'underground'::text]))),
     CONSTRAINT locations_map_motion_shape CHECK (((map_motion IS NULL) OR ((jsonb_typeof(map_motion) = 'object'::text) AND ((map_motion ->> 'kind'::text) = ANY (ARRAY['video'::text, 'animated'::text])) AND (jsonb_typeof((map_motion -> 'file_name'::text)) = 'string'::text) AND (jsonb_typeof((map_motion -> 'mime'::text)) = 'string'::text) AND (jsonb_typeof((map_motion -> 'bytes'::text)) = 'number'::text) AND (jsonb_typeof((map_motion -> 'width'::text)) = 'number'::text) AND (jsonb_typeof((map_motion -> 'height'::text)) = 'number'::text) AND ((char_length((map_motion ->> 'file_name'::text)) >= 1) AND (char_length((map_motion ->> 'file_name'::text)) <= 255)) AND ((char_length((map_motion ->> 'mime'::text)) >= 1) AND (char_length((map_motion ->> 'mime'::text)) <= 100)) AND (((map_motion ->> 'bytes'::text))::numeric >= (0)::numeric) AND (((map_motion ->> 'width'::text))::numeric > (0)::numeric) AND (((map_motion ->> 'height'::text))::numeric > (0)::numeric)))),
-    CONSTRAINT locations_map_recipe_shape CHECK (((map_recipe IS NULL) OR COALESCE(((jsonb_typeof(map_recipe) = 'object'::text) AND ((map_recipe ->> 'maker'::text) = ANY (ARRAY['town'::text, 'land'::text])) AND (jsonb_typeof((map_recipe -> (map_recipe ->> 'maker'::text))) = 'object'::text) AND (jsonb_typeof((map_recipe -> 'hand'::text)) = 'string'::text) AND (jsonb_typeof((map_recipe -> 'paint'::text)) = 'string'::text) AND (octet_length((map_recipe)::text) <= 1048576)), false))),
+    CONSTRAINT locations_map_recipe_shape CHECK (((map_recipe IS NULL) OR COALESCE(((jsonb_typeof(map_recipe) = 'object'::text) AND (octet_length((map_recipe)::text) <= 1048576) AND
+CASE (map_recipe ->> 'maker'::text)
+    WHEN 'window'::text THEN ((jsonb_typeof(((map_recipe -> 'window'::text) -> 'cx'::text)) = 'number'::text) AND (jsonb_typeof(((map_recipe -> 'window'::text) -> 'cy'::text)) = 'number'::text) AND (jsonb_typeof(((map_recipe -> 'window'::text) -> 'width'::text)) = 'number'::text) AND (((map_recipe -> 'window'::text) -> 'width'::text) > '0'::jsonb))
+    ELSE (((map_recipe ->> 'maker'::text) = ANY (ARRAY['town'::text, 'land'::text])) AND (jsonb_typeof((map_recipe -> (map_recipe ->> 'maker'::text))) = 'object'::text) AND (jsonb_typeof((map_recipe -> 'hand'::text)) = 'string'::text) AND (jsonb_typeof((map_recipe -> 'paint'::text)) = 'string'::text))
+END), false))),
     CONSTRAINT locations_map_scale_shape_check CHECK (((map_scale IS NULL) OR ((jsonb_typeof(map_scale) = 'object'::text) AND ((map_scale ->> 'unit'::text) = ANY (ARRAY['mi'::text, 'km'::text])) AND (jsonb_typeof((map_scale -> 'distance'::text)) = 'number'::text) AND (((map_scale ->> 'distance'::text))::numeric > (0)::numeric) AND (jsonb_typeof(((map_scale -> 'a'::text) -> 'x'::text)) = 'number'::text) AND (jsonb_typeof(((map_scale -> 'a'::text) -> 'y'::text)) = 'number'::text) AND (jsonb_typeof(((map_scale -> 'b'::text) -> 'x'::text)) = 'number'::text) AND (jsonb_typeof(((map_scale -> 'b'::text) -> 'y'::text)) = 'number'::text) AND (((((map_scale -> 'a'::text) ->> 'x'::text))::numeric >= (0)::numeric) AND ((((map_scale -> 'a'::text) ->> 'x'::text))::numeric <= (1)::numeric)) AND (((((map_scale -> 'a'::text) ->> 'y'::text))::numeric >= (0)::numeric) AND ((((map_scale -> 'a'::text) ->> 'y'::text))::numeric <= (1)::numeric)) AND (((((map_scale -> 'b'::text) ->> 'x'::text))::numeric >= (0)::numeric) AND ((((map_scale -> 'b'::text) ->> 'x'::text))::numeric <= (1)::numeric)) AND (((((map_scale -> 'b'::text) ->> 'y'::text))::numeric >= (0)::numeric) AND ((((map_scale -> 'b'::text) ->> 'y'::text))::numeric <= (1)::numeric)) AND ((map_scale -> 'a'::text) <> (map_scale -> 'b'::text))))),
     CONSTRAINT locations_plan_size_shape CHECK (((plan_size IS NULL) OR ((jsonb_typeof((plan_size -> 'cols'::text)) = 'number'::text) AND (jsonb_typeof((plan_size -> 'rows'::text)) = 'number'::text) AND ((((plan_size ->> 'cols'::text))::integer >= 1) AND (((plan_size ->> 'cols'::text))::integer <= 400)) AND ((((plan_size ->> 'rows'::text))::integer >= 1) AND (((plan_size ->> 'rows'::text))::integer <= 400))))),
     CONSTRAINT locations_terrain_check CHECK ((terrain = ANY (ARRAY['mountains'::text, 'hills'::text, 'forest'::text, 'plains'::text, 'coast'::text, 'wetland'::text, 'desert'::text])))
@@ -138,6 +142,11 @@ ALTER TABLE ONLY public.locations
 --
 ALTER TABLE ONLY public.locations
     ADD CONSTRAINT locations_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+--
+-- Name: locations locations_drop_moved_map_window; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER locations_drop_moved_map_window BEFORE UPDATE ON public.locations FOR EACH ROW WHEN (((old.parent_id IS NOT NULL) AND (new.parent_id IS DISTINCT FROM old.parent_id) AND ((new.map_recipe ->> 'maker'::text) = 'window'::text))) EXECUTE FUNCTION public.drop_moved_map_window();
 
 --
 -- Name: locations locations_drop_stale_map_recipe; Type: TRIGGER; Schema: public; Owner: -
@@ -307,7 +316,7 @@ COMMENT ON COLUMN public.locations.map_published_rev IS 'The dungeon_maps.rev th
 --
 -- Name: COLUMN locations.map_recipe; Type: COMMENT; Schema: public; Owner: -
 --
-COMMENT ON COLUMN public.locations.map_recipe IS 'The generated map''s recipe (#1456 decision 9): { maker, hand, paint, town | land }, maker naming the key that holds it. The only record of the map; nothing derived from it is stored. DM-only: get_player_visible_locations returns null.';
+COMMENT ON COLUMN public.locations.map_recipe IS 'The generated map''s recipe (#1456 decision 9): { maker, hand, paint, town | land }, maker naming the key that holds it, or { maker: "window", window: { cx, cy, width } } for a window on the nearest ancestor''s map (decision 7). The only record of the map; nothing derived from it is stored. DM-only: get_player_visible_locations returns null.';
 
 --
 -- Name: COLUMN locations.map_scale; Type: COMMENT; Schema: public; Owner: -

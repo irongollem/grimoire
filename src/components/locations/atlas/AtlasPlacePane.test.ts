@@ -45,6 +45,13 @@ vi.mock("@/composables/locations/useAmbiencePlayback", () => ({
     },
   }),
 }));
+// A place's own map; `usePlaceMap` has its own test.
+vi.mock("@/mapwright/public/usePlaceMap", async () => {
+  const { computed, toValue } = await import("vue");
+  return {
+    usePlaceMap: (place: () => unknown) => ({ shown: computed(() => toValue(place)), isWindow: computed(() => false) }),
+  };
+});
 vi.mock("@/composables/locations/useSiteStructure", () => ({
   useSiteStructure: () => ({
     readiness: { value: { mapped: false, calibrated: false, traced: false, bound: false, waysOut: false } },

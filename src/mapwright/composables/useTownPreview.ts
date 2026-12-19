@@ -3,9 +3,10 @@
  * paints the answer. Nothing here is stored; keeping is `useKeepMap`.
  */
 import { randomSeed } from "@/lib/utils";
-import { inkPixelRatio, useInkPreview, type InkQuality } from "@/mapwright/composables/useInkPreview";
+import { inkPixelRatio, useInkPreview, type InkQuality, type Lens } from "@/mapwright/composables/useInkPreview";
 import { SHEET_HEIGHT, SHEET_WIDTH, type MapUnits, type Mood } from "@/mapwright/public/ink";
 import type { RenderResult } from "@/mapwright/public/inkClient";
+import { townOptions } from "@/mapwright/lib/place/inkOptions";
 import type { Moment } from "@/mapwright/lib/townYears";
 import type { PlaceTarget } from "@/mapwright/lib/place/madePlace";
 import type { PlaceRecipe } from "@/mapwright/public/placeRecipe";
@@ -21,10 +22,12 @@ export interface PreviewOpening {
   /** The place's name: lettered on the map, never stored in the recipe. */
   name: string;
   units: MapUnits;
+  lens?: Lens | null;
 }
 
 export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
   let name = "";
+  let lens: Lens | null = null;
   /** The last look was a draft, so the same moment is drawn again when the slider is let go. */
   let drafted = false;
   /** The framing kept while the DM paints, so a stroke stays where it was drawn. Null frames on the town. */
@@ -40,25 +43,15 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
   function job(of: PlaceRecipe, output: "bitmap" | "png" | "lock" | "hit", quality: InkQuality) {
     // Keep, Lock and Places always read today's town.
     const then = output === "bitmap" ? past : null;
+    const through = output === "png" ? null : lens;
+    const lettered = through?.name ?? name;
     return {
-      recipe: { ...of.town, ...(then && { population: then.population }), site: { ...of.town.site, name } },
-      options: {
-        hand: of.hand,
-        paint: of.paint,
-        mood: of.mood,
-        culture: of.culture,
-        decline: then?.decline ?? of.decline,
-        ...((then ? then.cause : of.declineCause) && { cause: then ? then.cause : of.declineCause }),
-        units: units.value,
-        labels: true,
-        furniture: true,
-        pins: [],
-        title: { name },
-      },
+      recipe: { ...of.town, ...(then && { population: then.population }), site: { ...of.town.site, name: lettered } },
+      options: townOptions(of, { units: units.value, name: lettered, past: then }),
       size: { width: SHEET_WIDTH, height: SHEET_HEIGHT },
       pixelRatio: inkPixelRatio(output, quality),
       // A past town is framed on itself, as it was smaller.
-      view: then ? null : held,
+      view: through?.view ?? (then ? null : held),
       output,
       quality,
     };
@@ -74,6 +67,7 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
   function open(next: PlaceRecipe, opening: PreviewOpening) {
     close();
     name = opening.name;
+    lens = opening.lens ?? null;
     ink.show(next, opening.units);
   }
 

@@ -26,7 +26,8 @@
     </template>
 
     <template v-if="preview.recipe.value">
-      <MakerSwitch maker="land" :disabled="locked" @pick="(to) => switchMaker('land', to, (maker) => $emit('maker', maker))" />
+      <MakerSwitch v-if="!through" maker="land" :disabled="locked" @pick="(to) => switchMaker('land', to, (maker) => $emit('maker', maker))" />
+      <WindowBanner v-if="through" :through="through" :host-name="place?.name ?? ''" :disabled="locked" :may-drop="mayDrop" />
 
       <MapToolBar v-model="tool" :tools="LAND_TOOLS" :disabled="locked">
         <MapBrushBar v-if="tool === 'paint'" :brush="brush" :units="preview.units.value" :disabled="locked" />
@@ -64,12 +65,13 @@ import MapMarksLayer from "@/mapwright/components/MapMarksLayer.vue";
 import MapPlacesBar from "@/mapwright/components/MapPlacesBar.vue";
 import MapToolBar from "@/mapwright/components/MapToolBar.vue";
 import RollShell from "@/mapwright/components/RollShell.vue";
+import WindowBanner from "@/mapwright/components/WindowBanner.vue";
 import { useKeepMap } from "@/mapwright/composables/useKeepMap";
 import { useLandPreview } from "@/mapwright/composables/useLandPreview";
 import { useMapBrush } from "@/mapwright/composables/useMapBrush";
 import { usePlaceCalendar } from "@/mapwright/composables/usePlaceCalendar";
 import { usePlacePins } from "@/mapwright/composables/usePlacePins";
-import { useRollSession, type Maker } from "@/mapwright/composables/useRollSession";
+import { useRollSession, type Maker, type WindowSession } from "@/mapwright/composables/useRollSession";
 import { useRollTools } from "@/mapwright/composables/useRollTools";
 import { LAND_BRUSH } from "@/mapwright/lib/brush/palettes";
 import { LAND_PIN_CHOICES } from "@/mapwright/lib/place/landPins";
@@ -82,12 +84,13 @@ import type { LandMapRecipe } from "@/mapwright/public/landRecipe";
 import { offersGeneratedMap, parseMapRecipe, storedRecipe } from "@/mapwright/public/placeRecipe";
 import type { Location } from "@/types/location.types";
 
+const { through } = defineProps<{ through?: WindowSession }>();
 defineEmits<{ maker: [maker: Maker] }>();
 
 const LAND_TOOLS = ["paint", "places"] as const;
 
 const keeper = useKeepMap();
-const roll = useRollSession({ keeper, offers: offersGeneratedMap });
+const roll = useRollSession({ keeper, offers: offersGeneratedMap, through });
 const { place, places, placesPending, children, openedRow } = roll;
 const { today, climateOf } = usePlaceCalendar(() => place.value);
 
@@ -146,12 +149,12 @@ function prepare(of: Location) {
   const units = screenUnits(of.map_scale);
   const open = () => {
     const at = pinsAsNow(recipe.land.pins, recipe.keptView, of.map_pins, LAND_BRUSH.maxCoord);
-    preview.open({ ...recipe, land: { ...recipe.land, pins: at } }, { name: of.name, units });
+    preview.open({ ...recipe, land: { ...recipe.land, pins: at } }, { name: of.name, units, lens: through && { view: through.view, name: through.placeName } });
   };
   return { key: keyOf(recipe, units), open };
 }
 
-const { frame, locked, keep, switchMaker } = roll.start({
+const { frame, locked, keep, switchMaker, mayDrop } = roll.start({
   prepare,
   key: () => (preview.recipe.value ? keyOf(preview.recipe.value, preview.units.value) : null),
   pending: () => pins.removed.value.size > 0,

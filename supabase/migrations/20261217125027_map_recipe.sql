@@ -16,16 +16,46 @@ alter table public.locations
   add constraint locations_map_recipe_shape check (
     map_recipe is null or coalesce(
       jsonb_typeof(map_recipe) = 'object'
-      -- A town map or a land map (#1456 decision 11); the maker names the key that holds its own recipe.
-      and map_recipe ->> 'maker' in ('town', 'land')
-      and jsonb_typeof(map_recipe -> (map_recipe ->> 'maker')) = 'object'
-      and jsonb_typeof(map_recipe -> 'hand') = 'string'
-      and jsonb_typeof(map_recipe -> 'paint') = 'string'
-      and octet_length(map_recipe::text) <= 1048576,
+      and octet_length(map_recipe::text) <= 1048576
+      and case map_recipe ->> 'maker'
+        -- A window on an ancestor's map (decision 7): where it looks, in the ancestor's metres, and nothing else.
+        when 'window' then
+          jsonb_typeof(map_recipe -> 'window' -> 'cx') = 'number'
+          and jsonb_typeof(map_recipe -> 'window' -> 'cy') = 'number'
+          and jsonb_typeof(map_recipe -> 'window' -> 'width') = 'number'
+          and map_recipe -> 'window' -> 'width' > '0'::jsonb
+        else
+          -- A town map or a land map (#1456 decision 11); the maker names the key that holds its own recipe.
+          map_recipe ->> 'maker' in ('town', 'land')
+          and jsonb_typeof(map_recipe -> (map_recipe ->> 'maker')) = 'object'
+          and jsonb_typeof(map_recipe -> 'hand') = 'string'
+          and jsonb_typeof(map_recipe -> 'paint') = 'string'
+      end,
       false));
 
 comment on column public.locations.map_recipe is
-  'The generated map''s recipe (#1456 decision 9): { maker, hand, paint, town | land }, maker naming the key that holds it. The only record of the map; nothing derived from it is stored. DM-only: get_player_visible_locations returns null.';
+  'The generated map''s recipe (#1456 decision 9): { maker, hand, paint, town | land }, maker naming the key that holds it, or { maker: "window", window: { cx, cy, width } } for a window on the nearest ancestor''s map (decision 7). The only record of the map; nothing derived from it is stored. DM-only: get_player_visible_locations returns null.';
+
+-- A window's coordinates are its ancestor's, so they mean nothing once the place hangs somewhere else (a deleted
+-- parent counts: its foreign key sets parent_id null). A place gaining its first parent keeps what it came with, so
+-- a restore that links parents afterwards loses nothing.
+create function public.drop_moved_map_window() returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.map_recipe := null;
+  return new;
+end;
+$$;
+
+revoke execute on function public.drop_moved_map_window() from public, anon, authenticated;
+
+create trigger locations_drop_moved_map_window
+  before update on public.locations
+  for each row
+  when (old.parent_id is not null and new.parent_id is distinct from old.parent_id and new.map_recipe ->> 'maker' = 'window')
+  execute procedure public.drop_moved_map_window();
 
 -- The function returns SETOF locations from a positional list, so a new column must be added to it.
 create or replace function public.get_player_visible_locations(p_campaign_id uuid DEFAULT NULL::uuid, p_location_id uuid DEFAULT NULL::uuid, p_play_as_member_id uuid DEFAULT NULL::uuid) RETURNS SETOF public.locations

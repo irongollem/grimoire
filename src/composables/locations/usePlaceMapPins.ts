@@ -27,6 +27,8 @@ import type { Location, MapPin } from "@/types/location.types";
 export function usePlaceMapPins(
   location: MaybeRefOrGetter<Pick<Location, "id" | "map_pins">>,
   places: MaybeRefOrGetter<readonly PinnableFields[]>,
+  /** For a map whose pins live on another row (a window on an ancestor's map). */
+  write?: (pins: MapPin[]) => Promise<void>,
 ) {
   const toast = useToast();
   const { mutateAsync: updateLocation } = useUpdateLocation();
@@ -46,10 +48,9 @@ export function usePlaceMapPins(
   watch(pins, async (next) => {
     if (JSON.stringify(next) === JSON.stringify(saved.value)) return;
     try {
-      await updateLocation({
-        id: toValue(location).id,
-        update: { map_pins: refreshPinMetadata(next, candidates.value) },
-      });
+      const current = refreshPinMetadata(next, candidates.value);
+      if (write) await write(current);
+      else await updateLocation({ id: toValue(location).id, update: { map_pins: current } });
     } catch (e) {
       pins.value = saved.value;
       toast.error(toast.fromError(e));

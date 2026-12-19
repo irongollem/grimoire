@@ -217,3 +217,12 @@ describe("MapMeasurePanel", () => {
     expect(wrapper.text()).not.toContain("mi a day");
   });
 });
+
+describe("a worked-out scale", () => {
+  it("is shown but not the DM's to edit", () => {
+    // Bug: "Edit scale" on a window writing a scale the screen then ignores.
+    const wrapper = mountPanel({ fixedScale: true });
+    expect(wrapper.text()).toContain("across this map");
+    expect(wrapper.text()).not.toContain("Edit scale");
+  });
+});

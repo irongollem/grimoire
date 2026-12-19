@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(28);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 values
@@ -128,6 +128,36 @@ update public.locations
 select is(
   (select map_recipe ->> 'keptAs' from public.locations where id = '14560000-0000-4000-8000-000000000050'),
   'first.webp', 'the first picture of a place arrives with its recipe');
+
+-- A window on an ancestor's map (decision 7).
+insert into public.locations (id, user_id, campaign_id, name, location_type, parent_id) values
+  ('14560000-0000-4000-8000-000000000052', '14560000-0000-4000-8000-000000000001', '14560000-0000-4000-8000-000000000010',
+   'Quayside', 'district', '14560000-0000-4000-8000-000000000050');
+select lives_ok(
+  $$update public.locations set map_recipe = '{"maker": "window", "window": {"cx": 12.5, "cy": -4, "width": 300}}' where id = '14560000-0000-4000-8000-000000000052'$$,
+  'a window is kept, with no hand, paint or recipe of its own');
+select throws_ok(
+  $$update public.locations set map_recipe = '{"maker": "window", "window": {"cx": 0, "cy": 0, "width": 0}}' where id = '14560000-0000-4000-8000-000000000052'$$,
+  '23514', null, 'a window has a width');
+select throws_ok(
+  $$update public.locations set map_recipe = '{"maker": "window", "window": {"cx": "0", "cy": 0, "width": 300}}' where id = '14560000-0000-4000-8000-000000000052'$$,
+  '23514', null, 'and its centre is numbers');
+select throws_ok(
+  $$update public.locations set map_recipe = '{"maker": "window"}' where id = '14560000-0000-4000-8000-000000000052'$$,
+  '23514', null, 'a window that looks nowhere is refused');
+update public.locations set parent_id = '14560000-0000-4000-8000-000000000051' where id = '14560000-0000-4000-8000-000000000052';
+select is(
+  (select map_recipe from public.locations where id = '14560000-0000-4000-8000-000000000052'),
+  null::jsonb, 'a place moved elsewhere loses its window');
+update public.locations set map_recipe = '{"maker": "window", "window": {"cx": 0, "cy": 0, "width": 300}}' where id = '14560000-0000-4000-8000-000000000052';
+update public.locations set name = 'Old Quay', parent_id = '14560000-0000-4000-8000-000000000051' where id = '14560000-0000-4000-8000-000000000052';
+select is(
+  (select map_recipe ->> 'maker' from public.locations where id = '14560000-0000-4000-8000-000000000052'),
+  'window', 'an edit that does not move it keeps the window');
+update public.locations set map_url = 'https://example.invalid/quay.webp' where id = '14560000-0000-4000-8000-000000000052';
+select is(
+  (select map_recipe from public.locations where id = '14560000-0000-4000-8000-000000000052'),
+  null::jsonb, 'a map of its own replaces the window');
 
 select * from finish();
 rollback;

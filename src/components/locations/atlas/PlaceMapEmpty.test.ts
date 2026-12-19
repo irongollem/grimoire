@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { useMapImportStore } from "@/stores/mapImport";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import PlaceMapEmpty from "./PlaceMapEmpty.vue";
-import type { LocationType } from "@/types/location.types";
+import type { Location, LocationType } from "@/types/location.types";
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
@@ -13,7 +13,10 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   toastError: vi.fn(),
   setBattleMap: vi.fn(),
+  host: { value: null as { place: { name: string } } | null },
 }));
+
+vi.mock("@/mapwright/public/usePlaceMap", () => ({ useWindowHost: () => ({ host: mocks.host }) }));
 
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("@/cartographer/public/composables/useOpenSiteDrawing", () => ({ useOpenSiteDrawing: () => ({ openDrawing: mocks.openDrawing }) }));
@@ -39,15 +42,16 @@ const place: {
 };
 
 function mountCard(isSite: boolean, over: Partial<typeof place> = {}) {
-  return mount(PlaceMapEmpty, { props: { location: { ...place, ...over }, isSite } });
+  return mount(PlaceMapEmpty, { props: { location: { ...place, ...over } as unknown as Location, isSite } });
 }
 const press = (w: ReturnType<typeof mountCard>, label: string) =>
   w.findAllComponents(AppButton).find((b) => b.props("label") === label)!.vm.$emit("click");
 
 beforeEach(() => {
   setActivePinia(createPinia());
-  for (const m of Object.values(mocks)) m.mockReset();
+  for (const m of Object.values(mocks)) if ("mockReset" in m) m.mockReset();
   mocks.openDrawing.mockResolvedValue(undefined);
+  mocks.host.value = null;
   mocks.update.mockResolvedValue({});
 });
 
@@ -173,5 +177,13 @@ describe("PlaceMapEmpty", () => {
 
   it("offers a battle map no generator (bug: a generated town replaces a fight's map)", () => {
     expect(buttons({ location_type: "town", is_battle_map: true }).map(([label]) => label)).not.toContain("Roll a map");
+  });
+
+  it("offers an ancestor's map only where there is one to look at", () => {
+    // Bug: a window offered under an ancestor that was never rolled, which keeps a window onto nothing.
+    const has = () => mountCard(false, { location_type: "district" }).text().includes("Show this part of Harmere's map");
+    expect(has()).toBe(false);
+    mocks.host.value = { place: { name: "Harmere" } };
+    expect(has()).toBe(true);
   });
 });

@@ -12,6 +12,7 @@ import { placeRoute } from "@/lib/locations/placeRoute";
 import type { ChildPlace } from "@/mapwright/lib/place/pins";
 import type { generatorFor } from "@/mapwright/public/placeRecipe";
 import { useAppUiStore } from "@/stores/ui/app";
+import type { View } from "@/mapwright/public/types";
 import type { Location } from "@/types/location.types";
 
 /** Why a place has no map to roll, whichever maker was about to. */
@@ -60,7 +61,18 @@ export interface RollMaker {
   blocked?: () => boolean;
 }
 
-export function useRollSession({ keeper, offers }: { keeper: RollKeeper; offers: (place: Location) => boolean }) {
+/**
+ * Rolling through a window (decision 7): the session works on the ancestor, whose recipe every mark lands on, and
+ * the DM goes back to the window's own place.
+ */
+export interface WindowSession {
+  hostId: string;
+  placeId: string;
+  placeName: string;
+  view: View;
+}
+
+export function useRollSession({ keeper, offers, through }: { keeper: RollKeeper; offers: (place: Location) => boolean; through?: WindowSession }) {
   const route = useRoute();
   const router = useRouter();
   const { confirm } = useConfirm();
@@ -68,7 +80,8 @@ export function useRollSession({ keeper, offers }: { keeper: RollKeeper; offers:
   const appUi = useAppUiStore();
   appUi.editorFocus = true;
 
-  const placeId = computed(() => (typeof route.params.id === "string" ? route.params.id : ""));
+  const routeId = computed(() => (typeof route.params.id === "string" ? route.params.id : ""));
+  const placeId = computed(() => through?.hostId ?? routeId.value);
   const { data: place, isPending, refetch } = useLocation(placeId);
   // The place's own campaign: a place opened by link may not be in the active one.
   const { data: places, isPending: placesPending } = useAllLocations(
@@ -77,7 +90,7 @@ export function useRollSession({ keeper, offers }: { keeper: RollKeeper; offers:
   );
   const loading = computed(() => !!placeId.value && isPending.value);
   const offered = computed(() => !!place.value && offers(place.value));
-  const backTo = computed(() => (place.value ? placeRoute(placeId.value) : "/locations"));
+  const backTo = computed(() => (place.value ? placeRoute(through?.placeId ?? placeId.value) : "/locations"));
   // A district is a place of its own and also holds places: one made inside it has its pin on this map.
   const children = computed<ChildPlace[]>(() => {
     const all = places.value ?? [];
@@ -177,13 +190,13 @@ export function useRollSession({ keeper, offers }: { keeper: RollKeeper; offers:
       // A DM already on their way elsewhere is not pulled back to the place.
       if (!kept || leaving) return;
       guard.allowLeave();
-      await router.replace(placeRoute(row.id));
+      await router.replace(placeRoute(through?.placeId ?? row.id));
     }
 
     /** What `RollShell` is told, the same for either maker. */
     const frame = computed(() => ({
       loading: loading.value,
-      placeName: place.value?.name ?? null,
+      placeName: through?.placeName ?? place.value?.name ?? null,
       offered: offered.value,
       refusal: ROLL_REFUSAL,
       backTo: backTo.value,

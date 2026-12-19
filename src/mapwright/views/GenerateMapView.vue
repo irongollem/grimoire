@@ -42,11 +42,12 @@
     </p>
 
     <MakerSwitch
-      v-if="preview.recipe.value"
+      v-if="preview.recipe.value && !through"
       maker="town"
       :disabled="locked"
       @pick="(to) => switchMaker('town', to, (maker) => $emit('maker', maker))"
     />
+    <WindowBanner v-if="through" :through="through" :host-name="place?.name ?? ''" :disabled="locked" :may-drop="mayDrop" />
 
     <MapToolBar
       v-if="preview.recipe.value"
@@ -118,13 +119,14 @@ import MapPlacesBar from "@/mapwright/components/MapPlacesBar.vue";
 import MapToolBar from "@/mapwright/components/MapToolBar.vue";
 import MapYearControls from "@/mapwright/components/MapYearControls.vue";
 import RollShell from "@/mapwright/components/RollShell.vue";
+import WindowBanner from "@/mapwright/components/WindowBanner.vue";
 import { useKeepMap } from "@/mapwright/composables/useKeepMap";
 import { useMapBrush } from "@/mapwright/composables/useMapBrush";
 import { useMapDraw } from "@/mapwright/composables/useMapDraw";
 import { useMapLocks } from "@/mapwright/composables/useMapLocks";
 import { usePlaceCalendar } from "@/mapwright/composables/usePlaceCalendar";
 import { usePlacePins } from "@/mapwright/composables/usePlacePins";
-import { useRollSession, type Maker } from "@/mapwright/composables/useRollSession";
+import { useRollSession, type Maker, type WindowSession } from "@/mapwright/composables/useRollSession";
 import { useRollTools } from "@/mapwright/composables/useRollTools";
 import { useTownPreview } from "@/mapwright/composables/useTownPreview";
 import { parentFor, type MadePlaceType, type PlaceTarget } from "@/mapwright/lib/place/madePlace";
@@ -137,12 +139,13 @@ import { fitsStorage, offersGeneratedMap, parsePlaceRecipe, storedRecipe, type P
 import type { Point } from "@/mapwright/public/types";
 import type { Location, LocationSummary, LocationType } from "@/types/location.types";
 
+const { through } = defineProps<{ through?: WindowSession }>();
 defineEmits<{ maker: [maker: Maker] }>();
 
 const toast = useToast();
 const keeper = useKeepMap();
 
-const roll = useRollSession({ keeper, offers: offersGeneratedMap });
+const roll = useRollSession({ keeper, offers: offersGeneratedMap, through });
 const { placeId, place, places, placesPending, children, openedRow } = roll;
 
 const shell = useTemplateRef("shell");
@@ -323,12 +326,12 @@ function prepare(of: Location) {
   // The pins are read through the view the picture was kept with: today's framing may differ.
   const open = () => {
     const at = pinsAsNow(recipe.town.pins, recipe.keptView, of.map_pins, TOWN_BRUSH.maxCoord);
-    preview.open({ ...recipe, town: { ...recipe.town, pins: at } }, { name: of.name, units });
+    preview.open({ ...recipe, town: { ...recipe.town, pins: at } }, { name: of.name, units, lens: through && { view: through.view, name: through.placeName } });
   };
   return { key: keyOf(recipe, units), open };
 }
 
-const { frame, locked, keep, switchMaker } = roll.start({
+const { frame, locked, keep, switchMaker, mayDrop } = roll.start({
   prepare,
   key: () => (preview.recipe.value ? keyOf(preview.recipe.value, preview.units.value) : null),
   pending: () => pins.removed.value.size > 0 || pins.made.value.length > 0,

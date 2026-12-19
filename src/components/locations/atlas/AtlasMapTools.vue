@@ -47,8 +47,14 @@
         />
       </template>
       <template #default="{ close }">
+        <template v-if="windowOn">
+          <AppButton variant="menu" size="md" block class="rounded-none" :icon="IconDice" :label="`Roll it on ${windowOn.name}'s map…`" role="menuitem" @click="generate(close)" />
+          <AppButton variant="menu" size="md" block class="rounded-none" :icon="IconDice" label="Give it a map of its own…" role="menuitem" @click="ownMap(close)" />
+          <AppButton variant="menu" size="md" block class="rounded-none" :icon="IconMap" label="Move the window…" role="menuitem" @click="moveWindow(close)" />
+          <AppButton variant="menu" size="md" block class="rounded-none" tone="danger" :icon="IconDelete" :label="`Stop showing ${windowOn.name}'s map`" role="menuitem" @click="dropWindow(close)" />
+        </template>
         <AppButton
-          v-if="generateLabel"
+          v-else-if="generateLabel"
           variant="menu"
           size="md"
           block
@@ -64,7 +70,7 @@
           block
           class="rounded-none"
           :icon="IconUpload"
-          label="Replace image…"
+          :label="windowOn ? 'Upload a map of its own…' : 'Replace image…'"
           role="menuitem"
           :disabled="picture.busy.value"
           @click="chooseFile(close)"
@@ -118,20 +124,26 @@ import { useRouter } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import MenuPopover from "@/components/common/overlays/MenuPopover.vue";
+import { useUpdateLocation } from "@/composables/locations/useLocations";
 import { usePlacePicture } from "@/composables/locations/usePlacePicture";
-import { IconDelete, IconDice, IconFolder, IconHash, IconPin, IconRuler, IconUpload } from "@/lib/icons";
+import { useToast } from "@/composables/useToast";
+import { IconDelete, IconDice, IconFolder, IconHash, IconMap, IconPin, IconRuler, IconUpload } from "@/lib/icons";
 import type { MapTool } from "@/lib/locations/mapTool";
 import { generateMapRoute } from "@/lib/locations/placeRoute";
 import { PICTURE_ACCEPT } from "@/lib/mapImport/bringFile";
 import { offersGeneratedMap, parseMapRecipe } from "@/mapwright/public/placeRecipe";
 import type { Location } from "@/types/location.types";
 
-const { location } = defineProps<{
+const { location, windowOn = null } = defineProps<{
   location: Pick<
     Location,
     "id" | "location_type" | "map_url" | "map_motion" | "is_battle_map" | "map_layer_url" | "source_map_id" | "plan_size" | "map_recipe"
   >;
+  /** The ancestor whose map this place is a window on. */
+  windowOn?: { name: string } | null;
 }>();
+
+const emit = defineEmits<{ moveWindow: [] }>();
 
 /** The tool that is on; clicking its own button turns it off. */
 const tool = defineModel<MapTool | null>("tool", { required: true });
@@ -150,6 +162,28 @@ const generateLabel = computed(() => {
 function generate(close: (refocus: boolean) => void): void {
   close(false);
   void router.push(generateMapRoute(location.id));
+}
+
+const { mutateAsync: updateLocation } = useUpdateLocation();
+const toast = useToast();
+
+function ownMap(close: (refocus: boolean) => void): void {
+  close(false);
+  void router.push({ path: generateMapRoute(location.id), query: { own: "1" } });
+}
+
+function moveWindow(close: (refocus: boolean) => void): void {
+  close(false);
+  emit("moveWindow");
+}
+
+async function dropWindow(close: (refocus: boolean) => void): Promise<void> {
+  close(false);
+  try {
+    await updateLocation({ id: location.id, update: { map_recipe: null } });
+  } catch (e) {
+    toast.error(toast.fromError(e));
+  }
 }
 
 // ── The picture's writes: the same ones the site workbench makes ────────────

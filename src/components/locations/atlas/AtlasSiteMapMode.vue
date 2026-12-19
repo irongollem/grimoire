@@ -33,12 +33,17 @@
       <!-- The parent mounts this component once `hasMap` holds, so a layer
            exists here; the guard stays because `LocationMap` needs a real
            stack to draw. -->
-      <div v-if="mapStack.hasAnyLayer" class="relative min-w-0 flex-1">
+      <!-- A window is drawn on this device, so its picture takes a moment the first time. -->
+      <div v-if="!mapStack.hasAnyLayer" class="flex min-h-64 min-w-0 flex-1 flex-col items-center justify-center gap-3">
+        <p v-if="map?.failure.value" role="alert" class="text-body text-destructive">{{ map.failure.value }}</p>
+        <LoadingSpinner v-else />
+      </div>
+      <div v-else class="relative min-w-0 flex-1">
         <!-- Lining the grid up takes the map's own spot: the picture fitted, the grid over it. The tools stay in
              their corner, so the grid button that opened it is also the one that leaves it. -->
         <div v-if="tool === 'grid' && location.map_url" class="relative">
           <AtlasGridLineUp :location="location" :map-url="location.map_url" @close="tool = null" />
-          <AtlasMapTools v-model:tool="tool" :location="location" class="absolute top-2 right-2 z-30" />
+          <AtlasMapTools v-model:tool="tool" :location="location" :window-on="windowOn" class="absolute top-2 right-2 z-30" />
         </div>
         <LocationMap
           v-else
@@ -85,7 +90,7 @@
                    Cartographer; every other place measures, lines up its grid,
                    pins and swaps its image right here (#932, 14 Nov 2026). -->
               <AppButton v-if="isSite" variant="primary" size="xs" :icon="IconEdit" label="Edit map" @click="editMap" />
-              <AtlasMapTools v-else v-model:tool="tool" :location="location" />
+              <AtlasMapTools v-else v-model:tool="tool" :location="location" :window-on="windowOn" @move-window="framing = true" />
             </div>
           </template>
 
@@ -93,6 +98,8 @@
             <SiteWaysOutPanel :site-id="location.id" :spaces="siteSpaces" />
           </template>
         </LocationMap>
+
+        <WindowFramer v-if="framing && map?.host.value" class="mt-3" :location="location" :host="map.host.value" @close="framing = false" />
 
         <!-- Clicking a room opens its card; the dive into the room is the
              card's own button (#1125, frame 03). -->
@@ -113,6 +120,7 @@
           :stand-url="mapStack.standing?.url ?? null"
           class="mt-3"
           :scale="measureScale"
+          :fixed-scale="!!windowOn"
           :points="measure.points.value"
           :summary="measure.summary.value"
           @undo="measure.undo()"
@@ -167,6 +175,8 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AtlasGridLineUp from "@/components/locations/atlas/AtlasGridLineUp.vue";
 import AtlasMapTools from "@/components/locations/atlas/AtlasMapTools.vue";
 import AtlasMapZoom from "@/components/locations/atlas/AtlasMapZoom.vue";
+import WindowFramer from "@/components/locations/atlas/WindowFramer.vue";
+import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import LocationMap from "@/components/locations/map/LocationMap.vue";
 import SiteLevelsColumn from "@/components/locations/site/SiteLevelsColumn.vue";
 import MapMeasurePanel from "@/components/locations/map/MapMeasurePanel.vue";
@@ -178,6 +188,9 @@ import { mapRoadLines } from "@/lib/travel/mapRoads";
 import { useMapMeasure } from "@/composables/locations/useMapMeasure";
 import { usePlaceMapPins } from "@/composables/locations/usePlaceMapPins";
 import { useHotkeys } from "@/composables/useHotkeys";
+import { useToast } from "@/composables/useToast";
+import { peekWindow, shownView, windowZoom, type PlaceMap } from "@/mapwright/public/usePlaceMap";
+import { parseWindow } from "@/mapwright/public/window";
 import { useLocationMapRegions } from "@/composables/locations/useLocationMapRegions";
 import { useSiteStructure } from "@/composables/locations/useSiteStructure";
 import { IconChevronRight, IconChevronUp, IconEdit, IconStairs } from "@/lib/icons";
@@ -187,17 +200,19 @@ import { parseMapScale } from "@/lib/locations/mapScale";
 import { buildMapStack } from "@/lib/locations/mapStack";
 import type { MapTool } from "@/lib/locations/mapTool";
 import { mapEditorRoute, type MapEditorLayer } from "@/lib/locations/placeRoute";
-import { planAscent, planDescent, regionOrigin } from "@/lib/locations/mapZoom";
+import { pinOrigin, planAscent, planDescent, regionOrigin } from "@/lib/locations/mapZoom";
 import type { ZoomPlan } from "@/lib/locations/mapZoom";
 import { bindableSpaces, isSiteType } from "@/lib/locations/tiers";
 import type { AtlasIndex } from "@/lib/locations/tree";
 import type { Location, LocationSummary } from "@/types/location.types";
 
-const { location, index, children } = defineProps<{
+const { location, index, children, map } = defineProps<{
   /** Only ever mounted once the caller has confirmed `hasMap` — never null. */
   location: Location;
   index: AtlasIndex;
   children: LocationSummary[];
+  /** The place's map as shown (`usePlaceMap`): for a window on an ancestor's map, drawn from that. */
+  map?: PlaceMap;
 }>();
 
 const emit = defineEmits<{ select: [id: string]; descend: [id: string] }>();
@@ -208,11 +223,17 @@ const emit = defineEmits<{ select: [id: string]; descend: [id: string] }>();
 const mapRef = useTemplateRef<InstanceType<typeof LocationMap>>("mapRef");
 
 const isSite = computed(() => isSiteType(location.location_type));
+/** The place with the map columns as they are shown. Writes still go to the place itself. */
+const shown = computed(() => map?.shown.value ?? location);
+/** The ancestor whose map this place is a window on; null for a map of its own. */
+const windowOn = computed(() => (map?.isWindow.value ? (map.host.value?.place ?? null) : null));
+const framing = ref(false);
+watch(() => location.id, () => { framing.value = false; });
 
 // ── Measure (#932) — a route drawn between pins on a scaled map. Scratch state:
 //    leaving the tool, the place or Browse drops it; the travel event the DM
 //    writes from it is the record. ─────────────────────────────────────────────
-const measureScale = computed(() => parseMapScale(location.map_scale));
+const measureScale = computed(() => parseMapScale(shown.value.map_scale));
 const measure = useMapMeasure({
   scale: measureScale,
   size: () => {
@@ -236,7 +257,7 @@ watch(measure.measuring, (on) => {
 });
 watch(() => location.id, () => { tool.value = null; });
 // Grid line-up works on a picture: if it goes (removed from another tab), the tool has nothing to work on.
-watch(() => location.map_url, (url) => {
+watch(() => shown.value.map_url, (url) => {
   if (!url && tool.value === "grid") tool.value = null;
 });
 useHotkeys(
@@ -245,7 +266,11 @@ useHotkeys(
 );
 
 // ── Pins, written live while the pins tool is on (#958). ─────────────────────
-const { pins, candidates: pinCandidates } = usePlaceMapPins(() => location, () => [...index.byId.values()]);
+const { pins, candidates: pinCandidates } = usePlaceMapPins(
+  () => shown.value,
+  () => [...index.byId.values()],
+  map?.writePins,
+);
 const editingPins = computed(() => tool.value === "pins");
 
 // ── The roads this map knows (#1222), straight between pins. A site has rooms, not towns, so none there. The
@@ -259,12 +284,13 @@ const roadLines = computed(() =>
 
 /** A pin opens its place, except while pins are being edited: there a click selects, it does not travel. */
 function onPinOpen(childId: string): void {
-  if (!editingPins.value) descendTo(childId);
+  if (!editingPins.value) void descendTo(childId);
 }
 
 // ── Edit map (#1125) — a site's full-screen editor, which opens on the layer
 //    this place's map is mostly made of. ───────────────────────────────────────
 const router = useRouter();
+const toast = useToast();
 const editorLayer = computed<MapEditorLayer>(() => {
   if (mapStack.value.drawing) return "drawing";
   return mapStack.value.picture ? "base" : "zoning";
@@ -282,7 +308,7 @@ const siteRegions = computed(() => siteRegionsQuery.data.value ?? []);
 const siteSpaces = computed(() => bindableSpaces(children));
 
 // ── The map stack (#884) — Picture, Drawing, and/or a blank grid. ──────────
-const mapStack = computed(() => buildMapStack(location));
+const mapStack = computed(() => buildMapStack(shown.value));
 
 // ── Door graph (#868, S6) — the vertical-ways count in the trail line. ─────────
 const siteStructureLocation = computed(() => (isSite.value ? location : null));
@@ -313,10 +339,19 @@ let settleTimer: ReturnType<typeof setTimeout> | undefined;
  *  place, and `map_pins` is not on the slim list (#972). Read by id, once. */
 const { data: parentRow } = useLocation(() => location.parent_id);
 
+/** Rising out of a window retraces the zoom into it: its own ground, at its own ratio. */
+function rise(parent: Location): ZoomPlan | null {
+  const window = parseWindow(location.map_recipe);
+  const outer = window ? shownView(parent) : null;
+  if (!window || !outer) return planAscent(shown.value, parent);
+  const { at, scale } = windowZoom(outer, window);
+  return planAscent(shown.value, parent, pinOrigin(at), scale);
+}
+
 /** The parent, when rising to it can be animated. Drives the ascend control. */
 const ascendTarget = computed(() => {
   const parent = parentRow.value;
-  return parent && planAscent(location, parent) ? parent : null;
+  return parent && rise(parent) ? parent : null;
 });
 
 // Which outward event a landing zoom (or its no-animation fallback) fires —
@@ -340,8 +375,23 @@ function fireLanding(kind: LandingEvent, id: string) {
  * selection is deferred until the motion lands. Otherwise it is an ordinary
  * selection, which is also what happens under reduced motion.
  */
-function descendTo(childId: string) {
-  start(planDescent(location, index.byId.get(childId)), childId, "select");
+async function descendTo(childId: string) {
+  const child = index.byId.get(childId);
+  const plan = planDescent(shown.value, child);
+  // A child with no picture of its own may be a window on this map, which is drawn before the zoom into it.
+  if (plan || !child || !shownView(location)) {
+    start(plan, childId, "select");
+    return;
+  }
+  const from = location.id;
+  try {
+    const peek = await peekWindow(childId, location, windowOn.value);
+    if (location.id !== from) return;
+    const drawn = peek && { ...child, map_url: peek.url };
+    start(peek && drawn ? planDescent(shown.value, drawn, pinOrigin(peek.at), peek.scale) : null, childId, "select");
+  } catch (e) {
+    toast.error(toast.fromError(e));
+  }
 }
 
 /**
@@ -362,12 +412,12 @@ function onDescendRegion(spaceId: string) {
     start(planDescent(location, index.byId.get(spaceId), origin), spaceId, "descend");
     return;
   }
-  descendTo(spaceId);
+  void descendTo(spaceId);
 }
 
 function ascend() {
   const parent = ascendTarget.value;
-  if (parent) start(planAscent(location, parent), parent.id, "select");
+  if (parent) start(rise(parent), parent.id, "select");
 }
 
 function start(plan: ZoomPlan | null, fallbackId: string, kind: LandingEvent) {
