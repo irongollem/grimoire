@@ -6,6 +6,11 @@
 import { defineConfig } from "vitest/config";
 import vue from "@vitejs/plugin-vue";
 import path from "node:path";
+import { lockVitestRun } from "./scripts/heavy-lock.mjs";
+
+// One heavy job at a time on this machine (scripts/heavy-lock.mjs): a raw `npx vitest run …` waits for the lock here,
+// as `npm test` does. Watch mode, `vitest related`, CI and runs already inside the lock pass straight through.
+await lockVitestRun();
 
 // supabase/functions/**: edge functions are Deno, but their PURE logic modules
 // (no Deno/https imports — e.g. _shared/credit-math.ts) are unit-tested here.

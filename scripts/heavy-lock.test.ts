@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, rmSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { isAlive, readOwner, release, shellQuote, tryAcquire } from "./heavy-lock.mjs";
+import { isAlive, readOwner, release, shellQuote, tryAcquire, vitestRunNeedsLock } from "./heavy-lock.mjs";
 
 let base: string;
 let dir: string;
@@ -49,6 +49,34 @@ describe("heavy-lock", () => {
     expect(readOwner(dir)).toMatchObject({ label: "holder" });
     release(process.pid, dir);
     expect(readOwner(dir)).toBeNull();
+  });
+
+  // Bug: a session ran raw `npx vitest run` beside its own locked run; the two filled swap and crashed the app.
+  describe("which vitest runs take the lock", () => {
+    const bin = "/repo/node_modules/.bin/vitest";
+    const needs = (args: string[], tty = false, env: Record<string, string> = {}) =>
+      vitestRunNeedsLock(["node", bin, ...args], env, tty);
+
+    it("locks a run that ends, with or without a terminal", () => {
+      expect(needs(["run", "src/mapwright/lib/land"])).toBe(true);
+      expect(needs(["run"], true)).toBe(true);
+      expect(needs(["src/foo.test.ts"])).toBe(true);
+      expect(needs(["--run"], true)).toBe(true);
+    });
+
+    it("leaves watch mode, related, list and editor extensions alone", () => {
+      expect(needs([], true)).toBe(false);
+      expect(needs(["watch"])).toBe(false);
+      expect(needs(["related", "src/a.ts", "--run"])).toBe(false);
+      expect(needs(["list"])).toBe(false);
+      expect(vitestRunNeedsLock(["node", "/ext/vitest-worker.js", "run"], {}, false)).toBe(false);
+    });
+
+    it("does not wait on itself inside the lock, nor in CI", () => {
+      expect(needs(["run"], false, { GRIMOIRE_HEAVY_LOCK: "held" })).toBe(false);
+      expect(needs(["run"], false, { CI: "true" })).toBe(false);
+      expect(needs(["run"], false, { GRIMOIRE_HEAVY_LOCK: "off" })).toBe(false);
+    });
   });
 
   // Bug: `npm test -- -t "adds a species"` reached vitest as `-t adds a species`: the lock re-split npm's arguments.

@@ -16,11 +16,14 @@
  *   `typecheck` inside it does not wait on itself.
  * - Stale-safe: a lock whose owner process is gone (a crash, a killed terminal) is taken over, not waited on forever.
  * - Off in CI (`CI` is set there: one job per machine) and by hand with `GRIMOIRE_HEAVY_LOCK=off`.
+ * - Not optional for vitest: vitest.config.ts calls `lockVitestRun`, so a raw `npx vitest run …` waits its turn too.
+ *   Wrapping was a rule only, and on 18 Dec 2026 a session ran raw vitest beside its own locked 8 GB run and crashed
+ *   the desktop app. Watch mode and `vitest related` (light, run per commit) are left alone.
  */
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const LOCK_DIR = join(homedir(), ".cache", "grimoire-heavy-lock");
@@ -96,6 +99,56 @@ function describe(owner) {
   return `"${owner.label}" (pid ${owner.pid}, since ${since}) in ${owner.cwd}`;
 }
 
+/** Whether the lock is off here: in CI, by hand, or because a parent process already holds it. */
+export function bypassed(env) {
+  return env.CI !== undefined || env.GRIMOIRE_HEAVY_LOCK === "off" || env.GRIMOIRE_HEAVY_LOCK === "held";
+}
+
+const VITEST_COMMANDS = new Set(["run", "related", "watch", "dev", "bench", "list", "init"]);
+
+/**
+ * Whether the vitest process started with `argv` must hold the lock. A run that ends (`vitest run`, or plain `vitest`
+ * without a terminal, as an agent's shell is) does. Watch mode does not: it sits idle for hours and would block
+ * everyone. Neither do `vitest related` (a commit's own tests, light by the house rule), `list` and `init`, nor a
+ * config loaded by something other than the vitest CLI, such as an editor extension.
+ */
+export function vitestRunNeedsLock(argv, env, isTTY) {
+  if (bypassed(env)) return false;
+  if (!/^vitest(\.m?js)?$/.test(basename(argv[1] ?? ""))) return false;
+  const args = argv.slice(2);
+  const command = VITEST_COMMANDS.has(args[0]) ? args[0] : undefined;
+  if (command === "related" || command === "list" || command === "init") return false;
+  const forcedOnce = args.includes("--run") || args.includes("--watch=false") || args.includes("--no-watch");
+  const watching = !forcedOnce && (command === "watch" || command === "dev" || (command !== "run" && isTTY));
+  return !watching;
+}
+
+/** Wait until this process holds the lock, saying once a minute whom it waits for; let it go when the process exits. */
+export async function waitForLock(label, command) {
+  const me = { pid: process.pid, label, cwd: process.cwd(), command, startedAt: new Date().toISOString() };
+  let lastSaid = 0;
+  for (;;) {
+    const holder = tryAcquire(me);
+    if (holder === null) break;
+    if (Date.now() - lastSaid > 60_000) {
+      console.error(`[heavy-lock] waiting: ${describe(holder)} is running. One heavy job at a time on this machine.`);
+      lastSaid = Date.now();
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  process.on("exit", () => release(process.pid));
+}
+
+/**
+ * Called by vitest.config.ts: a run that ends takes the lock before it starts, wrapped or not. Marks the lock held for
+ * the workers and anything the tests start, so they do not wait on their own run.
+ */
+export async function lockVitestRun(argv = process.argv, env = process.env, isTTY = Boolean(process.stdout.isTTY)) {
+  if (!vitestRunNeedsLock(argv, env, isTTY)) return;
+  await waitForLock("vitest (unwrapped)", ["vitest", ...argv.slice(2)].join(" "));
+  env.GRIMOIRE_HEAVY_LOCK = "held";
+}
+
 async function main(argv) {
   const split = argv.indexOf("--");
   const label = split > 0 ? argv.slice(0, split).join(" ") : "heavy job";
@@ -105,22 +158,8 @@ async function main(argv) {
     process.exit(2);
   }
 
-  const bypass = process.env.CI !== undefined || process.env.GRIMOIRE_HEAVY_LOCK === "off" || process.env.GRIMOIRE_HEAVY_LOCK === "held";
-  if (!bypass) {
-    const me = { pid: process.pid, label, cwd: process.cwd(), command: command.join(" "), startedAt: new Date().toISOString() };
-    let lastSaid = 0;
-    for (;;) {
-      const holder = tryAcquire(me);
-      if (holder === null) break;
-      if (Date.now() - lastSaid > 60_000) {
-        console.error(`[heavy-lock] waiting: ${describe(holder)} is running. One heavy job at a time on this machine.`);
-        lastSaid = Date.now();
-      }
-      await new Promise((r) => setTimeout(r, 2000));
-    }
-    const letGo = () => release(process.pid);
-    process.on("exit", letGo);
-  }
+  const bypass = bypassed(process.env);
+  if (!bypass) await waitForLock(label, command.join(" "));
 
   // The first argument is a whole command line (package.json passes it quoted, with && and env prefixes) and goes to the
   // shell as written; arguments npm appends after it (`npm test -- -t "adds a species"`) are quoted so the shell does
