@@ -72,6 +72,8 @@ Open the **Map** tab. A place that is not a site edits its map right there, with
 - **Pin** lets you place pins: drag one to move it, and each links to a direct child. Clicking a vague-container child's pin position instead offers the concrete places nested inside it, so a regional map can still pin individual towns. Each pin has its own **visible to players** flag, and every change saves as you make it. Whether players see the map at all is the **Map** switch in Reveal.
 - **Folder** opens the map image menu: **Replace image…**, **Remove image**, a note when the map is a moving one, and the **This is a battle map, not a region** box. A battle map is kept out of the player Atlas and offered to the battle map instead, and then the Map tab shows a card with **Edit battle map** and **Show it in the Atlas**. A battle map, like a site, edits in the full-screen Cartographer.
 
+A town or a land with no hand-made map can have one rolled for it, free and without AI: see [Rolled Maps: Towns and Lands](#rolled-maps-towns-and-lands).
+
 A site-tier place additionally shows traced room regions on the same map: see the Sites page.
 
 Descending into a child that also has its own map plays a zoom transition rather than a flat page change, and an **Up to `<parent>`** control on the map lets you rise the same way.

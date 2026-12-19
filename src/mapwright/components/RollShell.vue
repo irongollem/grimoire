@@ -68,7 +68,7 @@
             tooltip="Back to the place"
           />
           <div class="flex min-w-0 flex-col gap-1">
-            <p class="text-eyebrow text-primary">Roll a map</p>
+            <p class="flex items-center gap-1 text-eyebrow text-primary">Roll a map <ManualHelpLink page="rolled-maps-towns-and-lands" tooltip="How rolled maps work" /></p>
             <h1 class="text-title wrap-break-word">{{ placeName }}</h1>
             <p v-if="summary" class="text-body italic">{{ summary }}</p>
             <p class="text-caption text-muted-foreground">Free, and uses no AI.</p>
@@ -102,6 +102,7 @@
 import { useTemplateRef } from "vue";
 import type { RouteLocationRaw } from "vue-router";
 import BannerLoader from "@/components/brand/BannerLoader.vue";
+import ManualHelpLink from "@/components/common/ManualHelpLink.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import EmptyState from "@/components/common/feedback/EmptyState.vue";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
