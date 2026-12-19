@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { townFor } from "@/mapwright/lib/town/townMemo";
 import type { TownRecipe } from "@/mapwright/public/town";
 
@@ -18,6 +18,9 @@ const recipe: TownRecipe = {
     roads: [{ bearing: 0.0155 }, { bearing: -2.44 }],
   },
 };
+
+// Grows a whole town, and CI runs them two to three times slower than a laptop.
+vi.setConfig({ testTimeout: 120_000 });
 
 describe("a road from across the site's river", () => {
   it("comes over a bridge (bug: the bridge dropped, and the road came in on the near bank)", () => {

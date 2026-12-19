@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { generateTown } from "@/mapwright/lib/town/generate";
+import { ringCentroid } from "@/mapwright/lib/town/geom";
 import { bornForPopulation } from "@/mapwright/lib/town/params";
 import type { Landmark, TownLand, TownModel } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
@@ -24,19 +25,24 @@ function isConvex(ring: readonly Point[]): boolean {
   return new Set(turns).size === 1;
 }
 
+/** A village on a small lake, on the market's side of the river, with houses by the water from the founding. */
+const lakeside = grown(11, { sea: { bearing: 1.2, distance: 250, lake: "small" } });
+
 /** Hills with the sea to the south-south-east, beyond the river this town is built on. */
 const coast = grown(7, { form: "hills", sea: { bearing: 1.2, distance: 500 } });
 
 describe("a town's harbour", () => {
   it("is on its own sea, even across the river from the market", () => {
     // Bug: the river's quay claimed because the shore is on the far bank, so a sea town has no harbour.
-    expect(formsOf(coast)).toEqual(["landing", "quay", "harbour"]);
+    expect(formsOf(coast)).toEqual(["quay", "harbour"]);
     expect(docksOf(coast).at[1]).toBeGreaterThan(200);
   });
 
   it("gives a village a landing, a town its quay and only a city the mole", () => {
     // Bug: a mole and five warehouses at a town of 2,800.
-    const [landing, quay, harbour] = docksOf(coast).stages;
+    const [landing] = docksOf(lakeside).stages;
+    const [quay, harbour] = docksOf(coast).stages;
+    expect(landing.form).toBe("landing");
     expect(landing.born).toBeLessThan(bornForPopulation(600));
     expect(quay.born).toBeGreaterThanOrEqual(bornForPopulation(1000));
     expect(harbour.born).toBeGreaterThanOrEqual(bornForPopulation(5000));
@@ -44,20 +50,45 @@ describe("a town's harbour", () => {
 
   it("builds the mole of convex lengths", () => {
     // Bug: one hollow ring, whose shadow is drawn right across the basin.
-    const moles = docksOf(coast).stages[2].parts.filter((p) => p.role === "mole");
+    const moles = docksOf(coast).stages.find((s) => s.form === "harbour")!.parts.filter((p) => p.role === "mole");
     expect(moles.length).toBeGreaterThan(0);
     for (const mole of moles) expect(isConvex(mole.ring)).toBe(true);
   });
 
   it("is named for what stands there in each form", () => {
     // Bug: a landing lettered "The Harbour", or the river's name for the quays kept.
-    const label = coast.labels.find((l) => l.ref === docksOf(coast).id)!;
-    expect(label.texts.map((t) => t.text)).toEqual(["The Landing", "Fish Quay", "The Harbour"]);
+    const names = (town: TownModel) => town.labels.find((l) => l.ref === docksOf(town).id)!.texts.map((t) => t.text);
+    expect(names(lakeside)).toEqual(["The Landing", "Fish Quay"]);
+    expect(names(coast)).toEqual(["Fish Quay", "The Harbour"]);
   });
 
   it("stops at a quay on a small lake", () => {
     // Bug: a breakwater against a pond's waves.
-    expect(formsOf(grown(11, { sea: { bearing: 1.2, distance: 250, lake: "small" } }))).toEqual(["landing", "quay"]);
+    expect(formsOf(lakeside)).toEqual(["landing", "quay"]);
+  });
+
+  it("makes no landing across the river from the market", () => {
+    // Bug: a lone slip on the far bank, though houses stand near it early.
+    expect(formsOf(grown(1, { sea: { distance: 350 } }))).not.toContain("landing");
+  });
+
+  it("makes no landing where nobody has built beside it", () => {
+    // Bug: boats drawn up on an empty shore, on the market's own bank.
+    expect(formsOf(grown(2, { sea: { distance: 350 } }))).not.toContain("landing");
+  });
+
+  it("draws up no boats before the first house stands by the shore", () => {
+    // Bug: a landing from the founding, a hamlet's age before anyone lives near it.
+    const town = grown(17, { sea: { distance: 300 } });
+    const [landing] = docksOf(town).stages;
+    const [x, y] = docksOf(town).at;
+    const near = town.buildings.filter((b) => {
+      const [cx, cy] = ringCentroid(b.parts[0].ring);
+      return (cx - x) * (cx - x) + (cy - y) * (cy - y) <= 150 * 150;
+    });
+    expect(landing.form).toBe("landing");
+    expect(landing.born).toBeGreaterThan(0);
+    expect(landing.born).toBeGreaterThanOrEqual(Math.min(...near.map((b) => b.born)));
   });
 
   it("leaves a town with no shore its river docks", () => {

@@ -139,7 +139,7 @@ carried on the model and never in the recipe. Routing, the keep and the ink trea
 for steep grades (`lib/town/routes.ts`) and `lib/ink/inkClimbs.ts` draws their treads and retaining walls.
 
 A town with the sea or a handed lake within reach builds its docks there (`lib/town/harbour.ts`): landing, quay, then a
-mole, as it grows. The roll screen's starting points (`lib/place/startingPoints.ts`) only write `land` and `site.rivers`.
+mole, as it grows. A landing is made only on the market's side of the river and once a house stands within 150 m of it. The roll screen's starting points (`lib/place/startingPoints.ts`) only write `land` and `site.rivers`.
 
 ## Locks and places on the screen
 
@@ -225,7 +225,8 @@ units (1600 across), not metres. Avenue and street names are lettered along thei
 `monkSelect.ts` (`monkLevel`). Monk draws elder houses only in a big town (`monkSelect.ts`) and washes
 the plan of the rest, every house in view being either standing or washed. How thin the elders stand follows the
 number of houses the town holds at t (`dwellingBorn`), never the view width, in fine nested steps, so a slider that
-grows the town only ever drops a house, a few at a time, and never brings one back. Furniture is procedural stand-in art behind `furniture.ts`, for the hand-drawn glyphs to
+grows the town only ever drops a house, a few at a time, and never brings one back. Where an elder does not fit between
+its streets (the walled core), the next oldest house close by that does stands in, drawn smaller if need be. Furniture is procedural stand-in art behind `furniture.ts`, for the hand-drawn glyphs to
 replace. Nothing narrows a wall to a population: `Wall.kind` decides palisade or stone.
 
 **Scale decides the weight, never the population.** The sheet scale (`sheet.k`, units per metre) is what a rule keys

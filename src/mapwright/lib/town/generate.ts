@@ -55,6 +55,7 @@ import { assignWards } from "@/mapwright/lib/town/wards";
 import {
   NEVER,
   type Building,
+  type LandmarkStage,
   type Grid,
   type Lot,
   type Square,
@@ -313,14 +314,14 @@ function build(
   });
 
   const graded = laterForLocks(gradeRoads({ roads: streets.roads, toBorn, frame }), recipe.locks);
-  const marks = claims.landmarks.map((mark) => ({
-    ...mark,
-    stages: mark.stages.map((s, i) => {
+  const marks = claims.landmarks.map((mark) => {
+    const stages = mark.stages.map((s, i) => {
       // A pinned one stands from the founding in its first form, whatever the size.
       const born = mark.pin !== null && i === 0 ? 0 : Math.max(toBorn(s.born), earliestBorn(s.form));
       return { ...s, born, parts: s.parts.map((part) => ({ ...part, born })) };
-    }),
-  }));
+    });
+    return { ...mark, stages: peopled(mark.at, stages, grownHouses.buildings, ground.side(mark.at[0], mark.at[1]) === frame.side) };
+  });
   const squares = [
     {
       ...claims.square,
@@ -514,6 +515,26 @@ function openSquares(
       const stages = square.stages.map((s) => ({ ...s, born: toBorn(s.born) })).filter((s) => s.born <= MAX_BORN);
       return stages.length ? [{ ...square, stages }] : [];
     });
+}
+
+/** Metres within which a house makes a landing somebody's. */
+const LANDING_REACH = 150;
+
+/**
+ * A harbour needs people. A landing is a village's, so it waits for the first house beside it, and there is none at
+ * all across the river from the market, or where no house comes before the town has its quay.
+ */
+function peopled(at: Point, stages: LandmarkStage[], buildings: readonly Building[], homeBank: boolean): LandmarkStage[] {
+  return stages.flatMap((stage) => {
+    if (stage.form !== "landing") return [stage];
+    const near = buildings.filter((building) => {
+      const [x, y] = ringCentroid(building.parts[0].ring);
+      return (x - at[0]) * (x - at[0]) + (y - at[1]) * (y - at[1]) <= LANDING_REACH * LANDING_REACH;
+    });
+    const born = Math.max(stage.born, Math.min(NEVER, ...near.map((building) => building.born)));
+    if (!homeBank || born >= earliestBorn("quay")) return [];
+    return [{ ...stage, born, parts: stage.parts.map((part) => ({ ...part, born })) }];
+  });
 }
 
 /** Houses and their lots on the born clock. A house the town never grows big enough for is left out. */

@@ -9,7 +9,7 @@ import { makeSheet } from "@/mapwright/lib/ink/sheet";
 import { TEST_SEED, TEST_VIEW, testTown } from "@/mapwright/lib/ink/testTown";
 import type { Brush, DrawInput, Op, OpSink, Pen } from "@/mapwright/lib/ink/types";
 import { generateTown } from "@/mapwright/lib/town/generate";
-import { houseCentre } from "@/mapwright/lib/ink/monkSelect";
+import { houseCentre, monkRadius } from "@/mapwright/lib/ink/monkSelect";
 import { pointInRing } from "@/mapwright/lib/town/geom";
 import { bornForPopulation } from "@/mapwright/lib/town/params";
 import { roadRunsAt, sheetFor, townAt } from "@/mapwright/lib/town/view";
@@ -380,5 +380,42 @@ describe("the share of a real town the monk stands", { timeout: 60_000 }, () => 
       expect(city.houses.length, `seed ${seed}`).toBeGreaterThan(small.houses.length * 0.9);
       expect(big.houses.length, `seed ${seed}`).toBeGreaterThan(city.houses.length * 2);
     }
+  });
+});
+
+describe("the walled core of a great city", () => {
+  // Hills over the sea, seed 7: an old core whose streets leave a crowd's glyph almost nowhere to stand.
+  const model = generateTown({ seed: 7, land: { form: "hills", sea: { bearing: 1.2, distance: 500 } }, strokes: [], pins: [], locks: [], population: 20_000, order: null, sprawl: 0.5, fortification: 0.5, greenery: 0.5 });
+  const t = bornForPopulation(20_000);
+  const town = townAt(model, t);
+  const input = inputOf(town, t, sheetFor(model, t, SIZE.width / SIZE.height), 7);
+  const plan = planTown(input);
+  const stood = new Set(plan.things.filter((s) => s.id.startsWith("house:")).map((s) => s.id.slice("house:".length)));
+  const walls = town.walls.map((wall) => wall.runs.flat());
+
+  it("stands a house in every walled neighbourhood that has houses", () => {
+    // Bug: every elder of a neighbourhood fails the street test and nobody takes its place, so the core is bare.
+    const cells = new Map<string, { houses: number; standing: number }>();
+    for (const building of town.buildings) {
+      const [x, y] = houseCentre(building);
+      if (!walls.some((ring) => pointInRing(ring, x, y))) continue;
+      const key = `${Math.floor(x / 100)},${Math.floor(y / 100)}`;
+      const cell = cells.get(key) ?? { houses: 0, standing: 0 };
+      cells.set(key, { houses: cell.houses + 1, standing: cell.standing + (stood.has(building.id) ? 1 : 0) });
+    }
+    const built = [...cells].filter(([, cell]) => cell.houses >= 10);
+    expect(built.length).toBeGreaterThan(20);
+    expect(built.filter(([, cell]) => cell.standing === 0)).toEqual([]);
+  });
+
+  it("stands no two houses closer than the elders keep", () => {
+    // Bug: stand-ins packed into the gap, a clot of glyphs where the elders would have stood one.
+    const at = town.buildings.filter((b) => stood.has(b.id)).map(houseCentre);
+    const apart = monkRadius(plan.level);
+    let closest = Infinity;
+    for (const [i, [x, y]] of at.entries()) {
+      for (const [u, v] of at.slice(i + 1)) closest = Math.min(closest, Math.hypot(x - u, y - v));
+    }
+    expect(closest).toBeGreaterThanOrEqual(apart);
   });
 });

@@ -31,7 +31,7 @@ A rolled town is grown once, all the way from its first houses to a great city, 
 
 **Start from** lays the ground in one tap: **River crossing**, **Harbour town**, **Hill fort** or **Mountain pass**. It only chooses the land and the water; shape the rest as you like. A town that follows the land above it takes its ground from there, so the choice is offered once you cut it loose.
 
-A town on the sea or a large lake builds a harbour as it grows: a landing with a few boats, then a quay with warehouses, and in a city a breakwater with piers. A town on a small lake stops at the quay.
+A town on the sea or a large lake builds a harbour as it grows: a landing with a few boats once people live by that shore on the market's side of the river, then a quay with warehouses, and in a city a breakwater with piers. A town on a small lake stops at the quay.
 
 **Reroll** draws a different town from the same settings.
 
