@@ -81,6 +81,14 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
     void draw(quality);
   }
 
+  /** Puts another recipe in place of the one being tried (the ground it stands on changed), framed on the town. */
+  function reshape(next: PlaceRecipe) {
+    held = null;
+    past = null;
+    recipe.value = next;
+    void draw("final");
+  }
+
   const restyle: (patch: RecipeFinish) => void = ink.restyle;
 
   /** Shows the town as it stood at another time, or today's again. */
@@ -130,5 +138,5 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
     });
   }
 
-  return { recipe, units, result, busy, failure, open, close, draw, change, restyle, look, release, setUnits, reroll, takeLock, hitAt, png };
+  return { recipe, units, result, busy, failure, open, close, draw, change, reshape, restyle, look, release, setUnits, reroll, takeLock, hitAt, png };
 }

@@ -109,21 +109,25 @@ function seedRiver(seed: Seed): Stroke {
   return { id: "proposed-river", kind: "river", paths: [path], radius: mouthRadius(path, RIVER_HALF) };
 }
 
-function siteRiver(seed: Seed, enter: Point, leave: Point, width: number, index: number): Stroke {
-  const dx = leave[0] - enter[0];
-  const dy = leave[1] - enter[1];
-  const length = Math.sqrt(dx * dx + dy * dy);
-  const count = Math.max(1, Math.ceil(length / RIVER_SPACING));
+function siteRiver(seed: Seed, { enter, via, leave, width }: NonNullable<NonNullable<TownRecipe["site"]>["rivers"]>[number], index: number): Stroke {
   const controls: Point[] = [enter];
-  for (let i = 1; i < count; i++) {
-    const rand = rand01(seed, SITE_BEND, quantise(enter[0]), quantise(enter[1]), i);
-    const offset = ((rand - 0.5) * RIVER_JITTER) / length;
-    controls.push([enter[0] + (dx * i) / count - dy * offset, enter[1] + (dy * i) / count + dx * offset]);
+  const stops = via ? [enter, via, leave] : [enter, leave];
+  for (let leg = 1; leg < stops.length; leg++) {
+    const [ax, ay] = stops[leg - 1];
+    const dx = stops[leg][0] - ax;
+    const dy = stops[leg][1] - ay;
+    const length = Math.sqrt(dx * dx + dy * dy);
+    const count = Math.max(1, Math.ceil(length / RIVER_SPACING));
+    for (let i = 1; i < count; i++) {
+      const rand = rand01(seed, SITE_BEND, quantise(ax), quantise(ay), i);
+      const offset = ((rand - 0.5) * RIVER_JITTER) / length;
+      controls.push([ax + (dx * i) / count - dy * offset, ay + (dy * i) / count + dx * offset]);
+    }
+    controls.push(stops[leg]);
   }
-  controls.push(leave);
   const path = chaikin(controls, 3);
   // A river of no length has no taper to measure; the kernel draws nothing for it either way.
-  const radius = length > 0 ? mouthRadius(path, width / 2) : width / 2;
+  const radius = arcLengths(path)[path.length - 1] > 0 ? mouthRadius(path, width / 2) : width / 2;
   return { id: `site-river-${index}`, kind: "river", paths: [path], radius };
 }
 
@@ -240,14 +244,17 @@ export function townTerrain(recipe: TownRecipe): {
   const brookIds = new Set(brushed.filter((stroke) => !isMainRiver(stroke)).map((stroke) => stroke.id));
   const proposed: Stroke[] = [];
   const siteIds = new Set<string>();
-  if (site?.rivers) {
-    site.rivers.forEach(({ enter, leave, width }, i) => {
-      const stroke = siteRiver(seed, enter, leave, width, i);
-      proposed.push(stroke);
-      siteIds.add(stroke.id);
-    });
-  } else if (brushed.length === brookIds.size) {
-    proposed.push(seedRiver(seed));
+  // A main river the DM painted is the town's river: it replaces the land's and the seed's alike.
+  if (brushed.length === brookIds.size) {
+    if (site?.rivers) {
+      site.rivers.forEach((river, i) => {
+        const stroke = siteRiver(seed, river, i);
+        proposed.push(stroke);
+        siteIds.add(stroke.id);
+      });
+    } else {
+      proposed.push(seedRiver(seed));
+    }
   }
   const proposedIds = new Set(proposed.map((stroke) => stroke.id));
 

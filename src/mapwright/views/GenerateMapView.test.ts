@@ -1,7 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { reactive, ref } from "vue";
+import { reactive, ref, shallowRef, type Ref, type ShallowRef } from "vue";
 import GenerateMapView from "@/mapwright/views/GenerateMapView.vue";
 
 const env = vi.hoisted(() => ({
@@ -20,6 +20,18 @@ const env = vi.hoisted(() => ({
   discard: vi.fn(async () => false),
   placeRef: null as null | { value: unknown },
   route: null as null | { params: { id: string } },
+  above: null as unknown,
+  abovePending: false,
+  handoff: null as null | ShallowRef<unknown>,
+  handoffPending: null as null | Ref<boolean>,
+}));
+
+vi.mock("@/mapwright/composables/useTownHandoff", () => ({
+  useTownHandoff: () => ({
+    handoff: (env.handoff = shallowRef(env.above)),
+    pending: (env.handoffPending = ref(env.abovePending)),
+    error: ref(null),
+  }),
 }));
 
 vi.mock("vue-router", () => ({
@@ -118,9 +130,20 @@ beforeEach(() => {
   env.campaign = null;
   env.refetch.mockClear();
   env.discard.mockClear();
+  env.above = null;
+  env.abovePending = false;
 });
 
+const saved = {
+  maker: "town",
+  hand: "monk",
+  paint: "flat",
+  mood: { light: "dusk", season: "autumn", water: "lava" },
+  town: { seed: 77, population: 420, sprawl: 0.8, fortification: 0.1, greenery: 0.9, order: null, strokes: [], pins: [], locks: [] },
+};
+
 describe("GenerateMapView", () => {
+
   it("lets nothing be changed or kept before the first picture lands", async () => {
     const wrapper = screen();
     await flushPromises();
@@ -166,14 +189,6 @@ describe("GenerateMapView", () => {
     expect(wrapper.text()).toContain("No rolled map for this place");
     expect(env.replies).toHaveLength(0);
   });
-
-  const saved = {
-    maker: "town",
-    hand: "monk",
-    paint: "flat",
-    mood: { light: "dusk", season: "autumn", water: "lava" },
-    town: { seed: 77, population: 420, sprawl: 0.8, fortification: 0.1, greenery: 0.9, order: null, strokes: [], pins: [], locks: [] },
-  };
 
   it("reopens a saved map as saved, with its unit, and carries pins from the view it was drawn with", async () => {
     env.place = { ...town, map_url: "old", map_recipe: { ...saved, keptView: { cx: 1, cy: 2, width: 650 } }, map_scale: { unit: "km", distance: 1, a: { x: 0, y: 0 }, b: { x: 1, y: 0 } } };
@@ -765,5 +780,48 @@ describe("GenerateMapView's year", () => {
     await button(wrapper, "Reroll").trigger("click");
     await flushPromises();
     expect(population()).toBe(2800);
+  });
+
+  const above = { site: { roads: [{ bearing: 0 }] }, land: { form: "hills" }, greenery: 0.3, host: "Oakmere", seed: 4242 };
+
+  it("waits for the land before a first roll, which takes its ground and seed (bug: rolled before the land answered)", async () => {
+    env.abovePending = true;
+    const wrapper = screen();
+    await flushPromises();
+    expect(env.jobs).toHaveLength(0);
+    env.handoff!.value = above;
+    env.handoffPending!.value = false;
+    await flushPromises();
+    expect(env.jobs).toHaveLength(1);
+    expect(env.jobs[0].recipe).toMatchObject({ seed: 4242, greenery: 0.3, site: above.site, land: above.land });
+    expect(wrapper.text()).toContain("Shaped by Oakmere");
+    await land();
+    // Untouched is not unsaved work.
+    expect(await env.leave[0]({})).toBe(true);
+    expect(env.confirm).not.toHaveBeenCalled();
+  });
+
+  it("cuts a town loose from its land and follows it again (bug: the control changes only the line)", async () => {
+    env.above = above;
+    const wrapper = screen();
+    await flushPromises();
+    await land();
+    await button(wrapper, "Cut loose from Oakmere").trigger("click");
+    await flushPromises();
+    expect(env.jobs.at(-1)!.recipe.site).toEqual({ name: "Ashby" });
+    await land();
+    await button(wrapper, "Follow Oakmere again").trigger("click");
+    await flushPromises();
+    expect(env.jobs.at(-1)!.recipe.site).toEqual({ ...above.site, name: "Ashby" });
+  });
+
+  it("keeps a kept town's own seed and says when the land under it changed", async () => {
+    env.above = above;
+    env.place = { ...town, map_url: "old", map_recipe: saved };
+    const wrapper = screen();
+    await flushPromises();
+    expect(env.jobs[0].recipe).toMatchObject({ seed: 77, greenery: 0.9, site: above.site });
+    await land();
+    expect(wrapper.text()).toContain("map has changed here");
   });
 });

@@ -40,7 +40,8 @@ export type TownPinKind = (typeof TOWN_PIN_KINDS)[number];
 /** What a town takes over from the land it stands on (decision 12), in the town's own metres. */
 export interface TownSite {
   /** Flow order. An empty list means no river; absent means the seed proposes one. */
-  rivers?: { enter: Point; leave: Point; width: number; name?: string }[];
+  /** `via` is a point the course passes through, by the town. */
+  rivers?: { enter: Point; via?: Point; leave: Point; width: number; name?: string }[];
   /** Roads in from the land, as a bearing from the centre: radians, 0 is east, y south. */
   roads?: { bearing: number; name?: string }[];
   /** The shoreline; the sea is on the left of the direction of travel. */

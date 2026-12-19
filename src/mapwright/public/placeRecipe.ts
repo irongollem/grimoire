@@ -64,6 +64,11 @@ export interface TownMapRecipe {
   declineSince?: number;
   town: TownRecipe;
   /**
+   * The DM cut this town from the land above it (decision 12): it takes nothing from the land again. Absent, the
+   * next "Roll a map" reads the land, and `town.site` and `town.land` are its snapshot of the last Keep.
+   */
+  handoff?: "loose";
+  /**
    * A snapshot: the view the kept picture was drawn with. The pins in `map_pins` are fractions of that picture,
    * and a later generator may frame the same recipe differently.
    */
@@ -162,7 +167,7 @@ type River = NonNullable<TownSite["rivers"]>[number];
 type SiteRoad = NonNullable<TownSite["roads"]>[number];
 
 function isRiver(v: unknown): v is River {
-  return isObject(v) && isPoint(v.enter) && isPoint(v.leave) && isRadius(v.width, MAX_RIVER_WIDTH);
+  return isObject(v) && isPoint(v.enter) && isPoint(v.leave) && (v.via === undefined || isPoint(v.via)) && isRadius(v.width, MAX_RIVER_WIDTH);
 }
 
 function isSiteRoad(v: unknown): v is SiteRoad {
@@ -234,6 +239,7 @@ export function parsePlaceRecipe(raw: unknown): PlaceRecipe | null {
   return {
     maker: "town",
     ...(keptView && { keptView }),
+    ...(raw.handoff === "loose" && { handoff: "loose" as const }),
     hand: isOneOf(raw.hand, HANDS) ? raw.hand : DEFAULT_HAND,
     paint: isOneOf(raw.paint, PAINTS) ? raw.paint : DEFAULT_PAINT,
     mood: parseMood(raw.mood),

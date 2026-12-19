@@ -80,7 +80,9 @@ export function arterials(ctx: LandContext & { sited?: readonly TownLock[] }): {
     // Straight only if it keeps off a cliff's face: a road over one is routed, so it pays for the stair.
     const line = lineClear(straight, (x, y) => ok(x, y) && !ground.cliff(x, y))
       ? straight
-      : routeOnGround({ ground, from: frame.centre, to: b1, lod: LOD, blocked: blockedFrom(frame.centre) });
+      : (routeOnGround({ ground, from: frame.centre, to: b1, lod: LOD, blocked: blockedFrom(frame.centre) }) ??
+        // Hemmed in by what is claimed beside the landing: the only way over the river goes through it.
+        routeOnGround({ ground, from: frame.centre, to: b1, lod: LOD }));
     const bridgeId = idAt("art-bridge", crossing[0], crossing[1]);
     if (line) {
       const approach = idAt("art-stem", crossing[0], crossing[1]);

@@ -33,6 +33,11 @@ display; writes of a picture still go to the place itself, and a picture of its 
 Roll a map on a window opens the ancestor framed on it (`composables/useInkPreview.ts`, `Lens`): marks are kept on
 the ancestor, and `?own=1` rolls a map for the place itself instead.
 
+**The handoff, land to town.** A town under a rolled land starts from it: `lib/land/handoff.ts` reads the spot (an
+ink worker job, `output: "handoff"`), `lib/place/handoff.ts` puts it in the recipe as `town.site` / `town.land` (the
+snapshot at the last Keep) or honours `handoff: "loose"`, and `composables/useTownHandoff.ts` reads it for "Roll a
+map" only. Nothing that draws a kept town looks at the land.
+
 ## Space and detail
 
 - Metres from the recipe's own origin (the sheet's centre), x east, y south, for town and land alike. A child

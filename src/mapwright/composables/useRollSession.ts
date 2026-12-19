@@ -57,6 +57,8 @@ export interface RollMaker {
     draw: () => unknown;
     close: () => void;
   };
+  /** What `prepare` needs is still being read; it is asked again when this changes. */
+  waiting?: () => boolean;
   /** Something else is still being worked out, so not yet to be kept. */
   blocked?: () => boolean;
 }
@@ -128,7 +130,7 @@ export function useRollSession({ keeper, offers, through }: { keeper: RollKeeper
       openedRow.value = of;
       prepared.open();
     }
-    watch([place, placesPending], openPlace, { immediate: true, flush: "post" });
+    watch([place, placesPending, () => maker.waiting?.()], openPlace, { immediate: true, flush: "post" });
 
     function drop() {
       opened = null;

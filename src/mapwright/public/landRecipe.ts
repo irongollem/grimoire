@@ -76,7 +76,8 @@ type Fields = Record<string, unknown>;
 
 const isObject = (v: unknown): v is Fields => typeof v === "object" && v !== null && !Array.isArray(v);
 const isOneOf = <T extends string>(v: unknown, list: readonly T[]): v is T => (list as readonly unknown[]).includes(v);
-const isLandCoord = (v: unknown): v is number => isNumber(v) && Math.abs(v) <= MAX_LAND_COORD;
+/** A coordinate on a land's sheet, or near it: lands are hundreds of kilometres, far past a town's bound. */
+export const isLandCoord = (v: unknown): v is number => isNumber(v) && Math.abs(v) <= MAX_LAND_COORD;
 const isLandPoint = (v: unknown): v is Point => Array.isArray(v) && v.length === 2 && isLandCoord(v[0]) && isLandCoord(v[1]);
 const listOf = <T>(v: unknown, is: (item: unknown) => item is T, max: number): T[] => (Array.isArray(v) ? v.filter(is).slice(0, max) : []);
 

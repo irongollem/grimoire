@@ -41,11 +41,8 @@ async function readRows(ids: readonly string[]): Promise<HostRow[]> {
   return data;
 }
 
-/**
- * The ancestor a place can be a window on, or is one of. Null while it is being read and where there is none.
- * `pending` tells the two apart.
- */
-export function useWindowHost(place: MaybeRefOrGetter<Location | null | undefined>) {
+/** The rows of the places above this one, with their maps. `pending` tells "still reading" from "none". */
+export function useRowsAbove(place: MaybeRefOrGetter<Location | null | undefined>) {
   const { data: places, isPending: placesPending } = useAllLocations(
     () => !!toValue(place),
     () => toValue(place)?.campaign_id ?? null,
@@ -60,12 +57,18 @@ export function useWindowHost(place: MaybeRefOrGetter<Location | null | undefine
     queryFn: () => readRows(chain.value),
     enabled: () => chain.value.length > 0,
   });
+  const pending = computed(() => !!toValue(place) && (placesPending.value || (chain.value.length > 0 && isPending.value)));
+  return { rows, pending, error };
+}
+
+/** The ancestor a place can be a window on, or is one of. Null while it is being read and where there is none. */
+export function useWindowHost(place: MaybeRefOrGetter<Location | null | undefined>) {
+  const { rows, pending, error } = useRowsAbove(place);
   const host = computed<WindowHost<HostRow> | null>(() => {
     const of = toValue(place);
     if (!of || !rows.value) return null;
     return windowHost(of, new Map(rows.value.map((row) => [row.id, row])));
   });
-  const pending = computed(() => !!toValue(place) && (placesPending.value || (chain.value.length > 0 && isPending.value)));
   return { host, pending, error };
 }
 

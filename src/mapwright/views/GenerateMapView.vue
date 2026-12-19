@@ -41,6 +41,16 @@
       To move or delete one, tap it with the Draw tool.
     </p>
 
+    <HandoffNote
+      v-if="preview.recipe.value && handoff"
+      :host="handoff.host"
+      :line="shapedLine(handoff.host, preview.recipe.value.town.site, !!preview.recipe.value.town.land?.sea)"
+      :loose="preview.recipe.value.handoff === 'loose'"
+      :changed="landChanged"
+      :disabled="locked"
+      @toggle="toggleHandoff"
+    />
+
     <MakerSwitch
       v-if="preview.recipe.value && !through"
       maker="town"
@@ -107,6 +117,7 @@ import { useToast } from "@/composables/useToast";
 import { terrainAt } from "@/lib/calendar/weatherHazards";
 import { tierOf } from "@/lib/locations/tiers";
 import GenerateMapPanel from "@/mapwright/components/GenerateMapPanel.vue";
+import HandoffNote from "@/mapwright/components/HandoffNote.vue";
 import MakerSwitch from "@/mapwright/components/MakerSwitch.vue";
 import MapBrushBar from "@/mapwright/components/MapBrushBar.vue";
 import MapBrushLayer from "@/mapwright/components/MapBrushLayer.vue";
@@ -128,10 +139,12 @@ import { usePlaceCalendar } from "@/mapwright/composables/usePlaceCalendar";
 import { usePlacePins } from "@/mapwright/composables/usePlacePins";
 import { useRollSession, type Maker, type WindowSession } from "@/mapwright/composables/useRollSession";
 import { useRollTools } from "@/mapwright/composables/useRollTools";
+import { useTownHandoff } from "@/mapwright/composables/useTownHandoff";
 import { useTownPreview } from "@/mapwright/composables/useTownPreview";
 import { parentFor, type MadePlaceType, type PlaceTarget } from "@/mapwright/lib/place/madePlace";
 import { TOWN_BRUSH } from "@/mapwright/lib/brush/palettes";
 import { momentAt, timelineOf } from "@/mapwright/lib/townYears";
+import { cutLoose, followLand, sameGround, shapedLine } from "@/mapwright/lib/place/handoff";
 import { pinNote, pinsAsNow } from "@/mapwright/lib/place/pins";
 import { startingRecipe } from "@/mapwright/lib/place/startingRecipe";
 import { scaleUnit, screenUnits } from "@/mapwright/lib/place/units";
@@ -318,10 +331,29 @@ function firstRecipe(of: Location): PlaceRecipe {
   });
 }
 
+const { handoff, pending: handoffPending, error: handoffError } = useTownHandoff(() => place.value);
+watch(handoffError, (error) => error && toast.error(toast.fromError(error)));
+/** The kept town stood on other ground than the land shows now. */
+const landChanged = shallowRef(false);
+
+function toggleHandoff() {
+  const of = preview.recipe.value;
+  const above = handoff.value;
+  if (!of || !above || !place.value) return;
+  year.value = null;
+  const next = of.handoff === "loose" ? followLand({ ...of, handoff: undefined }, above) : cutLoose(of, firstRecipe(place.value));
+  preview.reshape(next);
+}
+
 function prepare(of: Location) {
   const stored = parsePlaceRecipe(of.map_recipe);
-  if (!stored && placesPending.value) return null;
-  const recipe = stored ?? firstRecipe(of);
+  if ((!stored && placesPending.value) || handoffPending.value) return null;
+  const above = handoff.value;
+  let recipe = stored ?? firstRecipe(of);
+  // A town nobody has rolled yet takes its seed and its green from the land too; a kept one keeps the DM's.
+  if (above && !stored) recipe = { ...recipe, town: { ...recipe.town, seed: above.seed, greenery: above.greenery } };
+  if (above) recipe = followLand(recipe, above);
+  landChanged.value = !!stored && !!above && !sameGround(stored, recipe);
   const units = screenUnits(of.map_scale);
   // The pins are read through the view the picture was kept with: today's framing may differ.
   const open = () => {
@@ -338,6 +370,7 @@ const { frame, locked, keep, switchMaker, mayDrop } = roll.start({
   forget: forgetMarks,
   leavePlace: () => (tool.value = null),
   preview,
+  waiting: () => handoffPending.value,
   blocked: () => locks.pending.value,
 });
 

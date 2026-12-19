@@ -5,6 +5,7 @@
  */
 import { buildLandScene } from "@/mapwright/lib/ink/land/landScene";
 import { MAX_PIXELS } from "@/mapwright/lib/ink/pixels";
+import { landHandoff, type HandoffSpot, type TownHandoff } from "@/mapwright/lib/land/handoff";
 import { renderScene, type LayerCache } from "@/mapwright/lib/ink/render";
 import type { InkEnv, InkPhase } from "@/mapwright/lib/ink/inkJobs";
 import type { InkScene, Quality } from "@/mapwright/lib/ink/types";
@@ -29,7 +30,9 @@ export interface LandRenderJob {
   pixelRatio: number;
   /** Null frames the whole sheet. */
   view: View | null;
-  output: "bitmap" | "png";
+  /** "handoff" draws nothing: it answers what the land knows at `spot`, for a town there. */
+  output: "bitmap" | "png" | "handoff";
+  spot?: HandoffSpot;
   /** "draft" while a slider moves: fewer pixels, a coarser grid where the land is new, no lettering and the plainer strokes. */
   quality?: Quality;
 }
@@ -37,6 +40,8 @@ export interface LandRenderJob {
 export interface LandRenderResult {
   bitmap?: ImageBitmap;
   png?: Blob;
+  /** A "handoff" job's answer: null where the place is nowhere on the land. */
+  handoff?: TownHandoff | null;
   view: View;
   /** The year the picture shows. */
   growth: number;
@@ -104,6 +109,21 @@ export function createLandHalf(env: LandEnv, stopped: () => boolean): LandHalf {
 
   async function run(job: LandRenderJob, onPhase?: (phase: InkPhase) => void): Promise<LandRenderResult> {
     const { recipe, size } = job;
+    if (job.output === "handoff") {
+      if (stopped()) throw new Error(STOPPED);
+      const model = landFor(JSON.stringify({ ...recipe, growth: 0 }), recipe);
+      return {
+        handoff: job.spot ? landHandoff(model, job.spot, recipe.growth) : null,
+        view: WHOLE_LAND,
+        growth: recipe.growth,
+        name: model.name,
+        dropped: [],
+        counts: { buildings: 0, standing: 0, ops: 0 },
+        land: { settlements: model.settlements.length, roads: model.roads.length, rivers: model.rivers.length, realms: model.realms.length },
+        detail: null,
+        fontsMissing: [],
+      };
+    }
     const draft = job.quality === "draft";
     const options = draft ? { ...job.options, labels: false } : job.options;
     const fontsMissing = await env.loadFonts(
