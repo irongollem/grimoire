@@ -9,6 +9,7 @@ import { arcLengths, chaikin, nearestOnPolyline } from "@/mapwright/lib/polyline
 import type { Course } from "@/mapwright/lib/strokes";
 import { compileTerrain, type GroundPin, type Proposal, type Terrain, type TerrainSpec } from "@/mapwright/lib/terrain";
 import { direction } from "@/mapwright/lib/trig";
+import { CRAG_APART, cragsOf } from "@/mapwright/lib/town/crags";
 import { cliffFaceOf } from "@/mapwright/lib/town/cliffFace";
 import { clamp, lerp, quantise, smoothstep, TOWN_HALF } from "@/mapwright/lib/town/params";
 import type { Ground } from "@/mapwright/lib/town/stageTypes";
@@ -406,7 +407,19 @@ export function makeGround(recipe: TownRecipe): Ground {
   );
 
   const woods = recipe.strokes.filter((stroke) => stroke.kind === "forest");
-  const onCliff = cliffFaceOf(terrain.cliffs);
+  const form = recipe.land?.form;
+  const brushed = cliffFaceOf(terrain.cliffs);
+  const nearPainted = (x: number, y: number) =>
+    terrain.cliffs.some(({ points }) => nearestOnPolyline(points, x, y).distance < CRAG_APART);
+  const hilly = form === "hills" || form === "mountains";
+  const crags =
+    hilly
+      ? cragsOf(
+          { cols, rows, step, ix0, iy0, height },
+          (x, y) => nearPainted(x, y) || rivers.nearest(x, y).gap < CRAG_APART || (!!still && read(still, x, y) < CRAG_APART),
+        )
+      : [];
+  const onCliff = crags.length ? cliffFaceOf([...terrain.cliffs, ...crags]) : brushed;
 
   /** Every second node, so 16 m, rounded; adding 0 turns -0 into 0, which JSON would not keep. */
   function grid(values: Float32Array, places: number): Grid {
@@ -427,6 +440,8 @@ export function makeGround(recipe: TownRecipe): Ground {
     brushedForest: (x, y) =>
       woods.some((stroke) => stroke.paths.some((path) => nearestOnPolyline(path, x, y).distance <= stroke.radius)),
     cliff: onCliff,
+    crags,
+    hilly,
     waterGap: (x, y) => Math.min(rivers.nearest(x, y).gap, still ? read(still, x, y) : Infinity),
     side: (x, y) => {
       const { a, b } = mainLine.nearest(x, y);

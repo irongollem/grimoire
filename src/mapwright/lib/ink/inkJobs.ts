@@ -246,7 +246,7 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
         options,
         measure: env.measure,
         quality: job.quality,
-        cliffs: cliffEdges(recipe.strokes),
+        cliffs: [...cliffEdges(recipe.strokes), ...model.crags],
         parts: { base: !cache.base, ink: !cache.ink },
       });
       onPhase?.("scene");

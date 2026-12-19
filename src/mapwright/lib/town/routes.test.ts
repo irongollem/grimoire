@@ -17,4 +17,16 @@ describe("routeOnGround", () => {
     expect(line?.[line.length - 1]).toEqual([99, 5]);
     expect(lineClear(line ?? [], (x, y) => !blocked(x, y))).toBe(true);
   });
+
+  it("climbs a steep slope aslant in hill country instead of going straight up it", () => {
+    // Bug: a cost that only grows with the grade makes the longer way no cheaper, so no road ever turns across a hill.
+    const heightAt = (_: number, y: number) => Math.max(0, Math.min(200, y * 0.5));
+    /** The steepest any leg of the road up the slope is. */
+    const steepest = (hilly: boolean) => {
+      const line = routeOnGround({ ground: { ...testGround({ heightAt }), hilly }, from: [0, 0], to: [0, 320], lod: 4 }) ?? [];
+      return Math.max(...line.slice(1).map(([x, y], i) => Math.abs(heightAt(x, y) - heightAt(...line[i])) / Math.hypot(x - line[i][0], y - line[i][1])));
+    };
+    expect(steepest(false)).toBeCloseTo(0.5);
+    expect(steepest(true)).toBeLessThan(0.4);
+  });
 });

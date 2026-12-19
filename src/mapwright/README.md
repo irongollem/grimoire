@@ -134,6 +134,10 @@ map under the pointer. Putting the brush away frames on the town again, which ca
 A cliff's high ground is on the left of the way it was drawn (`lib/strokes.ts`). A river is turned to run downhill
 by `lib/terrain.ts` whichever way it was drawn; the recipe keeps it as drawn.
 
+A town of hills or mountains also has cliffs nobody painted (`lib/town/crags.ts`, "crags"): derived from the heights,
+carried on the model and never in the recipe. Routing, the keep and the ink treat them as brushed cliffs. Its roads pay
+for steep grades (`lib/town/routes.ts`) and `lib/ink/inkClimbs.ts` draws their treads and retaining walls.
+
 ## Locks and places on the screen
 
 `composables/useMapLocks.ts` and `composables/usePlacePins.ts` hold the gesture rules; `components/MapMarksLayer.vue`

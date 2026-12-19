@@ -240,6 +240,17 @@ describe("generated landmarks", () => {
     }
   });
 
+  it("puts the keep on the crest of a crag in reach", () => {
+    // Bug: only brushed cliffs offering a crest, so the keep stands on the flat beside a natural one.
+    const ground = {
+      ...testGround({ heightAt: (_, y) => (y < 230 ? 20 : 5) }),
+      crags: [{ strokeId: "crag", points: [-120, -80, -40, 0, 40, 80, 120].map((x): [number, number] => [x, 230]) }],
+    };
+    const [keep] = of(claimsOn(ground), "keep");
+    expect(230 - keep.at[1]).toBeGreaterThan(0);
+    expect(230 - keep.at[1]).toBeLessThan(40);
+  });
+
   it("keep the keep on the town's bank, however high the far one is", () => {
     // Bug: the keep cut off from its town by the river.
     for (const seed of SEEDS) {

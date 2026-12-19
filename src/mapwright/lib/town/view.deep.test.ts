@@ -15,6 +15,8 @@ function town(over: Partial<TownModel> = {}): TownModel {
   // Houses everywhere from the start, so nothing is held back for want of them (served.test.ts has that rule).
   const reach = { x0: -1000, y0: -1000, step: 100, cols: 21, rows: 21, values: Array<number>(441).fill(0) };
   return {
+    crags: [],
+    hilly: false,
     metresPerUnit: 1,
     bounds: { x0: -1000, y0: -1000, x1: 1000, y1: 1000 },
     centre: [0, 0],

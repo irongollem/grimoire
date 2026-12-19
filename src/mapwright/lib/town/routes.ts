@@ -13,6 +13,13 @@ export const DRY_GAP = 2;
 const SAMPLE = 4;
 const GRADE_COST = 6;
 /**
+ * In hill country a step steeper than `EASY_GRADE` costs the square of what it is over, so a road climbs a slope
+ * aslant and doubles back rather than going straight up it. A cost that only grew with the grade would make the
+ * zigzag, which is longer, no cheaper than the straight climb.
+ */
+const EASY_GRADE = 0.1;
+const CLIMB_COST = 150;
+/**
  * Extra cost of a metre on a cliff's face, over the 1 a level metre costs. A road crosses a face only by a stair,
  * and a stair is worth some way round: a square crossing is about 24 m of face, as dear as 580 m of level road, so
  * a road goes round the end of a short cliff and over a long one. A slanting crossing has more face to it, which
@@ -100,7 +107,8 @@ export function routeOnGround(input: {
       if (!lineClear([[x0, y0], [x1, y1]], dry ? free : open)) return Infinity;
       const grade = Math.abs(ground.height(x1, y1) - ground.height(x0, y0)) / length;
       const face = metresOnFace([[x0, y0], [x1, y1]], ground);
-      return 1 + GRADE_COST * grade + (extraCost ? extraCost(x1, y1) : 0) + (face > 0 ? (CLIFF_COST * face) / length : 0);
+      const over = ground.hilly ? Math.max(0, grade - EASY_GRADE) : 0;
+      return 1 + GRADE_COST * grade + CLIMB_COST * over * over + (extraCost ? extraCost(x1, y1) : 0) + (face > 0 ? (CLIFF_COST * face) / length : 0);
     },
   });
   if (!result.found) return null;

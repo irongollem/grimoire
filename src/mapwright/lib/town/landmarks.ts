@@ -238,7 +238,7 @@ export function claimLandmarks(input: { recipe: TownRecipe; ground: Ground; fram
         bestHeight = height;
       }
     }
-    // A cliff the DM painted in reach gives the keep a crest to stand on, when one of its candidates is free.
+    // A cliff in reach, brushed or natural, gives the keep a crest to stand on, when one of its candidates is free.
     for (const candidate of crestSites()) {
       const height = ground.height(candidate[0], candidate[1]);
       if (bestCrest !== null && !(height > bestCrestHeight)) continue;
@@ -258,12 +258,12 @@ export function claimLandmarks(input: { recipe: TownRecipe; ground: Ground; fram
   }
 
   /**
-   * Sites on the high side of every painted cliff, a little back from its crest, where the keep's ring of
+   * Sites on the high side of every cliff, a little back from its crest, where the keep's ring of
    * candidates reaches. The face lies on the low side, so a site on the high one stands clear of it.
    */
   function crestSites(): Point[] {
     const sites: Point[] = [];
-    for (const { points } of cliffEdges(recipe.strokes)) {
+    for (const { points } of [...cliffEdges(recipe.strokes), ...ground.crags]) {
       for (let i = 1; i < points.length - 1; i++) {
         const gone = distance(points[i], centre);
         if (gone < CREST_NEAR || gone > CREST_FAR) continue;

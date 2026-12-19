@@ -72,6 +72,8 @@ const label = (id: string, kind: Label["kind"], ref: string, at: Point | null = 
 function town(over: Partial<TownModel>, houses: [number, number, number][] = []): TownModel {
   const flat = reach(houses);
   return {
+    crags: [],
+    hilly: false,
     metresPerUnit: 1,
     bounds: { x0: -HALF, y0: -HALF, x1: HALF, y1: HALF },
     centre: [0, 0],

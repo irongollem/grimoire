@@ -351,6 +351,10 @@ export interface TownModel {
   };
   /** For the paint: when the town reached each cell (NEVER is not), height in metres, woodland 0..1. */
   ground: { reach: Grid; height: Grid; cover: Grid };
+  /** Crests where the ground drops sharply, high ground on the left, in metres. Brushed cliffs are the recipe's. */
+  crags: { strokeId: string; points: Point[] }[];
+  /** Hill or mountain country: its roads are drawn climbing. */
+  hilly: boolean;
   labels: Label[];
   notes: TownNote[];
 }

@@ -432,6 +432,8 @@ function build(
     wards,
     water: ground.water,
     outskirts: { ...outskirts, trees: lockedTrees(outskirts.trees, recipe.locks) },
+    hilly: ground.hilly,
+    crags: ground.crags.map(({ strokeId, points }) => ({ strokeId, points: [...points] })),
     ground: {
       reach: reachGrid(ground.heightGrid, lots),
       height: ground.heightGrid,

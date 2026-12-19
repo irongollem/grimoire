@@ -11,6 +11,7 @@ import { rand01, stage } from "@/mapwright/lib/hash";
 import { isIntact } from "@/mapwright/lib/ink/decline";
 import { frostOf } from "@/mapwright/lib/ink/declineFrost";
 import { inkOvergrowth, lotFallen, scrubbed, scrubIn } from "@/mapwright/lib/ink/declineLand";
+import { inkClimbs } from "@/mapwright/lib/ink/inkClimbs";
 import { inkCliffStairs, inkCliffs, onCliffFace } from "@/mapwright/lib/ink/inkCliffs";
 import { cornered, gridAt, isDraft, touches, viewRect, washShape } from "@/mapwright/lib/ink/inkGeometry";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
@@ -264,6 +265,7 @@ export function inkGround(input: DrawInput, sink: OpSink): void {
   inkWater(input, sink);
   inkRoads(input, sink);
   inkCliffStairs(input, sink);
+  inkClimbs(input, sink);
   squares(input, sink);
   inkBridges(input, sink);
   inkWalls(input, sink);

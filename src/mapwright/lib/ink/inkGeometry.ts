@@ -76,6 +76,43 @@ export function insideRings(rings: readonly (readonly Point[])[], [x, y]: Point)
   return hit;
 }
 
+/** Metres: the height of a band of the edge index. */
+const BAND = 32;
+
+/**
+ * `insideRings` for many points against the same areas: each area's edges are listed by the bands of y they
+ * reach, so a point asks only the few beside it. True when the point is inside any one area.
+ */
+export function insideAny(areas: readonly (readonly (readonly Point[])[])[]): (p: Point) => boolean {
+  const indexed = areas.map((rings) => {
+    const bands = new Map<number, number[]>();
+    for (const ring of rings) {
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [ax, ay] = ring[i];
+        const [bx, by] = ring[j];
+        for (let band = Math.floor(Math.min(ay, by) / BAND); band <= Math.floor(Math.max(ay, by) / BAND); band++) {
+          const held = bands.get(band);
+          if (held) held.push(ax, ay, bx, by);
+          else bands.set(band, [ax, ay, bx, by]);
+        }
+      }
+    }
+    return bands;
+  });
+  return ([x, y]) =>
+    indexed.some((bands) => {
+      const edges = bands.get(Math.floor(y / BAND));
+      if (!edges) return false;
+      let hit = false;
+      for (let i = 0; i < edges.length; i += 4) {
+        const ay = edges[i + 1];
+        const by = edges[i + 3];
+        if (ay > y !== by > y && x < ((edges[i + 2] - edges[i]) * (y - ay)) / (by - ay) + edges[i]) hit = !hit;
+      }
+      return hit;
+    });
+}
+
 /**
  * Rings wound by how deep they nest: an outline one way, an island or a clearing inside it the other, so the
  * nonzero rule leaves the inner one open and the filled side is always on the right of travel.

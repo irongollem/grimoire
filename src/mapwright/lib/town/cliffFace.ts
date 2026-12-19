@@ -9,7 +9,9 @@ import type { Point } from "@/mapwright/public/types";
 /** Metres past the face's foot, and back from its lip, that a road still counts as on it. */
 const FOOT_MARGIN = 4;
 const LIP_MARGIN = 8;
-const CELL = 48;
+const CELL = 24;
+/** More cells either way than any sheet has, so two cells never share a number. */
+const SPAN = 65536;
 /** The reach of the band either side of the crest. */
 const REACH = CLIFF_FACE + Math.max(FOOT_MARGIN, LIP_MARGIN);
 
@@ -30,7 +32,7 @@ function normalOf(a: Point, b: Point): Point {
 /** Whether a spot, metres, is on a cliff's face or its margins. False everywhere when there is no cliff. */
 export function cliffFaceOf(cliffs: readonly Cliff[]): (x: number, y: number) => boolean {
   if (cliffs.length === 0) return () => false;
-  const cells = new Map<string, Piece[]>();
+  const cells = new Map<number, Piece[]>();
   for (const { points } of cliffs) {
     const normals = points.slice(1).map((p, i) => normalOf(points[i], p));
     normals.forEach((normal, i) => {
@@ -42,7 +44,7 @@ export function cliffFaceOf(cliffs: readonly Cliff[]): (x: number, y: number) =>
       const y1 = Math.floor((Math.max(a[1], b[1]) + REACH) / CELL);
       for (let cx = x0; cx <= x1; cx++) {
         for (let cy = y0; cy <= y1; cy++) {
-          const key = `${cx},${cy}`;
+          const key = cx * SPAN + cy;
           const held = cells.get(key);
           if (held) held.push(piece);
           else cells.set(key, [piece]);
@@ -54,7 +56,7 @@ export function cliffFaceOf(cliffs: readonly Cliff[]): (x: number, y: number) =>
     const best = REACH * REACH;
     let found: Piece | null = null;
     let bestSquare = Infinity;
-    for (const piece of cells.get(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`) ?? []) {
+    for (const piece of cells.get(Math.floor(x / CELL) * SPAN + Math.floor(y / CELL)) ?? []) {
       const dx = piece.b[0] - piece.a[0];
       const dy = piece.b[1] - piece.a[1];
       const along = dx * dx + dy * dy;
