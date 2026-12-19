@@ -61,6 +61,25 @@ function octagon(role: string, cx: number, cy: number, r: number): PartPlan {
   };
 }
 
+/** A small boat drawn up, or lying alongside: pointed at both ends. */
+function boat(cx: number, cy: number, turn: number): PartPlan {
+  const [c, s] = direction(turn);
+  const put = (x: number, y: number): Point => [cx + c * x - s * y, cy + s * x + c * y];
+  return {
+    role: "boat",
+    ring: [put(-4.5, 0), put(-2, -1.7), put(2, -1.7), put(4.5, 0), put(2, 1.7), put(-2, 1.7)],
+    ridge: [put(-4.5, 0), put(4.5, 0)],
+  };
+}
+
+/** The breakwater of a harbour: out from the quay's end and round, so that the basin lies inside it. */
+const MOLE: readonly PartPlan[] = [
+  // Three straight lengths, each convex: one hollow ring would cast its shadow over the whole basin.
+  { role: "mole", ring: [[48, 0], [55, 0], [62, 74], [55, 72]], ridge: [[51, 2], [58, 72]] },
+  { role: "mole", ring: [[55, 72], [62, 74], [46, 100], [43, 94]], ridge: [[58, 73], [45, 97]] },
+  { role: "mole", ring: [[43, 94], [46, 100], [2, 108], [1, 101]], ridge: [[45, 97], [2, 105]] },
+];
+
 /** Seven uneven corners, 36 to 43 m out: the palisade of the motte and later the curtain and its towers. */
 const KEEP_WARD: Point[] = [
   [42, 0],
@@ -138,6 +157,37 @@ const PLANS: Record<LandmarkKind, Record<string, StagePlan>> = {
   },
   mill: { mill: { parts: [rect("mill", 0, 0, 7, 5), octagon("wheel", 0, 8, 3)] } },
   docks: {
+    landing: {
+      parts: [rect("jetty", 0, 13, 1.5, 12), boat(-9, 3, 1.4), boat(9, 4, 1.8), boat(5, 17, 1.57)],
+    },
+    quay: {
+      parts: [
+        rect("quay", 0, 0, 24, 3),
+        rect("jetty", -6, 19, 2, 16),
+        rect("warehouse", -12, -15, 10, 5),
+        rect("warehouse", 12, -15, 10, 5),
+        boat(-13, 17, 1.57),
+        boat(10, 6, 0),
+      ],
+    },
+    harbour: {
+      parts: [
+        rect("quay", 0, 0, 52, 4),
+        rect("jetty", -34, 28, 2, 24),
+        rect("jetty", -8, 34, 2, 30),
+        rect("jetty", 20, 28, 2, 24),
+        ...MOLE,
+        rect("warehouse", -34, -15, 14, 6),
+        rect("warehouse", -1, -15, 14, 6),
+        rect("warehouse", 32, -15, 14, 6),
+        rect("warehouse", -18, -32, 14, 5),
+        rect("warehouse", 16, -32, 14, 5),
+        boat(-27, 30, 1.57),
+        boat(-1, 40, 1.57),
+        boat(13, 26, 1.57),
+        boat(34, 45, 0.6),
+      ],
+    },
     docks: {
       parts: [
         rect("quay", 0, 0, 18, 3),

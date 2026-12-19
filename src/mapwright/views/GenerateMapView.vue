@@ -87,6 +87,7 @@
       :recipe="preview.recipe.value"
       :units="preview.units.value"
       :disabled="locked"
+      :starts="!through && (!handoff || preview.recipe.value.handoff === 'loose')"
       :standing="year !== null || preview.busy.value || preview.failure.value ? null : preview.result.value?.souls"
       @change="changeTown"
       @restyle="preview.restyle"

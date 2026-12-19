@@ -815,6 +815,18 @@ describe("GenerateMapView's year", () => {
     expect(env.jobs.at(-1)!.recipe.site).toEqual({ ...above.site, name: "Ashby" });
   });
 
+  it("offers starting points only to a town that is not following its land", async () => {
+    env.above = above;
+    const wrapper = screen();
+    await flushPromises();
+    await land();
+    expect(wrapper.text()).not.toContain("Start from");
+    await button(wrapper, "Cut loose from Oakmere").trigger("click");
+    await flushPromises();
+    await land();
+    expect(wrapper.text()).toContain("Start from");
+  });
+
   it("keeps a kept town's own seed and says when the land under it changed", async () => {
     env.above = above;
     env.place = { ...town, map_url: "old", map_recipe: saved };

@@ -109,6 +109,29 @@ describe("GenerateMapPanel's Look section", () => {
   });
 });
 
+describe("GenerateMapPanel's starting points", () => {
+  const own = { ...recipe, town: { ...recipe.town, land: { wet: 1 }, site: { name: "Ashby", rivers: [], coast: { points: [] } } } };
+  async function start(label: string) {
+    const wrapper = mount(GenerateMapPanel, { props: { recipe: own, units: "feet" as const, starts: true } });
+    await wrapper.findAll("button").find((b) => b.text() === label)?.trigger("click");
+    return wrapper.emitted("change");
+  }
+
+  it.each([
+    ["River crossing", undefined, { name: "Ashby" }],
+    ["Harbour town", { sea: { distance: 350 } }, { name: "Ashby" }],
+    ["Hill fort", { form: "hills" }, { name: "Ashby", rivers: [] }],
+    ["Mountain pass", { form: "mountains" }, { name: "Ashby" }],
+  ])("lays the ground of %s and keeps the town's name (bug: the last ground's water or coast left behind)", async (label, land, site) => {
+    expect(await start(label)).toEqual([[{ land, site }, "final"]]);
+  });
+
+  it("offers none unless the ground is the town's own", () => {
+    // Bug: a preset over a town that follows its land, undone the next time it opens.
+    expect(panel().text()).not.toContain("Harbour town");
+  });
+});
+
 describe("GenerateMapPanel on a short screen", () => {
   it("tightens the whole panel and the Look rows when the screen is short, so Light, Season and Water sit within reach (bug: six full-height rows burying the mood a long scroll down on a landscape tablet)", () => {
     const wrapper = panel();

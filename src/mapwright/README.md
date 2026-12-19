@@ -138,6 +138,9 @@ A town of hills or mountains also has cliffs nobody painted (`lib/town/crags.ts`
 carried on the model and never in the recipe. Routing, the keep and the ink treat them as brushed cliffs. Its roads pay
 for steep grades (`lib/town/routes.ts`) and `lib/ink/inkClimbs.ts` draws their treads and retaining walls.
 
+A town with the sea or a handed lake within reach builds its docks there (`lib/town/harbour.ts`): landing, quay, then a
+mole, as it grows. The roll screen's starting points (`lib/place/startingPoints.ts`) only write `land` and `site.rivers`.
+
 ## Locks and places on the screen
 
 `composables/useMapLocks.ts` and `composables/usePlacePins.ts` hold the gesture rules; `components/MapMarksLayer.vue`

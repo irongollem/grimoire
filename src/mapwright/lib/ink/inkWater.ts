@@ -18,6 +18,7 @@ import type { Rect } from "@/mapwright/public/types";
 import type { Point } from "@/mapwright/public/types";
 
 const RIPPLE = stage("ink.water.ripple");
+const REEDS = stage("ink.water.reeds");
 const CRACK = stage("ink.water.crack");
 const FLECK = stage("ink.water.fleck");
 const FROST = stage("ink.water.frost");
@@ -441,6 +442,44 @@ function surface(input: DrawInput, body: WaterBody, sink: OpSink, freeze: Freeze
 }
 
 /** Bank lines and the marks on the water; the pen is flushed to the ink layer at the end. */
+/** Metres between the clumps of reed along a lake's edge, and the share of places that have one. */
+const REED_STEP = 14;
+const REED_CHANCE = 0.6;
+/** Units: the height of a reed. */
+const REED = 4.5;
+
+/**
+ * The reeds of a lake the land hands the town, which is what tells it from the sea. None where the town has built
+ * on the water, or in the snows.
+ */
+function reeds(input: DrawInput, body: WaterBody): void {
+  const { town, sheet, pen, mood } = input;
+  if (body.kind !== "lake" || body.source !== "site" || freezeOf(input)) return;
+  const built = town.landmarks.map(({ at, radius }) => ({ at, reach: radius + 20 }));
+  for (const bank of body.banks) {
+    for (let i = 1; i < bank.length; i++) {
+      const [ax, ay] = bank[i - 1];
+      const [bx, by] = bank[i];
+      const count = Math.round(Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)) / REED_STEP);
+      for (let k = 0; k < count; k++) {
+        const x = ax + ((bx - ax) * (k + 0.5)) / count;
+        const y = ay + ((by - ay) * (k + 0.5)) / count;
+        if (!sheet.visible(x, y, 20) || rand01(sheet.seed, REEDS, quantise(x), quantise(y)) >= REED_CHANCE) continue;
+        if (built.some(({ at, reach }) => (at[0] - x) * (at[0] - x) + (at[1] - y) * (at[1] - y) < reach * reach)) continue;
+        const [px, py] = [sheet.x(x), sheet.y(y)];
+        for (const [j, lean] of [-2, 0, 2].entries()) {
+          pen.tick(px + lean * 0.8, py + 1, px + lean * 1.8, py - REED + Math.abs(lean), {
+            id: `reed:${quantise(x)}_${quantise(y)}:${j}`,
+            weight: 0,
+            rgb: mood.waterInk,
+            key: keyAt(x, y, 60 + j),
+          });
+        }
+      }
+    }
+  }
+}
+
 export function inkWater(input: DrawInput, sink: OpSink): void {
   const { town, hand, pen } = input;
   const draft = isDraft(input);
@@ -454,6 +493,7 @@ export function inkWater(input: DrawInput, sink: OpSink): void {
       }
     } else frozenBanks(input, body, sink);
     bankLines(input, body);
+    reeds(input, body);
     surface(input, body, sink, freeze);
     // A frozen river does not flow: no waterlines, no ripples.
     if (freeze) continue;

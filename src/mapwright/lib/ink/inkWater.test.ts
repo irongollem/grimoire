@@ -157,3 +157,25 @@ describe("water wash key", () => {
     expect(keyFor([[ring[2], ring[3], ring[0], ring[1], ring[2]]])).toEqual(before);
   });
 });
+
+describe("reeds", () => {
+  const area = [square(-150, -80, 150, 80)];
+  const reedsOn = (body: Partial<WaterBody>, landmarks: TownModel["landmarks"] = []) => {
+    const model = withWater({ area, banks: area, source: "site", ...body });
+    model.landmarks = landmarks;
+    return draw(model).calls.filter((call) => call.stroke.id.startsWith("reed:"));
+  };
+
+  it("grow on the lake the land hands a town and on no other water", () => {
+    // Bug: a lake drawn like the sea; or reeds along every mere and every coast.
+    expect(reedsOn({}).length).toBeGreaterThan(20);
+    expect(reedsOn({ kind: "sea" })).toEqual([]);
+    expect(reedsOn({ source: "seed" })).toEqual([]);
+  });
+
+  it("are cleared where the town has built on the shore", () => {
+    // Bug: reeds standing through the quay.
+    const docks = { id: "d", kind: "docks" as const, at: [0, 80] as Point, angle: 0, radius: 34, pin: null, stages: [{ born: 0, form: "quay", parts: [] }] };
+    expect(reedsOn({}, [docks]).length).toBeLessThan(reedsOn({}).length);
+  });
+});

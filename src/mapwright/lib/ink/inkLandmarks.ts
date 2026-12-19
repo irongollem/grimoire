@@ -58,6 +58,9 @@ const ROLES: Record<string, RoleLook> = {
   well: { pigment: "stone", strength: 0.85, weight: 2, reach: 0.8, kind: "well" },
   quay: { pigment: "stone", strength: 0.85, weight: 2, reach: 0.4, kind: "planks" },
   jetty: { pigment: "earth", strength: 0.75, weight: 2, reach: 0.4, kind: "planks" },
+  mole: { pigment: "stone", strength: 0.9, weight: 3, reach: 0.4, kind: "planks" },
+  boat: { pigment: "earth", strength: 0.85, weight: 1, reach: 0.3, kind: "planks" },
+  warehouse: { pigment: "roof", strength: 0.85, weight: 2, reach: 1.4, kind: "roof" },
 };
 
 const FALLBACK = ROLES.hall;

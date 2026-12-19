@@ -73,4 +73,15 @@ describe("the handoff", () => {
     expect(landHandoff(model, { at: null, name: "oakmere" }, 1)!.site.rivers).toHaveLength(1);
     expect(landHandoff(model, { at: null, name: "Harmere" }, 1)).toBeNull();
   });
+
+  it.each([
+    [2, "small"],
+    [40, "great"],
+  ] as const)("says a lake of %i nodes beside the spot is a %s lake, not the sea", (nodes, size) => {
+    // Bug: every lake handed on as a sea, so a town on a pond gets a breakwater; or the sizes the wrong way round.
+    const ring: Point[] = [[800, -1500], [3500, -1500], [3500, 1500], [800, 1500]];
+    const model = land({});
+    model.lakes = [{ id: "l", ring, islands: [], nodes }] as unknown as LandModel["lakes"];
+    expect(landHandoff(model, spot, 1)!.land.sea?.lake).toBe(size);
+  });
 });

@@ -194,10 +194,11 @@ function parseLand(raw: unknown): TownLand | undefined {
   if (isNumber(raw.wet)) land.wet = Math.min(1, Math.max(0, raw.wet));
   // An empty sea is a statement (a coast, on a side the seed picks), so it is kept.
   if (isObject(raw.sea)) {
-    const { bearing, distance } = raw.sea;
+    const { bearing, distance, lake } = raw.sea;
     land.sea = {
       ...(isNumber(bearing) && Math.abs(bearing) <= MAX_BEARING && { bearing }),
       ...(isNumber(distance) && { distance: clamp(distance, MIN_SEA_DISTANCE, MAX_COORD) }),
+      ...((lake === "small" || lake === "great") && { lake }),
     };
   }
   return land;

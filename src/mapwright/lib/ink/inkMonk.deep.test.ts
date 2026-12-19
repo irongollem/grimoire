@@ -56,6 +56,16 @@ describe("the standing town of a small map", () => {
     expect(keys).toEqual([...keys].sort((a, b) => a[0] - b[0] || a[1] - b[1]));
   });
 
+  it("stands each warehouse of a quay and nothing else of the docks", () => {
+    // Bug: warehouses left flat in a standing town, or every jetty and boat stood up as a building.
+    const model = townAt(smallTown(), 1);
+    const part = (role: string, x: number) => ({ role, ring: [[x, -5], [x + 14, -5], [x + 14, 1], [x, 1]] as [number, number][], ridge: [[x, -2], [x + 14, -2]] as [[number, number], [number, number]], born: 0 });
+    const parts = [part("warehouse", 40), part("warehouse", 60), part("jetty", 80)];
+    model.landmarks = [{ id: "d", kind: "docks", at: [50, 0], angle: 0, radius: 34, pin: null, stages: [{ born: 0, form: "quay", parts }] }];
+    const stood = standingLayout(inputOf(model, 1, TEST_VIEW, TEST_SEED)).filter((s) => s.kind === "landmark");
+    expect(stood.map((s) => s.id).sort()).toEqual(["landmark:d:0", "landmark:d:1"]);
+  });
+
   it("stands no tower or gatehouse on a palisade, and the same wall of stone does", () => {
     // Bug: stone towers standing on a ring of timber stakes.
     const palisade = smallTown();

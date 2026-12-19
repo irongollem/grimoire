@@ -140,7 +140,16 @@ function districtAxis(at: Point, span: Label["span"], sheet: Sheet) {
 
 /** How far out from a point label's spot its name starts, in metres; null if what it names is not there. */
 function clearance(label: Label, town: TownModel, t: number): number | null {
-  if (label.kind === "landmark") return town.landmarks.find((l) => l.id === label.ref)?.radius ?? null;
+  if (label.kind === "landmark") {
+    const mark = town.landmarks.find((l) => l.id === label.ref);
+    if (mark?.kind !== "docks") return mark?.radius ?? null;
+    // The docks reserve the ground of their largest form; a landing's name stays beside the landing.
+    const [now] = mark.stages.filter((s) => s.born <= t).slice(-1);
+    const reaches = (now?.parts ?? []).flatMap((part) =>
+      part.ring.map(([x, y]) => Math.sqrt((x - mark.at[0]) * (x - mark.at[0]) + (y - mark.at[1]) * (y - mark.at[1]))),
+    );
+    return reaches.length > 0 ? Math.max(...reaches) : mark.radius;
+  }
   const square = town.squares.find((s) => s.id === label.ref);
   const [stageNow] = square?.stages.filter((s) => s.born <= t).slice(-1) ?? [];
   if (!stageNow) return null;

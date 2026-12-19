@@ -481,6 +481,8 @@ export function waterBodies(input: {
   siteIds: ReadonlySet<string>;
   /** Null without a coast. Water that runs off the window on its sea side is the sea. */
   seaward: ((x: number, y: number) => boolean) | null;
+  /** The water on that side is a lake. */
+  inland?: boolean;
   /** The DM's water strokes: a shore they reach is a painted lake. */
   painted: readonly Stroke[];
 }): WaterBody[] {
@@ -519,16 +521,18 @@ export function waterBodies(input: {
       .filter((line) => line.length >= 4);
     // A sliver with no shore worth the name. Water with no shore on the sheet at all is large.
     if (banks.length === 0 && Math.abs(ringArea(area[0])) < MIN_LAKE) return [];
-    const sea = seaward !== null && rings[0].some(([x, y]) => beyond(x, y) && seaward(x, y));
+    // The open sea runs off the window; a small lake of the recipe's own lies whole inside it.
+    const given = seaward !== null && rings[0].some(([x, y]) => (input.inland || beyond(x, y)) && seaward(x, y));
+    const sea = given && !input.inland;
     const kind = sea ? "sea" : "lake";
     // A shore point lies up to a node beyond the last wet one.
-    const brushed = !sea && rings[0].some(([x, y]) => paintedAt(painted, x, y, step));
+    const brushed = !given && rings[0].some(([x, y]) => paintedAt(painted, x, y, step));
     const [x, y] = banks.length > 0 ? banks[0][0] : area[0][0];
     return [
       {
         id: unique(idAt(`${kind}-`, x, y)),
         kind,
-        source: sea ? "site" : brushed ? "brush" : "seed",
+        source: given ? "site" : brushed ? "brush" : "seed",
         course: null,
         banks: banks.map((line) => line.map(tidyPoint)),
         area,

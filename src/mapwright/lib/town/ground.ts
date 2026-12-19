@@ -64,6 +64,10 @@ const RIVER_BEND = stage("town.ground.riverBend");
 const SITE_BEND = stage("town.ground.siteRiverBend");
 const SEA_BEARING = stage("town.ground.seaBearing");
 const SEA_SHORE = stage("town.ground.seaShore");
+/** Half sides of a small lake, toward the town and along the shore. */
+const LAKE_DEEP = 420;
+const LAKE_LONG = 560;
+const LAKE_POINTS = 72;
 
 /** Metres of dry ground under a pin. Docks belong on water and a gate on its wall, so they ask for none. */
 const FOOTING: Partial<Record<TownPinKind, number>> = {
@@ -177,6 +181,7 @@ function seaShore(seed: Seed, sea: NonNullable<TownLand["sea"]>): Point[] {
   const bearing = sea.bearing ?? randRange(seed, SEA_BEARING, 0, 0, 0, 2 * Math.PI);
   const distance = Math.max(SEA_LEAST, sea.distance ?? SEA_DISTANCE);
   const [ux, uy] = direction(bearing);
+  if (sea.lake === "small") return lakeShore(seed, [ux, uy], distance);
   const points: Point[] = [];
   // Travelling (-uy, ux) puts the sea, which lies toward (ux, uy), on the left.
   for (let along = -SHORE_REACH; along <= SHORE_REACH; along += SHORE_STEP) {
@@ -184,6 +189,20 @@ function seaShore(seed: Seed, sea: NonNullable<TownLand["sea"]>): Point[] {
     points.push([ux * off - uy * along, uy * off + ux * along]);
   }
   return points;
+}
+
+/** A small lake: a closed, uneven round whose near shore is `distance` out along `toward`, the water within it. */
+function lakeShore(seed: Seed, [ux, uy]: Point, distance: number): Point[] {
+  const points: Point[] = [];
+  for (let i = 0; i < LAKE_POINTS; i++) {
+    const [c, s] = direction((i / LAKE_POINTS) * 2 * Math.PI);
+    const wobble = randRange(seed, SEA_SHORE, i, 1, -SHORE_WOBBLE, SHORE_WOBBLE);
+    const along = (LAKE_LONG + wobble) * s;
+    const out = distance + LAKE_DEEP - (LAKE_DEEP + wobble) * c;
+    // Travelling on round keeps the water on the left, as the open shore does.
+    points.push([ux * out - uy * along, uy * out + ux * along]);
+  }
+  return [...points, points[0]];
 }
 
 /**
@@ -449,7 +468,7 @@ export function makeGround(recipe: TownRecipe): Ground {
       return (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) >= 0 ? 1 : -1;
     },
     mainCourse,
-    water: waterBodies({ courses, window, bounds, proposedIds, siteIds, seaward, painted }),
+    water: waterBodies({ courses, window, bounds, proposedIds, siteIds, seaward, painted, inland: !recipe.site?.coast && recipe.land?.sea?.lake !== undefined }),
     heightGrid: grid(height, 10),
     coverGrid: grid(cover, 100),
   };

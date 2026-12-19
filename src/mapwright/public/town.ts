@@ -93,6 +93,8 @@ export interface TownLand {
     bearing?: number;
     /** Metres from the centre to the shore. Absent is 700; the least is 150. */
     distance?: number;
+    /** The water is a lake and not the sea: a small one lies whole on the sheet, a great one runs off it. */
+    lake?: "small" | "great";
   };
 }
 

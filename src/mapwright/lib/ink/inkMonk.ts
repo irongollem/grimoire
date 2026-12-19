@@ -185,6 +185,30 @@ const LANDMARK_KIND: Record<string, HouseKind | undefined> = { temple: "church",
 
 function landmarkStanding(landmark: Landmark, sheet: Sheet, culture: Culture, decline: Decline, out: Standing[]): void {
   const stage0 = landmark.stages[0];
+  // The warehouses on a harbour's quay stand like any long building; the rest of the docks lies flat.
+  if (landmark.kind === "docks") {
+    for (const [i, part] of stage0.parts.filter((p) => p.role === "warehouse").entries()) {
+      const at = ringCentroid(part.ring);
+      const spec: HouseSpec = {
+        kind: "hall",
+        x: sheet.x(at[0]),
+        y: sheet.y(at[1]),
+        size: clamp(24 * sheet.k, 9, 40),
+        side: direction(landmark.angle)[0] >= 0 ? 1 : -1,
+        key: keyAt(at[0], at[1], 2),
+        tone: 0.5,
+        roof: "stone",
+        door: 0,
+        chimney: false,
+        heavy: sheet.k < HEAVY_BELOW,
+        culture,
+        ...(!landmarkLit(decline, landmark.id) && { dark: true }),
+      };
+      const standing = houseStanding(spec, `landmark:${landmark.id}:${i}`, at, true);
+      out.push(landmarkFalls(decline, landmark.id) ? fallenStanding(standing, spec, "breached") : standing);
+    }
+    return;
+  }
   const kind = LANDMARK_KIND[landmark.kind];
   if (!kind) return;
   const main = stage0.parts[0];
@@ -358,7 +382,7 @@ function groundOf(input: DrawInput, sink: OpSink, plan: MonkPlan): void {
       inkWall(input, sink, { id: `enclosure:${landmark.id}`, runs: [fence.ring], closed: true, centre: landmark.at }, style);
     }
     if (landmark.kind === "docks" || landmark.kind === "well") {
-      for (const part of stage0.parts) {
+      for (const part of stage0.parts.filter((p) => p.role !== "warehouse")) {
         const ring = sheet.ring(part.ring, hand.wobble);
         brush.wash(shapeOf([ring], true), { id: "standing-flat", pigment: "stone", strength: 0.4, key });
         pen.edges(ring, true, weight(2, key, 3));

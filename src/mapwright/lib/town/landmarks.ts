@@ -6,6 +6,7 @@
  * another landmark only when that one has to get out of its way. A pinned one is keyed by its pin and never by
  * the seed, so it holds when the map is redrawn.
  */
+import { harbourSite } from "@/mapwright/lib/town/harbour";
 import { rand01, randRange, stage } from "@/mapwright/lib/hash";
 import { nearestOnPolyline } from "@/mapwright/lib/polyline";
 import { cliffEdges } from "@/mapwright/lib/strokes";
@@ -54,10 +55,13 @@ const GREEN_REACH = [0.45, 0.7] as const;
 
 /** What a village is not big enough for, however soon its ground is reached. */
 const TOWN_BORN = bornForPopulation(1000);
-const TOWN_FORMS: ReadonlySet<string> = new Set(["keep", "hall", "guildhall", "docks", "market"]);
+const TOWN_FORMS: ReadonlySet<string> = new Set(["keep", "hall", "guildhall", "docks", "quay", "market"]);
+/** A mole and several piers are a city's. */
+const CITY_BORN = bornForPopulation(5000);
 
 /** The earliest born date a form of a landmark or a square may take. */
 export function earliestBorn(form: string): number {
+  if (form === "harbour") return CITY_BORN;
   return TOWN_FORMS.has(form) ? TOWN_BORN : 0;
 }
 
@@ -122,8 +126,13 @@ export function claimLandmarks(input: { recipe: TownRecipe; ground: Ground; fram
       Array.from({ length: 16 }, (_, i) => along(at, (i / 16) * TURN, metres)).some(([x, y]) => isCleared(x, y)),
     );
 
-  function claim(kind: LandmarkKind, at: Point, angle: number, pin: string | null): void {
-    const radius = LANDMARK_RADIUS[kind];
+  function claim(
+    kind: LandmarkKind,
+    at: Point,
+    angle: number,
+    pin: string | null,
+    { radius, stages }: { radius: number; stages: readonly (readonly [string, number])[] } = { radius: LANDMARK_RADIUS[kind], stages: STAGES[kind] },
+  ): void {
     landmarks.push({
       id: idAt(kind, at[0], at[1]),
       kind,
@@ -133,7 +142,7 @@ export function claimLandmarks(input: { recipe: TownRecipe; ground: Ground; fram
       pin,
       // Dated as a generated one is, so a pin taken from a landmark where it stands moves no street that is laid for its
       // door; generate.ts stands a pinned one from the founding in its earliest form: the DM asked to see it.
-      stages: STAGES[kind].map(([form, raw]) => landmarkStage(kind, form, at, angle, raw)),
+      stages: stages.map(([form, raw]) => landmarkStage(kind, form, at, angle, raw)),
     });
     reserves.push({ x: at[0], y: at[1], r: radius });
   }
@@ -355,7 +364,18 @@ export function claimLandmarks(input: { recipe: TownRecipe; ground: Ground; fram
     if (at) claim("guildhall", at, towardCentre(at), null);
   }
 
-  if (!pinned.has("docks")) claimBank("docks", bankSites(60, 140, 3, true));
+  // A town on a sea or a great lake is a port there and has no river quay: one town, one set of docks.
+  if (!pinned.has("docks")) {
+    const port = harbourSite({
+      ground,
+      centre,
+      largest: recipe.land?.sea?.lake === "small" ? "quay" : "harbour",
+      // Either bank: a sea beyond the river is still this town's sea, over the bridge.
+      free: (at, radius) => inBounds(at, radius) && isFree(at, radius),
+    });
+    if (port) claim("docks", port.at, facing(port.toWater[0], port.toWater[1]), null, port);
+    else claimBank("docks", bankSites(60, 140, 3, true));
+  }
 
   const ring = boxCorners({
     x: plaza.x,

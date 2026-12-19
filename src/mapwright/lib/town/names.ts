@@ -236,7 +236,7 @@ function landmarkText(seed: Seed, landmark: Landmark, form: string): string {
     case "guildhall":
       return `${pick(GUILDS, key, ST_GUILD, at)} Guildhall`;
     case "docks":
-      return "The Quays";
+      return form === "landing" ? "The Landing" : form === "quay" ? "Fish Quay" : form === "harbour" ? "The Harbour" : "The Quays";
     case "well":
       return "The Well";
   }

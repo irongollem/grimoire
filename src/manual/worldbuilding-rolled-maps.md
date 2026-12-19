@@ -4,7 +4,7 @@ section: World Building
 section_order: 2
 order: 10
 summary: Roll a map of a town or a whole land for any place, free and with no AI, shape it by hand, and keep it as the place's map.
-keywords: roll a map, rolled map, generate map, town map, city map, village, hamlet, land map, world map, continent, region, realm, realms, border, river, coast, mountains, paint, lock, pin, places, draw, road, wall, bridge, district, population, year, founded, decline, ruins, abandoned, frost, culture, dwarven, elven, halfling, night, winter, season, lava, ice, window, district window, reroll, keep, mapwright
+keywords: roll a map, rolled map, generate map, town map, city map, village, hamlet, land map, world map, continent, region, realm, realms, border, river, coast, mountains, paint, lock, pin, places, draw, road, wall, bridge, district, population, year, founded, decline, ruins, abandoned, frost, harbour, port, quay, lake, start from, hill fort, mountain pass, culture, dwarven, elven, halfling, night, winter, season, lava, ice, window, district window, reroll, keep, mapwright
 ---
 
 Any town or land in your Atlas can have a map rolled for it. The map is made by Grimoire itself, on your device: it is **free and uses no AI**, so it never costs credits. You can roll again as often as you like, shape what comes out by hand, and keep the one you want as the place's map.
@@ -28,6 +28,10 @@ A rolled town is grown once, all the way from its first houses to a great city, 
 - **Grew** says when the town did most of its growing: steadily, early or late.
 - **Decline** lets a place fall: waning, ruined or abandoned. Roofs go, then walls, and the green comes back. **Cause** says why, for example **Frost**, which buries the emptied outskirts under snow and ice and freezes the river while the last of the people huddle round the keep. The title on the map says what still stands.
 - **Order** (Grown to Planned), **Sprawl** (Huddled to Spread out), **Fortification** (Open to Walled) and **Greenery** (Bare to Wooded) shape what the town builds. A city that grows big enough earns more than one ring of walls.
+
+**Start from** lays the ground in one tap: **River crossing**, **Harbour town**, **Hill fort** or **Mountain pass**. It only chooses the land and the water; shape the rest as you like. A town that follows the land above it takes its ground from there, so the choice is offered once you cut it loose.
+
+A town on the sea or a large lake builds a harbour as it grows: a landing with a few boats, then a quay with warehouses, and in a city a breakwater with piers. A town on a small lake stops at the quay.
 
 **Reroll** draws a different town from the same settings.
 

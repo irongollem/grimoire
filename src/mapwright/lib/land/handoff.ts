@@ -139,11 +139,15 @@ function roadsAt(model: LandModel, spot: Point, growth: number): NonNullable<Tow
   return kept.map((way) => ({ bearing: way.bearing, ...(way === highway && { name: "High" }) }));
 }
 
+/** Grid nodes of water up to which a lake lies whole on a town's sheet. */
+const SMALL_LAKE = 3;
+
 /** The side the sea or a lake is on, when the place stands on it. */
 function shoreAt(model: LandModel, spot: Point): TownLand["sea"] {
   const { grid } = model;
   const reach = REACH_STEPS * grid.step;
   let [sx, sy, nearest] = [0, 0, Infinity];
+  let closest: Point = spot;
   for (let dy = -2; dy <= 2; dy++) {
     for (let dx = -2; dx <= 2; dx++) {
       const i = nodeOf(grid, spot[0] + dx * grid.step, spot[1] + dy * grid.step);
@@ -153,11 +157,17 @@ function shoreAt(model: LandModel, spot: Point): TownLand["sea"] {
       if (d > reach || d === 0) continue;
       sx += (x - spot[0]) / d;
       sy += (y - spot[1]) / d;
-      nearest = Math.min(nearest, d);
+      if (d < nearest) [nearest, closest] = [d, [x, y]];
     }
   }
   if (sx === 0 && sy === 0) return undefined;
-  return { bearing: angleOf(sx, sy), distance: Math.round(clamp((nearest / reach) * SHORE.most, SHORE.least, SHORE.most)) };
+  // The nearest water says which it is.
+  const lake = model.lakes.find((l) => inLake([l], closest[0], closest[1]));
+  return {
+    bearing: angleOf(sx, sy),
+    distance: Math.round(clamp((nearest / reach) * SHORE.most, SHORE.least, SHORE.most)),
+    ...(lake && { lake: lake.nodes <= SMALL_LAKE ? "small" : "great" }),
+  };
 }
 
 function groundAt(model: LandModel, spot: Point): { land: TownLand; greenery: number } {
