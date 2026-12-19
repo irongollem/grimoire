@@ -8679,6 +8679,7 @@ export type Database = {
           map_motion: Json | null
           map_pins: Json
           map_published_rev: number | null
+          map_recipe: Json | null
           map_scale: Json | null
           map_url: string | null
           name: string
@@ -8728,6 +8729,7 @@ export type Database = {
           map_motion?: Json | null
           map_pins?: Json
           map_published_rev?: number | null
+          map_recipe?: Json | null
           map_scale?: Json | null
           map_url?: string | null
           name?: string
@@ -8777,6 +8779,7 @@ export type Database = {
           map_motion?: Json | null
           map_pins?: Json
           map_published_rev?: number | null
+          map_recipe?: Json | null
           map_scale?: Json | null
           map_url?: string | null
           name?: string
@@ -17447,6 +17450,7 @@ export type Database = {
           map_motion: Json | null
           map_pins: Json
           map_published_rev: number | null
+          map_recipe: Json | null
           map_scale: Json | null
           map_url: string | null
           name: string

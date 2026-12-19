@@ -37,6 +37,7 @@ import {
 import { nearestEdge, nearestVertex, snapPoint, templateCells, templateRing, type TraceTool } from "@/lib/map/polygon";
 import { lassoRing, regionLoops, strokeZoneShape, type ZoneShape } from "@/cartographer/lib/zoneBrush";
 import type { Disc } from "@/cartographer/lib/area";
+import { brushSteps } from "@/lib/map/gestures/brushPath";
 import type { CellKey } from "@/types/dungeonMap.types";
 import type { GridPoint, LocationMapRegion } from "@/types/locationMapRegion.types";
 
@@ -244,13 +245,7 @@ export function useRegionPointer(options: UseRegionPointerOptions): UseRegionPoi
    *  rather than a string of dots (the Drawing's round brush spaces its discs the same way). */
   function stampBrush(stroke: Extract<ActiveStroke, { kind: "brush" }>, to: GridPoint): void {
     const r = stroke.radius;
-    const [fx, fy] = stroke.last;
-    const dist = Math.hypot(to[0] - fx, to[1] - fy);
-    const n = Math.max(1, Math.ceil(dist / (r / 3)));
-    for (let i = 1; i <= n; i++) {
-      const t = i / n;
-      stroke.discs.push({ x: fx + (to[0] - fx) * t, y: fy + (to[1] - fy) * t, r });
-    }
+    for (const [x, y] of brushSteps(stroke.last, to, r)) stroke.discs.push({ x, y, r });
     stroke.last = to;
   }
 

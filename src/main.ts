@@ -1,4 +1,5 @@
 import { createApp, watch } from "vue";
+import { forgetAccount } from "./forgetAccount";
 import { createRouter, createWebHistory } from "vue-router";
 import { createPinia } from "pinia";
 import { VueQueryPlugin, QueryClient } from "@tanstack/vue-query";
@@ -191,7 +192,7 @@ supabase.auth.onAuthStateChange((event, session) => {
   const userId = session?.user?.id ?? null;
   // Before the gate, which answers false for a null user: signing out must empty
   // the disk copy so the next account on this device never sees it.
-  if (userId === null) setTimeout(() => void persistence.clear(), 0);
+  if (userId === null) setTimeout(() => void forgetAccount(persistence), 0);
   if (userId !== null && userId !== prunedFor) {
     prunedFor = userId;
     setTimeout(() => void persistence.prune(userId), 0);

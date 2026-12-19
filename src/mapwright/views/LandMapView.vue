@@ -1,0 +1,178 @@
+<template>
+  <RollShell
+    ref="shell"
+    v-bind="frame"
+    surveying="Surveying the land"
+    summary=""
+    @reroll="reroll"
+    @keep="keepMap"
+  >
+    <template #layers>
+      <MapBrushLayer
+        v-if="preview.result.value && preview.recipe.value"
+        :brush="brush"
+        :canvas="canvas"
+        :view="preview.result.value.view"
+        :strokes="preview.recipe.value.land.strokes"
+        :disabled="locked"
+      />
+      <MapMarksLayer
+        v-if="preview.result.value"
+        :pins="pins"
+        :canvas="canvas"
+        :view="preview.result.value.view"
+        :disabled="locked"
+      />
+    </template>
+
+    <template v-if="preview.recipe.value">
+      <MakerSwitch v-if="!through" maker="land" :disabled="locked" @pick="(to) => switchMaker('land', to, (maker) => $emit('maker', maker))" />
+      <WindowBanner v-if="through" :through="through" :host-name="place?.name ?? ''" :disabled="locked" :may-drop="mayDrop" />
+
+      <MapToolBar v-model="tool" :tools="LAND_TOOLS" :disabled="locked">
+        <MapBrushBar v-if="tool === 'paint'" :brush="brush" :units="preview.units.value" :disabled="locked" />
+        <MapPlacesBar v-else-if="tool === 'places'" :pins="pins" :places="pins.places.value" :kinds="LAND_PIN_CHOICES" :tap-makes="false" :disabled="locked" />
+      </MapToolBar>
+
+      <LandMapPanel
+        :recipe="preview.recipe.value"
+        :units="preview.units.value"
+        :disabled="locked"
+        @change="changeLand"
+        @restyle="preview.restyle"
+        @units="preview.setUnits"
+      >
+        <template v-if="today !== null && founded !== null" #year>
+          <LandYearControl :year="year" :today="today" :founded="founded" :disabled="locked" @year="lookAt" />
+        </template>
+      </LandMapPanel>
+    </template>
+  </RollShell>
+</template>
+
+<script setup lang="ts">
+/**
+ * Roll a land (#1456, design 12 frames 07 to 10): the town screen's sibling on the same frame and session. The
+ * recipe is tried on screen and only "Keep this map" writes anything.
+ */
+import { computed, useTemplateRef } from "vue";
+import LandMapPanel from "@/mapwright/components/LandMapPanel.vue";
+import LandYearControl from "@/mapwright/components/LandYearControl.vue";
+import MakerSwitch from "@/mapwright/components/MakerSwitch.vue";
+import MapBrushBar from "@/mapwright/components/MapBrushBar.vue";
+import MapBrushLayer from "@/mapwright/components/MapBrushLayer.vue";
+import MapMarksLayer from "@/mapwright/components/MapMarksLayer.vue";
+import MapPlacesBar from "@/mapwright/components/MapPlacesBar.vue";
+import MapToolBar from "@/mapwright/components/MapToolBar.vue";
+import RollShell from "@/mapwright/components/RollShell.vue";
+import WindowBanner from "@/mapwright/components/WindowBanner.vue";
+import { useKeepMap } from "@/mapwright/composables/useKeepMap";
+import { useLandPreview } from "@/mapwright/composables/useLandPreview";
+import { useMapBrush } from "@/mapwright/composables/useMapBrush";
+import { usePlaceCalendar } from "@/mapwright/composables/usePlaceCalendar";
+import { usePlacePins } from "@/mapwright/composables/usePlacePins";
+import { useRollSession, type Maker, type WindowSession } from "@/mapwright/composables/useRollSession";
+import { useRollTools } from "@/mapwright/composables/useRollTools";
+import { LAND_BRUSH } from "@/mapwright/lib/brush/palettes";
+import { LAND_PIN_CHOICES } from "@/mapwright/lib/place/landPins";
+import { growthAt, landFounded } from "@/mapwright/lib/place/landYear";
+import { pinsAsNow } from "@/mapwright/lib/place/pins";
+import { startingLandRecipe } from "@/mapwright/lib/place/startingLandRecipe";
+import { scaleUnit, screenUnits } from "@/mapwright/lib/place/units";
+import type { LandRecipe } from "@/mapwright/public/land";
+import type { LandMapRecipe } from "@/mapwright/public/landRecipe";
+import { offersGeneratedMap, parseMapRecipe, storedRecipe } from "@/mapwright/public/placeRecipe";
+import type { Location } from "@/types/location.types";
+
+const { through } = defineProps<{ through?: WindowSession }>();
+defineEmits<{ maker: [maker: Maker] }>();
+
+const LAND_TOOLS = ["paint", "places"] as const;
+
+const keeper = useKeepMap();
+const roll = useRollSession({ keeper, offers: offersGeneratedMap, through });
+const { place, places, placesPending, children, openedRow } = roll;
+const { today, climateOf } = usePlaceCalendar(() => place.value);
+
+const shell = useTemplateRef("shell");
+const canvas = computed(() => shell.value?.canvas ?? null);
+const preview = useLandPreview(() => canvas.value);
+const brush = useMapBrush({
+  palette: LAND_BRUSH,
+  strokes: () => preview.recipe.value?.land.strokes ?? [],
+  commit: (strokes) => preview.change({ strokes }, "final"),
+  newId: () => crypto.randomUUID(),
+});
+const pins = usePlacePins({
+  recipePins: () => preview.recipe.value?.land.pins ?? [],
+  rowPins: () => openedRow.value?.map_pins ?? [],
+  places: () => children.value,
+  storedView: () => preview.recipe.value?.keptView ?? null,
+  view: () => preview.result.value?.view ?? null,
+  commit: (next) => preview.change({ pins: next }, "final"),
+  newId: () => crypto.randomUUID(),
+  maxCoord: LAND_BRUSH.maxCoord,
+});
+
+/** Null when there is nothing to look back on: no calendar year, or a land founded this year. */
+const founded = computed(() => {
+  if (today.value === null) return null;
+  const first = landFounded(today.value, place.value?.era_start ?? null);
+  return first < today.value ? first : null;
+});
+const { tool, year, lookAt, forget } = useRollTools({
+  brush,
+  pins,
+  look: (next, quality) =>
+    preview.look(next === null || today.value === null || founded.value === null ? null : growthAt(next, founded.value, today.value), quality),
+});
+// Anything that changes the land is a change to today's.
+function changeLand(patch: Partial<LandRecipe>) {
+  year.value = null;
+  preview.change(patch);
+}
+function reroll() {
+  year.value = null;
+  preview.reroll();
+}
+
+const keyOf = (recipe: LandMapRecipe, units: string) => JSON.stringify([storedRecipe(recipe), units]);
+
+function prepare(of: Location) {
+  const kept = parseMapRecipe(of.map_recipe);
+  const stored = kept?.maker === "land" ? kept : null;
+  if (!stored && placesPending.value) return null;
+  const byId = new Map((places.value ?? []).map((p) => [p.id, p]));
+  const made = stored ?? startingLandRecipe({ id: of.id, locationType: of.location_type, climate: climateOf(of, byId) });
+  // The screen's recipe is always today's land.
+  const recipe = { ...made, land: { ...made.land, growth: 1 } };
+  const units = screenUnits(of.map_scale);
+  const open = () => {
+    const at = pinsAsNow(recipe.land.pins, recipe.keptView, of.map_pins, LAND_BRUSH.maxCoord);
+    preview.open({ ...recipe, land: { ...recipe.land, pins: at } }, { name: of.name, units, lens: through && { view: through.view, name: through.placeName, sentence: through.sentence } });
+  };
+  return { key: keyOf(recipe, units), open };
+}
+
+const { frame, locked, keep, switchMaker, mayDrop } = roll.start({
+  prepare,
+  key: () => (preview.recipe.value ? keyOf(preview.recipe.value, preview.units.value) : null),
+  pending: () => pins.removed.value.size > 0,
+  forget,
+  leavePlace: () => (tool.value = null),
+  preview,
+});
+
+function keepMap() {
+  return keep((row) =>
+    keeper.keep({
+      place: row,
+      oldView: preview.recipe.value?.keptView ?? null,
+      unit: scaleUnit(preview.units.value),
+      places: children.value,
+      removed: pins.removed.value,
+      draw: preview.png,
+    }),
+  );
+}
+</script>

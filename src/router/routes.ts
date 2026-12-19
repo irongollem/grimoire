@@ -1157,6 +1157,14 @@ export const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, title: "Edit Map", fullscreenMobile: true },
   },
 
+  // A town's or a land's map, grown by Mapwright and kept on the place (#1456).
+  {
+    path: "/locations/:id/generate",
+    name: "place-map-generate",
+    component: () => import("@/mapwright/views/RollMapView.vue"),
+    meta: { requiresAuth: true, title: "Roll a Map", fullscreenMobile: true },
+  },
+
   // Book Nook: the list of a campaign's nooks, beside the Cartographer. Creating one opens its studio (#1142).
   {
     path: "/book-nook",
@@ -1330,6 +1338,13 @@ export const routes: RouteRecordRaw[] = [
           // lint, typecheck and unit tests cannot see (#622).
           component: () => import("@/views/dev/ComponentCatalogueView.vue"),
           meta: { requiresAuth: false, title: "Component Catalogue" },
+        },
+        {
+          path: "/dev/mapwright",
+          name: "mapwright-dev",
+          // Headless passes screenshot every size, hand and paint through its query params (#1456).
+          component: () => import("@/mapwright/views/MapwrightDevView.vue"),
+          meta: { requiresAuth: false, title: "Mapwright Bench" },
         },
       ]
     : []),

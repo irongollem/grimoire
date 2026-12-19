@@ -1,0 +1,342 @@
+/*
+ * One drawing job, from recipe to picture (#1456): what the worker does, and what the main thread does where
+ * there is no worker. It owns the town models, so they never cross threads, and the two kept layers.
+ */
+import { createLandHalf, type LandRenderJob, type LandRenderResult } from "@/mapwright/lib/ink/land/landJobs";
+import { MAX_PIXELS } from "@/mapwright/lib/ink/pixels";
+import { createFontLoader } from "@/mapwright/lib/ink/fontFiles";
+import { cssFont } from "@/mapwright/lib/ink/raster";
+import { renderScene, type CanvasLike, type LayerCache, type MakeCanvas, type RenderCtx } from "@/mapwright/lib/ink/render";
+import { buildScene } from "@/mapwright/lib/ink/scene";
+import { hitTown } from "@/mapwright/lib/ink/townHit";
+import { unnamedPlaces } from "@/mapwright/lib/ink/unnamedPlaces";
+import type { PlaceTarget } from "@/mapwright/lib/place/madePlace";
+import { lockRing } from "@/mapwright/lib/town/locks";
+import type { InkScene, Quality, TextMeasurer } from "@/mapwright/lib/ink/types";
+import { cliffEdges } from "@/mapwright/lib/strokes";
+import { landDetail } from "@/mapwright/lib/land/detail";
+import { generateLand } from "@/mapwright/lib/land/generate";
+import { generateTown } from "@/mapwright/lib/town/generate";
+import { bandOf, bornForPopulation } from "@/mapwright/lib/town/params";
+import { populationAt, sheetFor } from "@/mapwright/lib/town/view";
+import type { Culture, Hand, InkOptions } from "@/mapwright/public/ink";
+import type { TownBand, TownLock, TownModel, TownNote, TownRecipe } from "@/mapwright/public/town";
+import type { LandDetail, LandModel, LandRecipe } from "@/mapwright/public/land";
+import type { Point, View } from "@/mapwright/public/types";
+
+export { MAX_PIXELS };
+/** Buildings the kept town models may hold between them: two ordinary towns, or one large one alone. */
+const MODEL_BUDGET = 8000;
+/** Models kept at most. */
+const MODELS_KEPT = 2;
+
+export interface TownRenderJob {
+  kind: "render";
+  recipe: TownRecipe;
+  options: InkOptions;
+  /** The sheet in sheet units. */
+  size: { width: number; height: number };
+  pixelRatio: number;
+  /** Null frames the town at the recipe's population. */
+  view: View | null;
+  /**
+   * "lock" and "hit" draw nothing: they take `lock`, or what stands at `hit`, from the town the job's recipe
+   * makes.
+   */
+  output: "bitmap" | "png" | "lock" | "hit";
+  lock?: { id: string; ring: Point[] };
+  hit?: { point: Point; slopMetres: number };
+  /** "draft" while a slider moves: ratio 1 and without the finest strokes. */
+  quality?: Quality;
+}
+
+/** A town or a land: told apart by `kind`. */
+export type RenderJob = TownRenderJob | LandRenderJob;
+export type AnyRenderResult = RenderResult | LandRenderResult;
+export type { LandRenderJob, LandRenderResult };
+
+export type InkPhase = "model" | "scene" | "base" | "ink" | "letters";
+
+export interface InkEvent {
+  id: number;
+  phase: InkPhase;
+}
+
+export interface RenderResult {
+  bitmap?: ImageBitmap;
+  png?: Blob;
+  lock?: TownLock;
+  /** A "hit" job's answer: null where nothing stands. */
+  hit?: PlaceTarget | null;
+  view: View;
+  t: number;
+  souls: number;
+  band: TownBand;
+  dropped: string[];
+  counts: InkScene["counts"];
+  notes: TownNote[];
+  /** The water on the sheet, one set of closed rings a body, so the screen can tell where a bridge may stand. */
+  water: Point[][][];
+  fontsMissing: string[];
+}
+
+export interface InkRequest {
+  id: number;
+  job: RenderJob;
+}
+
+export type InkReply =
+  | InkEvent
+  | { id: number; ok: true; result: AnyRenderResult }
+  | { id: number; ok: false; message: string; superseded?: true; unsupported?: true };
+
+/** What differs between a worker, a page and a test. */
+export interface InkEnv {
+  makeCanvas: MakeCanvas;
+  loadFonts(hand: Hand, culture: Culture, texts?: readonly string[]): Promise<string[]>;
+  measure: TextMeasurer;
+  generate(recipe: TownRecipe): TownModel;
+  generateLand(recipe: LandRecipe, lod?: number): LandModel;
+  detailLand(model: LandModel, recipe: LandRecipe, view: View): LandDetail;
+  toBitmap(canvas: CanvasLike): Promise<ImageBitmap>;
+  toPng(canvas: CanvasLike): Promise<Blob>;
+}
+
+export function browserEnv(makeCanvas: MakeCanvas): InkEnv {
+  let ctx: (RenderCtx & Pick<CanvasRenderingContext2D, "measureText">) | null = null;
+  return {
+    makeCanvas,
+    loadFonts: createFontLoader(),
+    measure: {
+      width: (text, font) => {
+        ctx ??= makeCanvas(1, 1).getContext("2d") as RenderCtx & Pick<CanvasRenderingContext2D, "measureText">;
+        ctx.font = cssFont(font);
+        return ctx.measureText(text).width;
+      },
+    },
+    generate: generateTown,
+    generateLand,
+    detailLand: landDetail,
+    toBitmap: async (canvas) =>
+      "transferToImageBitmap" in canvas
+        ? (canvas as unknown as OffscreenCanvas).transferToImageBitmap()
+        : createImageBitmap(canvas as unknown as HTMLCanvasElement),
+    toPng: (canvas) => {
+      if ("convertToBlob" in canvas) return (canvas as unknown as OffscreenCanvas).convertToBlob({ type: "image/png" });
+      return new Promise((resolve, reject) => {
+        (canvas as unknown as HTMLCanvasElement).toBlob(
+          (blob) => (blob ? resolve(blob) : reject(new Error("The picture could not be saved."))),
+          "image/png",
+        );
+      });
+    },
+  };
+}
+
+/** What the queue takes: a job of either kind, answered with the result of its kind. */
+export type InkRunner = ((job: RenderJob, onPhase?: (phase: InkPhase) => void) => Promise<AnyRenderResult>) & {
+  /** Drops the kept models and layers; a job asked for afterwards is refused. */
+  dispose?(): void;
+};
+
+/** What `createInkRunner` makes: the same, with each kind of job answered with its own result. */
+export interface TypedInkRunner extends InkRunner {
+  (job: TownRenderJob, onPhase?: (phase: InkPhase) => void): Promise<RenderResult>;
+  (job: LandRenderJob, onPhase?: (phase: InkPhase) => void): Promise<LandRenderResult>;
+  (job: RenderJob, onPhase?: (phase: InkPhase) => void): Promise<AnyRenderResult>;
+  dispose(): void;
+}
+
+export function createInkRunner(env: InkEnv): TypedInkRunner {
+  let disposed = false;
+  const land = createLandHalf(env, () => disposed);
+  /** Most recently used last. */
+  let models: { key: string; model: TownModel }[] = [];
+  const cache: LayerCache = { base: null, ink: null };
+  let keys = { base: "", ink: "" };
+
+  function modelFor(key: string, recipe: TownRecipe): TownModel {
+    const held = models.find((entry) => entry.key === key);
+    const model = held?.model ?? env.generate({ ...recipe, population: 0 });
+    // The budget follows what is held, whichever model is new: the oldest go until the rest fit (the newest stays).
+    const kept = [...models.filter((entry) => entry.key !== key), { key, model }].slice(-MODELS_KEPT);
+    let from = 0;
+    let total = kept.reduce((sum, entry) => sum + entry.model.buildings.length, 0);
+    while (from < kept.length - 1 && total > MODEL_BUDGET) total -= kept[from++].model.buildings.length;
+    models = kept.slice(from);
+    return model;
+  }
+
+  function release() {
+    for (const layer of [cache.base, cache.ink]) {
+      if (layer) layer.width = layer.height = 0;
+    }
+    cache.base = null;
+    cache.ink = null;
+    keys = { base: "", ink: "" };
+  }
+
+  async function runTown(job: TownRenderJob, onPhase?: (phase: InkPhase) => void): Promise<RenderResult> {
+    const { recipe, options, size } = job;
+    if (disposed) throw new Error("The renderer was stopped.");
+    const fontsMissing = await env.loadFonts(options.hand, options.culture, [
+      options.title.name,
+      options.title.sentence,
+      options.title.dateLine,
+      ...options.pins.map((pin) => pin.label),
+    ].filter((text): text is string => typeof text === "string"));
+    if (disposed) throw new Error("The renderer was stopped.");
+    const modelKey = JSON.stringify({ ...recipe, population: 0 });
+    const model = modelFor(modelKey, recipe);
+    onPhase?.("model");
+
+    const t = bornForPopulation(recipe.population);
+    const view = job.view ?? sheetFor(model, t, size.width / size.height, recipe.strokes, {
+        pins: recipe.pins,
+        rings: recipe.locks.map((lock) => lock.ring),
+      });
+    const asked = job.lock
+      ? { lock: lockRing(model, job.lock.id, job.lock.ring) }
+      : job.hit
+        ? { hit: hitTown(model, t, job.hit.point, job.hit.slopMetres) }
+        : null;
+    if (asked) {
+      const souls = populationAt(model, t);
+      return {
+        ...asked,
+        view,
+        t,
+        souls,
+        band: bandOf(souls),
+        dropped: [],
+        counts: { buildings: model.buildings.length, standing: 0, ops: 0 },
+        notes: model.notes,
+        water: model.water.map((body) => body.area),
+        fontsMissing,
+      };
+    }
+    const wanted = job.quality === "draft" ? 1 : job.pixelRatio;
+    const ratio = Math.min(wanted, Math.sqrt(MAX_PIXELS / (size.width * size.height)));
+
+    // Hand and mood change every layer; paint colours the base only; what is lettered or pinned cuts the ink only.
+    const drawn = [modelKey, t, view, size, ratio, job.quality ?? "final", options.hand, options.mood, options.culture, options.decline, fontsMissing];
+    const next = {
+      base: JSON.stringify([drawn, options.paint]),
+      ink: JSON.stringify([drawn, options.labels, options.furniture, options.units, options.pins, options.title]),
+    };
+    if (next.base !== keys.base) cache.base = null;
+    if (next.ink !== keys.ink) cache.ink = null;
+
+    try {
+      const scene = buildScene({
+        model: unnamedPlaces(model, recipe.pins),
+        t,
+        view,
+        size,
+        seed: recipe.seed,
+        options,
+        measure: env.measure,
+        quality: job.quality,
+        cliffs: cliffEdges(recipe.strokes),
+        parts: { base: !cache.base, ink: !cache.ink },
+      });
+      onPhase?.("scene");
+      const picture = renderScene(scene, cache, env.makeCanvas, ratio, onPhase);
+      keys = next;
+      const souls = populationAt(model, t);
+      const made = job.output === "png" ? { png: await env.toPng(picture) } : { bitmap: await env.toBitmap(picture) };
+      if (disposed) {
+        made.bitmap?.close();
+        throw new Error("The renderer was stopped.");
+      }
+      return {
+        ...made,
+        view,
+        t,
+        souls,
+        band: bandOf(souls),
+        dropped: scene.dropped,
+        counts: scene.counts,
+        notes: model.notes,
+        water: model.water.map((body) => body.area),
+        fontsMissing,
+      };
+    } catch (error) {
+      // A half-drawn layer must not be composed into the next picture.
+      release();
+      throw error;
+    }
+  }
+
+  function run(job: TownRenderJob, onPhase?: (phase: InkPhase) => void): Promise<RenderResult>;
+  function run(job: LandRenderJob, onPhase?: (phase: InkPhase) => void): Promise<LandRenderResult>;
+  function run(job: RenderJob, onPhase?: (phase: InkPhase) => void): Promise<AnyRenderResult>;
+  function run(job: RenderJob, onPhase?: (phase: InkPhase) => void): Promise<AnyRenderResult> {
+    if (disposed) return Promise.reject(new Error("The renderer was stopped."));
+    return job.kind === "render-land" ? land.run(job, onPhase) : runTown(job, onPhase);
+  }
+  return Object.assign(run, {
+    dispose() {
+      disposed = true;
+      models = [];
+      land.drop();
+      release();
+    },
+  });
+}
+
+/** Lets messages that have arrived be read before the next job starts. */
+const yieldToMessages = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+/**
+ * One job at a time, in order. A bitmap is for the screen, so one overtaken by a later bitmap is skipped; a PNG
+ * was asked for and is always drawn.
+ */
+export type InkQueue = ((request: InkRequest) => void) & {
+  /** Forgets what is queued, stops the runner, and ignores what is sent after. */
+  dispose(): void;
+};
+
+export function createInkQueue(run: InkRunner, post: (reply: InkReply) => void): InkQueue {
+  const queue: InkRequest[] = [];
+  let draining = false;
+  let disposed = false;
+
+  async function drain() {
+    for (;;) {
+      await yieldToMessages();
+      const next = queue.shift();
+      if (!next) break;
+      const { id, job } = next;
+      if (job.output === "bitmap" && queue.some((later) => later.job.output === "bitmap")) {
+        post({ id, ok: false, superseded: true, message: "A later drawing replaced this one." });
+        continue;
+      }
+      try {
+        const result = await run(job, (phase) => post({ id, phase }));
+        post({ id, ok: true, result });
+      } catch (error) {
+        post({ id, ok: false, message: error instanceof Error ? error.message : String(error) });
+      }
+    }
+    draining = false;
+  }
+
+  const send = (request: InkRequest) => {
+    if (disposed) {
+      post({ id: request.id, ok: false, message: "The renderer was stopped." });
+      return;
+    }
+    queue.push(request);
+    if (draining) return;
+    draining = true;
+    void drain();
+  };
+  return Object.assign(send, {
+    dispose() {
+      disposed = true;
+      queue.length = 0;
+      run.dispose?.();
+    },
+  });
+}

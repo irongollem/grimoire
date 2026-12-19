@@ -31,6 +31,7 @@ vi.mock("@/cartographer/composables/useLibraryTilePacks", () => ({
 }));
 vi.mock("@/composables/locations/useLocations", () => ({
   useAllLocations: () => ({ data: computed(() => state.locations) }),
+  useLocation: (id: () => string) => ({ data: computed(() => (state.locations as { id: string }[]).find((l) => l.id === id())) }),
 }));
 
 import CartographerBringView from "./CartographerBringView.vue";
@@ -171,6 +172,16 @@ describe("CartographerBringView", () => {
       await measured(w);
       await w.findAll('input[type="radio"]')[1]!.setValue(true);
       expect(press(w, "Add map").attributes("disabled")).toBeDefined();
+    });
+
+    it("warns that a rolled map's settings go with the picture, and only for a rolled place", async () => {
+      const town = { id: "town1", name: "Daggerford", source_map_id: null };
+      state.locations = [town];
+      expect((await mountBring(png("a.png"), "town1")).text()).not.toContain("rolled map");
+      state.locations = [{ ...town, map_recipe: { maker: "town", town: { seed: 1 } } } as typeof town];
+      expect((await mountBring(png("a.png"), "town1")).text()).toContain("its settings go with the picture");
+      state.locations = [{ ...town, map_recipe: { maker: "land", land: { seed: 1 } } } as typeof town];
+      expect((await mountBring(png("a.png"), "town1")).text()).toContain("its settings go with the picture");
     });
 
     it("locks to the place the file was dropped on, and Add map puts the picture there", async () => {

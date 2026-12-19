@@ -92,6 +92,11 @@ async function uploadToSupabase(
   contentAddressed = false,
 ): Promise<boolean> {
   const cfg = BUCKETS[bucket];
+  // Ask before sending bytes we may already hold. storage-api (1.66.4) refuses a duplicate without reading its
+  // body, keeps the connection open, and then never answers the next request on it, so the upload after a
+  // duplicate hangs for ever ("Keep this map" spun on a re-keep). This question carries no body. Unanswerable
+  // counts as not there: the upload then decides.
+  if (contentAddressed && (await supabase.storage.from(cfg.id).exists(path).then((held) => held.data, () => false))) return true;
   const { error } = await supabase.storage.from(cfg.id).upload(path, blob, { contentType: mime, upsert });
   // A content-addressed path that already exists holds these exact bytes, so
   // "already exists" is success. Not upsert: some buckets have no UPDATE policy,

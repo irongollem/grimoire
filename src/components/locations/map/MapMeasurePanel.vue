@@ -40,9 +40,9 @@
       <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
         <span>
           Scale: <span class="font-semibold text-foreground">{{ formatDistance(scale.distance, scale.unit) }}</span>
-          between the two marked points
+          {{ fixedScale ? "across this map" : "between the two marked points" }}
         </span>
-        <AppButton variant="ghost" size="inline-xs" label="Edit scale" @click="scaleOpen = true" />
+        <AppButton v-if="!fixedScale" variant="ghost" size="inline-xs" label="Edit scale" @click="scaleOpen = true" />
       </div>
 
       <div class="flex flex-col gap-1">
@@ -113,13 +113,15 @@ import type { MapScale } from "@/types/location.types";
 
 const paceId = defineModel<TravelPaceId>("pace", { required: true });
 
-const { locationId, scale, points, summary, mapUrl, standUrl = null } = defineProps<{
+const { locationId, scale, points, summary, mapUrl, standUrl = null, fixedScale = false } = defineProps<{
   /** The place whose map is measured: whose scale is written. */
   locationId: string;
   /** The picture the scale is marked on, and a Drawing's standing half drawn over it. */
   mapUrl: string | null;
   standUrl?: string | null;
   scale: MapScale | null;
+  /** The scale is worked out from the map (a window), so it is not the DM's to set. */
+  fixedScale?: boolean;
   points: readonly RoutePoint[];
   summary: RouteSummary | null;
 }>();

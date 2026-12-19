@@ -209,3 +209,8 @@ export function extractTiptapText(json: string | null | undefined, maxLength = 1
     return json.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, maxLength);
   }
 }
+
+/** A fresh 32-bit seed for a generator; the generator itself never reads entropy. */
+export function randomSeed(): number {
+  return crypto.getRandomValues(new Uint32Array(1))[0];
+}

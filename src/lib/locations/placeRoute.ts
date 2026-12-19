@@ -21,6 +21,11 @@ export function exploreRoute(id: string): string {
   return `/locations/${encodeURIComponent(id)}/explore`;
 }
 
+/** The full-screen screen that generates a town's map (#1456). */
+export function generateMapRoute(id: string): string {
+  return `/locations/${encodeURIComponent(id)}/generate`;
+}
+
 /** The tabs the full-screen map editor can open on, as the address spells them (`?layer=`). The editor is the
  *  Cartographer workbench, for a site or a battle map; an ordinary place edits on its Atlas Map tab instead. */
 export type MapEditorLayer = "base" | "drawing" | "zoning";

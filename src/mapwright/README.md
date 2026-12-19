@@ -1,0 +1,218 @@
+# Mapwright
+
+The procedural town and land maker (epic #1456, design 12; the record is in
+[cartographer.md](../../context/features/cartographer.md#design-record-mapwright)). A second map maker beside the
+Cartographer, not a mode of it. So far this slice is the kernel, the town generator, the land generator, the ink renderer, and the Roll a map screen (with its brush, locks and child-place pins) that keeps a town's map on
+its place (what Keep writes is in [world-building.md](../../context/features/world-building.md), "Roll a map").
+`public/placeRecipe.ts` is the stored shape (`locations.map_recipe`) and its parser, which rebuilds the recipe field by
+field: a new field on `TownRecipe` must be read there or a reopened map loses it.
+A place holds a town or a land (`MapRecipe`, told apart by `maker`; `generatorFor` says which a place's tier gets).
+Outside the screens of one maker, read it with `parseMapRecipe` and `recipePins`, never the town's parser alone.
+
+`public/types.ts` holds the stored and shared shapes (seed, points, views, strokes, pins, growth time) and
+`public/town.ts` the town recipe and model. Outside the slice, the Atlas and campaign import use `public/placeRecipe.ts`, and the Atlas `public/usePlaceMap.ts` and
+`public/window.ts`.
+
+## Windows (decision 7)
+
+A child of a land (a region) or a district of a town can store only where it looks:
+`map_recipe = { maker: "window", window: { cx, cy, width } }`, in the ancestor's metres. The ancestor is the nearest
+one with a rolled and kept map that the same maker draws (`public/window.ts`, `windowHost`); nothing else is stored,
+and the database clears a window when its place is moved. A window has no picture: each DM's device draws it
+(`public/windowPicture.ts`, cached by what it is drawn from). Its plate says what it is ("District of Ashby"), not
+what its ancestor is. A first drawing grows the whole ancestor town (about 2 s for any population), so the picture is
+also kept on the device (`lib/place/pictureStore.ts`): a reload reads it back; a new build draws afresh, and
+signing out drops them all (`public/forgetPictures.ts`, called by `src/forgetAccount.ts`).
+
+**`public/usePlaceMap.ts` is how a surface reads a place's map.** `usePlaceMap(place)` gives `{ picture, pins, scale }`
+and `shown` (the place with `map_url`, `map_pins` and `map_scale` as they are shown) for any place, window or not, and
+`writePins`, which writes a window's pins to the ancestor. An Atlas surface takes these and never the columns for
+display; writes of a picture still go to the place itself, and a picture of its own replaces the window.
+`useWindowHost` says whether a place can be a window, `peekWindow` draws a child window ahead of a zoom into it.
+
+Roll a map on a window opens the ancestor framed on it (`composables/useInkPreview.ts`, `Lens`): marks are kept on
+the ancestor, and `?own=1` rolls a map for the place itself instead.
+
+## Space and detail
+
+- Metres from the recipe's own origin (the sheet's centre), x east, y south, for town and land alike. A child
+  place's window is a `View` (centre and width) in the ancestor's coordinates.
+- Level of detail is an integer `lod`: a sample every 2^lod m, on nodes at multiples of that from the origin
+  (`lib/lattice.ts`). Noise is built like midpoint displacement (`lib/noise.ts`): octave j gives the nodes new at
+  level j a value of their own and adds exactly 0 on the coarser level's nodes, so a level's nodes keep their
+  value at every finer level. Between those nodes a coarse level is off by at most `Terrain.residual(lod)`.
+- A view never enters a computation that makes structure.
+
+## Tests
+
+- `*.deep.test.ts` grows whole towns and lands: minutes of work, so `npm test` and CI skip it.
+- Any change under `src/mapwright` runs `npm run test:maps` before it is pushed.
+
+## What must stay true
+
+- **Randomness is keyed by (seed, stage, x, y, extra)** (`lib/hash.ts`), never drawn in sequence. Renaming a
+  stage redraws every map.
+- **Precedence is brush, pins, sliders, seed** (`lib/terrain.ts`), so everything the seed proposes is worked out
+  *before* the pins and strokes run. A generator that proposes more (climate, a continent's outline, a valley)
+  passes `compileTerrain(spec, propose)`, and features it proposes as strokes (a town's river) go in
+  `spec.proposed`. Added on top of `Terrain.at()` it would outrank the brush.
+- **A proposal may be any function of one point**: of a finished noise sum, min, max, lerp, a remap, a ridge.
+  Never of neighbouring samples, and never a domain warp or a per-octave fold, which move an octave's zeros off
+  the nodes.
+- **Same bits on every machine.** `lib/` and `public/` use `+ - * /`, `Math.sqrt` (every engine rounds it
+  exactly), the rounding and integer functions, `lib/trig.ts` for angles and `lib/transcendental.ts` for exp, ln,
+  pow and hypot. No other transcendental, `**`, `Math.random`, clock or locale. `lib/determinism.test.ts` scans for them and pins the output.
+
+## Using it
+
+- A `Stroke` is one brush shape of several pen paths: the union for an area, one run after another for a river.
+  A later mark wins, in the ground and in the courses alike.
+- `compileTerrain(spec, propose?)` gives point samples and windows. River strokes come back as `courses`, in
+  pieces where a higher-ranking mark painted over them.
+- `findPath` routes over a `CostField` on the whole lattice; `within` is the sheet and is required.
+- `terrainCost(terrain, spec, lod)` is the cost as data: slope, water (rivers are seen even when narrower than a
+  step), ground kinds, and overlay lines that make a road cheaper or a wall impassable. A generator wraps it for
+  its own rules.
+- `flood(request)` spreads from many seeds over a finite lattice: drainage and flow, or realm borders.
+- `createKernelClient()` runs window and path jobs in a worker. A proposal is a function and cannot cross, so a
+  generator that has one runs its own job. There is no cancel; drop a stale reply.
+
+## The town generator (`lib/town/`)
+
+`generateTown(recipe)` (`generate.ts`) returns the whole history of a town as plain data; `view.ts` cuts the
+moment a population shows (`townAt`, `sheetFor`, `roadRunsAt`). About 3 s and 14 MB of JSON for a fully grown
+city of 50,000 souls (about 7,600 dwellings; measured in node, 15 recipes), before: 1 s and 7 MB at 20,000 souls.
+Every length in the model is rounded to a centimetre (`generate.ts`, a pass over the finished model that spares
+dates, angles, and any number the DM put there in a pin or a lock); nothing of it is stored.
+
+- **It never reads `recipe.population`.** So growing cannot move anything.
+- **Two clocks.** Stages work in raw time, which is spatial (when the town's edge gets there). `clock.ts` turns it
+  into `born` once, by ranking the houses: `born` is the same population for every town, 20,000 souls at 1 and 50,000
+  at `MAX_BORN` (1.3, `params.ts`); anything later than that is `NEVER`, and nothing compares a date against a bare 1.
+- **Roads carry their dates per vertex** (`since`). The great roads climb to avenue; every other road gets at most
+  one class more than it was laid with. An upgrade changes the class, never the line (the maintainer, 16 Dec 2026).
+- **Locks are laid over the finished town** (`locks.ts`, `lockBlock`, `layLocks`). A lock holds everything inside its
+  ring: blocks, lots, houses, road stretches, landmarks, squares and trees. The town grows exactly as if there were no
+  locks and the locks are laid on afterwards, so a lock taken from a model gives that model back (`lockedTown.test.ts`
+  compares the whole model) and nothing outside it moves. Walls, water and landmarks keep out of locked things.
+  A lock also holds the label texts of what it holds (`names`, by label id: its landmarks, squares and every street
+  way with a stretch in the ring; applied over generated text and under the DM's `recipe.names`, and a generated way
+  never takes a stem a lock introduced) and the wall pieces in or cut by its ring (`walls`, clipped at the ring with
+  their gates and towers; a wall of another kind or date, or of a ring the town lacks, stands as a wall of its own).
+  A generated landmark or square the lock does not hold is dropped from inside the ring.
+- **Wall rings** (`WALL_RINGS`): as many as growth earns, each its own era, earlier rings kept as inner walls. A ring
+  is a palisade below town size and stone from there. A gate pin bends the ring through it, or says `gate-unmet`.
+- A pin beside a great road bends it round the pin's ground; only when that fails is the road routed afresh.
+- `generateTown` is pure and JSON both ways; the screen runs it inside the ink worker (`lib/ink/inkJobs.ts`), which keeps
+  the model while only the population changes.
+
+## The brush
+
+`composables/useMapBrush.ts` holds the gesture rules and `lib/brush/` the pure parts (screen point to metres, what an
+edit does to the recipe's strokes). `components/MapBrushLayer.vue` is the pane over the canvas and
+`components/MapBrushBar.vue` the toolbar and its keys (`[` `]`, Ctrl/Cmd+Z, Delete, Escape, through `useHotkeys`).
+An edit goes into the recipe being tried and the town is redrawn; nothing is stored until Keep, and Undo is the
+screen session's own.
+While the brush is out the sheet keeps its framing (`useTownPreview`), or a river that re-sites the town would move the
+map under the pointer. Putting the brush away frames on the town again, which can leave far paint off the sheet.
+
+A cliff's high ground is on the left of the way it was drawn (`lib/strokes.ts`). A river is turned to run downhill
+by `lib/terrain.ts` whichever way it was drawn; the recipe keeps it as drawn.
+
+## Locks and places on the screen
+
+`composables/useMapLocks.ts` and `composables/usePlacePins.ts` hold the gesture rules; `components/MapMarksLayer.vue`
+is their pane over the canvas, `MapToolBar.vue` picks one of Paint, Lock, Places and Draw. A lock is a ring the DM draws
+(`lib/lock/lockRing.ts` hands it to `lockBlock` as a block's ring) and is taken by the drawing worker, which holds the
+model (an ink job with `output: "lock"`). Two locks may not overlap, and one the column cannot store is refused.
+A pin always stands for a child place (`lib/place/pins.ts`): placed or moved here it is a `TownRecipe.pins` entry of
+kind `place`, in metres, and Keep writes it to `map_pins` as a fraction of the new sheet; a new pin is hidden from
+players unless the whole party may see its place. A pin the Atlas put on the picture is carried as before until the DM
+moves it here. A pin dragged or removed in the Atlas is followed when the map is reopened (`reconciledPins`), read
+through the recipe's `keptView`, never through today's framing: the recipe's metres are the truth. Neither locks nor
+pins are drawn into the kept picture. On screen a pin's name is lettered at the sheet's scale (never under 9 px) and
+moved until it covers no dot and no other name (`lib/place/pinLabels.ts`). A lock is only taken while the picture on screen is the current recipe's.
+
+**Make this a place** (#1456, decision 8). With Places on and no place chosen, a tap asks the drawing worker what stands
+there (an ink job with `output: "hit"`, `lib/ink/townHit.ts`); `components/MapMakePlace.vue` fills it in and
+`usePlacePins` holds it as a draft, in the same Undo history as the pins. `lib/place/madePlace.ts` has the rules (the
+parent, the rolled name, what Keep creates) and `useKeepMap` creates the places before it writes the map that pins
+them. A made landmark is a recipe pin of its kind, and `lib/ink/unnamedPlaces.ts` leaves its name off the sheet: the
+kept picture is what players see. A made house is a recipe pin of kind `house` carrying its building
+(`public/pinHouse.ts`, filled in by `lib/ink/townHit.ts`), so it stands through a Reroll and every slider; that pin is
+never dragged, a tap on a held house chooses its place, and `pinNote` words why the town left one out.
+
+## Drawing by hand
+
+`composables/useMapDraw.ts` holds the gestures for the DM's own roads, walls, bridges and districts (`TownRecipe.drawn`,
+contract in `public/types.ts`, limits in `public/drawnLimits.ts`); `lib/draw/drawnEdit.ts` holds what may be made
+(a bridge stands on dry land at both ends and goes over water, which the render answer carries as `water`).
+The panel has two modes, as the brush does: New shape draws (a road or bridge starting or ending on a road joins it),
+Select picks, moves and deletes. A bridge is checked against every new picture's water; one the water has left is
+marked and kept for the DM to move or delete. `components/MapDrawLayer.vue` lays the drawing over the canvas in the
+map's hand. The generator reads `drawn` and draws it into the picture, so the overlay shows only while Draw is out,
+save a stranded bridge, which always shows.
+
+## The land generator (`lib/land/`)
+
+`generateLand(recipe)` (`generate.ts`) returns a `LandModel` (`public/land.ts`): a `LandGrid` over the whole sheet at lod 11 (height, ridge, warmth, wetness, biome, cover, shore, realm, edge), coast, soundings, rivers and brooks, lakes, named features, settlements, roads, borders, realms, passes and ruins. Typed arrays, so structured-clone safe but not JSON. About 500 ms in node for seed 7 (19 Dec 2026); `lod` one coarser, for a drag, about 80 ms. Stages, in order: `landGround` and `groundOf` (the seed's continent as one proposal to `compileTerrain`, so the brush outranks it), `breakStraights`, `breach` (which drains), `riversOf` and `lakesOf`, `coastOf`/`shoalsOf`, `featuresOf`, pins, passes, `settle`, `roads`, `realms`.
+
+- **It never reads `recipe.growth`.** `landAt(model, growth)` (`eras.ts`) chooses what exists by then; coast, rivers and the grid never change.
+- **Climate is generated**: warmth and wetness (`climate.ts`) colour the ground (`biomeOf`) and decide woods, firs and jungle; a `desert` or `ice` stroke overrides them.
+- **A pin is placed first** and generated sites keep clear of it; a pin on water is nudged to land within four nodes, else kept where it was put and marked `isolated`. A `ruin` is never a settlement.
+- **The region** is `landDetail(model, recipe, view)`: hamlets, tracks, fields and finer brooks from one continuous rule of the view's width. It refines the grid with `groundOf` at a finer lod and never moves what the base drew. The thresholds are in `detailParams.ts`.
+- **Names** (`names.ts`) are keyed by lattice position and unique per kind.
+- The land's drawing is `lib/ink/land/` (`buildLandScene`, same `InkScene` as a town's); the worker runs it as a `LandRenderJob` (`lib/ink/land/landJobs.ts`), the bench is `/dev/mapwright?maker=land` (params in `views/devQuery.ts`: `maker`, `landmass`, `broken`, `climate`, `growth`, `zoning`, `strokes`, `pins`, `view`). `public/landRecipe.ts` reads a stored land.
+- **Water.** Only water joined to the sheet's rim is sea (`ocean.ts`). The drainage (`rivers.ts`, a four-way flood) keeps a lake (`lakes.ts`) only for a bowl deep and broad enough, within a share of the land, or one holding standing water; `breach.ts` cuts every other bowl's way out into the heights. A bowl over `LAKE_HUGE` is a terminal lake of its lowest nodes. Lakes have island rings, and large ones a name. Every stream ends at the sea, in a lake or on another stream. A river through lakes is one river to its name and its lettering (`stems.ts`). Settlements, roads and realms treat lakes as water (`lakesAsWater`); the sea's coast and ground wash are not drawn inside one.
+- **Known limits.** Zoomed in, rivers and brooks still run in straight legs with square joins and the outlines of lakes and coast show the 2 km lattice; a region brook near a cliff mouth can read as climbing; a coast can still run near a straight line for about 31 km; lakes are more numerous than frame 07 draws (about 20 to 35 a land, 2.5 to 3.5% of it); brooks in a region are the base lattice's tributaries, not a finer drainage; a realm's name can be set smaller than its neighbours' to clear the mountains; villages are named only from about a 450 km view and nearer; mountains in a region window read dense.
+
+## Not here yet
+
+A mountain channel.
+
+## Drawing
+
+The ink renderer (`lib/ink/`) turns a town at a moment into a display list and plays it on a canvas;
+`public/ink.ts` holds what a caller may choose (hand, paint, culture, mood, units, pins). The mood is `light` (day, dusk, night), `season` and `water` (water, ice,
+lava), stored on the recipe beside hand and paint; it changes the drawing, never the map, and a recipe without one draws
+as day, summer, water, exactly as before (`lib/ink/moods.ts` is the one place a colour a mood changes comes from;
+`inkLights.ts` lights the windows and lamps).
+The builders' culture (`CULTURES`: human, dwarven, elven, halfling) is a fourth recipe field beside them: it changes the lettering faces, the frame, compass and scale bar (`furnitureCulture*.ts`) and the buildings (`cultureBuildings.ts`, `cultureStanding.ts`, `cultureYard.ts`), never the layout yet (`GENERATOR_CULTURE_HOOK` names where the generator will read it). A recipe without one is human and draws exactly as before (pinned by digests). These are builders, not game species: no link to library species.
+The year on the map (`lib/townYears.ts`, `components/MapYearControls.vue`) is a way of looking, not a second town: `momentAt` gives the population and decline of a year, `useTownPreview.look` draws it on screen only, and Keep, Lock and Places always read today. Only `founded`, `growth` and `declineSince` are stored. Both makers share the slider (`components/YearSlider.vue`), the tool in hand and the year looked at (`composables/useRollTools.ts`) and what `RollShell` is told (`useRollSession`'s `frame`).
+
+The decline (`DECLINES`: none, waning, ruined, abandoned) is a fifth: `lib/ink/decline.ts` is the one place that says what has fallen (`falls`, a hash of the thing's id or place and never the recipe's seed; `landmarkFalls` for the last to go; `towerFalls`, one decision per tower read by every hand; the souls left after decline are `soulsSaid` in `lib/townYears.ts`, read by the title plate and the Year readout; and the shares, resistances, road fade and holds that go with them), and `declineBuildings.ts` and `declineLand.ts` draw the shells, the broken walls, bridges and roads and the overgrowth. `none` is the drawing before decline existed, pinned by digests. `GENERATOR_DECLINE_HOOK` marks where the generator will later choose what falls first; the dev queries are `decline` and `cause`.
+
+A decline has a **cause** (story 16, 18 Dec 2026): `declineCause?: DeclineCause` on the town recipe (`TownMapRecipe`; `DECLINE_CAUSES = ["frost"]` in `public/ink.ts`, fire and flood to follow as more entries). Absent is no cause, and the drawing is the plain decline op for op. The parser keeps a known value and leaves the field out otherwise; only waning, ruined and abandoned take a cause, and a recipe with decline `none` keeps the field and draws nothing from it. The Year control and Since year carry it: `momentAt(year, line, peak, decline, cause)` returns the cause only from the year the decline began, so looking back to before the cold shows the town whole. The screen's Cause control writes `declineCause` through the recipe; the preview reads `of.declineCause` for today and `then.cause` for a year looked at (`useTownPreview`). Ink takes it as `InkOptions.cause`, and every layer asks `causeOf`/`fallsAt` in `lib/ink/decline.ts`, never the recipe. Frost weights which things fall by their reach from the town's heart (the keep, else the middle of the houses; `lib/ink/declineCore.ts`), so the outskirts empty first and the core huddles, deterministic per id and about the same share town-wide as the plain step; the title plate string is `lib/ink/plateLine.ts`. Frost draws snow where the plain decline draws green (`lib/ink/declineFrost.ts`: shells and roofs under caps and drifts, fallow fields under snow, scrub as hummocks, trees frosted, faded roads drifted over; walls, bridges, fields, scrub and roads weigh by reach too) and freezes all open water (`lib/ink/frostWater.ts`: waning leaves dark leads, ruined and abandoned freeze solid). Winter plus frost lies deeper than either; landmarks and towers stay plain and fall last.
+
+**Known limits (accepted).** An elven town costs about 11% more ink time than a human one at 50,000 souls (surveyor); at 20,000 souls a culture can still lose one or two districts a human map keeps (seed 11), because the seven-district cap picks a different seven; and the monk's elevation draws a fallen tower as a gap, not a stump.
+
+**The bench** is `/dev/mapwright` (dev and preview builds, no sign-in). Every control is a query parameter, so an
+address is a picture: `seed`, `pop`, `order` (`auto` or 0 to 1), `sprawl`, `fort`, `green`, `hand`, `paint`, `culture`, `decline`,
+`light`, `season`, `water`, `units`, `ratio`, `labels=0`, `furniture=0`, `bare=1` (the map alone) and `grid=hands|sizes` (a contact sheet).
+Only what differs from the default is written back (`views/devQuery.ts`). `view=cx,cy,width` (metres)
+frames a part of the map instead of the generator's own sheet.
+
+For a headless browser: each canvas has `data-ready="true"` once drawn and `data-render` counts finished
+drawings; `window.__mapwright` offers `ready()`, `png(ratio?)` (a data URL), `timings` (milliseconds per phase)
+and `result` (the last answer).
+
+**Rules the drawing keeps.** `buildScene` is pure; `renderScene` plays it, in a worker on an `OffscreenCanvas`.
+A hand never changes the map, a paint never changes linework, a mood never changes either, placed labels never overlap. Weights are in sheet
+units (1600 across), not metres. Avenue and street names are lettered along their curve (on the road when it is wide enough for the letters, tracked out along a long stretch), lane and track names straight, and a name that will not fit is dropped, never squashed. What appears at which zoom is decided by `labels.ts` (`streetRules`) and
+`monkSelect.ts` (`monkLevel`). Monk draws elder houses only in a big town (`monkSelect.ts`) and washes
+the plan of the rest, every house in view being either standing or washed. How thin the elders stand follows the
+number of houses the town holds at t (`dwellingBorn`), never the view width, in fine nested steps, so a slider that
+grows the town only ever drops a house, a few at a time, and never brings one back. Furniture is procedural stand-in art behind `furniture.ts`, for the hand-drawn glyphs to
+replace. Nothing narrows a wall to a population: `Wall.kind` decides palisade or stone.
+
+**Scale decides the weight, never the population.** The sheet scale (`sheet.k`, units per metre) is what a rule keys
+on, so the same drawing follows whatever framing `sheetFor` chose. `cityness(k)` (`lib/ink/hands.ts`) is 1 at
+a city's height and 0 from village height: roofs, walls and streets are weighted by it.
+Roofs may swell a sixth at most, or they grow over the street fills and a 50,000 city turns to noise.
+Monk stands fewer, larger houses per block and keeps them off streets, avenues and every wall ring. Woods are
+massed crowns (`inkWoods.ts`) for every hand, one stamp for the lone and orchard trees (`inkTrees.ts`).
+
+**Time**, one sheet in a browser on the maintainer's laptop (17 Dec 2026), seed 7, watercolour. Generating the
+model takes 2.7 to 2.9 s at 20,000 and 50,000 souls. Drawing on top at pixel ratio 1: 0.5 s at 20,000 and 0.85 to
+1.25 s at 50,000 (Monk the quickest, Surveyor the slowest); at ratio 2: 0.9 to 1.05 s and 1.5 to 1.75 s, the extra
+being lettering. The whole page, model and drawing, is 3.1 to 4.5 s.

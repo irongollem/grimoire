@@ -14,6 +14,8 @@ const dialog = ref<DialogState | null>(null);
 
 function _open(state: Omit<DialogState, "resolve">): Promise<boolean> {
   return new Promise((resolve) => {
+    // Opening over an unanswered dialog answers it "no": its caller would otherwise wait for ever.
+    dialog.value?.resolve(false);
     dialog.value = { ...state, resolve };
   });
 }

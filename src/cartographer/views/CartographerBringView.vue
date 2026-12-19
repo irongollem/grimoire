@@ -99,6 +99,9 @@
             <span class="flex flex-col">
               <span class="text-body font-semibold text-foreground">The picture of a place I pick</span>
               <span class="text-caption text-muted-foreground">It replaces that place's current picture.</span>
+              <span v-if="pickedIsRolled" class="text-caption text-ink-caution">
+                That place has a rolled map: its settings go with the picture.
+              </span>
             </span>
           </label>
           <div v-if="where === 'existing'" class="pl-6">
@@ -130,7 +133,8 @@ import MapGridLineUp from "@/cartographer/public/components/MapGridLineUp.vue";
 import PictureGridFields from "@/cartographer/public/components/PictureGridFields.vue";
 import { useLibraryTilePacks } from "@/cartographer/composables/useLibraryTilePacks";
 import { useBringMap, type BringInput } from "@/cartographer/composables/useBringMap";
-import { useAllLocations } from "@/composables/locations/useLocations";
+import { useAllLocations, useLocation } from "@/composables/locations/useLocations";
+import { parseMapRecipe } from "@/mapwright/public/placeRecipe";
 import { useToast } from "@/composables/useToast";
 import { IconChevronLeft, IconPause, IconPlay } from "@/lib/icons";
 import { mapEditorRoute, placeRoute } from "@/lib/locations/placeRoute";
@@ -262,6 +266,9 @@ const pickedId = computed<string>({
   set: (id) => { placeId.value = id === "" ? null : id; },
 });
 const { data: locations } = useAllLocations();
+// The database drops a rolled map's recipe with its picture (#1456), so say so before it is replaced.
+const { data: picked } = useLocation(() => (where.value === "existing" ? (placeId.value ?? "") : ""));
+const pickedIsRolled = computed(() => parseMapRecipe(picked.value?.map_recipe) !== null);
 const placeOptions = computed(() => (locations.value ?? []).map((l) => ({ id: l.id, name: l.name })));
 const pickedPlace = computed(() => (locations.value ?? []).find((l) => l.id === placeId.value));
 const pickedName = computed(() => pickedPlace.value?.name ?? "");

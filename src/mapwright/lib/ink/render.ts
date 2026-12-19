@@ -1,0 +1,92 @@
+/*
+ * Plays an ink scene on canvases (#1456). The base (paper, ground, wash) and the ink are kept as canvases of
+ * their own, so a change of paint redraws only the base. A caller empties the slot it wants redrawn and builds
+ * the scene with the matching parts; a slot that is filled is composed as it stands.
+ */
+import { playLayer, type Ctx2D, type ImageSource } from "@/mapwright/lib/ink/raster";
+import type { ImageName, InkScene, LayerId, RasterImage } from "@/mapwright/lib/ink/types";
+
+export type RenderCtx = Ctx2D & Pick<CanvasRenderingContext2D, "createImageData" | "putImageData" | "createPattern">;
+
+export interface CanvasLike {
+  width: number;
+  height: number;
+  getContext(id: "2d"): unknown;
+}
+
+export interface LayerCache {
+  base: CanvasLike | null;
+  ink: CanvasLike | null;
+}
+
+export type MakeCanvas = (width: number, height: number) => CanvasLike;
+
+/** `letters` is the finished picture: the two kept layers with the edge, lettering and furniture over them. */
+export type DrawnPhase = "base" | "ink" | "letters";
+
+function context(canvas: CanvasLike): RenderCtx {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("This browser would not give a canvas to draw on.");
+  return ctx as RenderCtx;
+}
+
+function imageSource(images: InkScene["images"], make: MakeCanvas, on: RenderCtx): ImageSource {
+  const pictures = new Map<ImageName, CanvasImageSource>();
+  const picture = (name: ImageName): CanvasImageSource | undefined => {
+    const held = pictures.get(name);
+    if (held) return held;
+    const raster: RasterImage | undefined = images[name];
+    if (!raster) return undefined;
+    const canvas = make(raster.cols, raster.rows);
+    const ctx = context(canvas);
+    const data = ctx.createImageData(raster.cols, raster.rows);
+    data.data.set(raster.rgba);
+    ctx.putImageData(data, 0, 0);
+    const drawable = canvas as unknown as CanvasImageSource;
+    pictures.set(name, drawable);
+    return drawable;
+  };
+  return {
+    drawable: picture,
+    pattern: (name) => {
+      const tile = picture(name);
+      return tile ? (on.createPattern(tile, "repeat") ?? undefined) : undefined;
+    },
+  };
+}
+
+export function renderScene(
+  scene: InkScene,
+  cache: LayerCache,
+  make: MakeCanvas,
+  ratio: number,
+  onDrawn?: (phase: DrawnPhase) => void,
+): CanvasLike {
+  const width = Math.floor(scene.width * ratio);
+  const height = Math.floor(scene.height * ratio);
+
+  const paint = (canvas: CanvasLike, layers: readonly LayerId[]) => {
+    const ctx = context(canvas);
+    const images = imageSource(scene.images, make, ctx);
+    for (const layer of layers) playLayer(ctx, scene.layers[layer], images, ratio);
+  };
+  const kept = (layers: readonly LayerId[]) => {
+    const canvas = make(width, height);
+    paint(canvas, layers);
+    return canvas;
+  };
+
+  cache.base ??= kept(["paper", "ground", "wash"]);
+  onDrawn?.("base");
+  cache.ink ??= kept(["ink"]);
+  onDrawn?.("ink");
+
+  const out = make(width, height);
+  const ctx = context(out);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(cache.base as unknown as CanvasImageSource, 0, 0);
+  ctx.drawImage(cache.ink as unknown as CanvasImageSource, 0, 0);
+  paint(out, ["fade", "letters", "furniture", "overlay"]);
+  onDrawn?.("letters");
+  return out;
+}

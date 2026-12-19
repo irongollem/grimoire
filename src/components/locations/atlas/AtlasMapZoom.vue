@@ -34,7 +34,6 @@ import { computed, onMounted, onBeforeUnmount, ref } from "vue";
 import { storeToRefs } from "pinia";
 import MapStackImage from "@/components/locations/map/MapStackImage.vue";
 import {
-  ZOOM_CHILD_SCALE,
   ZOOM_CROSSFADE_AT,
   ZOOM_DURATION_MS,
   ZOOM_PARENT_BLUR_PX,
@@ -77,8 +76,10 @@ const visibleLayers = computed(() => ({ picture: siteMapLayers.value.picture, dr
  *   descending  from = parent   1 → 7      to = child   1/7 → 1
  *   ascending   from = child    1 → 1/7    to = parent    7 → 1
  */
-const fromScale = descending ? { start: 1, end: ZOOM_PARENT_SCALE } : { start: 1, end: ZOOM_CHILD_SCALE };
-const toScale = descending ? { start: ZOOM_CHILD_SCALE, end: 1 } : { start: ZOOM_PARENT_SCALE, end: 1 };
+const parentScale = plan.scale ?? ZOOM_PARENT_SCALE;
+const childScale = 1 / parentScale;
+const fromScale = descending ? { start: 1, end: parentScale } : { start: 1, end: childScale };
+const toScale = descending ? { start: childScale, end: 1 } : { start: parentScale, end: 1 };
 
 /**
  * Blur tracks magnification rather than direction: whichever layer is currently
