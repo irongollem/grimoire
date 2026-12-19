@@ -8,7 +8,7 @@ it("drops the drawn map pictures along with the saved queries at sign-out", asyn
   const remove = vi.fn(async (_name: string) => true);
   vi.stubGlobal("caches", { delete: remove });
   const clear = vi.fn(async () => {});
-  forgetAccount({ clear });
+  await forgetAccount({ clear });
   expect(remove).toHaveBeenCalledWith("grimoire-mapwright-windows");
   expect(clear).toHaveBeenCalled();
 });
