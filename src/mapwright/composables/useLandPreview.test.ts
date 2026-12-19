@@ -28,7 +28,7 @@ vi.mock("@/mapwright/public/inkClient", () => ({
 
 const recipe: LandMapRecipe = {
   maker: "land",
-  hand: "surveyor",
+  hand: "quill",
   paint: "watercolour",
   mood: DEFAULT_MOOD,
   culture: "human",

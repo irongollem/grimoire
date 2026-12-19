@@ -12,14 +12,15 @@ import {
   DEFAULT_CULTURE,
   DEFAULT_DECLINE,
   DEFAULT_MOOD,
-  HANDS,
+  DEFAULT_HAND,
+  PICKED_HANDS,
   LIGHTS,
   PAINTS,
   SEASONS,
   WATER_KINDS,
   type Culture,
   type Decline,
-  type Hand,
+  type PickedHand,
   type Mood,
   type Paint,
 } from "@/mapwright/public/ink";
@@ -42,7 +43,7 @@ import type { Location, LocationType } from "@/types/location.types";
 
 export interface TownMapRecipe {
   maker: "town";
-  hand: Hand;
+  hand: PickedHand;
   paint: Paint;
   /** The light, the season and the water: a finish like the paint, never part of the model. */
   mood: Mood;
@@ -80,7 +81,6 @@ export { parseLandMapRecipe, type LandMapRecipe };
 /** Whatever `locations.map_recipe` can hold: the maker says which. */
 export type MapRecipe = PlaceRecipe | LandMapRecipe;
 
-export const DEFAULT_HAND: Hand = "surveyor";
 export const DEFAULT_PAINT: Paint = "watercolour";
 export const DEFAULT_SLIDER = 0.5;
 export const DEFAULT_POPULATION = 2800;
@@ -241,7 +241,7 @@ export function parsePlaceRecipe(raw: unknown): PlaceRecipe | null {
     maker: "town",
     ...(keptView && { keptView }),
     ...(raw.handoff === "loose" && { handoff: "loose" as const }),
-    hand: isOneOf(raw.hand, HANDS) ? raw.hand : DEFAULT_HAND,
+    hand: isOneOf(raw.hand, PICKED_HANDS) ? raw.hand : DEFAULT_HAND,
     paint: isOneOf(raw.paint, PAINTS) ? raw.paint : DEFAULT_PAINT,
     mood: parseMood(raw.mood),
     culture: isOneOf(raw.culture, CULTURES) ? raw.culture : DEFAULT_CULTURE,

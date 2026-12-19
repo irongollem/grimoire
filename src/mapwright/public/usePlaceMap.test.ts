@@ -21,7 +21,7 @@ const pin = (id: string, x: number): MapPin => ({ child_location_id: id, x, y: 0
 const keptView = { cx: 0, cy: 0, width: 1000 };
 const town = {
   id: "town", parent_id: null, location_type: "town", name: "Harmere", map_url: "h.webp", map_scale: null,
-  map_recipe: { maker: "town", hand: "surveyor", paint: "flat", town: { seed: 1 }, keptView },
+  map_recipe: { maker: "town", hand: "quill", paint: "flat", town: { seed: 1 }, keptView },
   map_pins: [pin("inn", 0.5), pin("far", 0.05)],
 };
 const quay = {

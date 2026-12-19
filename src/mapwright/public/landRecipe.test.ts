@@ -34,9 +34,14 @@ describe("a land recipe read from a file", () => {
     expect(parseLandMapRecipe(null)).toBeNull();
   });
 
+  // Bug caught: a land saved in the retired default hand still drawn ruled, a schematic map the DM can no longer pick.
+  it("redraws a stored Surveyor land in the quill", () => {
+    expect(parseLandMapRecipe({ ...stored, hand: "surveyor" })!.hand).toBe("quill");
+  });
+
   it("reads each field alone and falls back to today's default (bug: one bad value drops the whole map)", () => {
     const parsed = parseLandMapRecipe({ ...stored, hand: "scribe", zoning: "borders", mood: { light: "dawn", season: "winter" }, land: { seed: 3 } })!;
-    expect([parsed.hand, parsed.paint, parsed.zoning]).toEqual(["surveyor", "flat", "edges"]);
+    expect([parsed.hand, parsed.paint, parsed.zoning]).toEqual(["quill", "flat", "edges"]);
     expect(parsed.mood).toEqual({ light: "day", season: "winter", water: "water" });
     expect(parsed.land).toMatchObject({ landmass: 0.5, broken: 0.5, growth: 1, climate: { north: 0.42, south: 0.6 }, strokes: [], pins: [] });
   });

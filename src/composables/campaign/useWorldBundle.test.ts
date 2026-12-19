@@ -1093,7 +1093,7 @@ describe("a bundle's generated map recipe (#1456)", () => {
     await executeImport({ bundle, includeTypes: new Set(["locations"]), campaignId: "camp-new" });
     const [row] = fake.rows("locations");
     // Bug: a raw recipe the column refuses (no hand, no paint) fails the whole batch of places.
-    expect(row.map_recipe).toMatchObject({ hand: "surveyor", paint: "watercolour" });
+    expect(row.map_recipe).toMatchObject({ hand: "quill", paint: "watercolour" });
     expect((row.map_recipe as { town: { pins: unknown[] } }).town.pins).toEqual([{ id: "a", kind: "temple", x: 1, y: 2 }]);
   });
 });

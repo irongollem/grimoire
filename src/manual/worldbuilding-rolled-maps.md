@@ -45,7 +45,7 @@ Zooming in on a land shows a region in more detail: hamlets, tracks, fields and 
 
 The **Look** section changes how the map is drawn without changing what is on it:
 
-- **Hand**: Surveyor, Quill or Monk, three ways of drawing a map.
+- **Hand**: Quill or Monk, two ways of drawing a map by hand. Quill draws it from above; Monk stands the houses, towers, trees and mountains up.
 - **Paint**: Watercolour, Flat or Ink.
 - **Culture**: who built the place (human, dwarven, elven or halfling). It shapes the buildings and brings its own lettering, frame, compass and scale bar.
 - **Light** (day, dusk, night, with lit windows), **Season** (spring to winter) and **Water** (water, ice or lava).

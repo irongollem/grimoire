@@ -67,7 +67,7 @@ describe("parsePlaceRecipe", () => {
   it("fills what is missing (bug: a slider reads undefined or NaN and the town comes out empty)", () => {
     expect(parsePlaceRecipe(stored({ sprawl: NaN, population: -5, order: "x" }, { hand: "crayon", paint: 3, mood: 4, culture: "orcish", decline: "gone" }))).toEqual({
       maker: "town",
-      hand: "surveyor",
+      hand: "quill",
       paint: "watercolour",
       mood: { light: "day", season: "summer", water: "water" },
       culture: "human",
@@ -321,12 +321,18 @@ describe("the culture of a recipe", () => {
     expect(culture(undefined).culture).toBe("human");
   });
 
+  // Bug caught: a town saved in the retired default hand still drawn ruled, a schematic map the DM can no longer pick.
+  it("redraws a stored Surveyor town in the quill, and keeps the monk", () => {
+    expect(parsePlaceRecipe(stored({}, { hand: "surveyor" }))!.hand).toBe("quill");
+    expect(parsePlaceRecipe(stored({}, { hand: "monk" }))!.hand).toBe("monk");
+  });
+
   it("falls back alone (bug: an unknown culture throws away the hand, the paint and the mood with it)", () => {
     const bad = culture("orcish");
     expect(bad.culture).toBe("human");
     expect([bad.hand, bad.paint, bad.mood.light]).toEqual(["quill", "flat", "night"]);
     // And the other way: a bad hand keeps the culture.
-    expect(culture("dwarven", { hand: "crayon" })).toMatchObject({ hand: "surveyor", culture: "dwarven" });
+    expect(culture("dwarven", { hand: "crayon" })).toMatchObject({ hand: "quill", culture: "dwarven" });
   });
 
   it("round-trips through what the database holds (bug: keeping a map drops its culture)", () => {

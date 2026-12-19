@@ -4,8 +4,18 @@
  */
 import type { Zoning } from "@/mapwright/public/land";
 
+/**
+ * Every hand the renderer can draw. Surveyor, the ruled plan, is never offered and never stored: a map looks hand
+ * drawn and true to nature, never schematic (the maintainer, 19 Dec 2026). It is kept as the render template for the
+ * 3D view (#1462), whose pass swaps a town to it; do not delete it as unused or offer it again.
+ */
 export const HANDS = ["surveyor", "quill", "monk"] as const;
 export type Hand = (typeof HANDS)[number];
+/** The hands a DM picks from, and the only ones a recipe holds. */
+export const PICKED_HANDS = ["quill", "monk"] as const satisfies readonly Hand[];
+export type PickedHand = (typeof PICKED_HANDS)[number];
+/** Seen from above like the retired default, so a saved Surveyor map keeps its view and only becomes hand drawn. */
+export const DEFAULT_HAND: PickedHand = "quill";
 
 export const PAINTS = ["watercolour", "flat", "ink"] as const;
 export type Paint = (typeof PAINTS)[number];

@@ -8,13 +8,14 @@ import {
   CULTURES,
   DEFAULT_CULTURE,
   DEFAULT_MOOD,
-  HANDS,
+  DEFAULT_HAND,
+  PICKED_HANDS,
   LIGHTS,
   PAINTS,
   SEASONS,
   WATER_KINDS,
   type Culture,
-  type Hand,
+  type PickedHand,
   type Mood,
   type Paint,
 } from "@/mapwright/public/ink";
@@ -42,7 +43,7 @@ import { LAND_STROKES, type Pin, type Point, type Stroke, type View } from "@/ma
 
 export interface LandMapRecipe {
   maker: "land";
-  hand: Hand;
+  hand: PickedHand;
   paint: Paint;
   mood: Mood;
   culture: Culture;
@@ -143,7 +144,7 @@ export function parseLandMapRecipe(raw: unknown): LandMapRecipe | null {
   return {
     maker: "land",
     ...(keptView && { keptView }),
-    hand: isOneOf(raw.hand, HANDS) ? raw.hand : "surveyor",
+    hand: isOneOf(raw.hand, PICKED_HANDS) ? raw.hand : DEFAULT_HAND,
     paint: isOneOf(raw.paint, PAINTS) ? raw.paint : "watercolour",
     mood: parseMood(raw.mood),
     culture: isOneOf(raw.culture, CULTURES) ? raw.culture : DEFAULT_CULTURE,

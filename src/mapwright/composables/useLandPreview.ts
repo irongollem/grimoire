@@ -8,7 +8,7 @@
  */
 import { randomSeed } from "@/lib/utils";
 import { inkPixelRatio, useInkPreview, type InkOutput, type InkQuality, type Lens } from "@/mapwright/composables/useInkPreview";
-import { SHEET_HEIGHT, SHEET_WIDTH, type Culture, type Hand, type MapUnits, type Mood, type Paint } from "@/mapwright/public/ink";
+import { SHEET_HEIGHT, SHEET_WIDTH, type Culture, type MapUnits, type Mood, type Paint, type PickedHand } from "@/mapwright/public/ink";
 import { landOptions } from "@/mapwright/lib/place/inkOptions";
 import type { LandRenderResult } from "@/mapwright/public/inkClient";
 import type { LandMapRecipe } from "@/mapwright/public/landRecipe";
@@ -77,7 +77,7 @@ export function useLandPreview(canvas: () => HTMLCanvasElement | null) {
     void draw(quality);
   }
 
-  const restyle: (patch: { hand?: Hand; paint?: Paint; culture?: Culture; zoning?: Zoning; mood?: Partial<Mood> }) => void = ink.restyle;
+  const restyle: (patch: { hand?: PickedHand; paint?: Paint; culture?: Culture; zoning?: Zoning; mood?: Partial<Mood> }) => void = ink.restyle;
 
   /** Looks at a window of the sheet; null shows the whole land again. */
   function frame(view: View | null, quality: InkQuality = "final") {
