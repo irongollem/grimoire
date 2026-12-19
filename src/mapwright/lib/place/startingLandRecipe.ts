@@ -14,7 +14,8 @@ import {
   LAND_CLIMATES,
   type LandClimate,
 } from "@/mapwright/public/land";
-import { DEFAULT_HAND, DEFAULT_PAINT, type LandMapRecipe } from "@/mapwright/public/placeRecipe";
+import { DEFAULT_HAND } from "@/mapwright/public/ink";
+import { DEFAULT_PAINT, type LandMapRecipe } from "@/mapwright/public/placeRecipe";
 import type { Climate } from "@/types/calendar.types";
 import type { LocationType } from "@/types/location.types";
 

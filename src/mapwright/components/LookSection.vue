@@ -9,10 +9,10 @@
 </template>
 
 <script lang="ts">
-import type { Culture, Hand, Light, Mood, Paint, Season, WaterKind } from "@/mapwright/public/ink";
+import type { Culture, Light, Mood, Paint, PickedHand, Season, WaterKind } from "@/mapwright/public/ink";
 
 /** What the Look rows change: one field at a time, the mood's own nested. */
-export type LookPatch = { hand?: Hand; paint?: Paint; culture?: Culture; mood?: Partial<Mood> };
+export type LookPatch = { hand?: PickedHand; paint?: Paint; culture?: Culture; mood?: Partial<Mood> };
 </script>
 
 <script setup lang="ts">
@@ -21,10 +21,10 @@ import { computed, ref } from "vue";
 import AccordionSection from "@/components/common/AccordionSection.vue";
 import { useIsMobile } from "@/composables/useBreakpoint";
 import ChoiceRow, { choiceOptions, type Choice } from "@/mapwright/components/ChoiceRow.vue";
-import { CULTURES, HANDS, LIGHTS, PAINTS, SEASONS, WATER_KINDS } from "@/mapwright/public/ink";
+import { CULTURES, PICKED_HANDS, LIGHTS, PAINTS, SEASONS, WATER_KINDS } from "@/mapwright/public/ink";
 
 const { recipe, disabled = false } = defineProps<{
-  recipe: { hand: Hand; paint: Paint; culture: Culture; mood: Mood };
+  recipe: { hand: PickedHand; paint: Paint; culture: Culture; mood: Mood };
   disabled?: boolean;
 }>();
 
@@ -40,8 +40,8 @@ const rows = computed<Choice[]>(() => [
   {
     label: "Hand",
     value: recipe.hand,
-    options: choiceOptions(HANDS),
-    pick: (value: string) => emit("restyle", { hand: value as Hand }),
+    options: choiceOptions(PICKED_HANDS),
+    pick: (value: string) => emit("restyle", { hand: value as PickedHand }),
   },
   {
     label: "Paint",

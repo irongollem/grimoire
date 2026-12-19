@@ -2,9 +2,9 @@
  * The recipe a place starts from, before the DM touches a slider (#1456). Climate and terrain arrive already
  * inherited from the places above.
  */
+import { DEFAULT_HAND } from "@/mapwright/public/ink";
 import { hash32, stage } from "@/mapwright/lib/hash";
 import {
-  DEFAULT_HAND,
   DEFAULT_PAINT,
   DEFAULT_POPULATION,
   DEFAULT_SLIDER,

@@ -82,8 +82,8 @@ describe("a stored window", () => {
 });
 
 const rec = (id: string, parent_id: string | null, location_type: "region" | "town" | "district", map_recipe: unknown = null) => ({ id, parent_id, location_type, map_recipe: map_recipe as WindowCandidate["map_recipe"] });
-const land = { maker: "land", hand: "surveyor", paint: "flat", land: { seed: 1 }, keptView: hostView };
-const town = { maker: "town", hand: "surveyor", paint: "flat", town: { seed: 1 }, keptView: hostView };
+const land = { maker: "land", hand: "quill", paint: "flat", land: { seed: 1 }, keptView: hostView };
+const town = { maker: "town", hand: "quill", paint: "flat", town: { seed: 1 }, keptView: hostView };
 
 describe("whose map a window looks at", () => {
   const byId = new Map([
