@@ -18,6 +18,7 @@ export type InkOutput = "bitmap" | "png";
 export interface Lens {
   view: View;
   name: string;
+  sentence: string;
 }
 
 const KEEP_PIXEL_RATIO = 2;

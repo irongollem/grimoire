@@ -20,7 +20,7 @@ import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import { useLocation } from "@/composables/locations/useLocations";
 import { generatorFor, parseMapRecipe } from "@/mapwright/public/placeRecipe";
 import { useWindowHost } from "@/mapwright/public/usePlaceMap";
-import { parseWindow } from "@/mapwright/public/window";
+import { parseWindow, windowSentence } from "@/mapwright/public/window";
 import type { WindowSession } from "@/mapwright/composables/useRollSession";
 import GenerateMapView from "@/mapwright/views/GenerateMapView.vue";
 import LandMapView from "@/mapwright/views/LandMapView.vue";
@@ -57,7 +57,7 @@ watch(
       if (hostPending.value) return;
       const on = host.value;
       if (on) {
-        decided.value = { key, maker: on.recipe.maker, through: { hostId: on.id, placeId: of.id, placeName: of.name, view: at } };
+        decided.value = { key, maker: on.recipe.maker, through: { hostId: on.id, placeId: of.id, placeName: of.name, sentence: windowSentence(of.location_type, on.place.name), view: at } };
         return;
       }
     }

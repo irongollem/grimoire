@@ -19,7 +19,10 @@ A child of a land (a region) or a district of a town can store only where it loo
 `map_recipe = { maker: "window", window: { cx, cy, width } }`, in the ancestor's metres. The ancestor is the nearest
 one with a rolled and kept map that the same maker draws (`public/window.ts`, `windowHost`); nothing else is stored,
 and the database clears a window when its place is moved. A window has no picture: each DM's device draws it
-(`public/windowPicture.ts`, cached by what it is drawn from).
+(`public/windowPicture.ts`, cached by what it is drawn from). Its plate says what it is ("District of Ashby"), not
+what its ancestor is. A first drawing grows the whole ancestor town (about 2 s for any population), so the picture is
+also kept on the device (`lib/place/pictureStore.ts`): a reload reads it back; a new build draws afresh, and
+signing out drops them all (`public/forgetPictures.ts`, called by `src/forgetAccount.ts`).
 
 **`public/usePlaceMap.ts` is how a surface reads a place's map.** `usePlaceMap(place)` gives `{ picture, pins, scale }`
 and `shown` (the place with `map_url`, `map_pins` and `map_scale` as they are shown) for any place, window or not, and

@@ -191,6 +191,8 @@ export interface PlacedLabel {
 }
 
 export interface TitleBlock {
+  /** Said under the name in place of what the map would say of itself: a window names its own place. */
+  sentence?: string;
   name: string;
   /** "land" titles a land: its plate reads "Land" in place of a band of souls, and its scale bar counts miles or kilometres. */
   band: TownBand | "land";

@@ -79,7 +79,7 @@ export interface InkOptions {
   labels: boolean;
   furniture: boolean;
   pins: InkPin[];
-  title: { name?: string; dateLine?: string };
+  title: { name?: string; dateLine?: string; sentence?: string };
 }
 
 /** The sheet in sheet units; a device pixel is a unit times the pixel ratio. */
@@ -100,5 +100,5 @@ export interface LandInkOptions {
   labels: boolean;
   furniture: boolean;
   pins: InkPin[];
-  title: { name?: string; dateLine?: string };
+  title: { name?: string; dateLine?: string; sentence?: string };
 }

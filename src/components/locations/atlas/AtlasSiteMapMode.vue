@@ -17,6 +17,19 @@
       </TagChip>
     </div>
 
+    <!-- Up one level. Above the map, not on it: a drawn map's title plate is in its top-left corner and its
+         scale bar in the bottom-left. Kept in place while a zoom runs, so the map does not jump. -->
+    <AppButton
+      v-if="ascendTarget"
+      variant="subtle"
+      size="xs"
+      class="max-w-56 self-start"
+      :class="{ invisible: !!zoomPlan }"
+      :icon="IconChevronUp"
+      :label="`Up to ${ascendTarget.name}`"
+      @click="ascend"
+    />
+
     <div class="flex items-start gap-3">
       <!-- "A level is a sibling site" (#868, frame 06) — assigned by the
            DM (`is_level`, migration `20260928195128`), read off this
@@ -68,23 +81,7 @@
           @pin-watch="onPinOpen"
           @descend="onRegionClick"
         >
-          <!--
-            Up one level, in the map's own idiom. Rendered through this
-            slot rather than as a sibling of `LocationMap` — a sibling
-            positions against the whole component's box, which since
-            #868's layer bar/tracing banner started rendering above the
-            frame is no longer the same box as the map itself.
-          -->
           <template #frame-overlay>
-            <AppButton
-              v-if="ascendTarget && !zoomPlan"
-              variant="subtle"
-              size="xs"
-              class="absolute top-2 left-2 z-30 max-w-56 bg-background/85 backdrop-blur-sm"
-              :icon="IconChevronUp"
-              :label="`Up to ${ascendTarget.name}`"
-              @click="ascend"
-            />
             <div v-if="!zoomPlan" class="absolute top-2 right-2 z-30 flex items-center gap-1.5">
               <!-- A site is measured in feet on its own grid and edited in the
                    Cartographer; every other place measures, lines up its grid,

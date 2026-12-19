@@ -11,7 +11,7 @@ import { supabase } from "@/lib/supabase";
 import { fractionOfPoint } from "@/mapwright/lib/place/pins";
 import { parseMapRecipe } from "@/mapwright/public/placeRecipe";
 import { scaleUnit, screenUnits } from "@/mapwright/lib/place/units";
-import { hostPins, parseWindow, windowHost, windowPins, windowScale, type WindowHost } from "@/mapwright/public/window";
+import { hostPins, parseWindow, windowHost, windowPins, windowScale, windowSentence, type WindowHost } from "@/mapwright/public/window";
 import { drawWindow } from "@/mapwright/public/windowPicture";
 import type { MapUnits } from "@/mapwright/public/ink";
 import type { View } from "@/mapwright/public/types";
@@ -88,7 +88,7 @@ export function usePlaceMap(place: MaybeRefOrGetter<Location | null | undefined>
     const on = host.value;
     if (!of || !at || !on) return null;
     const units: MapUnits = unit.value === "km" ? "metres" : "feet";
-    return { recipe: on.recipe, window: at, name: of.name, units };
+    return { recipe: on.recipe, window: at, name: of.name, sentence: windowSentence(of.location_type, on.place.name), units };
   });
   let latest = 0;
   watch(
@@ -177,17 +177,17 @@ export function shownView(place: Pick<Location, "map_recipe">): View | null {
  */
 export async function peekWindow(
   childId: string,
-  outer: Pick<Location, "id" | "map_recipe">,
-  on: Pick<HostRow, "map_recipe" | "map_scale"> | null,
+  outer: Pick<Location, "id" | "name" | "map_recipe">,
+  on: Pick<HostRow, "name" | "map_recipe" | "map_scale"> | null,
 ): Promise<(WindowZoom & { url: string }) | null> {
   const from = shownView(outer);
   const host = parseMapRecipe((on ?? outer).map_recipe);
   if (!from || !host) return null;
-  const { data: child, error } = await supabase.from("locations").select("name, parent_id, map_recipe").eq("id", childId).single();
+  const { data: child, error } = await supabase.from("locations").select("name, parent_id, location_type, map_recipe").eq("id", childId).single();
   if (error) throw error;
   const window = child.parent_id === outer.id ? parseWindow(child.map_recipe) : null;
   if (!window) return null;
   const units = screenUnits((on as HostRow | null)?.map_scale ?? null);
-  const url = await drawWindow({ recipe: host, window, name: child.name, units });
+  const url = await drawWindow({ recipe: host, window, name: child.name, sentence: windowSentence(child.location_type, (on ?? outer).name), units });
   return { url, ...windowZoom(from, window) };
 }

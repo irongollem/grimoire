@@ -69,6 +69,8 @@ export interface WindowSession {
   hostId: string;
   placeId: string;
   placeName: string;
+  /** The line under the name on the window's title plate. */
+  sentence: string;
   view: View;
 }
 

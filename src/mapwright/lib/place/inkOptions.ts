@@ -9,11 +9,13 @@ export interface TownLettering {
   units: MapUnits;
   /** The place's name, on the title plate; never stored in the recipe. */
   name: string;
+  /** What a window says under its name. */
+  sentence?: string;
   /** A year looked at overrides the recipe's own decline. */
   past?: { decline: Decline; cause?: DeclineCause } | null;
 }
 
-export function townOptions(of: PlaceRecipe, { units, name, past }: TownLettering) {
+export function townOptions(of: PlaceRecipe, { units, name, sentence, past }: TownLettering) {
   const cause = past ? past.cause : of.declineCause;
   return {
     hand: of.hand,
@@ -26,12 +28,12 @@ export function townOptions(of: PlaceRecipe, { units, name, past }: TownLetterin
     labels: true,
     furniture: true,
     pins: [],
-    title: { name },
+    title: { name, sentence },
   };
 }
 
 /** A null name letters the one the generator gave the land. */
-export function landOptions(of: LandMapRecipe, { units, name }: { units: MapUnits; name: string | null }) {
+export function landOptions(of: LandMapRecipe, { units, name, sentence }: { units: MapUnits; name: string | null; sentence?: string }) {
   return {
     hand: of.hand,
     paint: of.paint,
@@ -42,6 +44,6 @@ export function landOptions(of: LandMapRecipe, { units, name }: { units: MapUnit
     labels: true,
     furniture: true,
     pins: [],
-    title: name === null ? {} : { name },
+    title: name === null ? {} : { name, sentence },
   };
 }

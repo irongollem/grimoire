@@ -55,7 +55,7 @@ describe("usePlaceMap", () => {
     await vi.waitFor(() => expect(map.picture.value).toBe("blob:quay"));
     expect(map.shown.value).toMatchObject({ map_url: "blob:quay", map_scale: { unit: "mi" } });
     expect(map.shown.value?.map_pins.map((p) => p.child_location_id)).toEqual(["inn"]);
-    expect(mocks.draw).toHaveBeenCalledWith(expect.objectContaining({ name: "Quay", window: { cx: 0, cy: 0, width: 200 } }));
+    expect(mocks.draw).toHaveBeenCalledWith(expect.objectContaining({ name: "Quay", sentence: "District of Harmere", window: { cx: 0, cy: 0, width: 200 } }));
   });
 
   it("writes a window's pins to the ancestor, keeping the ones outside it", async () => {

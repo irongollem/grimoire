@@ -93,7 +93,7 @@ export function createLandHalf(env: LandEnv, stopped: () => boolean): LandHalf {
     const fontsMissing = await env.loadFonts(
       options.hand,
       options.culture,
-      [options.title.name, options.title.dateLine, ...options.pins.map((pin) => pin.label)].filter(
+      [options.title.name, options.title.sentence, options.title.dateLine, ...options.pins.map((pin) => pin.label)].filter(
         (text): text is string => typeof text === "string",
       ),
     );

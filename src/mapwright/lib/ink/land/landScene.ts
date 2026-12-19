@@ -104,7 +104,7 @@ export function buildLandScene(input: LandSceneInput): InkScene {
   let plan: unknown = null;
   if (options.furniture) {
     const name = options.title.name ?? model.name;
-    const laid = proceduralFurniture.layout(sheet, { name, band: "land", souls: 0, dateLine: options.title.dateLine }, options.units, fonts, measure);
+    const laid = proceduralFurniture.layout(sheet, { name, band: "land", souls: 0, dateLine: options.title.dateLine, sentence: options.title.sentence }, options.units, fonts, measure);
     obstacles.push(...laid.boxes);
     plan = laid.plan;
   }

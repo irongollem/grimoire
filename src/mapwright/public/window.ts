@@ -9,7 +9,7 @@ import { SHEET_HEIGHT, SHEET_WIDTH } from "@/mapwright/public/ink";
 import { generatorFor, parseMapRecipe, type MapRecipe } from "@/mapwright/public/placeRecipe";
 import type { View } from "@/mapwright/public/types";
 import { parseWindow } from "@/mapwright/public/windowRecipe";
-import type { Location, MapPin, MapScale } from "@/types/location.types";
+import { LOCATION_TYPE_LABELS, type Location, type LocationType, type MapPin, type MapScale } from "@/types/location.types";
 
 const TALL = SHEET_HEIGHT / SHEET_WIDTH;
 /** Under this a fraction is where it was: the way through metres does not come back exact. */
@@ -120,4 +120,9 @@ export function windowFrame(window: View, sheet: View): { left: number; top: num
 /** The ground under a point of the ancestor's picture. */
 export function windowPointAt(at: { x: number; y: number }, sheet: View): [number, number] {
   return metresOfPin(at, sheet);
+}
+
+/** What a window's title plate says under its name: its own kind, and what it is a part of ("District of Ashby"). */
+export function windowSentence(type: LocationType, host: string): string {
+  return `${LOCATION_TYPE_LABELS[type]} of ${host}`;
 }

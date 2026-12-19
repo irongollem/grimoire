@@ -19,6 +19,7 @@ const storageUpload = vi.fn(async (_path: string, _blob: Blob, _options: UploadO
   data: null,
   error: null as { message: string } | null,
 }));
+const storageExists = vi.fn(async (_path: string) => ({ data: false }));
 const session = vi.hoisted(() => ({ user: { id: "session-user", app_metadata: {} } as { id: string; app_metadata: { role?: string } } | null }));
 const r2 = vi.hoisted(() => ({
   on: false,
@@ -31,6 +32,7 @@ const clearImageProvenance = vi.fn<(...args: unknown[]) => Promise<void>>(async 
 vi.mock("@/lib/supabase", () => ({
   supabase: { storage: { from: vi.fn((id: string) => ({
         upload: storageUpload,
+        exists: storageExists,
         getPublicUrl: (path: string) => ({ data: { publicUrl: `https://ref.supabase.co/storage/v1/object/public/${id}/${path}` } }),
       })) } },
   getCurrentUser: () => session.user,
@@ -379,6 +381,23 @@ describe("what uploadToBucket accepts and where it files it", () => {
   it("treats an existing content-addressed object as stored when falling back to Supabase", async () => {
     storageUpload.mockResolvedValue({ data: null, error: { message: "The resource already exists", statusCode: "409" } as { message: string } });
     expect(await uploadToBucket({ bucket: "npcPortraits", blob: webp(8), userId: "u1" })).not.toBeNull();
+  });
+
+  // Bug: keeping the same map again spun for ever. The server answers a duplicate without reading it and then
+  // leaves the next request on that connection unanswered, so a held file must not be sent again.
+  it("completes when every file of an upload is already stored, without sending one", async () => {
+    const held = new Set<string>();
+    storageExists.mockImplementation(async (path) => ({ data: held.has(path) }));
+    storageUpload.mockImplementation((path) => {
+      if (held.has(path)) return new Promise<never>(() => {});
+      held.add(path);
+      return Promise.resolve({ data: null, error: null });
+    });
+    const once = await uploadWithVariants({ bucket: "npcPortraits", blob: webp(8), userId: "u1" });
+    storageUpload.mockClear();
+    expect(await uploadWithVariants({ bucket: "npcPortraits", blob: webp(8), userId: "u1" })).toBe(once);
+    expect(storageUpload).not.toHaveBeenCalled();
+    storageExists.mockImplementation(async () => ({ data: false }));
   });
 
   // Bug: the same tolerance applied to a path a caller chose, hiding a real collision.

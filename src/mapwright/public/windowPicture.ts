@@ -1,9 +1,11 @@
 /*
- * The picture of a window (#1456, decision 7): drawn on this device from the ancestor's recipe, never stored. Kept
- * in memory by what it is drawn from, so reopening a place or zooming back to it costs nothing.
+ * The picture of a window (#1456, decision 7): drawn on this device from the ancestor's recipe, never stored in the
+ * database. Held by what it is drawn from, in memory and on the device, so reopening a place, zooming back to it or
+ * reloading does not draw it again.
  */
 import { inkPixelRatio } from "@/mapwright/composables/useInkPreview";
 import { landOptions, townOptions } from "@/mapwright/lib/place/inkOptions";
+import { keepPicture, keptPicture, pictureTicket } from "@/mapwright/lib/place/pictureStore";
 import { createInkClient, type InkClient } from "@/mapwright/public/inkClient";
 import { SHEET_HEIGHT, SHEET_WIDTH, type MapUnits } from "@/mapwright/public/ink";
 import { storedRecipe, type MapRecipe } from "@/mapwright/public/placeRecipe";
@@ -15,6 +17,8 @@ export interface WindowDrawing {
   window: View;
   /** The window's own place, on the title plate. */
   name: string;
+  /** What it is a part of, under the name. */
+  sentence: string;
   units: MapUnits;
 }
 
@@ -29,12 +33,12 @@ let busy = 0;
 let idle: ReturnType<typeof setTimeout> | undefined;
 
 /** A kept picture's name and view say nothing about what a window of the recipe looks like. */
-function keyOf({ recipe, window, name, units }: WindowDrawing): string {
+function keyOf({ recipe, window, name, sentence, units }: WindowDrawing): string {
   const { keptView: _view, keptAs: _as, ...drawn } = storedRecipe(recipe) as MapRecipe & { keptAs?: string };
-  return JSON.stringify([drawn, window, name, units]);
+  return JSON.stringify([drawn, window, name, sentence, units]);
 }
 
-async function render({ recipe, window, name, units }: WindowDrawing): Promise<string> {
+async function render({ recipe, window, name, sentence, units }: WindowDrawing): Promise<Blob> {
   clearTimeout(idle);
   busy += 1;
   client ??= createInkClient();
@@ -48,10 +52,10 @@ async function render({ recipe, window, name, units }: WindowDrawing): Promise<s
     const answer =
       recipe.maker === "land"
         ? // A window always looks at today.
-          await client.renderLand({ ...sheet, recipe: { ...recipe.land, growth: 1 }, options: landOptions(recipe, { units, name }) })
-        : await client.render({ ...sheet, recipe: { ...recipe.town, site: { ...recipe.town.site, name } }, options: townOptions(recipe, { units, name }) });
+          await client.renderLand({ ...sheet, recipe: { ...recipe.land, growth: 1 }, options: landOptions(recipe, { units, name, sentence }) })
+        : await client.render({ ...sheet, recipe: { ...recipe.town, site: { ...recipe.town.site, name } }, options: townOptions(recipe, { units, name, sentence }) });
     if (!answer.png) throw new Error("The map could not be drawn.");
-    return URL.createObjectURL(answer.png);
+    return answer.png;
   } finally {
     busy -= 1;
     if (busy === 0) {
@@ -61,6 +65,16 @@ async function render({ recipe, window, name, units }: WindowDrawing): Promise<s
       }, IDLE_MS);
     }
   }
+}
+
+/** Drawn here before, or drawn now and kept. */
+async function pictureOf(drawing: WindowDrawing, key: string): Promise<string> {
+  const kept = await keptPicture(key);
+  if (kept) return URL.createObjectURL(kept);
+  const ticket = pictureTicket();
+  const png = await render(drawing);
+  void keepPicture(key, png, ticket);
+  return URL.createObjectURL(png);
 }
 
 /** An object URL of the window's picture; the same drawing is answered with the same URL. */
@@ -73,7 +87,7 @@ export function drawWindow(drawing: WindowDrawing): Promise<string> {
     pictures.set(key, held);
     return held;
   }
-  const made = render(drawing);
+  const made = pictureOf(drawing, key);
   pictures.set(key, made);
   // A failed drawing is asked for again, not remembered.
   made.catch(() => pictures.delete(key));

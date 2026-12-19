@@ -43,7 +43,7 @@ export function useLandPreview(canvas: () => HTMLCanvasElement | null) {
     const through = output === "png" ? null : lens;
     return {
       recipe: then === null ? of.land : { ...of.land, growth: then },
-      options: landOptions(of, { units: units.value, name: through?.name ?? name }),
+      options: landOptions(of, { units: units.value, name: through?.name ?? name, sentence: through?.sentence }),
       size: { width: SHEET_WIDTH, height: SHEET_HEIGHT },
       pixelRatio: inkPixelRatio(output, quality),
       view: through?.view ?? framed,

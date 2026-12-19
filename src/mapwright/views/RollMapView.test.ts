@@ -93,13 +93,13 @@ describe("RollMapView", () => {
   it("opens a window on its ancestor's map", async () => {
     // Bug: a window opened as an unrolled place, so Keep writes a new map over it and the ancestor never changes.
     env.place = ref(windowPlace);
-    env.host = ref({ id: "town1", recipe: { maker: "town" } });
+    env.host = ref({ id: "town1", recipe: { maker: "town" }, place: { name: "Harmere" } });
     expect((await screen()).text()).toBe("town screen through town1 for p");
   });
 
   it("opens a map of its own when the DM asked for one", async () => {
     env.place = ref(windowPlace);
-    env.host = ref({ id: "town1", recipe: { maker: "town" } });
+    env.host = ref({ id: "town1", recipe: { maker: "town" }, place: { name: "Harmere" } });
     const wrapper = await screen();
     env.route.query = { own: "1" };
     await flushPromises();

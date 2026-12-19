@@ -326,7 +326,7 @@ function prepare(of: Location) {
   // The pins are read through the view the picture was kept with: today's framing may differ.
   const open = () => {
     const at = pinsAsNow(recipe.town.pins, recipe.keptView, of.map_pins, TOWN_BRUSH.maxCoord);
-    preview.open({ ...recipe, town: { ...recipe.town, pins: at } }, { name: of.name, units, lens: through && { view: through.view, name: through.placeName } });
+    preview.open({ ...recipe, town: { ...recipe.town, pins: at } }, { name: of.name, units, lens: through && { view: through.view, name: through.placeName, sentence: through.sentence } });
   };
   return { key: keyOf(recipe, units), open };
 }

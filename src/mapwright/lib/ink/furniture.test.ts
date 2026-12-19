@@ -41,6 +41,13 @@ const inside = (a: Box, b: Box) => a.x0 >= b.x0 && a.y0 >= b.y0 && a.x1 <= b.x1 
 const words = (ops: Op[]) => ops.flatMap((op) => (op.t === "glyph" ? [op.text] : [])).join("");
 
 describe("furniture", () => {
+  it("letters a window's own sentence in place of the host's kind and souls", () => {
+    // Bug: a district shown as a window said "Town, 2,800 souls" of its host under its own name.
+    const lettered = words(drawn("surveyor", { ...village, sentence: "District of Harmere" }).sink.layers.furniture).toLowerCase().replaceAll(" ", "");
+    expect(lettered).toContain("districtofharmere");
+    expect(lettered).not.toContain("souls");
+  });
+
   it.each(HANDS)("reserves every mark it draws (%s)", (hand) => {
     // Bug: a label placed under the cartouche, scale bar or compass because its box is smaller than its art.
     const { boxes, sink } = drawn(hand, { ...village, name: "Saint Aldhelm under the Long Hill", souls: 48210 });

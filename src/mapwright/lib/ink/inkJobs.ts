@@ -181,6 +181,7 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
     if (disposed) throw new Error("The renderer was stopped.");
     const fontsMissing = await env.loadFonts(options.hand, options.culture, [
       options.title.name,
+      options.title.sentence,
       options.title.dateLine,
       ...options.pins.map((pin) => pin.label),
     ].filter((text): text is string => typeof text === "string"));

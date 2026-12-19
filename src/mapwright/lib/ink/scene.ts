@@ -125,7 +125,7 @@ export function buildScene(input: SceneInput): InkScene {
     const [titled] = town.labels.find((label) => label.kind === "town")?.texts.slice(-1) ?? [];
     const name = options.title.name ?? titled?.text ?? band;
     // A waning town's plate counts the souls left; a ruined or abandoned one's says what stands.
-    const title = { name, band, souls: soulsSaid(souls, options.decline, cause), decline: options.decline, cause, dateLine: options.title.dateLine };
+    const title = { name, band, souls: soulsSaid(souls, options.decline, cause), decline: options.decline, cause, dateLine: options.title.dateLine, sentence: options.title.sentence };
     const laid = proceduralFurniture.layout(sheet, title, options.units, fonts, measure);
     obstacles.push(...laid.boxes);
     plan = laid.plan;

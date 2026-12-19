@@ -47,7 +47,7 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
     const lettered = through?.name ?? name;
     return {
       recipe: { ...of.town, ...(then && { population: then.population }), site: { ...of.town.site, name: lettered } },
-      options: townOptions(of, { units: units.value, name: lettered, past: then }),
+      options: townOptions(of, { units: units.value, name: lettered, sentence: through?.sentence, past: then }),
       size: { width: SHEET_WIDTH, height: SHEET_HEIGHT },
       pixelRatio: inkPixelRatio(output, quality),
       // A past town is framed on itself, as it was smaller.

@@ -119,7 +119,7 @@ function titleRuns(title: TitleBlock, fonts: FontSet, measure: TextMeasurer): { 
     wholeFit >= SMALLEST ? whole : shortened(whole, fonts.title, measure, room / SMALLEST - initialWidth, 1);
   const fit = Math.min(1, room / (initialWidth + textWidth(rest, fonts.title, measure)));
 
-  const sentence = plateSentence({ band: title.band, souls: `${grouped(title.souls)} souls`, decline: title.decline, cause: title.cause }, !!fonts.subtitle.caps);
+  const sentence = title.sentence ?? plateSentence({ band: title.band, souls: `${grouped(title.souls)} souls`, decline: title.decline, cause: title.cause }, !!fonts.subtitle.caps);
   const subtitle = fitted(printed(sentence, fonts.subtitle), fonts.subtitle, measure, room);
   const date = title.dateLine ? fitted(title.dateLine, fonts.date, measure, room) : null;
 
