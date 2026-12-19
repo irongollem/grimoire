@@ -276,12 +276,12 @@ describe("GenerateMapView", () => {
     expect(wrapper.emitted("maker")).toHaveLength(1);
   });
 
-  it("says rolling is free and uses no AI, and never says Generate", async () => {
+  // Rolling is free: the screen says Roll, never Generate, and does not bring up AI at all.
+  it("never says Generate or AI", async () => {
     const wrapper = screen();
     await flushPromises();
     await land();
-    expect(wrapper.text()).toContain("Free, and uses no AI.");
-    expect(wrapper.text()).not.toMatch(/generat/i);
+    expect(wrapper.text()).not.toMatch(/generat|\bAI\b/i);
   });
 
   it("keeps the recipe with the stroke that was painted", async () => {

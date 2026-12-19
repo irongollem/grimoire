@@ -264,9 +264,8 @@ describe("LandMapView", () => {
     expect(wrapper.emitted("maker")).toHaveLength(2);
   });
 
-  it("says rolling is free, and never says Generate", async () => {
+  it("never says Generate or AI", async () => {
     const { wrapper } = await screen();
-    expect(wrapper.text()).toContain("Free, and uses no AI.");
-    expect(wrapper.text()).not.toMatch(/generat/i);
+    expect(wrapper.text()).not.toMatch(/generat|\bAI\b/i);
   });
 });

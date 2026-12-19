@@ -71,7 +71,6 @@
             <p class="flex items-center gap-1 text-eyebrow text-primary">Roll a map <ManualHelpLink page="rolled-maps-towns-and-lands" tooltip="How rolled maps work" /></p>
             <h1 class="text-title wrap-break-word">{{ placeName }}</h1>
             <p v-if="summary" class="text-body italic">{{ summary }}</p>
-            <p class="text-caption text-muted-foreground">Free, and uses no AI.</p>
           </div>
         </header>
 
