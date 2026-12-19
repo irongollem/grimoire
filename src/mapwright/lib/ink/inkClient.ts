@@ -14,6 +14,7 @@ import type {
   RenderResult,
   TownRenderJob,
 } from "@/mapwright/lib/ink/inkJobs";
+import type { GrowthWatcher } from "@/mapwright/lib/town/growth";
 
 export class InkSupersededError extends Error {
   override name = "InkSupersededError";
@@ -27,7 +28,8 @@ export interface InkWorkerLike {
 }
 
 export interface InkClient {
-  render(job: Omit<TownRenderJob, "kind">, onPhase?: (phase: InkPhase) => void): Promise<RenderResult>;
+  /** `onGrowth` hears how the town grows before the picture answers, when it has to be generated. */
+  render(job: Omit<TownRenderJob, "kind">, onPhase?: (phase: InkPhase) => void, onGrowth?: GrowthWatcher): Promise<RenderResult>;
   /** A land: the same phases, supersede rule and worker, answered with the result of a land. */
   renderLand(job: Omit<LandRenderJob, "kind">, onPhase?: (phase: InkPhase) => void): Promise<LandRenderResult>;
   /** Stops the worker and rejects what it still owed. A later render starts a new one. */
@@ -40,6 +42,7 @@ export type InkPort = ((request: InkRequest) => void) & { dispose?(): void };
 interface Pending {
   job: RenderJob;
   onPhase?: (phase: InkPhase) => void;
+  onGrowth?: GrowthWatcher;
   resolve(result: AnyRenderResult): void;
   reject(error: Error): void;
 }
@@ -76,6 +79,8 @@ export function createInkClient(
     }
     if ("phase" in reply) {
       owed.onPhase?.(reply.phase);
+    } else if ("snapshot" in reply) {
+      owed.onGrowth?.(reply.snapshot);
     } else if (!reply.ok && reply.unsupported) {
       fallBack();
     } else {
@@ -138,7 +143,7 @@ export function createInkClient(
     worker.postMessage({ id, job });
   }
 
-  function submit(full: RenderJob, onPhase?: (phase: InkPhase) => void): Promise<AnyRenderResult> {
+  function submit(full: RenderJob, onPhase?: (phase: InkPhase) => void, onGrowth?: GrowthWatcher): Promise<AnyRenderResult> {
     const id = ++lastId;
     // A bitmap is for the screen: a newer one replaces every older one, started or not, a town's or a land's.
     if (full.output === "bitmap") {
@@ -149,7 +154,7 @@ export function createInkClient(
       }
     }
     return new Promise<AnyRenderResult>((resolve, reject) => {
-      pending.set(id, { job: full, onPhase, resolve, reject });
+      pending.set(id, { job: full, onPhase, onGrowth, resolve, reject });
       try {
         send(id, full);
       } catch (error) {
@@ -162,7 +167,7 @@ export function createInkClient(
 
   return {
     // The runner answers a job with the result of its own kind, so each method hands back what it asked for.
-    render: (job, onPhase) => submit({ ...job, kind: "render" }, onPhase) as Promise<RenderResult>,
+    render: (job, onPhase, onGrowth) => submit({ ...job, watch: !!onGrowth, kind: "render" }, onPhase, onGrowth) as Promise<RenderResult>,
     renderLand: (job, onPhase) => submit({ ...job, kind: "render-land" }, onPhase) as Promise<LandRenderResult>,
     dispose() {
       stop("The map worker was stopped.");

@@ -6,14 +6,14 @@ import { InkSupersededError } from "@/mapwright/public/inkClient";
 import { startingRecipe } from "@/mapwright/lib/place/startingRecipe";
 
 const ink = vi.hoisted(() => ({
-  calls: [] as { job: { recipe: Record<string, unknown> }; resolve: (r: unknown) => void; reject: (e: unknown) => void }[],
+  calls: [] as { job: { recipe: Record<string, unknown> }; grows?: boolean; resolve: (r: unknown) => void; reject: (e: unknown) => void }[],
   dispose: vi.fn(),
 }));
 vi.mock("@/mapwright/public/inkClient", () => ({
   InkSupersededError: class extends Error {},
   createInkClient: () => ({
-    render: (job: { recipe: Record<string, unknown> }) =>
-      new Promise((resolve, reject) => ink.calls.push({ job, resolve, reject })),
+    render: (job: { recipe: Record<string, unknown> }, _onPhase?: unknown, onGrowth?: unknown) =>
+      new Promise((resolve, reject) => ink.calls.push({ job, grows: !!onGrowth, resolve, reject })),
     dispose: ink.dispose,
   }),
 }));
@@ -41,6 +41,28 @@ beforeEach(() => {
 });
 
 describe("useTownPreview", () => {
+  it("shows a town growing on a first open and a reroll, and not when the same town is redrawn or a window", async () => {
+    // Bug: a growth played over the map at every slider move, on a window, or never.
+    const { preview } = host();
+    preview.open(recipe, { name: "Ashby", units: "feet" });
+    ink.calls[0].resolve(reply(1));
+    await vi.waitFor(() => expect(preview.busy.value).toBe(false));
+    preview.change({ sprawl: 0.9 });
+    preview.reroll();
+    preview.open(recipe, { name: "Ashby", units: "feet", lens: { view: { cx: 0, cy: 0, width: 500 }, name: "Old Ward", sentence: "" } });
+    expect(ink.calls.map((call) => call.grows)).toEqual([true, false, true, false]);
+  });
+
+  it("has a sheet up at once on a first open, and drops it when the drawing fails", async () => {
+    // Bug: a spinner over nothing while the town grows, or a sketch left standing as if it were the map.
+    const { preview } = host();
+    preview.open(recipe, { name: "Ashby", units: "feet" });
+    expect(preview.sketching.value).toBe(true);
+    ink.calls[0].reject(new Error("too large"));
+    await vi.waitFor(() => expect(preview.failure.value).toBe("too large"));
+    expect(preview.sketching.value).toBe(false);
+  });
+
   it("does not paint an older reply that lands after a newer one", async () => {
     const { canvas, preview } = host();
     preview.open(recipe, { name: "Ashby", units: "feet" });

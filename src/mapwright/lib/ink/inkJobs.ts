@@ -11,6 +11,7 @@ import { buildScene } from "@/mapwright/lib/ink/scene";
 import { hitTown } from "@/mapwright/lib/ink/townHit";
 import { unnamedPlaces } from "@/mapwright/lib/ink/unnamedPlaces";
 import type { PlaceTarget } from "@/mapwright/lib/place/madePlace";
+import type { GrowthWatcher, TownSnapshot } from "@/mapwright/lib/town/growth";
 import { lockRing } from "@/mapwright/lib/town/locks";
 import type { InkScene, Quality, TextMeasurer } from "@/mapwright/lib/ink/types";
 import { cliffEdges } from "@/mapwright/lib/strokes";
@@ -48,6 +49,8 @@ export interface TownRenderJob {
   hit?: { point: Point; slopMetres: number };
   /** "draft" while a slider moves: ratio 1 and without the finest strokes. */
   quality?: Quality;
+  /** Tell how the town grows while it is generated. Nothing is told for a town already held. */
+  watch?: boolean;
 }
 
 /** A town or a land: told apart by `kind`. */
@@ -60,6 +63,11 @@ export type InkPhase = "model" | "scene" | "base" | "ink" | "letters";
 export interface InkEvent {
   id: number;
   phase: InkPhase;
+}
+
+export interface InkGrowth {
+  id: number;
+  snapshot: TownSnapshot;
 }
 
 export interface RenderResult {
@@ -87,6 +95,7 @@ export interface InkRequest {
 
 export type InkReply =
   | InkEvent
+  | InkGrowth
   | { id: number; ok: true; result: AnyRenderResult }
   | { id: number; ok: false; message: string; superseded?: true; unsupported?: true };
 
@@ -95,7 +104,7 @@ export interface InkEnv {
   makeCanvas: MakeCanvas;
   loadFonts(hand: Hand, culture: Culture, texts?: readonly string[]): Promise<string[]>;
   measure: TextMeasurer;
-  generate(recipe: TownRecipe): TownModel;
+  generate(recipe: TownRecipe, watch?: GrowthWatcher): TownModel;
   generateLand(recipe: LandRecipe, lod?: number): LandModel;
   detailLand(model: LandModel, recipe: LandRecipe, view: View): LandDetail;
   toBitmap(canvas: CanvasLike): Promise<ImageBitmap>;
@@ -134,16 +143,16 @@ export function browserEnv(makeCanvas: MakeCanvas): InkEnv {
 }
 
 /** What the queue takes: a job of either kind, answered with the result of its kind. */
-export type InkRunner = ((job: RenderJob, onPhase?: (phase: InkPhase) => void) => Promise<AnyRenderResult>) & {
+export type InkRunner = ((job: RenderJob, onPhase?: (phase: InkPhase) => void, onGrowth?: GrowthWatcher) => Promise<AnyRenderResult>) & {
   /** Drops the kept models and layers; a job asked for afterwards is refused. */
   dispose?(): void;
 };
 
 /** What `createInkRunner` makes: the same, with each kind of job answered with its own result. */
 export interface TypedInkRunner extends InkRunner {
-  (job: TownRenderJob, onPhase?: (phase: InkPhase) => void): Promise<RenderResult>;
+  (job: TownRenderJob, onPhase?: (phase: InkPhase) => void, onGrowth?: GrowthWatcher): Promise<RenderResult>;
   (job: LandRenderJob, onPhase?: (phase: InkPhase) => void): Promise<LandRenderResult>;
-  (job: RenderJob, onPhase?: (phase: InkPhase) => void): Promise<AnyRenderResult>;
+  (job: RenderJob, onPhase?: (phase: InkPhase) => void, onGrowth?: GrowthWatcher): Promise<AnyRenderResult>;
   dispose(): void;
 }
 
@@ -155,9 +164,9 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
   const cache: LayerCache = { base: null, ink: null };
   let keys = { base: "", ink: "" };
 
-  function modelFor(key: string, recipe: TownRecipe): TownModel {
+  function modelFor(key: string, recipe: TownRecipe, watch?: GrowthWatcher): TownModel {
     const held = models.find((entry) => entry.key === key);
-    const model = held?.model ?? env.generate({ ...recipe, population: 0 });
+    const model = held?.model ?? env.generate({ ...recipe, population: 0 }, watch);
     // The budget follows what is held, whichever model is new: the oldest go until the rest fit (the newest stays).
     const kept = [...models.filter((entry) => entry.key !== key), { key, model }].slice(-MODELS_KEPT);
     let from = 0;
@@ -176,7 +185,7 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
     keys = { base: "", ink: "" };
   }
 
-  async function runTown(job: TownRenderJob, onPhase?: (phase: InkPhase) => void): Promise<RenderResult> {
+  async function runTown(job: TownRenderJob, onPhase?: (phase: InkPhase) => void, onGrowth?: GrowthWatcher): Promise<RenderResult> {
     const { recipe, options, size } = job;
     if (disposed) throw new Error("The renderer was stopped.");
     const fontsMissing = await env.loadFonts(options.hand, options.culture, [
@@ -187,7 +196,7 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
     ].filter((text): text is string => typeof text === "string"));
     if (disposed) throw new Error("The renderer was stopped.");
     const modelKey = JSON.stringify({ ...recipe, population: 0 });
-    const model = modelFor(modelKey, recipe);
+    const model = modelFor(modelKey, recipe, job.watch ? onGrowth : undefined);
     onPhase?.("model");
 
     const t = bornForPopulation(recipe.population);
@@ -268,12 +277,12 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
     }
   }
 
-  function run(job: TownRenderJob, onPhase?: (phase: InkPhase) => void): Promise<RenderResult>;
+  function run(job: TownRenderJob, onPhase?: (phase: InkPhase) => void, onGrowth?: GrowthWatcher): Promise<RenderResult>;
   function run(job: LandRenderJob, onPhase?: (phase: InkPhase) => void): Promise<LandRenderResult>;
-  function run(job: RenderJob, onPhase?: (phase: InkPhase) => void): Promise<AnyRenderResult>;
-  function run(job: RenderJob, onPhase?: (phase: InkPhase) => void): Promise<AnyRenderResult> {
+  function run(job: RenderJob, onPhase?: (phase: InkPhase) => void, onGrowth?: GrowthWatcher): Promise<AnyRenderResult>;
+  function run(job: RenderJob, onPhase?: (phase: InkPhase) => void, onGrowth?: GrowthWatcher): Promise<AnyRenderResult> {
     if (disposed) return Promise.reject(new Error("The renderer was stopped."));
-    return job.kind === "render-land" ? land.run(job, onPhase) : runTown(job, onPhase);
+    return job.kind === "render-land" ? land.run(job, onPhase) : runTown(job, onPhase, onGrowth);
   }
   return Object.assign(run, {
     dispose() {
@@ -313,7 +322,11 @@ export function createInkQueue(run: InkRunner, post: (reply: InkReply) => void):
         continue;
       }
       try {
-        const result = await run(job, (phase) => post({ id, phase }));
+        const result = await run(
+          job,
+          (phase) => post({ id, phase }),
+          (snapshot) => post({ id, snapshot }),
+        );
         post({ id, ok: true, result });
       } catch (error) {
         post({ id, ok: false, message: error instanceof Error ? error.message : String(error) });

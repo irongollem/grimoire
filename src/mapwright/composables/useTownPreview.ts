@@ -4,6 +4,7 @@
  */
 import { randomSeed } from "@/lib/utils";
 import { inkPixelRatio, useInkPreview, type InkQuality, type Lens } from "@/mapwright/composables/useInkPreview";
+import { blankSheet, drawSketch } from "@/mapwright/lib/ink/sketch";
 import { SHEET_HEIGHT, SHEET_WIDTH, type MapUnits, type Mood } from "@/mapwright/public/ink";
 import type { RenderResult } from "@/mapwright/public/inkClient";
 import { townOptions } from "@/mapwright/lib/place/inkOptions";
@@ -35,10 +36,20 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
   /** The year being looked at, as the town stood then; null is today. Only the picture on screen shows it. */
   let past: Moment | null = null;
 
-  const ink = useInkPreview<PlaceRecipe, RenderResult>(canvas, (client, of, output, quality): Promise<RenderResult> =>
-    client.render(job(of, output, quality)),
-  );
-  const { client, recipe, units, result, busy, failure, draw, setUnits } = ink;
+  /** The next picture for the screen grows a town anew, and shows it growing (a first open, a reroll). */
+  let watched = false;
+
+  const ink = useInkPreview<PlaceRecipe, RenderResult>(canvas, (client, of, output, quality, sketch): Promise<RenderResult> => {
+    const asked = job(of, output, quality);
+    // A window shows its host's map as it is, and keeping or looking is not growing.
+    if (!watched || output !== "bitmap" || lens) return client.render(asked);
+    watched = false;
+    const souls = asked.recipe.population;
+    // A first open has no old map to hold on to: the sheet is there at once, not a spinner over nothing.
+    if (!result.value) sketch((target) => blankSheet(target, of.hand));
+    return client.render(asked, undefined, (snapshot) => sketch((target) => drawSketch(target, snapshot, { souls, hand: of.hand })));
+  });
+  const { client, recipe, units, result, busy, sketching, failure, draw, setUnits } = ink;
 
   function job(of: PlaceRecipe, output: "bitmap" | "png" | "lock" | "hit", quality: InkQuality) {
     // Keep, Lock and Places always read today's town.
@@ -68,6 +79,7 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
     close();
     name = opening.name;
     lens = opening.lens ?? null;
+    watched = true;
     ink.show(next, opening.units);
   }
 
@@ -108,6 +120,7 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
 
   function reroll() {
     // Drawn outside the slice: nothing in src/mapwright reads entropy (`lib/determinism.test.ts`).
+    watched = true;
     change({ seed: randomSeed() });
   }
 
@@ -138,5 +151,5 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
     });
   }
 
-  return { recipe, units, result, busy, failure, open, close, draw, change, reshape, restyle, look, release, setUnits, reroll, takeLock, hitAt, png };
+  return { recipe, units, result, busy, sketching, failure, open, close, draw, change, reshape, restyle, look, release, setUnits, reroll, takeLock, hitAt, png };
 }

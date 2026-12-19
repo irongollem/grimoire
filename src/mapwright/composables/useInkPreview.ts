@@ -37,9 +37,12 @@ interface InkPicture {
 
 type InkClient = ReturnType<typeof createInkClient>;
 
+/** Draws something on the canvas while the picture is still being made. Ignored once that picture is stale. */
+export type Sketch = (draw: (canvas: HTMLCanvasElement) => void) => void;
+
 export function useInkPreview<Recipe extends { mood: Mood }, Result extends InkPicture>(
   canvas: () => HTMLCanvasElement | null,
-  render: (client: InkClient, of: Recipe, output: InkOutput, quality: InkQuality) => Promise<Result>,
+  render: (client: InkClient, of: Recipe, output: InkOutput, quality: InkQuality, sketch: Sketch) => Promise<Result>,
 ) {
   const client = createInkClient();
   const recipe = shallowRef<Recipe | null>(null);
@@ -47,6 +50,8 @@ export function useInkPreview<Recipe extends { mood: Mood }, Result extends InkP
   /** The last picture that landed; null until the first one. */
   const result = shallowRef<Result | null>(null);
   const busy = ref(false);
+  /** The canvas holds a sketch of the map being made, not the picture in `result`. */
+  const sketching = ref(false);
   const failure = ref<string | null>(null);
   let latest = 0;
 
@@ -56,8 +61,14 @@ export function useInkPreview<Recipe extends { mood: Mood }, Result extends InkP
     const run = ++latest;
     busy.value = true;
     failure.value = null;
+    const sketch: Sketch = (paint) => {
+      const target = canvas();
+      if (run !== latest || !target) return;
+      paint(target);
+      sketching.value = true;
+    };
     try {
-      const answer = await render(client, of, "bitmap", quality);
+      const answer = await render(client, of, "bitmap", quality, sketch);
       if (run !== latest) {
         answer.bitmap?.close();
         return;
@@ -72,10 +83,12 @@ export function useInkPreview<Recipe extends { mood: Mood }, Result extends InkP
       target.getContext("2d")?.drawImage(answer.bitmap, 0, 0);
       answer.bitmap.close();
       result.value = answer;
+      sketching.value = false;
     } catch (error) {
       // A superseded drawing is replaced by one already on its way, which ends the busy state.
       if (error instanceof InkSupersededError || run !== latest) return;
       failure.value = error instanceof Error ? error.message : String(error);
+      sketching.value = false;
     }
     busy.value = false;
   }
@@ -86,6 +99,7 @@ export function useInkPreview<Recipe extends { mood: Mood }, Result extends InkP
     recipe.value = null;
     result.value = null;
     busy.value = false;
+    sketching.value = false;
     failure.value = null;
   }
 
@@ -113,7 +127,7 @@ export function useInkPreview<Recipe extends { mood: Mood }, Result extends InkP
   async function png(rendered?: () => void): Promise<{ png: Blob; view: View; recipe: Recipe }> {
     const of = recipe.value;
     if (!of) throw new Error("There is no map to keep yet.");
-    const answer = await render(client, of, "png", "final");
+    const answer = await render(client, of, "png", "final", () => {});
     rendered?.();
     if (!answer.png) throw new Error("The map could not be saved as a picture.");
     return { png: answer.png, view: answer.view, recipe: of };
@@ -124,5 +138,5 @@ export function useInkPreview<Recipe extends { mood: Mood }, Result extends InkP
     client.dispose();
   });
 
-  return { client, recipe, units, result, busy, failure, draw, close, show, restyle, setUnits, png };
+  return { client, recipe, units, result, busy, sketching, failure, draw, close, show, restyle, setUnits, png };
 }

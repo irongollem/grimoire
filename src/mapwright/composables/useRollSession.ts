@@ -53,6 +53,8 @@ export interface RollMaker {
   preview: {
     result: Ref<unknown>;
     busy: Ref<boolean>;
+    /** A maker that shows its map growing says when the canvas holds that and not the picture. */
+    sketching?: Ref<boolean>;
     failure: Ref<string | null>;
     draw: () => unknown;
     close: () => void;
@@ -206,6 +208,7 @@ export function useRollSession({ keeper, offers, through }: { keeper: RollKeeper
       backTo: backTo.value,
       ready: ready.value,
       busy: preview.busy.value,
+      sketching: preview.sketching?.value,
       failure: preview.failure.value,
       changed: keeper.changed.value,
       keeping: keeper.keeping.value,

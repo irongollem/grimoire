@@ -38,6 +38,15 @@ ink worker job, `output: "handoff"`), `lib/place/handoff.ts` puts it in the reci
 snapshot at the last Keep) or honours `handoff: "loose"`, and `composables/useTownHandoff.ts` reads it for "Roll a
 map" only. Nothing that draws a kept town looks at the land.
 
+## Watching a town grow
+
+On a first open and a reroll the screen sketches the town while the worker makes it: the land, the great roads, the
+lanes, a village's houses, the town's. `lib/town/growth.ts` is told by the generator as each is made (a side
+channel: the model is the same with or without it), the worker posts it, and `lib/ink/sketch.ts` draws it on the
+page in a few milliseconds, so growth never waits for drawing. The stages follow the order the town is made, not its
+population: a house has no date until nearly the end. A window, a redraw of a town already held, and a land do not
+play it.
+
 ## Space and detail
 
 - Metres from the recipe's own origin (the sheet's centre), x east, y south, for town and land alike. A child
