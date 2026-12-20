@@ -69,7 +69,7 @@
             tooltip="Back to the place"
           />
           <div class="flex min-w-0 flex-col gap-1">
-            <p class="flex items-center gap-1 text-eyebrow text-primary">Roll a map <ManualHelpLink page="rolled-maps-towns-and-lands" tooltip="How rolled maps work" /></p>
+            <p class="flex items-center gap-1 text-eyebrow text-primary">Roll a map <AppButton as="span" variant="tinted" size="xs" tone="info" emphasis="outline" label="Beta" tooltip="New, and still being tested by DMs: expect rough edges" /> <ManualHelpLink page="rolled-maps-towns-and-lands" tooltip="How rolled maps work" /></p>
             <h1 class="text-title wrap-break-word">{{ placeName }}</h1>
             <p v-if="summary" class="text-body italic">{{ summary }}</p>
           </div>

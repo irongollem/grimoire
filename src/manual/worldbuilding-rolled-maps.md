@@ -3,11 +3,13 @@ title: "Rolled Maps: Towns and Lands"
 section: World Building
 section_order: 2
 order: 10
-summary: Roll a map of a town or a whole land for any place, free and with no AI, shape it by hand, and keep it as the place's map.
+summary: Roll a map of a town or a whole land for any place, free, shape it by hand, and keep it as the place's map. In beta.
 keywords: roll a map, battle map, cut a battle map, start from, watch a town grow, cliffs, crags, hills, mountains, relief, region, lake, cut loose, rolled map, generate map, town map, city map, village, hamlet, land map, world map, continent, region, realm, realms, border, river, coast, mountains, paint, lock, pin, places, draw, road, wall, bridge, district, population, year, founded, decline, ruins, abandoned, frost, harbour, port, quay, lake, start from, hill fort, mountain pass, culture, dwarven, elven, halfling, night, winter, season, lava, ice, window, district window, reroll, keep, mapwright
 ---
 
-Any town or land in your Atlas can have a map rolled for it. The map is made by Grimoire itself, on your device: it is **free and uses no AI**, so it never costs credits. You can roll again as often as you like, shape what comes out by hand, and keep the one you want as the place's map.
+Any town or land in your Atlas can have a map rolled for it. The map is made by Grimoire itself, on your device, so it is **free** and never costs credits. You can roll again as often as you like, shape what comes out by hand, and keep the one you want as the place's map.
+
+> **Beta.** Rolled maps are new and have not yet been through much testing by DMs at real tables, so expect rough edges: a street through a pond, a label that will not fit, a slow first draw on a big city. Report what you find with **Report a bug** in your account menu; every report helps it leave beta sooner.
 
 ## Which places can roll a map
 
