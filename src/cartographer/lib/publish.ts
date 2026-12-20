@@ -49,6 +49,9 @@ export interface PublishInputs {
   placements: readonly LocationPlacement[]; // every placement on any of the site's spaces
   /** Stairs the DM has already resolved in the review: cellKey → target space id (may be a nested site). */
   stairTargets?: Readonly<Record<CellKey, string>>;
+  /** `layers.roomsOnAsk` (a map cut from a town): only the rooms the DM picked exist. A derived space with no match
+   *  is plain drawing, not a room to create; its ways lead nowhere and its placements sit on the site. */
+  roomsOnAsk?: boolean;
 }
 
 
@@ -240,6 +243,8 @@ function planSpaces(input: PublishInputs): { changes: SpaceChange[]; spaceIdFor:
         spaceIdFor.set(space.key, room!.id);
         continue;
       }
+      // No `spaceIdFor` entry: that absence is how ways, stairs and placements know this space has no room.
+      if (input.roomsOnAsk) continue;
       createIndex++;
       changes.push({ kind: "create", space, proposedName: space.name ?? `Region ${createIndex}` });
       spaceIdFor.set(space.key, createdRef(space.key));
@@ -289,7 +294,9 @@ function planWays(input: PublishInputs, spaceIdFor: Map<string, string>): WayCha
     if (door.edge_key !== null) doorsByEdge.set(door.edge_key, door);
   }
 
-  const spaceRefId = (spaceKey: string): string => spaceIdFor.get(spaceKey) ?? createdRef(spaceKey);
+  // Null is a space nobody asked a room for (`roomsOnAsk`); otherwise every derived space has, or gets, one.
+  const spaceRefId = (spaceKey: string): string | null =>
+    spaceIdFor.get(spaceKey) ?? (input.roomsOnAsk ? null : createdRef(spaceKey));
 
   const changes: WayChange[] = [];
 
@@ -301,11 +308,16 @@ function planWays(input: PublishInputs, spaceIdFor: Map<string, string>): WayCha
       if (way.fromKey === null || way.toKey === null) {
         // No painted floor either side: the rooms the DM assigned in Zoning decide.
         const ends = resolveSegmentEndpoints(way.segment, cellToSite);
-        if (ends === null) changes.push({ kind: "no-room", way });
-        else changes.push({ kind: "create", way, fromSpaceId: ends.fromLocationId, toSpaceId: ends.toLocationId });
+        // On a rooms-on-ask map a door of an unpicked building is just drawing, not a gap for the review to list.
+        if (ends !== null) changes.push({ kind: "create", way, fromSpaceId: ends.fromLocationId, toSpaceId: ends.toLocationId });
+        else if (!input.roomsOnAsk) changes.push({ kind: "no-room", way });
         continue;
       }
-      changes.push({ kind: "create", way, fromSpaceId: spaceRefId(way.fromKey), toSpaceId: spaceRefId(way.toKey) });
+      const from = spaceRefId(way.fromKey);
+      const to = spaceRefId(way.toKey);
+      // One roomed end is a door from that room leading nowhere yet, whichever side of the line it was drawn on.
+      const fromSpaceId = from ?? to;
+      if (fromSpaceId !== null) changes.push({ kind: "create", way, fromSpaceId, toSpaceId: from === null ? null : to });
       continue;
     }
     // Two signals, both held: `derived_from === "dm"` (#884) is the direct
@@ -334,8 +346,11 @@ function planWays(input: PublishInputs, spaceIdFor: Map<string, string>): WayCha
 
   const sortedStairs = [...input.derived.stairs].sort((a, b) => compareByCell(a.cellKey, b.cellKey));
   for (const stair of sortedStairs) {
+    const fromSpaceId = stair.spaceKey === null ? null : spaceRefId(stair.spaceKey);
+    // Rooms on ask: a stair with no room to start from is drawing. A target picked for it could write nothing.
+    if (input.roomsOnAsk && fromSpaceId === null) continue;
     // A stair on a cell no space claims is never guessed at — always unresolved.
-    if (stair.spaceKey === null) {
+    if (fromSpaceId === null) {
       changes.push({ kind: "unresolved-stair", stair });
       continue;
     }
@@ -344,7 +359,7 @@ function planWays(input: PublishInputs, spaceIdFor: Map<string, string>): WayCha
       changes.push({ kind: "unresolved-stair", stair });
       continue;
     }
-    changes.push({ kind: "create-stair", stair, fromSpaceId: spaceRefId(stair.spaceKey), toSpaceId: target });
+    changes.push({ kind: "create-stair", stair, fromSpaceId, toSpaceId: target });
   }
 
   return changes;
@@ -380,7 +395,9 @@ function planPlacements(input: PublishInputs, spaceIdFor: Map<string, string>): 
   // it (encounters and notes carry their own location column).
   const resolveSpaceRef = (spaceKey: string | null): SpaceRef => {
     if (spaceKey === null) return { kind: "existing", spaceId: input.siteId };
-    return refToSpaceRef(spaceIdFor.get(spaceKey) ?? createdRef(spaceKey));
+    const id = spaceIdFor.get(spaceKey);
+    if (id !== undefined) return refToSpaceRef(id);
+    return input.roomsOnAsk ? { kind: "existing", spaceId: input.siteId } : { kind: "created", spaceKey };
   };
 
   const changes: PlacementChange[] = [];
@@ -399,6 +416,11 @@ function planPlacements(input: PublishInputs, spaceIdFor: Map<string, string>): 
     if (placement.source_cell_key !== null) {
       const spaceKey = cellToSpaceKey.get(placement.source_cell_key) ?? null;
       if (spaceKey === null) {
+        // One the site itself holds (its cell was never in a room) has no room to lose.
+        if (placement.location_id === input.siteId) {
+          changes.push({ kind: "keep", placement });
+          continue;
+        }
         changes.push({ kind: "lost-room", placement });
         continue;
       }

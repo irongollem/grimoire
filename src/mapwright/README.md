@@ -167,9 +167,13 @@ never dragged, a tap on a held house chooses its place, and `pinNote` words why 
 **Cut a battle map** (#1456 story 17). `composables/useMapCut.ts` holds the frame's gestures, `components/MapCutLayer.vue`
 draws it and `components/MapCutBar.vue` is its card. `composables/useCutSession.ts` is the screen's side: the parent
 (by the frame's centre), the rolled name (`lib/cut/cutNames.ts`), the close-up's bitmap (it owns and closes it) and the
-cuts waiting for Keep, which are made places with `cut: { squares, mapId }` and a recipe pin of kind `cut` (never
+cuts waiting for Keep, which are made places with `cut: { squares, mapId, rooms }` and a recipe pin of kind `cut` (never
 dragged, and left out of what grows the town). `lib/cut/cutTown.ts` turns the square into a `SiteCut` (ink jobs with
-`output: "cut"`), and `useKeepMap` takes every cut before it uploads, then writes each battle map before its place. A battle map letters only the landmarks, where the name fits its square legibly (measured, `src/cartographer/lib/annotationFit.ts`). A ruined house comes across as broken walls with no door and a fallen wall tower does not come across.
+`output: "cut"`), and `useKeepMap` takes every cut before it uploads, then writes each battle map before its place.
+Only the buildings the DM picks become rooms (`components/MapCutPick.vue`, between "Cut it" and the cut; landmarks numbered first, a ruin with walls on the cut pickable (`ruined`: it draws no floor, its room is the footprint); none picked by
+default). Their place and region ids are minted with the cut (`CutRoom`), so a Keep tried again rewrites; after the
+cut's place, `useKeepMap` writes each room as a child place and a bound `space` region over the found room that is that
+building (`cutRoomShapes`). The drawing is marked `layers.roomsOnAsk`, so publishing it creates no room. A battle map letters only the landmarks, where the name fits its square legibly (measured, `src/cartographer/lib/annotationFit.ts`). A ruined house comes across as broken walls with no door and a fallen wall tower does not come across.
 
 ## Drawing by hand
 

@@ -252,7 +252,10 @@ export function useMapPublish(opts: {
   const spaceIds = computed(() => bindableChildren.value.map((c) => c.id));
   const { data: regionsData } = useLocationMapRegions(computed(() => targetSiteId.value));
   const { data: doorsData } = useSiteDoors(spaceIds);
-  const { data: placementsData } = useSitePlacements(spaceIds);
+  // A thing on a cell outside every room is prepared on the site itself. Those rows have to be read back, or every
+  // publish would prepare them again.
+  const placementHolderIds = computed(() => (targetSiteId.value ? [...spaceIds.value, targetSiteId.value] : spaceIds.value));
+  const { data: placementsData } = useSitePlacements(placementHolderIds);
 
   const inputs = computed<PublishInputs | null>(() => {
     // No map yet (the host's editor may not have mounted) means no structure to read either.
@@ -265,6 +268,7 @@ export function useMapPublish(opts: {
       doors: doorsData.value ?? [],
       placements: placementsData.value ?? [],
       stairTargets: stairTargets.value,
+      roomsOnAsk: opts.map()?.layers.roomsOnAsk,
     };
   });
 

@@ -3,7 +3,9 @@ import { groundContains } from "@/cartographer/lib/groundRegions";
 import { groundLoops } from "@/cartographer/lib/groundLoops";
 import { projectOnSegment } from "@/cartographer/lib/wallEdit/geometry";
 import type { DungeonMapLayers, GroundRegion, PackRef } from "@/types/dungeonMap.types";
-import { siteCutLayers, type CutProp } from "./siteCut";
+import { cellSignature } from "@/lib/map/cellSignature";
+import { cellsInsideRing } from "@/lib/map/polygon";
+import { cutRoomShapes, siteCutLayers, type CutProp } from "./siteCut";
 import type { CutBuilding, CutPoint, SiteCut } from "./siteCut.types";
 import { CUT_MATERIAL_PREFERENCE, resolveCutMaterials } from "./siteCutMaterials";
 
@@ -25,6 +27,7 @@ function build(over: Partial<SiteCut>): DungeonMapLayers {
 
 const box = (x0: number, y0: number, x1: number, y1: number): CutPoint[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 const house = (ring: CutPoint[], over: Partial<CutBuilding> = {}): CutBuilding => ({
+  id: "h",
   name: "House",
   material: "timber",
   rings: [ring],
@@ -170,5 +173,58 @@ describe("siteCutLayers", () => {
       ],
     });
     expect(layers.annotation).toEqual({ "2,2": { text: "Mill" }, "6,6": { text: "The Gilded Stag" } });
+  });
+});
+
+describe("a fallen building", () => {
+  const fallen = house(box(3, 3, 7, 7), { ruined: true });
+
+  it("draws no floor or wall of its own (bug: a ruin cut as a whole house over its broken walls)", () => {
+    const layers = build({ buildings: [fallen] });
+    expect(named(layers, "House")).toBeUndefined();
+  });
+
+  it("still gives its room the ground its walls stood round (bug: a picked ruin with no outline)", () => {
+    const cut: SiteCut = { size: 12, surfaces: [], buildings: [fallen], lines: [], trees: [], props: [], labels: [] };
+    const shape = cutRoomShapes(cut, build({ buildings: [fallen] }), [fallen.id]).get(fallen.id);
+    expect(shape?.cells).toHaveLength(16);
+  });
+});
+
+describe("cutRoomShapes", () => {
+  const cutOf = (buildings: CutBuilding[]): SiteCut => ({ size: 12, surfaces: [], buildings, lines: [], trees: [], props: [], labels: [] });
+
+  it("marks the drawing as making rooms only when asked", () => {
+    expect(build({}).roomsOnAsk).toBe(true);
+  });
+
+  it("gives only the picked buildings the room found where each stands", () => {
+    const buildings = [house(box(1, 1, 5, 5), { id: "a" }), house(box(6, 6, 10, 9), { id: "b" })];
+    const shapes = cutRoomShapes(cutOf(buildings), build({ buildings }), ["b"]);
+    expect([...shapes.keys()]).toEqual(["b"]);
+    const { cells, vertices, signature } = shapes.get("b")!;
+    expect(cells).toEqual(cellsInsideRing(box(6, 6, 10, 9)));
+    expect(signature).toBe(cellSignature(cells));
+    expect(vertices).toHaveLength(4);
+  });
+
+  it("never takes the ground outside for a house open to it, however much of the square it fills", () => {
+    // Without walls the house is one room with the ground beside it, two thirds of which is the house.
+    const ring = box(0, 0, 12, 8);
+    const buildings = [house(ring, { id: "a" })];
+    const layers = { ...build({ buildings }), walls: {} };
+    const shape = cutRoomShapes(cutOf(buildings), layers, ["a"]).get("a")!;
+    expect(shape.cells).toEqual(cellsInsideRing(ring));
+    // Signed, the next publish would orphan it: the drawing finds no room there (bug: a picked ruin lost at publish).
+    expect(shape.signature).toBeNull();
+    expect(shape.vertices).toEqual(ring);
+  });
+
+  it("keeps a house's own ground when it is cut into pieces too small to be it", () => {
+    const ring = box(0, 2, 9, 6);
+    const wall = (x: number) => ({ material: "timber" as const, type: "wall" as const, points: [[x, 2], [x, 6]] as CutPoint[] });
+    const buildings = [house(ring)];
+    const layers = build({ buildings, lines: [wall(3), wall(6)] });
+    expect(cutRoomShapes(cutOf(buildings), layers, ["h"]).get("h")!.cells).toEqual(cellsInsideRing(ring));
   });
 });

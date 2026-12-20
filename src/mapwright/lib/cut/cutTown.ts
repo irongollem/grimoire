@@ -284,10 +284,11 @@ export function cutTown(model: TownModel, t: number, frame: CutFrame, { seed, co
 
   const names = new Map(town.labels.filter((label) => label.kind === "landmark").map((label) => [label.ref, label]));
   const buildings: CutBuilding[] = [];
-  const building = (name: string, material: CutMaterial, parts: readonly Point[][], door: () => Point | null) => {
+  type Kind = Pick<CutBuilding, "landmark" | "ruined">;
+  const building = (id: string, name: string, material: CutMaterial, parts: readonly Point[][], door: () => Point | null, kind: Kind = {}) => {
     if (parts.length === 0 || !parts.some((ring) => reaches(ring, square))) return;
     const at = door();
-    buildings.push({ name, material, rings: parts.map((ring) => cells(wobbled(ring))), door: at && cell(at) });
+    buildings.push({ id, name, material, rings: parts.map((ring) => cells(wobbled(ring))), door: at && cell(at), ...kind });
   };
   const lines: CutLine[] = [];
   const line = (material: CutMaterial, type: CutLine["type"], points: readonly Point[]) => {
@@ -295,23 +296,30 @@ export function cutTown(model: TownModel, t: number, frame: CutFrame, { seed, co
   };
   /**
    * A fallen building: each part's walls less the edges that fell. A part that lost none of them loses the one
-   * nearest its door, so no ruin is a sealed room.
+   * nearest its door, so no ruin is a sealed room. Answers whether any wall of it still stands on the square.
    */
-  const ruin = (material: CutMaterial, id: (part: number) => string, parts: readonly Point[][], door: Point | null, holds?: number) =>
+  const ruin = (material: CutMaterial, id: (part: number) => string, parts: readonly Point[][], door: Point | null, holds?: number): boolean => {
+    let stands = false;
     parts.forEach((ring, part) => {
       const gaps = gapSkips(decline, id(part), ring.length, holds) ?? ring.map((_, i) => i === nearestEdge(ring, door));
       const walls = wobbled(ring);
       walls.forEach((from, i) => {
-        if (!gaps[i]) line(material, "wall", [from, walls[(i + 1) % walls.length]]);
+        if (gaps[i]) return;
+        const to = walls[(i + 1) % walls.length];
+        line(material, "wall", [from, to]);
+        stands ||= reaches([from, to], square);
       });
     });
+    return stands;
+  };
   const lots = new Map(town.lots.map((lot) => [lot.id, lot]));
   for (const house of town.buildings) {
     const front = lots.get(house.lot)?.frontage;
     const parts = house.parts.map((part) => part.ring);
     const door: Point | null = front ? [(front[0][0] + front[1][0]) / 2, (front[0][1] + front[1][1]) / 2] : null;
-    if (houseState(decline, house.id, houseWhere(fall, house)) === "shell") ruin("timber", () => house.id, parts, door);
-    else building(house.use === "farm" ? "Farmhouse" : "House", "timber", parts, () => door);
+    const name = house.use === "farm" ? "Farmhouse" : "House";
+    if (houseState(decline, house.id, houseWhere(fall, house)) !== "shell") building(house.id, name, "timber", parts, () => door);
+    else if (ruin("timber", () => house.id, parts, door)) building(house.id, name, "timber", parts, () => null, { ruined: true });
   }
 
   const standingTowers = (material: CutMaterial, towers: readonly Point[]) => {
@@ -337,8 +345,10 @@ export function cutTown(model: TownModel, t: number, frame: CutFrame, { seed, co
     const label = names.get(mark.id);
     const name = label ? textOf(label) : mark.kind.charAt(0).toUpperCase() + mark.kind.slice(1);
     // 0.5: how well a fallen landmark's walls hold on the drawing.
-    if (landmarkFalls(decline, mark.id)) ruin("stone", (part) => `landmark:${mark.id}:${part}`, parts, nearestRoad(mark.at), 0.5);
-    else building(name, "stone", parts, () => nearestRoad(mark.at));
+    if (!landmarkFalls(decline, mark.id)) building(mark.id, name, "stone", parts, () => nearestRoad(mark.at), { landmark: true });
+    else if (ruin("stone", (part) => `landmark:${mark.id}:${part}`, parts, nearestRoad(mark.at), 0.5)) {
+      building(mark.id, name, "stone", parts, () => null, { landmark: true, ruined: true });
+    }
     if (now.enclosure) {
       const material = now.enclosure.kind === "curtain" ? "stone" : "timber";
       const gate = { at: sideByRoad(now.enclosure.ring, nearestRoad), width: WARD_GATE };

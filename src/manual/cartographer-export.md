@@ -13,6 +13,8 @@ Use the editor's **Map** menu to get a finished map out of the Cartographer: **R
 
 **Publish to Atlas** (the window **Review changes to the site** opens) is not a picture upload: it's a diff. Grimoire reads the rooms, doors, and placements your drawing implies (see [Cartographer: Overview](#cartographer-overview)'s "Rooms are detected automatically") and reconciles them against whatever's already in the target site, without silently overwriting anything you've hand-edited there and without ever deleting.
 
+A battle map cut from a rolled town is the exception: publishing it creates no new rooms. It has the rooms you picked when you cut it, and any place you bind to a building yourself on the Zoning tab. A door on a building with no room is just part of the picture, and so is a stair.
+
 ### How to use it
 
 1. Choose **Review changes to the site** in the **Map** menu. A small number beside it counts the changes waiting to publish. It opens the **Publish to Atlas** window. (Opening the map from a site's own map editor already targets that site.)

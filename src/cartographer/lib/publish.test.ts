@@ -597,6 +597,13 @@ describe("planPublish — placements", () => {
     expect(plan.placements).toEqual([{ kind: "lost-room", placement }]);
   });
 
+  it("keeps a placement the site itself holds, though its cell is in no room (bug: prepared again every publish)", () => {
+    const placement = makePlacement({ trap_id: "trap-1", location_id: "site-1", source_cell_key: "7,7" });
+    const link = makeLink({ cellKey: "7,7", spaceKey: null, metadata: { trap_id: "trap-1" } });
+    const plan = planPublish(makeInput({ siteId: "site-1", derived: makeDerived({ links: [link] }), placements: [placement] }));
+    expect(plan.placements).toEqual([{ kind: "keep", placement }]);
+  });
+
   it("creates a placement for a trap link with no existing placement anywhere in the site", () => {
     const roomA = makeRegion({ cells: ["3,3"], space_location_id: "room-A" });
     const spaceA = makeSpace({ key: "s:a", cells: ["3,3"], signature: roomA.cell_signature! });
@@ -769,5 +776,94 @@ describe("planPublish — summary", () => {
     const plan = planPublish(makeInput({ derived: makeDerived({ ways: [way] }), doors: [door] }));
     expect(plan.summary.doorUpdates).toBe(1);
     expect(plan.summary.heldWays).toBe(0);
+  });
+});
+
+// ── Rooms on ask: a map cut from a town makes no room of an unpicked building ──
+
+describe("planPublish with roomsOnAsk", () => {
+  const picked = makeSpace({ key: "s:picked", cells: ["0,0"], signature: "picked" });
+  const plain = makeSpace({ key: "s:plain", cells: ["5,5"], signature: "plain" });
+  const other = makeSpace({ key: "s:other", cells: ["8,8"], signature: "other" });
+  const region = makeRegion({ cells: ["0,0"], cell_signature: "picked", space_location_id: "room-picked" });
+
+  function cut(derived: Partial<DerivedStructure>, over: Partial<PublishInputs> = {}) {
+    return planPublish(
+      makeInput({
+        derived: makeDerived({ spaces: [picked, plain, other], ...derived }),
+        regions: [region],
+        roomsOnAsk: true,
+        ...over,
+      }),
+    );
+  }
+
+  it("proposes no room for an unmatched space, and still binds one by name", () => {
+    const named = { ...plain, name: "Smithy" };
+    const plan = cut({ spaces: [picked, named, other] }, { spaces: [{ id: "room-smithy", name: "The Smithy", location_type: "room" }] });
+    expect(plan.spaces.map((c) => c.kind)).toEqual(["skip", "bind"]);
+  });
+
+  it("a way with one roomed end is a door from that room to nowhere, whichever side it was drawn on", () => {
+    const plan = cut({
+      ways: [
+        makeWay({ edgeKey: "0,1:N", fromKey: "s:picked", toKey: "s:plain" }),
+        makeWay({ edgeKey: "0,2:N", fromKey: "s:plain", toKey: "s:picked" }),
+      ],
+    });
+    expect(plan.ways).toEqual([
+      expect.objectContaining({ kind: "create", fromSpaceId: "room-picked", toSpaceId: null }),
+      expect.objectContaining({ kind: "create", fromSpaceId: "room-picked", toSpaceId: null }),
+    ]);
+  });
+
+  it("a way between two unroomed spaces, drawn floor or not, is not mentioned at all", () => {
+    const plan = cut({
+      ways: [
+        makeWay({ edgeKey: "0,1:N", fromKey: "s:plain", toKey: "s:other" }),
+        makeWay({ edgeKey: "20,20:N", fromKey: "s:plain", toKey: null }),
+      ],
+    });
+    expect(plan.ways).toEqual([]);
+  });
+
+  it.each([
+    ["an unroomed space", "s:plain"],
+    ["no space at all", null],
+  ])("leaves out a stair in %s (bug: a \"Pick a target\" that can write nothing)", (_, spaceKey) => {
+    const plan = cut({ stairs: [makeStair({ spaceKey })] });
+    expect(plan.ways).toEqual([]);
+  });
+
+  it("an unroomed space's placements, moves and notes resolve to the site", () => {
+    const moved = makePlacement({ trap_id: "trap-moved", location_id: "room-picked", source_cell_key: "5,5" });
+    const plan = cut(
+      {
+        links: [
+          makeLink({ cellKey: "5,5", spaceKey: "s:plain", metadata: { trap_id: "trap-new" } }),
+          makeLink({ cellKey: "8,8", spaceKey: "s:other", metadata: { note_id: "note-1" } }),
+        ],
+      },
+      { placements: [moved] },
+    );
+    const site = { kind: "existing", spaceId: "site-1" };
+    expect(plan.placements).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: "create", spaceRef: site }),
+        expect.objectContaining({ kind: "reanchor", spaceRef: site }),
+        expect.objectContaining({ kind: "note", spaceRef: site }),
+      ]),
+    );
+    expect(plan.placements).toHaveLength(3);
+  });
+
+  it("keeps a placement the site already holds, rather than preparing it twice or calling its room lost", () => {
+    const inBuilding = makePlacement({ trap_id: "trap-1", location_id: "site-1", source_cell_key: "5,5" });
+    const inStreet = makePlacement({ trap_id: "trap-2", location_id: "site-1", source_cell_key: "30,30" });
+    const plan = cut(
+      { links: [makeLink({ cellKey: "5,5", spaceKey: "s:plain", metadata: { trap_id: "trap-1" } })] },
+      { placements: [inBuilding, inStreet] },
+    );
+    expect(plan.placements.map((c) => c.kind)).toEqual(["keep", "keep"]);
   });
 });

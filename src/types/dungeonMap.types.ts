@@ -144,6 +144,8 @@ export type DungeonMapLayers = {
   walls: Record<string, WallEdge>;
   /** Lights placed by hand, keyed by a uuid. */
   lights: Record<string, PlacedLight>;
+  /** Publishing makes no room of a found room the DM did not ask for: a battle map cut from a town (#1456). */
+  roomsOnAsk?: true;
 };
 
 /**
@@ -198,7 +200,7 @@ export function withLayerDefaults(raw: Partial<DungeonMapLayers> | null | undefi
   const present = Object.fromEntries(
     Object.entries(raw ?? {}).filter(([name, layer]) => name !== "area" && typeof layer === "object" && layer !== null),
   );
-  return { ...emptyLayers(), ...present };
+  return { ...emptyLayers(), ...present, ...(raw?.roomsOnAsk === true && { roomsOnAsk: true }) };
 }
 
 /**

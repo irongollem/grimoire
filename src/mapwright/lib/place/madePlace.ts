@@ -42,8 +42,18 @@ export interface MadePlace {
   era_start: number | null;
   parent_id: string;
   target: PlaceTarget;
-  /** A battle map cut here: its side in 5 ft squares, and the map it was drawn into. */
-  cut?: { squares: number; mapId: string };
+  /** A battle map cut here: its side in 5 ft squares, the map it was drawn into, and the buildings the DM picked
+   *  to be rooms of it. */
+  cut?: { squares: number; mapId: string; rooms: CutRoom[] };
+}
+
+/** A building of a cut that becomes a room of it. Its ids are minted with the cut, so a Keep tried again rewrites. */
+export interface CutRoom {
+  id: string;
+  regionId: string;
+  /** `CutBuilding.id`. */
+  buildingId: string;
+  name: string;
 }
 
 /** The recipe pin that holds what was made a place; null for a target the generator has nothing to pin. */

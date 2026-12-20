@@ -133,8 +133,32 @@ describe("cutTown of a fallen town", () => {
   it.each(["ruined", "abandoned"] as const)("cuts no floor and no door for a house that is a shell on the %s drawing (bug: a fallen town cut intact)", (decline) => {
     const fallen = shells(decline);
     expect(fallen.length).toBeGreaterThan(0);
-    const houses = of(decline).buildings.filter((b) => b.name === "House" || b.name === "Farmhouse");
+    const houses = of(decline).buildings.filter((b) => !b.ruined && (b.name === "House" || b.name === "Farmhouse"));
     expect(houses).toHaveLength(town.buildings.length - fallen.length);
+  });
+
+  it("offers a shell with walls on the cut as a ruin, with no door (bug: a ruin that can be no room)", () => {
+    const wide = cutTown(town, 1, around(0, 0, 400), { seed: TEST_SEED, cornerJitter: 0, pins: [], decline: "abandoned" }).cut;
+    const fallen = wide.buildings.filter((b) => b.ruined && b.name === "House");
+    expect(fallen.map((b) => b.id).sort()).toEqual(shells("abandoned").map((house) => house.id).sort());
+    expect(fallen.every((b) => b.door === null)).toBe(true);
+  });
+
+  it("leaves out a ruin none of whose walls is on the square (bug: a room for something the cut does not show)", () => {
+    const house = town.buildings[0];
+    const id = Array.from({ length: 200 }, (_, n) => `h${n}`).find((name) => houseState("ruined", name) === "shell")!;
+    // Far wider than the frame below, which therefore sits on its floor and shows no wall of it.
+    const huge: [number, number][] = [[-400, -400], [400, -400], [400, 400], [-400, 400]];
+    const alone = { ...town, buildings: [{ ...house, id, born: 0, parts: [{ ...house.parts[0], ring: huge }] }], landmarks: [], walls: [] };
+    const options = { seed: TEST_SEED, cornerJitter: 0, pins: [], decline: "ruined" as const };
+    expect(cutTown(alone, 1, around(0, 0), options).cut.buildings).toEqual([]);
+  });
+
+  it("marks a landmark as one and a house as none (bug: named buildings buried among the houses)", () => {
+    const { buildings } = cutTown(town, 1, whole, { seed: TEST_SEED, cornerJitter: 0, pins: [] }).cut;
+    expect(town.landmarks.length).toBeGreaterThan(0);
+    expect(buildings.filter((b) => b.landmark).length).toBeGreaterThan(0);
+    expect(buildings.filter((b) => b.landmark && town.buildings.some((house) => house.id === b.id))).toEqual([]);
   });
 
   it("opens a shell that lost no edge at its door (bug: a sealed room with no way in)", () => {

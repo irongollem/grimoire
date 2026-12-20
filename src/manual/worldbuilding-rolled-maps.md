@@ -81,8 +81,11 @@ Five tools sit above the sliders (a land map has only Paint and Places). Rolling
 
 1. Choose **Cut**, then tap the map to frame a square, or drag one out. Drag inside the frame to move it, or a corner to resize it. It is 120 ft a side to start with, and anywhere from 60 to 400 ft. You can also use the **Size** slider. A large map (over about 130 ft) publishes at a coarser resolution.
 2. Check the close-up, which shows the 5 ft grid the battle map will have. Give it a **Name** (one is rolled from the streets and landmarks there, and the die rolls another) and a **Kind of place**, then **Cut it**.
-3. The cut waits in the list under **Waiting for Keep**, where you can **Remove** it. Cut as many as you like.
-4. **Keep this map**. Each cut becomes a new place inside the town (or the district it stands in), with a pin that players don't see, and an editable battle map drawing.
+3. Choose which buildings need **a room of their own**. Tap a building on the close-up, or tick it in the numbered list; none is picked to start with. Named buildings are numbered first. A ruin with walls still on the cut can be picked too. Pick only the buildings where something happens, then **Make the battle map**. **Back** returns to the frame with nothing made. A square with no building or ruin in it skips this step.
+4. The cut waits in the list under **Waiting for Keep**, where you can **Remove** it. Cut as many as you like.
+5. **Keep this map**. Each cut becomes one new place inside the town (or the district it stands in), with a pin that players don't see, and an editable battle map drawing. Each building you picked becomes a room inside that place, outlined on its map, so you can write it up and hang beats on it. The other buildings are just drawing, and publishing the map makes no rooms of them.
+
+To make a room of another building later, add the place in the Atlas first, then bind it to that building on the map's **Zoning** tab.
 
 The drawing has the streets and lanes, water, yards and fields, buildings with a door on the street side, town walls and towers, trees and wells, and the names of landmarks where a name fits its square legibly. In a declined town a ruined house comes across as broken walls with no door, and a fallen watchtower does not come across at all. Cobbles, fences, hedges, piers, quays, boats, cliffs and street names are not carried over; add what you need in the editor.
 

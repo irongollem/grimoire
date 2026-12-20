@@ -94,6 +94,7 @@
         :units="preview.units.value"
         :parent-name="cutting.parentName.value"
         :name-for="cutting.nameFor"
+        :buildings-at="cutting.buildingsAt"
         :close-up="cutting.picture.value"
         :picture="preview.result.value"
         :cuts="cutting.cuts.value"

@@ -4,14 +4,52 @@
  * places with a `cut` (`lib/place/madePlace.ts`). `useMapCut` holds the frame.
  */
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
+import type { CutBuilding, CutPoint } from "@/cartographer/public/lib/siteCut.types";
 import { useToast } from "@/composables/useToast";
+import { cellsInsideRing } from "@/lib/map/polygon";
 import { useMapCut } from "@/mapwright/composables/useMapCut";
 import type { usePlacePins } from "@/mapwright/composables/usePlacePins";
 import type { useTownPreview } from "@/mapwright/composables/useTownPreview";
 import { rollCutName } from "@/mapwright/lib/cut/cutNames";
 import { frameRing, METRES_PER_SQUARE, type CutFrame } from "@/mapwright/lib/cut/frame";
-import type { MadePlaceType } from "@/mapwright/lib/place/madePlace";
+import type { CutRoom, MadePlaceType } from "@/mapwright/lib/place/madePlace";
 import type { Point, View } from "@/mapwright/public/types";
+import { parseCellKey } from "@/types/dungeonMap.types";
+
+/** A building the DM may pick as a room, with where its number is written, in the cut's cells. */
+export interface PickBuilding extends Pick<CutBuilding, "id" | "name" | "rings"> {
+  at: CutPoint;
+}
+
+/** A cut the DM asked for, with the buildings picked to be its rooms. */
+export interface CutRequest {
+  name: string;
+  location_type: MadePlaceType;
+  frame: CutFrame;
+  rooms: Pick<CutRoom, "buildingId" | "name">[];
+}
+
+/**
+ * The buildings with a whole cell of ground inside the square; a sliver over the edge can hold no room. Landmarks
+ * come first, in the town's order either side, and the pick numbers them as they come.
+ */
+function pickable(buildings: readonly CutBuilding[], size: number): PickBuilding[] {
+  const landmarksFirst = [...buildings].sort((a, b) => Number(!!b.landmark) - Number(!!a.landmark));
+  return landmarksFirst.flatMap(({ id, name, rings }) => {
+    const centres = rings
+      .flatMap((ring) => cellsInsideRing(ring))
+      .map(parseCellKey)
+      .filter(([x, y]) => x >= 0 && y >= 0 && x < size && y < size)
+      .map(([x, y]): CutPoint => [x + 0.5, y + 0.5]);
+    if (!centres.length) return [];
+    const mean = [0, 1].map((axis) => centres.reduce((sum, c) => sum + c[axis], 0) / centres.length);
+    // Squared, only to compare: the engine is left to round `hypot` as it likes.
+    const off = (c: CutPoint) => (c[0] - mean[0]) * (c[0] - mean[0]) + (c[1] - mean[1]) * (c[1] - mean[1]);
+    // A cell of the building nearest its middle, so that an L's number is not written in the yard.
+    const at = centres.reduce((best, c) => (off(c) < off(best) ? c : best));
+    return [{ id, name, rings, at }];
+  });
+}
 
 export function useCutSession({
   preview,
@@ -90,7 +128,18 @@ export function useCutSession({
     }
   }
 
-  function make({ name, location_type, frame }: { name: string; location_type: MadePlaceType; frame: CutFrame }) {
+  /** What the DM may pick from in this square; null when it could not be read, so that nothing is cut. */
+  async function buildingsAt(frame: CutFrame): Promise<PickBuilding[] | null> {
+    try {
+      const answer = await preview.cutAt(frame);
+      return answer ? pickable(answer.cut.buildings, answer.cut.size) : null;
+    } catch (error) {
+      failed(error);
+      return null;
+    }
+  }
+
+  function make({ name, location_type, frame, rooms }: CutRequest) {
     const at: Point = [frame.cx, frame.cy];
     const mapId = newId();
     pins.make({
@@ -100,12 +149,12 @@ export function useCutSession({
       era_start: null,
       parent_id: parentAt(at),
       target: { kind: "cut", id: mapId, landmark: null, name: null, at, rings: [frameRing(frame)] },
-      cut: { squares: frame.squares, mapId },
+      cut: { squares: frame.squares, mapId, rooms: rooms.map((room) => ({ id: newId(), regionId: newId(), ...room })) },
     });
   }
 
   const cuts = computed(() =>
-    pins.made.value.flatMap(({ id, name, cut: taken }) => (taken ? [{ id, name, squares: taken.squares }] : [])),
+    pins.made.value.flatMap(({ id, name, cut: taken }) => (taken ? [{ id, name, squares: taken.squares, rooms: taken.rooms.length }] : [])),
   );
 
   function remove(id: string) {
@@ -120,5 +169,5 @@ export function useCutSession({
     inBuilding.value = false;
   }
 
-  return { cut, picture, parentName, inBuilding, cuts, nameFor, drawCloseUp, make, remove, reset };
+  return { cut, picture, parentName, inBuilding, cuts, nameFor, buildingsAt, drawCloseUp, make, remove, reset };
 }

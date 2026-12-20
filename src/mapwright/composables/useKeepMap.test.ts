@@ -24,6 +24,7 @@ const env = vi.hoisted(() => ({
   report: vi.fn(),
   createMap: vi.fn(),
   removeMap: vi.fn(),
+  regions: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase", () => ({
@@ -67,6 +68,7 @@ vi.mock("@/composables/locations/useLocations", () => ({
   useCreateLocation: () => ({ mutateAsync: env.create }),
   useDeleteLocation: () => ({ mutateAsync: env.remove }),
 }));
+vi.mock("@/composables/locations/useLocationMapRegions", () => ({ upsertLocationMapRegions: env.regions }));
 vi.mock("@/cartographer/public/composables/useSiteCutMaps", () => ({
   useSiteCutMaps: () => ({ create: env.createMap, remove: env.removeMap }),
 }));
@@ -122,6 +124,9 @@ beforeEach(() => {
   env.report.mockClear();
   env.createMap.mockReset().mockImplementation(async (map: { id: string }) => void env.log.push(`map ${map.id}`));
   env.removeMap.mockReset().mockImplementation(async (id: string) => void env.log.push(`unmap ${id}`));
+  env.regions.mockReset().mockImplementation(async (rows: { id: string }[]) => {
+    for (const r of rows) env.log.push(`region ${r.id}`);
+  });
 });
 
 describe("useKeepMap", () => {
@@ -493,7 +498,7 @@ describe("useKeepMap", () => {
     const made = {
       ...draft("yard"),
       target: { kind: "cut" as const, id: "m", landmark: null, name: null, at: [100, 0] as [number, number], rings: [] },
-      cut: { squares: 24, mapId: "m" },
+      cut: { squares: 24, mapId: "m", rooms: [] as { id: string; regionId: string; buildingId: string; name: string }[] },
     };
     const pins = [{ id: "p-yard", kind: "cut" as const, x: 100, y: 0, locationId: "yard" }];
     return request({
@@ -511,7 +516,7 @@ describe("useKeepMap", () => {
     expect(await useKeepMap().keep(cutting({ cut }))).toBe(true);
     expect(cut).toHaveBeenCalledWith({ cx: 100, cy: 0, squares: 24 });
     expect(env.log).toEqual(["map m", "create yard", "write"]);
-    expect(env.createMap).toHaveBeenCalledWith({ id: "m", name: "The yard", campaignId: "c", cut: ground });
+    expect(env.createMap).toHaveBeenCalledWith({ id: "m", name: "The yard", campaignId: "c", cut: ground, buildingIds: [] });
     expect(env.create).toHaveBeenCalledWith(expect.objectContaining({ id: "yard", source_map_id: "m" }));
     expect(env.removeMap).not.toHaveBeenCalled();
   });
@@ -584,6 +589,117 @@ describe("useKeepMap", () => {
     env.removeMap.mockRejectedValue(stuck);
     expect(await useKeepMap().keep(cutting())).toBe(false);
     expect(env.report).toHaveBeenCalledWith(stuck, "mapwright:delete-unkept-battle-map");
+  });
+
+  const rooms = ["smithy", "barn"].map((id) => ({ id, regionId: `r-${id}`, buildingId: `b-${id}`, name: `The ${id}` }));
+  const shape = { cells: ["1,1" as const], vertices: null, signature: "sig" };
+  const built = {
+    ...ground,
+    buildings: rooms.map((room) => ({ id: room.buildingId, name: "House", material: "timber" as const, rings: [], door: null })),
+  };
+  /** A Keep of a battle map with two of its buildings picked as rooms. */
+  const roomed = () => {
+    env.createMap.mockImplementation(async (map: { id: string }) => {
+      env.log.push(`map ${map.id}`);
+      return new Map(rooms.map((room) => [room.buildingId, shape]));
+    });
+    const base = cutting({ cut: vi.fn(async () => built) });
+    return { ...base, made: [{ ...base.made![0], cut: { squares: 24, mapId: "m", rooms } }] };
+  };
+  const createdIds = () => env.create.mock.calls.map(([made]) => (made as { id: string }).id);
+  const seen = (...ids: string[]) => ids.map((id) => ({ id, audience: "nobody" }));
+
+  it("makes each picked building a hidden room of the cut place, bound to its ground", async () => {
+    // Bug: rooms under the town, before the place they are in, shown to players, or left unbound.
+    ok();
+    expect(await useKeepMap().keep(roomed())).toBe(true);
+    expect(env.log).toEqual(["map m", "create yard", "create smithy", "create barn", "region r-smithy", "region r-barn", "write"]);
+    expect(env.createMap).toHaveBeenCalledWith(expect.objectContaining({ buildingIds: ["b-smithy", "b-barn"] }));
+    expect(env.create).toHaveBeenCalledWith({ id: "smithy", name: "The smithy", parent_id: "yard", location_type: "room", campaign_id: "c" });
+    expect(env.regions.mock.calls[0][0][0]).toEqual({
+      id: "r-smithy",
+      site_location_id: "yard",
+      space_location_id: "smithy",
+      region_role: "space",
+      derived_from: "dm",
+      label: null,
+      cells: ["1,1"],
+      vertices: null,
+      cell_signature: "sig",
+    });
+  });
+
+  it("writes nothing when a picked building is not on the ground that was cut", async () => {
+    ok();
+    expect(await useKeepMap().keep({ ...roomed(), cut: async () => ({ ...built, buildings: built.buildings.slice(1) }) })).toBe(false);
+    expect(env.upload).not.toHaveBeenCalled();
+    expect(env.create).not.toHaveBeenCalled();
+    expect(env.error).toHaveBeenCalledWith(expect.stringContaining("The smithy no longer stands"));
+  });
+
+  it.each([
+    ["a room is refused", () => env.create.mockImplementation(async (made: { id: string }) => {
+      env.log.push(`create ${made.id}`);
+      if (made.id === "barn") throw new Error("quota");
+    })],
+    ["the rooms' outlines are refused", () => env.regions.mockRejectedValue(new Error("denied"))],
+    ["the town cannot be written", () => (env.updates = [{ data: null, error: new Error("denied") }])],
+  ])("removes the rooms, then their place, then its map when %s", async (_why, arrange) => {
+    ok();
+    env.rows = [row("t1"), row("t1")];
+    arrange();
+    expect(await useKeepMap().keep(roomed())).toBe(false);
+    expect(env.log.slice(-4)).toEqual(["delete smithy", "delete barn", "delete yard", "unmap m"]);
+  });
+
+  it("keeps the place and map of a room that will not delete, and finishes them on the next Keep", async () => {
+    // Bug: the parent deleted from under a room, or the retry inserting the stuck room again.
+    env.rows = [row("t1"), row("t1")];
+    env.updates = [{ data: null, error: new Error("denied") }];
+    env.remove.mockRejectedValueOnce(new Error("offline"));
+    const keeper = useKeepMap();
+    expect(await keeper.keep(roomed())).toBe(false);
+    expect(env.remove.mock.calls).toEqual([["smithy"], ["barn"]]);
+    expect(env.removeMap).not.toHaveBeenCalled();
+    ok();
+    env.audiences = seen("yard", "smithy");
+    env.create.mockClear();
+    env.regions.mockClear();
+    expect(await keeper.keep(roomed())).toBe(true);
+    expect(createdIds()).toEqual(["barn"]);
+    expect(env.regions.mock.calls[0][0].map((r: { id: string }) => r.id)).toEqual(["r-smithy", "r-barn"]);
+  });
+
+  it("finishes a half-written place though nobody could say whether the map was written", async () => {
+    // Bug: the place taken for kept while offline, and passed over by every later Keep with rooms missing.
+    ok();
+    env.regions.mockImplementationOnce(async () => {
+      env.readError = new Error("offline");
+      throw new Error("offline");
+    });
+    const keeper = useKeepMap();
+    expect(await keeper.keep(roomed())).toBe(false);
+    expect(env.remove).not.toHaveBeenCalled();
+    env.readError = null;
+    ok();
+    env.audiences = seen("yard", "smithy", "barn");
+    env.create.mockClear();
+    expect(await keeper.keep(roomed())).toBe(true);
+    expect(env.regions).toHaveBeenCalledTimes(2);
+    expect(createdIds()).toEqual([]);
+  });
+
+  it("leaves the rooms of a kept place alone on a later Keep", async () => {
+    // Bug: a room the DM has since redrawn written back to the cut's outline.
+    ok();
+    const keeper = useKeepMap();
+    await keeper.keep(roomed());
+    ok();
+    env.audiences = seen("yard", "smithy", "barn");
+    expect(await keeper.keep(roomed())).toBe(true);
+    expect(env.create).toHaveBeenCalledTimes(3);
+    expect(env.regions).toHaveBeenCalledTimes(1);
+    expect(env.createMap).toHaveBeenCalledTimes(1);
   });
 });
 

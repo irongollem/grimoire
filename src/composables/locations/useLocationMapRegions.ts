@@ -50,6 +50,18 @@ export async function insertLocationMapRegions(rows: readonly LocationMapRegionI
   if (error) throw error;
 }
 
+/** Regions under ids the caller minted, in ONE request: written again, the same
+ *  ids rewrite their rows. As `insertLocationMapRegions`, the caller reconciles. */
+export async function upsertLocationMapRegions(rows: readonly (LocationMapRegionInsert & { id: string })[]): Promise<void> {
+  if (!rows.length) return;
+  const user = getCurrentUser();
+  if (!user) throw new Error("Not authenticated");
+  const { error } = await supabase
+    .from("location_map_regions")
+    .upsert(rows.map((row) => ({ ...row, user_id: user.id })), { onConflict: "id", defaultToNull: false });
+  if (error) throw error;
+}
+
 /** Several existing regions, each with its own values, in ONE request and all
  *  or nothing (`update_location_map_regions`, 20261008200423), without the
  *  hook's per-row invalidation and door reconcile: the caller does each once. */

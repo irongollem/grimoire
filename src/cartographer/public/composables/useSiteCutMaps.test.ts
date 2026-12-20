@@ -13,7 +13,7 @@ import type { SiteCut } from "../lib/siteCut.types";
 import { useSiteCutMaps } from "./useSiteCutMaps";
 
 const CUT: SiteCut = { size: 12, surfaces: [], buildings: [], lines: [], trees: [], props: [], labels: [] };
-const INPUT = { id: "m1", name: "Market corner", campaignId: "c1", cut: CUT };
+const INPUT = { id: "m1", name: "Market corner", campaignId: "c1", cut: CUT, buildingIds: [] as string[] };
 
 function setup() {
   let api!: ReturnType<typeof useSiteCutMaps>;
@@ -46,6 +46,15 @@ describe("useSiteCutMaps", () => {
     expect(fake.rows("dungeon_maps")).toEqual([
       expect.objectContaining({ id: "m1", user_id: "u1", campaign_id: "c1", default_pack_id: "forest" }),
     ]);
+  });
+
+  it("answers the ground of the picked building", async () => {
+    const cut: SiteCut = {
+      ...CUT,
+      buildings: [{ id: "h", name: "House", material: "timber", rings: [[[2, 2], [6, 2], [6, 6], [2, 6]]], door: null }],
+    };
+    const shapes = await setup().create({ ...INPUT, cut, buildingIds: ["h"] });
+    expect(shapes.get("h")?.cells).toHaveLength(16);
   });
 
   it("makes no second map when the same cut is created again", async () => {

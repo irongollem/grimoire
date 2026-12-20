@@ -40,7 +40,7 @@ describe("madePin", () => {
 
 describe("madePin for a cut", () => {
   it("pins where the square was cut, holding only the place (bug: a cut writes no pin, or pins a landmark there)", () => {
-    const cut: MadePlace = { ...made("yard", "house"), target: { kind: "cut", id: "cut", landmark: null, name: null, at: [3, 4], rings: [] }, cut: { squares: 24, mapId: "m" } };
+    const cut: MadePlace = { ...made("yard", "house"), target: { kind: "cut", id: "cut", landmark: null, name: null, at: [3, 4], rings: [] }, cut: { squares: 24, mapId: "m", rooms: [] } };
     expect(madePin(cut, "pin")).toStrictEqual({ id: "pin", kind: "cut", x: 3, y: 4, locationId: "yard" });
   });
 });

@@ -6,9 +6,12 @@ import { fitLabel, type MeasureLabel } from "@/cartographer/lib/annotationFit";
 import { cutDoorIntoWall } from "@/cartographer/lib/doorCut";
 import { fitLoop } from "@/cartographer/lib/brushWalls";
 import { areaLoops } from "@/cartographer/lib/groundRaster";
+import { jaccard } from "@/cartographer/lib/publish";
 import { putGroundRegions } from "@/cartographer/lib/groundRegions";
 import type { LibraryDressing } from "@/cartographer/lib/dressing.types";
 import { dist, lerp, projectOnSegment } from "@/cartographer/lib/wallEdit/geometry";
+import { canonicalCells } from "@/lib/map/cellSignature";
+import { cellsInsideRing } from "@/lib/map/polygon";
 import {
   cellKey,
   emptyLayers,
@@ -18,7 +21,8 @@ import {
   type PackRef,
   type WallEdge,
 } from "@/types/dungeonMap.types";
-import { CUT_SURFACE_ORDER, type CutBuilding, type CutLine, type CutPoint, type SiteCut } from "./siteCut.types";
+import { deriveSpaces } from "./structure";
+import { CUT_SURFACE_ORDER, type CutBuilding, type CutLine, type CutPoint, type CutRoomShape, type SiteCut } from "./siteCut.types";
 import type { CutMaterials } from "./siteCutMaterials";
 
 export type CutProp = Pick<LibraryDressing, "id" | "footprint_w" | "footprint_h">;
@@ -199,6 +203,7 @@ export function siteCutLayers(
 
   const doors: [string, CutPoint][] = [];
   for (const building of cut.buildings) {
+    if (building.ruined) continue;
     const floor = materials[`${building.material}Floor`];
     const boundary = boundaryOf(buildingLoops(building, size), floor, newKey);
     const edges = Object.values(boundary);
@@ -234,5 +239,39 @@ export function siteCutLayers(
     if (x < 0 || y < 0 || x >= size || y >= size || fitLabel(measure, text, LABEL_SQUARE) === null) continue;
     layers.annotation[cellKey(x, y)] ??= { text };
   }
+  layers.roomsOnAsk = true;
   return layers;
+}
+
+/** How alike a found room and a house must be, and how much of the room may lie outside the house. */
+const ROOM_MATCH = 0.5;
+const ROOM_SPILL = 0.1;
+
+/**
+ * The ground of each picked building as the drawing has it: the found room that is the house, or, where there is
+ * none, the house's own squares. A house open to the ground around it is no room of its own, and the ground must
+ * never stand in for it, however much of the square the house fills: hence the limit on what lies outside.
+ */
+export function cutRoomShapes(cut: SiteCut, layers: DungeonMapLayers, buildingIds: readonly string[]): Map<string, CutRoomShape> {
+  const spaces = deriveSpaces(layers);
+  const shapes = new Map<string, CutRoomShape>();
+  for (const building of cut.buildings) {
+    if (!buildingIds.includes(building.id)) continue;
+    const loops = buildingLoops(building, cut.size);
+    const own = canonicalCells(loops.flatMap((loop) => cellsInsideRing(loop)));
+    const inside = new Set(own);
+    const [best] = spaces
+      .filter((space) => space.cells.filter((cell) => !inside.has(cell)).length <= space.cells.length * ROOM_SPILL)
+      .map((space) => ({ space, score: jaccard(space.cells, own) }))
+      .filter(({ score }) => score >= ROOM_MATCH)
+      .sort((a, b) => b.score - a.score);
+    shapes.set(
+      building.id,
+      best
+        ? { cells: best.space.cells, vertices: best.space.outline, signature: best.space.signature }
+        : // Unsigned: the drawing never found this room, so a publish must not take it for one the drawing has lost.
+          { cells: own, vertices: loops.length === 1 ? loops[0] : null, signature: null },
+    );
+  }
+  return shapes;
 }

@@ -853,6 +853,13 @@ describe("GenerateMapView's year", () => {
     await flushPromises();
   }
 
+  /** Presses "Cut it" and answers the read of the square's buildings. */
+  async function cutIt(wrapper: ReturnType<typeof screen>, buildings: unknown[] = []) {
+    await button(wrapper, "Cut it").trigger("click");
+    env.replies.at(-1)!({ cutting: { cut: { size: 24, buildings } } });
+    await flushPromises();
+  }
+
   it("frames a cut inside the place its spot belongs to, and keeps it as a made place with its ground", async () => {
     // Bug: the tool not wired to the map, or the cut never reaching Keep.
     const wrapper = screen();
@@ -861,15 +868,18 @@ describe("GenerateMapView's year", () => {
     await button(wrapper, "Cut").trigger("click");
     await frame(wrapper, 300);
     expect(wrapper.text()).toContain("It goes inside Ashby.");
-    await button(wrapper, "Cut it").trigger("click");
+    await cutIt(wrapper, [{ id: "mill", name: "Mill", rings: [[[1, 1], [4, 1], [4, 4], [1, 4]]] }]);
+    await wrapper.get('[data-testid="cut-building-mill"]').trigger("click");
+    await button(wrapper, "Make the battle map").trigger("click");
     await flushPromises();
     await landWithView();
+    expect(wrapper.text()).toContain("1 room");
     expect(env.jobs.some((job) => (job.recipe.pins as { kind: string }[]).some((pin) => pin.kind === "cut"))).toBe(true);
     expect(await env.leave[0]({})).toBe(false);
     await button(wrapper, "Keep this map").trigger("click");
     const [asked] = env.keep.mock.calls[0] as unknown as [{ made: unknown[]; cut: (f: unknown) => Promise<unknown> }];
     expect(asked.made).toMatchObject([
-      { parent_id: "p", name: expect.stringContaining("Eel Lane"), cut: { squares: 24 }, target: { kind: "cut", at: [200, 0] } },
+      { parent_id: "p", name: expect.stringContaining("Eel Lane"), cut: { squares: 24, rooms: [{ buildingId: "mill", name: "Mill" }] }, target: { kind: "cut", at: [200, 0] } },
     ]);
     const ground = asked.cut({ cx: 200, cy: 0, squares: 24 });
     env.replies.at(-1)!({ cutting: { cut: { size: 24 } } });
@@ -882,8 +892,7 @@ describe("GenerateMapView's year", () => {
     await landWithView();
     await button(wrapper, "Cut").trigger("click");
     await frame(wrapper, 300);
-    await button(wrapper, "Cut it").trigger("click");
-    await flushPromises();
+    await cutIt(wrapper);
     await landWithView();
     await button(wrapper, "Remove").trigger("click");
     await flushPromises();

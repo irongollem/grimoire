@@ -5,7 +5,7 @@ import { canvasMeasure } from "@/cartographer/lib/annotationFit";
 import { useQueryClient } from "@tanstack/vue-query";
 import { allLibraryDressingQuery } from "@/cartographer/composables/useLibraryDressing";
 import { fetchLibraryPacks, LIBRARY_PACKS_KEY } from "@/cartographer/composables/useLibraryTilePacks";
-import { siteCutLayers } from "../lib/siteCut";
+import { cutRoomShapes, siteCutLayers } from "../lib/siteCut";
 import type { SiteCut } from "../lib/siteCut.types";
 import { resolveCutMaterials } from "../lib/siteCutMaterials";
 import { useCreateDungeonMap, useDeleteDungeonMap } from "./useDungeonMaps";
@@ -16,6 +16,8 @@ export interface SiteCutMap {
   name: string;
   campaignId: string | null;
   cut: SiteCut;
+  /** The buildings of the cut picked to be rooms of the place. */
+  buildingIds: readonly string[];
 }
 
 export function useSiteCutMaps() {
@@ -23,7 +25,8 @@ export function useSiteCutMaps() {
   const createMap = useCreateDungeonMap();
   const deleteMap = useDeleteDungeonMap();
 
-  async function create({ id, name, campaignId, cut }: SiteCutMap) {
+  /** Writes the map and answers the ground of each picked building, by its id. */
+  async function create({ id, name, campaignId, cut, buildingIds }: SiteCutMap) {
     const [packs, props] = await Promise.all([
       queryClient.ensureQueryData({ queryKey: [LIBRARY_PACKS_KEY], queryFn: fetchLibraryPacks }),
       queryClient.ensureQueryData(allLibraryDressingQuery),
@@ -32,7 +35,8 @@ export function useSiteCutMaps() {
     const layers = siteCutLayers(cut, materials, props, canvasMeasure(new OffscreenCanvas(1, 1).getContext("2d")!), () =>
       crypto.randomUUID(),
     );
-    return createMap.mutateAsync({ id, name, campaign_id: campaignId, layers, default_pack_id: materials.ground.pack_id });
+    await createMap.mutateAsync({ id, name, campaign_id: campaignId, layers, default_pack_id: materials.ground.pack_id });
+    return cutRoomShapes(cut, layers, buildingIds);
   }
 
   async function remove(id: string): Promise<void> {

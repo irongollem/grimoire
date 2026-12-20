@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { nextTick, ref } from "vue";
-import type { DungeonMap } from "@/types/dungeonMap.types";
+import type { CellKey, DungeonMap } from "@/types/dungeonMap.types";
 import type { DerivedStructure } from "@/cartographer/public/lib/structure.types";
 import type { PublishPlan } from "@/cartographer/lib/publish";
 
@@ -12,7 +12,9 @@ import type { PublishPlan } from "@/cartographer/lib/publish";
 // matters because the database guards look each parent up.
 
 const mocks = vi.hoisted(() => ({
-  plan: null as unknown as PublishPlan,
+  /** Null lets the real planPublish run. */
+  plan: null as PublishPlan | null,
+  placementHolders: null as unknown as { value: string[] },
   order: [] as string[],
   insertLocations: vi.fn(),
   insertRegions: vi.fn(),
@@ -76,13 +78,18 @@ vi.mock("@/lib/storage", () => ({
 }));
 vi.mock("@/lib/supabase", () => ({ getCurrentUser: () => mocks.user }));
 vi.mock("@/lib/queueEmbeddings", () => ({ queueEmbeddingsInBackground: mocks.embed }));
-vi.mock("@/cartographer/lib/publish", async (importActual) => ({
-  ...(await importActual<typeof import("@/cartographer/lib/publish")>()),
-  planPublish: () => mocks.plan,
-}));
+vi.mock("@/cartographer/lib/publish", async (importActual) => {
+  const actual = await importActual<typeof import("@/cartographer/lib/publish")>();
+  return { ...actual, planPublish: (input: Parameters<typeof actual.planPublish>[0]) => mocks.plan ?? actual.planPublish(input) };
+});
 vi.mock("@/cartographer/composables/usePublishedSites", () => ({ usePublishedSites: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/locations/useSiteDoors", () => ({ useSiteDoors: () => ({ data: ref([]) }) }));
-vi.mock("@/composables/locations/useSitePlacements", () => ({ useSitePlacements: () => ({ data: ref([]) }) }));
+vi.mock("@/composables/locations/useSitePlacements", () => ({
+  useSitePlacements: (ids: { value: string[] }) => {
+    mocks.placementHolders = ids;
+    return { data: ref([]) };
+  },
+}));
 vi.mock("@/composables/locations/useLocations", () => ({
   useAllLocations: () => ({ data: ref([]) }),
   useLocations: () => ({ data: ref([]) }),
@@ -118,12 +125,12 @@ const { useMapPublish } = await import("@/cartographer/composables/useMapPublish
 
 // An own trap id is a uuid; anything else reads as a library slug.
 const TRAP_UUID = "5b0e2f0e-8f7d-4d57-9a53-1d6f3a8f2c11";
-const space = (key: string) => ({ key, cells: [`${key},0`], signature: `sig-${key}`, outline: [[0, 0], [1, 0], [1, 1]] as [number, number][], nameSource: null });
+const space = (key: string) => ({ key, cells: [`${key},0` as CellKey], signature: `sig-${key}`, outline: [[0, 0], [1, 0], [1, 1]] as [number, number][], nameSource: null });
 const region = (id: string, spaceId: string) => ({ id, space_location_id: spaceId });
 
 function setup() {
   const publisher = useMapPublish({
-    map: () => ({ id: "map-1", rev: 7 }) as unknown as DungeonMap,
+    map: () => ({ id: "map-1", rev: 7, layers: {} }) as unknown as DungeonMap,
     runtimes: () => new Map(), dressing: () => new Map(), loadDressing: async () => new Map(),
     glyphs: () => ({}),
     structure: () => ({}) as unknown as DerivedStructure,
@@ -535,6 +542,58 @@ describe("useMapPublish.publish guards", () => {
     await publish();
     expect(mocks.updateRegions).toHaveBeenCalledTimes(1);
     expect(mocks.reconcile).toHaveBeenCalledTimes(1);
+  });
+});
+
+// A battle map cut from a town: the buildings are drawn, but only the picked ones are rooms.
+describe("useMapPublish on a rooms-on-ask map", () => {
+  const STRUCTURE: DerivedStructure = {
+    spaces: [{ ...space("s:a"), name: null }, { ...space("s:b"), name: null }],
+    ways: [{ edgeKey: "0,0:N", segment: [[0, 0], [1, 0]], kind: "door", fromKey: "s:a", toKey: "s:b" }],
+    stairs: [],
+    links: [{ cellKey: "s:a,0" as CellKey, spaceKey: "s:a", metadata: { trap_id: TRAP_UUID } }],
+  };
+
+  function cut(roomsOnAsk: boolean) {
+    const publisher = useMapPublish({
+      map: () => ({ id: "map-1", rev: 7, layers: { ...(roomsOnAsk && { roomsOnAsk: true }) } }) as unknown as DungeonMap,
+      runtimes: () => new Map(), dressing: () => new Map(), loadDressing: async () => new Map(),
+      glyphs: () => ({}),
+      structure: () => STRUCTURE,
+    });
+    publisher.targetSiteId.value = "site-1";
+    return publisher;
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.plan = null;
+    mocks.snapshot = SNAPSHOT;
+    mocks.user = { id: "user-1" };
+    mocks.failStandUpload = false;
+    mocks.emptyStandUpload = false;
+    for (const m of [mocks.updateDrawing, mocks.insertLocations, mocks.insertRegions, mocks.updateRegions, mocks.reconcile, mocks.insertDoors, mocks.updateDoors, mocks.insertPlacements, mocks.updatePlacements, mocks.updateLocation]) {
+      m.mockResolvedValue(undefined);
+    }
+  });
+
+  it("publishing makes no room, region or door of an unpicked building, and prepares its trap on the site", async () => {
+    const { publish, review } = cut(true);
+    await publish();
+    expect(review.value.error).toBeNull();
+    expect(mocks.insertLocations.mock.calls[0]![0]).toEqual([]);
+    expect(mocks.insertRegions.mock.calls[0]![0]).toEqual([]);
+    expect(mocks.insertDoors.mock.calls[0]![0]).toEqual([]);
+    expect(mocks.insertPlacements.mock.calls[0]![0]).toEqual([expect.objectContaining({ location_id: "site-1" })]);
+    expect(mocks.updateLocation).toHaveBeenCalledTimes(1);
+  });
+
+  // Without the site's own rows, the trap prepared on it last time looks missing and is prepared again.
+  it("reads the site's own placements back, on a map with or without rooms on ask", () => {
+    cut(true);
+    expect(mocks.placementHolders.value).toEqual(["site-1"]);
+    cut(false);
+    expect(mocks.placementHolders.value).toEqual(["site-1"]);
   });
 });
 

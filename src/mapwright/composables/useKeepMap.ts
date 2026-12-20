@@ -5,11 +5,13 @@
 import { ref } from "vue";
 import { useQueryClient } from "@tanstack/vue-query";
 import { useSiteCutMaps } from "@/cartographer/public/composables/useSiteCutMaps";
-import type { SiteCut } from "@/cartographer/public/lib/siteCut.types";
+import type { CutRoomShape, SiteCut } from "@/cartographer/public/lib/siteCut.types";
+import { upsertLocationMapRegions } from "@/composables/locations/useLocationMapRegions";
 import { useConfirm } from "@/composables/useConfirm";
 import { useImageUpload } from "@/composables/useImageUpload";
 import { LOCATIONS_QUERY_KEY, useCreateLocation, useDeleteLocation } from "@/composables/locations/useLocations";
 import { useToast } from "@/composables/useToast";
+import { childSpaceType } from "@/lib/locations/tiers";
 import { deleteLocalMap } from "@/lib/mapImport/localMedia";
 import { MAP_STILL_MAX_PX } from "@/lib/mapImport/mapStill";
 import { reportHandledError } from "@/lib/observability/sentry";
@@ -121,8 +123,9 @@ export function useKeepMap() {
 
   /**
    * Writes the made places, so that no pin of the map names a missing row, each cut's battle map before the place
-   * that names it. `mine` and `mineMaps` collect what to delete if the map is not written; an id goes in before
-   * its insert, which can land and still report a failure.
+   * that names it, then its rooms. `mine` and `mineMaps` collect what to delete if the map is not written; an id
+   * goes in before its insert, which can land and still report a failure. `half` holds the places whose rooms are
+   * not all written.
    */
   async function makePlaces(
     making: readonly MadePlace[],
@@ -130,8 +133,11 @@ export function useKeepMap() {
     campaignId: string | null,
     mine: string[],
     mineMaps: string[],
+    half: Set<string>,
   ) {
-    const known = making.filter((made) => remembered.has(made.id)).map((made) => made.id);
+    const known = making
+      .filter((made) => remembered.has(made.id))
+      .flatMap((made) => [made.id, ...(made.cut?.rooms.map((room) => room.id) ?? [])]);
     const there = new Set<string>();
     if (known.length > 0) {
       const { data, error } = await supabase.from("locations").select("id").in("id", known);
@@ -142,16 +148,45 @@ export function useKeepMap() {
       // One a kept map may pin is left as it is: its battle map may have been edited since.
       if (there.has(made.id) && remembered.get(made.id) !== "orphan") continue;
       const ground = cuts.get(made.id);
+      const rooms = made.cut?.rooms ?? [];
+      if (rooms.length > 0) half.add(made.id);
+      let shapes: ReadonlyMap<string, CutRoomShape> = new Map();
       if (made.cut && ground) {
         mineMaps.push(made.cut.mapId);
         // By its own id, so a Keep tried again rewrites the map instead of adding one.
-        await siteMaps.create({ id: made.cut.mapId, name: made.name, campaignId, cut: ground });
+        const buildingIds = rooms.map((room) => room.buildingId);
+        shapes = await siteMaps.create({ id: made.cut.mapId, name: made.name, campaignId, cut: ground, buildingIds });
       }
       mine.push(made.id);
-      if (there.has(made.id)) continue;
-      const { id, name, parent_id, location_type, era_start } = made;
-      const insert = { id, name, parent_id, location_type, era_start, campaign_id: campaignId };
-      await createPlace(made.cut ? { ...insert, source_map_id: made.cut.mapId } : insert);
+      if (!there.has(made.id)) {
+        const { id, name, parent_id, location_type, era_start } = made;
+        const insert = { id, name, parent_id, location_type, era_start, campaign_id: campaignId };
+        await createPlace(made.cut ? { ...insert, source_map_id: made.cut.mapId } : insert);
+      }
+      const location_type = childSpaceType(made.location_type);
+      for (const { id, name } of rooms) {
+        mine.push(id);
+        // Not a literal at the call: the hook's type leaves `id` out, and a room needs the one minted with the cut.
+        const room = { id, name, parent_id: made.id, location_type, campaign_id: campaignId };
+        if (!there.has(id)) await createPlace(room);
+      }
+      await upsertLocationMapRegions(
+        rooms.map((room) => {
+          const shape = shapes.get(room.buildingId)!;
+          return {
+            id: room.regionId,
+            site_location_id: made.id,
+            space_location_id: room.id,
+            region_role: "space" as const,
+            derived_from: "dm" as const,
+            label: null,
+            cells: shape.cells,
+            vertices: shape.vertices,
+            cell_signature: shape.signature,
+          };
+        }),
+      );
+      half.delete(made.id);
     }
   }
 
@@ -165,16 +200,30 @@ export function useKeepMap() {
     }
   }
 
-  /** The places first, as each names its map. */
+  /** False when it would not go; it is then remembered as left behind. */
+  async function unmakePlace(id: string): Promise<boolean> {
+    try {
+      await deletePlace(id);
+      remembered.delete(id);
+      return true;
+    } catch (error) {
+      remembered.set(id, "orphan");
+      reportHandledError(error, "mapwright:delete-unkept-place");
+      return false;
+    }
+  }
+
+  /** Each place's rooms before it, and every place before the maps, as each names its map. */
   async function unmake(making: readonly MadePlace[], ids: readonly string[], mapIds: readonly string[]) {
-    for (const id of ids) {
-      try {
-        await deletePlace(id);
-        remembered.delete(id);
-      } catch (error) {
-        remembered.set(id, "orphan");
-        reportHandledError(error, "mapwright:delete-unkept-place");
+    for (const made of making) {
+      if (!ids.includes(made.id)) continue;
+      let emptied = true;
+      for (const room of made.cut?.rooms ?? []) {
+        if (ids.includes(room.id) && !(await unmakePlace(room.id))) emptied = false;
       }
+      // A room that would not go keeps the place it is in.
+      if (emptied) await unmakePlace(made.id);
+      else remembered.set(made.id, "orphan");
     }
     // A place that would not go keeps its map: without it the place would stand with none.
     const needed = new Set(making.flatMap((made) => (made.cut && remembered.has(made.id) ? [made.cut.mapId] : [])));
@@ -215,6 +264,7 @@ export function useKeepMap() {
     cuts: ReadonlyMap<string, SiteCut>,
     mine: string[],
     mineMaps: string[],
+    half: Set<string>,
   ) {
     const drafts = new Set(making.map((made) => made.id));
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -224,7 +274,7 @@ export function useKeepMap() {
       if (attempt === 0 && making.length > 0) {
         while (question) await question;
         if (discarded) return null;
-        await makePlaces(making, cuts, request.place.campaign_id, mine, mineMaps);
+        await makePlaces(making, cuts, request.place.campaign_id, mine, mineMaps, half);
       }
       const pinned = new Set(row.map_pins.map((pin) => pin.child_location_id));
       const revealed = await partyPlaces(
@@ -277,6 +327,7 @@ export function useKeepMap() {
     let written = false;
     const mine: string[] = [];
     const mineMaps: string[] = [];
+    const half = new Set<string>();
     let making: MadePlace[] = [];
     try {
       if (replacesForeignPicture(request.place)) {
@@ -307,11 +358,15 @@ export function useKeepMap() {
         if (!made.cut) continue;
         if (!request.cut) throw new Error("This map cannot cut a battle map.");
         const [cx, cy] = made.target.at;
-        cuts.set(made.id, await request.cut({ cx, cy, squares: made.cut.squares }));
+        const ground = await request.cut({ cx, cy, squares: made.cut.squares });
+        const built = new Set(ground.buildings.map((building) => building.id));
+        const gone = made.cut.rooms.find((room) => !built.has(room.buildingId));
+        if (gone) throw new Error(`${gone.name} no longer stands on this battle map. Cut it again.`);
+        cuts.set(made.id, ground);
       }
       newUrl = await upload(new File([drawn.png], "map.png", { type: "image/png" }));
       if (!newUrl) throw new Error(uploadError.value ?? "The map could not be uploaded.");
-      const outcome = await write(request, newUrl, drawn, other ? null : request.oldView, making, cuts, mine, mineMaps);
+      const outcome = await write(request, newUrl, drawn, other ? null : request.oldView, making, cuts, mine, mineMaps, half);
       if (!outcome) return false;
       written = true;
       // The old picture is released by the server once the row stops naming it (#1422).
@@ -336,7 +391,8 @@ export function useKeepMap() {
       writing = false;
       // A place a kept map may pin stays: a spare place is a smaller harm than a pin naming none.
       if (!written && (mine.length > 0 || mineMaps.length > 0)) {
-        if (await landed(request.place.id, newUrl)) for (const id of mine) remembered.set(id, "kept");
+        // A place still short of a room is not done with, whatever became of the map: a Keep tried again finishes it.
+        if (await landed(request.place.id, newUrl)) for (const id of mine) remembered.set(id, half.has(id) ? "orphan" : "kept");
         else await unmake(making, mine, mineMaps);
       }
       keeping.value = false;

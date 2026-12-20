@@ -169,7 +169,7 @@ describe("making a tapped building a place", () => {
     ...house,
     id: "new-cut",
     target: { kind: "cut", id: "m1", landmark: null, name: null, at: [100, 100], rings: [[[60, 60], [140, 60], [140, 140], [60, 140]]] },
-    cut: { squares: 52, mapId: "m1" },
+    cut: { squares: 52, mapId: "m1", rooms: [] },
   };
 
   it("makes a cut over another place's pin (bug: the cut swallowed by the pin its square holds)", () => {
