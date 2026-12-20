@@ -8,6 +8,7 @@
 // dependencies: cells are drawn at 1:1 scale (BASE_TILE_SIZE px per cell), and
 // coarser only where a map that big would not fit (`bakePxPerCell`).
 
+import { canvasMeasure, fitLabel, labelFont, labelRoom, LABEL_SMALLEST } from "./annotationFit";
 import { BASE_TILE_SIZE, type PackCategory } from "../public/lib/packSchema";
 import { drawMapContent, offscreenMakeCanvas } from "./drawMap";
 import type { MapPass } from "../public/lib/drawFrame";
@@ -214,17 +215,18 @@ function renderToCanvas(
   if (pass === "ground") return canvas;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  const fontSize = Math.round(ts * 0.16);
-  ctx.font = `bold ${fontSize}px sans-serif`;
+  const measure = canvasMeasure(ctx);
   for (const [k, ann] of Object.entries(layers.annotation)) {
     if (!ann.text) continue;
     const [xs, ys] = k.split(",");
     const x = Number(xs), y = Number(ys);
     const px = dx(x), py = dy(y);
+    // A label a DM typed that no size fits is squeezed into the square at the smallest one.
+    ctx.font = labelFont(fitLabel(measure, ann.text, ts) ?? ts * LABEL_SMALLEST);
     ctx.fillStyle = "rgba(0,0,0,0.55)";
-    ctx.fillText(ann.text, px + ts / 2 + 1, py + ts / 2 + 1, ts - 8);
+    ctx.fillText(ann.text, px + ts / 2 + 1, py + ts / 2 + 1, labelRoom(ts));
     ctx.fillStyle = "rgba(255,240,180,0.95)";
-    ctx.fillText(ann.text, px + ts / 2, py + ts / 2, ts - 8);
+    ctx.fillText(ann.text, px + ts / 2, py + ts / 2, labelRoom(ts));
   }
 
   return canvas;

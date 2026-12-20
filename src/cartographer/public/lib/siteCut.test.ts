@@ -10,6 +10,8 @@ import { CUT_MATERIAL_PREFERENCE, resolveCutMaterials } from "./siteCutMaterials
 const materials = resolveCutMaterials(
   Object.values(CUT_MATERIAL_PREFERENCE).flat().map((pack_id) => ({ pack_id, pack_version: 2, status: "published" as const })),
 );
+/** A face half as wide as it is high. */
+const measure = (text: string, px: number) => (text.length * px) / 2;
 const PROPS: CutProp[] = [
   { id: "dressing_forest_oak", footprint_w: 2, footprint_h: 2 },
   { id: "dressing_well", footprint_w: 1, footprint_h: 1 },
@@ -18,7 +20,7 @@ const PROPS: CutProp[] = [
 function build(over: Partial<SiteCut>): DungeonMapLayers {
   let n = 0;
   const cut: SiteCut = { size: 12, surfaces: [], buildings: [], lines: [], trees: [], props: [], labels: [], ...over };
-  return siteCutLayers(cut, materials, PROPS, () => `k${n++}`);
+  return siteCutLayers(cut, materials, PROPS, measure, () => `k${n++}`);
 }
 
 const box = (x0: number, y0: number, x1: number, y1: number): CutPoint[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
@@ -161,10 +163,12 @@ describe("siteCutLayers", () => {
       labels: [
         { text: "Mill", at: [2.5, 2.5] },
         { text: "Chapel", at: [2.9, 2.1] },
+        // 15 letters fit once shrunk; 18 do not fit even at the smallest size.
         { text: "The Gilded Stag", at: [6, 6] },
+        { text: "Temple of the Dawn", at: [8, 8] },
         { text: "Well", at: [13, 1] },
       ],
     });
-    expect(layers.annotation).toEqual({ "2,2": { text: "Mill" } });
+    expect(layers.annotation).toEqual({ "2,2": { text: "Mill" }, "6,6": { text: "The Gilded Stag" } });
   });
 });

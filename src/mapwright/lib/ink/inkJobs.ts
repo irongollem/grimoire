@@ -224,6 +224,8 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
                 seed: recipe.seed,
                 cornerJitter: HAND_SPECS[options.hand].cornerJitter,
                 pins: recipe.pins,
+                decline: options.decline,
+                cause: options.cause,
               }),
             }
           : null;

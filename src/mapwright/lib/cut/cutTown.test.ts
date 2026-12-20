@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { cutTown } from "@/mapwright/lib/cut/cutTown";
-import { METRES_PER_SQUARE, type CutFrame } from "@/mapwright/lib/cut/frame";
+import { frameOrigin, METRES_PER_SQUARE, type CutFrame } from "@/mapwright/lib/cut/frame";
+import type { SiteCut } from "@/cartographer/public/lib/siteCut.types";
+import { houseState, gapSkips } from "@/mapwright/lib/ink/declineBuildings";
 import { cornered } from "@/mapwright/lib/ink/inkGeometry";
 import { TEST_SEED, testTown } from "@/mapwright/lib/ink/testTown";
-import { ROAD_WIDTHS, type TownModel, type TownRecipe } from "@/mapwright/public/town";
+import { ROAD_WIDTHS, type TownModel, type TownRecipe, type Wall } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
 
 const SIDE = METRES_PER_SQUARE;
@@ -117,5 +119,46 @@ describe("cutTown", () => {
   it("does not repeat a water ring's first point (bug: an edge of no length reaches the builder)", () => {
     const ring = cut(testTown(), around(0, 95)).cut.surfaces.find((s) => s.kind === "water")!.rings[0];
     expect(ring[ring.length - 1]).not.toEqual(ring[0]);
+  });
+});
+
+describe("cutTown of a fallen town", () => {
+  const town = testTown();
+  const whole = around(10, 0);
+  const of = (decline: "ruined" | "abandoned") =>
+    cutTown(town, 1, whole, { seed: TEST_SEED, cornerJitter: 0, pins: [], decline }).cut;
+  const timber = (made: SiteCut) => made.lines.filter((l) => l.material === "timber" && l.type === "wall");
+  const shells = (decline: "ruined" | "abandoned") => town.buildings.filter((house) => houseState(decline, house.id) === "shell");
+
+  it.each(["ruined", "abandoned"] as const)("cuts no floor and no door for a house that is a shell on the %s drawing (bug: a fallen town cut intact)", (decline) => {
+    const fallen = shells(decline);
+    expect(fallen.length).toBeGreaterThan(0);
+    const houses = of(decline).buildings.filter((b) => b.name === "House" || b.name === "Farmhouse");
+    expect(houses).toHaveLength(town.buildings.length - fallen.length);
+  });
+
+  it("opens a shell that lost no edge at its door (bug: a sealed room with no way in)", () => {
+    const house = town.buildings[0];
+    const ring = house.parts[0].ring;
+    const id = Array.from({ length: 200 }, (_, n) => `h${n}`).find((name) => houseState("ruined", name) === "shell" && !gapSkips("ruined", name, ring.length))!;
+    const alone = { ...town, buildings: [{ ...house, id, born: 0, parts: [house.parts[0]] }], landmarks: [], walls: [] };
+    const walls = timber(cutTown(alone, 1, whole, { seed: TEST_SEED, cornerJitter: 0, pins: [], decline: "ruined" }).cut);
+    expect(walls).toHaveLength(ring.length - 1);
+    // The edge left out is the one on the street: no wall has its middle at the lot's frontage side.
+    const front = town.lots.find((lot) => lot.id === house.lot)!.frontage;
+    const door = cells([[(front[0][0] + front[1][0]) / 2, (front[0][1] + front[1][1]) / 2]], frameOrigin(whole)[0], frameOrigin(whole)[1])[0];
+    const away = (a: readonly number[], b: readonly number[]) => Math.hypot((a[0] + b[0]) / 2 - door[0], (a[1] + b[1]) / 2 - door[1]);
+    const all = cells(ring, frameOrigin(whole)[0], frameOrigin(whole)[1]);
+    const nearest = Math.min(...all.map((from, k) => away(from, all[(k + 1) % all.length])));
+    expect(Math.min(...walls.map((wall) => away(wall.points[0], wall.points[1])))).toBeGreaterThan(nearest + 1e-6);
+  });
+
+  it("breaks the town wall where the drawing breaks it (bug: a ruin behind an unbroken wall)", () => {
+    const long: Wall = { id: "w", ring: 0, born: 0, kind: "stone", gates: [], towers: [], runs: [[[-40, 30], [40, 30]]] };
+    const length = (decline: "none" | "abandoned") =>
+      cutTown({ ...town, buildings: [], landmarks: [], walls: [long] }, 1, whole, { seed: TEST_SEED, cornerJitter: 0, pins: [], decline })
+        .cut.lines.reduce((sum, l) => sum + l.points.slice(1).reduce((s, p, k) => s + Math.hypot(p[0] - l.points[k][0], p[1] - l.points[k][1]), 0), 0);
+    expect(length("none")).toBeCloseTo(80 / SIDE, 6);
+    expect(length("abandoned")).toBeLessThan(length("none") - 1);
   });
 });

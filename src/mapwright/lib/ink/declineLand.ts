@@ -61,6 +61,9 @@ export function cutRun(run: readonly Point[], step: number): Point[][] {
   return out;
 }
 
+/** What deciding a fall needs of a draw. */
+type FallInput = Pick<DrawInput, "decline" | "cause" | "core">;
+
 export interface BrokenWall {
   /** What still stands, consecutive pieces carried on as one run. */
   runs: Point[][];
@@ -69,7 +72,7 @@ export interface BrokenWall {
 }
 
 /** A wall with the pieces that fell taken out; `falls` by piece id, and the pieces by a gate stand. */
-export function breakWall(input: DrawInput, wall: Wall): BrokenWall {
+export function breakWall(input: FallInput, wall: Wall): BrokenWall {
   const { decline } = input;
   const runs: Point[][] = [];
   const rubble: Point[] = [];
@@ -133,7 +136,7 @@ export function rubbleOps(input: DrawInput, sink: OpSink, at: readonly Point[], 
 }
 
 /** Whether this bridge is broken: a span missing in the middle, a stump at each bank. */
-export function bridgeBroken(input: DrawInput, id: string, at: Point): boolean {
+export function bridgeBroken(input: FallInput, id: string, at: Point): boolean {
   return fallsAt(input.decline, input, `bridge:${id}`, RESISTANCE.bridge, at[0], at[1]);
 }
 

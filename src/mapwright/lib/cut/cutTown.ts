@@ -2,9 +2,15 @@
  * A square of a rolled town as plain geometry, for the Cartographer to draw (#1456 story 17). It reads the town as
  * the ink does at the same moment, in the frame's cells. Left out: fences, hedges, piers, quays, boats, mill wheels,
  * mounds, graves, cliffs, field strips, gatehouses, roofs and street names; and what only the drawing does to a
- * town (culture and decline).
+ * town's culture. Decline is taken as far as it changes what stands: the same houses, landmarks, wall pieces,
+ * towers and bridges fall as on the drawing. A fallen house or landmark is its walls with gaps, with no floor and
+ * no door; the Cartographer has no "broken wall" of its own. Faded roads and overgrowth are not cut.
  */
 import { stage } from "@/mapwright/lib/hash";
+import { causeOf, landmarkFalls, towerFalls } from "@/mapwright/lib/ink/decline";
+import { gapSkips, houseState, houseWhere } from "@/mapwright/lib/ink/declineBuildings";
+import { coreOf } from "@/mapwright/lib/ink/declineCore";
+import { breakWall, bridgeBroken } from "@/mapwright/lib/ink/declineLand";
 import { frameOrigin, METRES_PER_SQUARE, type CutFrame } from "@/mapwright/lib/cut/frame";
 import { cornered } from "@/mapwright/lib/ink/inkGeometry";
 import { unnamedPlaces } from "@/mapwright/lib/ink/unnamedPlaces";
@@ -15,6 +21,7 @@ import { roadRunsAt, townAt } from "@/mapwright/lib/town/view";
 import { direction } from "@/mapwright/lib/trig";
 import type { CutBuilding, CutLine, CutMaterial, CutPoint, CutSurface, CutSurfaceKind, SiteCut } from "@/cartographer/public/lib/siteCut.types";
 import { ROAD_CLASSES, ROAD_WIDTHS, TREE_KINDS, type Label, type Road, type TownModel, type TownRecipe, type Wall } from "@/mapwright/public/town";
+import type { Decline, DeclineCause } from "@/mapwright/public/ink";
 import type { Point, Seed } from "@/mapwright/public/types";
 
 export interface CutOptions {
@@ -22,6 +29,9 @@ export interface CutOptions {
   /** The drawing hand's `cornerJitter`, in metres. */
   cornerJitter: number;
   pins: TownRecipe["pins"];
+  /** How far the town has fallen, and why; absent is a town that stands. */
+  decline?: Decline;
+  cause?: DeclineCause;
 }
 
 export interface CutCounts {
@@ -190,10 +200,21 @@ const roundTower = ([x, y]: Point): Point[] =>
     }),
   );
 
+/** The edge of a ring whose middle is nearest a point; the first when there is none. */
+function nearestEdge(ring: readonly Point[], to: Point | null): number {
+  if (!to) return 0;
+  const away = ring.map(([x, y], i) => {
+    const [bx, by] = ring[(i + 1) % ring.length];
+    const [dx, dy] = [(x + bx) / 2 - to[0], (y + by) / 2 - to[1]];
+    return dx * dx + dy * dy;
+  });
+  return away.indexOf(Math.min(...away));
+}
+
 /** The last text in force: `townAt` has left one. */
 const textOf = (label: Label) => label.texts[label.texts.length - 1].text;
 
-export function cutTown(model: TownModel, t: number, frame: CutFrame, { seed, cornerJitter, pins }: CutOptions): CutAnswer {
+export function cutTown(model: TownModel, t: number, frame: CutFrame, { seed, cornerJitter, pins, decline = "none", cause }: CutOptions): CutAnswer {
   // What a place was made of goes nameless, as on the kept picture.
   const town = unnamedPlaces(townAt(model, t), pins);
   const [ox, oy] = frameOrigin(frame);
@@ -204,6 +225,8 @@ export function cutTown(model: TownModel, t: number, frame: CutFrame, { seed, co
   const cell = ([x, y]: Point): CutPoint => [(x - ox) / METRES_PER_SQUARE, (y - oy) / METRES_PER_SQUARE];
   const cells = (points: readonly Point[]) => points.map(cell);
   const wobbled = (ring: readonly Point[]) => cornered(ring, cornerJitter, seed);
+  const why = causeOf(decline, cause);
+  const fall = { decline, cause: why, core: why && coreOf(model) };
 
   const surfaces = new Map<string, CutSurface>();
   const surface = (kind: CutSurfaceKind, name: string): CutSurface => {
@@ -242,7 +265,11 @@ export function cutTown(model: TownModel, t: number, frame: CutFrame, { seed, co
     if (bridge.stages[bridge.stages.length - 1]?.kind !== "bridge") continue;
     const road = roads.get(bridge.road);
     const classes = road ? roadRunsAt(road, t).map((run) => ROAD_CLASSES.indexOf(run.roadClass)) : [];
-    stroke("street", "Bridges", [bridge.a, bridge.b], ROAD_WIDTHS[Math.max(1, ...classes)]);
+    const width = ROAD_WIDTHS[Math.max(1, ...classes)];
+    const along = (share: number): Point => [bridge.a[0] + (bridge.b[0] - bridge.a[0]) * share, bridge.a[1] + (bridge.b[1] - bridge.a[1]) * share];
+    // A broken bridge is a stub from each bank, the middle gone, as it is drawn.
+    const spans = bridgeBroken(fall, bridge.id, along(0.5)) ? [[0, 0.3], [0.7, 1]] : [[0, 1]];
+    for (const [from, to] of spans) stroke("street", "Bridges", [along(from), along(to)], width);
   }
   for (const body of town.water) {
     // The model repeats a ring's first point; the cut's rings are closed without it.
@@ -262,17 +289,33 @@ export function cutTown(model: TownModel, t: number, frame: CutFrame, { seed, co
     const at = door();
     buildings.push({ name, material, rings: parts.map((ring) => cells(wobbled(ring))), door: at && cell(at) });
   };
-  const lots = new Map(town.lots.map((lot) => [lot.id, lot]));
-  for (const house of town.buildings) {
-    const front = lots.get(house.lot)?.frontage;
-    building(house.use === "farm" ? "Farmhouse" : "House", "timber", house.parts.map((part) => part.ring), () =>
-      front ? [(front[0][0] + front[1][0]) / 2, (front[0][1] + front[1][1]) / 2] : null,
-    );
-  }
-
   const lines: CutLine[] = [];
   const line = (material: CutMaterial, type: CutLine["type"], points: readonly Point[]) => {
     for (const run of near(points, box)) lines.push({ material, type, points: cells(run) });
+  };
+  /**
+   * A fallen building: each part's walls less the edges that fell. A part that lost none of them loses the one
+   * nearest its door, so no ruin is a sealed room.
+   */
+  const ruin = (material: CutMaterial, id: (part: number) => string, parts: readonly Point[][], door: Point | null, holds?: number) =>
+    parts.forEach((ring, part) => {
+      const gaps = gapSkips(decline, id(part), ring.length, holds) ?? ring.map((_, i) => i === nearestEdge(ring, door));
+      const walls = wobbled(ring);
+      walls.forEach((from, i) => {
+        if (!gaps[i]) line(material, "wall", [from, walls[(i + 1) % walls.length]]);
+      });
+    });
+  const lots = new Map(town.lots.map((lot) => [lot.id, lot]));
+  for (const house of town.buildings) {
+    const front = lots.get(house.lot)?.frontage;
+    const parts = house.parts.map((part) => part.ring);
+    const door: Point | null = front ? [(front[0][0] + front[1][0]) / 2, (front[0][1] + front[1][1]) / 2] : null;
+    if (houseState(decline, house.id, houseWhere(fall, house)) === "shell") ruin("timber", () => house.id, parts, door);
+    else building(house.use === "farm" ? "Farmhouse" : "House", "timber", parts, () => door);
+  }
+
+  const standingTowers = (material: CutMaterial, towers: readonly Point[]) => {
+    for (const tower of towers) if (!towerFalls(decline, tower[0], tower[1])) line(material, "wall", roundTower(tower));
   };
   const props: SiteCut["props"] = [];
   const ways = town.roads.flatMap((road) => roadRunsAt(road, t).map((run) => run.points));
@@ -293,22 +336,24 @@ export function cutTown(model: TownModel, t: number, frame: CutFrame, { seed, co
     const parts = now.parts.filter((part) => part.born <= t && !NOT_BUILT.has(part.role)).map((part) => part.ring);
     const label = names.get(mark.id);
     const name = label ? textOf(label) : mark.kind.charAt(0).toUpperCase() + mark.kind.slice(1);
-    building(name, "stone", parts, () => nearestRoad(mark.at));
+    // 0.5: how well a fallen landmark's walls hold on the drawing.
+    if (landmarkFalls(decline, mark.id)) ruin("stone", (part) => `landmark:${mark.id}:${part}`, parts, nearestRoad(mark.at), 0.5);
+    else building(name, "stone", parts, () => nearestRoad(mark.at));
     if (now.enclosure) {
       const material = now.enclosure.kind === "curtain" ? "stone" : "timber";
       const gate = { at: sideByRoad(now.enclosure.ring, nearestRoad), width: WARD_GATE };
       for (const piece of atGates(wobbled(closedRing(now.enclosure.ring)), [gate])) line(material, piece.type, piece.points);
-      if (material === "stone") for (const tower of now.enclosure.towers) line(material, "wall", roundTower(tower));
+      if (material === "stone") standingTowers(material, now.enclosure.towers);
     }
   }
   for (const wall of town.walls) {
     const material = wall.kind === "stone" ? "stone" : "timber";
     const gates = wall.gates.map((gate) => ({ at: gate.at, width: gateWidth(model, t, gate) }));
-    for (const run of wall.runs) {
+    for (const run of decline === "none" ? wall.runs : breakWall(fall, wall).runs) {
       if (run.length < 2) continue;
       for (const piece of atGates(wobbled(run), gates)) line(material, piece.type, piece.points);
     }
-    if (material === "stone") for (const tower of wall.towers) line(material, "wall", roundTower(tower));
+    if (material === "stone") standingTowers(material, wall.towers);
   }
 
   const trees: SiteCut["trees"] = [];

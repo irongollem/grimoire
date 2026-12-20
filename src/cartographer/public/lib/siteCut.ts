@@ -2,6 +2,7 @@
  * A cut square (`siteCut.types.ts`) turned into an ordinary, editable Drawing (#1456 story 17): ground regions,
  * walls and doors, props and labels. All clipping to the square happens here.
  */
+import { fitLabel, type MeasureLabel } from "@/cartographer/lib/annotationFit";
 import { cutDoorIntoWall } from "@/cartographer/lib/doorCut";
 import { fitLoop } from "@/cartographer/lib/brushWalls";
 import { areaLoops } from "@/cartographer/lib/groundRaster";
@@ -29,9 +30,8 @@ const FIT = 0.06;
 const DOOR_WIDTH = 1;
 /** Walls shorter than this take a door only when a house has no longer one. */
 const DOOR_WALL_MIN = 0.6;
-/** A label is drawn inside one square (`renderMap`: bold, 0.16 of a square high, squeezed to fit), which holds about
- *  this many letters before they are squashed. */
-const LABEL_MAX = 10;
+/** The square a label is measured against: the size the published picture is normally lettered at. */
+const LABEL_SQUARE = 128;
 const EPS = 1e-6;
 
 const LINE_TYPE: Record<CutLine["type"], EdgeSegType> = { wall: "wall", door: "doorClosed", arch: "doorOpen" };
@@ -177,7 +177,13 @@ function placeProps(layers: DungeonMapLayers, cut: SiteCut, props: readonly CutP
   }
 }
 
-export function siteCutLayers(cut: SiteCut, materials: CutMaterials, props: readonly CutProp[], newKey: () => string): DungeonMapLayers {
+export function siteCutLayers(
+  cut: SiteCut,
+  materials: CutMaterials,
+  props: readonly CutProp[],
+  measure: MeasureLabel,
+  newKey: () => string,
+): DungeonMapLayers {
   const { size } = cut;
   const square: CutPoint[] = [[0, 0], [size, 0], [size, size], [0, size]];
   const entries: [string, GroundRegion][] = [[newKey(), region("Ground", materials.ground, 0, boundaryOf([square], materials.ground, newKey))]];
@@ -225,7 +231,7 @@ export function siteCutLayers(cut: SiteCut, materials: CutMaterials, props: read
 
   for (const { text, at } of cut.labels) {
     const [x, y] = [Math.floor(at[0]), Math.floor(at[1])];
-    if (x < 0 || y < 0 || x >= size || y >= size || text.length > LABEL_MAX) continue;
+    if (x < 0 || y < 0 || x >= size || y >= size || fitLabel(measure, text, LABEL_SQUARE) === null) continue;
     layers.annotation[cellKey(x, y)] ??= { text };
   }
   return layers;

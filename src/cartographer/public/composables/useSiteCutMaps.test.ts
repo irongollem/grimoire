@@ -26,6 +26,15 @@ function setup() {
 
 const packs = (ids: string[]) => ids.map((id) => ({ id, pack_id: id, pack_version: 4, status: "published" }));
 
+vi.stubGlobal(
+  "OffscreenCanvas",
+  class {
+    getContext() {
+      return { font: "", measureText: () => ({ width: 0 }) };
+    }
+  },
+);
+
 beforeEach(() => {
   fake.reset();
   fake.seed("library_tile_packs", packs(["forest", "sandy-ruins", "water", "wood-interior", "stone-dungeon"]));

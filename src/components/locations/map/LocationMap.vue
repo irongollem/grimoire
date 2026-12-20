@@ -89,27 +89,25 @@
             />
           </MapFrame>
 
-          <!-- Calibration chip (#868, frame 03) — a HUD overlay, not part of
-               MapFrame's own zoomed slot, so it stays put while the map pans. -->
-          <div v-if="showRegions && hasRegionContent && stack.frameCalibration" class="pointer-events-none absolute right-2 top-2 z-20">
+          <!--
+            The frame's top-right corner: HUD overlays outside MapFrame's zoomed
+            slot, so they stay put while the map pans. One row for both, so the
+            calibration chip (#868, frame 03) and whatever a caller adds never
+            cover each other. A caller that needs something fixed to the map's
+            OWN box (the Atlas pane's Edit map and map tools) renders it in this
+            slot rather than as a sibling of this whole component, which would
+            put it over the layer bar or tracing banner above the frame.
+          -->
+          <div class="pointer-events-none absolute left-2 right-2 top-2 z-30 flex flex-wrap items-center justify-end gap-1.5">
             <span
+              v-if="showRegions && hasRegionContent && stack.frameCalibration"
               class="pointer-events-auto flex items-center gap-1 rounded-full border border-border bg-card/90 px-2.5 py-1 text-caption-sm text-muted-foreground shadow-sm backdrop-blur-sm"
             >
               <IconRuler class="h-3 w-3 shrink-0" aria-hidden="true" />
               {{ calibrationCellsWide(stack.frameCalibration) }} cells · 5 ft · origin {{ originCell(stack.frameCalibration).x }},{{ originCell(stack.frameCalibration).y }}
             </span>
+            <slot name="frame-overlay" />
           </div>
-
-          <!--
-            A caller that needs to overlay something fixed to the map's OWN
-            box — the Atlas pane's "Up to <parent>" control (S6) — renders it
-            here rather than as a sibling of this whole component. Sibling
-            positioning is what put that control over the layer bar/tracing
-            banner once this component started rendering chrome above the
-            frame: this slot sits exactly where the calibration chip does, so
-            it tracks the map regardless of what renders above it.
-          -->
-          <slot name="frame-overlay" />
         </div>
 
         <SiteMapLegend
