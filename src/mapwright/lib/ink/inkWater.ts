@@ -4,6 +4,7 @@
  * three dashed waterlines for the ruled hand, scattered ripples (dense near the banks) for the quill.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
+import { coveredBy, uncovered } from "@/mapwright/lib/ink/confluence";
 import { insideRings, isDraft, nestedWinding, openRing, pathLength, pointAlong, touches, viewRect } from "@/mapwright/lib/ink/inkGeometry";
 import { freezeOf, iceSheet, type Freeze } from "@/mapwright/lib/ink/frostWater";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
@@ -17,6 +18,7 @@ import type { Rect } from "@/mapwright/public/types";
 import type { Point } from "@/mapwright/public/types";
 
 const RIPPLE = stage("ink.water.ripple");
+const REEDS = stage("ink.water.reeds");
 const CRACK = stage("ink.water.crack");
 const FLECK = stage("ink.water.fleck");
 const FROST = stage("ink.water.frost");
@@ -59,7 +61,12 @@ export function washWater(input: DrawInput): void {
     // Not smoothed: a ring clipped to the sheet has long straight edges, and cutting their corners would
     // show paper in the corners of a sea.
     const shape = shapeOf(rings.map((ring) => sheet.ring(ring, 0)), true);
+    // Where another river covers its shore, the pigment does not pool: the two waters are one.
+    const shores = body.kind === "river" ? shoresOf(rings, town.bounds) : [];
+    const open = uncovered(shores, coveredBy(town.water, body));
+    const mouth = open.reduce((n, line) => n + line.length, 0) < shores.reduce((n, line) => n + line.length, 0);
     brush.wash(shape, {
+      ...(mouth && { rimAlong: shapeOf(open.map((line) => sheet.ring(line, 0)), false) }),
       id: `water:${body.id}`,
       pigment: "water",
       strength: WATER_STRENGTH,
@@ -102,6 +109,11 @@ function shoresOf(rings: readonly Point[][], bounds: Rect): Point[][] {
     if (run.length > 1) lines.push(run);
     return lines;
   });
+}
+
+/** The shore lines a body is inked along. */
+function shoreLines({ town }: DrawInput, body: WaterBody, area: readonly Point[][]): Point[][] {
+  return body.kind === "river" ? uncovered(shoresOf(area, town.bounds), coveredBy(town.water, body)) : body.banks;
 }
 
 interface Piece {
@@ -170,10 +182,10 @@ const HEAVIER: Record<Weight, Weight> = { 0: 1, 1: 2, 2: 3, 3: 3 };
  * sea's are its own, which leave out where a river runs in.
  */
 function bankLines(input: DrawInput, body: WaterBody): void {
-  const { town, sheet, hand, pen, mood } = input;
+  const { sheet, hand, pen, mood } = input;
   const rect = viewRect(sheet, 30);
   const area = waterArea(body);
-  const lines = body.kind === "river" ? shoresOf(area, town.bounds) : body.banks;
+  const lines = shoreLines(input, body, area);
   lines.forEach((bank, index) => {
     if (bank.length < 2 || !touches(rect, bank)) return;
     const line = chaikin(bank, 2);
@@ -214,14 +226,14 @@ function marginOf(body: WaterBody, sheet: Sheet): number {
  * lays no colour. Water that is already ice or lava, and every other season, has none.
  */
 function frozenBanks(input: DrawInput, body: WaterBody, sink: OpSink): void {
-  const { town, sheet, pen, mood } = input;
+  const { sheet, pen, mood } = input;
   if (mood.mood.season !== "winter" || mood.mood.water !== "water") return;
   const rect = viewRect(sheet, 30);
   const area = waterArea(body);
   if (!area.some((ring) => touches(rect, ring))) return;
   const clip = shapeOf(area.map((ring) => sheet.ring(ring, 0)), true);
   const margin = marginOf(body, sheet);
-  const lines = body.kind === "river" ? shoresOf(area, town.bounds) : body.banks;
+  const lines = shoreLines(input, body, area);
   lines.forEach((bank, index) => {
     if (bank.length < 2 || !touches(rect, bank)) return;
     const path = sheet.ring(chaikin(bank, 2), 0);
@@ -254,11 +266,11 @@ function frozenBanks(input: DrawInput, body: WaterBody, sink: OpSink): void {
  * line. The ice itself is `iceSheet`'s; this is the land's edge.
  */
 function dustedBanks(input: DrawInput, body: WaterBody, sink: OpSink, freeze: Freeze): void {
-  const { town, sheet, mood } = input;
+  const { sheet, mood } = input;
   const rect = viewRect(sheet, 30);
   const area = waterArea(body);
   const margin = marginOf(body, sheet);
-  const lines = body.kind === "river" ? shoresOf(area, town.bounds) : body.banks;
+  const lines = shoreLines(input, body, area);
   for (const bank of lines) {
     if (bank.length < 2 || !touches(rect, bank)) continue;
     const shape = shapeOf([sheet.ring(chaikin(bank, 2), 0)], false);
@@ -277,20 +289,22 @@ function waterlines(input: DrawInput, body: WaterBody): void {
   const half = body.course?.halfWidth;
   if (half && sheet.len((2 * half.reduce((sum, w) => sum + w, 0)) / half.length) < NARROW) return;
   const rect = viewRect(sheet, 30);
+  const covered = coveredBy(input.town.water, body, "marks");
   WATERLINES.forEach(({ at, dash, alpha }, index) => {
     // A frozen river keeps its middle line only; the others are the water moving.
     if (water === "ice" && index !== 1) return;
     const between = a.map(([x, y], i): Point => [lerp(x, b[i][0], at), lerp(y, b[i][1], at)]);
-    const line = chaikin(between, 2);
-    if (!touches(rect, line)) return;
-    pen.line(sheet.ring(line, hand.wobble), false, {
-      id: `waterline:${body.id}:${index}`,
-      weight: 0,
-      rgb: mood.waterInk,
-      // On lava these are the crust, dark and heavy.
-      alpha: water === "lava" ? Math.min(1, alpha + 0.3) : alpha,
-      dash: dash.map((metres) => Math.max(1.5, sheet.len(metres))),
-      key: keyAt(line[0][0], line[0][1], index),
+    uncovered([chaikin(between, 2)], covered).forEach((line, piece) => {
+      if (!touches(rect, line)) return;
+      pen.line(sheet.ring(line, hand.wobble), false, {
+        id: `waterline:${body.id}:${index}${piece > 0 ? `:${piece}` : ""}`,
+        weight: 0,
+        rgb: mood.waterInk,
+        // On lava these are the crust, dark and heavy.
+        alpha: water === "lava" ? Math.min(1, alpha + 0.3) : alpha,
+        dash: dash.map((metres) => Math.max(1.5, sheet.len(metres))),
+        key: keyAt(line[0][0], line[0][1], index),
+      });
     });
   });
 }
@@ -305,6 +319,7 @@ function ripples(input: DrawInput, body: WaterBody): void {
   const lengths = arcLengths(course.points);
   const total = lengths[lengths.length - 1];
   const count = Math.max(1, Math.floor(total / RIPPLE_STEP));
+  const covered = coveredBy(input.town.water, body, "marks");
   let segment = 0;
   for (let s = 0; s < count; s++) {
     const at = (total * (s + 0.5)) / count;
@@ -335,6 +350,7 @@ function ripples(input: DrawInput, body: WaterBody): void {
       const sway = 1.1 + 0.5 * roll(4);
       const px = sheet.x(mx);
       const py = sheet.y(my);
+      if (covered([mx, my])) return;
       const points: number[] = [];
       for (let j = -2; j <= 2; j++) {
         const bend = j % 2 === 0 ? 0 : j < 0 ? sway : -sway;
@@ -426,6 +442,44 @@ function surface(input: DrawInput, body: WaterBody, sink: OpSink, freeze: Freeze
 }
 
 /** Bank lines and the marks on the water; the pen is flushed to the ink layer at the end. */
+/** Metres between the clumps of reed along a lake's edge, and the share of places that have one. */
+const REED_STEP = 14;
+const REED_CHANCE = 0.6;
+/** Units: the height of a reed. */
+const REED = 4.5;
+
+/**
+ * The reeds of a lake the land hands the town, which is what tells it from the sea. None where the town has built
+ * on the water, or in the snows.
+ */
+function reeds(input: DrawInput, body: WaterBody): void {
+  const { town, sheet, pen, mood } = input;
+  if (body.kind !== "lake" || body.source !== "site" || freezeOf(input)) return;
+  const built = town.landmarks.map(({ at, radius }) => ({ at, reach: radius + 20 }));
+  for (const bank of body.banks) {
+    for (let i = 1; i < bank.length; i++) {
+      const [ax, ay] = bank[i - 1];
+      const [bx, by] = bank[i];
+      const count = Math.round(Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)) / REED_STEP);
+      for (let k = 0; k < count; k++) {
+        const x = ax + ((bx - ax) * (k + 0.5)) / count;
+        const y = ay + ((by - ay) * (k + 0.5)) / count;
+        if (!sheet.visible(x, y, 20) || rand01(sheet.seed, REEDS, quantise(x), quantise(y)) >= REED_CHANCE) continue;
+        if (built.some(({ at, reach }) => (at[0] - x) * (at[0] - x) + (at[1] - y) * (at[1] - y) < reach * reach)) continue;
+        const [px, py] = [sheet.x(x), sheet.y(y)];
+        for (const [j, lean] of [-2, 0, 2].entries()) {
+          pen.tick(px + lean * 0.8, py + 1, px + lean * 1.8, py - REED + Math.abs(lean), {
+            id: `reed:${quantise(x)}_${quantise(y)}:${j}`,
+            weight: 0,
+            rgb: mood.waterInk,
+            key: keyAt(x, y, 60 + j),
+          });
+        }
+      }
+    }
+  }
+}
+
 export function inkWater(input: DrawInput, sink: OpSink): void {
   const { town, hand, pen } = input;
   const draft = isDraft(input);
@@ -439,6 +493,7 @@ export function inkWater(input: DrawInput, sink: OpSink): void {
       }
     } else frozenBanks(input, body, sink);
     bankLines(input, body);
+    reeds(input, body);
     surface(input, body, sink, freeze);
     // A frozen river does not flow: no waterlines, no ripples.
     if (freeze) continue;

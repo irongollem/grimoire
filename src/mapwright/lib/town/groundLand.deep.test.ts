@@ -45,6 +45,19 @@ describe("makeGround land", () => {
     }
   }, 60_000);
 
+  it("finds crags in mountains, with a face no house takes, and none in lowland", () => {
+    const mountains = makeGround(recipe({ land: { form: "mountains" } }));
+    expect(mountains.crags.length).toBeGreaterThan(0);
+    // Just to the right of travel from a crest's middle is its face.
+    const { points } = mountains.crags[0];
+    const i = Math.floor(points.length / 2);
+    const [ax, ay] = points[i - 1];
+    const [bx, by] = points[i];
+    const run = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
+    expect(mountains.cliff((ax + bx) / 2 - ((by - ay) / run) * 6, (ay + by) / 2 + ((bx - ax) / run) * 6)).toBe(true);
+    expect(makeGround(recipe()).crags).toEqual([]);
+  });
+
   it("rolls the ground for hills, and more for mountains, which also rise from the river's valley", () => {
     const flat = spreadOf(heights(recipe()));
     const hills = spreadOf(heights(recipe({ land: { form: "hills" } })));

@@ -20,7 +20,7 @@
       :aria-busy="busy"
     >
       <canvas
-        v-show="ready"
+        v-show="ready || sketching"
         ref="canvas"
         width="1600"
         height="1131"
@@ -28,9 +28,10 @@
         role="img"
         :aria-label="`Rolled map of ${placeName}`"
       />
-      <slot name="layers" />
-      <LoadingSpinner v-if="!ready && !failure" :message="surveying" />
-      <div v-if="ready && busy" class="pointer-events-none absolute top-3 left-3">
+      <!-- The marks belong to the picture, not to a sketch of the next one. -->
+      <div v-show="!sketching" class="contents"><slot name="layers" /></div>
+      <LoadingSpinner v-if="!ready && !sketching && !failure" :message="surveying" />
+      <div v-if="(ready || sketching) && busy" class="pointer-events-none absolute top-3 left-3">
         <BannerLoader class="h-8" />
       </div>
       <div
@@ -117,6 +118,8 @@ defineProps<{
   backTo: RouteLocationRaw;
   /** A picture has landed. */
   ready: boolean;
+  /** The canvas shows the map growing, ahead of its picture. */
+  sketching?: boolean;
   busy: boolean;
   /** Why the last drawing failed. */
   failure: string | null;

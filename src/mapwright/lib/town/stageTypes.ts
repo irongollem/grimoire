@@ -5,6 +5,7 @@
  * The stages in order: ground, site, landmarks, arterials, settlement, wall contours, streets, gates, buildings,
  * then the clock, then grading, locks, blocks, wards, outskirts and names.
  */
+import type { Cliff } from "@/mapwright/lib/strokes";
 import type { Course } from "@/mapwright/lib/strokes";
 import type { Tuning } from "@/mapwright/lib/town/params";
 import type {
@@ -35,6 +36,10 @@ export interface Ground {
   brushedForest(x: number, y: number): boolean;
   /** Whether a spot is on a brushed cliff's face: nothing is laid there, and a road crosses only by a stair. */
   cliff(x: number, y: number): boolean;
+  /** The crests nobody painted, where hills or mountains drop sharply. The brushed ones are the recipe's. */
+  crags: readonly Cliff[];
+  /** Hills or mountains, the land forms whose slopes shape the town. */
+  hilly: boolean;
   /** Metres to the nearest water's edge, 0 or less in water, Infinity when there is none. */
   waterGap(x: number, y: number): number;
   /** Which bank of the main river: 1 or -1, and 1 where there is no river. */

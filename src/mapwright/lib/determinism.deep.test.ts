@@ -72,10 +72,10 @@ const PINNED_LAND_7 = {
   realms: 2504546921,
   passes: 2808065244,
   ruins: 2166136261,
-  hamlets: 4152967253,
-  tracks: 481861018,
+  hamlets: 3212495962,
+  tracks: 1447832527,
   fields: 527490070,
-  brooks: 2231552420,
+  brooks: 718366414,
 };
 const PINNED_LAND_11 = {
   height: 2308463589,
@@ -90,10 +90,10 @@ const PINNED_LAND_11 = {
   realms: 4091900764,
   passes: 12363374,
   ruins: 2166136261,
-  hamlets: 2164134111,
-  tracks: 2486788510,
-  fields: 2304928541,
-  brooks: 3768798697,
+  hamlets: 334939435,
+  tracks: 2251379927,
+  fields: 989444035,
+  brooks: 681018746,
 };
 
 describe("Mapwright draws the same land everywhere", () => {

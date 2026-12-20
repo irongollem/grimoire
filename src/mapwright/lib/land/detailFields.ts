@@ -9,8 +9,9 @@ import { inLake } from "@/mapwright/lib/land/lakes";
 import { lockedHeight } from "@/mapwright/lib/land/detailCoast";
 import { densityAt, DETAIL_LOD, FIELDS_FULL, FIELDS_WIDTH } from "@/mapwright/lib/land/detailParams";
 import type { LandGround } from "@/mapwright/lib/land/ground";
+import { regionShape, type RegionShape } from "@/mapwright/lib/land/regionShape";
 import { direction } from "@/mapwright/lib/trig";
-import type { LandField, LandGrid, LandModel, LandSettlement } from "@/mapwright/public/land";
+import type { LandField, LandModel, LandSettlement } from "@/mapwright/public/land";
 import type { Point, Rect, Seed } from "@/mapwright/public/types";
 
 const PLAN = stage("land.field.plan");
@@ -40,9 +41,9 @@ const FIELD_LAG = 0.02;
 const GOOD = new Set([BIOME_INDEX.grass, BIOME_INDEX.steppe, BIOME_INDEX.savanna]);
 
 /** Whether ground can be worked: land (by the base's coast), open, not steep, and a biome that grows crops or grass. */
-export function good(base: LandGrid, ground: LandGround, x: number, y: number): boolean {
+export function good(shape: RegionShape, ground: LandGround, x: number, y: number): boolean {
   const s = ground.sample(x, y, DETAIL_LOD);
-  return lockedHeight(base, s.height, x, y) > 0 && s.ridge < STEEP && s.cover === 0 && GOOD.has(s.biome);
+  return lockedHeight(shape.height(x, y), s.height) > 0 && s.ridge < STEEP && s.cover === 0 && GOOD.has(s.biome);
 }
 
 export function fieldsOf(
@@ -60,6 +61,7 @@ export function fieldsOf(
     (s) => s.tier <= 1 && s.x > rect.x0 - room && s.x < rect.x1 + room && s.y > rect.y0 - room && s.y < rect.y1 + room,
   );
   const out: LandField[] = [];
+  const shape = regionShape(model);
   for (const owner of owners) {
     // The hash wants whole numbers: a settlement's own position, rounded to the metre.
     const rx = Math.round(owner.x);
@@ -72,7 +74,7 @@ export function fieldsOf(
       const [dx, dy] = direction(((k % 3) + rand01(seed, PLAN, rx, ry, 1 + k)) * ((2 * Math.PI) / 3));
       const cx = owner.x + dx * ring;
       const cy = owner.y + dy * ring;
-      if (!good(model.grid, ground, cx, cy) || inLake(model.lakes, cx, cy)) continue;
+      if (!good(shape, ground, cx, cy) || inLake(model.lakes, cx, cy)) continue;
       const grow = pasture ? PASTURE_GROWTH : 1;
       const long = (HALF_LONG + HALF_LONG * rand01(seed, SHAPE, rx, ry, k)) * grow;
       const short = (HALF_SHORT + HALF_SHORT * rand01(seed, SHAPE, rx, ry, 100 + k)) * grow;

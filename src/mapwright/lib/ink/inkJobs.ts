@@ -4,13 +4,17 @@
  */
 import { createLandHalf, type LandRenderJob, type LandRenderResult } from "@/mapwright/lib/ink/land/landJobs";
 import { MAX_PIXELS } from "@/mapwright/lib/ink/pixels";
+import { cutTown, type CutAnswer } from "@/mapwright/lib/cut/cutTown";
+import type { CutFrame } from "@/mapwright/lib/cut/frame";
 import { createFontLoader } from "@/mapwright/lib/ink/fontFiles";
 import { cssFont } from "@/mapwright/lib/ink/raster";
 import { renderScene, type CanvasLike, type LayerCache, type MakeCanvas, type RenderCtx } from "@/mapwright/lib/ink/render";
 import { buildScene } from "@/mapwright/lib/ink/scene";
+import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
 import { hitTown } from "@/mapwright/lib/ink/townHit";
 import { unnamedPlaces } from "@/mapwright/lib/ink/unnamedPlaces";
 import type { PlaceTarget } from "@/mapwright/lib/place/madePlace";
+import type { GrowthWatcher, TownSnapshot } from "@/mapwright/lib/town/growth";
 import { lockRing } from "@/mapwright/lib/town/locks";
 import type { InkScene, Quality, TextMeasurer } from "@/mapwright/lib/ink/types";
 import { cliffEdges } from "@/mapwright/lib/strokes";
@@ -40,14 +44,18 @@ export interface TownRenderJob {
   /** Null frames the town at the recipe's population. */
   view: View | null;
   /**
-   * "lock" and "hit" draw nothing: they take `lock`, or what stands at `hit`, from the town the job's recipe
-   * makes.
+   * "lock", "hit" and "cut" draw nothing: they take `lock`, what stands at `hit`, or the square `cut`, from the town
+   * the job's recipe makes. "closeup" is a picture of `view` that supersedes no drawing and is superseded by none,
+   * drawn on layers of its own.
    */
-  output: "bitmap" | "png" | "lock" | "hit";
+  output: "bitmap" | "png" | "closeup" | "lock" | "hit" | "cut";
   lock?: { id: string; ring: Point[] };
   hit?: { point: Point; slopMetres: number };
+  cut?: CutFrame;
   /** "draft" while a slider moves: ratio 1 and without the finest strokes. */
   quality?: Quality;
+  /** Tell how the town grows while it is generated. Nothing is told for a town already held. */
+  watch?: boolean;
 }
 
 /** A town or a land: told apart by `kind`. */
@@ -62,12 +70,19 @@ export interface InkEvent {
   phase: InkPhase;
 }
 
+export interface InkGrowth {
+  id: number;
+  snapshot: TownSnapshot;
+}
+
 export interface RenderResult {
   bitmap?: ImageBitmap;
   png?: Blob;
   lock?: TownLock;
   /** A "hit" job's answer: null where nothing stands. */
   hit?: PlaceTarget | null;
+  /** A "cut" job's answer. */
+  cutting?: CutAnswer;
   view: View;
   t: number;
   souls: number;
@@ -87,6 +102,7 @@ export interface InkRequest {
 
 export type InkReply =
   | InkEvent
+  | InkGrowth
   | { id: number; ok: true; result: AnyRenderResult }
   | { id: number; ok: false; message: string; superseded?: true; unsupported?: true };
 
@@ -95,7 +111,7 @@ export interface InkEnv {
   makeCanvas: MakeCanvas;
   loadFonts(hand: Hand, culture: Culture, texts?: readonly string[]): Promise<string[]>;
   measure: TextMeasurer;
-  generate(recipe: TownRecipe): TownModel;
+  generate(recipe: TownRecipe, watch?: GrowthWatcher): TownModel;
   generateLand(recipe: LandRecipe, lod?: number): LandModel;
   detailLand(model: LandModel, recipe: LandRecipe, view: View): LandDetail;
   toBitmap(canvas: CanvasLike): Promise<ImageBitmap>;
@@ -134,16 +150,16 @@ export function browserEnv(makeCanvas: MakeCanvas): InkEnv {
 }
 
 /** What the queue takes: a job of either kind, answered with the result of its kind. */
-export type InkRunner = ((job: RenderJob, onPhase?: (phase: InkPhase) => void) => Promise<AnyRenderResult>) & {
+export type InkRunner = ((job: RenderJob, onPhase?: (phase: InkPhase) => void, onGrowth?: GrowthWatcher) => Promise<AnyRenderResult>) & {
   /** Drops the kept models and layers; a job asked for afterwards is refused. */
   dispose?(): void;
 };
 
 /** What `createInkRunner` makes: the same, with each kind of job answered with its own result. */
 export interface TypedInkRunner extends InkRunner {
-  (job: TownRenderJob, onPhase?: (phase: InkPhase) => void): Promise<RenderResult>;
+  (job: TownRenderJob, onPhase?: (phase: InkPhase) => void, onGrowth?: GrowthWatcher): Promise<RenderResult>;
   (job: LandRenderJob, onPhase?: (phase: InkPhase) => void): Promise<LandRenderResult>;
-  (job: RenderJob, onPhase?: (phase: InkPhase) => void): Promise<AnyRenderResult>;
+  (job: RenderJob, onPhase?: (phase: InkPhase) => void, onGrowth?: GrowthWatcher): Promise<AnyRenderResult>;
   dispose(): void;
 }
 
@@ -155,9 +171,9 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
   const cache: LayerCache = { base: null, ink: null };
   let keys = { base: "", ink: "" };
 
-  function modelFor(key: string, recipe: TownRecipe): TownModel {
+  function modelFor(key: string, recipe: TownRecipe, watch?: GrowthWatcher): TownModel {
     const held = models.find((entry) => entry.key === key);
-    const model = held?.model ?? env.generate({ ...recipe, population: 0 });
+    const model = held?.model ?? env.generate({ ...recipe, population: 0 }, watch);
     // The budget follows what is held, whichever model is new: the oldest go until the rest fit (the newest stays).
     const kept = [...models.filter((entry) => entry.key !== key), { key, model }].slice(-MODELS_KEPT);
     let from = 0;
@@ -176,7 +192,7 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
     keys = { base: "", ink: "" };
   }
 
-  async function runTown(job: TownRenderJob, onPhase?: (phase: InkPhase) => void): Promise<RenderResult> {
+  async function runTown(job: TownRenderJob, onPhase?: (phase: InkPhase) => void, onGrowth?: GrowthWatcher): Promise<RenderResult> {
     const { recipe, options, size } = job;
     if (disposed) throw new Error("The renderer was stopped.");
     const fontsMissing = await env.loadFonts(options.hand, options.culture, [
@@ -186,20 +202,33 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
       ...options.pins.map((pin) => pin.label),
     ].filter((text): text is string => typeof text === "string"));
     if (disposed) throw new Error("The renderer was stopped.");
-    const modelKey = JSON.stringify({ ...recipe, population: 0 });
-    const model = modelFor(modelKey, recipe);
+    // A cut's pin only says where a battle map was taken from: it neither regrows the town nor widens the sheet.
+    const pins = recipe.pins.filter((pin) => pin.kind !== "cut");
+    const grown = { ...recipe, pins };
+    const modelKey = JSON.stringify({ ...grown, population: 0 });
+    const model = modelFor(modelKey, grown, job.watch ? onGrowth : undefined);
     onPhase?.("model");
 
     const t = bornForPopulation(recipe.population);
     const view = job.view ?? sheetFor(model, t, size.width / size.height, recipe.strokes, {
-        pins: recipe.pins,
+        pins,
         rings: recipe.locks.map((lock) => lock.ring),
       });
     const asked = job.lock
       ? { lock: lockRing(model, job.lock.id, job.lock.ring) }
       : job.hit
         ? { hit: hitTown(model, t, job.hit.point, job.hit.slopMetres) }
-        : null;
+        : job.cut
+          ? {
+              cutting: cutTown(model, t, job.cut, {
+                seed: recipe.seed,
+                cornerJitter: HAND_SPECS[options.hand].cornerJitter,
+                pins: recipe.pins,
+                decline: options.decline,
+                cause: options.cause,
+              }),
+            }
+          : null;
     if (asked) {
       const souls = populationAt(model, t);
       return {
@@ -224,8 +253,11 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
       base: JSON.stringify([drawn, options.paint]),
       ink: JSON.stringify([drawn, options.labels, options.furniture, options.units, options.pins, options.title]),
     };
-    if (next.base !== keys.base) cache.base = null;
-    if (next.ink !== keys.ink) cache.ink = null;
+    // A close-up is drawn beside the sheet's kept layers, which are still the sheet's afterwards.
+    const closeUp = job.output === "closeup";
+    const layers: LayerCache = closeUp ? { base: null, ink: null } : cache;
+    if (!closeUp && next.base !== keys.base) cache.base = null;
+    if (!closeUp && next.ink !== keys.ink) cache.ink = null;
 
     try {
       const scene = buildScene({
@@ -237,14 +269,15 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
         options,
         measure: env.measure,
         quality: job.quality,
-        cliffs: cliffEdges(recipe.strokes),
-        parts: { base: !cache.base, ink: !cache.ink },
+        cliffs: [...cliffEdges(recipe.strokes), ...model.crags],
+        parts: { base: !layers.base, ink: !layers.ink },
       });
       onPhase?.("scene");
-      const picture = renderScene(scene, cache, env.makeCanvas, ratio, onPhase);
-      keys = next;
+      const picture = renderScene(scene, layers, env.makeCanvas, ratio, onPhase);
+      if (!closeUp) keys = next;
       const souls = populationAt(model, t);
       const made = job.output === "png" ? { png: await env.toPng(picture) } : { bitmap: await env.toBitmap(picture) };
+      if (closeUp) for (const layer of [layers.base, layers.ink]) if (layer) layer.width = layer.height = 0;
       if (disposed) {
         made.bitmap?.close();
         throw new Error("The renderer was stopped.");
@@ -263,17 +296,17 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
       };
     } catch (error) {
       // A half-drawn layer must not be composed into the next picture.
-      release();
+      if (!closeUp) release();
       throw error;
     }
   }
 
-  function run(job: TownRenderJob, onPhase?: (phase: InkPhase) => void): Promise<RenderResult>;
+  function run(job: TownRenderJob, onPhase?: (phase: InkPhase) => void, onGrowth?: GrowthWatcher): Promise<RenderResult>;
   function run(job: LandRenderJob, onPhase?: (phase: InkPhase) => void): Promise<LandRenderResult>;
-  function run(job: RenderJob, onPhase?: (phase: InkPhase) => void): Promise<AnyRenderResult>;
-  function run(job: RenderJob, onPhase?: (phase: InkPhase) => void): Promise<AnyRenderResult> {
+  function run(job: RenderJob, onPhase?: (phase: InkPhase) => void, onGrowth?: GrowthWatcher): Promise<AnyRenderResult>;
+  function run(job: RenderJob, onPhase?: (phase: InkPhase) => void, onGrowth?: GrowthWatcher): Promise<AnyRenderResult> {
     if (disposed) return Promise.reject(new Error("The renderer was stopped."));
-    return job.kind === "render-land" ? land.run(job, onPhase) : runTown(job, onPhase);
+    return job.kind === "render-land" ? land.run(job, onPhase) : runTown(job, onPhase, onGrowth);
   }
   return Object.assign(run, {
     dispose() {
@@ -313,7 +346,11 @@ export function createInkQueue(run: InkRunner, post: (reply: InkReply) => void):
         continue;
       }
       try {
-        const result = await run(job, (phase) => post({ id, phase }));
+        const result = await run(
+          job,
+          (phase) => post({ id, phase }),
+          (snapshot) => post({ id, snapshot }),
+        );
         post({ id, ok: true, result });
       } catch (error) {
         post({ id, ok: false, message: error instanceof Error ? error.message : String(error) });

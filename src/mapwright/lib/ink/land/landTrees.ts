@@ -24,6 +24,7 @@ import { direction } from "@/mapwright/lib/trig";
 const WOOD = stage("ink.land.stamp.wood");
 const GLADE = stage("ink.land.stamp.glade");
 const LONE = stage("ink.land.stamp.lone");
+const LOBE = stage("ink.land.stamp.lobe");
 
 /** The canvas's tree cell is 11.5 of its units (4.6 km). */
 const WOOD_RULE: LevelRule = { cell: 11.5 * CANVAS_UNIT, levels: 5, minU: 3.5, fullU: 5.5, outU: 28, deadU: 46 };
@@ -37,10 +38,24 @@ const MOST_SIZE = 20;
 const LEAST_RADIUS = 1;
 /** Units of sheet in a row; the crowns of a row are drawn together. */
 export const ROW = 6;
-const RING = 12;
-
-/** A circle of `RING` points, as cos then sin. */
-const UNIT_RING: readonly number[] = Array.from({ length: RING }, (_, i) => direction((i / RING) * 2 * Math.PI)).flat();
+/**
+ * The crowns of a broad tree, seen from above on a unit circle: five to seven lobes, uneven, with a notch between each
+ * pair, as x then y. Made once and stamped, so a wood of thousands costs no more than it did.
+ */
+export const CROWNS: readonly (readonly number[])[] = Array.from({ length: 12 }, (_, v) => {
+  const lobes = 5 + (v % 3);
+  const at = (turn: number, reach: number): number[] => {
+    const [cos, sin] = direction(turn * 2 * Math.PI);
+    return [cos * reach, sin * reach];
+  };
+  return Array.from({ length: lobes }, (_, i) => {
+    const jitter = (k: number): number => rand01(v, LOBE, i, k) - 0.5;
+    const from = (i + 0.3 * jitter(0)) / lobes;
+    const span = 1 / lobes;
+    const out = 1.04 + 0.16 * jitter(1);
+    return [...at(from, 0.78), ...at(from + 0.24 * span, out), ...at(from + 0.7 * span, out + 0.08 * jitter(2))];
+  }).flat();
+});
 
 /** Metres: a glade's lattice cell. A region keeps its woods to stands, and between them the ground lies open. */
 const GLADE_CELL = 13_000;
@@ -85,23 +100,24 @@ export interface TreeRow {
   trees: Tree[];
 }
 
+/** Greener and a step darker than the meadow's wash, so a wood reads as a wood under every light. */
 const CROWN: Record<Kind, readonly [Rgb, Rgb]> = {
   broad: [
-    [174, 182, 134],
-    [161, 172, 124],
+    [134, 166, 92],
+    [118, 152, 82],
   ],
   fir: [
-    [154, 166, 122],
-    [142, 156, 114],
+    [104, 140, 90],
+    [92, 128, 80],
   ],
   jungle: [
-    [118, 156, 98],
-    [108, 146, 90],
+    [82, 142, 78],
+    [72, 130, 68],
   ],
 };
 const HOT_BROAD: readonly [Rgb, Rgb] = [
-  [143, 174, 120],
-  [132, 164, 108],
+  [108, 162, 92],
+  [96, 150, 82],
 ];
 
 function kindOf(cover: number, biome: number, warmth: number, ridge: number): Kind {
@@ -175,20 +191,17 @@ function crownShape(draw: LandDraw, t: Tree): { fill: number[]; outline: number[
     return { fill, outline: [...fill, x, top], trunk: [x, y, x, y + z * 0.5] };
   }
   const flat = draw.hand.tree === "disc";
-  const r = z * (flat ? 0.8 : t.kind === "jungle" ? 1 : 0.85);
+  const r = z * (flat ? 0.85 : t.kind === "jungle" ? 1 : 0.88);
   const cy = flat ? y : y - z * (elevation ? 1.15 : 0.95);
-  const fill: number[] = [];
-  for (let i = 0; i < RING; i++) {
-    // A crown is lumpy where the hand is, round where it is ruled.
-    const lump = flat ? 1 : 1 + (i % 2 === 0 ? 0.09 : -0.07) + (t.kind === "jungle" ? 0.08 * (i % 3) : 0);
-    fill.push(x + UNIT_RING[2 * i] * r * lump, cy + UNIT_RING[2 * i + 1] * r * lump);
-  }
+  const unit = CROWNS[Math.floor(t.h1 * CROWNS.length)];
+  const points = unit.length / 2;
+  const fill = unit.map((v, i) => (i % 2 === 0 ? x : cy) + v * r);
   if (flat) return { fill, outline: [...fill, fill[0], fill[1]], trunk: null };
   // The line leaves the crown's lower left open, where the canvas's arc left it.
-  const start = Math.floor(t.h1 * RING);
+  const start = Math.floor(t.h2 * points);
   const outline: number[] = [];
-  for (let n = 0; n <= RING - 3; n++) {
-    const i = (start + n) % RING;
+  for (let n = 0; n <= points - 4; n++) {
+    const i = (start + n) % points;
     outline.push(fill[2 * i], fill[2 * i + 1]);
   }
   const trunk = t.kind === "jungle" ? null : [x, cy + r * 0.8, x + z * 0.08, y + z * 0.7];
@@ -229,5 +242,5 @@ export function woodMass(draw: LandDraw, sink: OpSink): void {
   for (const { trees } of rows) for (const t of trees) if (!t.lone) discs.push(t.x, t.y, Math.min(t.z, MOST_SIZE * 0.62) * 2.3);
   if (discs.length === 0) return;
   const { season, light } = draw.mood.mood;
-  sink.push("wash", { t: "discs", xyr: Float32Array.from(discs), rgb: graded(light, greened(season, [138, 156, 104])), alpha: 0.22 });
+  sink.push("wash", { t: "discs", xyr: Float32Array.from(discs), rgb: graded(light, greened(season, [108, 146, 82])), alpha: 0.22 });
 }

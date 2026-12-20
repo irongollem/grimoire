@@ -106,6 +106,15 @@ describe("waterBodies", () => {
   });
 });
 
+describe("a lake the land hands the town", () => {
+  it("is a lake of the site even where it runs off the sheet, not the sea", () => {
+    // Bug: a great lake drawn and lettered as the sea, with no reeds and no harbour sized to a lake.
+    const window = sheet((_, r) => r <= 1);
+    const out = waterBodies({ courses: [], window, bounds: sheetBounds(window), proposedIds: none, siteIds: none, seaward: everywhere, inland: true, painted: [] });
+    expect(out.map((body) => [body.kind, body.source])).toEqual([["lake", "site"]]);
+  });
+});
+
 const filled = (area: Point[][], x: number, y: number) => area.filter((ring) => pointInRing(ring, x, y)).length % 2 === 1;
 
 describe("waterBodies area", () => {

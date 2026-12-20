@@ -11,6 +11,8 @@ import type { DungeonMap } from "@/types/dungeonMap.types";
 import type { DoorSegment } from "@/types/locationDoor.types";
 import { cellSignature } from "@/lib/map/cellSignature";
 import { doorSegment } from "@/lib/locations/doors";
+import { planPublish } from "@/cartographer/lib/publish";
+import type { LocationDoor } from "@/types/locationDoor.types";
 import { deriveStructure, structureDelta } from "./structure";
 import type { DerivedStructure, DerivedWay } from "./structure.types";
 
@@ -65,5 +67,22 @@ export function publishStaleness(
   if (!map || location.map_published_rev === null) return null;
   const behind = map.rev - location.map_published_rev;
   if (behind <= 0) return null;
-  return { behind, delta: structureDelta(before, deriveStructure(map)) };
+  const after = deriveStructure(map);
+  const delta = structureDelta(before, after);
+  if (!map.layers.roomsOnAsk) return { behind, delta };
+  // Rooms on ask: a space without a room is a choice the DM made, not a room the Atlas is missing, and a door of
+  // such a space is only drawing. What a publish would write is the plan's to say.
+  return { behind, delta: { ...delta, newSpaces: 0, newWays: plannedDoors(before, after) } };
+}
+
+/** The doors a rooms-on-ask publish would create, planned against what `structureFromSite` read off the Atlas. */
+function plannedDoors(before: DerivedStructure, after: DerivedStructure): number {
+  const regions = before.spaces.map(
+    (space) =>
+      ({ region_role: "space", space_location_id: space.key, cells: space.cells, cell_signature: space.signature }) as LocationMapRegion,
+  );
+  // Only the key decides whether a door is new.
+  const doors = before.ways.map((way) => ({ edge_key: way.edgeKey }) as LocationDoor);
+  const input = { siteId: "", derived: after, spaces: [], regions, doors, placements: [], roomsOnAsk: true };
+  return planPublish(input).summary.newDoors;
 }

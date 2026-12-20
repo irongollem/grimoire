@@ -8,7 +8,8 @@ import { isLand, nodeOf, onRiver } from "@/mapwright/lib/land/nodes";
 import { lockedHeight } from "@/mapwright/lib/land/detailCoast";
 import { DETAIL_LOD } from "@/mapwright/lib/land/detailParams";
 import { MOUNTAIN_RIDGE } from "@/mapwright/lib/land/sites";
-import type { LandGrid } from "@/mapwright/public/land";
+import { regionShape } from "@/mapwright/lib/land/regionShape";
+import type { LandModel } from "@/mapwright/public/land";
 
 const BASE_WORTH = 0.55;
 const RIVER_BONUS = 0.35;
@@ -18,9 +19,10 @@ const COLD_COST = 0.3;
 const DESERT_COST = 0.4;
 const COLD = 0.25;
 
-export function hamletQuality(grid: LandGrid, ground: LandGround, riverFlow: Float32Array, x: number, y: number): number {
+export function hamletQuality(model: LandModel, ground: LandGround, riverFlow: Float32Array, x: number, y: number): number {
+  const { grid } = model;
   const here = ground.sample(x, y, DETAIL_LOD);
-  if (lockedHeight(grid, here.height, x, y) <= 0 || here.ridge >= MOUNTAIN_RIDGE || here.biome === BIOME_INDEX.ice) return 0;
+  if (lockedHeight(regionShape(model).height(x, y), here.height) <= 0 || here.ridge >= MOUNTAIN_RIDGE || here.biome === BIOME_INDEX.ice) return 0;
   const node = nodeOf(grid, x, y);
   const river = onRiver(riverFlow, node);
   let worth = BASE_WORTH;

@@ -116,4 +116,25 @@ describe("publishStaleness", () => {
     expect(result?.behind).toBe(2);
     expect(result?.delta).toBeDefined();
   });
+
+  it("counts an unroomed building as a new room, except on a map that only makes rooms on ask", () => {
+    const floor = { "0,0": { floor: "stone" }, "1,0": { floor: "stone" } };
+    const drawn = (roomsOnAsk: boolean) =>
+      map({ rev: 4, layers: { ...emptyLayers(), floor, ...(roomsOnAsk && { roomsOnAsk: true as const }) } as unknown as DungeonMap["layers"] });
+    expect(publishStaleness({ map_published_rev: 3 }, drawn(false), before)?.delta.newSpaces).toBe(1);
+    expect(publishStaleness({ map_published_rev: 3 }, drawn(true), before)?.delta.newSpaces).toBe(0);
+  });
+
+  it("counts only the doors a rooms-on-ask publish would make (bug: every unpicked house's door counted)", () => {
+    const stone = { floor: "stone" };
+    // Two pairs of squares, each parted by a door; only the first square of the first pair is a room.
+    const floor = { "0,0": stone, "1,0": stone, "5,0": stone, "6,0": stone };
+    const door = (x: number) => ({ type: "doorClosed", a: [x, 1], b: [x, 0] });
+    const walls = { "1,0:W": door(1), "6,0:W": door(6) };
+    const atlas = structureFromSite([region({ cells: ["0,0"], space_location_id: "room" })], []);
+    const drawn = (roomsOnAsk: boolean) =>
+      map({ rev: 4, layers: { ...emptyLayers(), floor, walls, ...(roomsOnAsk && { roomsOnAsk: true as const }) } as unknown as DungeonMap["layers"] });
+    expect(publishStaleness({ map_published_rev: 3 }, drawn(false), atlas)?.delta.newWays).toBe(2);
+    expect(publishStaleness({ map_published_rev: 3 }, drawn(true), atlas)?.delta.newWays).toBe(1);
+  });
 });

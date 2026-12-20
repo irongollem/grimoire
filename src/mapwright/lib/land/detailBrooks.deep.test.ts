@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BROOKS_FULL, BROOKS_WIDTH, landDetail } from "@/mapwright/lib/land/detail";
-import { heightAt, landOf, rolledLand } from "@/mapwright/lib/land/landKit";
+import { landOf, rolledLand } from "@/mapwright/lib/land/landKit";
+import { regionModel, regionShape } from "@/mapwright/lib/land/regionShape";
 import { nearestOnPolyline } from "@/mapwright/lib/polyline";
 import type { LandRiver } from "@/mapwright/public/land";
 import type { View } from "@/mapwright/public/types";
@@ -51,13 +52,14 @@ describe("the brooks of a region", () => {
       expect(ends(brook, all), brook.id).toBe(true);
       expect(brook.sea === (brook.joins === undefined && brook.lake === undefined), brook.id).toBe(true);
       if (brook.joins !== undefined) {
-        const target = [...model.rivers, ...detail.brooks].find((r) => r.id === brook.joins);
+        const target = [...regionModel(model).rivers, ...detail.brooks].find((r) => r.id === brook.joins);
         expect(target, brook.id).toBeDefined();
         const [ex, ey] = brook.points[brook.points.length - 1];
         expect(nearestOnPolyline(target?.points ?? [], ex, ey).distance, brook.id).toBeLessThan(1);
       }
       // Never on the sea, bar the last point, which is where it meets the sea or a river's mouth.
-      for (const [x, y] of brook.points.slice(0, -1)) expect(heightAt(model.grid, x, y), brook.id).toBeGreaterThan(0);
+      const shape = regionShape(model);
+      for (const [x, y] of brook.points.slice(0, -1)) expect(shape.height(x, y), brook.id).toBeGreaterThan(0);
       // Flow grows downstream, so a head is where the least is carried.
       expect(brook.flow[0]).toBeLessThanOrEqual(brook.flow[brook.flow.length - 1]);
     }

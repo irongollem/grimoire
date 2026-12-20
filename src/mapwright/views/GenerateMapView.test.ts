@@ -1,7 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { reactive, ref } from "vue";
+import { reactive, ref, shallowRef, type Ref, type ShallowRef } from "vue";
 import GenerateMapView from "@/mapwright/views/GenerateMapView.vue";
 
 const env = vi.hoisted(() => ({
@@ -20,6 +20,18 @@ const env = vi.hoisted(() => ({
   discard: vi.fn(async () => false),
   placeRef: null as null | { value: unknown },
   route: null as null | { params: { id: string } },
+  above: null as unknown,
+  abovePending: false,
+  handoff: null as null | ShallowRef<unknown>,
+  handoffPending: null as null | Ref<boolean>,
+}));
+
+vi.mock("@/mapwright/composables/useTownHandoff", () => ({
+  useTownHandoff: () => ({
+    handoff: (env.handoff = shallowRef(env.above)),
+    pending: (env.handoffPending = ref(env.abovePending)),
+    error: ref(null),
+  }),
 }));
 
 vi.mock("vue-router", () => ({
@@ -118,9 +130,20 @@ beforeEach(() => {
   env.campaign = null;
   env.refetch.mockClear();
   env.discard.mockClear();
+  env.above = null;
+  env.abovePending = false;
 });
 
+const saved = {
+  maker: "town",
+  hand: "monk",
+  paint: "flat",
+  mood: { light: "dusk", season: "autumn", water: "lava" },
+  town: { seed: 77, population: 420, sprawl: 0.8, fortification: 0.1, greenery: 0.9, order: null, strokes: [], pins: [], locks: [] },
+};
+
 describe("GenerateMapView", () => {
+
   it("lets nothing be changed or kept before the first picture lands", async () => {
     const wrapper = screen();
     await flushPromises();
@@ -166,14 +189,6 @@ describe("GenerateMapView", () => {
     expect(wrapper.text()).toContain("No rolled map for this place");
     expect(env.replies).toHaveLength(0);
   });
-
-  const saved = {
-    maker: "town",
-    hand: "monk",
-    paint: "flat",
-    mood: { light: "dusk", season: "autumn", water: "lava" },
-    town: { seed: 77, population: 420, sprawl: 0.8, fortification: 0.1, greenery: 0.9, order: null, strokes: [], pins: [], locks: [] },
-  };
 
   it("reopens a saved map as saved, with its unit, and carries pins from the view it was drawn with", async () => {
     env.place = { ...town, map_url: "old", map_recipe: { ...saved, keptView: { cx: 1, cy: 2, width: 650 } }, map_scale: { unit: "km", distance: 1, a: { x: 0, y: 0 }, b: { x: 1, y: 0 } } };
@@ -765,5 +780,125 @@ describe("GenerateMapView's year", () => {
     await button(wrapper, "Reroll").trigger("click");
     await flushPromises();
     expect(population()).toBe(2800);
+  });
+
+  const above = { site: { roads: [{ bearing: 0 }] }, land: { form: "hills" }, greenery: 0.3, host: "Oakmere", seed: 4242 };
+
+  it("waits for the land before a first roll, which takes its ground and seed (bug: rolled before the land answered)", async () => {
+    env.abovePending = true;
+    const wrapper = screen();
+    await flushPromises();
+    expect(env.jobs).toHaveLength(0);
+    env.handoff!.value = above;
+    env.handoffPending!.value = false;
+    await flushPromises();
+    expect(env.jobs).toHaveLength(1);
+    expect(env.jobs[0].recipe).toMatchObject({ seed: 4242, greenery: 0.3, site: above.site, land: above.land });
+    expect(wrapper.text()).toContain("Shaped by Oakmere");
+    await land();
+    // Untouched is not unsaved work.
+    expect(await env.leave[0]({})).toBe(true);
+    expect(env.confirm).not.toHaveBeenCalled();
+  });
+
+  it("cuts a town loose from its land and follows it again (bug: the control changes only the line)", async () => {
+    env.above = above;
+    const wrapper = screen();
+    await flushPromises();
+    await land();
+    await button(wrapper, "Cut loose from Oakmere").trigger("click");
+    await flushPromises();
+    expect(env.jobs.at(-1)!.recipe.site).toEqual({ name: "Ashby" });
+    await land();
+    await button(wrapper, "Follow Oakmere again").trigger("click");
+    await flushPromises();
+    expect(env.jobs.at(-1)!.recipe.site).toEqual({ ...above.site, name: "Ashby" });
+  });
+
+  it("offers starting points only to a town that is not following its land", async () => {
+    env.above = above;
+    const wrapper = screen();
+    await flushPromises();
+    await land();
+    expect(wrapper.text()).not.toContain("Start from");
+    await button(wrapper, "Cut loose from Oakmere").trigger("click");
+    await flushPromises();
+    await land();
+    expect(wrapper.text()).toContain("Start from");
+  });
+
+  it("keeps a kept town's own seed and says when the land under it changed", async () => {
+    env.above = above;
+    env.place = { ...town, map_url: "old", map_recipe: saved };
+    const wrapper = screen();
+    await flushPromises();
+    expect(env.jobs[0].recipe).toMatchObject({ seed: 77, greenery: 0.9, site: above.site });
+    await land();
+    expect(wrapper.text()).toContain("map has changed here");
+  });
+
+  /** Frames a square with a tap at `x` CSS px on the cut pane, and answers what the card then asks the worker. */
+  async function frame(wrapper: ReturnType<typeof screen>, x: number) {
+    wrapper.get("canvas").element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 282.75 }) as DOMRect;
+    const pane = wrapper.get('[data-testid="cut-layer"]').element;
+    for (const type of ["pointerdown", "pointerup"]) {
+      pane.dispatchEvent(new PointerEvent(type, { pointerId: 1, button: 0, clientX: x, clientY: 141.375, bubbles: true }));
+    }
+    await flushPromises();
+    for (const [at, job] of env.jobs.entries()) {
+      const { output } = job as unknown as { output: string };
+      if (output === "cut") env.replies[at]({ cutting: { anchors: ["Eel Lane"], cut: { size: 24 } } });
+      if (output === "hit") env.replies[at]({ hit: null });
+    }
+    await flushPromises();
+  }
+
+  /** Presses "Cut it" and answers the read of the square's buildings. */
+  async function cutIt(wrapper: ReturnType<typeof screen>, buildings: unknown[] = []) {
+    await button(wrapper, "Cut it").trigger("click");
+    env.replies.at(-1)!({ cutting: { cut: { size: 24, buildings } } });
+    await flushPromises();
+  }
+
+  it("frames a cut inside the place its spot belongs to, and keeps it as a made place with its ground", async () => {
+    // Bug: the tool not wired to the map, or the cut never reaching Keep.
+    const wrapper = screen();
+    await flushPromises();
+    await landWithView();
+    await button(wrapper, "Cut").trigger("click");
+    await frame(wrapper, 300);
+    expect(wrapper.text()).toContain("It goes inside Ashby.");
+    await cutIt(wrapper, [{ id: "mill", name: "Mill", rings: [[[1, 1], [4, 1], [4, 4], [1, 4]]] }]);
+    await wrapper.get('[data-testid="cut-building-mill"]').trigger("click");
+    await button(wrapper, "Make the battle map").trigger("click");
+    await flushPromises();
+    await landWithView();
+    expect(wrapper.text()).toContain("1 room");
+    expect(env.jobs.some((job) => (job.recipe.pins as { kind: string }[]).some((pin) => pin.kind === "cut"))).toBe(true);
+    expect(await env.leave[0]({})).toBe(false);
+    await button(wrapper, "Keep this map").trigger("click");
+    const [asked] = env.keep.mock.calls[0] as unknown as [{ made: unknown[]; cut: (f: unknown) => Promise<unknown> }];
+    expect(asked.made).toMatchObject([
+      { parent_id: "p", name: expect.stringContaining("Eel Lane"), cut: { squares: 24, rooms: [{ buildingId: "mill", name: "Mill" }] }, target: { kind: "cut", at: [200, 0] } },
+    ]);
+    const ground = asked.cut({ cx: 200, cy: 0, squares: 24 });
+    env.replies.at(-1)!({ cutting: { cut: { size: 24 } } });
+    expect(await ground).toEqual({ size: 24 });
+  });
+
+  it("leaves the map alone once the cut tool is put away, and lets a waiting cut be removed", async () => {
+    const wrapper = screen();
+    await flushPromises();
+    await landWithView();
+    await button(wrapper, "Cut").trigger("click");
+    await frame(wrapper, 300);
+    await cutIt(wrapper);
+    await landWithView();
+    await button(wrapper, "Remove").trigger("click");
+    await flushPromises();
+    await landWithView();
+    expect(wrapper.text()).not.toContain("Waiting for Keep");
+    await button(wrapper, "Cut").trigger("click");
+    expect(wrapper.get('[data-testid="cut-layer"]').attributes("style")).toContain("pointer-events: none");
   });
 });

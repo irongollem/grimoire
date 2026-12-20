@@ -6,6 +6,7 @@
 // "vue". The view stays responsible for reading its refs each frame and
 // building the `MapRenderScene`.
 
+import { canvasMeasure, fitLabel, labelFont, labelRoom, LABEL_SMALLEST } from "./annotationFit";
 import type { PackCategory } from "@/cartographer/public/lib/packSchema";
 import { drawMapContent, offscreenMakeCanvas, renderShadowLayer } from "@/cartographer/lib/drawMap";
 import { gatherLightSources, newLightMaskCache, renderLightLayer } from "@/cartographer/lib/drawLights";
@@ -506,18 +507,19 @@ export function renderMap(scene: MapRenderScene): void {
   // Annotation layer — text labels centered in each cell
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
+  const measure = canvasMeasure(ctx);
   for (let y = minY; y <= maxY; y++) {
     for (let x = minX; x <= maxX; x++) {
       const ann = layers.annotation[cellKey(x, y)];
       if (!ann?.text) continue;
       const drawX = x * tilePx - viewportOffset.x;
       const drawY = y * tilePx - viewportOffset.y;
-      const fontSize = Math.max(9, Math.round(tilePx * 0.16));
-      ctx.font = `bold ${fontSize}px sans-serif`;
+      // Zoomed far out a label keeps a readable 9px, squeezed into its square.
+      ctx.font = labelFont(Math.max(9, fitLabel(measure, ann.text, tilePx) ?? tilePx * LABEL_SMALLEST));
       ctx.fillStyle = "rgba(0,0,0,0.55)";
-      ctx.fillText(ann.text, drawX + tilePx / 2 + 1, drawY + tilePx / 2 + 1, tilePx - 8);
+      ctx.fillText(ann.text, drawX + tilePx / 2 + 1, drawY + tilePx / 2 + 1, labelRoom(tilePx));
       ctx.fillStyle = "rgba(255,240,180,0.95)";
-      ctx.fillText(ann.text, drawX + tilePx / 2, drawY + tilePx / 2, tilePx - 8);
+      ctx.fillText(ann.text, drawX + tilePx / 2, drawY + tilePx / 2, labelRoom(tilePx));
     }
   }
 

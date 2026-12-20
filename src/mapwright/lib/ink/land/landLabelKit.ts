@@ -6,6 +6,7 @@
  * not fit is dropped.
  */
 import { HALO_WIDTH } from "@/mapwright/lib/ink/labels";
+import { shapeOf } from "@/mapwright/lib/ink/opList";
 import type { FontSet } from "@/mapwright/lib/ink/fonts";
 import { canvasScale } from "@/mapwright/lib/ink/land/landStampKit";
 import { mountainBoxes } from "@/mapwright/lib/ink/land/landMountains";
@@ -161,6 +162,27 @@ const REALM_BED = [{ width: 7, alpha: 0.34 }] as const;
 const bedsOf = (kind: LandLabelKind): readonly { width: number; alpha: number }[] =>
   kind === "realm" ? REALM_BED : kind === "place" || kind === "feature" || kind === "mark" ? BEDS : [];
 
+/** Letters this many font sizes apart or less are of one line, a space between words included. */
+const SAME_LINE = 2.5;
+
+/** The ground between each two neighbouring letters of a line, a quad as tall as the letters. */
+export function gapsOf(label: PlacedLabel): number[][] {
+  const out: number[][] = [];
+  for (let i = 1; i < label.glyphs.length; i++) {
+    const a = label.glyphs[i - 1];
+    const b = label.glyphs[i];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const size = label.font.size * a.scale;
+    // Ahead along the letter's own way, and not a line below it.
+    if (dx * a.cos + dy * a.sin > SAME_LINE * size || Math.abs(dy * a.cos - dx * a.sin) > 0.5 * size) continue;
+    const nx = -a.sin * size * 0.5;
+    const ny = a.cos * size * 0.5;
+    out.push([a.x + nx, a.y + ny, b.x + nx, b.y + ny, b.x - nx, b.y - ny, a.x - nx, a.y - ny]);
+  }
+  return out;
+}
+
 /**
  * The halo lifts the linework on the "ink" layer, so call this after everything else drawn there; the paint carries
  * on behind the letters, which go on "letters". A name of a place, a feature or a mark also gets a soft bed of paper
@@ -171,6 +193,11 @@ export function landLabelOps(placed: readonly PlacedLabel[], sink: OpSink, paper
     label.glyphs.map(({ ch, x, y, cos, sin, scale }) => ({ t: "glyph" as const, text: ch, font: label.font, x, y, cos, sin, scale, rgb: label.rgb }));
   for (const label of placed) {
     for (const glyph of glyphsOf(label)) sink.push("ink", { ...glyph, alpha: HALO_ALPHA, halo: HALO_WIDTH, erase: true });
+    // A realm's name is tracked wide, so its letters' halos leave gaps a border's dashes show through: close them.
+    if (label.kind === "realm") {
+      const gaps = gapsOf(label);
+      if (gaps.length) sink.push("ink", { t: "fill", shape: shapeOf(gaps, true), rgb: paper, alpha: HALO_ALPHA, erase: true });
+    }
     for (const { width, alpha } of bedsOf(label.kind as LandLabelKind)) for (const glyph of glyphsOf(label)) sink.push("letters", { ...glyph, rgb: paper, alpha, halo: width });
   }
   // After every bed of paper, so one name's halo never washes over another's letters.

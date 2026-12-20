@@ -196,18 +196,27 @@ function streetLabels(
   return lettered(seed, ways, stems, locked, introduced).labels;
 }
 
-function waterLabels(seed: Seed, water: readonly WaterBody[], riverName: string | undefined): Label[] {
+/** A river the site hands a town: its name, and where it comes onto the sheet, which is where its course starts. */
+type SiteRiver = { name?: string; enter: Point };
+
+/** Metres within which a course's end is a site river's own. */
+const SAME_END = 1;
+
+function waterLabels(seed: Seed, water: readonly WaterBody[], site: readonly SiteRiver[]): Label[] {
   const rivers = water.flatMap((body) => {
     if (body.kind !== "river" || !body.course || body.course.points.length === 0) return [];
     const { points, halfWidth } = body.course;
     const id = idAt("water:", points[0][0], points[0][1]);
     return [{ id, body: body.id, points, width: Math.max(...halfWidth) }];
   });
-  // The site's river name belongs to the widest river only.
   rivers.sort((a, b) => b.width - a.width || byText(a.id, b.id));
+  const endsAt = (points: readonly Point[], [x, y]: Point) =>
+    [points[0], points[points.length - 1]].some(([px, py]) => (px - x) * (px - x) + (py - y) * (py - y) <= SAME_END * SAME_END);
+  const own = rivers.map((river) => site.find((given) => endsAt(river.points, given.enter)));
+  // A river painted over the site's takes the main one's name: it is the town's river now.
+  const orphaned = site.length > 0 && !own.includes(site[0]) ? site[0].name : undefined;
   return rivers.map((river, rank) => {
-    const text =
-      rank === 0 && riverName !== undefined ? riverName : `River ${pick(RIVERS, seed, ST_RIVER, river.points[0])}`;
+    const text = own[rank]?.name ?? (rank === 0 ? orphaned : undefined) ?? `River ${pick(RIVERS, seed, ST_RIVER, river.points[0])}`;
     return label(river.id, "water", 80, river.body, [{ born: 0, text }], null, river.points);
   });
 }
@@ -227,7 +236,7 @@ function landmarkText(seed: Seed, landmark: Landmark, form: string): string {
     case "guildhall":
       return `${pick(GUILDS, key, ST_GUILD, at)} Guildhall`;
     case "docks":
-      return "The Quays";
+      return form === "landing" ? "The Landing" : form === "quay" ? "Fish Quay" : form === "harbour" ? "The Harbour" : "The Quays";
     case "well":
       return "The Well";
   }
@@ -633,7 +642,7 @@ function townName(seed: Seed): string {
 export function makeLabels(input: {
   seed: Seed;
   siteName?: string;
-  riverName?: string;
+  siteRivers?: readonly SiteRiver[];
   overrides?: Record<string, string>;
   /** The names locks hold, by label id (lockedNames). Under overrides, over generated text. */
   locked?: ReadonlyMap<string, Label["texts"]>;
@@ -658,7 +667,7 @@ export function makeLabels(input: {
   const name = input.siteName ?? townName(seed);
   const labels = [
     label("town", "town", 100, "town", [{ born: 0, text: name }], input.centre),
-    ...waterLabels(seed, input.water, input.riverName),
+    ...waterLabels(seed, input.water, input.siteRivers ?? []),
     ...streetLabels(seed, input.roads, input.stems, locked),
     ...landmarkLabels(seed, input.landmarks),
     ...squareLabels(input.squares, input.mainSquare, locked),

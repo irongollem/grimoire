@@ -7,9 +7,11 @@
         :key="entry.value"
         variant="outline"
         size="tile"
-        class="flex-1"
+        class="min-w-0 flex-1"
         :icon="entry.icon"
         :label="entry.label"
+        :aria-label="'name' in entry ? entry.name : undefined"
+        :tooltip="'name' in entry ? entry.name : undefined"
         :active="tool === entry.value"
         :aria-pressed="tool === entry.value"
         :disabled="disabled"
@@ -24,7 +26,7 @@
 /** Which mark the DM is making on the rolled map (#1456); one tool at a time, or none. */
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
-import { IconBrush, IconDraw, IconLock, IconLocation } from "@/lib/icons";
+import { IconBrush, IconDraw, IconLock, IconLocation, IconScissors } from "@/lib/icons";
 import type { MapTool } from "@/mapwright/lib/place/mapTool";
 
 const { disabled = false, tools } = defineProps<{
@@ -39,6 +41,8 @@ const TOOLS = [
   { value: "lock", label: "Lock", icon: IconLock },
   { value: "places", label: "Places", icon: IconLocation },
   { value: "draw", label: "Draw", icon: IconDraw },
+  // Five tiles share 300px on a 360px phone, too little for "Battle map".
+  { value: "cut", label: "Cut", name: "Battle map", icon: IconScissors },
 ] as const;
 
 const offered = computed(() => (tools ? TOOLS.filter((entry) => tools.includes(entry.value)) : TOOLS));

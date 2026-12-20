@@ -139,6 +139,8 @@ export function testTown(): TownModel {
   const templeAt: Point = [46, -36];
 
   const town: TownModel = {
+    crags: [],
+    hilly: false,
     metresPerUnit: 1,
     bounds: { x0: -240, y0: -180, x1: 240, y1: 180 },
     centre: [0, 0],

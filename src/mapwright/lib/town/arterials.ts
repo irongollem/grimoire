@@ -28,6 +28,7 @@ const JOIN_RAW = 0.5;
 /** A spoke passing this close to another road's vertex takes that vertex and stops. */
 const MERGE = 9;
 const LOD = 4;
+const HILL_TOLERANCE = 8;
 /** How far outside a reserve a bent road passes. */
 const BEND_CLEAR = 3;
 /** The id prefix of a great road to a locked block, and how near an old road it may stand and how near the old core. */
@@ -80,7 +81,9 @@ export function arterials(ctx: LandContext & { sited?: readonly TownLock[] }): {
     // Straight only if it keeps off a cliff's face: a road over one is routed, so it pays for the stair.
     const line = lineClear(straight, (x, y) => ok(x, y) && !ground.cliff(x, y))
       ? straight
-      : routeOnGround({ ground, from: frame.centre, to: b1, lod: LOD, blocked: blockedFrom(frame.centre) });
+      : (routeOnGround({ ground, from: frame.centre, to: b1, lod: LOD, blocked: blockedFrom(frame.centre) }) ??
+        // Hemmed in by what is claimed beside the landing: the only way over the river goes through it.
+        routeOnGround({ ground, from: frame.centre, to: b1, lod: LOD }));
     const bridgeId = idAt("art-bridge", crossing[0], crossing[1]);
     if (line) {
       const approach = idAt("art-stem", crossing[0], crossing[1]);
@@ -194,7 +197,8 @@ export function arterials(ctx: LandContext & { sited?: readonly TownLock[] }): {
 
   /** Thinned and rounded as the order slider says, but never so far that it enters water or a reserve. */
   function smooth(line: Point[], ok: (x: number, y: number) => boolean): Point[] {
-    const tolerance = lerp(6, 48, order);
+    // In hill country the line is thinned no further than keeps its doublings back.
+    const tolerance = ground.hilly ? Math.min(lerp(6, 48, order), HILL_TOLERANCE) : lerp(6, 48, order);
     // Rounding must not slant the road over a cliff's face, which the route crossed where it was cheapest.
     const face = metresOnFace(line, ground);
     for (const t of [tolerance, tolerance / 2, tolerance / 4, 0]) {

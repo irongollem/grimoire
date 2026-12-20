@@ -786,22 +786,23 @@ describe("angled and hidden walls", () => {
     expect(rec.strokeStyles).toContain("rgb(40,36,32)");
   });
 
-  it("draws an angled door as two posts and a leaf turned to the wall's angle", () => {
+  // Bug: the leaf was a dark bar in the wall's own tone, so a door on a slanted wall could not be seen.
+  it("draws an angled door with the pack's doorway and leaf, turned to the wall and as long as it", () => {
     const layers = emptyLayers();
     layers.walls.door = { ...ref, type: "doorClosed", a: [1, 1], b: [2, 2] };
     const { input: i, rec } = input(makeRuntime(PACK), { layers });
     drawMapContent(i);
-    expect(rec.rotates[0]).toBeCloseTo(Math.PI / 4);
-    expect(rec.fillRects).toHaveLength(1);
-    expect(rec.fillRects[0].w).toBeCloseTo(Math.SQRT2 * 128);
+    expect(rec.drawImages.map((d) => sourceOf(d)?.category)).toEqual(["doorwayH", "doorLeaf"]);
+    expect(rec.rotates).toEqual([Math.PI / 4]);
+    expect(rec.scales).toEqual([[Math.SQRT2, 1]]);
   });
 
-  it("swings an open angled door a quarter turn off the wall's line", () => {
+  it("swings an open angled door on its hinge", () => {
     const layers = emptyLayers();
-    layers.walls.door = { ...ref, type: "doorOpen", a: [1, 1], b: [3, 1] };
+    layers.walls.door = { ...ref, type: "doorOpen", a: [1, 1], b: [2, 1] };
     const { input: i, rec } = input(makeRuntime(PACK), { layers });
     drawMapContent(i);
-    expect(rec.rotates[0]).toBeCloseTo(Math.PI / 2);
+    expect(rec.rotates).toEqual([0, (80 * Math.PI) / 180]);
   });
 
   it("skips an angled wall that lies far outside the draw window", () => {
@@ -916,12 +917,12 @@ describe("angled walls get the wall texture (#1125, curved walls)", () => {
     expect(f.layers.some((l) => l.rec.drawImages.some((d) => d.src !== undefined))).toBe(true);
   });
 
-  it("keeps a door on an angled wall as posts and a leaf, with no ribbon", () => {
+  it("keeps a door on an angled wall as its own art, with no ribbon", () => {
     const layers = emptyLayers();
     layers.walls.door = { ...ref, type: "doorClosed", a: [1, 1], b: [2, 2] };
     const { input: i, rec } = input(art(), { layers });
     drawMapContent(i);
     expect(slices(rec)).toHaveLength(0);
-    expect(rec.fillRects).toHaveLength(1);
+    expect(rec.drawImages.map((d) => sourceOf(d)?.category)).toEqual(["doorwayH", "doorLeaf"]);
   });
 });

@@ -237,7 +237,10 @@ export function landGroundWash(input: LandWashInput): RasterImage | null {
           }
           if (alpha > 0 && share > 0) {
             const noise = wet ? (valueNoise2(seed, ZONE, mx / ZONE_WAVE, my / ZONE_WAVE) - 0.5) * 0.14 : 0;
-            const za = clamp01((alpha / share + (zoned === "filled" || alpha > 0 ? noise : 0)) * landness);
+            // In a region window a lake is land under its water, though the base's nodes there are under the sea: the
+            // tint fades as land nodes run out, where it would otherwise stop on the base lattice in squares.
+            const some = grid.lod < base.lod ? clamp01(2 * share) : 1;
+            const za = clamp01((alpha / share + (zoned === "filled" || alpha > 0 ? noise : 0)) * landness * some);
             // The zone is a wash of its own laid over the ground: "over", on straight colours.
             const out = za + la * (1 - za);
             if (out > 0) {

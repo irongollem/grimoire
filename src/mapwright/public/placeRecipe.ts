@@ -65,6 +65,11 @@ export interface TownMapRecipe {
   declineSince?: number;
   town: TownRecipe;
   /**
+   * The DM cut this town from the land above it (decision 12): it takes nothing from the land again. Absent, the
+   * next "Roll a map" reads the land, and `town.site` and `town.land` are its snapshot of the last Keep.
+   */
+  handoff?: "loose";
+  /**
    * A snapshot: the view the kept picture was drawn with. The pins in `map_pins` are fractions of that picture,
    * and a later generator may frame the same recipe differently.
    */
@@ -153,7 +158,7 @@ function parsePins(raw: unknown): Pin<TownRecipe["pins"][number]["kind"]>[] {
       seen.add(pin.id);
       return [{ ...rest, house }];
     }
-    const faces = isNumber(angle) && Math.abs(angle) <= MAX_BEARING && pin.kind !== "place" && pin.kind !== "market" && pin.kind !== "gate";
+    const faces = isNumber(angle) && Math.abs(angle) <= MAX_BEARING && pin.kind !== "place" && pin.kind !== "market" && pin.kind !== "gate" && pin.kind !== "cut";
     return [faces ? { ...rest, angle } : rest];
   });
 }
@@ -162,7 +167,7 @@ type River = NonNullable<TownSite["rivers"]>[number];
 type SiteRoad = NonNullable<TownSite["roads"]>[number];
 
 function isRiver(v: unknown): v is River {
-  return isObject(v) && isPoint(v.enter) && isPoint(v.leave) && isRadius(v.width, MAX_RIVER_WIDTH);
+  return isObject(v) && isPoint(v.enter) && isPoint(v.leave) && (v.via === undefined || isPoint(v.via)) && isRadius(v.width, MAX_RIVER_WIDTH);
 }
 
 function isSiteRoad(v: unknown): v is SiteRoad {
@@ -189,10 +194,11 @@ function parseLand(raw: unknown): TownLand | undefined {
   if (isNumber(raw.wet)) land.wet = Math.min(1, Math.max(0, raw.wet));
   // An empty sea is a statement (a coast, on a side the seed picks), so it is kept.
   if (isObject(raw.sea)) {
-    const { bearing, distance } = raw.sea;
+    const { bearing, distance, lake } = raw.sea;
     land.sea = {
       ...(isNumber(bearing) && Math.abs(bearing) <= MAX_BEARING && { bearing }),
       ...(isNumber(distance) && { distance: clamp(distance, MIN_SEA_DISTANCE, MAX_COORD) }),
+      ...((lake === "small" || lake === "great") && { lake }),
     };
   }
   return land;
@@ -234,6 +240,7 @@ export function parsePlaceRecipe(raw: unknown): PlaceRecipe | null {
   return {
     maker: "town",
     ...(keptView && { keptView }),
+    ...(raw.handoff === "loose" && { handoff: "loose" as const }),
     hand: isOneOf(raw.hand, PICKED_HANDS) ? raw.hand : DEFAULT_HAND,
     paint: isOneOf(raw.paint, PAINTS) ? raw.paint : DEFAULT_PAINT,
     mood: parseMood(raw.mood),

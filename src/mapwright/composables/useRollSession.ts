@@ -53,10 +53,14 @@ export interface RollMaker {
   preview: {
     result: Ref<unknown>;
     busy: Ref<boolean>;
+    /** A maker that shows its map growing says when the canvas holds that and not the picture. */
+    sketching?: Ref<boolean>;
     failure: Ref<string | null>;
     draw: () => unknown;
     close: () => void;
   };
+  /** What `prepare` needs is still being read; it is asked again when this changes. */
+  waiting?: () => boolean;
   /** Something else is still being worked out, so not yet to be kept. */
   blocked?: () => boolean;
 }
@@ -128,7 +132,7 @@ export function useRollSession({ keeper, offers, through }: { keeper: RollKeeper
       openedRow.value = of;
       prepared.open();
     }
-    watch([place, placesPending], openPlace, { immediate: true, flush: "post" });
+    watch([place, placesPending, () => maker.waiting?.()], openPlace, { immediate: true, flush: "post" });
 
     function drop() {
       opened = null;
@@ -204,6 +208,7 @@ export function useRollSession({ keeper, offers, through }: { keeper: RollKeeper
       backTo: backTo.value,
       ready: ready.value,
       busy: preview.busy.value,
+      sketching: preview.sketching?.value,
       failure: preview.failure.value,
       changed: keeper.changed.value,
       keeping: keeper.keeping.value,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { defaultWindow, fitWindow, hostPins, parseWindow, windowFrame, windowHost, windowPins, windowPointAt, windowScale } from "@/mapwright/public/window";
+import { defaultWindow, fitWindow, hostPins, landAbove, parseWindow, windowFrame,
+  windowHost, windowPins, windowPointAt, windowScale } from "@/mapwright/public/window";
 import { importableRecipe } from "@/mapwright/public/placeRecipe";
 import type { WindowCandidate } from "@/mapwright/public/window";
 import type { MapPin } from "@/types/location.types";
@@ -75,6 +76,11 @@ describe("a stored window", () => {
     expect(parseWindow({ maker: "town", window: win })).toBeNull();
   });
 
+  it("is read far out on a land (bug: held to a town's 20 km, so the window rolled a map of its own)", () => {
+    const far = { cx: 88_064, cy: -131_072, width: 60_000 };
+    expect(parseWindow({ maker: "window", window: far })).toEqual(far);
+  });
+
   it("survives a campaign copy or restore", () => {
     // Bug: the importer dropping every window, as it drops a recipe it cannot read.
     expect(importableRecipe({ maker: "window", window: win }, () => null)).toEqual({ maker: "window", window: win });
@@ -104,6 +110,14 @@ describe("whose map a window looks at", () => {
     expect(of("land", "town")).toBeNull();
     expect(of("land", "district")).toBeNull();
     expect(of("bare", "district")).toBeNull();
+  });
+
+  it("gives a town its land to follow, but none to a district of a town", () => {
+    // Bug: a district shaped by the land over the head of its own town's map.
+    const above = (parent: string, type: "region" | "town" | "district") => landAbove(rec("child", parent, type), byId)?.id ?? null;
+    expect(above("mid", "town")).toBe("land");
+    expect(above("town", "district")).toBeNull();
+    expect(above("land", "region")).toBeNull();
   });
 
   it("does not loop on places that are each other's parent", () => {

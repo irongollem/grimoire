@@ -54,6 +54,7 @@ interface FakeCtx {
   restore(): void;
   translate(x: number, y: number): void;
   rotate(angle: number): void;
+  scale(x: number, y: number): void;
   fillText(text: string, x: number, y: number, maxWidth?: number): void;
   setLineDash(segments: number[]): void;
   shadowColor: string;
@@ -108,6 +109,7 @@ export interface Recorder {
   texts: string[];
   translates: [number, number][];
   rotates: number[];
+  scales: [number, number][];
   /** Every moveTo/lineTo point, in call order. */
   points: [number, number][];
   /** Number of `clip()` calls. */
@@ -123,7 +125,7 @@ export interface Recorder {
 }
 
 export function makeCtx(): { ctx: CanvasRenderingContext2D; rec: Recorder } {
-  const rec: Recorder = { calls: [], fillRects: [], drawImages: [], fillStyles: [], strokeStyles: [], texts: [], translates: [], rotates: [], points: [], clipCount: 0, roundRects: 0, gradients: [], radialGradients: [], fillRectStyles: [], shadowDraws: [], putImages: [] };
+  const rec: Recorder = { calls: [], fillRects: [], drawImages: [], fillStyles: [], strokeStyles: [], texts: [], translates: [], rotates: [], scales: [], points: [], clipCount: 0, roundRects: 0, gradients: [], radialGradients: [], fillRectStyles: [], shadowDraws: [], putImages: [] };
   let fillStyle: unknown = "";
   let strokeStyle = "";
   const noop = (): void => {};
@@ -195,6 +197,7 @@ export function makeCtx(): { ctx: CanvasRenderingContext2D; rec: Recorder } {
     },
     translate: (x, y) => { rec.translates.push([x, y]); },
     rotate: (angle) => { rec.rotates.push(angle); },
+    scale: (x, y) => { rec.scales.push([x, y]); },
     fillText: (text) => { rec.calls.push("fillText"); rec.texts.push(text); },
     setLineDash: () => rec.calls.push("setLineDash"),
   };

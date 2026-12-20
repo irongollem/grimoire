@@ -65,6 +65,8 @@ export function testGround(
     clear: () => 0,
     brushedForest: () => false,
     cliff: () => false,
+    crags: [],
+    hilly: false,
     waterGap: (_x, y) => (river ? Math.abs(y - river.y) - river.halfWidth : Infinity),
     side: (_x, y) => (!river || y < river.y ? 1 : -1),
     mainCourse,

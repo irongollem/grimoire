@@ -82,7 +82,7 @@
           @descend="onRegionClick"
         >
           <template #frame-overlay>
-            <div v-if="!zoomPlan" class="absolute top-2 right-2 z-30 flex items-center gap-1.5">
+            <div v-if="!zoomPlan" class="pointer-events-auto flex items-center gap-1.5">
               <!-- A site is measured in feet on its own grid and edited in the
                    Cartographer; every other place measures, lines up its grid,
                    pins and swaps its image right here (#932, 14 Nov 2026). -->

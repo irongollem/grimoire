@@ -4,6 +4,9 @@
  */
 import { randomSeed } from "@/lib/utils";
 import { inkPixelRatio, useInkPreview, type InkQuality, type Lens } from "@/mapwright/composables/useInkPreview";
+import type { CutAnswer } from "@/mapwright/lib/cut/cutTown";
+import { METRES_PER_SQUARE, type CutFrame } from "@/mapwright/lib/cut/frame";
+import { blankSheet, drawSketch } from "@/mapwright/lib/ink/sketch";
 import { SHEET_HEIGHT, SHEET_WIDTH, type MapUnits, type Mood } from "@/mapwright/public/ink";
 import type { RenderResult } from "@/mapwright/public/inkClient";
 import { townOptions } from "@/mapwright/lib/place/inkOptions";
@@ -25,6 +28,9 @@ export interface PreviewOpening {
   lens?: Lens | null;
 }
 
+/** Sheet units a side of a close-up. */
+const CLOSE_UP_SIDE = 800;
+
 export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
   let name = "";
   let lens: Lens | null = null;
@@ -35,13 +41,23 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
   /** The year being looked at, as the town stood then; null is today. Only the picture on screen shows it. */
   let past: Moment | null = null;
 
-  const ink = useInkPreview<PlaceRecipe, RenderResult>(canvas, (client, of, output, quality): Promise<RenderResult> =>
-    client.render(job(of, output, quality)),
-  );
-  const { client, recipe, units, result, busy, failure, draw, setUnits } = ink;
+  /** The next picture for the screen grows a town anew, and shows it growing (a first open, a reroll). */
+  let watched = false;
 
-  function job(of: PlaceRecipe, output: "bitmap" | "png" | "lock" | "hit", quality: InkQuality) {
-    // Keep, Lock and Places always read today's town.
+  const ink = useInkPreview<PlaceRecipe, RenderResult>(canvas, (client, of, output, quality, sketch): Promise<RenderResult> => {
+    const asked = job(of, output, quality);
+    // A window shows its host's map as it is, and keeping or looking is not growing.
+    if (!watched || output !== "bitmap" || lens) return client.render(asked);
+    watched = false;
+    const souls = asked.recipe.population;
+    // A first open has no old map to hold on to: the sheet is there at once, not a spinner over nothing.
+    if (!result.value) sketch((target) => blankSheet(target, of.hand));
+    return client.render(asked, undefined, (snapshot) => sketch((target) => drawSketch(target, snapshot, { souls, hand: of.hand })));
+  });
+  const { client, recipe, units, result, busy, sketching, failure, draw, setUnits } = ink;
+
+  function job(of: PlaceRecipe, output: "bitmap" | "png" | "closeup" | "lock" | "hit" | "cut", quality: InkQuality) {
+    // Keep, Lock, Places and a cut always read today's town.
     const then = output === "bitmap" ? past : null;
     const through = output === "png" ? null : lens;
     const lettered = through?.name ?? name;
@@ -68,6 +84,7 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
     close();
     name = opening.name;
     lens = opening.lens ?? null;
+    watched = true;
     ink.show(next, opening.units);
   }
 
@@ -79,6 +96,14 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
     past = null;
     recipe.value = { ...recipe.value, town: { ...recipe.value.town, ...patch } };
     void draw(quality);
+  }
+
+  /** Puts another recipe in place of the one being tried (the ground it stands on changed), framed on the town. */
+  function reshape(next: PlaceRecipe) {
+    held = null;
+    past = null;
+    recipe.value = next;
+    void draw("final");
   }
 
   const restyle: (patch: RecipeFinish) => void = ink.restyle;
@@ -100,6 +125,7 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
 
   function reroll() {
     // Drawn outside the slice: nothing in src/mapwright reads entropy (`lib/determinism.test.ts`).
+    watched = true;
     change({ seed: randomSeed() });
   }
 
@@ -120,6 +146,33 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
     return answer.hit ?? null;
   }
 
+  /** The square of the town a battle map would be cut from, as it stands today. */
+  async function cutAt(frame: CutFrame): Promise<CutAnswer | null> {
+    const of = recipe.value;
+    if (!of) return null;
+    const answer = await client.render({ ...job(of, "cut", "final"), cut: frame });
+    return answer.cutting ?? null;
+  }
+
+  /**
+   * A square picture of the frame, unlettered. It leaves the map on screen as it is; the caller closes the bitmap.
+   * Always in Quill: it draws houses on their footprints, which is what the cut takes, where Monk draws little
+   * pictures of houses.
+   */
+  async function closeUp(frame: CutFrame): Promise<ImageBitmap | null> {
+    const of = recipe.value;
+    if (!of) return null;
+    const asked = job(of, "closeup", "final");
+    const answer = await client.render({
+      ...asked,
+      options: { ...asked.options, hand: "quill", labels: false, furniture: false, pins: [] },
+      size: { width: CLOSE_UP_SIDE, height: CLOSE_UP_SIDE },
+      pixelRatio: inkPixelRatio("closeup", "final"),
+      view: { cx: frame.cx, cy: frame.cy, width: frame.squares * METRES_PER_SQUARE },
+    });
+    return answer.bitmap ?? null;
+  }
+
   /** The sheet as it will be kept, with the recipe and view it was drawn from. */
   function png() {
     // A reopened recipe frames on the town, so a kept picture never carries the frame held for painting.
@@ -130,5 +183,5 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
     });
   }
 
-  return { recipe, units, result, busy, failure, open, close, draw, change, restyle, look, release, setUnits, reroll, takeLock, hitAt, png };
+  return { recipe, units, result, busy, sketching, failure, open, close, draw, change, reshape, restyle, look, release, setUnits, reroll, takeLock, hitAt, cutAt, closeUp, png };
 }

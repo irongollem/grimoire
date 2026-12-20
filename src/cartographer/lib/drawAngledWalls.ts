@@ -2,9 +2,12 @@
 // Pack edge art is a tile per grid edge, so an angled wall has none of its own: it gets the same textured ribbon a
 // brushed curve gets (`wallRibbon.ts`, the pack's `wallSegmentH` art bent along the wall's line), straight or curved
 // through its smooth nodes (`wallGeometry.ts`). A pack without wall art draws a band in its wall tone. A door on it is
-// a pair of posts with a leaf rectangle between. Split from drawMap.ts, which calls `paintAngledWalls`.
+// the pack's doorway and leaf turned to the wall, as on a grid line (posts and a bar for a pack that is not loaded).
+// Split from drawMap.ts, which calls `paintAngledWalls`.
 
-import { WALL_BAND_RATIO } from "@/cartographer/public/lib/packSchema";
+import { DEFAULT_DOOR_LEAF, WALL_BAND_RATIO } from "@/cartographer/public/lib/packSchema";
+import { edgeTileOrigin, paintDoorLeaf } from "@/cartographer/public/lib/doorLeaf";
+import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 import type { Ctx2D } from "@/cartographer/lib/dressing";
 import type { Frame, Target } from "@/cartographer/public/lib/drawFrame";
 import type { WallEdge } from "@/types/dungeonMap.types";
@@ -45,6 +48,22 @@ function paintLeaf(ctx: Ctx2D, wall: WallEdge, tilePx: number, t: Target, color:
   ctx.restore();
 }
 
+/** A door wall's doorway and leaf from the pack's own art, laid along the wall and as long as it is. */
+function paintDoorArt(ctx: Ctx2D, r: TilePackRuntime, wall: WallEdge, tilePx: number, t: Target): void {
+  const dx = wall.b[0] - wall.a[0];
+  const dy = wall.b[1] - wall.a[1];
+  const { x, y } = edgeTileOrigin("H", 0, 0, tilePx);
+  ctx.save();
+  ctx.translate(wall.a[0] * tilePx - t.ox, wall.a[1] * tilePx - t.oy);
+  ctx.rotate(Math.atan2(dy, dx));
+  // The tile is one square long.
+  ctx.scale(Math.hypot(dx, dy), 1);
+  ctx.drawImage(r.getTile("doorwayH", wall.variant).source, x, y, tilePx, tilePx);
+  const hinge = r.manifest.doorLeaf ?? DEFAULT_DOOR_LEAF;
+  paintDoorLeaf(ctx, r.getTile("doorLeaf", wall.variant).source, "H", x, y, tilePx, hinge, wall.type === "doorOpen");
+  ctx.restore();
+}
+
 function strokePath(ctx: Ctx2D, points: readonly DevicePoint[]): void {
   ctx.beginPath();
   points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
@@ -53,7 +72,7 @@ function strokePath(ctx: Ctx2D, points: readonly DevicePoint[]): void {
 
 /**
  * The angled walls in the draw window, and, in the editor, every hidden wall as a faint dashed line. A wall or sluice
- * is the textured ribbon along its line; a grate a thinner band; a door a pair of posts with its leaf between.
+ * is the textured ribbon along its line; a grate a thinner band; a door its pack's doorway and leaf.
  */
 export function paintAngledWalls(f: Frame, t: Target): void {
   const { tilePx, layers } = f;
@@ -70,6 +89,10 @@ export function paintAngledWalls(f: Frame, t: Target): void {
     const r = f.runtime(wall.pack_id);
     const tone = wallTone(r);
     if (wall.type === "doorClosed" || wall.type === "doorOpen") {
+      if (r) {
+        paintDoorArt(ctx, r, wall, tilePx, t);
+        continue;
+      }
       // The doorway is the posts at either end; the leaf is what turns.
       ctx.strokeStyle = tone;
       ctx.lineWidth = band;

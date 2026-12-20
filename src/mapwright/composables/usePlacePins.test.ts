@@ -165,6 +165,36 @@ describe("making a tapped building a place", () => {
     expect(now()).toEqual([{ id: "n1", kind: "temple", x: -100, y: 0, locationId: "new-temple" }]);
   });
 
+  const cutHere: MadePlace = {
+    ...house,
+    id: "new-cut",
+    target: { kind: "cut", id: "m1", landmark: null, name: null, at: [100, 100], rings: [[[60, 60], [140, 60], [140, 140], [60, 140]]] },
+    cut: { squares: 52, mapId: "m1", rooms: [] },
+  };
+
+  it("makes a cut over another place's pin (bug: the cut swallowed by the pin its square holds)", () => {
+    const { tool } = setup();
+    tool.make(temple);
+    tool.make({ ...cutHere, target: { ...cutHere.target, at: [-100, 0] } });
+    expect(tool.made.value.map((made) => made.id)).toEqual(["new-temple", "new-cut"]);
+  });
+
+  it("does not take a cut's pin for the building tapped under it (bug: a building that cannot be made a place)", () => {
+    const { tool } = setup();
+    tool.make(cutHere);
+    tool.make(house);
+    expect(tool.made.value.map((made) => made.id)).toEqual(["new-cut", "new-house"]);
+  });
+
+  it("does not move a cut's pin, by a drag or by a tap elsewhere (bug: the pin leaving the ground its map was cut from)", () => {
+    const { tool, drag, now } = setup();
+    tool.make(cutHere);
+    const pin = now();
+    drag([100, 100], [200, 200]);
+    drag([300, 300]);
+    expect(now()).toEqual(pin);
+  });
+
   it("does not drag a house's pin off its roof", () => {
     const { tool, drag, now } = setup();
     tool.make(house);

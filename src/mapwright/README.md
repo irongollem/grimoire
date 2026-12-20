@@ -2,7 +2,7 @@
 
 The procedural town and land maker (epic #1456, design 12; the record is in
 [cartographer.md](../../context/features/cartographer.md#design-record-mapwright)). A second map maker beside the
-Cartographer, not a mode of it. So far this slice is the kernel, the town generator, the land generator, the ink renderer, and the Roll a map screen (with its brush, locks and child-place pins) that keeps a town's map on
+Cartographer, not a mode of it. So far this slice is the kernel, the town generator, the land generator, the ink renderer, and the Roll a map screen (with its brush, locks, child-place pins, drawing and, on a town, the battle-map cut) that keeps a town's or a land's map on
 its place (what Keep writes is in [world-building.md](../../context/features/world-building.md), "Roll a map").
 `public/placeRecipe.ts` is the stored shape (`locations.map_recipe`) and its parser, which rebuilds the recipe field by
 field: a new field on `TownRecipe` must be read there or a reopened map loses it.
@@ -32,6 +32,21 @@ display; writes of a picture still go to the place itself, and a picture of its 
 
 Roll a map on a window opens the ancestor framed on it (`composables/useInkPreview.ts`, `Lens`): marks are kept on
 the ancestor, and `?own=1` rolls a map for the place itself instead.
+
+**The handoff, land to town.** A town under a rolled land starts from it: `lib/land/handoff.ts` reads the spot (an
+ink worker job, `output: "handoff"`), `lib/place/handoff.ts` puts it in the recipe as `town.site` / `town.land` (the
+snapshot at the last Keep) or honours `handoff: "loose"`, and `composables/useTownHandoff.ts` reads it for "Roll a
+map" only. Nothing that draws a kept town looks at the land.
+A river the land names keeps that name in the town, and where one joins another `lib/ink/confluence.ts` keeps each out of the other's water.
+
+## Watching a town grow
+
+On a first open and a reroll the screen sketches the town while the worker makes it: the land, the great roads, the
+lanes, a village's houses, the town's. `lib/town/growth.ts` is told by the generator as each is made (a side
+channel: the model is the same with or without it), the worker posts it, and `lib/ink/sketch.ts` draws it on the
+page in a few milliseconds, so growth never waits for drawing. The stages follow the order the town is made, not its
+population: a house has no date until nearly the end. A window, a redraw of a town already held, and a land do not
+play it.
 
 ## Space and detail
 
@@ -119,10 +134,17 @@ map under the pointer. Putting the brush away frames on the town again, which ca
 A cliff's high ground is on the left of the way it was drawn (`lib/strokes.ts`). A river is turned to run downhill
 by `lib/terrain.ts` whichever way it was drawn; the recipe keeps it as drawn.
 
+A town of hills or mountains also has cliffs nobody painted (`lib/town/crags.ts`, "crags"): derived from the heights,
+carried on the model and never in the recipe. Routing, the keep and the ink treat them as brushed cliffs. Its roads pay
+for steep grades (`lib/town/routes.ts`) and `lib/ink/inkClimbs.ts` draws their treads and retaining walls.
+
+A town with the sea or a handed lake within reach builds its docks there (`lib/town/harbour.ts`): landing, quay, then a
+mole, as it grows. No stage of it is drawn before a house stands within 150 m, a landing only on the market's side of the river; a shore the town never builds beside gets no port, and the town is grown with its docks on the river. The roll screen's starting points (`lib/place/startingPoints.ts`) only write `land` and `site.rivers`.
+
 ## Locks and places on the screen
 
 `composables/useMapLocks.ts` and `composables/usePlacePins.ts` hold the gesture rules; `components/MapMarksLayer.vue`
-is their pane over the canvas, `MapToolBar.vue` picks one of Paint, Lock, Places and Draw. A lock is a ring the DM draws
+is their pane over the canvas, `MapToolBar.vue` picks one of Paint, Lock, Places, Draw and Cut (a town only). A lock is a ring the DM draws
 (`lib/lock/lockRing.ts` hands it to `lockBlock` as a block's ring) and is taken by the drawing worker, which holds the
 model (an ink job with `output: "lock"`). Two locks may not overlap, and one the column cannot store is refused.
 A pin always stands for a child place (`lib/place/pins.ts`): placed or moved here it is a `TownRecipe.pins` entry of
@@ -142,6 +164,17 @@ kept picture is what players see. A made house is a recipe pin of kind `house` c
 (`public/pinHouse.ts`, filled in by `lib/ink/townHit.ts`), so it stands through a Reroll and every slider; that pin is
 never dragged, a tap on a held house chooses its place, and `pinNote` words why the town left one out.
 
+**Cut a battle map** (#1456 story 17). `composables/useMapCut.ts` holds the frame's gestures, `components/MapCutLayer.vue`
+draws it and `components/MapCutBar.vue` is its card. `composables/useCutSession.ts` is the screen's side: the parent
+(by the frame's centre), the rolled name (`lib/cut/cutNames.ts`), the close-up's bitmap (it owns and closes it) and the
+cuts waiting for Keep, which are made places with `cut: { squares, mapId, rooms }` and a recipe pin of kind `cut` (never
+dragged, and left out of what grows the town). `lib/cut/cutTown.ts` turns the square into a `SiteCut` (ink jobs with
+`output: "cut"`), and `useKeepMap` takes every cut before it uploads, then writes each battle map before its place.
+Only the buildings the DM picks become rooms (`components/MapCutPick.vue`, between "Cut it" and the cut; landmarks numbered first, a ruin with walls on the cut pickable (`ruined`: it draws no floor, its room is the footprint); none picked by
+default). Their place and region ids are minted with the cut (`CutRoom`), so a Keep tried again rewrites; after the
+cut's place, `useKeepMap` writes each room as a child place and a bound `space` region over the found room that is that
+building (`cutRoomShapes`). The drawing is marked `layers.roomsOnAsk`, so publishing it creates no room. A battle map letters only the landmarks, where the name fits its square legibly (measured, `src/cartographer/lib/annotationFit.ts`). A ruined house comes across as broken walls with no door and a fallen wall tower does not come across.
+
 ## Drawing by hand
 
 `composables/useMapDraw.ts` holds the gestures for the DM's own roads, walls, bridges and districts (`TownRecipe.drawn`,
@@ -160,11 +193,12 @@ save a stranded bridge, which always shows.
 - **It never reads `recipe.growth`.** `landAt(model, growth)` (`eras.ts`) chooses what exists by then; coast, rivers and the grid never change.
 - **Climate is generated**: warmth and wetness (`climate.ts`) colour the ground (`biomeOf`) and decide woods, firs and jungle; a `desert` or `ice` stroke overrides them.
 - **A pin is placed first** and generated sites keep clear of it; a pin on water is nudged to land within four nodes, else kept where it was put and marked `isolated`. A `ruin` is never a settlement.
-- **The region** is `landDetail(model, recipe, view)`: hamlets, tracks, fields and finer brooks from one continuous rule of the view's width. It refines the grid with `groundOf` at a finer lod and never moves what the base drew. The thresholds are in `detailParams.ts`.
+- **The region** is `landDetail(model, recipe, view)`: hamlets, tracks, fields and finer brooks from one continuous rule of the view's width. It refines the grid with `groundOf` at a finer lod. The thresholds are in `detailParams.ts`.
+- **Every view shapes the base's lines** (`lib/land/regionShape.ts`): rounded corners, angled confluences and one position-keyed warp for rivers, lakes, roads, borders and the coast, so they stay joined. `regionModel(model)` is the land as drawn, read by the sheet, `landDetail` and the town handoff; the whole land's coast and fill come off `lib/land/drawnGrid.ts`. Read or draw a line through these, never off the base model, or it drifts from the rest. Lines reach the pen thinned (`lib/ink/land/penSpacing.ts`); a column parallel to a line's points (a river's `flow`, a road's `since`) is thinned with it.
 - **Names** (`names.ts`) are keyed by lattice position and unique per kind.
 - The land's drawing is `lib/ink/land/` (`buildLandScene`, same `InkScene` as a town's); the worker runs it as a `LandRenderJob` (`lib/ink/land/landJobs.ts`), the bench is `/dev/mapwright?maker=land` (params in `views/devQuery.ts`: `maker`, `landmass`, `broken`, `climate`, `growth`, `zoning`, `strokes`, `pins`, `view`). `public/landRecipe.ts` reads a stored land.
 - **Water.** Only water joined to the sheet's rim is sea (`ocean.ts`). The drainage (`rivers.ts`, a four-way flood) keeps a lake (`lakes.ts`) only for a bowl deep and broad enough, within a share of the land, or one holding standing water; `breach.ts` cuts every other bowl's way out into the heights. A bowl over `LAKE_HUGE` is a terminal lake of its lowest nodes. Lakes have island rings, and large ones a name. Every stream ends at the sea, in a lake or on another stream. A river through lakes is one river to its name and its lettering (`stems.ts`). Settlements, roads and realms treat lakes as water (`lakesAsWater`); the sea's coast and ground wash are not drawn inside one.
-- **Known limits.** Zoomed in, rivers and brooks still run in straight legs with square joins and the outlines of lakes and coast show the 2 km lattice; a region brook near a cliff mouth can read as climbing; a coast can still run near a straight line for about 31 km; lakes are more numerous than frame 07 draws (about 20 to 35 a land, 2.5 to 3.5% of it); brooks in a region are the base lattice's tributaries, not a finer drainage; a realm's name can be set smaller than its neighbours' to clear the mountains; villages are named only from about a 450 km view and nearer; mountains in a region window read dense.
+- **Known limits.** A region brook near a cliff mouth can read as climbing; a coast can still run near a straight line for about 31 km; lakes are more numerous than frame 07 draws (about 20 to 35 a land, 2.5 to 3.5% of it); brooks in a region are the base lattice's tributaries, not a finer drainage; a realm's name can be set smaller than its neighbours' to clear the mountains; villages are named only from about a 450 km view and nearer; mountains in a region window read dense.
 
 ## Not here yet
 
@@ -202,7 +236,8 @@ units (1600 across), not metres. Avenue and street names are lettered along thei
 `monkSelect.ts` (`monkLevel`). Monk draws elder houses only in a big town (`monkSelect.ts`) and washes
 the plan of the rest, every house in view being either standing or washed. How thin the elders stand follows the
 number of houses the town holds at t (`dwellingBorn`), never the view width, in fine nested steps, so a slider that
-grows the town only ever drops a house, a few at a time, and never brings one back. Furniture is procedural stand-in art behind `furniture.ts`, for the hand-drawn glyphs to
+grows the town only ever drops a house, a few at a time, and never brings one back. Where an elder does not fit between
+its streets (the walled core), the next oldest house close by that does stands in, drawn smaller if need be. Furniture is procedural stand-in art behind `furniture.ts`, for the hand-drawn glyphs to
 replace. Nothing narrows a wall to a population: `Wall.kind` decides palisade or stone.
 
 **Scale decides the weight, never the population.** The sheet scale (`sheet.k`, units per metre) is what a rule keys

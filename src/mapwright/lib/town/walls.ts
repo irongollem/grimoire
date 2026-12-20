@@ -62,6 +62,12 @@ const WALK = 10;
 /** A ray stops at the first stretch of unbuilt ground longer than this: what bounds the empty land inside. */
 const OPEN_GAP = 70;
 const MARGIN = 30;
+/**
+ * In hill country, the least the outer ring stands off the one inside it: room for a street and a row of houses,
+ * with what the jitter of both rings can take back. Hill roads pull the town into lobes, and between two lobes the
+ * outer ring would otherwise run a few metres outside the inner one, which reads as a double wall.
+ */
+const RING_APART = 70;
 /** The most one ray may reach past its neighbour: a wall does not run out along a single finger of houses. */
 const RAY_STEP = 120;
 /** The outer ring never holds more than this share of what the ground can ever take. */
@@ -242,7 +248,7 @@ function builtOutline(
     }
     return 0;
   };
-  return smoothed(
+  const traced = smoothed(
     rays.map(({ c, s, wet }, i): Point => {
       const before = inner ? distance(inner[i], frame.centre) : 0;
       const built = wet ? Math.max(reach[i], beside(i, 1), beside(i, -1)) : reach[i];
@@ -250,6 +256,21 @@ function builtOutline(
       return [cx + c * d, cy + s * d];
     }),
   );
+  return inner && ground.hilly ? heldOff(traced, inner, rays) : traced;
+}
+
+/** Each vertex of an outline drawn out along its ray until it stands `RING_APART` from the ring inside. */
+function heldOff(points: readonly Point[], inner: readonly Point[], rays: readonly { c: number; s: number }[]): Point[] {
+  return points.map((point, i): Point => {
+    let p = point;
+    // A ray that leaves the inner ring aslant gains less than it travels, so it is asked again.
+    for (let pass = 0; pass < 6; pass++) {
+      const short = RING_APART - nearestOnOutline(inner, p).distance;
+      if (short <= 0) break;
+      p = [p[0] + rays[i].c * (short + 1), p[1] + rays[i].s * (short + 1)];
+    }
+    return p;
+  });
 }
 
 function smoothed(outlinePoints: Point[]): Point[] {

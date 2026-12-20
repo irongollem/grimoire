@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createInkClient, InkSupersededError, type InkPort, type InkWorkerLike } from "@/mapwright/lib/ink/inkClient";
+import { createInkQueue, type InkRunner } from "@/mapwright/lib/ink/inkJobs";
+import type { TownSnapshot } from "@/mapwright/lib/town/growth";
 import type { InkPhase, InkReply, InkRequest, LandRenderJob, RenderResult, TownRenderJob } from "@/mapwright/lib/ink/inkJobs";
 
 const job = {} as Omit<TownRenderJob, "kind">;
@@ -31,6 +33,22 @@ function fakeClient(page?: (post: (reply: InkReply) => void) => Promise<InkPort>
 }
 
 describe("the ink client", () => {
+  it("hands on the growth in order and before the picture, and nothing after it", async () => {
+    // Bug: a snapshot posted out of order or late, painting a half-grown town over the finished map.
+    const heard: string[] = [];
+    const snapshot = (stage: string) => ({ stage }) as TownSnapshot;
+    const run: InkRunner = async (_job, _onPhase, onGrowth) => {
+      onGrowth?.(snapshot("land"));
+      onGrowth?.(snapshot("town"));
+      return result(1);
+    };
+    let post!: (reply: InkReply) => void;
+    const client = createInkClient(null, async (to) => createInkQueue(run, (post = to)));
+    await client.render({ output: "bitmap" } as Omit<TownRenderJob, "kind">, undefined, (s) => heard.push(s.stage)).then(() => heard.push("picture"));
+    post({ id: 1, snapshot: snapshot("roads") });
+    expect(heard).toEqual(["land", "town", "picture"]);
+  });
+
   it("gives each caller its own phases and picture, and closes a picture nobody awaits", async () => {
     // Bug: replies matched by arrival order, or an unclaimed bitmap held for ever.
     const { client, made } = fakeClient();

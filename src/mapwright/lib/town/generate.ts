@@ -6,6 +6,7 @@
  * Everything spatial is worked out in raw time first; the clock ranks the houses once, near the end, and every
  * other date follows from that. Locked blocks are laid over the finished town (locks.ts).
  */
+import { HARBOUR_STAGES } from "@/mapwright/lib/town/harbour";
 import { arterials, LOCK_ROAD } from "@/mapwright/lib/town/arterials";
 import { holdDistricts } from "@/mapwright/lib/town/drawnDistricts";
 import { isDrawnCorridor, layDrawnWalls } from "@/mapwright/lib/town/drawnWalls";
@@ -20,6 +21,7 @@ import { baselineRecipe, plainClock, reachOf, weaveHouses, weaveRoads } from "@/
 import { rankClock, type Clock } from "@/mapwright/lib/town/clock";
 import { pointInRing, ringCentroid } from "@/mapwright/lib/town/geom";
 import { gradeRoads } from "@/mapwright/lib/town/grading";
+import { growthTeller, type GrowthTeller, type GrowthWatcher } from "@/mapwright/lib/town/growth";
 import { makeGround } from "@/mapwright/lib/town/ground";
 import { claimLandmarks, earliestBorn } from "@/mapwright/lib/town/landmarks";
 import { holdClaims, layLocks, lockedNames, lockedThings, lockedTrees } from "@/mapwright/lib/town/locks";
@@ -54,6 +56,7 @@ import { assignWards } from "@/mapwright/lib/town/wards";
 import {
   NEVER,
   type Building,
+  type LandmarkStage,
   type Grid,
   type Lot,
   type Square,
@@ -99,21 +102,23 @@ function toCentimetres<T>(value: T, keep: ReadonlySet<number>): T {
   return value;
 }
 
-export function generateTown(input: TownRecipe): TownModel {
+/** `watch` is told what is made as it is made (growth.ts); the town is the same with or without it. */
+export function generateTown(input: TownRecipe, watch?: GrowthWatcher): TownModel {
+  const tell = watch && growthTeller(watch);
   const ground = makeGround(input);
   // The houses the DM pinned are locks of one house from here on, in the baseline's recipe as well as the town's.
   const { recipe, notes } = placeHouses(input, ground);
-  const baseline = plainTown(recipe);
+  const baseline = plainTown(recipe, tell);
   // A town with nothing painted or drawn is its own baseline: grown once, it serves the next painted run too (the DM
   // paints, then paints again, and the town beside the paint was not asked about).
   if (baseline === null && recipe.locks.every(isHouseLock)) {
-    const made = grow(recipe, ground, null);
+    const made = grow(recipe, ground, null, [], tell);
     kept(recipe, () => made);
-    const model = build(recipe, ground, null, [], made);
+    const model = build(recipe, ground, null, [], made, tell);
     modelOf.set(made, model);
     return withNotes(model, notes);
   }
-  return withNotes(townOn(recipe, ground, baseline), notes);
+  return withNotes(townOn(recipe, ground, baseline, tell), notes);
 }
 
 /** The model with the notes of the pinned houses left out, and none of them when there are none. */
@@ -169,18 +174,20 @@ interface Grown {
   clock: Clock;
   /** The locks this town was sited round: a painted run is grown round the same ones. */
   sited: readonly TownLock[];
+  /** Its shore was never built beside, so it was grown with its docks on the river. */
+  inland: boolean;
   /** The ground this was grown on: the wards of a painted run are seeded from the baseline's, so far wards keep their kind. */
   ground: Ground;
   recipe: TownRecipe;
 }
 
 /** The town as if the brush had never touched it, grown whole; null when no stroke stays put (baseline.ts). */
-function plainTown(recipe: TownRecipe): { grown: Grown; near: (p: Point) => boolean } | null {
+function plainTown(recipe: TownRecipe, tell?: GrowthTeller): { grown: Grown; near: (p: Point) => boolean } | null {
   const plain = baselineRecipe(recipe);
   if (!plain) return null;
   const grown = kept(plain, () => {
     const ground = makeGround(plain);
-    const first = grow(plain, ground, null);
+    const first = grow(plain, ground, null, [], tell);
     // Grown as the same recipe without its strokes is: a lock the plain town leaves stranded is sited again here
     // too, so the baseline, which is the town outside the paint, serves the lock whatever the paint is.
     const stranded = plain.locks.every(isHouseLock) ? [] : strandedOf(plain.locks, build(plain, ground, null, [], first));
@@ -198,6 +205,8 @@ function grow(
   ground: Ground,
   baseline: { grown: Grown; near: (p: Point) => boolean } | null,
   sited: readonly TownLock[] = [],
+  tell?: GrowthTeller,
+  inland: boolean = baseline?.grown.inland ?? false,
 ): Grown {
   const keep = numbersIn([recipe.pins, recipe.locks], new Set());
   const tuning = tune(recipe);
@@ -206,10 +215,11 @@ function grow(
   const frame = baseline ? baseline.grown.frame : makeFrame({ recipe, ground, tuning });
   // Rounded here, ahead of everything that is drawn from them: a lock holds the landmarks as the model gave
   // them, centimetres, so a landmark generated fresh must stand on the same ones for the streets to meet it alike.
-  const claimed = toCentimetres(holdClaims(claimLandmarks({ recipe, ground, frame }), recipe.locks, frame), keep);
+  const claimed = toCentimetres(holdClaims(claimLandmarks({ recipe, ground, frame, inland }), recipe.locks, frame), keep);
   // A landmark beyond the paint is where the baseline put it, and the ones the paint covers are claimed again.
   const claims = baseline ? weaveClaims(baseline.grown.claims, claimed, baseline.near) : claimed;
   const land: LandContext = { recipe, tuning, ground, frame, claims };
+  tell?.land(frame.centre, frame.crossing, ground.water);
   const first = arterials({ ...land, sited });
   const laid = baseline ? { ...first, roads: weaveRoads(baseline.grown.great.roads, first.roads, baseline.near, dryLine(ground)) } : first;
   // The DM's own roads and bridges join the great roads: streets meet them as they meet any road.
@@ -219,6 +229,7 @@ function grow(
     bridges: [...laid.bridges, ...drawn.bridges],
     notes: [...laid.notes, ...drawn.notes],
   };
+  tell?.roads(great.roads);
   const settled = makeSettlement({ ...land, arterials: great.roads, sited });
   // The outer wall is sized for the town the plain ground holds, not for what a brush has taken from it.
   const settlement = baseline
@@ -248,15 +259,25 @@ function grow(
   const streets = baseline
     ? { ...grownStreets, roads: weaveRoads(baseline.grown.streets.roads, grownStreets.roads, baseline.near, dryLine(ground)) }
     : grownStreets;
+  tell?.lanes(streets.roads);
   const built = buildHouses({ ctx: context, roads: streets.roads });
   if (!baseline) {
     const houses = built;
-    return { tuning, frame, claims, great, settlement, walls, streets, houses, clock: rankClock(houses.buildings.map((b) => ({ id: b.id, raw: b.born }))), sited, ground, recipe };
+    const clock = rankClock(houses.buildings.map((b) => ({ id: b.id, raw: b.born })));
+    // A port nobody builds beside is no port: the town is grown again with its docks on the river. A shore first
+    // settled past born 1 (20,000 souls) counts as never, or a great city would stand with no docks at all. A painted
+    // run keeps its baseline's answer.
+    const port = claims.landmarks.find((mark) => mark.pin === null && mark.stages.some((s) => isHarbourForm(s.form)));
+    if (port && !inland && firstBeside(port.at, houses.buildings, clock.bornOf) > PORT_PEOPLED_BY) {
+      return grow(recipe, ground, baseline, sited, tell, true);
+    }
+    tell?.village(houses.buildings, clock.bornOf);
+    return { tuning, frame, claims, great, settlement, walls, streets, houses, clock, sited, inland, ground, recipe };
   }
   const woven = clearSeam(weaveHouses(baseline.grown.houses, built, baseline.near), streets.roads);
   const houses = { lots: woven.lots, buildings: woven.buildings };
   const clock = plainClock(baseline.grown.clock, houses.buildings, woven.fromPainted);
-  return { tuning, frame, claims, great, settlement, walls, streets, houses, clock, sited, ground, recipe };
+  return { tuning, frame, claims, great, settlement, walls, streets, houses, clock, sited, inland, ground, recipe };
 }
 
 /** The way from one end of a patch of paint to the other: straight if it is dry, else routed round. */
@@ -273,10 +294,10 @@ export function townOnGround(input: TownRecipe, ground: Ground, baseline: { grow
   return withNotes(townOn(recipe, ground, baseline), notes);
 }
 
-function townOn(recipe: TownRecipe, ground: Ground, baseline: { grown: Grown; near: (p: Point) => boolean } | null): TownModel {
+function townOn(recipe: TownRecipe, ground: Ground, baseline: { grown: Grown; near: (p: Point) => boolean } | null, tell?: GrowthTeller): TownModel {
   // A painted run is sited round the locks its baseline was, or the town beside the lock would differ from it.
   const held = baseline?.grown.sited ?? [];
-  const first = build(recipe, ground, baseline, held);
+  const first = build(recipe, ground, baseline, held, undefined, tell);
   // A lock holds where it was whatever this town's site is, so a lock left alone in the fields is not a town with
   // a lock in it: the town is grown again with its centre's roads and its growth reaching the block.
   const stranded = strandedOf(recipe.locks, first);
@@ -289,8 +310,10 @@ function build(
   ground: Ground,
   baseline: { grown: Grown; near: (p: Point) => boolean } | null,
   sited: readonly TownLock[],
-  made: Grown = grow(recipe, ground, baseline, sited),
+  given?: Grown,
+  tell?: GrowthTeller,
 ): TownModel {
+  const made = given ?? grow(recipe, ground, baseline, sited, tell);
   const keep = numbersIn([recipe.pins, recipe.locks], new Set());
   const { tuning, frame, claims, great, settlement, walls, streets, houses, clock } = made;
   const { toBorn } = clock;
@@ -302,14 +325,17 @@ function build(
   });
 
   const graded = laterForLocks(gradeRoads({ roads: streets.roads, toBorn, frame }), recipe.locks);
-  const marks = claims.landmarks.map((mark) => ({
-    ...mark,
-    stages: mark.stages.map((s, i) => {
+  const marks = claims.landmarks.flatMap((mark) => {
+    const stages = mark.stages.map((s, i) => {
       // A pinned one stands from the founding in its first form, whatever the size.
       const born = mark.pin !== null && i === 0 ? 0 : Math.max(toBorn(s.born), earliestBorn(s.form));
       return { ...s, born, parts: s.parts.map((part) => ({ ...part, born })) };
-    }),
-  }));
+    });
+    if (mark.pin !== null || !stages.some((s) => isHarbourForm(s.form))) return [{ ...mark, stages }];
+    const beside = firstBeside(mark.at, grownHouses.buildings);
+    const built = peopled(stages, beside, ground.side(mark.at[0], mark.at[1]) === frame.side);
+    return built.length === 0 ? [] : [{ ...mark, stages: built }];
+  });
   const squares = [
     {
       ...claims.square,
@@ -364,6 +390,7 @@ function build(
     recipe.drawn?.districts ?? [],
   );
 
+  tell?.town(buildings, townWalls);
   const outskirts = makeOutskirts({
     seed: recipe.seed,
     tuning,
@@ -385,7 +412,7 @@ function build(
   const labels = makeLabels({
     seed: recipe.seed,
     siteName: recipe.site?.name,
-    riverName: recipe.site?.rivers?.[0]?.name,
+    siteRivers: recipe.site?.rivers,
     overrides: recipe.names,
     locked: lockedNames(recipe.locks),
     centre: frame.centre,
@@ -420,6 +447,8 @@ function build(
     wards,
     water: ground.water,
     outskirts: { ...outskirts, trees: lockedTrees(outskirts.trees, recipe.locks) },
+    hilly: ground.hilly,
+    crags: ground.crags.map(({ strokeId, points }) => ({ strokeId, points: [...points] })),
     ground: {
       reach: reachGrid(ground.heightGrid, lots),
       height: ground.heightGrid,
@@ -500,6 +529,37 @@ function openSquares(
       const stages = square.stages.map((s) => ({ ...s, born: toBorn(s.born) })).filter((s) => s.born <= MAX_BORN);
       return stages.length ? [{ ...square, stages }] : [];
     });
+}
+
+/** The born time by which a port's shore must have a house, or the town is no port. */
+const PORT_PEOPLED_BY = 1;
+/** Metres within which a house makes a harbour somebody's. */
+const HARBOUR_REACH = 150;
+
+const isHarbourForm = (form: LandmarkStage["form"]): boolean => HARBOUR_STAGES.some(([name]) => name === form);
+
+/** The born time of the first house beside a place, `NEVER` when none is; `bornOf` for houses not yet on the clock. */
+function firstBeside(at: Point, buildings: readonly { id: string; born: number; parts: readonly { ring: Point[] }[] }[], bornOf?: ReadonlyMap<string, number>): number {
+  let first = NEVER;
+  for (const building of buildings) {
+    const [x, y] = ringCentroid(building.parts[0].ring);
+    if ((x - at[0]) * (x - at[0]) + (y - at[1]) * (y - at[1]) > HARBOUR_REACH * HARBOUR_REACH) continue;
+    first = Math.min(first, bornOf ? (bornOf.get(building.id) ?? NEVER) : building.born);
+  }
+  return first;
+}
+
+/**
+ * A harbour needs people: no stage is drawn before a house stands beside it. A landing is a village's, so there is none
+ * at all across the river from the market, or where no house comes before the town has its quay.
+ */
+function peopled(stages: readonly LandmarkStage[], beside: number, homeBank: boolean): LandmarkStage[] {
+  return stages.flatMap((stage) => {
+    const born = Math.max(stage.born, beside);
+    if (born >= NEVER) return [];
+    if (stage.form === "landing" && (!homeBank || born >= earliestBorn("quay"))) return [];
+    return [{ ...stage, born, parts: stage.parts.map((part) => ({ ...part, born })) }];
+  });
 }
 
 /** Houses and their lots on the born clock. A house the town never grows big enough for is left out. */

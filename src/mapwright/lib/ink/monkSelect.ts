@@ -92,25 +92,26 @@ export function thin<T>(items: readonly T[], at: (item: T) => Point, spacing: nu
   return kept;
 }
 
-interface Ranked {
-  id: string;
-  born: number;
-  roll: number;
-  at: Point;
+/**
+ * Houses oldest first, ties broken by a roll keyed by place and then by id, so the order does not depend on how
+ * the houses were listed.
+ */
+export function byAge(buildings: readonly Building[], seed: Seed): { building: Building; at: Point }[] {
+  return buildings
+    .map((building) => {
+      const at = houseCentre(building);
+      return { building, at, roll: rand01(seed, ELDER, quantise(at[0]), quantise(at[1])) };
+    })
+    .sort((a, b) => a.building.born - b.building.born || a.roll - b.roll || (a.building.id < b.building.id ? -1 : a.building.id > b.building.id ? 1 : 0));
 }
 
 /**
- * The ids of the houses that stand, or null when all do (level 0). Oldest first, ties broken by a roll keyed
- * by place and then by id, so the order does not depend on how the houses were listed. Each level thins the
+ * The ids of the houses that stand, or null when all do (level 0). Oldest first (`byAge`). Each level thins the
  * survivors of the one before, so a wider view only ever drops houses.
  */
 export function selectElders(buildings: readonly Building[], level: MonkLevel, seed: Seed): Set<string> | null {
   if (level === 0) return null;
-  let survivors: Ranked[] = buildings.map((building) => {
-    const at = houseCentre(building);
-    return { id: building.id, born: building.born, roll: rand01(seed, ELDER, quantise(at[0]), quantise(at[1])), at };
-  });
-  survivors.sort((a, b) => a.born - b.born || a.roll - b.roll || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  let survivors = byAge(buildings, seed).map(({ building, at }) => ({ id: building.id, at }));
   for (let step = 1; step <= level; step++) survivors = thin(survivors, (house) => house.at, monkRadius(step));
   return new Set(survivors.map((house) => house.id));
 }

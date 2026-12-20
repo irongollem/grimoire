@@ -154,6 +154,8 @@ export interface WashStroke {
   strength: number;
   /** Pigment pools where the wash stops. */
   rim?: boolean;
+  /** The lines the rim pools along instead of the whole outline, still clipped to the shape. */
+  rimAlong?: Shape;
   /** Fills with paper when the paint has no colour, so nothing shows through. */
   knockout?: boolean;
   key: number;

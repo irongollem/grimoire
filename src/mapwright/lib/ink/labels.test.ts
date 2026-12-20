@@ -190,6 +190,16 @@ describe("placing labels", () => {
     expect(placed[0].boxes.every((box) => box.y0 > sheet.y(20))).toBe(true);
   });
 
+  it("keeps a small landing's name beside it, though the docks reserve a harbour's ground", () => {
+    // Bug: a village's "The Landing" lettered sixty metres off, naming empty field.
+    const town = bare([landmark("l", [0, 0], 60, "Landing")]);
+    const jetty = { role: "jetty", ring: [[-2, -8], [2, -8], [2, 8], [-2, 8]] as Point[], ridge: [[0, -8], [0, 8]] as [Point, Point], born: 0 };
+    town.landmarks[0] = { ...town.landmarks[0], kind: "docks", radius: 60, stages: [{ born: 0, form: "landing", parts: [jetty] }] };
+    const { placed, sheet } = place(town);
+    const [box] = placed[0].boxes;
+    expect(Math.abs((box.y0 + box.y1) / 2 - sheet.y(0))).toBeLessThan(sheet.len(30));
+  });
+
   it("lifts the linework under each letter and beds a landmark's name on paper before writing it", () => {
     // Bug: a name over roofs with only the ink lifted, unreadable; or its paper laid over its own letters.
     const sink = createOpList();

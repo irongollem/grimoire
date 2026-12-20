@@ -9,6 +9,7 @@ import { arcLengths, chaikin, nearestOnPolyline } from "@/mapwright/lib/polyline
 import type { Course } from "@/mapwright/lib/strokes";
 import { compileTerrain, type GroundPin, type Proposal, type Terrain, type TerrainSpec } from "@/mapwright/lib/terrain";
 import { direction } from "@/mapwright/lib/trig";
+import { CRAG_APART, cragsOf } from "@/mapwright/lib/town/crags";
 import { cliffFaceOf } from "@/mapwright/lib/town/cliffFace";
 import { clamp, lerp, quantise, smoothstep, TOWN_HALF } from "@/mapwright/lib/town/params";
 import type { Ground } from "@/mapwright/lib/town/stageTypes";
@@ -63,6 +64,10 @@ const RIVER_BEND = stage("town.ground.riverBend");
 const SITE_BEND = stage("town.ground.siteRiverBend");
 const SEA_BEARING = stage("town.ground.seaBearing");
 const SEA_SHORE = stage("town.ground.seaShore");
+/** Half sides of a small lake, toward the town and along the shore. */
+const LAKE_DEEP = 420;
+const LAKE_LONG = 560;
+const LAKE_POINTS = 72;
 
 /** Metres of dry ground under a pin. Docks belong on water and a gate on its wall, so they ask for none. */
 const FOOTING: Partial<Record<TownPinKind, number>> = {
@@ -109,22 +114,32 @@ function seedRiver(seed: Seed): Stroke {
   return { id: "proposed-river", kind: "river", paths: [path], radius: mouthRadius(path, RIVER_HALF) };
 }
 
-function siteRiver(seed: Seed, enter: Point, leave: Point, width: number, index: number): Stroke {
-  const dx = leave[0] - enter[0];
-  const dy = leave[1] - enter[1];
-  const length = Math.sqrt(dx * dx + dy * dy);
-  const count = Math.max(1, Math.ceil(length / RIVER_SPACING));
+function siteRiver(seed: Seed, { enter, via, leave, width }: NonNullable<NonNullable<TownRecipe["site"]>["rivers"]>[number], index: number): Stroke {
   const controls: Point[] = [enter];
-  for (let i = 1; i < count; i++) {
-    const rand = rand01(seed, SITE_BEND, quantise(enter[0]), quantise(enter[1]), i);
-    const offset = ((rand - 0.5) * RIVER_JITTER) / length;
-    controls.push([enter[0] + (dx * i) / count - dy * offset, enter[1] + (dy * i) / count + dx * offset]);
+  const stops = via ? [enter, via, leave] : [enter, leave];
+  for (let leg = 1; leg < stops.length; leg++) {
+    const [ax, ay] = stops[leg - 1];
+    const dx = stops[leg][0] - ax;
+    const dy = stops[leg][1] - ay;
+    const length = Math.sqrt(dx * dx + dy * dy);
+    const count = Math.max(1, Math.ceil(length / RIVER_SPACING));
+    for (let i = 1; i < count; i++) {
+      const rand = rand01(seed, SITE_BEND, quantise(ax), quantise(ay), i);
+      const offset = ((rand - 0.5) * RIVER_JITTER) / length;
+      controls.push([ax + (dx * i) / count - dy * offset, ay + (dy * i) / count + dx * offset]);
+    }
+    controls.push(stops[leg]);
   }
-  controls.push(leave);
   const path = chaikin(controls, 3);
   // A river of no length has no taper to measure; the kernel draws nothing for it either way.
-  const radius = length > 0 ? mouthRadius(path, width / 2) : width / 2;
+  const radius = arcLengths(path)[path.length - 1] > 0 ? mouthRadius(path, width / 2) : width / 2;
   return { id: `site-river-${index}`, kind: "river", paths: [path], radius };
+}
+
+/** The point of a line nearest to another. */
+function onLine(line: readonly Point[], [x, y]: Point): Point {
+  const { segment, t } = nearestOnPolyline(line, x, y);
+  return [lerp(line[segment][0], line[segment + 1][0], t), lerp(line[segment][1], line[segment + 1][1], t)];
 }
 
 /** How far a point on the left of the coast's direction of travel is off the shore; null on the land side. */
@@ -166,6 +181,7 @@ function seaShore(seed: Seed, sea: NonNullable<TownLand["sea"]>): Point[] {
   const bearing = sea.bearing ?? randRange(seed, SEA_BEARING, 0, 0, 0, 2 * Math.PI);
   const distance = Math.max(SEA_LEAST, sea.distance ?? SEA_DISTANCE);
   const [ux, uy] = direction(bearing);
+  if (sea.lake === "small") return lakeShore(seed, [ux, uy], distance);
   const points: Point[] = [];
   // Travelling (-uy, ux) puts the sea, which lies toward (ux, uy), on the left.
   for (let along = -SHORE_REACH; along <= SHORE_REACH; along += SHORE_STEP) {
@@ -173,6 +189,20 @@ function seaShore(seed: Seed, sea: NonNullable<TownLand["sea"]>): Point[] {
     points.push([ux * off - uy * along, uy * off + ux * along]);
   }
   return points;
+}
+
+/** A small lake: a closed, uneven round whose near shore is `distance` out along `toward`, the water within it. */
+function lakeShore(seed: Seed, [ux, uy]: Point, distance: number): Point[] {
+  const points: Point[] = [];
+  for (let i = 0; i < LAKE_POINTS; i++) {
+    const [c, s] = direction((i / LAKE_POINTS) * 2 * Math.PI);
+    const wobble = randRange(seed, SEA_SHORE, i, 1, -SHORE_WOBBLE, SHORE_WOBBLE);
+    const along = (LAKE_LONG + wobble) * s;
+    const out = distance + LAKE_DEEP - (LAKE_DEEP + wobble) * c;
+    // Travelling on round keeps the water on the left, as the open shore does.
+    points.push([ux * out - uy * along, uy * out + ux * along]);
+  }
+  return [...points, points[0]];
 }
 
 /**
@@ -240,14 +270,21 @@ export function townTerrain(recipe: TownRecipe): {
   const brookIds = new Set(brushed.filter((stroke) => !isMainRiver(stroke)).map((stroke) => stroke.id));
   const proposed: Stroke[] = [];
   const siteIds = new Set<string>();
-  if (site?.rivers) {
-    site.rivers.forEach(({ enter, leave, width }, i) => {
-      const stroke = siteRiver(seed, enter, leave, width, i);
-      proposed.push(stroke);
-      siteIds.add(stroke.id);
-    });
-  } else if (brushed.length === brookIds.size) {
-    proposed.push(seedRiver(seed));
+  // A main river the DM painted is the town's river: it replaces the land's and the seed's alike.
+  if (brushed.length === brookIds.size) {
+    if (site?.rivers) {
+      site.rivers.forEach((river, i) => {
+        const main = site.rivers![0];
+        // One that joins the first is handed the point the first passes by, which its drawn line only nears:
+        // it ends on that line, so that its mouth lies wholly in the other's water.
+        const joins = i > 0 && !river.via && main.via?.[0] === river.leave[0] && main.via[1] === river.leave[1];
+        const stroke = siteRiver(seed, joins ? { ...river, leave: onLine(proposed[0].paths[0], river.leave) } : river, i);
+        proposed.push(stroke);
+        siteIds.add(stroke.id);
+      });
+    } else {
+      proposed.push(seedRiver(seed));
+    }
   }
   const proposedIds = new Set(proposed.map((stroke) => stroke.id));
 
@@ -389,7 +426,19 @@ export function makeGround(recipe: TownRecipe): Ground {
   );
 
   const woods = recipe.strokes.filter((stroke) => stroke.kind === "forest");
-  const onCliff = cliffFaceOf(terrain.cliffs);
+  const form = recipe.land?.form;
+  const brushed = cliffFaceOf(terrain.cliffs);
+  const nearPainted = (x: number, y: number) =>
+    terrain.cliffs.some(({ points }) => nearestOnPolyline(points, x, y).distance < CRAG_APART);
+  const hilly = form === "hills" || form === "mountains";
+  const crags =
+    hilly
+      ? cragsOf(
+          { cols, rows, step, ix0, iy0, height },
+          (x, y) => nearPainted(x, y) || rivers.nearest(x, y).gap < CRAG_APART || (!!still && read(still, x, y) < CRAG_APART),
+        )
+      : [];
+  const onCliff = crags.length ? cliffFaceOf([...terrain.cliffs, ...crags]) : brushed;
 
   /** Every second node, so 16 m, rounded; adding 0 turns -0 into 0, which JSON would not keep. */
   function grid(values: Float32Array, places: number): Grid {
@@ -410,6 +459,8 @@ export function makeGround(recipe: TownRecipe): Ground {
     brushedForest: (x, y) =>
       woods.some((stroke) => stroke.paths.some((path) => nearestOnPolyline(path, x, y).distance <= stroke.radius)),
     cliff: onCliff,
+    crags,
+    hilly,
     waterGap: (x, y) => Math.min(rivers.nearest(x, y).gap, still ? read(still, x, y) : Infinity),
     side: (x, y) => {
       const { a, b } = mainLine.nearest(x, y);
@@ -417,7 +468,7 @@ export function makeGround(recipe: TownRecipe): Ground {
       return (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) >= 0 ? 1 : -1;
     },
     mainCourse,
-    water: waterBodies({ courses, window, bounds, proposedIds, siteIds, seaward, painted }),
+    water: waterBodies({ courses, window, bounds, proposedIds, siteIds, seaward, painted, inland: !recipe.site?.coast && recipe.land?.sea?.lake !== undefined }),
     heightGrid: grid(height, 10),
     coverGrid: grid(cover, 100),
   };

@@ -137,9 +137,9 @@ describe("a land's scale bar", () => {
 });
 
 describe("the coast on a finer window", () => {
-  it("is the base land's, and the model is left alone", async () => {
-    // Bug: a zoomed view that cuts a new coast from the window's own nodes (the shore moves under the rivers and
-    // roads the base drew), or one that writes the window's lines back into the model.
+  it("is cut from the window, and the model is left alone", async () => {
+    // Bug: a region that draws the base's lattice coast over its finer ground, or one that writes the window's lines
+    // back into the model.
     const { landGround } = await import("@/mapwright/lib/land/ground");
     const { groundOf } = await import("@/mapwright/lib/land/grid");
     const { rolledLand } = await import("@/mapwright/lib/land/landKit");
@@ -153,8 +153,8 @@ describe("the coast on a finer window", () => {
     const view = { cx: x, cy: y, width: 60_000 };
     const fine = landDrawOf(landInput({ view, detail: { grid: window } }));
     expect(fine.grid).toBe(window);
-    expect(fine.coast).toEqual(outOfLakes(model.coast, model.lakes));
-    expect(fine.shoals).toEqual(model.shoals.map((lines) => outOfLakes(lines, model.lakes)));
+    expect(fine.coast).not.toEqual(outOfLakes(model.coast, model.lakes));
+    expect(fine.coast.length).toBeGreaterThan(0);
     expect(digest(model)).toBe(before);
     // A window that does not hold the view is left unused.
     const small = groundOf(landGround(rolledLand()), { x0: x - 1000, y0: y - 1000, x1: x + 1000, y1: y + 1000 }, 8);

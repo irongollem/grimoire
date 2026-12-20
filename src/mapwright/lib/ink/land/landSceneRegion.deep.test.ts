@@ -13,9 +13,8 @@ import type { View } from "@/mapwright/public/types";
 vi.setConfig({ testTimeout: 60_000 });
 
 describe("a region's drawing", () => {
-  it("draws the base land's coast and soundings at every zoom, so what stands on the coast stays on it", () => {
-    // Bug: a coast cut again from the window's own nodes: at region zoom a river stops short of the new shore or runs
-    // out into the sea, and a road crosses a bay the base drew on land.
+  it("cuts its coast from the window's ground and shapes the rivers with it, so every mouth is on the coast", () => {
+    // Bug: coast and rivers shaped apart: at region zoom a river stops short of the shore or runs out into the sea.
     let mouths = 0;
     for (const seed of [3, 7]) {
       const recipe = rolledLand({ seed });
@@ -27,9 +26,8 @@ describe("a region's drawing", () => {
           const detail = landDetail(model, recipe, view);
           const draw = landDrawOf(landInput({ model, view, detail, seed }));
           expect(draw.grid).toBe(detail.grid);
-          expect(draw.coast).toEqual(outOfLakes(model.coast, model.lakes));
-          expect(draw.shoals).toEqual(model.shoals.map((lines) => outOfLakes(lines, model.lakes)));
-          for (const river of model.rivers) {
+          expect(draw.coast).not.toEqual(outOfLakes(model.coast, model.lakes));
+          for (const river of draw.model.rivers) {
             if (!river.sea || river.brook) continue;
             const [x, y] = river.points[river.points.length - 1];
             if (Math.abs(x - view.cx) > width / 2 || Math.abs(y - view.cy) > (width * SHEET_H) / SHEET_W / 2) continue;

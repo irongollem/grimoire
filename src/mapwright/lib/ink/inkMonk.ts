@@ -15,7 +15,7 @@ import { yardStandings } from "@/mapwright/lib/ink/cultureYard";
 import { crownScale } from "@/mapwright/lib/ink/cultureBuildings";
 import { inkWall } from "@/mapwright/lib/ink/inkWalls";
 import { TREE_STRIDE } from "@/mapwright/lib/ink/townIndex";
-import { houseCentre, monkCrowd, monkLevel, monkRadius, selectElders, thin, type MonkLevel } from "@/mapwright/lib/ink/monkSelect";
+import { byAge, houseCentre, monkCrowd, monkLevel, monkRadius, selectElders, thin, type MonkLevel } from "@/mapwright/lib/ink/monkSelect";
 import { lightGlow } from "@/mapwright/lib/ink/inkLights";
 import type { MoodSpec } from "@/mapwright/lib/ink/moods";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
@@ -105,6 +105,8 @@ function placeHouse(
   culture: Culture,
   decline: Decline,
   fall: FallContext = {},
+  /** Of its own size: under 1 only for a stand-in that will not fit whole. */
+  scale = 1,
 ): Placement | null {
   const { seed, k } = sheet;
   const centre = houseCentre(building);
@@ -116,6 +118,7 @@ function placeHouse(
   // The glyph grows from its own size to the crowd's as the town does, so a house is never redrawn at a jump.
   const own = clamp(long * 1.25 * k * (area < 55 ? 0.85 : area > 110 ? 1.12 : 1), 11, 34);
   let size = level === 0 ? own : own + (clamp(CROWD * monkRadius(level) * k, CROWD_SIZE[0], CROWD_SIZE[1]) - own) * crowd;
+  size *= scale;
   const { shade } = building;
   const fit = lot ? lotNormal(lot) : null;
   const specAt = (moved: Point, s: number): HouseSpec => {
@@ -185,6 +188,30 @@ const LANDMARK_KIND: Record<string, HouseKind | undefined> = { temple: "church",
 
 function landmarkStanding(landmark: Landmark, sheet: Sheet, culture: Culture, decline: Decline, out: Standing[]): void {
   const stage0 = landmark.stages[0];
+  // The warehouses on a harbour's quay stand like any long building; the rest of the docks lies flat.
+  if (landmark.kind === "docks") {
+    for (const [i, part] of stage0.parts.filter((p) => p.role === "warehouse").entries()) {
+      const at = ringCentroid(part.ring);
+      const spec: HouseSpec = {
+        kind: "hall",
+        x: sheet.x(at[0]),
+        y: sheet.y(at[1]),
+        size: clamp(24 * sheet.k, 9, 40),
+        side: direction(landmark.angle)[0] >= 0 ? 1 : -1,
+        key: keyAt(at[0], at[1], 2),
+        tone: 0.5,
+        roof: "stone",
+        door: 0,
+        chimney: false,
+        heavy: sheet.k < HEAVY_BELOW,
+        culture,
+        ...(!landmarkLit(decline, landmark.id) && { dark: true }),
+      };
+      const standing = houseStanding(spec, `landmark:${landmark.id}:${i}`, at, true);
+      out.push(landmarkFalls(decline, landmark.id) ? fallenStanding(standing, spec, "breached") : standing);
+    }
+    return;
+  }
   const kind = LANDMARK_KIND[landmark.kind];
   if (!kind) return;
   const main = stage0.parts[0];
@@ -260,6 +287,62 @@ function byFoot(a: Standing, b: Standing): number {
   return a.y - b.y || a.x - b.x || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
+/** How many elder distances of ground without a standing house are bare enough to take a stand-in. */
+const BARE = 1.75;
+/**
+ * The same inside the walls, where the old core is built closest and its narrow streets refuse the most elders: at the
+ * open country's measure a walled city read half as built as its own suburbs.
+ */
+const WALLED_BARE = 1;
+/** The sizes a stand-in is tried at, of a crowd's house. */
+const STAND_IN_SCALES = [1, 0.75, 0.55, 0.4] as const;
+
+/**
+ * An elder that cannot clear a street leaves its neighbourhood to the next oldest house there that can, or an old
+ * core of wide streets is left bare.
+ */
+function standIns(
+  houses: readonly { building: Building; at: Point }[],
+  failed: readonly Point[],
+  apart: number,
+  place: (building: Building, scale: number) => Placement | null,
+  standing: Map<string, Placement>,
+  walled: (at: Point) => boolean,
+): void {
+  const cell = (v: number) => Math.floor(v / (BARE * apart));
+  const file = <T>(cells: Map<string, T[]>, at: Point, item: T) => {
+    const key = `${cell(at[0])},${cell(at[1])}`;
+    const list = cells.get(key);
+    if (list) list.push(item);
+    else cells.set(key, [item]);
+  };
+  const near = <T>(cells: Map<string, T[]>, [x, y]: Point): T[] => {
+    const out: T[] = [];
+    for (let cx = cell(x) - 1; cx <= cell(x) + 1; cx++) {
+      for (let cy = cell(y) - 1; cy <= cell(y) + 1; cy++) out.push(...(cells.get(`${cx},${cy}`) ?? []));
+    }
+    return out;
+  };
+  const within = ([ax, ay]: Point, [bx, by]: Point, times = 1) => (ax - bx) * (ax - bx) + (ay - by) * (ay - by) < times * times * apart * apart;
+
+  const open = new Map<string, Point[]>();
+  for (const at of failed) file(open, at, at);
+  const taken = new Map<string, Point[]>();
+  for (const { building, at } of houses) if (standing.has(building.id)) file(taken, at, at);
+  const inGap = houses.filter(({ at }) => near(open, at).some((gap) => within(gap, at)));
+  // Whole houses first; a neighbourhood whose streets leave room for none gets a smaller one.
+  for (const scale of STAND_IN_SCALES) {
+    for (const { building, at } of inGap) {
+      // Only where the ground is bare, not wherever one more house would fit: the elders' density is the hand's.
+      if (standing.has(building.id) || near(taken, at).some((other) => within(other, at, walled(at) ? WALLED_BARE : BARE))) continue;
+      const placed = place(building, scale);
+      if (!placed) continue;
+      standing.set(building.id, placed);
+      file(taken, at, at);
+    }
+  }
+}
+
 /** What the monk stands and what it washes: every house in view is exactly one of the two. */
 export interface MonkPlan {
   level: MonkLevel;
@@ -282,21 +365,32 @@ export function planTown(input: DrawInput): MonkPlan {
   const washed: Building[] = [];
   const housed: { building: Building; size: number }[] = [];
 
+  const place = (building: Building, scale = 1): Placement | null =>
+    placeHouse(building, lots.get(building.lot), streets, never, level, crowd, sheet, input.hand.wobble, input.culture, input.decline, input, scale);
+  const inView = ({ parts }: Building, at: Point) => sheet.visible(at[0], at[1], 25) || sheet.visible(parts[0].ring[0][0], parts[0].ring[0][1], 40);
+  const standing = new Map<string, Placement>();
+  const failed: Point[] = [];
   for (const building of town.buildings) {
-    const [cx, cy] = houseCentre(building);
-    const inView = sheet.visible(cx, cy, 25);
-    const placed =
-      inView && (!elders || elders.has(building.id))
-        ? placeHouse(building, lots.get(building.lot), streets, never, level, crowd, sheet, input.hand.wobble, input.culture, input.decline, input)
-        : null;
+    const at = houseCentre(building);
+    if (!sheet.visible(at[0], at[1], 25) || (elders && !elders.has(building.id))) continue;
+    const placed = place(building);
+    if (placed) standing.set(building.id, placed);
+    else failed.push(at);
+  }
+  const rings = town.walls.map((wall) => wall.runs.flat());
+  const walled = ([x, y]: Point) => rings.some((ring) => pointInRing(ring, x, y));
+  if (failed.length) standIns(byAge(town.buildings, sheet.seed), failed, monkRadius(level), place, standing, walled);
+
+  for (const building of town.buildings) {
+    const placed = standing.get(building.id);
     if (placed) {
-      const standing = houseStanding(placed.spec, `house:${building.id}`, placed.at);
+      const house = houseStanding(placed.spec, `house:${building.id}`, placed.at);
       const state = input.decline ? houseState(input.decline, building.id, houseWhere(input, building)) : "whole";
-      out.push(state === "whole" ? standing : fallenStanding(standing, placed.spec, state, frostOf(input)));
+      out.push(state === "whole" ? house : fallenStanding(house, placed.spec, state, frostOf(input)));
       housed.push({ building, size: placed.spec.size });
     }
     // An elder that will not clear an avenue or a wall joins the wash: left out of both, its frontage read as empty ground.
-    else if (inView || sheet.visible(building.parts[0].ring[0][0], building.parts[0].ring[0][1], 40)) washed.push(building);
+    else if (inView(building, houseCentre(building))) washed.push(building);
   }
   for (const landmark of town.landmarks) {
     if (!sheet.visible(landmark.at[0], landmark.at[1], landmark.radius + 20)) continue;
@@ -358,7 +452,7 @@ function groundOf(input: DrawInput, sink: OpSink, plan: MonkPlan): void {
       inkWall(input, sink, { id: `enclosure:${landmark.id}`, runs: [fence.ring], closed: true, centre: landmark.at }, style);
     }
     if (landmark.kind === "docks" || landmark.kind === "well") {
-      for (const part of stage0.parts) {
+      for (const part of stage0.parts.filter((p) => p.role !== "warehouse")) {
         const ring = sheet.ring(part.ring, hand.wobble);
         brush.wash(shapeOf([ring], true), { id: "standing-flat", pigment: "stone", strength: 0.4, key });
         pen.edges(ring, true, weight(2, key, 3));

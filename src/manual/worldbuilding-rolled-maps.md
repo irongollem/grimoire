@@ -4,7 +4,7 @@ section: World Building
 section_order: 2
 order: 10
 summary: Roll a map of a town or a whole land for any place, free and with no AI, shape it by hand, and keep it as the place's map.
-keywords: roll a map, rolled map, generate map, town map, city map, village, hamlet, land map, world map, continent, region, realm, realms, border, river, coast, mountains, paint, lock, pin, places, draw, road, wall, bridge, district, population, year, founded, decline, ruins, abandoned, frost, culture, dwarven, elven, halfling, night, winter, season, lava, ice, window, district window, reroll, keep, mapwright
+keywords: roll a map, battle map, cut a battle map, start from, watch a town grow, cliffs, crags, hills, mountains, relief, region, lake, cut loose, rolled map, generate map, town map, city map, village, hamlet, land map, world map, continent, region, realm, realms, border, river, coast, mountains, paint, lock, pin, places, draw, road, wall, bridge, district, population, year, founded, decline, ruins, abandoned, frost, harbour, port, quay, lake, start from, hill fort, mountain pass, culture, dwarven, elven, halfling, night, winter, season, lava, ice, window, district window, reroll, keep, mapwright
 ---
 
 Any town or land in your Atlas can have a map rolled for it. The map is made by Grimoire itself, on your device: it is **free and uses no AI**, so it never costs credits. You can roll again as often as you like, shape what comes out by hand, and keep the one you want as the place's map.
@@ -29,32 +29,67 @@ A rolled town is grown once, all the way from its first houses to a great city, 
 - **Decline** lets a place fall: waning, ruined or abandoned. Roofs go, then walls, and the green comes back. **Cause** says why, for example **Frost**, which buries the emptied outskirts under snow and ice and freezes the river while the last of the people huddle round the keep. The title on the map says what still stands.
 - **Order** (Grown to Planned), **Sprawl** (Huddled to Spread out), **Fortification** (Open to Walled) and **Greenery** (Bare to Wooded) shape what the town builds. A city that grows big enough earns more than one ring of walls.
 
+The first time you open a town's roll screen, and on every reroll, you can watch it being made: the ground, then the great roads, the lanes, the village and the town, before the finished drawing takes its place.
+
+**Start from** lays the ground in one tap: **River crossing**, **Harbour town**, **Hill fort** or **Mountain pass**. It only chooses the land and the water; shape the rest as you like. A town that follows the land above it takes its ground from there, so the choice is offered once you cut it loose. A window on a bigger town has no Start from either.
+
+### Hills, mountains and cliffs
+
+In hill and mountain towns, slopes are shaded and the steepest ground takes no houses. Where it is steep enough (mostly in mountains) cliffs stand there without your painting them. They behave like cliffs you paint: roads climb them by stairs and a keep likes to sit on a crest. Roads cross steep slopes at an angle, with treads or retaining walls where needed.
+
+### Harbours and lakes
+
+A town on the sea or a large lake builds a harbour as it grows: a landing with a few boats once people live by that shore on the market's side of the river, then a quay with warehouses, and in a city a breakwater with piers. Each appears only once there are houses beside it. A town on a small lake stops at the quay.
+
 **Reroll** draws a different town from the same settings.
+
+## A town on your land map
+
+If the land above a town has a rolled map, the town starts from it: the river and its name, the roads that have been built by now, the sea or lake shore and the lie of the ground. It takes the spot where the town is pinned on the land map (use **Places** there), or else the land's settlement of the same name. A note on the roll screen says what shaped it, for example "Shaped by Oakmere: the Wend, roads from the north and east."
+
+- Your brush, pins and sliders still have the last word.
+- A kept town keeps the ground it was kept with. If the land map has changed there since, the roll screen says so, and nothing changes until you keep again.
+- **Cut loose from** the land gives the town its own ground, and **Follow ... again** takes it back.
 
 ## A land
 
-A land map is a whole country or continent: mountains and passes, rivers and a few deep lakes, coasts and islands, settlements from capitals to villages, the roads between them, and the realms that rise in it. **Land mass** (Islands of sea to Mostly land) and **Broken up** (One continent to Archipelago) shape the ground, **Year** shows the land from its first settlements to today, and **Realms** chooses how the realms are drawn: coloured along their borders, filled, as lines only, or not at all.
+A land map is a whole country or continent: mountains and passes, rivers and lakes (some with islands), coasts and islands, settlements from capitals to villages, the roads between them, and the realms that rise in it. **Land mass** (Islands of sea to Mostly land) and **Broken up** (One continent to Archipelago) shape the ground, **Year** shows the land from its first settlements to today, and **Realms** chooses how the realms are drawn: **Edges** (coloured along their borders), **Filled**, **Lines** or **Off**.
 
-Zooming in on a land shows a region in more detail: hamlets, tracks, fields and the finer brooks appear as you go.
+A region of the land, shown as a part of its map (see below), is drawn in more detail the smaller it is: hamlets, tracks, fields and the finer brooks appear.
 
 ## The look
 
 The **Look** section changes how the map is drawn without changing what is on it:
 
 - **Hand**: Quill or Monk, two ways of drawing a map by hand. Quill draws it from above; Monk stands the houses, towers, trees and mountains up.
-- **Paint**: Watercolour, Flat or Ink.
+- **Paint**: Watercolour, Flat or Ink only.
 - **Culture**: who built the place (human, dwarven, elven or halfling). It shapes the buildings and brings its own lettering, frame, compass and scale bar.
 - **Light** (day, dusk, night, with lit windows), **Season** (spring to winter) and **Water** (water, ice or lava).
-- **Units** sets the scale bar in feet and miles or metres and kilometres.
+- **Units** sets the scale bar in feet or metres on a town, and in miles or kilometres on a land.
 
 ## Shaping it by hand
 
-Four tools sit above the sliders. Rolling again keeps everything you did with them.
+Five tools sit above the sliders (a land map has only Paint and Places). Rolling again keeps what you painted, locked, placed and drew.
 
-- **Paint** lays ground where you want it: forest, water, cliff and the rest. The town grows around what you paint, so a painted cliff gets a keep on its crest and roads that climb it, and painted water gets bridges and quays. Draw a **New shape**, or **Extend selected** to grow one you already made.
+- **Paint** lays ground where you want it: on a town Lake, River, High ground, Cliff, Forest or Nothing here; on a land Sea, Land, Mountains, Forest, Desert or Ice. The town grows around what you paint, so a painted cliff gets a keep on its crest and roads that climb it, and painted water gets bridges and quays. Draw a **New shape**, or **Extend selected** to grow one you already made.
 - **Lock** keeps what you like. Tap a house, a street, a landmark or a stretch of wall to lock it, and every reroll keeps it exactly as it is while the rest of the town changes around it. **Unlock** and **Undo** take it back.
 - **Places** puts the place's own children on the map: tap a building or a spot to pin a child place to it, or **Make it a place** to create a new one there. On a land map a pin can also ask for a capital, a city, a pass or a ruin at that spot.
 - **Draw** adds what the generator should build around: a **Road** (trail, lane, street or avenue), a **Wall** (palisade or stone, open or closed), a **Bridge** or a **District**. A closed wall you draw replaces the ring it follows. **Select** picks one you drew to change or delete it.
+- **Cut** (**Battle map**) takes a square of the town into the Cartographer. See below.
+
+## Cutting a battle map from a town
+
+1. Choose **Cut**, then tap the map to frame a square, or drag one out. Drag inside the frame to move it, or a corner to resize it. It is 120 ft a side to start with, and anywhere from 60 to 400 ft. You can also use the **Size** slider. A large map (over about 130 ft) publishes at a coarser resolution.
+2. Check the close-up, which shows the 5 ft grid the battle map will have. Give it a **Name** (one is rolled from the streets and landmarks there, and the die rolls another) and a **Kind of place**, then **Cut it**.
+3. Choose which buildings need **a room of their own**. Tap a building on the close-up, or tick it in the numbered list; none is picked to start with. Named buildings are numbered first. A ruin with walls still on the cut can be picked too. Pick only the buildings where something happens, then **Make the battle map**. **Back** returns to the frame with nothing made. A square with no building or ruin in it skips this step.
+4. The cut waits in the list under **Waiting for Keep**, where you can **Remove** it. Cut as many as you like.
+5. **Keep this map**. Each cut becomes one new place inside the town (or the district it stands in), with a pin that players don't see, and an editable battle map drawing. Each building you picked becomes a room inside that place, outlined on its map, so you can write it up and hang beats on it. The other buildings are just drawing, and publishing the map makes no rooms of them.
+
+To make a room of another building later, add the place in the Atlas first, then bind it to that building on the map's **Zoning** tab.
+
+The drawing has the streets and lanes, water, yards and fields, buildings with a door on the street side, town walls and towers, trees and wells, and the names of landmarks where a name fits its square legibly. In a declined town a ruined house comes across as broken walls with no door, and a fallen watchtower does not come across at all. Cobbles, fences, hedges, piers, quays, boats, cliffs and street names are not carried over; add what you need in the editor.
+
+The drawing is not published yet. Open the new place's map, edit it as you like and publish it. It is a copy: changing the town later does not change it. If you change the town before keeping, the cut takes the ground as it is when you keep.
 
 ## Keeping the map
 
@@ -64,7 +99,7 @@ Open the roll screen again later and you are back where you left off: the same t
 
 ## A part of a bigger map
 
-A district or region does not need a map of its own: it can be a window on its parent's map. On the child's **Map** tab, choose **Show this part of `<parent>`'s map**, frame the part you want, and **Keep this window**. The window is drawn from the parent's map at that spot, so a street in the district window is the same street as on the town map. If you later move the place to a different parent, the window is dropped, because it no longer shows its own parent. **Give `<place>` a map of its own** turns it into a full rolled map instead.
+A district or region does not need a map of its own: it can be a window on its parent's map. On the child's **Map** tab, choose **Show this part of `<parent>`'s map**, frame the part you want, and **Keep this window**. The window is drawn from the parent's map at that spot, so a street in the district window is the same street as on the town map. For now only you see a window; players get no map for that place. If you later move the place to a different parent, the window is dropped, because it no longer shows its own parent. **Give `<place>` a map of its own** turns it into a full rolled map instead.
 
 ## Tips
 

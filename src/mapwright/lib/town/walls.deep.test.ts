@@ -1,6 +1,9 @@
+import { nearestOnPolyline } from "@/mapwright/lib/polyline";
+import { makeGround } from "@/mapwright/lib/town/ground";
+import { segmentHit } from "@/mapwright/lib/town/geom";
 import { describe, expect, it, vi } from "vitest";
 import { arterials } from "@/mapwright/lib/town/arterials";
-import { datedOuterRing } from "@/mapwright/lib/town/generate";
+import { datedOuterRing, townOnGround } from "@/mapwright/lib/town/generate";
 import { claimLandmarks } from "@/mapwright/lib/town/landmarks";
 import { makeSettlement } from "@/mapwright/lib/town/settlement";
 import { MAX_BORN, tune } from "@/mapwright/lib/town/params";
@@ -459,5 +462,34 @@ describe("gateWalls", { timeout: 60_000 }, () => {
       pins: [gatePin("g", 10, 10), { id: "m", kind: "market", x: 0, y: 0 }],
     });
     expect(notes).toEqual([{ kind: "gate-unmet", ref: "g" }]);
+  });
+});
+
+describe("the rings of a mountain city", { timeout: 60_000 }, () => {
+  // Bug: hill roads pulled the town into lobes, and the outer ring ran 30 m outside the middle one for a kilometre.
+  it.each([7, 11])("seed %i: no two cross, and none runs alongside another", (seed) => {
+    const recipe = { seed, population: 20000, strokes: [], pins: [], order: null, sprawl: 0.5, fortification: 0.5, greenery: 0.5, locks: [], land: { form: "mountains" as const } };
+    const { walls } = townOnGround(recipe, makeGround(recipe));
+    expect(walls.map((wall) => wall.ring)).toEqual([0, 1, 2]);
+    const bad: string[] = [];
+    for (const [i, inner] of walls.entries()) {
+      for (const outer of walls.slice(i + 1)) {
+        let alongside = 0;
+        for (const run of outer.runs) {
+          for (let k = 0; k + 1 < run.length; k++) {
+            const [p, q] = [run[k], run[k + 1]];
+            for (const other of inner.runs) {
+              for (let l = 0; l + 1 < other.length; l++) {
+                if (segmentHit(p, q, other[l], other[l + 1]) !== null) bad.push(`${inner.ring} and ${outer.ring} cross`);
+              }
+            }
+            const gap = Math.min(...inner.runs.map((other) => nearestOnPolyline(other, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2).distance));
+            if (gap < 45) alongside += Math.hypot(q[0] - p[0], q[1] - p[1]);
+          }
+        }
+        if (alongside > 0) bad.push(`${inner.ring} and ${outer.ring}: ${Math.round(alongside)} m within 45 m`);
+      }
+    }
+    expect(bad).toEqual([]);
   });
 });

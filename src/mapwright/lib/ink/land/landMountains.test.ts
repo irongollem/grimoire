@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { countOf, laid, optionsOf, spied, viewAt } from "@/mapwright/lib/ink/land/landDrawKit";
 import { drawStamp, mountainBoxes, placeMountains } from "@/mapwright/lib/ink/land/landMountains";
 import { WHOLE_LAND, digest } from "@/mapwright/lib/ink/land/landSceneKit";
+import { nearestOnPolyline } from "@/mapwright/lib/polyline";
+import type { Point } from "@/mapwright/public/types";
 import { nodeOf } from "@/mapwright/lib/land/nodes";
 import { DEFAULT_MOOD } from "@/mapwright/public/ink";
 import { LAND_SHEET } from "@/mapwright/public/land";
@@ -13,7 +15,7 @@ describe("the mountains of a land", () => {
   it("stand only on land where the ground is high", () => {
     // Bug: stamps scattered by a hash alone, so a range stands in a plain or out at sea.
     const draw = whole();
-    const { grid } = draw.model;
+    const { grid } = draw;
     const list = placeMountains(draw);
     expect(list.length).toBeGreaterThan(60);
     for (const s of list) {
@@ -27,7 +29,7 @@ describe("the mountains of a land", () => {
   it("do not overhang the water: every foot is on land", () => {
     // Bug: a stamp's centre on the shore, so half its foot is drawn out over the sea.
     const draw = whole();
-    const { grid } = draw.model;
+    const { grid } = draw;
     for (const s of placeMountains(draw)) {
       const reach = (0.8 * s.z) / draw.sheet.k;
       for (const [dx, dy] of [[reach, 0], [-reach, 0], [0, reach], [0, -reach]]) {
@@ -76,6 +78,26 @@ describe("the mountains of a land", () => {
     expect(layers.ink.length).toBeLessThan(placeMountains(draw).length * 3);
   });
 
+  it("hatch the far flank out to the mountain's own outline, never stopping in the middle of the face", () => {
+    // Bug (#1456, M2h): strokes placed by a fixed length, floating inside the right flank.
+    const { draw, pen } = spied({ options: optionsOf({ hand: "quill" }) });
+    laid((sink) => placeMountains(draw).forEach((s) => drawStamp(draw, sink, s)));
+    const pairs = (pts: readonly number[]): Point[] => Array.from({ length: pts.length / 2 }, (_, i): Point => [pts[2 * i], pts[2 * i + 1]]);
+    let outline: Point[] = [];
+    let hatches = 0;
+    for (const call of pen.calls) {
+      if (call.stroke.id === "mountain") outline = pairs(call.pts);
+      if (call.stroke.id !== "mountain:hatch") continue;
+      const [start, end] = pairs(call.pts);
+      hatches++;
+      expect(nearestOnPolyline(outline, end[0], end[1]).distance).toBeLessThan(0.01);
+      // It runs down and to the right, from inside the face.
+      expect(start[0]).toBeLessThan(end[0]);
+      expect(start[1]).toBeLessThan(end[1]);
+    }
+    expect(hatches).toBeGreaterThan(100);
+  });
+
   it("are drawn heavier by a dwarf and lighter by an elf", () => {
     // Bug: a culture that changes nothing on the map's mountains.
     const heavy = (culture: "human" | "dwarven" | "elven") => {
@@ -113,7 +135,7 @@ describe("the mountains of a land", () => {
   it("are packed along a ridge: a peak for every few cells of high ground, as the canvas's ranges were", () => {
     // Bug: one cone to a 10 km cell (the first cut: 0.036 a cell, a few lone cones): a ridge reads as a scatter of tents, not a range.
     const draw = whole();
-    const { grid } = draw.model;
+    const { grid } = draw;
     let high = 0;
     for (let i = 0; i < grid.ridge.length; i++) if (grid.height[i] > 0 && grid.ridge[i] > 0.27) high++;
     const peaks = placeMountains(draw).filter((s) => s.kind === "mountain");

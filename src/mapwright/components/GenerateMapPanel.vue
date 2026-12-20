@@ -1,5 +1,21 @@
 <template>
   <div class="flex flex-col gap-4 [@media(max-height:56rem)]:gap-3">
+    <div v-if="starts" class="flex flex-col gap-1.5 [@media(max-height:56rem)]:gap-0.5">
+      <span class="text-label-lg [@media(max-height:56rem)]:text-label">Start from</span>
+      <div class="grid grid-cols-2 gap-1.5" role="group" aria-label="Start from">
+        <AppButton
+          v-for="point in STARTING_POINTS"
+          :key="point.label"
+          variant="outline"
+          size="sm"
+          class="justify-center"
+          :label="point.label"
+          :disabled="disabled"
+          @click="$emit('change', startingPatch(point, recipe.town), 'final')"
+        />
+      </div>
+    </div>
+
     <RecipeSlider
       label="Population"
       :value="sliderAtSouls(recipe.town.population)"
@@ -67,16 +83,19 @@ import ChoiceRow, { choiceOptions, type Choice } from "@/mapwright/components/Ch
 import LookSection, { type LookPatch } from "@/mapwright/components/LookSection.vue";
 import RecipeSlider from "@/mapwright/components/RecipeSlider.vue";
 import type { MapUnits } from "@/mapwright/public/ink";
+import { STARTING_POINTS, startingPatch } from "@/mapwright/lib/place/startingPoints";
 import type { PlaceRecipe } from "@/mapwright/public/placeRecipe";
 import type { TownRecipe } from "@/mapwright/public/town";
 import { SLIDER_STEPS, sliderAtSouls, soulsAtSlider } from "@/mapwright/lib/town/populationScale";
 
-const { recipe, units, disabled = false, standing = null } = defineProps<{
+const { recipe, units, disabled = false, standing = null, starts = false } = defineProps<{
   recipe: PlaceRecipe;
   units: MapUnits;
   disabled?: boolean;
   /** The souls standing on the drawing of this recipe; null while there is none to speak of. */
   standing?: number | null;
+  /** The ground is the town's own to choose: not while it follows the land above it. */
+  starts?: boolean;
 }>();
 
 const emit = defineEmits<{

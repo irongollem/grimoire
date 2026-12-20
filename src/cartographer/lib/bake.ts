@@ -5,8 +5,10 @@
 // bakeMapAsPng()  → PNG Blob  (client-side Download)
 //
 // Mirrors the render logic in CartographerEditorView but without viewport/zoom
-// dependencies: cells are drawn at 1:1 scale (BASE_TILE_SIZE px per cell).
+// dependencies: cells are drawn at 1:1 scale (BASE_TILE_SIZE px per cell), and
+// coarser only where a map that big would not fit (`bakePxPerCell`).
 
+import { canvasMeasure, fitLabel, labelFont, labelRoom, LABEL_SMALLEST } from "./annotationFit";
 import { BASE_TILE_SIZE, type PackCategory } from "../public/lib/packSchema";
 import { drawMapContent, offscreenMakeCanvas } from "./drawMap";
 import type { MapPass } from "../public/lib/drawFrame";
@@ -53,6 +55,26 @@ export interface BakeOptions {
 }
 
 export const DEFAULT_BAKE_PADDING_CELLS = 3;
+
+/**
+ * The most pixels a bake may have: iOS Safari's canvas limit. It holds on every device, not only on an iPhone:
+ * a map published from a desktop is read on phones.
+ */
+export const MAX_BAKE_PIXELS = 4096 * 4096;
+/** The longest edge a WebP image can have. */
+const MAX_BAKE_EDGE_PX = 16383;
+const PX_PER_CELL_STEP = 8;
+
+/**
+ * Pixels per cell for a bake of `cols` by `rows` cells (padding included): `BASE_TILE_SIZE` whenever that fits,
+ * else the largest multiple of 8 that does. Everything that reads a baked image places it in cells, so nothing
+ * downstream needs to know which was used.
+ */
+export function bakePxPerCell(cols: number, rows: number): number {
+  const fits = Math.min(Math.sqrt(MAX_BAKE_PIXELS / (cols * rows)), MAX_BAKE_EDGE_PX / Math.max(cols, rows));
+  if (fits >= BASE_TILE_SIZE) return BASE_TILE_SIZE;
+  return Math.max(PX_PER_CELL_STEP, Math.floor(fits / PX_PER_CELL_STEP) * PX_PER_CELL_STEP);
+}
 
 /**
  * Computes the dimensions (in cells) the bake will produce for a given map.
@@ -146,14 +168,15 @@ function renderToCanvas(
   pass: MapPass = "all",
   omitLive: boolean = false,
   cover: CellBounds | null = null,
+  maxPxPerCell: number = BASE_TILE_SIZE,
 ): OffscreenCanvas {
-  const ts = BASE_TILE_SIZE;
   const layers = map.layers;
 
   const { minX, minY, maxX, maxY } = paintedExtent(map, dressing, cover);
 
   const cols = maxX - minX + 1 + paddingCells * 2;
   const rows = maxY - minY + 1 + paddingCells * 2;
+  const ts = Math.min(maxPxPerCell, bakePxPerCell(cols, rows));
   const canvas = new OffscreenCanvas(cols * ts, rows * ts);
   const ctx = canvas.getContext("2d")!;
   if (!transparent) {
@@ -192,17 +215,18 @@ function renderToCanvas(
   if (pass === "ground") return canvas;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  const fontSize = Math.round(ts * 0.16);
-  ctx.font = `bold ${fontSize}px sans-serif`;
+  const measure = canvasMeasure(ctx);
   for (const [k, ann] of Object.entries(layers.annotation)) {
     if (!ann.text) continue;
     const [xs, ys] = k.split(",");
     const x = Number(xs), y = Number(ys);
     const px = dx(x), py = dy(y);
+    // A label a DM typed that no size fits is squeezed into the square at the smallest one.
+    ctx.font = labelFont(fitLabel(measure, ann.text, ts) ?? ts * LABEL_SMALLEST);
     ctx.fillStyle = "rgba(0,0,0,0.55)";
-    ctx.fillText(ann.text, px + ts / 2 + 1, py + ts / 2 + 1, ts - 8);
+    ctx.fillText(ann.text, px + ts / 2 + 1, py + ts / 2 + 1, labelRoom(ts));
     ctx.fillStyle = "rgba(255,240,180,0.95)";
-    ctx.fillText(ann.text, px + ts / 2, py + ts / 2, ts - 8);
+    ctx.fillText(ann.text, px + ts / 2, py + ts / 2, labelRoom(ts));
   }
 
   return canvas;
@@ -210,9 +234,42 @@ function renderToCanvas(
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
-/** Bake a map to a WebP Blob suitable for Atlas upload. `glyphs` is the
- *  resolved trap/feature hazard glyph map (#804) — see cartographer/lib/glyphs.ts;
- *  defaults to none for callers that don't care about hazard/feature art. */
+/**
+ * Bake several images of one map (the passes of a publish) to WebP Blobs that all have the same pixels per cell, so
+ * they stay the same size. An image over the upload cap is re-encoded at a lower quality, and if it is still over,
+ * the whole set is baked again one step coarser. They are baked one after another: each holds a full-size canvas.
+ * `glyphs` is the resolved trap/feature hazard glyph map (#804), see cartographer/lib/glyphs.ts.
+ */
+export async function bakeMaps(
+  map: DungeonMap,
+  runtimes: Map<string, TilePackRuntime>,
+  dressing: DressingCatalog,
+  images: readonly BakeOptions[],
+  glyphs: Record<CellKey, PackCategory> = {},
+): Promise<Blob[]> {
+  let maxPxPerCell: number = BASE_TILE_SIZE;
+  for (;;) {
+    const blobs: Blob[] = [];
+    let pxPerCell = maxPxPerCell;
+    for (const options of images) {
+      const paddingCells = options.paddingCells ?? DEFAULT_BAKE_PADDING_CELLS;
+      const { cols, rows } = computeBakedDimensions(map, dressing, paddingCells, options.cover ?? null);
+      pxPerCell = Math.min(maxPxPerCell, bakePxPerCell(cols, rows));
+      const canvas = renderToCanvas(map, runtimes, dressing, paddingCells, glyphs, options.transparent ?? false, options.pass ?? "all", options.omitLive ?? false, options.cover ?? null, pxPerCell);
+      let blob = await encodeWebp(canvas, 0.9);
+      if (blob.size > MAX_BYTES) blob = await encodeWebp(canvas, 0.75);
+      if (blob.size > MAX_BYTES) break;
+      blobs.push(blob);
+    }
+    if (blobs.length === images.length) return blobs;
+    if (pxPerCell <= PX_PER_CELL_STEP) {
+      throw new Error("Map too large to publish. Crop more aggressively or split into sections.");
+    }
+    maxPxPerCell = pxPerCell - PX_PER_CELL_STEP;
+  }
+}
+
+/** Bake a map to one WebP Blob suitable for Atlas upload. */
 export async function bakeMap(
   map: DungeonMap,
   runtimes: Map<string, TilePackRuntime>,
@@ -220,14 +277,7 @@ export async function bakeMap(
   options: BakeOptions = {},
   glyphs: Record<CellKey, PackCategory> = {},
 ): Promise<Blob> {
-  const canvas = renderToCanvas(map, runtimes, dressing, options.paddingCells ?? 3, glyphs, options.transparent ?? false, options.pass ?? "all", options.omitLive ?? false, options.cover ?? null);
-  let blob = await encodeWebp(canvas, 0.9);
-  if (blob.size > MAX_BYTES) {
-    blob = await encodeWebp(canvas, 0.75);
-    if (blob.size > MAX_BYTES) {
-      throw new Error("Map too large to publish. Crop more aggressively or split into sections.");
-    }
-  }
+  const [blob] = await bakeMaps(map, runtimes, dressing, [options], glyphs);
   return blob;
 }
 

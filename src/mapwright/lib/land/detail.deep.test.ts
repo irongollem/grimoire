@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { lockedHeight } from "@/mapwright/lib/land/detailCoast";
+import { regionModel, regionShape } from "@/mapwright/lib/land/regionShape";
 import { good } from "@/mapwright/lib/land/detailFields";
 import { DETAIL_WIDTH, FIELDS_WIDTH, HAMLET_SPACING, landDetail } from "@/mapwright/lib/land/detail";
 import { landGround } from "@/mapwright/lib/land/ground";
@@ -50,7 +51,10 @@ describe("a region of the land", () => {
         if (x % stride !== 0 || y % stride !== 0) continue;
         const b = (y / stride - base.iy0) * base.cols + (x / stride - base.ix0);
         const w = r * grid.cols + c;
+        // Near the coast the height is the shaped coast's (detailCoast.ts); inland it is the base's own.
+        const coastal = base.shore[b] + base.edge[b] <= 2;
         for (const ch of ["height", "ridge", "warmth", "wetness", "biome", "cover", "shore", "edge", "realm"] as const) {
+          if (coastal && ch !== "realm") continue;
           expect(grid[ch][w], `${ch} at ${x},${y}`).toBe(base[ch][b]);
         }
         compared++;
@@ -98,7 +102,7 @@ describe("a region of the land", () => {
     for (const h of detail.hamlets) {
       const here = ground.sample(h.x, h.y, 9);
       // The land's side of the coast is the base's, however the finer ground reads there (lockedHeight, as the generator does).
-      expect(lockedHeight(model.grid, here.height, h.x, h.y)).toBeGreaterThan(0);
+      expect(lockedHeight(regionShape(model).height(h.x, h.y), here.height)).toBeGreaterThan(0);
       expect(here.ridge).toBeLessThan(0.24);
       expect(h.tier).toBe(0);
       for (const s of model.settlements) expect(Math.hypot(s.x - h.x, s.y - h.y)).toBeGreaterThanOrEqual(HAMLET_SPACING);
@@ -118,7 +122,7 @@ describe("a region of the land", () => {
       expect(track.points[0]).toEqual([hamlet?.x, hamlet?.y]);
       const [ex, ey] = track.points[track.points.length - 1];
       const atPlace = model.settlements.some((s) => s.x === ex && s.y === ey);
-      const onRoad = model.roads.some((r) => nearestOnPolyline(r.points, ex, ey).distance < 1);
+      const onRoad = regionModel(model).roads.some((r) => nearestOnPolyline(r.points, ex, ey).distance < 1);
       expect(atPlace || onRoad).toBe(true);
       expect(track.born).toBeGreaterThan(hamlet?.born ?? 1);
       expect(track.since).toHaveLength(track.points.length);
@@ -131,7 +135,9 @@ describe("a region of the land", () => {
     const some = landDetail(model, recipe, view(FIELDS_WIDTH * 0.35));
     const more = landDetail(model, recipe, view(10_000));
     const ownCount = (d: LandDetail) => d.fields.filter((f) => f.of === centre.id).length;
-    expect(ownCount(more)).toBeGreaterThan(ownCount(some));
+    const wide = landDetail(model, recipe, view(FIELDS_WIDTH * 0.8));
+    expect(ownCount(some)).toBeGreaterThanOrEqual(ownCount(wide));
+    expect(ownCount(more)).toBeGreaterThan(ownCount(wide));
     const ids = new Set(more.fields.map((f) => `${f.of}:${f.ring[0][0]}`));
     // Every patch of a settlement the narrow view holds is still there when the view narrows.
     // Its settlement must be inside the narrow window too: a hamlet beyond it is not there to own a field.
@@ -157,7 +163,13 @@ describe("a region of the land", () => {
         const cx = f.ring.reduce((a, p) => a + p[0], 0) / 4;
         const cy = f.ring.reduce((a, p) => a + p[1], 0) / 4;
         const here = ground.sample(cx, cy, 9);
-        expect(lockedHeight(model.grid, here.height, cx, cy)).toBeGreaterThan(0);
+        // The corners stray, so the middle of them is some metres off the point that was asked: a field on the very
+        // shore may have its middle in the wash, never ground 60 m round it too.
+        const dry = [[0, 0], [60, 0], [-60, 0], [0, 60], [0, -60]].some(([dx, dy]) => {
+          const height = ground.sample(cx + dx, cy + dy, 9).height;
+          return lockedHeight(regionShape(model).height(cx + dx, cy + dy), height) > 0;
+        });
+        expect(dry).toBe(true);
         expect(here.cover).toBe(0);
         expect(here.ridge).toBeLessThan(0.15);
         expect(["grass", "steppe", "savanna"]).toContain(BIOMES[here.biome]);
@@ -176,8 +188,8 @@ describe("a region of the land", () => {
     const steep = grid.biome.findIndex((b, i) => b === grass && grid.cover[i] === 0 && grid.ridge[i] > 0.2 && grid.ridge[i] < 0.6);
     expect(flat).toBeGreaterThan(-1);
     expect(steep).toBeGreaterThan(-1);
-    expect(good(grid, ground, ...at(flat))).toBe(true);
-    expect(good(grid, ground, ...at(steep))).toBe(false);
+    expect(good(regionShape(model), ground, ...at(flat))).toBe(true);
+    expect(good(regionShape(model), ground, ...at(steep))).toBe(false);
   });
 
   it("has frame 08 at its own width: villages, tracks and tilled fields on a view 169 km across, and more as it narrows", () => {
@@ -209,7 +221,8 @@ describe("a region of the land", () => {
       for (const h of shown[k].hamlets) {
         if (!within(h.x, h.y)) continue;
         expect(narrower.get(h.id)?.name, `${h.id} at ${widths[k + 1]}`).toBe(h.name);
-        expect(tracks.has(`track-${h.id}`)).toBe(true);
+        // A village cut off by water has no track at any width; one that has a track keeps it.
+        if (shown[k].tracks.some((t) => t.id === `track-${h.id}`)) expect(tracks.has(`track-${h.id}`)).toBe(true);
       }
     }
   });

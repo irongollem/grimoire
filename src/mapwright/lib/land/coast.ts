@@ -19,7 +19,7 @@ interface Segment {
 }
 
 /** The lines where `values` crosses `threshold` (above is inside), in metres. Open lines first, then rings. */
-export function contourLines(grid: LandGrid, values: ArrayLike<number>, threshold: number): Point[][] {
+export function contourLines(grid: Pick<LandGrid, "cols" | "rows" | "step" | "ix0" | "iy0">, values: ArrayLike<number>, threshold: number): Point[][] {
   const { cols, rows, step, ix0, iy0 } = grid;
   const above = (c: number, r: number): boolean => values[r * cols + c] > threshold;
 

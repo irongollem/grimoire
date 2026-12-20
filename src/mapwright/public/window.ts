@@ -6,7 +6,7 @@
  */
 import { fractionOfPoint, metresOfPin } from "@/mapwright/lib/place/pins";
 import { SHEET_HEIGHT, SHEET_WIDTH } from "@/mapwright/public/ink";
-import { generatorFor, parseMapRecipe, type MapRecipe } from "@/mapwright/public/placeRecipe";
+import { generatorFor, parseMapRecipe, type LandMapRecipe, type MapRecipe } from "@/mapwright/public/placeRecipe";
 import type { View } from "@/mapwright/public/types";
 import { parseWindow } from "@/mapwright/public/windowRecipe";
 import { LOCATION_TYPE_LABELS, type Location, type LocationType, type MapPin, type MapScale } from "@/types/location.types";
@@ -32,11 +32,8 @@ export interface WindowHost<P> {
   view: View;
 }
 
-/**
- * The ancestor a place can be a window on: the nearest one with a rolled and kept map, when the same maker draws
- * both. A land's settlement is a handoff to the town maker, not a window.
- */
-export function windowHost<P extends WindowCandidate>(place: WindowCandidate, byId: ReadonlyMap<string, P>): WindowHost<P> | null {
+/** The nearest ancestor with a rolled and kept map, or null when there is none. */
+function rolledAbove<P extends WindowCandidate>(place: WindowCandidate, byId: ReadonlyMap<string, P>): { place: P; recipe: MapRecipe } | null {
   const seen = new Set([place.id]);
   let next = place.parent_id;
   while (next !== null && !seen.has(next)) {
@@ -44,13 +41,30 @@ export function windowHost<P extends WindowCandidate>(place: WindowCandidate, by
     const above = byId.get(next);
     if (!above) return null;
     const recipe = parseMapRecipe(above.map_recipe);
-    if (recipe) {
-      const view = recipe.keptView;
-      return view && recipe.maker === generatorFor(place.location_type) ? { id: above.id, place: above, recipe, view } : null;
-    }
+    if (recipe) return { place: above, recipe };
     next = above.parent_id;
   }
   return null;
+}
+
+/**
+ * The ancestor a place can be a window on: the nearest one with a rolled map, when the same maker draws both. A
+ * land's settlement is a handoff to the town maker, not a window.
+ */
+export function windowHost<P extends WindowCandidate>(place: WindowCandidate, byId: ReadonlyMap<string, P>): WindowHost<P> | null {
+  const found = rolledAbove(place, byId);
+  const view = found?.recipe.keptView;
+  return found && view && found.recipe.maker === generatorFor(place.location_type) ? { id: found.place.id, place: found.place, recipe: found.recipe, view } : null;
+}
+
+/** The land a town takes its handoff from (decision 12): the nearest rolled map above it, when that is a land. */
+export function landAbove<P extends WindowCandidate>(
+  place: WindowCandidate,
+  byId: ReadonlyMap<string, P>,
+): (WindowHost<P> & { recipe: LandMapRecipe }) | null {
+  const found = rolledAbove(place, byId);
+  if (found?.recipe.maker !== "land" || !found.recipe.keptView || generatorFor(place.location_type) !== "town") return null;
+  return { id: found.place.id, place: found.place, recipe: found.recipe, view: found.recipe.keptView };
 }
 
 /** Held on the ancestor's sheet: never wider than it, never past its edge. */

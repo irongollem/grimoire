@@ -44,8 +44,11 @@ export function usePlacePins<K extends string>(inputs: PlacePinsInputs<K | "plac
 
   /** The places made here and not yet written, the taken-off ones gone. */
   const made = shallowRef<readonly MadePlace[]>([]);
-  /** A house's pin carries its building, so it is never moved: elsewhere it would no longer be that house. */
-  const isHouse = (id: string) => inputs.recipePins().some((pin) => pin.locationId === id && pin.kind === "house");
+  /**
+   * A house's pin carries its building, and a cut's marks the ground its battle map was taken from: neither is
+   * moved, or it would no longer say what it says.
+   */
+  const isFixed = (id: string) => inputs.recipePins().some((pin) => pin.locationId === id && (pin.kind === "house" || pin.kind === "cut"));
   /** The place's children and the drafts: everything that can stand on the sheet. */
   const places = computed<ChildPlace[]>(() => [
     ...inputs.places(),
@@ -106,7 +109,7 @@ export function usePlacePins<K extends string>(inputs: PlacePinsInputs<K | "plac
   function to(point: Point): void {
     if (!start) return;
     if (distance(point, start) >= slop) dragged = true;
-    if (dragged && held && !isHouse(held)) drag.value = { placeId: held, at: point };
+    if (dragged && held && !isFixed(held)) drag.value = { placeId: held, at: point };
   }
 
   const step = (): Step<K | "place"> => ({ pins: [...inputs.recipePins()], removed: removed.value, made: made.value });
@@ -126,15 +129,16 @@ export function usePlacePins<K extends string>(inputs: PlacePinsInputs<K | "plac
     if (moved) put(moved.placeId, moved.at);
     else if (!pin && !dragged) {
       if (!chosen.value) inputs.tapped?.(from, slop);
-      else if (!isHouse(chosen.value)) put(chosen.value, from);
+      else if (!isFixed(chosen.value)) put(chosen.value, from);
       else chosen.value = null;
     }
   }
 
-  /** A building that already is a place is chosen rather than offered again. */
+  /** A building that already is a place is chosen rather than offered again. A cut square is not the building. */
   function alreadyPlace(target: PlaceTarget): boolean {
     const holder = inputs.recipePins().find((pin) => pin.id === target.pinned)?.locationId;
-    const found = holder ?? placeOn(target, shown.value, places.value);
+    const cuts = new Set(inputs.recipePins().flatMap((pin) => (pin.kind === "cut" ? [pin.locationId] : [])));
+    const found = holder ?? placeOn(target, shown.value.filter((pin) => !cuts.has(pin.placeId)), places.value);
     if (found) chosen.value = found;
     return found !== null;
   }
@@ -142,11 +146,12 @@ export function usePlacePins<K extends string>(inputs: PlacePinsInputs<K | "plac
   /** A new place from what was tapped. Its pin goes into the recipe, so the town keeps it there. */
   function make(place: MadePlace): void {
     cancel();
-    if (alreadyPlace(place.target)) return;
+    // A cut's square takes in other places' pins without being any of them.
+    if (place.target.kind !== "cut" && alreadyPlace(place.target)) return;
     history.value = [...history.value, step()];
     made.value = [...made.value, place];
     const pin = madePin(place, inputs.newId());
-    // Only a town taps to make a place, so the pin's kind is one of this map's.
+    // Only a town makes places from its map, so the pin's kind is one of this map's.
     if (pin) inputs.commit([...inputs.recipePins(), pin as Pin<K | "place">]);
   }
 
@@ -160,7 +165,7 @@ export function usePlacePins<K extends string>(inputs: PlacePinsInputs<K | "plac
   /** Marks the chosen place as something else. One only the Atlas holds gets a recipe pin where it stands. */
   function setKind(kind: K | "place"): void {
     const id = chosen.value;
-    if (!id || isHouse(id) || kindOf(id) === kind) return;
+    if (!id || isFixed(id) || kindOf(id) === kind) return;
     const standing = shown.value.find((pin) => pin.placeId === id);
     if (!standing) return;
     cancel();

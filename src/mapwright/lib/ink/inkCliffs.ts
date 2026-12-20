@@ -1,11 +1,11 @@
 /*
- * The DM's cliffs (#1456): the crest as an edge, hachures running down from it on the low side only, a shaded
+ * Cliffs, brushed or natural (#1456): the crest as an edge, hachures running down from it on the low side only, a shaded
  * face under them, and stairs where a standing road crosses. The crests arrive as `input.cliffs`, high ground on
  * the left of travel; nothing here changes the map. Ticks are placed by distance along the crest and keyed by
  * where they stand in metres, so a redraw or a pan leaves them as they were.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
-import { flat, gridAt, insideRings, pathLength, pointAlong, touches, viewRect, washShape } from "@/mapwright/lib/ink/inkGeometry";
+import { flat, gridAt, insideAny, pathLength, pointAlong, touches, viewRect, washShape } from "@/mapwright/lib/ink/inkGeometry";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import type { DrawInput, OpSink } from "@/mapwright/lib/ink/types";
 import { chaikin } from "@/mapwright/lib/polyline";
@@ -92,7 +92,8 @@ export function onCliffFace(cliffs: readonly Cliff[]): (x: number, y: number) =>
 
 /** Above the water level and in no river, lake or sea as drawn: the height grid alone is too coarse for a river. */
 function dryIn(town: DrawInput["town"]): (p: Point) => boolean {
-  return (p) => gridAt(town.ground.height, p[0], p[1]) >= 0 && !town.water.some((body) => insideRings(body.area, p));
+  const inWater = insideAny(town.water.map((body) => body.area));
+  return (p) => gridAt(town.ground.height, p[0], p[1]) >= 0 && !inWater(p);
 }
 
 /** The unbroken dry stretches of a line. */

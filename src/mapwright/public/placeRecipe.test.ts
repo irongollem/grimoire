@@ -36,6 +36,11 @@ const stored = (town: object = {}, rest: object = {}) => ({
 const parsed = (town: object = {}) => parsePlaceRecipe(stored(town))!.town;
 
 describe("parsePlaceRecipe", () => {
+  it("keeps a cut's pin with its place, and no angle on it (bug: a reopened map loses where its battle maps were cut)", () => {
+    const cut = { id: "c", kind: "cut", x: 3, y: 4, locationId: "loc-b" };
+    expect(parsed({ pins: [{ ...cut, angle: 1 }] }).pins).toStrictEqual([cut]);
+  });
+
   it.each([
     ["null", null],
     ["a string", "town"],
@@ -126,6 +131,10 @@ describe("the land field", () => {
     expect(parsePlaceRecipe(JSON.parse(JSON.stringify(kept)))!.town.land).toEqual(land);
   });
 
+  it.each(["small", "great"] as const)("keeps that the water is a %s lake (bug: a reopened lake town is on the sea)", (lake) => {
+    expect(parsed({ land: { sea: { lake } } }).land).toEqual({ sea: { lake } });
+  });
+
   it("keeps an empty sea (bug: a coast with no side given reloads inland)", () => {
     expect(parsed({ land: { sea: {} } }).land).toEqual({ sea: {} });
   });
@@ -133,6 +142,7 @@ describe("the land field", () => {
   it("drops broken values (bug: a NaN shore or an unknown form reaches the generator)", () => {
     expect(parsed({ land: { form: "cliffs", wet: 7, sea: { bearing: "west", distance: null } } }).land).toEqual({ wet: 1, sea: {} });
     expect(parsed({ land: "coast" }).land).toBeUndefined();
+    expect(parsed({ land: { sea: { lake: "ocean" } } }).land).toEqual({ sea: {} });
   });
 });
 

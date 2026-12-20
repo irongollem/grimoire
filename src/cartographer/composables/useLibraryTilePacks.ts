@@ -35,7 +35,7 @@ export function libraryPackObjectPath(pack: Pick<LibraryTilePack, "id" | "pack_v
   return `${pack.id}/v${pack.pack_version}/${relative}`;
 }
 
-async function fetchLibraryPacks(): Promise<LibraryTilePack[]> {
+export async function fetchLibraryPacks(): Promise<LibraryTilePack[]> {
   // No status filter here on purpose: RLS already decides what the caller may
   // see — published only, or everything for an app admin. Filtering again in
   // the client would mean the admin panel and the Cartographer needed two

@@ -34,12 +34,30 @@
         :disabled="locked"
         :outline="asking?.rings"
       />
+      <MapCutLayer
+        v-if="preview.result.value"
+        :cut="cutting.cut"
+        :canvas="canvas"
+        :view="preview.result.value.view"
+        :units="preview.units.value"
+        :disabled="locked"
+      />
     </template>
 
     <p v-if="draw.stranded.value.size" role="alert" class="text-body text-destructive">
       {{ draw.stranded.value.size === 1 ? "A drawn bridge no longer crosses water." : `${draw.stranded.value.size} drawn bridges no longer cross water.` }}
       To move or delete one, tap it with the Draw tool.
     </p>
+
+    <HandoffNote
+      v-if="preview.recipe.value && handoff"
+      :host="handoff.host"
+      :line="shapedLine(handoff.host, preview.recipe.value.town.site, !!preview.recipe.value.town.land?.sea)"
+      :loose="preview.recipe.value.handoff === 'loose'"
+      :changed="landChanged"
+      :disabled="locked"
+      @toggle="toggleHandoff"
+    />
 
     <MakerSwitch
       v-if="preview.recipe.value && !through"
@@ -70,6 +88,22 @@
       />
       <MapPlacesBar v-else-if="tool === 'places'" :pins="pins" :places="pins.places.value" :note="chosenNote" :disabled="locked" />
       <MapDrawBar v-else-if="tool === 'draw'" :draw="draw" :disabled="locked" />
+      <MapCutBar
+        v-else-if="tool === 'cut'"
+        :cut="cutting.cut"
+        :units="preview.units.value"
+        :parent-name="cutting.parentName.value"
+        :name-for="cutting.nameFor"
+        :buildings-at="cutting.buildingsAt"
+        :close-up="cutting.picture.value"
+        :picture="preview.result.value"
+        :cuts="cutting.cuts.value"
+        :in-building="cutting.inBuilding.value"
+        :disabled="locked"
+        @close-up="cutting.drawCloseUp"
+        @cut="cutting.make"
+        @remove="cutting.remove"
+      />
     </MapToolBar>
 
     <GenerateMapPanel
@@ -77,6 +111,7 @@
       :recipe="preview.recipe.value"
       :units="preview.units.value"
       :disabled="locked"
+      :starts="!through && (!handoff || preview.recipe.value.handoff === 'loose')"
       :standing="year !== null || preview.busy.value || preview.failure.value ? null : preview.result.value?.souls"
       @change="changeTown"
       @restyle="preview.restyle"
@@ -107,9 +142,12 @@ import { useToast } from "@/composables/useToast";
 import { terrainAt } from "@/lib/calendar/weatherHazards";
 import { tierOf } from "@/lib/locations/tiers";
 import GenerateMapPanel from "@/mapwright/components/GenerateMapPanel.vue";
+import HandoffNote from "@/mapwright/components/HandoffNote.vue";
 import MakerSwitch from "@/mapwright/components/MakerSwitch.vue";
 import MapBrushBar from "@/mapwright/components/MapBrushBar.vue";
 import MapBrushLayer from "@/mapwright/components/MapBrushLayer.vue";
+import MapCutBar from "@/mapwright/components/MapCutBar.vue";
+import MapCutLayer from "@/mapwright/components/MapCutLayer.vue";
 import MapDrawBar from "@/mapwright/components/MapDrawBar.vue";
 import MapDrawLayer from "@/mapwright/components/MapDrawLayer.vue";
 import MapLockBar from "@/mapwright/components/MapLockBar.vue";
@@ -120,6 +158,7 @@ import MapToolBar from "@/mapwright/components/MapToolBar.vue";
 import MapYearControls from "@/mapwright/components/MapYearControls.vue";
 import RollShell from "@/mapwright/components/RollShell.vue";
 import WindowBanner from "@/mapwright/components/WindowBanner.vue";
+import { useCutSession } from "@/mapwright/composables/useCutSession";
 import { useKeepMap } from "@/mapwright/composables/useKeepMap";
 import { useMapBrush } from "@/mapwright/composables/useMapBrush";
 import { useMapDraw } from "@/mapwright/composables/useMapDraw";
@@ -128,10 +167,12 @@ import { usePlaceCalendar } from "@/mapwright/composables/usePlaceCalendar";
 import { usePlacePins } from "@/mapwright/composables/usePlacePins";
 import { useRollSession, type Maker, type WindowSession } from "@/mapwright/composables/useRollSession";
 import { useRollTools } from "@/mapwright/composables/useRollTools";
+import { useTownHandoff } from "@/mapwright/composables/useTownHandoff";
 import { useTownPreview } from "@/mapwright/composables/useTownPreview";
 import { parentFor, type MadePlaceType, type PlaceTarget } from "@/mapwright/lib/place/madePlace";
 import { TOWN_BRUSH } from "@/mapwright/lib/brush/palettes";
 import { momentAt, timelineOf } from "@/mapwright/lib/townYears";
+import { cutLoose, followLand, sameGround, shapedLine } from "@/mapwright/lib/place/handoff";
 import { pinNote, pinsAsNow } from "@/mapwright/lib/place/pins";
 import { startingRecipe } from "@/mapwright/lib/place/startingRecipe";
 import { scaleUnit, screenUnits } from "@/mapwright/lib/place/units";
@@ -236,20 +277,19 @@ async function askAt(at: Point, slop: number) {
 }
 
 /** A district child of this place counts as a drawn district's place by where its pin stands. */
-const parentId = computed(() => {
-  const of = preview.recipe.value;
-  if (!asking.value || !of) return placeId.value;
+function parentAt(at: Point): string {
   const districts = new Set(children.value.filter((child) => child.location_type === "district").map((child) => child.id));
   return parentFor(
-    asking.value.at,
+    at,
     placeId.value,
-    of.town.drawn?.districts ?? [],
+    preview.recipe.value?.town.drawn?.districts ?? [],
     pins.shown.value.filter((pin) => districts.has(pin.placeId)).map((pin) => ({ id: pin.placeId, at: pin.at })),
   );
-});
-const parentName = computed(
-  () => children.value.find((child) => child.id === parentId.value)?.name ?? place.value?.name ?? "this place",
-);
+}
+const nameOf = (id: string) => children.value.find((child) => child.id === id)?.name ?? place.value?.name ?? "this place";
+const parentId = computed(() => (asking.value ? parentAt(asking.value.at) : placeId.value));
+const parentName = computed(() => nameOf(parentId.value));
+const cutting = useCutSession({ preview, pins, parentAt, nameOf, newId: () => crypto.randomUUID() });
 
 function makePlace(fields: { name: string; location_type: MadePlaceType; era_start: number | null }) {
   if (!asking.value) return;
@@ -281,6 +321,7 @@ watch([timeline, () => preview.recipe.value?.decline], () => {
 watch(tool, (now) => {
   locks.on.value = now === "lock";
   draw.on.value = now === "draw";
+  cutting.cut.on.value = now === "cut";
   if (now !== "places") asking.value = null;
   if (!now) preview.release();
 });
@@ -289,6 +330,7 @@ function forgetMarks() {
   forget();
   locks.reset();
   draw.reset();
+  cutting.reset();
   asking.value = null;
 }
 
@@ -318,10 +360,29 @@ function firstRecipe(of: Location): PlaceRecipe {
   });
 }
 
+const { handoff, pending: handoffPending, error: handoffError } = useTownHandoff(() => place.value);
+watch(handoffError, (error) => error && toast.error(toast.fromError(error)));
+/** The kept town stood on other ground than the land shows now. */
+const landChanged = shallowRef(false);
+
+function toggleHandoff() {
+  const of = preview.recipe.value;
+  const above = handoff.value;
+  if (!of || !above || !place.value) return;
+  year.value = null;
+  const next = of.handoff === "loose" ? followLand({ ...of, handoff: undefined }, above) : cutLoose(of, firstRecipe(place.value));
+  preview.reshape(next);
+}
+
 function prepare(of: Location) {
   const stored = parsePlaceRecipe(of.map_recipe);
-  if (!stored && placesPending.value) return null;
-  const recipe = stored ?? firstRecipe(of);
+  if ((!stored && placesPending.value) || handoffPending.value) return null;
+  const above = handoff.value;
+  let recipe = stored ?? firstRecipe(of);
+  // A town nobody has rolled yet takes its seed and its green from the land too; a kept one keeps the DM's.
+  if (above && !stored) recipe = { ...recipe, town: { ...recipe.town, seed: above.seed, greenery: above.greenery } };
+  if (above) recipe = followLand(recipe, above);
+  landChanged.value = !!stored && !!above && !sameGround(stored, recipe);
   const units = screenUnits(of.map_scale);
   // The pins are read through the view the picture was kept with: today's framing may differ.
   const open = () => {
@@ -338,6 +399,7 @@ const { frame, locked, keep, switchMaker, mayDrop } = roll.start({
   forget: forgetMarks,
   leavePlace: () => (tool.value = null),
   preview,
+  waiting: () => handoffPending.value,
   blocked: () => locks.pending.value,
 });
 
@@ -351,6 +413,11 @@ function keepMap() {
       made: pins.made.value,
       removed: pins.removed.value,
       draw: preview.png,
+      cut: async (frame) => {
+        const answer = await preview.cutAt(frame);
+        if (!answer) throw new Error("The battle map could not be cut from the town.");
+        return answer.cut;
+      },
     }),
   );
 }

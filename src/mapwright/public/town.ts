@@ -34,13 +34,16 @@ export const TOWN_PIN_KINDS = [
   "place",
   /** A house the DM made a place of: the pin carries the building (`Pin.house`), which stands wherever the seed puts the town. */
   "house",
+  /** Where a battle map was cut (story 17). It holds nothing and moves nothing: only the Atlas finds the place by it. */
+  "cut",
 ] as const;
 export type TownPinKind = (typeof TOWN_PIN_KINDS)[number];
 
 /** What a town takes over from the land it stands on (decision 12), in the town's own metres. */
 export interface TownSite {
   /** Flow order. An empty list means no river; absent means the seed proposes one. */
-  rivers?: { enter: Point; leave: Point; width: number; name?: string }[];
+  /** `via` is a point the course passes through, by the town. */
+  rivers?: { enter: Point; via?: Point; leave: Point; width: number; name?: string }[];
   /** Roads in from the land, as a bearing from the centre: radians, 0 is east, y south. */
   roads?: { bearing: number; name?: string }[];
   /** The shoreline; the sea is on the left of the direction of travel. */
@@ -92,6 +95,8 @@ export interface TownLand {
     bearing?: number;
     /** Metres from the centre to the shore. Absent is 700; the least is 150. */
     distance?: number;
+    /** The water is a lake and not the sea: a small one lies whole on the sheet, a great one runs off it. */
+    lake?: "small" | "great";
   };
 }
 
@@ -350,6 +355,10 @@ export interface TownModel {
   };
   /** For the paint: when the town reached each cell (NEVER is not), height in metres, woodland 0..1. */
   ground: { reach: Grid; height: Grid; cover: Grid };
+  /** Crests where the ground drops sharply, high ground on the left, in metres. Brushed cliffs are the recipe's. */
+  crags: { strokeId: string; points: Point[] }[];
+  /** Hill or mountain country: its roads are drawn climbing. */
+  hilly: boolean;
   labels: Label[];
   notes: TownNote[];
 }

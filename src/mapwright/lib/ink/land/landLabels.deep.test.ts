@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { grown, overlaps } from "@/mapwright/lib/ink/collide";
 import { fieldOf } from "@/mapwright/lib/ink/land/landStampKit";
 import { proceduralFurniture } from "@/mapwright/lib/ink/furniture";
-import { landLabelOps, placeSize } from "@/mapwright/lib/ink/land/landLabelKit";
+import { gapsOf, landLabelOps, placeSize } from "@/mapwright/lib/ink/land/landLabelKit";
 import { REALM_LEAST, byTurn, landCandidates } from "@/mapwright/lib/ink/land/landLabelCandidates";
 import type { LandCandidate } from "@/mapwright/lib/ink/land/landLabelCandidates";
 import { landLabels, placeLand, symbolsOf } from "@/mapwright/lib/ink/land/landLabels";
@@ -461,5 +461,35 @@ describe("the lettering on the sheet", () => {
     // The place: two beds of paper, then the letter. The river: the letter alone.
     expect(lettersOf("place")).toHaveLength(3);
     expect(lettersOf("river")).toHaveLength(1);
+  });
+});
+
+describe("a realm's name over its border", () => {
+  it("lifts the ink between its letters too, and only a realm's", () => {
+    // Bug (#1456, M2h): wide-tracked letters, each with its own halo, the border's dashes showing through between them.
+    const label = (kind: PlacedLabel["kind"]): PlacedLabel => ({
+      id: kind,
+      kind,
+      text: "AB C",
+      font: { family: "Alegreya", weight: 400, style: "normal", size: 10, tracking: 0, caps: false },
+      rgb: [0, 0, 0],
+      alpha: 1,
+      // Two letters of a line, a word space, and a letter on the line below.
+      glyphs: [
+        { ch: "A", x: 10, y: 10, cos: 1, sin: 0, scale: 1 },
+        { ch: "B", x: 20, y: 10, cos: 1, sin: 0, scale: 1 },
+        { ch: "C", x: 40, y: 10, cos: 1, sin: 0, scale: 1 },
+        { ch: "D", x: 10, y: 24, cos: 1, sin: 0, scale: 1 },
+      ],
+      boxes: [],
+    });
+    const erased = (kind: PlacedLabel["kind"]) => {
+      const sink = createOpList();
+      landLabelOps([label(kind)], sink, [250, 240, 220]);
+      return sink.layers.ink.flatMap((op) => (op.t === "fill" && op.erase ? [op.shape] : []));
+    };
+    expect(gapsOf(label("realm"))).toHaveLength(2);
+    expect(erased("realm")).toHaveLength(1);
+    expect(erased("river")).toHaveLength(0);
   });
 });

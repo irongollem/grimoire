@@ -9,7 +9,7 @@ import { makeSheet } from "@/mapwright/lib/ink/sheet";
 import { TEST_SEED, TEST_VIEW, testTown } from "@/mapwright/lib/ink/testTown";
 import type { Brush, DrawInput, Op, OpSink, Pen } from "@/mapwright/lib/ink/types";
 import { generateTown } from "@/mapwright/lib/town/generate";
-import { houseCentre } from "@/mapwright/lib/ink/monkSelect";
+import { houseCentre, monkRadius } from "@/mapwright/lib/ink/monkSelect";
 import { pointInRing } from "@/mapwright/lib/town/geom";
 import { bornForPopulation } from "@/mapwright/lib/town/params";
 import { roadRunsAt, sheetFor, townAt } from "@/mapwright/lib/town/view";
@@ -54,6 +54,16 @@ describe("the standing town of a small map", () => {
     expect([count("house"), count("landmark"), count("gatehouse"), count("tower"), count("tree")]).toEqual([9, 1, 4, 4, 1]);
     const keys = things.map((s) => [s.y, s.x]);
     expect(keys).toEqual([...keys].sort((a, b) => a[0] - b[0] || a[1] - b[1]));
+  });
+
+  it("stands each warehouse of a quay and nothing else of the docks", () => {
+    // Bug: warehouses left flat in a standing town, or every jetty and boat stood up as a building.
+    const model = townAt(smallTown(), 1);
+    const part = (role: string, x: number) => ({ role, ring: [[x, -5], [x + 14, -5], [x + 14, 1], [x, 1]] as [number, number][], ridge: [[x, -2], [x + 14, -2]] as [[number, number], [number, number]], born: 0 });
+    const parts = [part("warehouse", 40), part("warehouse", 60), part("jetty", 80)];
+    model.landmarks = [{ id: "d", kind: "docks", at: [50, 0], angle: 0, radius: 34, pin: null, stages: [{ born: 0, form: "quay", parts }] }];
+    const stood = standingLayout(inputOf(model, 1, TEST_VIEW, TEST_SEED)).filter((s) => s.kind === "landmark");
+    expect(stood.map((s) => s.id).sort()).toEqual(["landmark:d:0", "landmark:d:1"]);
   });
 
   it("stands no tower or gatehouse on a palisade, and the same wall of stone does", () => {
@@ -344,6 +354,7 @@ describe("the share of a real town the monk stands", { timeout: 60_000 }, () => 
   //   7,200 souls  0.243 .. 0.340   (264 .. 368 houses)
   //   20,000 souls 0.279 .. 0.336   (846 .. 1,015 houses)
   //   50,000 souls 0.359 .. 0.368   (about 2,700 houses)
+  // Since a walled core stands as densely as the streets outside (#1456), 7,200 reaches 0.46, hence its higher top.
   // A city is never thinner than a small town (the old curve gave 245 houses at 7,200 against 275 at 2,800).
   const standing = (seed: number, souls: number, model: TownModel) => {
     const t = bornForPopulation(souls);
@@ -364,11 +375,65 @@ describe("the share of a real town the monk stands", { timeout: 60_000 }, () => 
       expect(small.share, `seed ${seed} at 2,800`).toBeGreaterThan(0.45);
       expect(small.share, `seed ${seed} at 2,800`).toBeLessThan(0.85);
       expect(city.share, `seed ${seed} at 7,200`).toBeGreaterThan(0.18);
-      expect(city.share, `seed ${seed} at 7,200`).toBeLessThan(0.45);
+      expect(city.share, `seed ${seed} at 7,200`).toBeLessThan(0.55);
       expect(big.share, `seed ${seed} at 20,000`).toBeGreaterThan(0.2);
       expect(big.share, `seed ${seed} at 20,000`).toBeLessThan(0.45);
       expect(city.houses.length, `seed ${seed}`).toBeGreaterThan(small.houses.length * 0.9);
       expect(big.houses.length, `seed ${seed}`).toBeGreaterThan(city.houses.length * 2);
     }
+  });
+});
+
+describe("the walled core of a great city", () => {
+  // Hills over the sea, seed 7: an old core whose streets leave a crowd's glyph almost nowhere to stand.
+  const model = generateTown({ seed: 7, land: { form: "hills", sea: { bearing: 1.2, distance: 500 } }, strokes: [], pins: [], locks: [], population: 20_000, order: null, sprawl: 0.5, fortification: 0.5, greenery: 0.5 });
+  const t = bornForPopulation(20_000);
+  const town = townAt(model, t);
+  const input = inputOf(town, t, sheetFor(model, t, SIZE.width / SIZE.height), 7);
+  const plan = planTown(input);
+  const stood = new Set(plan.things.filter((s) => s.id.startsWith("house:")).map((s) => s.id.slice("house:".length)));
+  const walls = town.walls.map((wall) => wall.runs.flat());
+
+  it("stands a house in every walled neighbourhood that has houses", () => {
+    // Bug: every elder of a neighbourhood fails the street test and nobody takes its place, so the core is bare.
+    const cells = new Map<string, { houses: number; standing: number }>();
+    for (const building of town.buildings) {
+      const [x, y] = houseCentre(building);
+      if (!walls.some((ring) => pointInRing(ring, x, y))) continue;
+      const key = `${Math.floor(x / 100)},${Math.floor(y / 100)}`;
+      const cell = cells.get(key) ?? { houses: 0, standing: 0 };
+      cells.set(key, { houses: cell.houses + 1, standing: cell.standing + (stood.has(building.id) ? 1 : 0) });
+    }
+    const built = [...cells].filter(([, cell]) => cell.houses >= 10);
+    expect(built.length).toBeGreaterThan(20);
+    expect(built.filter(([, cell]) => cell.standing === 0)).toEqual([]);
+  });
+
+  it("stands no two houses closer than the elders keep", () => {
+    // Bug: stand-ins packed into the gap, a clot of glyphs where the elders would have stood one.
+    const at = town.buildings.filter((b) => stood.has(b.id)).map(houseCentre);
+    const apart = monkRadius(plan.level);
+    let closest = Infinity;
+    for (const [i, [x, y]] of at.entries()) {
+      for (const [u, v] of at.slice(i + 1)) closest = Math.min(closest, Math.hypot(x - u, y - v));
+    }
+    expect(closest).toBeGreaterThanOrEqual(apart);
+  });
+
+  it("stands the walled core nearly as thick as the ground outside it", () => {
+    // Bug (#1456, M2h): the core's narrow streets refuse the elders, so it reads half as built as its suburbs.
+    const perHectare = (within: boolean): number => {
+      const ground = new Set<string>();
+      let standing = 0;
+      for (const building of town.buildings) {
+        const [x, y] = houseCentre(building);
+        if (walls.some((ring) => pointInRing(ring, x, y)) !== within) continue;
+        // Built ground, in quarter hectares.
+        ground.add(`${Math.floor(x / 50)},${Math.floor(y / 50)}`);
+        if (stood.has(building.id)) standing++;
+      }
+      return standing / (ground.size / 4);
+    };
+    expect(perHectare(true)).toBeGreaterThan(0.7 * perHectare(false));
   });
 });
