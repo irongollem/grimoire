@@ -120,7 +120,7 @@ describe("a region's coast", () => {
     for (const seed of [1, 3, 7]) {
       const own = rolledLand({ seed });
       const land = landOf(own);
-      const drawn = regionModel(land, 1);
+      const drawn = regionModel(land);
       const shape = regionShape(land);
       const centres = [{ x: FRAME.cx, y: FRAME.cy }, ...land.settlements.filter((s) => s.tier >= 1).slice(0, 5)];
       for (const width of [169_000, 60_000]) {

@@ -289,8 +289,13 @@ function byFoot(a: Standing, b: Standing): number {
 
 /** How many elder distances of ground without a standing house are bare enough to take a stand-in. */
 const BARE = 1.75;
+/**
+ * The same inside the walls, where the old core is built closest and its narrow streets refuse the most elders: at the
+ * open country's measure a walled city read half as built as its own suburbs.
+ */
+const WALLED_BARE = 1;
 /** The sizes a stand-in is tried at, of a crowd's house. */
-const STAND_IN_SCALES = [1, 0.75, 0.55] as const;
+const STAND_IN_SCALES = [1, 0.75, 0.55, 0.4] as const;
 
 /**
  * An elder that cannot clear a street leaves its neighbourhood to the next oldest house there that can, or an old
@@ -302,6 +307,7 @@ function standIns(
   apart: number,
   place: (building: Building, scale: number) => Placement | null,
   standing: Map<string, Placement>,
+  walled: (at: Point) => boolean,
 ): void {
   const cell = (v: number) => Math.floor(v / (BARE * apart));
   const file = <T>(cells: Map<string, T[]>, at: Point, item: T) => {
@@ -328,7 +334,7 @@ function standIns(
   for (const scale of STAND_IN_SCALES) {
     for (const { building, at } of inGap) {
       // Only where the ground is bare, not wherever one more house would fit: the elders' density is the hand's.
-      if (standing.has(building.id) || near(taken, at).some((other) => within(other, at, BARE))) continue;
+      if (standing.has(building.id) || near(taken, at).some((other) => within(other, at, walled(at) ? WALLED_BARE : BARE))) continue;
       const placed = place(building, scale);
       if (!placed) continue;
       standing.set(building.id, placed);
@@ -371,7 +377,9 @@ export function planTown(input: DrawInput): MonkPlan {
     if (placed) standing.set(building.id, placed);
     else failed.push(at);
   }
-  if (failed.length) standIns(byAge(town.buildings, sheet.seed), failed, monkRadius(level), place, standing);
+  const rings = town.walls.map((wall) => wall.runs.flat());
+  const walled = ([x, y]: Point) => rings.some((ring) => pointInRing(ring, x, y));
+  if (failed.length) standIns(byAge(town.buildings, sheet.seed), failed, monkRadius(level), place, standing, walled);
 
   for (const building of town.buildings) {
     const placed = standing.get(building.id);

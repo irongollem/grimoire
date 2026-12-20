@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { laid, optionsOf, spied, viewAt } from "@/mapwright/lib/ink/land/landDrawKit";
 import { digest } from "@/mapwright/lib/ink/land/landSceneKit";
 import { CLEARING, CANVAS_UNIT, tierAt } from "@/mapwright/lib/ink/land/landStampKit";
-import { drawTreeRow, placeTrees } from "@/mapwright/lib/ink/land/landTrees";
+import { CROWNS, drawTreeRow, placeTrees } from "@/mapwright/lib/ink/land/landTrees";
 import { landAt } from "@/mapwright/lib/land/eras";
 import { nodeOf } from "@/mapwright/lib/land/nodes";
 import { DEFAULT_MOOD } from "@/mapwright/public/ink";
@@ -14,7 +14,7 @@ describe("the woods of a land", () => {
   it("stand where the cover says wood, and the lone trees only in the open", () => {
     // Bug: crowns scattered over the whole land, or a wood grown on a plain.
     const draw = whole();
-    const { grid } = draw.model;
+    const { grid } = draw;
     const list = trees(draw);
     expect(list.length).toBeGreaterThan(500);
     for (const t of list) {
@@ -63,6 +63,17 @@ describe("the woods of a land", () => {
     expect(rowIds).toEqual([...rowIds].sort((a, b) => a - b));
     const layers = laid((sink) => rows.forEach((row) => drawTreeRow(draw, sink, row)));
     expect(layers.ink.length + layers.wash.length).toBeLessThan(trees(draw).length / 3);
+  });
+
+  it("have crowns of five to seven lobes, no two alike", () => {
+    // Bug: plain circles for crowns, or one flower shape stamped over a whole wood.
+    for (const crown of CROWNS) {
+      const reach = Array.from({ length: crown.length / 2 }, (_, i) => Math.sqrt(crown[2 * i] * crown[2 * i] + crown[2 * i + 1] * crown[2 * i + 1]));
+      const notches = reach.filter((r) => r < 0.85).length;
+      expect(notches).toBeGreaterThanOrEqual(5);
+      expect(notches).toBeLessThanOrEqual(7);
+    }
+    expect(new Set(CROWNS.map((c) => c.map((v) => v.toFixed(3)).join())).size).toBe(CROWNS.length);
   });
 
   it("are the same ink under every paint, and only their wash differs", () => {

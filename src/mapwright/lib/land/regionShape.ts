@@ -1,16 +1,15 @@
 /*
- * The lines of a land as a region draws them (frame 08). The base land is laid on a node every 2 km, so seen close its
- * rivers run in straight legs and square joins and its coast and lakes show the lattice. Nothing is generated again:
- * each base line is cut fine, its corners rounded, a tributary's last reach turned to meet its river at an angle, and
- * the whole laid through one warp of the plane, keyed by the land's seed and by position alone. One warp for every
- * line and for the height the coast is cut from, so what met still meets: a river its mouth, a track its road, a road
- * its river. The warp dies out round a settlement, so a place never moves off its own ground.
+ * The lines of a land as every view draws them (frames 07 and 08), and as a town takes them. The base land is laid on
+ * a node every 2 km, so drawn as it is its rivers run in straight legs and square joins and its coast and lakes show
+ * the lattice. Nothing is generated again: each base line is cut fine, its corners rounded, a tributary's last reach
+ * turned to meet its river at an angle, and the whole laid through one warp of the plane, keyed by the land's seed and
+ * by position alone. One warp for every line and for the height the coast is cut from, so what met still meets: a river
+ * its mouth, a track its road, a road its river. The warp dies out round a settlement, so a place never moves off its
+ * own ground. There is one such land, so a region, the whole sheet and a town handed down cannot disagree.
  *
- * A course is made from the whole line, never from a window, so a pan cannot move it, and it stays within about a
- * whole-land line's width of the line the base drew. `regionAmount` brings it in as the view narrows.
+ * A course is made from the whole line, never from a window, so a pan cannot move it.
  */
 import { stage } from "@/mapwright/lib/hash";
-import { DETAIL_WIDTH, FRAME_WIDTH } from "@/mapwright/lib/land/detailParams";
 import { inLake } from "@/mapwright/lib/land/lakes";
 import { octave } from "@/mapwright/lib/noise";
 import { seaOf } from "@/mapwright/lib/land/ocean";
@@ -23,14 +22,19 @@ import type { Point } from "@/mapwright/public/types";
 const SPACING = 200;
 /** The warp: each octave's wavelength (2^j m) and the metres one unit of its noise moves a point. */
 const OCTAVES = [
-  [13, 600],
+  [14, 1600],
+  [13, 1300],
+  [12, 450],
   [11, 260],
   [9, 90],
 ] as const;
+/** The finest octave that ramps out over `FAR` from a settlement, not `WHOLE`: kilometres of offset need the room. */
+const BROAD = 13;
+const FAR = 4000;
 const WARP_X = stage("land.region.warpx");
 const WARP_Y = stage("land.region.warpy");
 /** Rounds of the fixed point that undoes the warp. */
-const UNWARPS = 4;
+const UNWARPS = 6;
 /** Metres from a settlement within which nothing is warped, and from which the warp is whole. */
 const CALM = 300;
 const WHOLE = 1800;
@@ -50,11 +54,6 @@ const HEADING = 600;
 const MOUTH_STEP = 100;
 const MOUTH_STEPS = 24;
 
-/** How much of the region's shaping a view this wide takes: none from the detail width up, all of it from frame 08's down. */
-export function regionAmount(width: number): number {
-  return smoothstep(DETAIL_WIDTH, FRAME_WIDTH, width);
-}
-
 export interface RegionShape {
   /** Where a point of the base land is drawn. */
   warp(x: number, y: number): Point;
@@ -65,8 +64,11 @@ export interface RegionShape {
   dry: LandGrid;
   /** The base land's height under a drawn point: smooth between its nodes, so its zero is a coast without lattice steps. */
   height(x: number, y: number): number;
-  /** The base point drawn at `(x, y)`. */
-  unwarp(x: number, y: number): Point;
+  /**
+   * The base point drawn at `(x, y)`. `from` leaves out the warp's octaves finer than it: a grid samples only what its
+   * nodes can hold, or each node reads the fine noise at random and the coast comes out furred.
+   */
+  unwarp(x: number, y: number, from?: number): Point;
 }
 
 function cubic(a: number, b: number, c: number, d: number, t: number): number {
@@ -77,7 +79,7 @@ function cubic(a: number, b: number, c: number, d: number, t: number): number {
  * The grid's height through its nodes by Catmull-Rom, clamped to the grid's edge and to the heights of the cell's four
  * corners: unclamped, a steep slope beside flat ground overshoots and digs puddles the land does not have.
  */
-function smoothHeight(grid: LandGrid, x: number, y: number): number {
+export function smoothHeight(grid: LandGrid, x: number, y: number): number {
   const fx = x / grid.step - grid.ix0;
   const fy = y / grid.step - grid.iy0;
   const c = Math.max(0, Math.min(grid.cols - 2, Math.floor(fx)));
@@ -135,34 +137,39 @@ export function regionShape(model: LandModel): RegionShape {
     if (list) list.push([x, y]);
     else near.set(key, [[x, y]]);
   }
-  const strength = (x: number, y: number): number => {
+  /** Metres to the nearest settlement, `FAR` at most. */
+  const distance = (x: number, y: number): number => {
     const cx = Math.floor(x / CELL);
     const cy = Math.floor(y / CELL);
-    let best = WHOLE * WHOLE;
+    let best = FAR * FAR;
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         for (const [sx, sy] of near.get(keyOf(cx + dx, cy + dy)) ?? []) best = Math.min(best, (sx - x) * (sx - x) + (sy - y) * (sy - y));
       }
     }
-    return smoothstep(CALM, WHOLE, Math.sqrt(best));
+    return Math.sqrt(best);
   };
-  const offset = (x: number, y: number): Point => {
-    const k = strength(x, y);
+  const offset = (x: number, y: number, from = 0): Point => {
+    const away = distance(x, y);
+    const near = smoothstep(CALM, WHOLE, away);
+    const far = smoothstep(CALM, FAR, away);
     let dx = 0;
     let dy = 0;
-    if (k > 0) {
+    if (near > 0) {
       for (const [j, metres] of OCTAVES) {
-        dx += metres * octave(model.seed, WARP_X, x, y, j, true);
-        dy += metres * octave(model.seed, WARP_Y, x, y, j, true);
+        if (j < from) continue;
+        const k = j >= BROAD ? far : near;
+        dx += k * metres * octave(model.seed, WARP_X, x, y, j, true);
+        dy += k * metres * octave(model.seed, WARP_Y, x, y, j, true);
       }
     }
-    return [k * dx, k * dy];
+    return [dx, dy];
   };
-  const unwarp = (x: number, y: number): Point => {
+  const unwarp = (x: number, y: number, from = 0): Point => {
     let qx = x;
     let qy = y;
     for (let i = 0; i < UNWARPS; i++) {
-      const [dx, dy] = offset(qx, qy);
+      const [dx, dy] = offset(qx, qy, from);
       qx = x - dx;
       qy = y - dy;
     }
@@ -279,17 +286,6 @@ function confluence(line: readonly Point[], river: readonly Point[]): Point[] {
   return [...head, ...tail];
 }
 
-/** A shaped line, and the base line read at the same shares of its length, so the two can be blended by the view. */
-function blend(base: readonly Point[], shaped: readonly Point[], amount: number): Point[] {
-  if (amount >= 1) return shaped as Point[];
-  const lengths = arcLengths(base);
-  const total = lengths[lengths.length - 1];
-  return shaped.map(([x, y], i): Point => {
-    const [bx, by] = along(base, lengths, (total * i) / (shaped.length - 1)).point;
-    return [bx + (x - bx) * amount, by + (y - by) * amount];
-  });
-}
-
 /** The value of each shaped point: the base line's, read at the same share of its length. */
 function carried(base: readonly Point[], values: readonly number[], count: number, nearest: boolean): number[] {
   const lengths = arcLengths(base);
@@ -306,7 +302,7 @@ const INTO_LAKE = 60;
 const BEND_POINTS = 8;
 
 /** Where a river's end at `at` should lie to be in `ring`'s water, or null when it is already. */
-function intoRing(ring: readonly Point[], at: Point): Point | null {
+export function intoRing(ring: readonly Point[], at: Point): Point | null {
   let inside = false;
   let best = Infinity;
   let near: Point = at;
@@ -337,6 +333,20 @@ function bendTo(line: Point[], end: number, to: Point): void {
   }
 }
 
+/** Carries a drawn stream that runs into the sea on, the way it was going, until it is over the drawn water. */
+export function toSea(line: Point[], shape: RegionShape): void {
+  const [ax, ay] = line[Math.max(0, line.length - 4)];
+  let [x, y] = line[line.length - 1];
+  const dx = x - ax;
+  const dy = y - ay;
+  const length = Math.sqrt(dx * dx + dy * dy) || 1;
+  for (let i = 0; i < MOUTH_STEPS && shape.height(x, y) > 0; i++) {
+    x += (dx / length) * MOUTH_STEP;
+    y += (dy / length) * MOUTH_STEP;
+    line.push([x, y]);
+  }
+}
+
 /**
  * Every river's line, shaped: rounded, turned into the one it joins, warped, and carried on to the coast and the lake
  * shores as they are drawn (`shores`, by lake id).
@@ -357,18 +367,7 @@ function rivers(model: LandModel, shape: RegionShape, shores: ReadonlyMap<string
   return model.rivers.map((river) => {
     if (river.points.length < 2) return river.points;
     const line = smoothed(river).map(([x, y]) => shape.warp(x, y));
-    if (river.sea) {
-      const [ax, ay] = line[Math.max(0, line.length - 4)];
-      let [x, y] = line[line.length - 1];
-      const dx = x - ax;
-      const dy = y - ay;
-      const length = Math.sqrt(dx * dx + dy * dy) || 1;
-      for (let i = 0; i < MOUTH_STEPS && shape.height(x, y) > 0; i++) {
-        x += (dx / length) * MOUTH_STEP;
-        y += (dy / length) * MOUTH_STEP;
-        line.push([x, y]);
-      }
-    }
+    if (river.sea) toSea(line, shape);
     // Rounding a lake's shore moves it off the river's end.
     const into = river.lake === undefined ? undefined : shores.get(river.lake);
     const mouth = into && intoRing(into, line[line.length - 1]);
@@ -389,7 +388,7 @@ interface Shaped {
 }
 
 const lines = new WeakMap<LandModel, Shaped>();
-const models = new WeakMap<LandModel, Map<number, LandModel>>();
+const models = new WeakMap<LandModel, LandModel>();
 
 function shaped(model: LandModel): Shaped {
   let held = lines.get(model);
@@ -413,21 +412,12 @@ function shaped(model: LandModel): Shaped {
   return held;
 }
 
-/** A ring blended: its points are read at the same shares round the base ring. */
-function blendRing(base: readonly Point[], ring: readonly Point[], amount: number): Point[] {
-  if (amount >= 1) return ring as Point[];
-  return blend([...base, base[0]], [...ring, ring[0]], amount).slice(0, -1);
-}
-
 /**
- * The land with its lines as a region this shaped draws them: the same rivers, lakes, roads and borders by id, over
- * the same grid, places and names. `model` itself at no amount, and never written to.
+ * The land with its lines as it is drawn: the same rivers, lakes, roads and borders by id, over the same grid, places
+ * and names. Made once a land and never written to.
  */
-export function regionModel(model: LandModel, amount: number): LandModel {
-  if (!(amount > 0)) return model;
-  let made = models.get(model);
-  if (!made) models.set(model, (made = new Map()));
-  const held = made.get(amount);
+export function regionModel(model: LandModel): LandModel {
+  const held = models.get(model);
   if (held) return held;
   const lines = shaped(model);
   const out: LandModel = {
@@ -435,27 +425,19 @@ export function regionModel(model: LandModel, amount: number): LandModel {
     rivers: model.rivers.map((river, i) => {
       const line = lines.rivers[i];
       if (river.points.length < 2) return river;
-      return { ...river, points: blend(river.points, line, amount), flow: carried(river.points, river.flow, line.length, false) };
+      return { ...river, points: line, flow: carried(river.points, river.flow, line.length, false) };
     }),
-    lakes: model.lakes.map((lake, i) => ({
-      ...lake,
-      ring: blendRing(lake.ring, lines.lakes[i].ring, amount),
-      islands: lake.islands.map((island, k) => blendRing(island, lines.lakes[i].islands[k], amount)),
-    })),
+    lakes: model.lakes.map((lake, i) => ({ ...lake, ring: lines.lakes[i].ring, islands: lines.lakes[i].islands })),
     roads: model.roads.map((road, i) => {
       const line = lines.roads[i];
       if (road.points.length < 2) return road;
-      return { ...road, points: blend(road.points, line, amount), since: carried(road.points, road.since, line.length, true) };
+      return { ...road, points: line, since: carried(road.points, road.since, line.length, true) };
     }),
-    borders: model.borders.map((border, i) =>
-      border.points.length < 2 ? border : { ...border, points: blend(border.points, lines.borders[i], amount) },
-    ),
-    shoals: model.shoals.map((level, l) =>
-      level.map((line, i) => (line.length < 2 ? line : blend(line, lines.shoals[l][i], amount))),
-    ),
+    borders: model.borders.map((border, i) => (border.points.length < 2 ? border : { ...border, points: lines.borders[i] })),
+    shoals: lines.shoals,
   };
-  // Only the widths a drag passes through are blends; the last few are enough.
-  if (made.size >= 4) made.clear();
-  made.set(amount, out);
+  models.set(model, out);
+  // A drawn land is its own drawing: shaping it again would move every line twice.
+  models.set(out, out);
   return out;
 }

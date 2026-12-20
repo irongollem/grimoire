@@ -100,7 +100,13 @@ function facing(x: number, y: number): number {
   return angleOf(y, 0 - x);
 }
 
-export function claimLandmarks(input: { recipe: TownRecipe; ground: Ground; frame: Frame }): Claims {
+export function claimLandmarks(input: {
+  recipe: TownRecipe;
+  ground: Ground;
+  frame: Frame;
+  /** The town never built beside its shore: its docks are the river's. */
+  inland?: boolean;
+}): Claims {
   const { recipe, ground, frame } = input;
   const { seed } = recipe;
   const { centre, crossing, side, nrm } = frame;
@@ -366,7 +372,7 @@ export function claimLandmarks(input: { recipe: TownRecipe; ground: Ground; fram
 
   // A town on a sea or a great lake is a port there and has no river quay: one town, one set of docks.
   if (!pinned.has("docks")) {
-    const port = harbourSite({
+    const port = input.inland ? null : harbourSite({
       ground,
       centre,
       largest: recipe.land?.sea?.lake === "small" ? "quay" : "harbour",

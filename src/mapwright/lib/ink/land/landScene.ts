@@ -23,8 +23,10 @@ import { createPen, nullPen } from "@/mapwright/lib/ink/pen";
 import { makeSheet } from "@/mapwright/lib/ink/sheet";
 import { LAYERS } from "@/mapwright/lib/ink/types";
 import type { Box, InkScene, OpSink } from "@/mapwright/lib/ink/types";
+import { penModel } from "@/mapwright/lib/ink/land/penSpacing";
 import { contourLines, smoothLine } from "@/mapwright/lib/land/coast";
-import { regionAmount, regionModel } from "@/mapwright/lib/land/regionShape";
+import { drawnGrid } from "@/mapwright/lib/land/drawnGrid";
+import { regionModel } from "@/mapwright/lib/land/regionShape";
 import type { LandGrid } from "@/mapwright/public/land";
 import type { View } from "@/mapwright/public/types";
 
@@ -50,14 +52,16 @@ export function landDrawOf(input: LandSceneInput): LandDraw {
   const mood = moodSpec(options.mood, HAND_SPECS[options.hand]);
   const { hand } = mood;
   const sheet = makeSheet(view, size, seed);
-  // A region draws the base's lines shaped (lib/land/regionShape.ts) and cuts its coast from the window's heights,
-  // which are held to the same shaping (lib/land/detailCoast.ts), so ground, coast, rivers and roads move as one.
+  // Every view draws the base's lines shaped (lib/land/regionShape.ts) and cuts its coast from heights held to the
+  // same shaping: a region's window (lib/land/detailCoast.ts) or the whole land's (lib/land/drawnGrid.ts). Ground,
+  // coast, rivers and roads move as one, and the fill and the line that bounds it are read off one grid.
   const finer = input.detail && input.detail.grid !== model.grid && covers(input.detail.grid, view, size) ? input.detail.grid : null;
-  const drawn = finer ? regionModel(model, regionAmount(view.width)) : model;
-  const coast = finer ? contourLines(finer, finer.height, 0).map((line) => smoothLine(line, 2)) : model.coast;
+  const drawn = penModel(regionModel(model), sheet.k);
+  const grid = finer ?? drawnGrid(model);
+  const coast = contourLines(grid, grid.height, 0).map((line) => smoothLine(line, 2));
   return {
     model: drawn,
-    grid: finer ?? model.grid,
+    grid,
     coast: outOfLakes(coast, drawn.lakes),
     shoals: drawn.shoals.map((lines) => outOfLakes(lines, drawn.lakes)),
     growth,

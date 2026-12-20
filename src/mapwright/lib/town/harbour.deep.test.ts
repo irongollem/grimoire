@@ -91,6 +91,28 @@ describe("a town's harbour", () => {
     expect(landing.born).toBeGreaterThanOrEqual(Math.min(...near.map((b) => b.born)));
   });
 
+  it("draws no harbour in any form before a house stands within 150 m of it", () => {
+    // Bug (#1456, M2h): a Fish Quay alone on a far shore, a lane's length from any house.
+    for (const town of [lakeside, coast, grown(7, { sea: { distance: 600 } }), grown(3, { sea: { distance: 700 } })]) {
+      const docks = docksOf(town);
+      const [x, y] = docks.at;
+      const beside = town.buildings.filter((b) => {
+        const [cx, cy] = ringCentroid(b.parts[0].ring);
+        return (cx - x) * (cx - x) + (cy - y) * (cy - y) <= 150 * 150;
+      });
+      for (const stage of docks.stages) {
+        if (stage.form === "docks") continue;
+        expect(stage.born, stage.form).toBeGreaterThanOrEqual(Math.min(...beside.map((b) => b.born)));
+      }
+    }
+  });
+
+  // Seed 4's shore is never built on; seed 6's only by a city past 20,000.
+  it.each([4, 6])("gives the docks back to the river when the shore goes unsettled (seed %i)", (seed) => {
+    // Bug: a great city left with no docks, or a quay with nobody to work it.
+    expect(formsOf(grown(seed, { sea: { distance: 700 } }))).toEqual(["docks"]);
+  });
+
   it("leaves a town with no shore its river docks", () => {
     // Bug: every river town changed into a port with landings.
     expect(formsOf(grown(7, { form: "hills" }))).not.toContain("landing");

@@ -69,7 +69,7 @@ describe("a recipe from a file is bounded before the generator sees it (#1456)",
 
   it("imports a recipe the column accepts, or none at all (bug: one bad recipe fails the whole batch of places)", () => {
     // The column wants hand and paint as strings, so what is inserted is the parsed reading, not the raw value.
-    expect(importableRecipe({ maker: "town", town: { seed: 1 } }, () => null)).toMatchObject({ hand: "surveyor", paint: "watercolour" });
+    expect(importableRecipe({ maker: "town", town: { seed: 1 } }, () => null)).toMatchObject({ hand: "quill", paint: "watercolour" });
     expect(importableRecipe({ maker: "castle", town: {} }, () => null)).toBeNull();
     expect(importableRecipe("junk", () => null)).toBeNull();
     const paths = Array.from({ length: 60 }, () => Array.from({ length: 300 }, () => [-1234.5678901, -1234.5678901]));

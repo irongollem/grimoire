@@ -6,6 +6,8 @@
  */
 import { inLake } from "@/mapwright/lib/land/lakes";
 import { nodeOf, nodeX, nodeY } from "@/mapwright/lib/land/nodes";
+import { drawnGrid } from "@/mapwright/lib/land/drawnGrid";
+import { regionModel } from "@/mapwright/lib/land/regionShape";
 import { arcLengths, nearestOnPolyline } from "@/mapwright/lib/polyline";
 import { angleOf, direction } from "@/mapwright/lib/trig";
 import type { LandModel, LandRiver } from "@/mapwright/public/land";
@@ -193,10 +195,12 @@ export function landHandoff(model: LandModel, spot: HandoffSpot, growth: number)
     : model.settlements.filter((s) => s.name.toLowerCase() === name).sort((a, b) => b.tier - a.tier || (a.id < b.id ? -1 : 1))[0];
   const at: Point | null = spot.at ?? (namesake ? [namesake.x, namesake.y] : null);
   if (!at) return null;
-  const rivers = riversAt(model, at);
-  const roads = roadsAt(model, at, growth);
-  const sea = shoreAt(model, at);
-  const { land, greenery } = groundAt(model, at);
+  // The river and the roads a town takes are the ones the map draws.
+  const drawn = { ...regionModel(model), grid: drawnGrid(model) };
+  const rivers = riversAt(drawn, at);
+  const roads = roadsAt(drawn, at, growth);
+  const sea = shoreAt(drawn, at);
+  const { land, greenery } = groundAt(drawn, at);
   return {
     // An empty river list says the land has none here; no roads at all is left to the town.
     site: { rivers, ...(roads.length > 0 && { roads }) },

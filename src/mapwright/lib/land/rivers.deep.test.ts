@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { emptyGrid } from "@/mapwright/lib/land/grid";
 import { heightAt, landOf, rolledLand } from "@/mapwright/lib/land/landKit";
+import { regionModel, regionShape } from "@/mapwright/lib/land/regionShape";
 import { landDetail } from "@/mapwright/lib/land/detail";
 import { inLake } from "@/mapwright/lib/land/lakes";
 import { seaOf } from "@/mapwright/lib/land/ocean";
@@ -84,6 +85,19 @@ function endsRight(model: LandModel, river: LandRiver, ocean: Uint8Array): boole
   return false;
 }
 
+/** A mouth on the drawn coast: under the drawn water, with the base land's ocean under or beside it. */
+function inDrawnSea(model: LandModel, river: LandRiver, ocean: Uint8Array): boolean {
+  const { grid } = model;
+  const shape = regionShape(model);
+  const [x, y] = river.points[river.points.length - 1];
+  if (shape.height(x, y) > 0) return false;
+  const [bx, by] = shape.unwarp(x, y);
+  const c = Math.round(bx / grid.step) - grid.ix0;
+  const r = Math.round(by / grid.step) - grid.iy0;
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if (ocean[(r + dr) * grid.cols + c + dc] === 1) return true;
+  return false;
+}
+
 describe("the rivers of a land", () => {
   const models = [3, 7, 11].map((seed) => landOf(rolledLand({ seed })));
 
@@ -112,10 +126,13 @@ describe("the rivers of a land", () => {
       // Windows on lakes a river leaves, where there is something below a spill to start from.
       const windows = model.lakes.filter((lake) => lake.outflow).slice(0, 6).map((lake) => lake.ring[0]);
       for (const [cx, cy] of windows) {
-        const all = [...model.rivers, ...landDetail(model, recipe, { cx, cy, width: 40_000 }).brooks];
-        const whole = { ...model, rivers: all };
+        // A brook is drawn, so it meets the land's lines as they are drawn (regionShape.ts).
+        const drawn = regionModel(model);
+        const all = [...drawn.rivers, ...landDetail(model, recipe, { cx, cy, width: 40_000 }).brooks];
+        const whole = { ...drawn, rivers: all };
         for (const brook of all.slice(model.rivers.length)) {
-          expect(endsRight(whole, brook, ocean), `${brook.id} of seed ${seed}`).toBe(true);
+          const right = brook.sea ? inDrawnSea(model, brook, ocean) : endsRight(whole, brook, ocean);
+          expect(right, `${brook.id} of seed ${seed}`).toBe(true);
           brooks++;
           if (brook.lake) intoLakes++;
         }

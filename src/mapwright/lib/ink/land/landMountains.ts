@@ -123,6 +123,34 @@ function snowLine(draw: LandDraw, s: Stamp): number {
   return cap < 0.12 ? 0 : Math.min(cap, 0.7);
 }
 
+/** How steeply a hachure falls, as a share of the outline's own fall: less, so it comes out on the outline. */
+const HATCH_FALL = 0.55;
+
+/**
+ * A stroke of shading on a peak's far flank: it starts by the spine and runs down to end on the outline, `f` of the way
+ * from the peak to the foot. `share` is how much of the way back to the spine it starts. Null where there is no spine
+ * behind that point of the outline.
+ */
+export function hachure(peak: readonly number[], rk: readonly number[], right: readonly number[], mid: readonly number[], base: readonly number[], f: number, share: number): number[] | null {
+  const [from, to, t] = f < 0.45 ? [peak, rk, f / 0.45] : [rk, right, (f - 0.45) / 0.55];
+  const x = lerp(from[0], to[0], t);
+  const y = lerp(from[1], to[1], t);
+  const fall = (HATCH_FALL * (right[1] - peak[1])) / (right[0] - peak[0]);
+  for (const [a, b] of [[peak, mid], [mid, base]]) {
+    const sx = b[0] - a[0];
+    const sy = b[1] - a[1];
+    // (x, y) - u * (1, fall) = a + v * (b - a).
+    const cross = sy - fall * sx;
+    if (cross === 0) continue;
+    const v = (y - a[1] - fall * (x - a[0])) / cross;
+    if (v < 0 || v > 1) continue;
+    const u = x - (a[0] + v * sx);
+    if (u <= 0) continue;
+    return [x - u * share, y - u * share * fall, x, y];
+  }
+  return null;
+}
+
 function drawMountain(draw: LandDraw, sink: OpSink, s: Stamp): void {
   const { pen, brush, hand, quality } = draw;
   const { x, y, z, h1, h2 } = s;
@@ -163,18 +191,18 @@ function drawMountain(draw: LandDraw, sink: OpSink, s: Stamp): void {
       const count = Math.max(3, Math.round((z / 3.6) * scale * (up ? 1.3 : 1)));
       for (let n = 1; n <= count; n++) {
         const f = n / (count + 1);
-        const ax = lerp(peak[0], right[0], f);
-        const ay = lerp(peak[1], right[1], f) + (f < 0.45 ? -1 : 1) * z * 0.02;
-        const length = z * (0.16 + 0.22 * ((keyAt(s.mx, s.my, 50 + n) >>> 8) / 16777216)) * (1 - f * 0.4);
-        if (cap > 0 && f < cap * 1.5) continue;
-        pen.line([ax - z * 0.03, ay + z * 0.03, ax - length * 0.55, ay + length], false, { id: "mountain:hatch", weight: 0, alpha: HAT, key: keyAt(s.mx, s.my, 60 + n) });
+        // Snow lies bare.
+        if (cap > 0 && f < cap * 0.72 + 0.04) continue;
+        const share = 0.78 + 0.22 * ((keyAt(s.mx, s.my, 50 + n) >>> 8) / 16777216);
+        const stroke = hachure(peak, rk, right, mid, base, f, share);
+        if (stroke) pen.line(stroke, false, { id: "mountain:hatch", weight: 0, alpha: HAT, key: keyAt(s.mx, s.my, 60 + n) });
       }
       if (up) {
         // Standing up, the near face is ribbed as well, with a few contour strokes across it.
         for (let n = 1; n <= 2; n++) {
           const f = 0.35 + 0.3 * n;
           const ax = lerp(left[0], lk[0], f);
-          const ay = lerp(left[1], lk[1], f) - z * 0.1 * n;
+          const ay = lerp(left[1], lk[1], f);
           pen.line([ax, ay, ax + z * (0.28 - 0.08 * n), ay + z * 0.04], false, { id: "mountain:contour", weight: 0, alpha: HAT * 0.8, key: keyAt(s.mx, s.my, 70 + n) });
         }
       }
@@ -200,9 +228,11 @@ function drawHill(draw: LandDraw, sink: OpSink, s: Stamp): void {
   brush.wash(shapeOf([arc], true), { id: "hill", pigment: "paper", strength: 0.34, knockout: true, key });
   pen.line(arc, false, { id: "hill", weight: z >= 9 ? 1 : 0, key });
   if (quality !== "draft" && z >= SIMPLE) {
+    // Each starts on the outline and falls into the hill.
     for (let n = 0; n < 3; n++) {
-      const hx = x + z * (0.25 + n * 0.22);
-      const hy = y - z * (0.42 - n * 0.13);
+      const at = 2 * (5 + n);
+      const hx = arc[at];
+      const hy = arc[at + 1];
       pen.line([hx, hy, hx - z * 0.1, hy + z * 0.3], false, { id: "hill:hatch", weight: 0, alpha: HAT, key: key + 1 + n });
     }
   }

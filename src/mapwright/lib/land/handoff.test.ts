@@ -1,7 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { landHandoff } from "@/mapwright/lib/land/handoff";
 import type { LandModel, LandRiver, LandRoad } from "@/mapwright/public/land";
 import type { Point } from "@/mapwright/public/types";
+
+// The handoff reads the land as it is drawn. These lines and grids are made by hand to be exactly where they say, so
+// the shaping (tested on real lands in regionShape.deep.test.ts) is left out.
+vi.mock("@/mapwright/lib/land/regionShape", () => ({ regionModel: (model: LandModel) => model }));
+vi.mock("@/mapwright/lib/land/drawnGrid", () => ({ drawnGrid: (model: LandModel) => model.grid }));
 
 const STEP = 2048;
 const SIDE = 41;

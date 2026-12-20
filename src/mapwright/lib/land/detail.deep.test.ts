@@ -122,7 +122,7 @@ describe("a region of the land", () => {
       expect(track.points[0]).toEqual([hamlet?.x, hamlet?.y]);
       const [ex, ey] = track.points[track.points.length - 1];
       const atPlace = model.settlements.some((s) => s.x === ex && s.y === ey);
-      const onRoad = regionModel(model, 1).roads.some((r) => nearestOnPolyline(r.points, ex, ey).distance < 1);
+      const onRoad = regionModel(model).roads.some((r) => nearestOnPolyline(r.points, ex, ey).distance < 1);
       expect(atPlace || onRoad).toBe(true);
       expect(track.born).toBeGreaterThan(hamlet?.born ?? 1);
       expect(track.since).toHaveLength(track.points.length);

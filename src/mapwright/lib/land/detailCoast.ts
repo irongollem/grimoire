@@ -41,11 +41,11 @@ const COASTAL = 2;
 /**
  * Holds a window's heights to the region's coast and takes its shore, edge and realm from the base grid. Near the coast
  * the height held to is the shaped one (regionShape.ts: smooth between the base's nodes and warped as the rivers and
- * roads are, by `amount`), and a cell the coast crosses takes it at all four corners, so the zero contour is that coast
+ * roads are), and a cell the coast crosses takes it at all four corners, so the zero contour is that coast
  * and not a neighbour of it; every other cell keeps its finer height, held to the same side of sea level. Inland a node
  * the base has keeps the base's height, the cuts its drainage made included.
  */
-export function lockToBase(grid: LandGrid, model: LandModel, amount: number): void {
+export function lockToBase(grid: LandGrid, model: LandModel): void {
   const base = model.grid;
   const shape = regionShape(model);
   const { cols, rows } = grid;
@@ -60,7 +60,7 @@ export function lockToBase(grid: LandGrid, model: LandModel, amount: number): vo
       coarse[i] = heightAt(shape.dry, x, y);
       if (base.shore[at] + base.edge[at] > COASTAL) continue;
       coastal[i] = 1;
-      coarse[i] += (shape.height(x, y) - coarse[i]) * amount;
+      coarse[i] = shape.height(x, y);
     }
   }
   const pinned = new Uint8Array(cols * rows);

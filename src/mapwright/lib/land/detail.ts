@@ -24,7 +24,7 @@ import { groundOf } from "@/mapwright/lib/land/grid";
 import { landGround, type LandGround } from "@/mapwright/lib/land/ground";
 import { hamletName } from "@/mapwright/lib/land/detailNames";
 import { lockToBase } from "@/mapwright/lib/land/detailCoast";
-import { regionAmount, regionModel } from "@/mapwright/lib/land/regionShape";
+import { regionModel } from "@/mapwright/lib/land/regionShape";
 import { nodeOf, onRiver, riverFlowOf } from "@/mapwright/lib/land/nodes";
 import { BASE_LOD, SHEET_H, SHEET_W } from "@/mapwright/lib/land/params";
 import { tracksOf } from "@/mapwright/lib/land/detailTracks";
@@ -59,14 +59,14 @@ export function landDetail(model: LandModel, recipe: LandRecipe, view: View): La
   const rect = rectOf(view);
   const lod = windowLod(view.width);
   const grid = groundOf(ground, rect, lod);
-  lockToBase(grid, model, regionAmount(view.width));
+  lockToBase(grid, model);
   // What the close view adds stands on the land as the close view draws it: its rivers, lakes, roads and coast.
-  const drawn = regionModel(model, 1);
+  const drawn = regionModel(model);
   const riverFlow = riverFlowOf(model.grid, drawn.rivers);
   const hamlets = hamletsOf(drawn, ground, riverFlow, recipe.seed, view.width, rect);
   const tracks = tracksOf(drawn, ground, riverFlow, hamlets);
   const fields = fieldsOf(drawn, ground, hamlets, view.width, rect, recipe.seed);
-  const brooks = brooksOf(model.grid, model.rivers, recipe.seed, view.width, rect);
+  const brooks = brooksOf(model, drawn, recipe.seed, view.width, rect);
   return { lod, grid, hamlets, tracks, fields, brooks };
 }
 

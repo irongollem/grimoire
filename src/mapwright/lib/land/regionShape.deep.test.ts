@@ -1,17 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
-import { outOfLakes } from "@/mapwright/lib/ink/land/landLakes";
 import { riverWidth } from "@/mapwright/lib/ink/land/landLines";
 import { landDrawOf } from "@/mapwright/lib/ink/land/landScene";
 import { LAND_SIZE, landInput } from "@/mapwright/lib/ink/land/landSceneKit";
 import { landDetail } from "@/mapwright/lib/land/detail";
+import { landHandoff } from "@/mapwright/lib/land/handoff";
+import { drawnGrid } from "@/mapwright/lib/land/drawnGrid";
+import { PEN_STEP } from "@/mapwright/lib/ink/land/penSpacing";
 import { landOf, rolledLand } from "@/mapwright/lib/land/landKit";
 import { heightAt } from "@/mapwright/lib/land/grid";
 import { inLake } from "@/mapwright/lib/land/lakes";
 import { seaOf } from "@/mapwright/lib/land/ocean";
-import { DETAIL_WIDTH, FRAME_WIDTH } from "@/mapwright/lib/land/detailParams";
-import { regionAmount, regionModel, regionShape } from "@/mapwright/lib/land/regionShape";
+import { regionModel, regionShape } from "@/mapwright/lib/land/regionShape";
 import { SHEET_W } from "@/mapwright/lib/land/params";
-import { arcLengths, nearestOnPolyline, resample } from "@/mapwright/lib/polyline";
+import { nearestOnPolyline, resample } from "@/mapwright/lib/polyline";
 import type { LandModel } from "@/mapwright/public/land";
 import type { Point, View } from "@/mapwright/public/types";
 
@@ -19,10 +20,12 @@ import type { Point, View } from "@/mapwright/public/types";
 vi.setConfig({ testTimeout: 60_000 });
 
 const SEEDS = [7, 11, 33];
+/** The whole land, as the sheet first shows it. */
+const WHOLE: View = { cx: 0, cy: 0, width: SHEET_W };
 const lands = SEEDS.map((seed) => {
   const recipe = rolledLand({ seed });
   const model = landOf(recipe);
-  return { seed, recipe, model, drawn: regionModel(model, 1) };
+  return { seed, recipe, model, drawn: regionModel(model) };
 });
 
 /** Degrees between the ways two steps run. */
@@ -64,6 +67,20 @@ function ruled(land: LandModel): number {
   return due / all;
 }
 
+/** The share of a land's 4 km stretches that turn a square corner (75 degrees or more) from the one before. */
+function sharpTurns(land: LandModel): number {
+  let sharp = 0;
+  let all = 0;
+  for (const river of land.rivers) {
+    const cut = resample(river.points, 2000);
+    for (let i = 2; i < cut.length; i++) {
+      all++;
+      if (degrees(step(cut[i - 2], cut[i - 1]), step(cut[i - 1], cut[i])) >= 60) sharp++;
+    }
+  }
+  return sharp / all;
+}
+
 /** Whether a node of the open sea lies within two of the grid's steps of a point. */
 function seaWithin(sea: Uint8Array, model: LandModel, x: number, y: number): boolean {
   const { cols, rows, step, ix0, iy0 } = model.grid;
@@ -96,27 +113,48 @@ describe("a region's courses", () => {
     }
   });
 
-  it("keeps every river within a line's width of where the whole land draws it", () => {
-    // Bug: a meander so wide that zooming in moves the river off the line the DM saw.
+  it("draws the whole-land sheet's rivers winding, with no metro-line legs or square corners", () => {
+    // Bug: the whole-land sheet left on the base's lattice while only a region was shaped.
+    for (const { seed, model } of lands) {
+      const sheet = landDrawOf(landInput({ model, view: WHOLE, seed })).model;
+      expect(ruled(sheet), `seed ${seed} straight`).toBeLessThan(0.25);
+      expect(sharpTurns(model), `seed ${seed} base corners`).toBeGreaterThan(0.05);
+      expect(sharpTurns(sheet), `seed ${seed} corners`).toBeLessThan(0.03);
+    }
+  });
+
+  it("keeps a zoomed-in river within a line's width of where the whole land draws it", () => {
+    // Bug: one shaping for the sheet and another for a region, so zooming in moves the river the DM saw.
     // The whole land is 640 km on a 1600-unit sheet: its widest river line is some 4 units, 1.5 km.
     const room = riverWidth(Number.MAX_VALUE, false, SHEET_W) * (SHEET_W / LAND_SIZE.width);
     expect(room).toBeLessThan(1_600);
-    for (const { seed, model, drawn } of lands) {
-      const byId = new Map(model.rivers.map((r) => [r.id, r]));
-      model.rivers.forEach((river, i) => {
-        // A tributary's last reach turns into the river it joins: that river's line is its own there.
-        const into = river.joins === undefined ? undefined : byId.get(river.joins);
-        const courses = into ? [river.points, into.points] : [river.points];
-        const end = river.points[river.points.length - 1];
-        let off = 0;
-        for (const [x, y] of drawn.rivers[i].points) {
-          // A mouth is carried to the coast as the region draws it.
-          if (river.sea && (x - end[0]) * (x - end[0]) + (y - end[1]) * (y - end[1]) < 2_500 * 2_500) continue;
-          off = Math.max(off, Math.min(...courses.map((c) => nearestOnPolyline(c, x, y).distance)));
-        }
-        expect(off, `seed ${seed} ${river.id}`).toBeLessThan(room);
-      });
+    const { model, recipe, seed } = lands[0];
+    const centre = model.settlements.find((s) => s.tier >= 1) as LandModel["settlements"][number];
+    const view: View = { cx: centre.x, cy: centre.y, width: 100_000 };
+    const whole = landDrawOf(landInput({ model, view: WHOLE, seed })).model;
+    const region = landDrawOf(landInput({ model, view, detail: landDetail(model, recipe, view), seed })).model;
+    region.rivers.forEach((river, i) => {
+      expect(river.id).toBe(whole.rivers[i].id);
+      for (const [x, y] of river.points) {
+        expect(nearestOnPolyline(whole.rivers[i].points, x, y).distance, `${river.id} at ${x},${y}`).toBeLessThan(room);
+      }
+    });
+  });
+
+  it("hands a town off the river the sheet shows", () => {
+    // Bug: the town cut from the base's lattice course while the sheet above it meanders.
+    let crossed = 0;
+    for (const { model, drawn, recipe } of lands) {
+      for (const place of model.settlements.filter((s) => s.tier >= 1)) {
+        const handoff = landHandoff(model, { at: [place.x, place.y], name: place.name }, recipe.growth);
+        const at = [place.x, place.y];
+        const near = drawn.rivers.some((r) => !r.brook && nearestOnPolyline(r.points, at[0], at[1]).distance < 800);
+        if (!near) continue;
+        crossed++;
+        expect(handoff?.site.rivers?.length, place.name).toBeGreaterThan(0);
+      }
     }
+    expect(crossed).toBeGreaterThan(5);
   });
 
   it("carries a river into the lake it runs to or out of", () => {
@@ -187,29 +225,37 @@ describe("a region's courses", () => {
     }
   });
 
-  it("is the whole land's own lines on a view too wide to be a region", () => {
-    // Bug: the shaping applied to the whole-land map, which would move every land already kept.
-    const { model, recipe } = lands[0];
-    expect(regionModel(model, 0)).toBe(model);
-    const view = { cx: 0, cy: 0, width: SHEET_W };
-    const draw = landDrawOf(landInput({ model, view, detail: landDetail(model, recipe, view) }));
-    expect(draw.model).toBe(model);
-    expect(draw.coast).toEqual(outOfLakes(model.coast, model.lakes));
+  it("cuts the whole land's coast from the very grid its sea is filled from", () => {
+    // Bug: the ink coast read off the base's coast while the fill's edge is read off the shaped ground.
+    for (const { seed, model } of lands) {
+      const draw = landDrawOf(landInput({ model, view: WHOLE, seed }));
+      expect(draw.grid).toBe(drawnGrid(model));
+      // The share of a coast's points with no change between land and sea in the grid within 1.5 km.
+      const astray = (lines: Point[][]): number => {
+        const points = lines.flat();
+        const bad = points.filter(([x, y]) => {
+          const around = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => heightAt(draw.grid, x + dx * 1_500, y + dy * 1_500));
+          return Math.min(...around) > 0 || Math.max(...around) <= 0;
+        });
+        return bad.length / points.length;
+      };
+      expect(astray(model.coast), `seed ${seed} the base's coast`).toBeGreaterThan(0.1);
+      expect(astray(draw.coast), `seed ${seed}`).toBeLessThan(0.02);
+    }
   });
 
-  it("brings the shaping in by degrees as the view narrows", () => {
-    // Bug: courses that jump from the lattice to their meanders at one width.
-    const { model, drawn } = lands[0];
-    const i = model.rivers.findIndex((r) => !r.brook && arcLengths(r.points).slice(-1)[0] > 40_000);
-    const far = (amount: number) => {
-      let off = 0;
-      for (const [x, y] of regionModel(model, amount).rivers[i].points) off += nearestOnPolyline(drawn.rivers[i].points, x, y).distance;
-      return off / regionModel(model, amount).rivers[i].points.length;
-    };
-    expect([regionAmount(SHEET_W), regionAmount(DETAIL_WIDTH), regionAmount(FRAME_WIDTH)]).toEqual([0, 0, 1]);
-    const between = regionAmount((DETAIL_WIDTH + FRAME_WIDTH) / 2);
-    expect(between > 0 && between < 1).toBe(true);
-    expect(far(0.5)).toBeGreaterThan(far(0.95));
-    expect(far(0.95)).toBeGreaterThan(far(1));
+  it("gives the pen no points closer than its spacing on the whole land", () => {
+    // Bug: a shaped line's 200 m points jittered one by one, furring every shore.
+    const { model, seed } = lands[0];
+    const draw = landDrawOf(landInput({ model, view: WHOLE, seed }));
+    const metres = PEN_STEP / draw.sheet.k;
+    expect(metres).toBeGreaterThan(400);
+    for (const lake of draw.model.lakes) {
+      // The last step closes on the ring's own end, which is kept whatever its distance.
+      for (let i = 1; i < lake.ring.length - 1; i++) {
+        const [dx, dy] = step(lake.ring[i - 1], lake.ring[i]);
+        expect(dx * dx + dy * dy).toBeGreaterThanOrEqual(metres * metres);
+      }
+    }
   });
 });

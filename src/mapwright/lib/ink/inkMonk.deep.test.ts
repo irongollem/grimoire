@@ -354,6 +354,7 @@ describe("the share of a real town the monk stands", { timeout: 60_000 }, () => 
   //   7,200 souls  0.243 .. 0.340   (264 .. 368 houses)
   //   20,000 souls 0.279 .. 0.336   (846 .. 1,015 houses)
   //   50,000 souls 0.359 .. 0.368   (about 2,700 houses)
+  // Since a walled core stands as densely as the streets outside (#1456), 7,200 reaches 0.46, hence its higher top.
   // A city is never thinner than a small town (the old curve gave 245 houses at 7,200 against 275 at 2,800).
   const standing = (seed: number, souls: number, model: TownModel) => {
     const t = bornForPopulation(souls);
@@ -374,7 +375,7 @@ describe("the share of a real town the monk stands", { timeout: 60_000 }, () => 
       expect(small.share, `seed ${seed} at 2,800`).toBeGreaterThan(0.45);
       expect(small.share, `seed ${seed} at 2,800`).toBeLessThan(0.85);
       expect(city.share, `seed ${seed} at 7,200`).toBeGreaterThan(0.18);
-      expect(city.share, `seed ${seed} at 7,200`).toBeLessThan(0.45);
+      expect(city.share, `seed ${seed} at 7,200`).toBeLessThan(0.55);
       expect(big.share, `seed ${seed} at 20,000`).toBeGreaterThan(0.2);
       expect(big.share, `seed ${seed} at 20,000`).toBeLessThan(0.45);
       expect(city.houses.length, `seed ${seed}`).toBeGreaterThan(small.houses.length * 0.9);
@@ -417,5 +418,22 @@ describe("the walled core of a great city", () => {
       for (const [u, v] of at.slice(i + 1)) closest = Math.min(closest, Math.hypot(x - u, y - v));
     }
     expect(closest).toBeGreaterThanOrEqual(apart);
+  });
+
+  it("stands the walled core nearly as thick as the ground outside it", () => {
+    // Bug (#1456, M2h): the core's narrow streets refuse the elders, so it reads half as built as its suburbs.
+    const perHectare = (within: boolean): number => {
+      const ground = new Set<string>();
+      let standing = 0;
+      for (const building of town.buildings) {
+        const [x, y] = houseCentre(building);
+        if (walls.some((ring) => pointInRing(ring, x, y)) !== within) continue;
+        // Built ground, in quarter hectares.
+        ground.add(`${Math.floor(x / 50)},${Math.floor(y / 50)}`);
+        if (stood.has(building.id)) standing++;
+      }
+      return standing / (ground.size / 4);
+    };
+    expect(perHectare(true)).toBeGreaterThan(0.7 * perHectare(false));
   });
 });

@@ -6,12 +6,17 @@
  * another of these (which ends in one), or runs into the sea like a small coastal stream, or into a lake (rivers.ts:
  * every bowl the drainage fills is one), and a brook below a lake starts at its spill. A stream that would end nowhere
  * is not drawn.
+ *
+ * The courses are found on the base land and drawn through the same warp as every other line (regionShape.ts), so a
+ * brook meets the river, the shore and the coast where they are drawn.
  */
 import { BROOKS_FLOOR, BROOKS_FULL, BROOKS_WIDTH, densityAt } from "@/mapwright/lib/land/detailParams";
+import { drawnGrid } from "@/mapwright/lib/land/drawnGrid";
 import { heightAt } from "@/mapwright/lib/land/grid";
 import { latticeOf, nodeOf, nodeX, nodeY } from "@/mapwright/lib/land/nodes";
+import { intoRing, regionShape, toSea } from "@/mapwright/lib/land/regionShape";
 import { BROOK_FLOW, drain, joinOf, riverVertex, slanted, SMOOTHING, smoothWithFlow, spillsOf, waterMouth, type Drainage } from "@/mapwright/lib/land/rivers";
-import type { LandGrid, LandRiver } from "@/mapwright/public/land";
+import type { LandGrid, LandModel, LandRiver } from "@/mapwright/public/land";
 import type { Point, Rect, Seed } from "@/mapwright/public/types";
 
 /** A stream of fewer cells than this is a crumb, not a brook. */
@@ -152,65 +157,82 @@ function chainsOf(grid: LandGrid, basin: Basin, least: number): Chain[] {
 
 /**
  * Smoothing and the jitter can carry a stretch of a brook across the corner of a bay. Each point that lies over
- * water is drawn back, halfway at a time, towards the nearest of the brook's own nodes, which are all on land.
+ * water is drawn back, halfway at a time, towards the nearest of the brook's own nodes (`own`, as they are drawn),
+ * which are all on land.
  */
-function landward(grid: LandGrid, points: Point[], cells: readonly number[]): Point[] {
+function landward(grid: LandGrid, points: Point[], own: readonly Point[]): Point[] {
   return points.map((point, k) => {
     // The last point is where it meets the sea or the water it joins: it stays.
     if (k === points.length - 1) return point;
     let [x, y] = point;
     for (let pull = 0; pull < PULLS && heightAt(grid, x, y) <= 0; pull++) {
-      let best = cells[0];
+      let best = own[0];
       let bestD = Infinity;
-      for (const cell of cells) {
-        const d = (nodeX(grid, cell) - x) * (nodeX(grid, cell) - x) + (nodeY(grid, cell) - y) * (nodeY(grid, cell) - y);
+      for (const node of own) {
+        const d = (node[0] - x) * (node[0] - x) + (node[1] - y) * (node[1] - y);
         if (d < bestD) {
           bestD = d;
-          best = cell;
+          best = node;
         }
       }
-      x += 0.5 * (nodeX(grid, best) - x);
-      y += 0.5 * (nodeY(grid, best) - y);
+      x += 0.5 * (best[0] - x);
+      y += 0.5 * (best[1] - y);
     }
     return [x, y];
   });
 }
 
-/** The brooks that cross `rect`, at a view `width` metres across. */
-export function brooksOf(grid: LandGrid, rivers: readonly LandRiver[], seed: Seed, width: number, rect: Rect): LandRiver[] {
+/** The brooks that cross `rect`, at a view `width` metres across. `drawn` is the same land with its lines shaped. */
+export function brooksOf(model: LandModel, drawn: LandModel, seed: Seed, width: number, rect: Rect): LandRiver[] {
+  const { grid } = model;
   // In steps of half a unit of flow, so a drag through the widths reuses the streams it has already found.
   const least = Math.round(2 * (BROOK_FLOW - (BROOK_FLOW - BROOKS_FLOOR) * densityAt(width, BROOKS_WIDTH, BROOKS_FULL))) / 2;
   if (least >= BROOK_FLOW) return [];
-  const basin = basinOf(grid, rivers, seed);
+  const basin = basinOf(grid, model.rivers, seed);
+  const shape = regionShape(model);
+  const ground = drawnGrid(model);
+  const shaped = ([x, y]: Point): Point => shape.warp(x, y);
+  /** `at`, carried into the lake of this id as it is drawn when it is left short of it. */
+  const inside = (at: Point, id: string): Point => {
+    const lake = drawn.lakes.find((l) => l.id === id);
+    return (lake && intoRing(lake.ring, at)) ?? at;
+  };
   const chains = chainsOf(grid, basin, least);
   const { flow, basins } = basin.drainage;
   const room = ROOM * grid.step;
   const built = new Map<number, LandRiver>();
 
+  const own = (cells: readonly number[]): Point[] => cells.map((cell) => shaped([nodeX(grid, cell), nodeY(grid, cell)]));
+
   function build(index: number): LandRiver {
     const known = built.get(index);
     if (known) return known;
     const chain = chains[index];
-    const course = slanted(grid, chain.cells);
-    const points: Point[] = course.map((cell) => riverVertex(grid, seed, cell));
-    const flows = course.map((cell) => flow[cell]);
+    const cells = slanted(grid, chain.cells);
+    const points: Point[] = cells.map((cell) => shaped(riverVertex(grid, seed, cell)));
+    const flows = cells.map((cell) => flow[cell]);
     // A brook below a lake starts at the lake's spill, on its shore.
     const spill = basin.spills.get(chain.cells[0]);
     const outflow = spill === undefined ? null : basins.list[spill].outflow;
     if (outflow && spill !== undefined) {
-      points.unshift(outflow);
+      points.unshift(inside(shaped(outflow), basins.list[spill].id));
       flows.unshift(flows[0]);
     }
     const from = outflow && spill !== undefined ? { from: basins.list[spill].id } : {};
     if (chain.mouth >= 0) {
-      points.push(waterMouth(grid, basin.drainage, chain.cells[chain.cells.length - 1], chain.mouth));
+      const lake = basins.of[chain.mouth];
+      const mouth = shaped(waterMouth(grid, basin.drainage, chain.cells[chain.cells.length - 1], chain.mouth));
+      points.push(lake >= 0 ? inside(mouth, basins.list[lake].id) : mouth);
       flows.push(flows[flows.length - 1]);
       const smooth = smoothWithFlow(points, flows, SMOOTHING);
-      const lake = basins.of[chain.mouth];
+      const course = landward(ground, smooth.points, own(chain.cells));
+      const flow = [...smooth.flow];
+      if (lake < 0) toSea(course, shape);
+      while (flow.length < course.length) flow.push(flow[flow.length - 1]);
       const brook: LandRiver = {
         id: chain.id,
-        points: landward(grid, smooth.points, chain.cells),
-        flow: smooth.flow,
+        points: course,
+        flow,
         brook: true,
         sea: lake < 0,
         ...(lake >= 0 ? { lake: basins.list[lake].id } : {}),
@@ -219,13 +241,13 @@ export function brooksOf(grid: LandGrid, rivers: readonly LandRiver[], seed: See
       built.set(index, brook);
       return brook;
     }
-    const into = chain.chain >= 0 ? build(chain.chain) : rivers[chain.river];
-    points.push(joinOf(grid, into.points, points[points.length - 1]));
+    const into = chain.chain >= 0 ? build(chain.chain) : drawn.rivers[chain.river];
+    points.push(joinOf(ground, into.points, points[points.length - 1]));
     flows.push(flows[flows.length - 1]);
     const smooth = smoothWithFlow(points, flows, SMOOTHING);
     const brook: LandRiver = {
       id: chain.id,
-      points: landward(grid, smooth.points, chain.cells),
+      points: landward(ground, smooth.points, own(chain.cells)),
       flow: smooth.flow,
       brook: true,
       sea: false,
