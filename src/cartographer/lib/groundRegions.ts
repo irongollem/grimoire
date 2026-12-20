@@ -238,7 +238,8 @@ function attachWalls(layers: DungeonMapLayers, previous: GroundRegion | undefine
   const old = previous?.walls.ids.flatMap((id) => walls[id] ? [{ id, wall: walls[id] }] : []) ?? [];
   const missing = previous?.walls.ids.flatMap((id) => !walls[id] && previous.walls.segments[id] ? [previous.walls.segments[id]] : []) ?? [];
   const foreign = Object.entries(walls).filter(([id]) => !previous?.walls.ids.includes(id)).map(([, wall]) => wall);
-  const excluded = [...(previous?.walls.excluded ?? []), ...missing, ...foreign].filter((wall) =>
+  // A new region may arrive with stretches it must never wall (a house cut open by the edge of a town square).
+  const excluded = [...(previous ? previous.walls.excluded : region.walls.excluded), ...missing, ...foreign].filter((wall) =>
     Object.values(region.boundary).some((edge) => sameEdge(edge, wall) || overlapOn(edge, wall) !== null),
   );
   for (const entry of old) delete walls[entry.id];
@@ -302,6 +303,16 @@ export function putGroundRegion(layers: DungeonMapLayers, id: string, region: Gr
   const previous = layers.ground[id];
   const attached = attachWalls(layers, previous, region, newKey);
   return projectGround({ ...attached, ground: { ...layers.ground, [id]: region } });
+}
+
+/** Many regions at once, projected onto the squares once: `putGroundRegion` re-projects every region on each call. */
+export function putGroundRegions(layers: DungeonMapLayers, entries: readonly (readonly [string, GroundRegion])[], newKey: () => string = () => crypto.randomUUID()): DungeonMapLayers {
+  let next = layers;
+  for (const [id, region] of entries) {
+    const attached = attachWalls(next, next.ground[id], region, newKey);
+    next = { ...attached, ground: { ...attached.ground, [id]: region } };
+  }
+  return projectGround(next);
 }
 
 export function removeGroundRegion(layers: DungeonMapLayers, id: string): DungeonMapLayers {

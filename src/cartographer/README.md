@@ -22,7 +22,11 @@ Kept small on purpose (#1327): the Atlas mounts the editor through its route vie
   - `publishStaleness`: how far the Atlas's published copy lags the drawing. The Atlas hands over its own regions and doors and gets back the count and the diff the publish review shows (`useSiteStructure`).
   - `lights`, `lightMask`, `drawFrame`, `doorLeaf`: the battle map's light, darkness and doors (`src/lib/battlemap/`, `BattleMapLiveLayer`), which stays its own folder.
   - `authoringPlan`, `generationBudget`, `generationLiveness`, `packCoverage`, `validatePack`: tile-pack authoring as the server runs it (`supabase/functions/tile-pack-generator/`), by relative path, so their own imports stay relative and edge-safe.
-- `composables/`: `useDungeonMaps` (Dungeon Craft's map tab, the site structure read), `useOpenSiteDrawing` (the Atlas's empty map, "Draw one").
+- `lib/`, cutting a battle map out of a town (#1456 story 17), read by `src/mapwright/`:
+  - `siteCut.types`: the contract, a square as plain geometry in 5 ft cells.
+  - `siteCut`: the square turned into an editable Drawing (ground regions, walls and doors, props, labels); all clipping happens here.
+  - `siteCutMaterials`: which published tile set each part is painted with.
+- `composables/`: `useDungeonMaps` (Dungeon Craft's map tab, the site structure read), `useOpenSiteDrawing` (the Atlas's empty map, "Draw one"), `useSiteCutMaps` (`src/mapwright/`: makes and removes the battle map of a cut square).
 - `components/`: `LibraryTilePackPanel` (the admin's content tab), `MapGridLineUp` and `PictureGridFields` (the Atlas's grid line-up for a picture map).
 
 Not in the slice:

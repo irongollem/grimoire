@@ -218,6 +218,39 @@ describe("useTownPreview marks", () => {
     expect(canvas.width).toBe(111);
   });
 
+  it("cuts and looks closely at today's town of the recipe on screen, and leaves the picture alone (bug: a cut of a past town, or the close-up painted on the sheet)", async () => {
+    const { preview, canvas } = host();
+    const frame = { cx: 5, cy: 6, squares: 24 };
+    expect(await preview.cutAt(frame)).toBeNull();
+    expect(await preview.closeUp(frame)).toBeNull();
+    preview.open({ ...recipe, hand: "monk" }, { name: "Ashby", units: "feet" });
+    ink.calls[0].resolve(reply(111));
+    await vi.waitFor(() => expect(preview.busy.value).toBe(false));
+    preview.look({ population: 100, decline: "none" });
+    ink.calls[1].resolve(reply(111));
+    await vi.waitFor(() => expect(preview.busy.value).toBe(false));
+    const cutting = preview.cutAt(frame);
+    const closing = preview.closeUp(frame);
+    type Asked = { output: string; cut?: unknown; view: unknown; recipe: { population: number }; options: { labels: boolean; furniture: boolean } };
+    const [cut, close] = ink.calls.slice(2).map((call) => call.job as unknown as Asked);
+    expect([cut.output, cut.cut, cut.recipe.population]).toEqual(["cut", frame, recipe.town.population]);
+    expect([close.output, close.view, close.recipe.population, close.options.labels, close.options.furniture]).toEqual([
+      "closeup",
+      { cx: 5, cy: 6, width: 24 * 1.524 },
+      recipe.town.population,
+      false,
+      false,
+    ]);
+    // Bug: a Monk town's close-up shows little pictures of houses, not the walls the cut will make.
+    expect((close.options as { hand?: string }).hand).toBe("quill");
+    const bitmap = { width: 800 };
+    ink.calls[2].resolve({ cutting: { anchors: ["a"] } });
+    ink.calls[3].resolve({ bitmap });
+    expect(await cutting).toEqual({ anchors: ["a"] });
+    expect(await closing).toBe(bitmap);
+    expect(canvas.width).toBe(111);
+  });
+
   it("restyles one mood field and keeps the others (bug: choosing Night resets the season and the water)", async () => {
     const { preview } = host();
     preview.open({ ...recipe, mood: { light: "day", season: "winter", water: "ice" } }, { name: "Oakford", units: "feet" });

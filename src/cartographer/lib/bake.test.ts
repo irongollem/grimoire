@@ -1,22 +1,31 @@
-import { describe, it, expect, vi } from "vitest";
-import { bakeMap, chooseStyleImageSize, computeBakedDimensions, padToAspect, padToStyleAspect } from "./bake";
+import { beforeEach, describe, it, expect, vi } from "vitest";
+import { bakeMap, bakeMaps, bakePxPerCell, chooseStyleImageSize, MAX_BAKE_PIXELS, computeBakedDimensions, padToAspect, padToStyleAspect } from "./bake";
 import { emptyLayers, type DungeonMap } from "@/types/dungeonMap.types";
 import type { DressingCatalog } from "./dressing";
 import { BASE_TILE_SIZE } from "../public/lib/packSchema";
 import { applyGroundStroke } from "./groundRegions";
 
 // The raster test below needs a canvas that only records its size; drawing is not what it checks.
-const drawn = vi.hoisted(() => ({ canvases: [] as { width: number; height: number }[], origin: null as { x: number; y: number } | null }));
+const drawn = vi.hoisted(() => ({
+  canvases: [] as { width: number; height: number; pass?: string; quality: number }[],
+  origin: null as { x: number; y: number } | null,
+  tilePx: 0,
+  pass: undefined as string | undefined,
+  // The encoded size of a canvas, so a test can push one image over the upload cap.
+  bytes: (_pixels: number, _quality: number, _pass?: string): number => 0,
+}));
 vi.mock("./drawMap", () => ({
-  drawMapContent: (input: { origin: { x: number; y: number } }) => {
+  drawMapContent: (input: { origin: { x: number; y: number }; tilePx: number; pass?: string }) => {
     drawn.origin = input.origin;
+    drawn.tilePx = input.tilePx;
+    drawn.pass = input.pass;
   },
   offscreenMakeCanvas: () => () => null,
 }));
 vi.mock("@/lib/webpEncode", () => ({
-  encodeWebp: async (canvas: { width: number; height: number }) => {
-    drawn.canvases.push({ width: canvas.width, height: canvas.height });
-    return new Blob();
+  encodeWebp: async (canvas: { width: number; height: number }, quality: number) => {
+    drawn.canvases.push({ width: canvas.width, height: canvas.height, pass: drawn.pass, quality });
+    return { size: drawn.bytes(canvas.width * canvas.height, quality, drawn.pass) } as Blob;
   },
 }));
 vi.stubGlobal(
@@ -146,10 +155,71 @@ describe("computeBakedDimensions with a cover box", () => {
     drawn.canvases.length = 0;
     await bakeMap(map, new Map(), none, { paddingCells: 1, cover }, {});
     const dims = computeBakedDimensions(map, none, 1, cover);
-    // Padding 1 around -10..20 by -4..15 is 33 x 22 cells at 64 px (BASE_TILE_SIZE); the origin is the padded corner.
+    // Padding 1 around -10..20 by -4..15 is 33 x 22 cells at BASE_TILE_SIZE px; the origin is the padded corner.
     expect(dims).toEqual({ cols: 33, rows: 22, originCellX: -11, originCellY: -5 });
-    expect(drawn.canvases[0]).toEqual({ width: 33 * BASE_TILE_SIZE, height: 22 * BASE_TILE_SIZE });
+    expect(drawn.canvases[0]).toMatchObject({ width: 33 * BASE_TILE_SIZE, height: 22 * BASE_TILE_SIZE });
     expect(drawn.origin).toEqual({ x: -11 * BASE_TILE_SIZE, y: -5 * BASE_TILE_SIZE });
+  });
+});
+
+describe("bake resolution", () => {
+  const MB = 1024 * 1024;
+  /** A square drawing `side` cells across. */
+  function square(side: number): DungeonMap {
+    const map = emptyMap();
+    map.layers.floor["0,0"] = { floor: { pack_id: "p", pack_version: 1, variant: 0 } };
+    map.layers.floor[`${side - 1},${side - 1}`] = { floor: { pack_id: "p", pack_version: 1, variant: 0 } };
+    return map;
+  }
+  beforeEach(() => {
+    drawn.canvases.length = 0;
+    drawn.bytes = () => 0;
+  });
+
+  it("bakes a 24-cell map at full resolution", async () => {
+    await bakeMap(square(24), new Map(), none);
+    expect(drawn.canvases[0]).toMatchObject({ width: 30 * 128, height: 30 * 128 });
+    expect(drawn.tilePx).toBe(128);
+  });
+
+  it("keeps full resolution up to exactly the canvas limit", () => {
+    expect(bakePxPerCell(32, 32)).toBe(128);
+    expect(bakePxPerCell(33, 32)).toBe(120);
+  });
+
+  it("keeps a long thin map inside the longest edge a WebP can have", () => {
+    expect(bakePxPerCell(200, 4)).toBe(80);
+  });
+
+  it("keeps full resolution when the lower quality alone brings the file under the cap", async () => {
+    drawn.bytes = (_pixels, quality) => (quality > 0.8 ? 6 * MB : 4 * MB);
+    const blob = await bakeMap(square(24), new Map(), none);
+    expect(blob.size).toBe(4 * MB);
+    expect(drawn.canvases.map((c) => [c.width, c.quality])).toEqual([[30 * 128, 0.9], [30 * 128, 0.75]]);
+  });
+
+  it("fits an 80-cell (400 ft) map inside the canvas limit and the upload cap", async () => {
+    drawn.bytes = (pixels) => pixels; // one byte a pixel: still over 5 MB at the first size the canvas limit allows
+    const blob = await bakeMap(square(80), new Map(), none);
+    expect(drawn.canvases[0].width).toBe(86 * 40);
+    for (const c of drawn.canvases) expect(c.width * c.height).toBeLessThanOrEqual(MAX_BAKE_PIXELS);
+    expect(blob.size).toBeLessThanOrEqual(5 * MB);
+    // Only as coarse as it needs: one step finer would be over.
+    expect(drawn.tilePx).toBe(24);
+  });
+
+  it("gives every image of a set the size of the heaviest one", async () => {
+    drawn.bytes = (pixels, _quality, pass) => (pass === "standing" && pixels > 3000 * 3000 ? 6 * MB : 0);
+    const blobs = await bakeMaps(square(24), new Map(), none, [{ pass: "ground" }, { pass: "standing" }, { pass: "standing", omitLive: true }]);
+    expect(blobs).toHaveLength(3);
+    const final = drawn.canvases.slice(-3);
+    expect(final.map((c) => c.pass)).toEqual(["ground", "standing", "standing"]);
+    expect(final.map((c) => c.width)).toEqual([30 * 96, 30 * 96, 30 * 96]);
+  });
+
+  it("gives up rather than looping when nothing gets under the cap", async () => {
+    drawn.bytes = () => 6 * MB;
+    await expect(bakeMap(square(2), new Map(), none)).rejects.toThrow("Map too large to publish");
   });
 });
 

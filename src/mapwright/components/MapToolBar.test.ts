@@ -1,9 +1,10 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import MapToolBar from "@/mapwright/components/MapToolBar.vue";
+import type { MapTool } from "@/mapwright/lib/place/mapTool";
 
 describe("MapToolBar", () => {
-  const bar = (modelValue: "paint" | "lock" | "places" | "draw" | null) => {
+  const bar = (modelValue: MapTool | null) => {
     const wrapper = mount(MapToolBar, {
       props: { modelValue, "onUpdate:modelValue": (next) => wrapper.setProps({ modelValue: next }) },
     });
@@ -16,13 +17,13 @@ describe("MapToolBar", () => {
     const wrapper = mount(MapToolBar, { props: { modelValue: "places" }, slots: { default: '<ul data-testid="list" />' } });
     const stuck = wrapper.findAll(".sticky");
     expect(stuck).toHaveLength(1);
-    expect(stuck[0].findAll("button")).toHaveLength(4);
+    expect(stuck[0].findAll("button")).toHaveLength(5);
     expect(stuck[0].find('[data-testid="list"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="list"]').exists()).toBe(true);
   });
 
   it("offers only the tools a maker has", () => {
-    // Bug: Lock or Draw on a land, where there is nothing behind the button.
+    // Bug: Lock, Draw or Cut on a land, where there is nothing behind the button.
     const wrapper = mount(MapToolBar, { props: { modelValue: null, tools: ["paint", "places"] } });
     expect(wrapper.findAll("button").map((b) => b.text())).toEqual(["Paint", "Places"]);
   });

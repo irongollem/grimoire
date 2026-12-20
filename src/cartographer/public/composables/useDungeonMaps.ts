@@ -103,13 +103,14 @@ export function dungeonMapInsertPayload(map: Partial<DungeonMapInsert> & { name:
   };
 }
 
-async function createDungeonMap(map: Partial<DungeonMapInsert> & { name: string }): Promise<DungeonMap> {
+/** With an `id` of the caller's own the write is an upsert, so doing it again (a retry) makes no second map. */
+async function createDungeonMap(map: Partial<DungeonMapInsert> & { name: string; id?: string }): Promise<DungeonMap> {
   const user = getCurrentUser();
   if (!user) throw new Error("Not authenticated");
   const payload = { ...dungeonMapInsertPayload(map), user_id: user.id };
-  const { data, error } = await supabase
-    .from("dungeon_maps")
-    .insert(payload)
+  const table = supabase.from("dungeon_maps");
+  const write = map.id ? table.upsert({ ...payload, id: map.id }) : table.insert(payload);
+  const { data, error } = await write
     .select()
     .single()
     .overrideTypes<DungeonMap, { merge: false }>();

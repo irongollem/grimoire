@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import { cutTown } from "@/mapwright/lib/cut/cutTown";
+import { METRES_PER_SQUARE, type CutFrame } from "@/mapwright/lib/cut/frame";
+import { cornered } from "@/mapwright/lib/ink/inkGeometry";
+import { TEST_SEED, testTown } from "@/mapwright/lib/ink/testTown";
+import { ROAD_WIDTHS, type TownModel, type TownRecipe } from "@/mapwright/public/town";
+import type { Point } from "@/mapwright/public/types";
+
+const SIDE = METRES_PER_SQUARE;
+const frameAt = (x0: number, y0: number, squares = 12): CutFrame => ({ cx: x0 + (squares * SIDE) / 2, cy: y0 + (squares * SIDE) / 2, squares });
+const around = (cx: number, cy: number, squares = 80): CutFrame => ({ cx, cy, squares });
+const cut = (model: TownModel, frame: CutFrame, t = 1, cornerJitter = 0, pins: TownRecipe["pins"] = []) =>
+  cutTown(model, t, frame, { seed: TEST_SEED, cornerJitter, pins });
+/** Metres as cells of a frame whose top-left corner is at (x0, y0). */
+const cells = (points: readonly (readonly [number, number])[], x0: number, y0: number) => points.map(([x, y]) => [(x - x0) / SIDE, (y - y0) / SIDE]);
+const expectPoints = (actual: readonly (readonly number[])[], expected: readonly (readonly number[])[]) => {
+  expect(actual).toHaveLength(expected.length);
+  actual.forEach((point, i) => {
+    expect(point[0]).toBeCloseTo(expected[i][0], 6);
+    expect(point[1]).toBeCloseTo(expected[i][1], 6);
+  });
+};
+
+const house1 = testTown().buildings[0].parts[0].ring;
+
+describe("cutTown", () => {
+  it("counts in 5 ft cells from the frame's top-left corner (bug: metres handed on as cells, or the frame's centre as the origin)", () => {
+    const { cut: made } = cut(testTown(), frameAt(-54, -17));
+    expect(made.size).toBe(12);
+    const ring = made.buildings[0].rings[0];
+    expectPoints([ring[0], ring[1]], [[0, 0], [12 / SIDE, 0]]);
+  });
+
+  it("leaves out what is not yet built (bug: the whole history cut, not the town on screen)", () => {
+    const rings = (t: number) => cut(testTown(), around(10, 0), t).cut.buildings.filter((b) => b.name === "House").flatMap((b) => b.rings).length;
+    // Houses born 0.05 and 0.1; then six houses, and the sixth's wing at 0.4.
+    expect([rings(0.1), rings(0.3), rings(0.45)]).toEqual([2, 6, 8]);
+  });
+
+  it("puts a door at the middle of the lot's frontage (bug: a door on the wall away from the street)", () => {
+    const { cut: made } = cut(testTown(), frameAt(-54, -17));
+    expectPoints([made.buildings[0].door!], cells([[-48, -4]], -54, -17));
+  });
+
+  it("gives outlines the drawing's own corners (bug: ruled corners, or another seed's)", () => {
+    const { cut: made } = cut(testTown(), frameAt(-54, -17), 1, 0.55);
+    const drawn = cells(cornered(house1, 0.55, TEST_SEED), -54, -17);
+    expectPoints(made.buildings[0].rings[0], drawn);
+    expect(drawn).not.toEqual(cells(house1, -54, -17));
+  });
+
+  it("letters landmarks only, and not one that is a place (bug: street and square names on the map, or an unrevealed place named)", () => {
+    const base = testTown();
+    const model: TownModel = { ...base, landmarks: [{ ...base.landmarks[0], pin: "p" }] };
+    const pin = (locationId?: string): TownRecipe["pins"] => [{ id: "p", kind: "temple", x: 46, y: -36, locationId }];
+    const labels = (pins: TownRecipe["pins"]) => cut(model, around(15, -17), 1, 0, pins).cut.labels.map((l) => l.text);
+    expect(labels(pin())).toEqual(["Temple of the Ford"]);
+    expect(labels(pin("place-1"))).toEqual([]);
+  });
+
+  it("names a cut after the landmark it stands in, then the nearest street, then the rest (bug: a cut of the temple called High Street)", () => {
+    expect(cut(testTown(), around(46, -36, 60)).anchors).toEqual(["Temple of the Ford", "High Street", "Corn Market"]);
+    expect(cut(testTown(), around(0, 20, 40)).anchors[0]).toBe("High Street");
+  });
+
+  const walled = (run: Point[]): TownModel => {
+    const base = testTown();
+    return { ...base, walls: [{ ...base.walls[0], runs: [run], gates: [{ at: [-120, 0], angle: 0, road: "r-high", pin: null }], towers: [] }] };
+  };
+
+  it("breaks a town wall at its gate with an arch as wide as the road (bug: a wall straight across the street)", () => {
+    const { cut: made } = cut(walled([[-120, -10], [-120, 10]]), around(-120, 0, 24));
+    expect(made.lines.map((l) => l.type)).toEqual(["wall", "arch", "wall"]);
+    const [from, to] = made.lines[1].points;
+    expect(Math.abs(to[1] - from[1]) * SIDE).toBeCloseTo(ROAD_WIDTHS[2], 6);
+  });
+
+  it("opens a gate on a ring's seam from both sides (bug: half a gate walled up)", () => {
+    const ring: Point[] = [[-120, 0], [-120, -10], [-110, -10], [-110, 10], [-120, 10], [-120, 0]];
+    const arches = cut(walled(ring), around(-115, 0, 24)).cut.lines.filter((l) => l.type === "arch");
+    expect(arches).toHaveLength(2);
+    const open = arches.reduce((sum, l) => sum + Math.abs(l.points[l.points.length - 1][1] - l.points[0][1]) * SIDE, 0);
+    expect(open).toBeCloseTo(ROAD_WIDTHS[2], 6);
+  });
+
+  it("opens a landmark's walled ward by an arch on the side nearest the road (bug: a keep with no way in)", () => {
+    const base = testTown();
+    const ring: Point[] = [[30, -40], [50, -40], [50, -20], [30, -20]];
+    const keep = {
+      ...base.landmarks[0],
+      kind: "keep" as const,
+      at: [40, -30] as Point,
+      stages: [{ born: 0, form: "keep", parts: [], enclosure: { kind: "curtain" as const, ring, towers: [] } }],
+    };
+    // The one road runs along y = 0, south of the ward, so the gate is in the middle of that side.
+    const model: TownModel = { ...base, landmarks: [keep], walls: [], roads: [base.roads[0]] };
+    const arches = cut(model, frameAt(30, -40, 24)).cut.lines.filter((l) => l.type === "arch");
+    expect(arches).toHaveLength(1);
+    const points = arches[0].points;
+    expectPoints([points[0], points[points.length - 1]], cells([[40 + SIDE, -20], [40 - SIDE, -20]], 30, -40));
+  });
+
+  it("lets a street's width wander within 12% (bug: ruled edges, or a road twice as wide)", () => {
+    const { cut: made } = cut(testTown(), around(0, 0));
+    const widths = made.surfaces.find((s) => s.name === "Streets")!.strokes.flatMap((s) => s.widths.map((w) => w * SIDE));
+    expect(Math.min(...widths)).toBeGreaterThanOrEqual(ROAD_WIDTHS[2] * 0.88);
+    expect(Math.max(...widths)).toBeLessThanOrEqual(ROAD_WIDTHS[2] * 1.12);
+    expect(new Set(widths.map((w) => w.toFixed(3))).size).toBeGreaterThan(5);
+  });
+
+  it("lays a bridge over the water and nothing over a ford (bug: the lane drowned under the river)", () => {
+    const bridges = (t: number) => cut(testTown(), around(0, 95, 24), t).cut.surfaces.filter((s) => s.name === "Bridges");
+    expect(bridges(0.2)).toEqual([]);
+    expect(bridges(1).map((s) => [s.kind, s.strokes.length > 0])).toEqual([["street", true]]);
+  });
+
+  it("does not repeat a water ring's first point (bug: an edge of no length reaches the builder)", () => {
+    const ring = cut(testTown(), around(0, 95)).cut.surfaces.find((s) => s.kind === "water")!.rings[0];
+    expect(ring[ring.length - 1]).not.toEqual(ring[0]);
+  });
+});

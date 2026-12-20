@@ -144,7 +144,7 @@ mole, as it grows. No stage of it is drawn before a house stands within 150 m, a
 ## Locks and places on the screen
 
 `composables/useMapLocks.ts` and `composables/usePlacePins.ts` hold the gesture rules; `components/MapMarksLayer.vue`
-is their pane over the canvas, `MapToolBar.vue` picks one of Paint, Lock, Places and Draw. A lock is a ring the DM draws
+is their pane over the canvas, `MapToolBar.vue` picks one of Paint, Lock, Places, Draw and Cut (a town only). A lock is a ring the DM draws
 (`lib/lock/lockRing.ts` hands it to `lockBlock` as a block's ring) and is taken by the drawing worker, which holds the
 model (an ink job with `output: "lock"`). Two locks may not overlap, and one the column cannot store is refused.
 A pin always stands for a child place (`lib/place/pins.ts`): placed or moved here it is a `TownRecipe.pins` entry of
@@ -163,6 +163,13 @@ them. A made landmark is a recipe pin of its kind, and `lib/ink/unnamedPlaces.ts
 kept picture is what players see. A made house is a recipe pin of kind `house` carrying its building
 (`public/pinHouse.ts`, filled in by `lib/ink/townHit.ts`), so it stands through a Reroll and every slider; that pin is
 never dragged, a tap on a held house chooses its place, and `pinNote` words why the town left one out.
+
+**Cut a battle map** (#1456 story 17). `composables/useMapCut.ts` holds the frame's gestures, `components/MapCutLayer.vue`
+draws it and `components/MapCutBar.vue` is its card. `composables/useCutSession.ts` is the screen's side: the parent
+(by the frame's centre), the rolled name (`lib/cut/cutNames.ts`), the close-up's bitmap (it owns and closes it) and the
+cuts waiting for Keep, which are made places with `cut: { squares, mapId }` and a recipe pin of kind `cut` (never
+dragged, and left out of what grows the town). `lib/cut/cutTown.ts` turns the square into a `SiteCut` (ink jobs with
+`output: "cut"`), and `useKeepMap` takes every cut before it uploads, then writes each battle map before its place.
 
 ## Drawing by hand
 

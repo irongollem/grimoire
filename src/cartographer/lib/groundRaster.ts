@@ -16,7 +16,7 @@ const sx = (g: Grid, i: number): number => g.ox + (i + 0.5) / AREA_RES;
 const sy = (g: Grid, j: number): number => g.oy + (j + 0.5) / AREA_RES;
 
 /** Calls `visit` for every sample whose centre is inside the ring (even-odd, by scanline). */
-function fillRing(g: Grid, ring: readonly P[], visit: (idx: number) => void): void {
+export function fillRing(g: Grid, ring: readonly P[], visit: (idx: number) => void): void {
   const n = ring.length;
   for (let j = 0; j < g.h; j++) {
     const y = sy(g, j);
@@ -126,4 +126,50 @@ export function groundStrokeLoops(loops: readonly (readonly P[])[], discs: reado
     }
   }
   return changed ? traceField(g, field) : null;
+}
+
+/** A thick line: round-capped, its full width in cells given at each point and running evenly between them. */
+export interface AreaStroke {
+  points: readonly P[];
+  widths: readonly number[];
+}
+
+function fillStroke(g: Grid, stroke: AreaStroke, field: Uint8Array): void {
+  const { points, widths } = stroke;
+  for (let k = 0; k < points.length; k++) {
+    // The last point is a segment of no length, which caps the end and draws a lone point as a dot.
+    const next = Math.min(k + 1, points.length - 1);
+    const a = points[k];
+    const b = points[next];
+    const ra = (widths[k] ?? 0) / 2;
+    const rb = (widths[next] ?? 0) / 2;
+    const reach = Math.max(ra, rb);
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const length2 = dx * dx + dy * dy;
+    const i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - reach - g.ox) * AREA_RES));
+    const i1 = Math.min(g.w - 1, Math.ceil((Math.max(a[0], b[0]) + reach - g.ox) * AREA_RES));
+    const j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - reach - g.oy) * AREA_RES));
+    const j1 = Math.min(g.h - 1, Math.ceil((Math.max(a[1], b[1]) + reach - g.oy) * AREA_RES));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const x = sx(g, i);
+      const y = sy(g, j);
+      const t = length2 === 0 ? 0 : Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / length2));
+      if ((x - a[0] - t * dx) ** 2 + (y - a[1] - t * dy) ** 2 <= (ra + (rb - ra) * t) ** 2) field[j * g.w + i] = 1;
+    }
+  }
+}
+
+/**
+ * The outlines of the union of `rings` and `strokes`, cut to the square 0..`size`. One sample of empty margin lies
+ * around the square, so a shape that runs off it closes exactly on its border.
+ */
+export function areaLoops(size: number, rings: readonly (readonly P[])[], strokes: readonly AreaStroke[] = []): P[][] {
+  const side = size * AREA_RES + 2;
+  const g: Grid = { ox: -1 / AREA_RES, oy: -1 / AREA_RES, w: side, h: side };
+  const field = new Uint8Array(side * side);
+  for (const ring of rings) fillRing(g, ring, (idx) => { field[idx] = 1; });
+  for (const stroke of strokes) fillStroke(g, stroke, field);
+  for (let k = 0; k < side; k++) field[k] = field[(side - 1) * side + k] = field[k * side] = field[k * side + side - 1] = 0;
+  return traceField(g, field);
 }

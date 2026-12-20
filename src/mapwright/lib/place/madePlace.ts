@@ -11,7 +11,8 @@ import type { LocationType } from "@/types/location.types";
 
 /** What the DM tapped on the map. */
 export interface PlaceTarget {
-  kind: "house" | "landmark";
+  /** "cut" is the square a battle map was cut from. */
+  kind: "house" | "landmark" | "cut";
   /** The model's own id of the building or landmark, for telling two taps apart. */
   id: string;
   landmark: LandmarkKind | null;
@@ -41,11 +42,14 @@ export interface MadePlace {
   era_start: number | null;
   parent_id: string;
   target: PlaceTarget;
+  /** A battle map cut here: its side in 5 ft squares, and the map it was drawn into. */
+  cut?: { squares: number; mapId: string };
 }
 
 /** The recipe pin that holds what was made a place; null for a target the generator has nothing to pin. */
 export function madePin(made: MadePlace, pinId: string): Pin<TownPinKind> | null {
   const { kind, landmark, at, angle, house } = made.target;
+  if (kind === "cut") return { id: pinId, kind, x: at[0], y: at[1], locationId: made.id };
   if (kind === "house") return house ? { ...house, id: pinId, locationId: made.id } : null;
   if (!landmark) return null;
   return { id: pinId, kind: landmark, x: at[0], y: at[1], locationId: made.id, ...(angle !== undefined && { angle }) };

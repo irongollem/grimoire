@@ -4,7 +4,7 @@ section: World Building
 section_order: 2
 order: 10
 summary: Roll a map of a town or a whole land for any place, free and with no AI, shape it by hand, and keep it as the place's map.
-keywords: roll a map, rolled map, generate map, town map, city map, village, hamlet, land map, world map, continent, region, realm, realms, border, river, coast, mountains, paint, lock, pin, places, draw, road, wall, bridge, district, population, year, founded, decline, ruins, abandoned, frost, harbour, port, quay, lake, start from, hill fort, mountain pass, culture, dwarven, elven, halfling, night, winter, season, lava, ice, window, district window, reroll, keep, mapwright
+keywords: roll a map, battle map, cut a battle map, rolled map, generate map, town map, city map, village, hamlet, land map, world map, continent, region, realm, realms, border, river, coast, mountains, paint, lock, pin, places, draw, road, wall, bridge, district, population, year, founded, decline, ruins, abandoned, frost, harbour, port, quay, lake, start from, hill fort, mountain pass, culture, dwarven, elven, halfling, night, winter, season, lava, ice, window, district window, reroll, keep, mapwright
 ---
 
 Any town or land in your Atlas can have a map rolled for it. The map is made by Grimoire itself, on your device: it is **free and uses no AI**, so it never costs credits. You can roll again as often as you like, shape what comes out by hand, and keep the one you want as the place's map.
@@ -53,12 +53,22 @@ The **Look** section changes how the map is drawn without changing what is on it
 
 ## Shaping it by hand
 
-Four tools sit above the sliders. Rolling again keeps everything you did with them.
+Five tools sit above the sliders (a land map has Paint and Places). Rolling again keeps everything you did with them.
 
 - **Paint** lays ground where you want it: forest, water, cliff and the rest. The town grows around what you paint, so a painted cliff gets a keep on its crest and roads that climb it, and painted water gets bridges and quays. Draw a **New shape**, or **Extend selected** to grow one you already made.
 - **Lock** keeps what you like. Tap a house, a street, a landmark or a stretch of wall to lock it, and every reroll keeps it exactly as it is while the rest of the town changes around it. **Unlock** and **Undo** take it back.
 - **Places** puts the place's own children on the map: tap a building or a spot to pin a child place to it, or **Make it a place** to create a new one there. On a land map a pin can also ask for a capital, a city, a pass or a ruin at that spot.
 - **Draw** adds what the generator should build around: a **Road** (trail, lane, street or avenue), a **Wall** (palisade or stone, open or closed), a **Bridge** or a **District**. A closed wall you draw replaces the ring it follows. **Select** picks one you drew to change or delete it.
+- **Cut** (battle map) takes a square of the town into the Cartographer. See below.
+
+## Cutting a battle map from a town
+
+1. Choose **Cut**, then tap the map to frame a square, or drag one out. Drag inside the frame to move it, or a corner to resize it. It is 120 ft a side to start with, and anywhere from 60 to 400 ft.
+2. Check the close-up, which shows the 5 ft grid the battle map will have. Give it a **Name** (one is rolled from the streets and landmarks there) and a **Kind of place**, then **Cut it**.
+3. The cut waits in the list under **Waiting for Keep**, where you can **Remove** it. Cut as many as you like.
+4. **Keep this map**. Each cut becomes a new place inside the town (or the district it stands in), with a pin that players don't see, and an editable battle map drawing of its streets, water, buildings, walls and trees.
+
+The drawing is not published yet. Open the new place's map, edit it as you like and publish it. If you roll or change the town before keeping, the cut takes the ground as it is when you keep.
 
 ## Keeping the map
 

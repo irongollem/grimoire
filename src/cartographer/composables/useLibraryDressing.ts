@@ -33,7 +33,7 @@ async function fetchLibraryDressingFrom(slugs: string[]): Promise<LibraryDressin
 /** Every library prop, enabled or not: what a placed prop's id RESOLVES
  *  against. Enablement governs what is offered, never whether a prop already
  *  on a map still draws (#954). */
-const allLibraryDressingQuery = {
+export const allLibraryDressingQuery = {
   queryKey: [LIBRARY_KEY, "all"],
   queryFn: fetchAllLibraryDressing,
   staleTime: LIBRARY_STALE_MS,

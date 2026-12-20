@@ -16,7 +16,7 @@
 
 import { computed, ref, watch } from "vue";
 import { useQueryClient } from "@tanstack/vue-query";
-import { bakeMap, computeBakedDimensions } from "@/cartographer/lib/bake";
+import { bakeMaps, computeBakedDimensions } from "@/cartographer/lib/bake";
 import { buildMapLive } from "@/cartographer/lib/mapLive";
 import type { CellBounds, DressingCatalog } from "@/cartographer/lib/dressing";
 import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
@@ -342,14 +342,20 @@ export function useMapPublish(opts: {
       const pictureBox = await pictureCover(targetSite.value);
       const dims = computeBakedDimensions(map, dressing, undefined, pictureBox);
       const mapLive = buildMapLive(map, opts.runtimes(), dressing, dims.originCellX, dims.originCellY);
-      // The bakes stay one after another: each renders its full-size canvas synchronously, so running them together
-      // would only hold three of those canvases in memory at once. The uploads are network and run together.
-      const groundBlob = await bakeMap(map, opts.runtimes(), dressing, { transparent: true, pass: "ground", cover: pictureBox }, opts.glyphs());
-      const standBlob = await bakeMap(map, opts.runtimes(), dressing, { transparent: true, pass: "standing", cover: pictureBox }, opts.glyphs());
-      const standLiveBlob =
-        mapLive.sprites.length > 0 || mapLive.doors.some((door) => door.leaf !== null)
-          ? await bakeMap(map, opts.runtimes(), dressing, { transparent: true, pass: "standing", omitLive: true, cover: pictureBox }, opts.glyphs())
-          : null;
+      // Baked as one set, so all of them come out at one size even where a big map has to be coarser.
+      const needsLive = mapLive.sprites.length > 0 || mapLive.doors.some((door) => door.leaf !== null);
+      const layer = { transparent: true, cover: pictureBox };
+      const [groundBlob, standBlob, standLiveBlob = null] = await bakeMaps(
+        map,
+        opts.runtimes(),
+        dressing,
+        [
+          { ...layer, pass: "ground" },
+          { ...layer, pass: "standing" },
+          ...(needsLive ? [{ ...layer, pass: "standing" as const, omitLive: true }] : []),
+        ],
+        opts.glyphs(),
+      );
       const user = getCurrentUser();
       if (!user) throw new Error("Not authenticated");
       // Named before the uploads start, so all three go up at once rather than after a hash each.

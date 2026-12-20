@@ -44,12 +44,13 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@tanstack/vue-query", () => ({ useQueryClient: () => ({ invalidateQueries: mocks.invalidate }) }));
 vi.mock("@/cartographer/lib/bake", () => ({
-  bakeMap: async (_m: unknown, _r: unknown, _d: unknown, options: { pass?: string; omitLive?: boolean; cover?: unknown }) => {
-    mocks.covers.push(options.cover);
-    mocks.passes.push(options.pass);
-    mocks.omits.push(options.omitLive);
-    return new Blob();
-  },
+  bakeMaps: async (_m: unknown, _r: unknown, _d: unknown, images: { pass?: string; omitLive?: boolean; cover?: unknown }[]) =>
+    images.map((options) => {
+      mocks.covers.push(options.cover);
+      mocks.passes.push(options.pass);
+      mocks.omits.push(options.omitLive);
+      return new Blob();
+    }),
   computeBakedDimensions: (_m: unknown, _d: unknown, _p: unknown, cover: unknown) => {
     mocks.dimsCovers.push(cover);
     return { cols: 4, rows: 3, originCellX: -2, originCellY: -3 };

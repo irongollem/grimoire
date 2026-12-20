@@ -36,6 +36,11 @@ const stored = (town: object = {}, rest: object = {}) => ({
 const parsed = (town: object = {}) => parsePlaceRecipe(stored(town))!.town;
 
 describe("parsePlaceRecipe", () => {
+  it("keeps a cut's pin with its place, and no angle on it (bug: a reopened map loses where its battle maps were cut)", () => {
+    const cut = { id: "c", kind: "cut", x: 3, y: 4, locationId: "loc-b" };
+    expect(parsed({ pins: [{ ...cut, angle: 1 }] }).pins).toStrictEqual([cut]);
+  });
+
   it.each([
     ["null", null],
     ["a string", "town"],

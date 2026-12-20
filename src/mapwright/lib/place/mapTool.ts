@@ -1,1 +1,1 @@
-export type MapTool = "paint" | "lock" | "places" | "draw";
+export type MapTool = "paint" | "lock" | "places" | "draw" | "cut";

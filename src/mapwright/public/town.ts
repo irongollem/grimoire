@@ -34,6 +34,8 @@ export const TOWN_PIN_KINDS = [
   "place",
   /** A house the DM made a place of: the pin carries the building (`Pin.house`), which stands wherever the seed puts the town. */
   "house",
+  /** Where a battle map was cut (story 17). It holds nothing and moves nothing: only the Atlas finds the place by it. */
+  "cut",
 ] as const;
 export type TownPinKind = (typeof TOWN_PIN_KINDS)[number];
 

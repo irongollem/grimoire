@@ -158,7 +158,7 @@ function parsePins(raw: unknown): Pin<TownRecipe["pins"][number]["kind"]>[] {
       seen.add(pin.id);
       return [{ ...rest, house }];
     }
-    const faces = isNumber(angle) && Math.abs(angle) <= MAX_BEARING && pin.kind !== "place" && pin.kind !== "market" && pin.kind !== "gate";
+    const faces = isNumber(angle) && Math.abs(angle) <= MAX_BEARING && pin.kind !== "place" && pin.kind !== "market" && pin.kind !== "gate" && pin.kind !== "cut";
     return [faces ? { ...rest, angle } : rest];
   });
 }

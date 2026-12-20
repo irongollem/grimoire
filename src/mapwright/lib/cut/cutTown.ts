@@ -1,0 +1,369 @@
+/*
+ * A square of a rolled town as plain geometry, for the Cartographer to draw (#1456 story 17). It reads the town as
+ * the ink does at the same moment, in the frame's cells. Left out: fences, hedges, piers, quays, boats, mill wheels,
+ * mounds, graves, cliffs, field strips, gatehouses, roofs and street names; and what only the drawing does to a
+ * town (culture and decline).
+ */
+import { stage } from "@/mapwright/lib/hash";
+import { frameOrigin, METRES_PER_SQUARE, type CutFrame } from "@/mapwright/lib/cut/frame";
+import { cornered } from "@/mapwright/lib/ink/inkGeometry";
+import { unnamedPlaces } from "@/mapwright/lib/ink/unnamedPlaces";
+import { chaikin, nearestOnSegment, subdivide } from "@/mapwright/lib/polyline";
+import { pointInRing } from "@/mapwright/lib/town/geom";
+import { valueNoise2 } from "@/mapwright/lib/town/valueNoise";
+import { roadRunsAt, townAt } from "@/mapwright/lib/town/view";
+import { direction } from "@/mapwright/lib/trig";
+import type { CutBuilding, CutLine, CutMaterial, CutPoint, CutSurface, CutSurfaceKind, SiteCut } from "@/cartographer/public/lib/siteCut.types";
+import { ROAD_CLASSES, ROAD_WIDTHS, TREE_KINDS, type Label, type Road, type TownModel, type TownRecipe, type Wall } from "@/mapwright/public/town";
+import type { Point, Seed } from "@/mapwright/public/types";
+
+export interface CutOptions {
+  seed: Seed;
+  /** The drawing hand's `cornerJitter`, in metres. */
+  cornerJitter: number;
+  pins: TownRecipe["pins"];
+}
+
+export interface CutCounts {
+  /** Stretches of street and lane, bridges included. */
+  streets: number;
+  water: number;
+  yards: number;
+  buildings: number;
+  /** Town walls, gates, enclosures and towers. */
+  lines: number;
+  trees: number;
+  props: number;
+  labels: number;
+}
+
+export interface CutAnswer {
+  cut: SiteCut;
+  /** Names to call the cut after, best first. */
+  anchors: string[];
+  counts: CutCounts;
+}
+
+const WIDTH_STAGE = stage("cut.width");
+/** A street's edge is never ruled: its width wanders by this share, this many metres a swell, sampled this often. */
+const WIDTH_WANDER = 0.12;
+const WIDTH_SWELL = 6;
+const STEP = 2;
+/** Metres round the frame within which lines are kept, so that what crosses its edge is whole there. */
+const MARGIN = 12;
+/** A gate stands on its wall: a run further off than this has no gate of that name. */
+const GATE_ON = 3;
+/** The narrowest arch, so a gate on a trail can still be walked through. */
+const LEAST_GATE = METRES_PER_SQUARE;
+/** The way into a landmark's walled ward. */
+const WARD_GATE = 2 * METRES_PER_SQUARE;
+/** inkWalls' round tower. */
+const TOWER_RADIUS = 4.2;
+const TOWER_SIDES = 8;
+const TURN = 6.283185307179586;
+/** Parts of a landmark that are no building: what floats, what is a pier, and what is no more than a fitting. */
+const NOT_BUILT = new Set(["boat", "mole", "jetty", "quay", "wheel", "well"]);
+
+interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+const inBox = ([x, y]: Point, box: Box) => x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1;
+
+/** Whether the bounding box of the points reaches into the box. */
+function reaches(points: readonly Point[], box: Box): boolean {
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [x, y] of points) {
+    [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
+  }
+  return x0 <= box.x1 && x1 >= box.x0 && y0 <= box.y1 && y1 >= box.y0;
+}
+
+/** The stretches of a line whose segments reach the box, each whole. */
+function near(points: readonly Point[], box: Box): Point[][] {
+  const runs: Point[][] = [];
+  let run: Point[] | null = null;
+  for (let i = 1; i < points.length; i++) {
+    if (!reaches([points[i - 1], points[i]], box)) run = null;
+    else if (run) run.push(points[i]);
+    else runs.push((run = [points[i - 1], points[i]]));
+  }
+  return runs;
+}
+
+/** The nearest point of a line, how far along the line it lies and how far off the point is. */
+function foot(line: readonly Point[], [x, y]: Point): { away: number; along: number; at: Point } {
+  let best = { away: Infinity, along: 0, at: line[0] };
+  let walked = 0;
+  for (let i = 1; i < line.length; i++) {
+    const [a, b] = [line[i - 1], line[i]];
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const length = Math.sqrt(dx * dx + dy * dy);
+    const hit = nearestOnSegment(a, b, x, y);
+    if (hit.distance < best.away) best = { away: hit.distance, along: walked + length * hit.t, at: [a[0] + dx * hit.t, a[1] + dy * hit.t] };
+    walked += length;
+  }
+  return best;
+}
+
+const lengthOf = (line: readonly Point[]) =>
+  line.slice(1).reduce((sum, [x, y], i) => sum + Math.sqrt((x - line[i][0]) * (x - line[i][0]) + (y - line[i][1]) * (y - line[i][1])), 0);
+
+/** The piece of a line between two distances along it. */
+function slice(line: readonly Point[], from: number, to: number): Point[] {
+  const out: Point[] = [];
+  let walked = 0;
+  for (let i = 1; i < line.length; i++) {
+    const [a, b] = [line[i - 1], line[i]];
+    const length = lengthOf([a, b]);
+    const at = (s: number): Point => {
+      const t = length > 0 ? (s - walked) / length : 0;
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    };
+    if (walked + length > from && walked < to) {
+      if (out.length === 0) out.push(at(Math.max(from, walked)));
+      out.push(at(Math.min(to, walked + length)));
+    }
+    walked += length;
+  }
+  return out;
+}
+
+/** A wall's run cut at its gates into wall, arch and wall. A ring broken at its seam is cut on both sides of it. */
+function atGates(run: readonly Point[], gates: readonly { at: Point; width: number }[]): { type: "wall" | "arch"; points: Point[] }[] {
+  const total = lengthOf(run);
+  const [first, last] = [run[0], run[run.length - 1]];
+  const closed = first[0] === last[0] && first[1] === last[1];
+  const open: [number, number][] = [];
+  for (const gate of gates) {
+    const hit = foot(run, gate.at);
+    if (hit.away > GATE_ON) continue;
+    const [from, to] = [hit.along - gate.width / 2, hit.along + gate.width / 2];
+    open.push([Math.max(0, from), Math.min(total, to)]);
+    if (closed && from < 0) open.push([total + from, total]);
+    if (closed && to > total) open.push([0, to - total]);
+  }
+  open.sort((a, b) => a[0] - b[0]);
+  const out: { type: "wall" | "arch"; points: Point[] }[] = [];
+  const piece = (type: "wall" | "arch", from: number, to: number) => {
+    if (to - from > 0.01) out.push({ type, points: slice(run, from, to) });
+  };
+  let done = 0;
+  for (const [from, to] of open) {
+    if (to <= done) continue;
+    piece("wall", done, from);
+    piece("arch", Math.max(done, from), to);
+    done = to;
+  }
+  piece("wall", done, total);
+  return out;
+}
+
+/** The middle of a ring's side that is nearest a road, clear of the towers at its corners. */
+function sideByRoad(ring: readonly Point[], nearestRoad: (from: Point) => Point | null): Point {
+  const sides = ring.map(([x, y], i): { at: Point; away: number } => {
+    const [bx, by] = ring[(i + 1) % ring.length];
+    const at: Point = [(x + bx) / 2, (y + by) / 2];
+    const road = nearestRoad(at);
+    return { at, away: road ? (road[0] - at[0]) * (road[0] - at[0]) + (road[1] - at[1]) * (road[1] - at[1]) : 0 };
+  });
+  return sides.reduce((best, side) => (side.away < best.away ? side : best)).at;
+}
+
+/** The width of the road a gate is for, at its widest at `t`. */
+function gateWidth(model: TownModel, t: number, gate: Wall["gates"][number]): number {
+  const road = model.roads.find((r) => r.id === gate.road);
+  const classes = road ? roadRunsAt(road, t).map((run) => ROAD_CLASSES.indexOf(run.roadClass)) : [];
+  return Math.max(LEAST_GATE, classes.length > 0 ? ROAD_WIDTHS[Math.max(...classes)] : 0);
+}
+
+const closedRing = (ring: readonly Point[]): Point[] => [...ring, ring[0]];
+
+const roundTower = ([x, y]: Point): Point[] =>
+  closedRing(
+    Array.from({ length: TOWER_SIDES }, (_, i): Point => {
+      const [c, s] = direction((i / TOWER_SIDES) * TURN);
+      return [x + c * TOWER_RADIUS, y + s * TOWER_RADIUS];
+    }),
+  );
+
+/** The last text in force: `townAt` has left one. */
+const textOf = (label: Label) => label.texts[label.texts.length - 1].text;
+
+export function cutTown(model: TownModel, t: number, frame: CutFrame, { seed, cornerJitter, pins }: CutOptions): CutAnswer {
+  // What a place was made of goes nameless, as on the kept picture.
+  const town = unnamedPlaces(townAt(model, t), pins);
+  const [ox, oy] = frameOrigin(frame);
+  const side = frame.squares * METRES_PER_SQUARE;
+  const square: Box = { x0: ox, y0: oy, x1: ox + side, y1: oy + side };
+  const box: Box = { x0: ox - MARGIN, y0: oy - MARGIN, x1: square.x1 + MARGIN, y1: square.y1 + MARGIN };
+  const centre: Point = [frame.cx, frame.cy];
+  const cell = ([x, y]: Point): CutPoint => [(x - ox) / METRES_PER_SQUARE, (y - oy) / METRES_PER_SQUARE];
+  const cells = (points: readonly Point[]) => points.map(cell);
+  const wobbled = (ring: readonly Point[]) => cornered(ring, cornerJitter, seed);
+
+  const surfaces = new Map<string, CutSurface>();
+  const surface = (kind: CutSurfaceKind, name: string): CutSurface => {
+    let found = surfaces.get(name);
+    if (!found) surfaces.set(name, (found = { kind, name, rings: [], strokes: [] }));
+    return found;
+  };
+  const stroke = (kind: CutSurfaceKind, name: string, line: readonly Point[], width: number) => {
+    for (const run of near(subdivide(line, STEP), box)) {
+      surface(kind, name).strokes.push({
+        points: cells(run),
+        widths: run.map(([x, y]) => {
+          const wander = valueNoise2(seed, WIDTH_STAGE, x / WIDTH_SWELL, y / WIDTH_SWELL) * 2 - 1;
+          return (width * (1 + WIDTH_WANDER * wander)) / METRES_PER_SQUARE;
+        }),
+      });
+    }
+  };
+  const area = (kind: CutSurfaceKind, name: string, ring: readonly Point[]) => {
+    if (ring.length >= 3 && reaches(ring, box)) surface(kind, name).rings.push(cells(ring));
+  };
+
+  // The roads as `inkRoads` runs them: a bridge's own road is drawn as its bridge.
+  for (const road of town.roads) {
+    if (road.kind === "bridge") continue;
+    for (const run of roadRunsAt(road, t)) {
+      const line = run.points.length > 2 ? chaikin(run.points, 2) : run.points;
+      const cls = ROAD_CLASSES.indexOf(run.roadClass);
+      const paved = cls >= ROAD_CLASSES.indexOf("street");
+      stroke(paved ? "street" : "lane", paved ? "Streets" : "Lanes", line, ROAD_WIDTHS[cls]);
+    }
+  }
+  const roads = new Map<string, Road>(model.roads.map((road) => [road.id, road]));
+  for (const bridge of town.bridges) {
+    // A ford is the road running into the water, so it needs nothing laid over it.
+    if (bridge.stages[bridge.stages.length - 1]?.kind !== "bridge") continue;
+    const road = roads.get(bridge.road);
+    const classes = road ? roadRunsAt(road, t).map((run) => ROAD_CLASSES.indexOf(run.roadClass)) : [];
+    stroke("street", "Bridges", [bridge.a, bridge.b], ROAD_WIDTHS[Math.max(1, ...classes)]);
+  }
+  for (const body of town.water) {
+    // The model repeats a ring's first point; the cut's rings are closed without it.
+    for (const ring of body.area) area("water", "Water", ring.slice(0, -1));
+  }
+  for (const field of town.outskirts.fields) area("yard", "Fields", wobbled(field.ring));
+  for (const lot of town.lots) if (lot.garden) area("yard", "Yards", wobbled(lot.garden.ring));
+  for (const place of town.squares) {
+    const now = place.stages[place.stages.length - 1];
+    if (now) area(now.kind === "market" ? "street" : "yard", now.kind === "market" ? "Market square" : "Green", wobbled(now.ring));
+  }
+
+  const names = new Map(town.labels.filter((label) => label.kind === "landmark").map((label) => [label.ref, label]));
+  const buildings: CutBuilding[] = [];
+  const building = (name: string, material: CutMaterial, parts: readonly Point[][], door: () => Point | null) => {
+    if (parts.length === 0 || !parts.some((ring) => reaches(ring, square))) return;
+    const at = door();
+    buildings.push({ name, material, rings: parts.map((ring) => cells(wobbled(ring))), door: at && cell(at) });
+  };
+  const lots = new Map(town.lots.map((lot) => [lot.id, lot]));
+  for (const house of town.buildings) {
+    const front = lots.get(house.lot)?.frontage;
+    building(house.use === "farm" ? "Farmhouse" : "House", "timber", house.parts.map((part) => part.ring), () =>
+      front ? [(front[0][0] + front[1][0]) / 2, (front[0][1] + front[1][1]) / 2] : null,
+    );
+  }
+
+  const lines: CutLine[] = [];
+  const line = (material: CutMaterial, type: CutLine["type"], points: readonly Point[]) => {
+    for (const run of near(points, box)) lines.push({ material, type, points: cells(run) });
+  };
+  const props: SiteCut["props"] = [];
+  const ways = town.roads.flatMap((road) => roadRunsAt(road, t).map((run) => run.points));
+  const nearestRoad = (from: Point): Point | null => {
+    let best: ReturnType<typeof foot> | null = null;
+    for (const way of ways) {
+      const hit = foot(way, from);
+      if (!best || hit.away < best.away) best = hit;
+    }
+    return best?.at ?? null;
+  };
+  for (const mark of town.landmarks) {
+    const now = mark.stages[mark.stages.length - 1];
+    if (mark.kind === "well") {
+      if (inBox(mark.at, square)) props.push({ kind: "well", at: cell(mark.at) });
+      continue;
+    }
+    const parts = now.parts.filter((part) => part.born <= t && !NOT_BUILT.has(part.role)).map((part) => part.ring);
+    const label = names.get(mark.id);
+    const name = label ? textOf(label) : mark.kind.charAt(0).toUpperCase() + mark.kind.slice(1);
+    building(name, "stone", parts, () => nearestRoad(mark.at));
+    if (now.enclosure) {
+      const material = now.enclosure.kind === "curtain" ? "stone" : "timber";
+      const gate = { at: sideByRoad(now.enclosure.ring, nearestRoad), width: WARD_GATE };
+      for (const piece of atGates(wobbled(closedRing(now.enclosure.ring)), [gate])) line(material, piece.type, piece.points);
+      if (material === "stone") for (const tower of now.enclosure.towers) line(material, "wall", roundTower(tower));
+    }
+  }
+  for (const wall of town.walls) {
+    const material = wall.kind === "stone" ? "stone" : "timber";
+    const gates = wall.gates.map((gate) => ({ at: gate.at, width: gateWidth(model, t, gate) }));
+    for (const run of wall.runs) {
+      if (run.length < 2) continue;
+      for (const piece of atGates(wobbled(run), gates)) line(material, piece.type, piece.points);
+    }
+    if (material === "stone") for (const tower of wall.towers) line(material, "wall", roundTower(tower));
+  }
+
+  const trees: SiteCut["trees"] = [];
+  const grown = town.outskirts.trees;
+  for (let i = 0; i < grown.length; i += 6) {
+    const at: Point = [grown[i], grown[i + 1]];
+    if (inBox(at, square)) trees.push({ at: cell(at), radius: grown[i + 2] / METRES_PER_SQUARE, kind: TREE_KINDS[grown[i + 5]] });
+  }
+
+  // Only landmarks are lettered on a battle map.
+  const labels: SiteCut["labels"] = [];
+  for (const mark of town.landmarks) {
+    const label = names.get(mark.id);
+    if (label && inBox(mark.at, square)) labels.push({ text: textOf(label), at: cell(mark.at) });
+  }
+
+  const found = [...surfaces.values()];
+  const cut: SiteCut = { size: frame.squares, surfaces: found, buildings, lines, trees, props, labels };
+  const tally = (kind: CutSurfaceKind, of: (s: CutSurface) => number) => found.filter((s) => s.kind === kind).reduce((sum, s) => sum + of(s), 0);
+  return {
+    cut,
+    anchors: anchorsOf(town, square, centre),
+    counts: {
+      streets: tally("street", (s) => s.strokes.length) + tally("lane", (s) => s.strokes.length),
+      water: tally("water", (s) => s.rings.length),
+      yards: tally("yard", (s) => s.rings.length),
+      buildings: buildings.length,
+      lines: lines.length,
+      trees: trees.length,
+      props: props.length,
+      labels: labels.length,
+    },
+  };
+}
+
+/** The landmark the centre stands in, then the nearest named street, then every other name in the square. */
+function anchorsOf(town: TownModel, square: Box, centre: Point): string[] {
+  const named = new Map(town.labels.map((label) => [`${label.kind}:${label.ref}`, textOf(label)]));
+  const stood = town.landmarks.flatMap((mark) => {
+    const now = mark.stages[mark.stages.length - 1];
+    const rings = [...now.parts.map((part) => part.ring), ...(now.enclosure ? [now.enclosure.ring] : [])];
+    const name = named.get(`landmark:${mark.id}`);
+    return name && rings.some((ring) => pointInRing(ring, centre[0], centre[1])) ? [name] : [];
+  });
+  const streets = town.roads
+    .flatMap((road) => {
+      const name = named.get(`street:${road.way}`);
+      const runs = name ? near(road.points, square) : [];
+      return runs.length > 0 ? [{ name: name as string, away: Math.min(...runs.map((run) => foot(run, centre).away)) }] : [];
+    })
+    .sort((a, b) => a.away - b.away);
+  const marks = town.landmarks.filter((mark) => inBox(mark.at, square)).map((mark) => named.get(`landmark:${mark.id}`));
+  const squares = town.squares
+    .filter((place) => reaches(place.stages[place.stages.length - 1]?.ring ?? [], square))
+    .map((place) => named.get(`square:${place.id}`));
+  const all = [...stood, streets[0]?.name, ...marks, ...streets.map((s) => s.name), ...squares];
+  return [...new Set(all.filter((name): name is string => !!name))];
+}

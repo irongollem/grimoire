@@ -4,10 +4,13 @@
  */
 import { createLandHalf, type LandRenderJob, type LandRenderResult } from "@/mapwright/lib/ink/land/landJobs";
 import { MAX_PIXELS } from "@/mapwright/lib/ink/pixels";
+import { cutTown, type CutAnswer } from "@/mapwright/lib/cut/cutTown";
+import type { CutFrame } from "@/mapwright/lib/cut/frame";
 import { createFontLoader } from "@/mapwright/lib/ink/fontFiles";
 import { cssFont } from "@/mapwright/lib/ink/raster";
 import { renderScene, type CanvasLike, type LayerCache, type MakeCanvas, type RenderCtx } from "@/mapwright/lib/ink/render";
 import { buildScene } from "@/mapwright/lib/ink/scene";
+import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
 import { hitTown } from "@/mapwright/lib/ink/townHit";
 import { unnamedPlaces } from "@/mapwright/lib/ink/unnamedPlaces";
 import type { PlaceTarget } from "@/mapwright/lib/place/madePlace";
@@ -41,12 +44,14 @@ export interface TownRenderJob {
   /** Null frames the town at the recipe's population. */
   view: View | null;
   /**
-   * "lock" and "hit" draw nothing: they take `lock`, or what stands at `hit`, from the town the job's recipe
-   * makes.
+   * "lock", "hit" and "cut" draw nothing: they take `lock`, what stands at `hit`, or the square `cut`, from the town
+   * the job's recipe makes. "closeup" is a picture of `view` that supersedes no drawing and is superseded by none,
+   * drawn on layers of its own.
    */
-  output: "bitmap" | "png" | "lock" | "hit";
+  output: "bitmap" | "png" | "closeup" | "lock" | "hit" | "cut";
   lock?: { id: string; ring: Point[] };
   hit?: { point: Point; slopMetres: number };
+  cut?: CutFrame;
   /** "draft" while a slider moves: ratio 1 and without the finest strokes. */
   quality?: Quality;
   /** Tell how the town grows while it is generated. Nothing is told for a town already held. */
@@ -76,6 +81,8 @@ export interface RenderResult {
   lock?: TownLock;
   /** A "hit" job's answer: null where nothing stands. */
   hit?: PlaceTarget | null;
+  /** A "cut" job's answer. */
+  cutting?: CutAnswer;
   view: View;
   t: number;
   souls: number;
@@ -195,20 +202,31 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
       ...options.pins.map((pin) => pin.label),
     ].filter((text): text is string => typeof text === "string"));
     if (disposed) throw new Error("The renderer was stopped.");
-    const modelKey = JSON.stringify({ ...recipe, population: 0 });
-    const model = modelFor(modelKey, recipe, job.watch ? onGrowth : undefined);
+    // A cut's pin only says where a battle map was taken from: it neither regrows the town nor widens the sheet.
+    const pins = recipe.pins.filter((pin) => pin.kind !== "cut");
+    const grown = { ...recipe, pins };
+    const modelKey = JSON.stringify({ ...grown, population: 0 });
+    const model = modelFor(modelKey, grown, job.watch ? onGrowth : undefined);
     onPhase?.("model");
 
     const t = bornForPopulation(recipe.population);
     const view = job.view ?? sheetFor(model, t, size.width / size.height, recipe.strokes, {
-        pins: recipe.pins,
+        pins,
         rings: recipe.locks.map((lock) => lock.ring),
       });
     const asked = job.lock
       ? { lock: lockRing(model, job.lock.id, job.lock.ring) }
       : job.hit
         ? { hit: hitTown(model, t, job.hit.point, job.hit.slopMetres) }
-        : null;
+        : job.cut
+          ? {
+              cutting: cutTown(model, t, job.cut, {
+                seed: recipe.seed,
+                cornerJitter: HAND_SPECS[options.hand].cornerJitter,
+                pins: recipe.pins,
+              }),
+            }
+          : null;
     if (asked) {
       const souls = populationAt(model, t);
       return {
@@ -233,8 +251,11 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
       base: JSON.stringify([drawn, options.paint]),
       ink: JSON.stringify([drawn, options.labels, options.furniture, options.units, options.pins, options.title]),
     };
-    if (next.base !== keys.base) cache.base = null;
-    if (next.ink !== keys.ink) cache.ink = null;
+    // A close-up is drawn beside the sheet's kept layers, which are still the sheet's afterwards.
+    const closeUp = job.output === "closeup";
+    const layers: LayerCache = closeUp ? { base: null, ink: null } : cache;
+    if (!closeUp && next.base !== keys.base) cache.base = null;
+    if (!closeUp && next.ink !== keys.ink) cache.ink = null;
 
     try {
       const scene = buildScene({
@@ -247,13 +268,14 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
         measure: env.measure,
         quality: job.quality,
         cliffs: [...cliffEdges(recipe.strokes), ...model.crags],
-        parts: { base: !cache.base, ink: !cache.ink },
+        parts: { base: !layers.base, ink: !layers.ink },
       });
       onPhase?.("scene");
-      const picture = renderScene(scene, cache, env.makeCanvas, ratio, onPhase);
-      keys = next;
+      const picture = renderScene(scene, layers, env.makeCanvas, ratio, onPhase);
+      if (!closeUp) keys = next;
       const souls = populationAt(model, t);
       const made = job.output === "png" ? { png: await env.toPng(picture) } : { bitmap: await env.toBitmap(picture) };
+      if (closeUp) for (const layer of [layers.base, layers.ink]) if (layer) layer.width = layer.height = 0;
       if (disposed) {
         made.bitmap?.close();
         throw new Error("The renderer was stopped.");
@@ -272,7 +294,7 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
       };
     } catch (error) {
       // A half-drawn layer must not be composed into the next picture.
-      release();
+      if (!closeUp) release();
       throw error;
     }
   }

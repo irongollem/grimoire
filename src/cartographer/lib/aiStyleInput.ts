@@ -16,9 +16,8 @@
 // for why — and both return the fitting geometry a save uses to write
 // `grid_calibration` for the styled result.
 
-import { bakeMap, bakeMapForAI, computeBakedDimensions, fitStyleInputCanvas } from "./bake";
+import { bakeMap, bakeMapForAI, bakePxPerCell, computeBakedDimensions, fitStyleInputCanvas } from "./bake";
 import type { AspectPadGeometry, StyleImageProvider } from "./bake";
-import { BASE_TILE_SIZE } from "../public/lib/packSchema";
 import type { PackCategory } from "../public/lib/packSchema";
 import type { TilePackRuntime } from "./packLoader";
 import { placeCalibrated } from "@/lib/locations/mapStack";
@@ -126,8 +125,8 @@ export async function bakeAiStyleInput(
     return bakeMapForAI(map, runtimes, dressing, { paddingCells: STYLE_INPUT_PADDING_CELLS }, glyphs, provider);
   }
 
-  const ts = BASE_TILE_SIZE;
   const dims = computeBakedDimensions(map, dressing, STYLE_INPUT_PADDING_CELLS);
+  const ts = bakePxPerCell(dims.cols, dims.rows);
   const frameW = dims.cols * ts;
   const frameH = dims.rows * ts;
 

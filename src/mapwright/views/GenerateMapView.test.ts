@@ -836,4 +836,60 @@ describe("GenerateMapView's year", () => {
     await land();
     expect(wrapper.text()).toContain("map has changed here");
   });
+
+  /** Frames a square with a tap at `x` CSS px on the cut pane, and answers what the card then asks the worker. */
+  async function frame(wrapper: ReturnType<typeof screen>, x: number) {
+    wrapper.get("canvas").element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 282.75 }) as DOMRect;
+    const pane = wrapper.get('[data-testid="cut-layer"]').element;
+    for (const type of ["pointerdown", "pointerup"]) {
+      pane.dispatchEvent(new PointerEvent(type, { pointerId: 1, button: 0, clientX: x, clientY: 141.375, bubbles: true }));
+    }
+    await flushPromises();
+    for (const [at, job] of env.jobs.entries()) {
+      const { output } = job as unknown as { output: string };
+      if (output === "cut") env.replies[at]({ cutting: { anchors: ["Eel Lane"], cut: { size: 24 } } });
+      if (output === "hit") env.replies[at]({ hit: null });
+    }
+    await flushPromises();
+  }
+
+  it("frames a cut inside the place its spot belongs to, and keeps it as a made place with its ground", async () => {
+    // Bug: the tool not wired to the map, or the cut never reaching Keep.
+    const wrapper = screen();
+    await flushPromises();
+    await landWithView();
+    await button(wrapper, "Cut").trigger("click");
+    await frame(wrapper, 300);
+    expect(wrapper.text()).toContain("It goes inside Ashby.");
+    await button(wrapper, "Cut it").trigger("click");
+    await flushPromises();
+    await landWithView();
+    expect(env.jobs.some((job) => (job.recipe.pins as { kind: string }[]).some((pin) => pin.kind === "cut"))).toBe(true);
+    expect(await env.leave[0]({})).toBe(false);
+    await button(wrapper, "Keep this map").trigger("click");
+    const [asked] = env.keep.mock.calls[0] as unknown as [{ made: unknown[]; cut: (f: unknown) => Promise<unknown> }];
+    expect(asked.made).toMatchObject([
+      { parent_id: "p", name: expect.stringContaining("Eel Lane"), cut: { squares: 24 }, target: { kind: "cut", at: [200, 0] } },
+    ]);
+    const ground = asked.cut({ cx: 200, cy: 0, squares: 24 });
+    env.replies.at(-1)!({ cutting: { cut: { size: 24 } } });
+    expect(await ground).toEqual({ size: 24 });
+  });
+
+  it("leaves the map alone once the cut tool is put away, and lets a waiting cut be removed", async () => {
+    const wrapper = screen();
+    await flushPromises();
+    await landWithView();
+    await button(wrapper, "Cut").trigger("click");
+    await frame(wrapper, 300);
+    await button(wrapper, "Cut it").trigger("click");
+    await flushPromises();
+    await landWithView();
+    await button(wrapper, "Remove").trigger("click");
+    await flushPromises();
+    await landWithView();
+    expect(wrapper.text()).not.toContain("Waiting for Keep");
+    await button(wrapper, "Cut").trigger("click");
+    expect(wrapper.get('[data-testid="cut-layer"]').attributes("style")).toContain("pointer-events: none");
+  });
 });

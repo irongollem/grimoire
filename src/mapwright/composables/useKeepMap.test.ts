@@ -22,6 +22,8 @@ const env = vi.hoisted(() => ({
   create: vi.fn(),
   remove: vi.fn(),
   report: vi.fn(),
+  createMap: vi.fn(),
+  removeMap: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase", () => ({
@@ -64,6 +66,9 @@ vi.mock("@/composables/locations/useLocations", () => ({
   LOCATIONS_QUERY_KEY: "locations",
   useCreateLocation: () => ({ mutateAsync: env.create }),
   useDeleteLocation: () => ({ mutateAsync: env.remove }),
+}));
+vi.mock("@/cartographer/public/composables/useSiteCutMaps", () => ({
+  useSiteCutMaps: () => ({ create: env.createMap, remove: env.removeMap }),
 }));
 vi.mock("@/lib/storage", () => ({ releaseStoredUrl: env.release }));
 vi.mock("@/lib/mapImport/localMedia", () => ({ deleteLocalMap: vi.fn() }));
@@ -115,6 +120,8 @@ beforeEach(() => {
   env.create.mockReset().mockImplementation(async (row: { id: string }) => void env.log.push(`create ${row.id}`));
   env.remove.mockReset().mockImplementation(async (id: string) => void env.log.push(`delete ${id}`));
   env.report.mockClear();
+  env.createMap.mockReset().mockImplementation(async (map: { id: string }) => void env.log.push(`map ${map.id}`));
+  env.removeMap.mockReset().mockImplementation(async (id: string) => void env.log.push(`unmap ${id}`));
 });
 
 describe("useKeepMap", () => {
@@ -478,6 +485,105 @@ describe("useKeepMap", () => {
     uploaded("new-url");
     expect(await kept).toBe(false);
     expect(env.create).not.toHaveBeenCalled();
+  });
+
+  const ground = { size: 24, surfaces: [], buildings: [], lines: [], trees: [], props: [], labels: [] };
+  /** A Keep of one battle map cut at (100, 0), its pin in the recipe that was drawn. */
+  const cutting = (over: Partial<KeepRequest> = {}) => {
+    const made = {
+      ...draft("yard"),
+      target: { kind: "cut" as const, id: "m", landmark: null, name: null, at: [100, 0] as [number, number], rings: [] },
+      cut: { squares: 24, mapId: "m" },
+    };
+    const pins = [{ id: "p-yard", kind: "cut" as const, x: 100, y: 0, locationId: "yard" }];
+    return request({
+      made: [made],
+      cut: vi.fn(async () => ground),
+      draw: async () => ({ png: new Blob(["x"]), view, recipe: { ...recipe, town: { ...recipe.town, pins } } }),
+      ...over,
+    });
+  };
+
+  it("cuts the frame, writes its map, then the place that names it, then the town", async () => {
+    // Bug: the place made without its battle map, or before the map it points at.
+    ok();
+    const cut = vi.fn(async () => ground);
+    expect(await useKeepMap().keep(cutting({ cut }))).toBe(true);
+    expect(cut).toHaveBeenCalledWith({ cx: 100, cy: 0, squares: 24 });
+    expect(env.log).toEqual(["map m", "create yard", "write"]);
+    expect(env.createMap).toHaveBeenCalledWith({ id: "m", name: "The yard", campaignId: "c", cut: ground });
+    expect(env.create).toHaveBeenCalledWith(expect.objectContaining({ id: "yard", source_map_id: "m" }));
+    expect(env.removeMap).not.toHaveBeenCalled();
+  });
+
+  it("uploads and writes nothing when the ground cannot be cut", async () => {
+    // Bug: the cut taken after the upload, or a place kept with no map.
+    ok();
+    const cut = vi.fn(async () => {
+      throw new Error("no ground");
+    });
+    expect(await useKeepMap().keep(cutting({ cut }))).toBe(false);
+    expect(env.upload).not.toHaveBeenCalled();
+    expect(env.createMap).not.toHaveBeenCalled();
+    expect(env.create).not.toHaveBeenCalled();
+    expect(env.writes).toHaveLength(0);
+  });
+
+  it("refuses a cut it has no way to take, rather than keep a place with no map", async () => {
+    ok();
+    expect(await useKeepMap().keep(cutting({ cut: undefined }))).toBe(false);
+    expect(env.upload).not.toHaveBeenCalled();
+    expect(env.create).not.toHaveBeenCalled();
+  });
+
+  it("makes no place when its battle map is refused, and clears up the map that may have landed", async () => {
+    ok();
+    env.createMap.mockRejectedValue(new Error("quota"));
+    expect(await useKeepMap().keep(cutting())).toBe(false);
+    expect(env.create).not.toHaveBeenCalled();
+    expect(env.removeMap).toHaveBeenCalledWith("m");
+    expect(env.writes).toHaveLength(0);
+  });
+
+  it("removes the place and then its map when the town cannot be written", async () => {
+    ok();
+    env.rows = [row("t1"), row("t1")];
+    env.updates = [{ data: null, error: new Error("denied") }];
+    expect(await useKeepMap().keep(cutting())).toBe(false);
+    expect(env.log.slice(-2)).toEqual(["delete yard", "unmap m"]);
+  });
+
+  it("keeps the place and its map when the town write may have landed", async () => {
+    ok();
+    env.rows = [row("t1"), row("t1", { map_url: "new-url" })];
+    env.updates = [{ data: null, error: new Error("reply lost") }];
+    expect(await useKeepMap().keep(cutting())).toBe(false);
+    expect(env.remove).not.toHaveBeenCalled();
+    expect(env.removeMap).not.toHaveBeenCalled();
+  });
+
+  it("keeps the map of a place that would not delete, and writes it again on the next Keep", async () => {
+    // Bug: a place left standing without its battle map, or a second place under one id.
+    env.rows = [row("t1"), row("t1"), row("t1")];
+    env.updates = [{ data: null, error: new Error("denied") }, { data: [{ id: "p" }], error: null }];
+    env.remove.mockRejectedValueOnce(new Error("offline"));
+    env.audiences = [{ id: "yard", audience: "nobody" }];
+    const keeper = useKeepMap();
+    await keeper.keep(cutting());
+    expect(env.removeMap).not.toHaveBeenCalled();
+    expect(await keeper.keep(cutting())).toBe(true);
+    expect(env.createMap).toHaveBeenCalledTimes(2);
+    expect(env.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports a battle map that would not delete", async () => {
+    ok();
+    env.rows = [row("t1"), row("t1")];
+    env.updates = [{ data: null, error: new Error("denied") }];
+    const stuck = new Error("offline");
+    env.removeMap.mockRejectedValue(stuck);
+    expect(await useKeepMap().keep(cutting())).toBe(false);
+    expect(env.report).toHaveBeenCalledWith(stuck, "mapwright:delete-unkept-battle-map");
   });
 });
 
