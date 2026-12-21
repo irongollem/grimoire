@@ -49,7 +49,7 @@
         >{{ row.descendantCount }}</span
       >
       <IconMap
-        v-if="hasAnyMapLayer(row.loc) && !row.loc.is_battle_map"
+        v-if="hasMapLayers(row.loc)"
         class="h-3 w-3 shrink-0 text-muted-foreground/70"
         :aria-label="`${row.loc.name} has a map`"
       />
@@ -62,7 +62,7 @@ import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { IconChevronDown, IconChevronRight, IconMap } from "@/lib/icons";
 import type { AtlasRow } from "@/lib/locations/tree";
-import { hasAnyMapLayer } from "@/lib/locations/mapStack";
+import { hasMapLayers } from "@/lib/locations/resolveMap";
 import { LOCATION_TYPE_COLORS } from "@/types/location.types";
 import { usePrefetchLocation } from "@/composables/locations/useLocations";
 

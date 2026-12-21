@@ -127,7 +127,7 @@ export function useCreateLocationDoor() {
     mutationFn: createLocationDoor,
     // A door touches two rooms at once; invalidating the whole key rather
     // than just the room this panel is mounted on also refreshes the other
-    // endpoint's panel if it happens to be mounted too (AtlasPlacePane keeps
+    // endpoint's panel if it happens to be mounted too (the Atlas details card keeps
     // one instance alive across selections).
     onSuccess: () => invalidateDoorQueries(queryClient),
   });

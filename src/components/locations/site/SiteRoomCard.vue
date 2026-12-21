@@ -1,5 +1,5 @@
 <template>
-  <!-- The card a room's click opens on the Map tab (#1125, frame 03): what the
+  <!-- The card a room's click opens on the Atlas map (#1125, frame 03): what the
        party has done here, the fight staged in it, and the way into the room
        itself. Clicking a room used to dive straight into it; now the dive is
        one deliberate button. -->

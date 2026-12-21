@@ -29,12 +29,10 @@
  * Like the Scriptorium's, it takes the whole viewport: the app's sidebar and
  * bars give way (`editorFocus`). A site, and a battle map of any type, get the
  * Cartographer workbench (it takes any place; a battle map's spaces may be
- * empty). Every other place edits on its Atlas Map tab (measure, grid, pins and
- * the image menu, 14 Nov 2026), so an old link to its editor lands there.
+ * empty). Every other place edits on its map in the Atlas (measure, grid, pins and
+ * the image menu), so an old link to its editor lands there.
  *
- * Back always lands on the place's Map tab, however the editor was reached, so
- * the tab is selected on arrival rather than on the way out: a browser Back
- * from here returns to it too.
+ * Back always lands on the place in the Atlas, however the editor was reached.
  */
 import { computed, onBeforeUnmount, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -47,7 +45,6 @@ import { placeRoute, startLayer } from "@/lib/locations/placeRoute";
 import { isSiteType } from "@/lib/locations/tiers";
 import { buildAtlasIndex } from "@/lib/locations/tree";
 import { useAppUiStore } from "@/stores/ui/app";
-import { useLocationsUiStore } from "@/stores/ui/locations";
 
 const route = useRoute();
 const router = useRouter();
@@ -60,9 +57,6 @@ const placeId = computed(() => {
 const appUi = useAppUiStore();
 appUi.editorFocus = true;
 onBeforeUnmount(() => { appUi.editorFocus = false; });
-
-// The Atlas shows the Map tab when it is reopened, whichever way out is taken.
-useLocationsUiStore().locationsPaneMode = "map";
 
 const backTo = computed(() => placeRoute(placeId.value));
 
@@ -81,7 +75,7 @@ const loading = computed(() => (!!placeId.value && isPending.value) || allPendin
 const hasEditor = computed(() => !!location.value && (isSiteType(location.value.location_type) || location.value.is_battle_map));
 const layer = computed(() => startLayer(route.query.layer));
 
-// A place with no full-screen editor goes to the Map tab, where its tools are. Replace, not push: Back must not return here.
+// A place with no full-screen editor goes to its map in the Atlas, where its tools are. Replace, not push: Back must not return here.
 const redirecting = computed(() => !!location.value && !hasEditor.value);
 watch(redirecting, (go) => {
   if (go) void router.replace(placeRoute(placeId.value));

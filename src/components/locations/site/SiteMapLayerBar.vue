@@ -71,7 +71,7 @@
  * same word over both, which is exactly the ambiguity a DM reading either
  * one needed not to have. Reads and writes `useLocationsUiStore().siteMapLayers`
  * directly rather than taking a v-model: every layer flag is session UI
- * state exactly like `locationsPaneMode`, and `LocationMap.vue` forwards the
+ * state, and `AtlasTable.vue` and `LocationMap.vue` forward the
  * same store values into `MapRegionsLayer`, so there is nothing for a
  * caller-owned model to add here.
  *

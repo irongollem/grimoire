@@ -1,5 +1,5 @@
 <template>
-  <section v-if="clues.length > 0 || passages.length > 0" class="flex flex-col" :class="[bare ? 'gap-3' : 'border border-border bg-card', !bare && (compact ? 'gap-2 p-2' : 'gap-3 p-3')]" aria-label="Canon here" :data-compact="compact || undefined" data-testid="canon-here">
+  <section v-if="clues.length > 0 || passages.length > 0" class="flex flex-col" :class="[bare || flush ? 'gap-3' : 'border border-border bg-card', !bare && !flush && (compact ? 'gap-2 p-2' : 'gap-3 p-3')]" aria-label="Canon here" :data-compact="compact || undefined" data-testid="canon-here">
     <div v-if="clues.length > 0" class="flex flex-col gap-2" data-testid="clues-here">
       <span :class="headingClass">{{ bare ? "Clues on them" : "Clues here" }}</span>
       <ul class="flex flex-col" :class="compact ? 'gap-1' : 'gap-1.5'">
@@ -60,7 +60,14 @@ import { useTellPassage } from "@/composables/canon/useCanonPassageEdits";
  * `bare` drops the card, for a host that draws its own (an NPC's "In the canon" block): its two groups then sit beside the
  * host's Knows and About them, so they take the host's group label and speak of a person ("on them") rather than a place.
  */
-const { kind, id, compact = false, bare = false } = defineProps<{ kind: ClueKind; id: string; compact?: boolean; bare?: boolean }>();
+const { kind, id, compact = false, bare = false, flush = false } = defineProps<{
+  kind: ClueKind;
+  id: string;
+  compact?: boolean;
+  bare?: boolean;
+  /** No card of its own, keeping the place's wording: for a drawer that already frames it. */
+  flush?: boolean;
+}>();
 const headingClass = computed(() => (bare ? "text-label font-bold text-foreground" : "text-eyebrow text-muted-foreground"));
 
 // One read for the block (get_canon_here), not the campaign's clues, entries and passages.

@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   ZOOM_CHILD_SCALE,
   ZOOM_PARENT_SCALE,
@@ -7,6 +7,7 @@ import {
   pinOrigin,
   planAscent,
   planDescent,
+  preloadStack,
   regionOrigin,
 } from "./mapZoom";
 import { buildMapStack } from "./mapStack";
@@ -133,6 +134,7 @@ describe("planDescent / planAscent", () => {
       from: buildMapStack(parent),
       to: buildMapStack(child),
       origin: "25% 75%",
+      anchor: { x: 0.25, y: 0.75 },
       targetId: "child",
     });
   });
@@ -162,8 +164,35 @@ describe("planDescent / planAscent", () => {
     expect(planAscent(child, null)).toBeNull();
   });
 
+  it("carries the anchor as fractions of the image, from a pin, an override or neither, held inside it", () => {
+    // The filled table places the zoom from these numbers: an ascent without them, or a
+    // region centroid off the image, would fly from somewhere that is not on the map.
+    expect(planAscent(child, parent)?.anchor).toEqual({ x: 0.25, y: 0.75 });
+    expect(planDescent(parent, child, "10% 20%")?.anchor).toEqual({ x: 0.1, y: 0.2 });
+    expect(planDescent(parent, child, "-40% 250%")?.anchor).toEqual({ x: 0, y: 1 });
+    expect(planDescent(place({ id: "parent", map_pins: [] }), child)?.anchor).toEqual({ x: 0.5, y: 0.5 });
+  });
+
   it("accepts an origin override, for descending into a traced region", () => {
     expect(planDescent(parent, child, "10% 20%")?.origin).toBe("10% 20%");
+  });
+});
+
+describe("preloadStack", () => {
+  it("measures the layer the frame sizes itself to, not the picture under it", async () => {
+    vi.stubGlobal("Image", class {
+      complete = false;
+      naturalWidth = 0;
+      naturalHeight = 0;
+      onload: (() => void) | null = null;
+      set src(url: string) {
+        [this.naturalWidth, this.naturalHeight] = url === "/drawing.webp" ? [800, 600] : [300, 200];
+        queueMicrotask(() => this.onload?.());
+      }
+    });
+    const stack = buildMapStack(place({ map_url: "/picture.webp", map_layer_url: "/drawing.webp" }));
+    expect(await preloadStack(stack)).toEqual({ width: 800, height: 600 });
+    vi.unstubAllGlobals();
   });
 });
 

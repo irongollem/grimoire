@@ -11,11 +11,14 @@ export const EXPANDED_CAP = 500;
 export const RECENT_PLACES_CAP = 8;
 export const RECENT_CAMPAIGNS_CAP = 12;
 
+/** The details card's four fixed tabs (design 13, frame 24). */
+export type PlaceTab = "read" | "here" | "travel" | "lore";
+
+export const PLACES_CARD_WIDTH = { min: 240, initial: 300, max: 720 } as const;
+
 export interface RecentPlaces {
   /** Places opened in this campaign, newest first. The head is the last one. */
   ids: string[];
-  /** Whether arriving on a bare Atlas reopens the head. */
-  restore: boolean;
 }
 
 export const useLocationsUiStore = defineStore("ui:locations", () => {
@@ -40,8 +43,7 @@ export const useLocationsUiStore = defineStore("ui:locations", () => {
     noticeBoardsSearch.value = "";
   }
 
-  // Atlas explorer (DM) — which branches are open, which place is selected, and
-  // whether its pane is showing contents or the map. Expansion is not a filter,
+  // Atlas (DM) — which branches are open and which place is on the table. Expansion is not a filter,
   // so `resetLocationsFilters` deliberately leaves it alone: clearing a search
   // should return you to the tree you had, not collapse the world.
   //
@@ -58,33 +60,12 @@ export const useLocationsUiStore = defineStore("ui:locations", () => {
   const locationsExpandedIds = useStorage<string[]>("grimoire:atlas:expanded", [], safeLocalStorage());
   const locationsExpanded = computed(() => new Set(locationsExpandedIds.value));
   const locationsSelectedId = ref<string | null>(null);
-  const locationsPaneMode = ref<"places" | "map">("places");
-
-  // Whether the tree column is folded away, giving its width to the place
-  // pane. Desktop-only in effect (there is no tree/pane split below `lg` to
-  // fold — AtlasExplorer swaps the two panes instead), but the flag itself is
-  // stored unconditionally rather than as a derived value: it is a durable
-  // layout preference, the same idiom as `entityListLayout`/`questsIsKanban`,
-  // not a list filter, so `useLocalStorage` is the right call rather than a
-  // plain ref that resets on reload.
-  //
-  // Only the DM's own chevrons write it. A pane that wants the width (a
-  // site's Map tab, the runner) and an open search are derived on top of it
-  // in `useAtlasTreeFold`; writing them here is what once left the tree
-  // folded for good after a reload.
-  const locationsTreeCollapsed = useStorage("grimoire:atlas:treeCollapsed", false, safeLocalStorage());
 
   // The places opened lately, per campaign. Selection itself lives in the URL
-  // (`/locations?at=<id>`) so that Back walks the trail of places visited, and
-  // that is worth keeping — but it means leaving the Atlas by the sidebar and
-  // returning through a bare `/locations` dropped the place you were looking
-  // at. The head of a campaign's list is what arriving with no `at` restores,
-  // and the whole list fills the empty pane.
-  //
-  // Stored, not session state: coming back to the map you were reading is the
-  // same kind of durable preference as the tree's fold, and it should survive a
-  // reload rather than only a Back. Keys are kept in order of use, so the cap
-  // drops the campaigns left alone longest.
+  // (`/locations?at=<id>`) so that Back walks the trail of places visited. The
+  // Atlas always opens on a place: the head of this list, and the rest heads the
+  // places card. Keys are kept in order of use, so the cap drops the campaigns
+  // left alone longest.
   const locationsRecent = useStorage<Record<string, RecentPlaces>>("grimoire:atlas:recent", {}, safeLocalStorage());
 
   function writeRecent(campaignId: string, recent: RecentPlaces) {
@@ -97,16 +78,7 @@ export const useLocationsUiStore = defineStore("ui:locations", () => {
 
   function rememberPlace(campaignId: string, id: string) {
     const earlier = locationsRecent.value[campaignId]?.ids ?? [];
-    writeRecent(campaignId, {
-      ids: [id, ...earlier.filter((x) => x !== id)].slice(0, RECENT_PLACES_CAP),
-      restore: true,
-    });
-  }
-
-  /** The DM went back to "All places": stay there, but keep the list. */
-  function stopRestoringPlace(campaignId: string) {
-    const recent = locationsRecent.value[campaignId];
-    if (recent) writeRecent(campaignId, { ids: recent.ids, restore: false });
+    writeRecent(campaignId, { ids: [id, ...earlier.filter((x) => x !== id)].slice(0, RECENT_PLACES_CAP) });
   }
 
   function rememberExpanded(ids: string[]) {
@@ -130,11 +102,68 @@ export const useLocationsUiStore = defineStore("ui:locations", () => {
     locationsExpandedIds.value = [];
   }
 
+  // Atlas, map first (#1460, design 13 frames 03 and 05). Which floating cards
+  // are open and how wide they are is layout the DM chose, so it survives a
+  // reload.
+  const atlasPlacesOpen = useStorage("grimoire:atlas:placesOpen", false, safeLocalStorage());
+  const atlasDetailsOpen = useStorage("grimoire:atlas:detailsOpen", true, safeLocalStorage());
+  const atlasDetailsWide = useStorage("grimoire:atlas:detailsWide", false, safeLocalStorage());
+  /** The writing card's own width: wide on every opening, never stored, so a reload mid-writing leaves reading as it was. */
+  const atlasWritingWide = ref(true);
+  const storedPlacesWidth = useStorage("grimoire:atlas:placesCardWidth", PLACES_CARD_WIDTH.initial, safeLocalStorage());
+  const clampPlacesWidth = (width: number) =>
+    Math.min(PLACES_CARD_WIDTH.max, Math.max(PLACES_CARD_WIDTH.min, width));
+  const atlasPlacesWidth = computed({
+    get: () => clampPlacesWidth(storedPlacesWidth.value),
+    set: (width: number) => {
+      storedPlacesWidth.value = clampPlacesWidth(width);
+    },
+  });
+
+  /** Opens a card; where the screen holds only one, the other folds. */
+  function openAtlasCard(which: "places" | "details", bothFit: boolean) {
+    const [opening, other] =
+      which === "places" ? [atlasPlacesOpen, atlasDetailsOpen] : [atlasDetailsOpen, atlasPlacesOpen];
+    opening.value = true;
+    if (!bothFit) other.value = false;
+  }
+
+  /** The pin picked on the map: the details card reads it instead of the place on the table. */
+  const atlasPinSelectedId = ref<string | null>(null);
+  /** Kept across places, so a DM walking a town stays on the tab they read. */
+  const placeTab = ref<PlaceTab>("read");
+
+  // The drawers of the details card (design 13, frame 03): one open per tab. A
+  // tab with no entry shows its first drawer open; `null` is a drawer the DM shut.
+  const placeDrawerOpen = ref<Partial<Record<PlaceTab, string | null>>>({});
+  const placeDrawerFilter = ref<Record<string, string>>({});
+  const placeDrawerShowAll = ref<string[]>([]);
+  const placeDrawerHasActiveFilters = computed(() => Object.values(placeDrawerFilter.value).some((text) => text !== ""));
+
+  function resetPlaceDrawerFilters() {
+    placeDrawerFilter.value = {};
+  }
+
+  /** Called when the details card turns to another place: drawers, filters and "Show all" belong to the last one. */
+  function resetPlaceDrawers() {
+    placeDrawerOpen.value = {};
+    placeDrawerShowAll.value = [];
+    resetPlaceDrawerFilters();
+  }
+
+  /** The place the drawers were last shown for, so coming back to the Atlas on the same place keeps them. */
+  const placeDrawersFor = ref<string | null>(null);
+  function showPlaceDrawers(placeId: string) {
+    if (placeDrawersFor.value === placeId) return;
+    placeDrawersFor.value = placeId;
+    resetPlaceDrawers();
+  }
+
   // Site map layer bar (#868, frame 03) — which of a site plan's overlays are
   // currently painted. A plain ref rather than `useLocalStorage`: which
   // layers are on is a working-session preference for whichever plan is open
   // right now, not a durable setting worth carrying between sessions or
-  // sites the way `locationsTreeCollapsed` is.
+  // sites.
   // `picture`/`drawing` (#884) toggle the map stack's own two image layers —
   // distinct from the traced-content layers above: turning the Drawing off
   // reveals the Picture beneath it (when there is one), and turning the
@@ -209,12 +238,24 @@ export const useLocationsUiStore = defineStore("ui:locations", () => {
     locationsSelectedId,
     locationsRecent,
     rememberPlace,
-    stopRestoringPlace,
-    locationsPaneMode,
-    locationsTreeCollapsed,
     toggleLocationExpanded,
     revealLocationPath,
     collapseAllLocations,
+    atlasPlacesOpen,
+    atlasDetailsOpen,
+    atlasDetailsWide,
+    atlasWritingWide,
+    atlasPlacesWidth,
+    openAtlasCard,
+    atlasPinSelectedId,
+    placeTab,
+    placeDrawerOpen,
+    placeDrawerFilter,
+    placeDrawerShowAll,
+    placeDrawerHasActiveFilters,
+    resetPlaceDrawerFilters,
+    resetPlaceDrawers,
+    showPlaceDrawers,
     siteMapLayers,
     toggleSiteMapLayer,
     revealPopulatedSiteMapLayers,

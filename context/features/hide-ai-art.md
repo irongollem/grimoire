@@ -29,7 +29,7 @@ The image's own record in the provenance registry (#935, `image_provenance`, rea
 ## Surfaces made of a picture (decision 4)
 
 - **A place's map picture and Picture layer:** the map draws its plan, walls, grid, tokens and fog without the picture (`BattleMapStack`, `MapStackImage`, the veil's ground, `MapTablePlainMap`, the Cartographer's reference picture). `MapStackImage` keeps a hidden primary layer in the layout with `visibility: hidden`, since its box frames the map.
-- **A Book Nook:** `useShownNook` (`src/composables/bookNook/useShownNook.ts`) withholds the whole nook when its still or any scene picture (layers, a moment's "become" picture, the frame) is AI or unanswered, since one AI layer makes an AI painting. `usePlaceNook`, `AtlasPlacePicture`, `MapTablePicture` and `MapTableView` read it, so the place shows its ordinary picture and the Table its plain map.
+- **A Book Nook:** `useShownNook` (`src/composables/bookNook/useShownNook.ts`) withholds the whole nook when its still or any scene picture (layers, a moment's "become" picture, the frame) is AI or unanswered, since one AI layer makes an AI painting. `usePlaceNook`, `usePlaceArt`, `MapTablePicture` and `MapTableView` read it, so the place shows its ordinary picture and the Table its plain map.
 - **A token:** the no-picture token (the initial), through `drawToken`'s existing branch.
 - **The campaign group portrait, Scriptorium and Chronicle embeds, Open Book article plates:** the block collapses.
 

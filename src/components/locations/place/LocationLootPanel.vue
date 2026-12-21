@@ -1,7 +1,7 @@
 <template>
-  <section class="space-y-3 rounded-lg border border-border bg-card p-3" aria-label="Room loot">
+  <section class="space-y-3" :class="bare ? '' : 'rounded-lg border border-border bg-card p-3'" aria-label="Room loot">
     <LootPlacementList
-      title="Loot"
+      :title="bare ? undefined : 'Loot'"
       empty-label="No loot prepared for this room."
       :loot="loot"
       @dropped="onDropped"
@@ -48,7 +48,8 @@ import LocationLootForm from "@/components/locations/place/LocationLootForm.vue"
 import LootPlacementList from "@/components/quests/inspector/LootPlacementList.vue";
 import type { LootPlacement } from "@/types/quest.types";
 
-const { locationId, campaignId, loot } = defineProps<{ locationId: string; campaignId: string; loot: LootPlacement[] }>();
+/** `bare`: inside a drawer that already says "Loot" and draws the box. */
+const { locationId, campaignId, loot, bare = false } = defineProps<{ locationId: string; campaignId: string; loot: LootPlacement[]; bare?: boolean }>();
 
 const queryClient = useQueryClient();
 const formOpen = ref(false);

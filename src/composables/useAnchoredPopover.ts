@@ -21,6 +21,7 @@ export function useAnchoredPopover(
   triggerRef: Readonly<Ref<Element | null>>,
   isOpen: Ref<boolean>,
   onDismiss: () => void,
+  align?: () => "end" | "center" | undefined,
 ) {
   const floatingRef = ref<HTMLElement | null>(null);
   const floatingStyle = ref<CSSProperties>({ position: "fixed", top: "0px", left: "0px", visibility: "hidden" });
@@ -34,6 +35,7 @@ export function useAnchoredPopover(
       { top: t.top, left: t.left, right: t.right, bottom: t.bottom, width: t.width, height: t.height },
       { width: floating.offsetWidth, height: floating.offsetHeight },
       { width: window.innerWidth, height: window.innerHeight },
+      { align: align?.() },
     );
     floatingStyle.value = { position: "fixed", top: `${top}px`, left: `${left}px`, visibility: "visible" };
   }

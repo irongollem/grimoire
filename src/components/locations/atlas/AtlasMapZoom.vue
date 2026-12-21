@@ -7,25 +7,46 @@
 
     Opaque on purpose: underneath is the *departing* map, still at rest. Rising,
     that would show a stationary copy of the very image being shrunk away.
+
+    On the filled table (`fill`, #1460 frame 01) a map's box is not the
+    overlay's, so each layer places its map where the frame has it (or will
+    have it), and the zoom is about the pin's point on screen.
   -->
   <div
-    class="absolute inset-0 z-40 overflow-hidden rounded-lg bg-background transition-opacity duration-200"
-    :class="settling ? 'opacity-0' : 'opacity-100'"
+    class="absolute inset-0 z-40 overflow-hidden bg-background"
+    :class="overlayClass"
     aria-hidden="true"
   >
-    <div
-      class="absolute inset-0 flex items-start justify-center will-change-transform"
-      :style="fromStyle"
-    >
-      <MapStackImage :stack="plan.from" :compact="compact" :visible="visibleLayers" />
-    </div>
+    <template v-if="fill">
+      <template v-if="boxes">
+        <div class="absolute inset-0 will-change-transform" :style="fromStyle">
+          <div class="absolute left-0 top-0" :style="boxes.from">
+            <MapStackImage :stack="plan.from" :visible="visibleLayers" />
+          </div>
+        </div>
+        <div class="absolute inset-0 will-change-transform" :style="toStyle">
+          <div class="absolute left-0 top-0" :style="boxes.to">
+            <MapStackImage :stack="plan.to" :visible="visibleLayers" />
+          </div>
+        </div>
+      </template>
+    </template>
 
-    <div
-      class="absolute inset-0 flex items-start justify-center will-change-transform"
-      :style="toStyle"
-    >
-      <MapStackImage :stack="plan.to" :compact="compact" :visible="visibleLayers" />
-    </div>
+    <template v-else>
+      <div
+        class="absolute inset-0 flex items-start justify-center will-change-transform"
+        :style="fromStyle"
+      >
+        <MapStackImage :stack="plan.from" :compact="compact" :visible="visibleLayers" />
+      </div>
+
+      <div
+        class="absolute inset-0 flex items-start justify-center will-change-transform"
+        :style="toStyle"
+      >
+        <MapStackImage :stack="plan.to" :compact="compact" :visible="visibleLayers" />
+      </div>
+    </template>
   </div>
 </template>
 
@@ -43,8 +64,9 @@ import {
 import { prefersReducedMotion } from "@/lib/motion";
 import { useLocationsUiStore } from "@/stores/ui/locations";
 import type { ZoomPlan } from "@/lib/locations/mapZoom";
+import type { Rect, Size } from "@/lib/locations/mapPose";
 
-const { plan, settling = false, compact = false } = defineProps<{
+const { plan, settling = false, compact = false, fill } = defineProps<{
   plan: ZoomPlan;
   /** Must mirror what the caller passed LocationMap, or the handoff jumps. */
   compact?: boolean;
@@ -56,6 +78,11 @@ const { plan, settling = false, compact = false } = defineProps<{
    * between the animation landing and the real map appearing.
    */
   settling?: boolean;
+  /**
+   * The filled table: where the departing map sits now (`MapFrame.contentBox()`)
+   * and where the destination will rest once its size is known.
+   */
+  fill?: { fromBox: Rect; toBoxFor: (natural: Size) => Rect };
 }>();
 
 const emit = defineEmits<{ done: [] }>();
@@ -89,6 +116,18 @@ const toScale = descending ? { start: childScale, end: 1 } : { start: parentScal
 const fromBlur = { start: 0, end: ZOOM_PARENT_BLUR_PX };
 const toBlur = { start: ZOOM_PARENT_BLUR_PX, end: 0 };
 
+// The zoom's fixed point: the pin on the maps themselves, or (on the filled
+// table) its spot on screen, set once the boxes are known.
+let origin = plan.origin;
+const boxes = ref<{ from: Record<string, string>; to: Record<string, string> } | null>(null);
+
+const overlayClass = computed(() => {
+  if (!fill) return ["rounded-lg transition-opacity duration-200", settling ? "opacity-0" : "opacity-100"];
+  // Invisible, not faded in, until both maps are placed: the live map is underneath.
+  if (settling) return "transition-opacity duration-200 opacity-0";
+  return boxes.value ? "opacity-100" : "opacity-0";
+});
+
 const fromStyle = ref<Record<string, string>>({
   transformOrigin: plan.origin,
   transform: `scale(${fromScale.start})`,
@@ -105,6 +144,28 @@ const toStyle = ref<Record<string, string>>({
 
 let finishTimer: ReturnType<typeof setTimeout> | undefined;
 
+function boxStyle(box: Rect, natural: Size): Record<string, string> {
+  return {
+    width: `${natural.width}px`,
+    transform: `translate(${box.x}px, ${box.y}px) scale(${box.width / natural.width})`,
+    transformOrigin: "0 0",
+  };
+}
+
+/** Places both maps for the filled table. False when either cannot be measured. */
+async function placeBoxes(table: NonNullable<typeof fill>): Promise<boolean> {
+  const [from, to] = await Promise.all([preloadStack(plan.from), preloadStack(plan.to)]);
+  if (!from || !to) return false;
+  const toBox = table.toBoxFor(to);
+  // The pin is on the parent's map: the departing one going in, the arriving one going out.
+  const parent = descending ? table.fromBox : toBox;
+  origin = `${parent.x + plan.anchor.x * parent.width}px ${parent.y + plan.anchor.y * parent.height}px`;
+  fromStyle.value = { ...fromStyle.value, transformOrigin: origin };
+  toStyle.value = { ...toStyle.value, transformOrigin: origin };
+  boxes.value = { from: boxStyle(table.fromBox, from), to: boxStyle(toBox, to) };
+  return true;
+}
+
 onMounted(async () => {
   // A viewer who has asked for less motion gets the destination, not a shortened
   // version of the journey — the point of the setting is that nothing flies at
@@ -116,8 +177,14 @@ onMounted(async () => {
 
   // Decode the destination first: a crossfade onto an undecoded image flashes
   // white on precisely the frame the eye is tracking.
-  await preloadStack(plan.to);
-
+  if (fill) {
+    if (!(await placeBoxes(fill))) {
+      emit("done");
+      return;
+    }
+  } else {
+    await preloadStack(plan.to);
+  }
   // Two frames, not one. A single rAF can still coalesce with the initial paint
   // in some engines, and the transition then has no start value to move from —
   // the element simply appears at its end state and the motion is lost.
@@ -140,7 +207,7 @@ onMounted(async () => {
       const sharpen = `filter ${ZOOM_DURATION_MS}ms cubic-bezier(0.45, 0, 0.55, 1)`;
 
       fromStyle.value = {
-        transformOrigin: plan.origin,
+        transformOrigin: origin,
         transform: `scale(${fromScale.end})`,
         filter: `blur(${fromBlur.end}px) saturate(0.6)`,
         opacity: "0",
@@ -148,7 +215,7 @@ onMounted(async () => {
       };
 
       toStyle.value = {
-        transformOrigin: plan.origin,
+        transformOrigin: origin,
         transform: `scale(${toScale.end})`,
         filter: `blur(${toBlur.end}px) saturate(1)`,
         opacity: "1",

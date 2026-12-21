@@ -238,7 +238,7 @@ async function deleteLocation(id: string): Promise<void> {
  * `parentId` accepts a plain value or a `Ref`. A plain value is enough for a
  * component that is remounted per-location (a route-keyed detail page); a
  * `Ref` is what a component needs when it is *reused* across locations
- * instead — `AtlasPlacePane` never remounts `LocationDetailSections` when the
+ * instead — the Atlas details card never remounts its tabs when the
  * selection changes, so `SiteRoomsPanel` needs the query to react to its own
  * `locationId` prop rather than freezing on whichever parent mounted first.
  *

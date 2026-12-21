@@ -1,7 +1,7 @@
 <template>
-  <section class="w-full" data-testid="connections-block" :aria-labelledby="headingId">
-    <div class="mb-1 flex w-full flex-wrap items-center justify-between gap-2">
-      <h2 :id="headingId" class="text-heading-sm font-bold text-foreground">{{ title }}</h2>
+  <section class="w-full" data-testid="connections-block" :aria-labelledby="bare ? undefined : headingId" :aria-label="bare ? title : undefined">
+    <div class="mb-1 flex w-full flex-wrap items-center gap-2" :class="bare ? 'justify-end' : 'justify-between'">
+      <h2 v-if="!bare" :id="headingId" class="text-heading-sm font-bold text-foreground">{{ title }}</h2>
       <div class="flex flex-wrap items-center gap-2">
         <AppButton
           variant="outline"
@@ -23,7 +23,7 @@
         />
       </div>
     </div>
-    <div class="gold-divider mb-3" />
+    <div v-if="!bare" class="gold-divider mb-3" />
 
     <!-- The AI's suggestions (when the campaign has AI): the same slips, with Accept and Dismiss under them. -->
     <ConnectionSuggestions :subject="subject" :subject-name="subjectName" />
@@ -93,13 +93,15 @@ import type { Connection, WorldRef } from "@/types/connections.types";
 // flow on every sheet that shows connections (#1138).
 const AddConnectionDialog = defineAsyncComponent(() => import("@/components/connections/AddConnectionDialog.vue"));
 
-const { subject, subjectName, title = "Connections", hide } = defineProps<{
+const { subject, subjectName, title = "Connections", hide, bare = false } = defineProps<{
   subject: WorldRef;
   subjectName: string;
   /** The block's heading, when two blocks share a page. */
   title?: string;
   /** Rows to leave out, for a block that shows only what another block beside it does not. */
   hide?: (connection: Connection) => boolean;
+  /** Leave the heading and rule out, for a host that titles the block itself. */
+  bare?: boolean;
 }>();
 const headingId = useId();
 

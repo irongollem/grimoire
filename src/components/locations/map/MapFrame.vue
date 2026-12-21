@@ -14,12 +14,18 @@
     have to opt out entirely for pinch to reach our handlers. Users can
     still scroll the page by swiping around the map card.
   -->
+  <!--
+    `fill` (#1460, frames 01 and 05) makes the frame the whole table: the map is
+    aimed inside what the floating cards leave free (`useMapFillPose`), pans at
+    any scale and past its own edge, and a plain wheel zooms it.
+  -->
   <div
     ref="mapFrame"
-    class="relative rounded-lg border border-border select-none bg-muted/30 overflow-hidden"
+    class="select-none bg-muted/30 overflow-hidden"
     :class="[
+      fill ? 'absolute inset-0' : 'relative rounded-lg border border-border',
       placing ? 'cursor-crosshair' : '',
-      scale > 1.01 && !placing ? (isGesturing ? 'cursor-grabbing' : 'cursor-grab') : '',
+      (fill || scale > 1.01) && !placing ? (isGesturing ? 'cursor-grabbing' : 'cursor-grab') : '',
     ]"
     style="touch-action: none;"
     @pointerdown="onFramePointerDown"
@@ -32,13 +38,8 @@
          Zoom/pan applied via translate + scale around origin (0,0). -->
     <div
       ref="mapContainer"
-      class="relative max-w-full mx-auto"
-      :class="imageFailed ? 'w-full' : 'w-fit'"
-      :style="{
-        transform: `translate3d(${tx}px, ${ty}px, 0) scale(${scale})`,
-        transformOrigin: '0 0',
-        transition: isGesturing ? 'none' : 'transform 0.2s ease-out',
-      }"
+      :class="containerClass"
+      :style="containerStyle"
       @click="emit('container-click')"
     >
       <!--
@@ -51,7 +52,7 @@
       <MapStackImage
         v-if="!imageFailed"
         :stack="stack"
-        :compact="compact"
+        :compact="compact && !fill"
         :visible="{ picture: siteMapLayers.picture, drawing: siteMapLayers.drawing }"
         @measured="onMeasured"
         @failed="onImageError"
@@ -68,7 +69,7 @@
       <div
         v-else
         class="flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border bg-muted/20 text-muted-foreground aspect-video w-full"
-        :class="compact ? MAP_IMAGE_COMPACT_SIZING : ''"
+        :class="compact && !fill ? MAP_IMAGE_COMPACT_SIZING : ''"
       >
         <IconMap class="h-7 w-7" aria-hidden="true" />
         <span class="text-caption italic">Map unavailable</span>
@@ -94,15 +95,25 @@
 
     <!-- On the untransformed frame so it stays put under pan/zoom; left because the zoom controls hold bottom-right.
          Keyed to the Picture (scan or AI render) — the Drawing is the DM's own bake. -->
-    <AiImageBadge v-if="siteMapLayers.picture && !imageFailed" :src="stack.picture?.url" corner="left" />
+    <template v-if="siteMapLayers.picture && !imageFailed">
+      <!-- In fill mode the frame's corners are under the cards, so the label sits in the free rect's. -->
+      <div
+        v-if="fill"
+        class="pointer-events-none absolute"
+        :style="{ left: `${freeArea.x}px`, top: `${freeArea.y}px`, width: `${freeArea.width}px`, height: `${freeArea.height}px` }"
+      >
+        <AiImageBadge :src="stack.picture?.url" corner="left" class="pointer-events-auto" />
+      </div>
+      <AiImageBadge v-else :src="stack.picture?.url" corner="left" />
+    </template>
 
     <!-- Zoom controls overlay (always-reachable; keyboard-accessible) -->
-    <div class="absolute bottom-2 right-2 z-30 flex flex-col gap-1">
+    <div v-if="controls" class="absolute bottom-2 right-2 z-30 flex flex-col gap-1">
       <AppButton
         variant="subtle"
         size="icon-sm"
         class="bg-card/90 shadow-lg backdrop-blur-sm"
-        :disabled="scale >= MAX_SCALE - 0.01"
+        :disabled="atMaxScale"
         title="Zoom in"
         label="+"
         @click.stop="zoomBy(1.5)"
@@ -111,36 +122,38 @@
         variant="subtle"
         size="icon-sm"
         class="bg-card/90 shadow-lg backdrop-blur-sm"
-        :disabled="scale <= 1.01"
+        :disabled="atMinScale"
         title="Zoom out"
         label="−"
         @click.stop="zoomBy(1 / 1.5)"
       />
       <AppButton
-        v-if="scale > 1.01"
+        v-if="fill || scale > 1.01"
         variant="subtle"
         size="icon-sm"
         class="bg-card/90 shadow-lg backdrop-blur-sm"
         title="Reset zoom"
         label="↺"
-        @click.stop="resetZoom"
+        @click.stop="fit"
       />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import AiImageBadge from "@/components/common/ai/AiImageBadge.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import MapStackImage from "@/components/locations/map/MapStackImage.vue";
+import { useMapFillPose } from "@/composables/locations/useMapFillPose";
 import { IconMap } from "@/lib/icons";
 import { MAP_IMAGE_COMPACT_SIZING } from "@/lib/locations/mapZoom";
+import { boxOf, type Insets, type MapRest, type Point, type Rect } from "@/lib/locations/mapPose";
 import type { MapStack } from "@/lib/locations/mapStack";
 import { useLocationsUiStore } from "@/stores/ui/locations";
 
-const { stack, compact, placing = false } = defineProps<{
+const { stack, compact, placing = false, fill = false, free, rest = "cover", focus = null, controls = true } = defineProps<{
   stack: MapStack;
   /** Cap map height at ~800px with scroll (useful for very tall portrait maps). */
   compact?: boolean;
@@ -151,6 +164,16 @@ const { stack, compact, placing = false } = defineProps<{
    * "aware" of it.
    */
   placing?: boolean;
+  /** Fill the parent edge to edge (#1460). Off, the frame sits in the page as a card. */
+  fill?: boolean;
+  /** Fill mode: what the floating cards and bars cover, in pixels from each edge. */
+  free?: Insets;
+  /** Fill mode: how the map rests. Cover for geography, contain for plans and blank grids. */
+  rest?: MapRest;
+  /** Fill mode: the image fraction to hold at the middle of the free rect (the picked pin). */
+  focus?: Point | null;
+  /** The frame's own zoom buttons. Off where a map bar owns zooming. */
+  controls?: boolean;
 }>();
 
 const { siteMapLayers } = storeToRefs(useLocationsUiStore());
@@ -235,7 +258,13 @@ function layoutOffset(frame: HTMLElement, container: HTMLElement): { x: number; 
   };
 }
 
+/** The zoom range: fixed for a map in the page, measured from the table in fill mode. */
+function scaleRange(): { min: number; max: number } {
+  return fill ? fillPose.bounds() : { min: MIN_SCALE, max: MAX_SCALE };
+}
+
 function clampTranslate(scaleV: number, txV: number, tyV: number) {
+  if (fill) return fillPose.clamp(scaleV, txV, tyV);
   const frame = mapFrame.value;
   const container = mapContainer.value;
   if (!frame || !container || scaleV <= 1) return { tx: 0, ty: 0 };
@@ -282,6 +311,11 @@ function pointerDistance(): number {
  */
 let pointerDownTarget: EventTarget | null = null;
 
+/** Something that is dragged on its own (a pin being moved) must not take the map with it. */
+function locksPan(target: EventTarget | null): boolean {
+  return !!(target as HTMLElement | null)?.closest?.("[data-pan-lock]");
+}
+
 function onFramePointerDown(e: PointerEvent) {
   pointerDownTarget = e.target;
 
@@ -315,9 +349,10 @@ function onFramePointerDown(e: PointerEvent) {
     dragStart = null;
     didMultiPointerGesture = true;
     isGesturing.value = true;
-  } else if (activePointers.size === 1 && scale.value > 1.01) {
+  } else if (activePointers.size === 1 && (fill || scale.value > 1.01) && !locksPan(e.target)) {
     // Single-finger pan only when zoomed in — otherwise a tap on empty map
     // would start a drag and eat the click that closes the pinned pin pill.
+    // A filled frame pans at any scale; the 6px threshold below keeps a tap a tap.
     dragStart = { x: e.clientX, y: e.clientY, tx: tx.value, ty: ty.value, moved: false };
   }
 }
@@ -329,10 +364,8 @@ function onFramePointerMove(e: PointerEvent) {
   if (activePointers.size === 2 && pinchStart) {
     const dist = pointerDistance();
     const mid = pointerMidpointInFrame();
-    const newScale = Math.max(
-      MIN_SCALE,
-      Math.min(MAX_SCALE, (pinchStart.scale * dist) / pinchStart.dist),
-    );
+    const { min, max } = scaleRange();
+    const newScale = Math.max(min, Math.min(max, (pinchStart.scale * dist) / pinchStart.dist));
     // Keep the pinch midpoint's map-space position anchored under the current
     // finger midpoint. The formula accounts for layoutOffset (the mx-auto
     // margin that shifts the container away from the frame's top-left corner).
@@ -425,7 +458,8 @@ function zoomAt(factor: number, anchorX: number, anchorY: number) {
   const container = mapContainer.value;
   if (!frame || !container) return;
   const { x: lo, y: lt } = layoutOffset(frame, container);
-  const newScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale.value * factor));
+  const { min, max } = scaleRange();
+  const newScale = Math.max(min, Math.min(max, scale.value * factor));
   // Same anchor math as pinch: keep the map-space point under (anchorX,anchorY) fixed.
   const newTx = anchorX - lo - (anchorX - lo - tx.value) * (newScale / scale.value);
   const newTy = anchorY - lt - (anchorY - lt - ty.value) * (newScale / scale.value);
@@ -438,7 +472,12 @@ function zoomAt(factor: number, anchorX: number, anchorY: number) {
 function zoomBy(factor: number) {
   const frame = mapFrame.value;
   if (!frame) return;
-  // +/- buttons zoom toward the frame's visible centre.
+  // +/- buttons zoom toward the frame's visible centre — the free rect's, when cards cover part of it.
+  if (fill) {
+    const area = freeArea.value;
+    zoomAt(factor, area.x + area.width / 2, area.y + area.height / 2);
+    return;
+  }
   const rect = frame.getBoundingClientRect();
   zoomAt(factor, rect.width / 2, rect.height / 2);
 }
@@ -450,8 +489,10 @@ function onFrameWheel(e: WheelEvent) {
   // (a browser convention, fired even if no physical Ctrl is pressed).
   // Desktop users can also hold Ctrl/Cmd and scroll to zoom. Plain wheel is
   // ignored so normal page scrolling still works when the user's cursor
-  // happens to be over the map.
-  if (!e.ctrlKey && !e.metaKey) return;
+  // happens to be over the map. A filled frame has no page to scroll (the cards
+  // are its siblings and scroll themselves), so there a plain wheel zooms.
+  const pinch = e.ctrlKey || e.metaKey;
+  if (!fill && !pinch) return;
   // CRITICAL: prevent the browser's default viewport-zoom for this gesture.
   // Without this, Mac Chrome zooms BOTH the map (via our handler) and the
   // page (via Chrome's built-in trackpad-pinch-to-zoom). Only prevent when
@@ -462,7 +503,9 @@ function onFrameWheel(e: WheelEvent) {
   const anchorY = e.clientY - rect.top;
   // deltaY > 0 means scroll down (zoom out); negate and exponent-scale so
   // big deltas don't over-zoom on a single wheel tick.
-  const factor = Math.exp(-e.deltaY * 0.01);
+  // A plain wheel notch is far larger than a pinch step, and Firefox counts it in lines.
+  const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+  const factor = Math.exp(-delta * (pinch ? 0.01 : 0.002));
   zoomAt(factor, anchorX, anchorY);
 }
 
@@ -493,6 +536,7 @@ function onMeasured(naturalWidth: number, naturalHeight: number) {
   imageNaturalWidth.value = naturalWidth;
   imageNaturalHeight.value = naturalHeight;
   imageFailed.value = false;
+  fillPose.measured();
 }
 
 function onImageError() {
@@ -508,8 +552,68 @@ watch(
     // primary layer gets a fresh attempt, and the placeholder only comes
     // back if that attempt also errors.
     imageFailed.value = false;
+    fillPose.reset();
   },
 );
+
+// ── Fill mode (#1460) ─────────────────────────────────────────────────────
+const fillPose = useMapFillPose({
+  fill: () => fill,
+  frame: mapFrame,
+  scale,
+  tx,
+  ty,
+  naturalWidth: imageNaturalWidth,
+  naturalHeight: imageNaturalHeight,
+  free: () => free,
+  rest: () => rest,
+  focus: () => focus,
+});
+const freeArea = fillPose.free;
+
+const atMaxScale = computed(() => scale.value >= scaleRange().max - 0.01);
+const atMinScale = computed(() => scale.value <= scaleRange().min + 0.01);
+
+const containerClass = computed(() => {
+  if (!fill) return ["relative max-w-full mx-auto", imageFailed.value ? "w-full" : "w-fit"];
+  return imageFailed.value ? "absolute inset-0 flex items-center justify-center p-8" : "absolute left-0 top-0";
+});
+
+const containerStyle = computed(() => {
+  if (fill && imageFailed.value) return {};
+  const style = {
+    transform: `translate3d(${tx.value}px, ${ty.value}px, 0) scale(${scale.value})`,
+    transformOrigin: "0 0",
+    transition: isGesturing.value || (fill && !fillPose.settled.value) ? "none" : "transform 0.2s ease-out",
+  };
+  if (!fill) return style;
+  // The map at its natural size, so `scale` is CSS pixels per image pixel.
+  return {
+    ...style,
+    width: imageNaturalWidth.value ? `${imageNaturalWidth.value}px` : undefined,
+    opacity: fillPose.aimed.value ? undefined : "0",
+  };
+});
+
+/** Back to rest: the whole map in the page, or aimed again on the table. */
+function fit() {
+  if (fill) fillPose.fit();
+  else resetZoom();
+}
+
+/** The box the map covers, in the frame's own pixels — where a travel zoom starts from. */
+function contentBox(): Rect {
+  const frame = mapFrame.value;
+  const container = mapContainer.value;
+  if (!frame || !container) return { x: 0, y: 0, width: 0, height: 0 };
+  const layout = layoutOffset(frame, container);
+  return boxOf(
+    { scale: scale.value, x: layout.x + tx.value, y: layout.y + ty.value },
+    fill
+      ? { width: imageNaturalWidth.value, height: imageNaturalHeight.value }
+      : { width: container.offsetWidth, height: container.offsetHeight },
+  );
+}
 
 /**
  * Client coordinates → fraction (0..1, clamped) of the image, via the
@@ -534,6 +638,9 @@ function toImageFraction(clientX: number, clientY: number): { x: number; y: numb
 defineExpose({
   scale,
   toImageFraction,
+  zoomBy,
+  fit,
+  contentBox,
   /** Exposed so a slotted layer can protect an action it just took (from a
    *  tap) against the synthetic click pointer capture still redirects here. */
   swallowClick: installClickSwallow,

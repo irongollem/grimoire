@@ -20,7 +20,7 @@
       variant="primary"
       :size="size"
       :icon="IconCast"
-      label="Present to the table"
+      :label="startLabel"
       :disabled="hidden || starting"
       :tooltip="hidden ? HIDDEN_REASON : 'Puts it on the screen of every player who already has it.'"
       data-present-start
@@ -45,10 +45,12 @@ import { useToast } from "@/composables/useToast";
 import { IconCast } from "@/lib/icons";
 import { presentedAudienceLine, type PresentedKind } from "@/lib/moments/presented";
 
-const { kind, id, size = "md" } = defineProps<{
+const { kind, id, size = "md", startLabel = "Present to the table" } = defineProps<{
   kind: PresentedKind;
   id: string;
   size?: "sm" | "md";
+  /** Shorter wording for a narrow card (the Atlas details card says "Present"). */
+  startLabel?: string;
 }>();
 
 const HIDDEN_REASON = "Players only see what they already have. Reveal it to someone first.";

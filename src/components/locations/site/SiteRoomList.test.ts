@@ -84,7 +84,7 @@ describe("SiteRoomList", () => {
     mocks.canGenerate.value = false;
   });
 
-  it("sends the DM to the site's Overview, where rooms are added, when there are none yet", () => {
+  it("sends the DM to the site in the Atlas, where rooms are added, when there are none yet", () => {
     const wrapper = mount(SiteRoomList, { props: baseProps([]), global: { stubs: { ...stubs, RouterLink: RouterLinkStub } } });
     expect(wrapper.text()).toContain("No rooms yet");
     const link = wrapper.findComponent(RouterLinkStub);

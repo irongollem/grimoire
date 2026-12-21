@@ -24,12 +24,9 @@
         :stack="mapStack"
         :children="[]"
         :pins="[]"
-        mode="view"
-        :show-layer-bar="false"
         show-regions
         :regions="regions"
         :spaces="spaces"
-        run-mode
         :party-room-id="currentRoomId"
         :reachable-room-ids="reachable"
         show-fog

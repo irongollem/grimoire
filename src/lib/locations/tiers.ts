@@ -237,20 +237,6 @@ export function groupByTier(locations: readonly LocationSummary[]): TierGroup[] 
 }
 
 /**
- * The tiers actually present beneath (and including) a location, used to dim
- * rungs the DM has not authored. A region with towns but no buildings shows
- * the gap rather than pretending the ladder stops there.
- */
-export function occupiedTiers(locations: readonly LocationSummary[]): Set<LocationTier> {
-  const present = new Set<LocationTier>();
-  for (const loc of locations) {
-    const tier = tierOf(loc.location_type);
-    if (tier) present.add(tier);
-  }
-  return present;
-}
-
-/**
  * The children of a site that can carry a traced region on its map (#818).
  *
  * An interior space (a room, or a `grounds` courtyard — #886 moved `grounds`

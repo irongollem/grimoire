@@ -42,7 +42,7 @@
       :items="shown"
       :item-key="itemKey"
       :layout="layout"
-      :grid-columns="columns"
+      :grid-columns="fixedColumns ?? columns"
       :grid-row-estimate="GRID_ROW_PX"
       :row-estimate="ROW_PX"
       :ledger="ledger"
@@ -147,6 +147,7 @@ const {
   ids = [],
   copyLabel,
   ledger,
+  columns: fixedColumns,
 } = defineProps<{
   items: unknown[] | undefined;
   isLoading: boolean;
@@ -172,6 +173,8 @@ const {
   copyLabel?: string;
   /** Opts the tab into low art (#1179): the ledger columns after the name. Absent for tabs that are not art-led (roll and loot tables). */
   ledger?: readonly LedgerColumn[];
+  /** A set number of grid columns, for a grid in a container narrower than the screen (the Atlas's places card). */
+  columns?: number;
 }>();
 
 defineSlots<{

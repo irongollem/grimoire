@@ -62,12 +62,10 @@
           :stack="siteMapStack"
           :pins="site.map_pins"
           :children="pinnableChildren"
-          mode="view"
           :show-hidden-pins="true"
           show-regions
           :regions="regions"
           :spaces="siteSpaces"
-          run-mode
           :party-room-id="currentRoomId"
           :reachable-room-ids="reachable"
           @move-party="moveTo"
@@ -140,15 +138,12 @@
               :stack="siteMapStack"
               :pins="site.map_pins"
               :children="pinnableChildren"
-              mode="view"
               :show-hidden-pins="true"
               show-regions
               :regions="regions"
               :spaces="siteSpaces"
-              run-mode
               :party-room-id="currentRoomId"
               :reachable-room-ids="reachable"
-              :show-layer-bar="false"
             />
           </div>
           <div v-else class="flex h-full flex-col items-center justify-center gap-1 p-4 text-center text-caption text-muted-foreground">
@@ -238,15 +233,12 @@
             :stack="siteMapStack"
             :pins="site.map_pins"
             :children="pinnableChildren"
-            mode="view"
             :show-hidden-pins="true"
             show-regions
             :regions="regions"
             :spaces="siteSpaces"
-            run-mode
             :party-room-id="currentRoomId"
             :reachable-room-ids="reachable"
-            :show-layer-bar="false"
             @move-party="onExpandedMapMove"
           />
           <span

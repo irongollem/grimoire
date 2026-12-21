@@ -17,6 +17,10 @@ const pins = [
   { id: "p2", board_id: "b1", status: "up" },
 ];
 
+vi.mock("vue-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("vue-router")>()),
+  useRouter: () => ({ push: vi.fn() }),
+}));
 vi.mock("@/composables/noticeBoards/useNoticeBoards", () => ({
   useNoticeBoards: () => ({ data: ref(boards), isLoading: ref(false) }),
   useCampaignNoticeBoardPins: () => ({ data: ref(pins) }),
@@ -61,5 +65,20 @@ describe("NoticeBoardsList low art", () => {
 
   it("keeps the board preview with low art off", async () => {
     expect((await mountTab()).find("[data-board-preview]").exists()).toBe(true);
+  });
+});
+
+describe("NoticeBoardsList in the places card", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  // Bug: the card losing the layout switch (it has no page header), or drawing the page's five columns in it.
+  it("carries its own layout switch and two columns only there", async () => {
+    const page = await mountTab();
+    expect(page.find('[aria-label="List layout"]').exists()).toBe(false);
+    const card = mount(NoticeBoardsList, { props: { inCard: true }, global: { stubs } });
+    await flushPromises();
+    expect(card.find('[aria-label="List layout"]').exists()).toBe(true);
+    expect(card.findComponent({ name: "EntityCollection" }).props("gridColumns")).toBe(2);
+    expect(page.findComponent({ name: "EntityCollection" }).props("gridColumns")).not.toBe(2);
   });
 });

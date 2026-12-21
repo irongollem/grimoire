@@ -22,12 +22,12 @@
  * Three durable-state toggles for a location — Explored / Cleared / Looted
  * (#787, epic #780). Self-contained and always-editable, same shape as
  * `LocationDoors` / `SiteRoomsPanel`: keyed off a scalar `locationId` prop
- * rather than a route param, so `AtlasPlacePane` can reuse one mounted
+ * rather than a route param, so the Atlas details card can reuse one mounted
  * instance across selections.
  *
  * Deliberately NOT gated on location type — the migration comment is explicit
  * that a district can be cleared and a whole dungeon can be looted, not only
- * a room — so this mounts unconditionally in `LocationDetailSections`, same
+ * a room — so this mounts unconditionally in the place's tabs, same
  * as "Prepared Here".
  *
  * "Toggle" undersells what a click does: the log is append-only, so clicking

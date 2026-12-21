@@ -1,346 +1,153 @@
 <template>
-  <div class="flex flex-col gap-4">
+  <div class="@container flex min-w-0 flex-col gap-3">
     <!-- Breadcrumb: full ancestor chain -->
-    <div
-      v-if="ancestors.length || isNew"
-      class="flex flex-wrap items-center gap-1 text-caption text-muted-foreground"
-    >
-      <RouterLink
-        to="/locations"
-        class="hover:text-foreground transition-colors"
-        >Locations</RouterLink
-      >
+    <div v-if="ancestors.length || isNew" class="flex flex-wrap items-center gap-1 text-caption text-muted-foreground">
+      <RouterLink to="/locations" class="transition-colors hover:text-foreground">Locations</RouterLink>
       <template v-for="anc in ancestors" :key="anc.id">
         <span class="opacity-40">/</span>
-        <RouterLink
-          :to="placeRoute(anc.id)"
-          class="hover:text-foreground transition-colors"
-        >
-          {{ anc.name }}
-        </RouterLink>
+        <RouterLink :to="placeRoute(anc.id)" class="transition-colors hover:text-foreground">{{ anc.name }}</RouterLink>
       </template>
       <span class="opacity-40">/</span>
-      <span class="text-foreground">{{
-        isNew ? "New Location" : props.location?.name
-      }}</span>
+      <span class="text-foreground">{{ isNew ? "New Location" : props.location?.name }}</span>
     </div>
 
-    <!-- Action row: type + save (create) or autosave status (existing) + delete.
-         Who sees the place is Reveal's alone now (#958): no picker here. -->
-    <EntityEditorActionBar
-      :title="name"
-      title-placeholder="Location name…"
-      :exists="!isNew"
-      :can-save="!!name.trim()"
-      :saving="saving"
-      :deleting="deleting"
-      :error="saveError"
-      :autosave="autosaveBar"
-      @update:title="name = $event"
-      @save="save"
-      @cancel="onCancel"
-      @delete="remove"
-    >
-      <template #controls>
-        <AppSelect v-model="locationType" tone="card" size="sm">
-          <option
-            v-for="(label, value) in LOCATION_TYPE_LABELS"
-            :key="value"
-            :value="value"
-          >
-            {{ label }}
-          </option>
-        </AppSelect>
+    <!-- Done (or Create) and the autosave line. Who sees the place is Reveal's alone (#958). -->
+    <div class="flex flex-wrap items-center gap-2">
+      <template v-if="isNew">
+        <AppButton variant="primary" size="md" :icon="IconSave" :label="saving ? 'Saving…' : 'Create'" :disabled="!name.trim() || saving" @click="save" />
+        <AppButton variant="subtle" size="md" label="Cancel" @click="onCancel" />
       </template>
-    </EntityEditorActionBar>
+      <template v-else>
+        <AppButton variant="primary" size="md" label="Done" @click="onCancel" />
+        <AutosaveStatus v-if="autosaveBar" :status="autosaveBar.status" :error="autosaveBar.error" :paused-label="autosaveBar.pausedLabel" />
+      </template>
+      <!-- Only the floating card has a width to change. -->
+      <AppButton
+        v-if="inCard"
+        variant="subtle"
+        size="md"
+        class="ml-auto max-lg:hidden"
+        :icon="IconChevronRight"
+        :label="ui.atlasWritingWide ? 'Narrower' : 'Wider'"
+        @click="ui.atlasWritingWide = !ui.atlasWritingWide"
+      />
+    </div>
+    <p v-if="saveError" class="text-body text-destructive">{{ saveError }}</p>
 
     <DraftConflictNotice :fields="conflictLabels" :on-discard="resetDraft" />
 
-    <!--
-      Sigil + identity fields.
-      Mobile: stack vertically — sigil on top (capped to avoid eating the
-      viewport), then Parent / Child / Tags / Calendar pins below at full
-      viewport width. Gives the children list + comboboxes the whole screen
-      to wrap in.
-      Desktop (md+): original side-by-side layout, 12rem sigil on the left.
-    -->
-    <div class="flex flex-col gap-3 md:flex-row md:gap-5">
-      <!-- Sigil -->
-      <div class="w-full max-w-48 mx-auto md:mx-0 md:w-48 md:shrink-0">
-        <EntityImageBlock
-          :model-value="imageUrl"
-          bucket="location-images"
-          ai-kind="location"
-          :ai-target-id="props.location?.id"
-          :ai-context="aiContext"
-          @update:model-value="imageUrl = $event"
-        />
-      </div>
-
-      <!-- Parent, tags, sub-locations, calendar pins -->
-      <div class="flex-1 flex flex-col gap-3 min-w-0">
-        <LocationHierarchyPanel
-          :location-id="props.location?.id ?? null"
-          :parent-id="selectedParentId"
-          :parent-options="parentOptions"
-          :all-locations="allLocations ?? []"
-          :related-location-ids="relatedLocationIds"
-          :is-new="isNew"
-          @update:parent-id="selectedParentId = $event"
-          @update:related-location-ids="relatedLocationIds = $event"
-          @create-child="createChild"
-        />
-
-        <!-- Whether this place is one of its parent's floors: a fact about the
-             place, so it sits in Details with the rest (#1125; it was Build's
-             before). Offered when both ends are site-tier, which is every
-             pair `is_level` can hold. -->
-        <SiteLevelAssignment
-          v-if="props.location && levelParent"
-          :location="props.location"
-          :parent-name="levelParent.name"
-        />
-
-        <div class="flex items-start gap-2">
-          <span
-            class="text-label-lg font-semibold text-muted-foreground shrink-0 w-16 flex items-center gap-1 pt-1.5"
-          >
-            <IconTag class="h-3.5 w-3.5" />Tags
-          </span>
-          <div class="flex-1"><TagInput v-model="tags" /></div>
-        </div>
-
-        <!-- Optional in-world era bounds — location is greyed out / hidden outside this range -->
-        <div class="flex items-center gap-2">
-          <span
-            class="text-label-lg font-semibold text-muted-foreground shrink-0 w-16 flex items-center gap-1"
-          >
-            <IconClock class="h-3.5 w-3.5" />Era
-          </span>
-          <div class="flex-1 flex items-center gap-1.5">
-            <AppInput
-              v-model.number="eraStart"
-              type="number"
-              tone="card"
-              size="body"
-              placeholder="From year…"
-              class="w-0 flex-1"
-            />
-            <span class="text-muted-foreground shrink-0">–</span>
-            <AppInput
-              v-model.number="eraEnd"
-              type="number"
-              tone="card"
-              size="body"
-              placeholder="To year…"
-              class="w-0 flex-1"
-            />
-          </div>
-        </div>
-
-        <!-- Ambient theme: the label the soundboard answers with an ambient
-             scene. Plays by hand or with the party, never on opening the place. -->
-        <div class="flex items-start gap-2">
-          <span
-            class="text-label-lg font-semibold text-muted-foreground shrink-0 w-16 flex items-center gap-1 pt-1.5"
-          >
-            <IconWind class="h-3.5 w-3.5" />Ambient
-          </span>
-          <div class="flex-1 flex flex-col gap-1">
-            <ThemeField
-              v-model="audioTheme"
-              slot="ambient"
-              title="Ambient"
-              blank-title="Use the place above"
-              :blank-detail="blankThemeDetail"
-            />
-            <p class="text-caption text-muted-foreground">
-              The ambient scene or sound with this label plays when you press Play ambience on this place, and on its own while the party is here during a session.
-            </p>
-          </div>
-        </div>
-
-        <!-- Climate: blank inherits from the nearest place above that names one, then the campaign. -->
-        <div class="flex items-center gap-2">
-          <span
-            class="text-label-lg font-semibold text-muted-foreground shrink-0 w-16 flex items-center gap-1"
-          >
-            <IconWeather class="h-3.5 w-3.5" />Climate
-          </span>
-          <AppSelect
-            :model-value="climate ?? ''"
-            tone="card"
-            size="body"
-            block
-            class="flex-1 min-w-0"
-            aria-label="Climate"
-            @update:model-value="climate = $event === '' ? null : ($event as Climate)"
-          >
-            <option value="">{{ inheritedClimateLabel }}</option>
-            <option v-for="c in CLIMATES" :key="c" :value="c">{{ CLIMATE_LABELS[c] }}</option>
+    <div class="flex flex-wrap items-start gap-3 @md:flex-nowrap">
+      <AtlasPictureSquare :art="art" />
+      <div class="flex min-w-0 flex-1 basis-48 flex-col gap-1.5">
+        <label class="block">
+          <span class="mb-1 block text-label-lg font-semibold text-muted-foreground">Name</span>
+          <AppInput v-model="name" tone="card" size="body" block placeholder="Location name…" />
+        </label>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <AppSelect v-model="locationType" tone="card" size="sm" aria-label="Type">
+            <option v-for="(label, value) in LOCATION_TYPE_LABELS" :key="value" :value="value">{{ label }}</option>
           </AppSelect>
+          <AtlasPictureActions :art="art" change-label="Change picture" />
         </div>
-
-        <!-- Terrain: blank inherits like the climate. It decides which weather hazards apply. -->
-        <div class="flex items-center gap-2">
-          <span
-            class="text-label-lg font-semibold text-muted-foreground shrink-0 w-16 flex items-center gap-1"
-          >
-            <IconMap class="h-3.5 w-3.5" />Terrain
-          </span>
-          <AppSelect
-            :model-value="terrain ?? ''"
-            tone="card"
-            size="body"
-            block
-            class="flex-1 min-w-0"
-            aria-label="Terrain"
-            @update:model-value="terrain = $event === '' ? null : ($event as Terrain)"
-          >
-            <option value="">{{ inheritedTerrainLabel }}</option>
-            <option v-for="t in TERRAINS" :key="t" :value="t">{{ TERRAIN_LABELS[t] }}</option>
-          </AppSelect>
-        </div>
-
-        <!-- Names: the culture NPCs and names made for this place start from; blank inherits (#1449). -->
-        <LocationNamesField
-          v-model="nameCultureId"
-          :parent-id="selectedParentId"
-          :places="allLocations ?? []"
-          :name="name"
-        />
-
-        <!-- Scope -->
-        <CampaignScopeField v-model="campaignId" />
-
-        <!-- Compact calendar pins -->
-        <EntityCalendarSection
-          compact
-          entity-type="location"
-          :entity-id="props.location?.id ?? null"
-          :entity-name="name || 'Untitled Location'"
-        />
       </div>
     </div>
 
-    <!-- Description editor -->
-    <div class="flex flex-col gap-1">
-      <span
-        class="text-label-lg font-semibold text-muted-foreground"
-        >Description</span
-      >
-      <RichTextEditor
-        v-model="description"
-        allow-secrets
-        placeholder="Describe this location…"
-        size="md"
-        :ai-context="`location description: ${name || 'unnamed location'}`"
-        :entity-mention-items="entityMentionItems"
-      />
-    </div>
+    <TabBar :tabs="EDITOR_TABS" :model-value="tab" wrapper-class="w-full [&>button]:flex-1 [&>button]:justify-center" @update:model-value="tab = $event as EditorTab" />
 
-    <!-- The words players read. Reveal decides whether they see the place; this
-         is what they see once it is revealed, so it sits with the writing. -->
-    <div class="flex flex-col gap-1">
-      <span class="text-label-lg font-semibold text-muted-foreground">Player summary</span>
-      <AppInput
-        v-model="playerSummary"
-        tone="card"
-        size="body"
-        placeholder="A short description players see when they discover this place…"
-      />
-      <p class="text-caption text-muted-foreground">
-        Players always see this once the place is revealed.
-      </p>
-    </div>
-
-    <!-- Proprietor (store / tavern / inn only). The wares themselves show in
-         Overview; the owner is part of the record. -->
-    <template v-if="STORE_LOCATION_TYPES.has(locationType)">
-      <!-- Owner NPC — used as the sender name on vendor offer messages -->
-      <div class="flex items-center gap-3">
-        <span class="text-label-lg text-foreground shrink-0"
-          >Proprietor</span
-        >
-        <EntityCombobox
-          :model-value="npcOwnerId"
-          :options="npcOptions"
-          placeholder="No proprietor set…"
-          class="flex-1"
-          @update:model-value="npcOwnerId = $event"
+    <!-- Both halves stay mounted (`v-show`): switching must not lose what is typed. -->
+    <div v-show="tab === 'writing'" class="flex flex-col gap-3" data-testid="editor-writing">
+      <div class="flex flex-col gap-1">
+        <span class="text-label-lg font-semibold text-muted-foreground">Description</span>
+        <RichTextEditor
+          v-model="description"
+          allow-secrets
+          placeholder="Describe this location…"
+          size="md"
+          :ai-context="`location description: ${name || 'unnamed location'}`"
+          :entity-mention-items="entityMentionItems"
         />
       </div>
-    </template>
 
-    <!-- NPCs, encounters, and party members at this location -->
-    <LocationResidents
-      v-if="!isNew"
-      :location-id="props.location!.id"
-      :npc-location-ids="npcLocationIds"
-      :all-locations="allLocations ?? []"
-    />
+      <!-- What players read once the place is revealed (Reveal decides whether they see it). -->
+      <div class="flex flex-col gap-1">
+        <span class="text-label-lg font-semibold text-muted-foreground">What players read</span>
+        <AppInput v-model="playerSummary" tone="card" size="body" block placeholder="A short description players see when they discover this place…" />
+        <p class="text-caption text-muted-foreground">Players always see this once the place is revealed.</p>
+      </div>
+
+      <!-- The card's own box; `/locations/new` has no place to note on, and the old Atlas mounts its own. -->
+      <DmNoteBox v-if="inCard && props.location" type="location" :id="props.location.id" :label="props.location.name" />
+
+      <div v-if="!isNew">
+        <AppButton variant="destructive" size="sm" :icon="IconDelete" :label="deleting ? 'Deleting…' : 'Delete place'" :disabled="deleting" @click="remove" />
+      </div>
+    </div>
+
+    <LocationEditorFacts v-show="tab === 'facts'" :draft="draft" :location="props.location" />
 
     <PaywallModal v-model="showPaywall" resource="locations" />
   </div>
 </template>
 
 <script setup lang="ts">
+/**
+ * The writing card (design 13, frame 04), also the form on `/locations/new`: the name, type and picture over two
+ * halves, "Writing" and "Facts and links" (`LocationEditorFacts`). An existing place saves itself (#958).
+ */
 import { useConfirm } from "@/composables/useConfirm";
-const { confirm } = useConfirm();
-import { ref, toRefs, computed, watch } from "vue";
+import { ref, toRefs, computed, watch, onBeforeUnmount } from "vue";
 import { storeToRefs } from "pinia";
-import { buildEntityContext, toPlainText } from "@/ai/utils";
 import { useRoute, useRouter } from "vue-router";
 import { useCampaignStore } from "@/stores/campaign";
-import { IconTag, IconClock, IconWind, IconWeather, IconMap } from '@/lib/icons';
-import { CLIMATE_LABELS, climateAt } from "@/lib/calendar/weather";
-import { TERRAIN_LABELS, terrainFrom } from "@/lib/calendar/weatherHazards";
-import { CLIMATES, TERRAINS, type Climate, type Terrain } from "@/types/calendar.types";
-import EntityEditorActionBar from "@/components/common/entity/EntityEditorActionBar.vue";
-import EntityImageBlock from "@/components/common/entity/EntityImageBlock.vue";
-import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
-import TagInput from "@/components/common/controls/TagInput.vue";
-import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
-import ThemeField from "@/components/soundboard/picker/ThemeField.vue";
-import CampaignScopeField from "@/components/common/entity/CampaignScopeField.vue";
-import LocationHierarchyPanel from "@/components/locations/atlas/LocationHierarchyPanel.vue";
-import SiteLevelAssignment from "@/components/locations/site/SiteLevelAssignment.vue";
-import LocationNamesField from "@/components/locations/place/LocationNamesField.vue";
-import LocationResidents from "@/components/locations/place/LocationResidents.vue";
-import AppSelect from "@/components/common/controls/AppSelect.vue";
+import { useLocationsUiStore } from "@/stores/ui/locations";
+import { IconChevronRight, IconDelete, IconSave } from "@/lib/icons";
+import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
+import AppSelect from "@/components/common/controls/AppSelect.vue";
+import TabBar from "@/components/common/controls/TabBar.vue";
+import AutosaveStatus from "@/components/common/feedback/AutosaveStatus.vue";
+import DraftConflictNotice from "@/components/common/feedback/DraftConflictNotice.vue";
+import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
 import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
+import DmNoteBox from "@/components/notes/DmNoteBox.vue";
+import AtlasPictureActions from "@/components/locations/atlas/AtlasPictureActions.vue";
+import AtlasPictureSquare from "@/components/locations/atlas/AtlasPictureSquare.vue";
+import LocationEditorFacts from "@/components/locations/place/LocationEditorFacts.vue";
 import { isQuotaExceeded } from "@/lib/quotaError";
 import { useQuota } from "@/composables/billing/useQuota";
 import { useAutosave } from "@/composables/useAutosave";
 import { draftValueEqual, useRecordDraft } from "@/composables/useRecordDraft";
-import DraftConflictNotice from "@/components/common/feedback/DraftConflictNotice.vue";
-import { useNpcs } from "@/composables/npcs/useNpcs";
-import { describeBlankTheme } from "@/lib/locations/ambience";
-import EntityCalendarSection from "@/components/calendar/EntityCalendarSection.vue";
+import { useEntityMentionItems } from "@/composables/notes/useEntityMentionItems";
+import { usePlaceArt } from "@/composables/locations/usePlaceArt";
 import {
   useAllLocations,
   useCreateLocation,
   useUpdateLocation,
   useDeleteLocation,
 } from "@/composables/locations/useLocations";
-import {
-  LOCATION_TYPE_LABELS,
-  STORE_LOCATION_TYPES,
-} from "@/types/location.types";
-import type { Location, LocationSummary, LocationType } from "@/types/location.types";
+import { LOCATION_TYPE_LABELS } from "@/types/location.types";
+import type { Location, LocationSummary } from "@/types/location.types";
 import { markEdited, type AiProvenance } from "@/ai/provenance";
 import { placeRoute } from "@/lib/locations/placeRoute";
-import { isSiteType } from "@/lib/locations/tiers";
-import { useEntityMentionItems } from "@/composables/notes/useEntityMentionItems";
+import type { PlaceDraft } from "@/lib/locations/placeDraft";
 
 const props = defineProps<{
   location: Location | null;
   parentId?: string | null;
   initialName?: string;
+  /** Mounted as the Atlas's details card, which can be widened and carries the DM note. */
+  inCard?: boolean;
 }>();
 
+const { confirm } = useConfirm();
 const router = useRouter();
+const ui = useLocationsUiStore();
+type EditorTab = "writing" | "facts";
+const EDITOR_TABS = [
+  { id: "writing", label: "Writing" },
+  { id: "facts", label: "Facts and links" },
+];
+const tab = ref<EditorTab>("writing");
 
 const route = useRoute();
 /**
@@ -380,18 +187,8 @@ async function onCancel() {
 
 const isNew = computed(() => !props.location);
 
-// ── All locations (for parent picker + hierarchy panel) ───────────────────────
+// ── All locations (the breadcrumb) ────────────────────────────────────────────
 const { data: allLocations } = useAllLocations();
-
-/** The site-tier parent, when this place is itself site-tier: the only shape
- *  `is_level` can hold (`guard_location_room_parent`). Read off the saved
- *  parent, since the flag is written straight to the row. */
-const levelParent = computed<LocationSummary | null>(() => {
-  const loc = props.location;
-  if (!loc?.parent_id || !isSiteType(loc.location_type)) return null;
-  const parent = (allLocations.value ?? []).find((l) => l.id === loc.parent_id);
-  return parent && isSiteType(parent.location_type) ? parent : null;
-});
 
 // ── Draft: every field this form owns (#958) ──────────────────────────────────
 // What Details owns is the record: name, type, art, hierarchy, tags, era,
@@ -399,25 +196,6 @@ const levelParent = computed<LocationSummary | null>(() => {
 // the wares belong to Build, Reveal and Overview, which save themselves; this
 // form never reads or writes those columns, so a change made there while the
 // form is open cannot be overwritten from stale props.
-interface PlaceDraft {
-  name: string;
-  locationType: LocationType;
-  description: string;
-  playerSummary: string;
-  tags: string[];
-  eraStart: number | null;
-  eraEnd: number | null;
-  audioTheme: string | null;
-  climate: Climate | null;
-  terrain: Terrain | null;
-  nameCultureId: string | null;
-  selectedParentId: string | null;
-  imageUrl: string | null;
-  npcOwnerId: string;
-  relatedLocationIds: string[];
-  campaignId: string | null;
-}
-
 // ── Scope ──────────────────────────────────────────────────────────────────────
 // Editing an existing location keeps its stored scope, including a stored
 // null — which `props.location ? props.location.campaign_id : …` preserves.
@@ -431,7 +209,7 @@ interface PlaceDraft {
 // the DM opts into it via CampaignScopeField, instead of silently hiding it
 // (see fetchLocations/fetchAllLocations). No active campaign is a genuine
 // "nothing to scope to yet" case.
-const { activeCampaignId, activeCampaign } = storeToRefs(useCampaignStore());
+const { activeCampaignId } = storeToRefs(useCampaignStore());
 
 function placeToDraft(loc: Location | null): PlaceDraft {
   return {
@@ -481,45 +259,7 @@ const CONFLICT_LABELS: Record<keyof PlaceDraft, string> = {
   campaignId: "Scope",
 };
 const conflictLabels = computed(() => [...new Set(conflicts.value.map((key) => CONFLICT_LABELS[key]))]);
-const {
-  name,
-  locationType,
-  description,
-  playerSummary,
-  tags,
-  eraStart,
-  eraEnd,
-  audioTheme,
-  climate,
-  terrain,
-  nameCultureId,
-  selectedParentId,
-  imageUrl,
-  npcOwnerId,
-  relatedLocationIds,
-  campaignId,
-} = toRefs(draft);
-
-// What a blank climate resolves to: the nearest place above this one that names
-// a climate, else the campaign's. Never this place's own, which is blank here.
-const inheritedClimateLabel = computed(() => {
-  const places = new Map((allLocations.value ?? []).map((l) => [l.id, l]));
-  const { climate: inherited, sourceId } = climateAt(
-    places,
-    selectedParentId.value,
-    activeCampaign.value?.climate ?? "temperate",
-  );
-  const from = sourceId ? (places.get(sourceId)?.name ?? "parent place") : "campaign";
-  return `As ${from} (${CLIMATE_LABELS[inherited]})`;
-});
-
-// What a blank terrain resolves to: the nearest place above this one naming one.
-const inheritedTerrainLabel = computed(() => {
-  const places = new Map((allLocations.value ?? []).map((l) => [l.id, l]));
-  const found = terrainFrom(places, selectedParentId.value);
-  if (!found) return "No particular terrain";
-  return `As ${places.get(found.sourceId)?.name ?? "parent place"} (${TERRAIN_LABELS[found.terrain]})`;
-});
+const { name, locationType, description, playerSummary, selectedParentId, imageUrl } = toRefs(draft);
 
 // Full ancestor chain for breadcrumb (root → … → direct parent).
 // Loop extracted into a helper to keep `computed` single-return — oxlint's
@@ -540,45 +280,6 @@ const ancestors = computed(() =>
   buildAncestorChain(selectedParentId.value, allLocations.value ?? []),
 );
 
-const parentOptions = computed(() =>
-  (allLocations.value ?? []).filter((l) => l.id !== props.location?.id),
-);
-
-// ── Create child helper (invoked from LocationHierarchyPanel) ─────────────────
-function createChild(name: string) {
-  const query: Record<string, string> = { parent: props.location!.id };
-  if (name) query.name = name;
-  router.push({ path: "/locations/new", query });
-}
-
-// ── NPCs at this location (includes descendants) ───────────────────────────────
-function collectDescendantIds(
-  id: string,
-  allLocs: LocationSummary[],
-  visited = new Set<string>(),
-): string[] {
-  if (visited.has(id)) return [];
-  visited.add(id);
-  const result: string[] = [id];
-  for (const loc of allLocs) {
-    if (loc.parent_id === id)
-      result.push(...collectDescendantIds(loc.id, allLocs, visited));
-  }
-  return result;
-}
-
-const npcLocationIds = computed(() => {
-  if (!props.location || !allLocations.value?.length) return [];
-  return collectDescendantIds(props.location.id, allLocations.value);
-});
-
-// What a blank ambient theme gives this place, under the parent picked in the form.
-const blankThemeDetail = computed(() =>
-  describeBlankTheme(
-    selectedParentId.value,
-    new Map((allLocations.value ?? []).map((l) => [l.id, l])),
-  ),
-);
 const saving = ref(false);
 const deleting = ref(false);
 // The create path's error. An existing place reports through the autosave status.
@@ -597,27 +298,32 @@ watch(
   { immediate: true },
 );
 
-// The mention list is always the DM's: the Atlas place pane is DM-only (never
-// mounted from /play) — see NoteEditor.vue for the same call.
+// The mention list is always the DM's: this editor is never mounted from /play — see NoteEditor.vue for the same call.
 const { mentionItems: entityMentionItems } = useEntityMentionItems();
-
-const aiContext = computed(() =>
-  buildEntityContext([
-    name.value,
-    LOCATION_TYPE_LABELS[locationType.value],
-    toPlainText(description.value),
-  ]),
-);
-
-const { data: allNpcs } = useNpcs();
-const npcOptions = computed(() =>
-  (allNpcs.value ?? []).map((n) => ({ id: n.id, name: n.name })),
-);
 
 // ── CRUD ───────────────────────────────────────────────────────────────────────
 const { mutateAsync: create } = useCreateLocation();
 const { mutateAsync: update } = useUpdateLocation();
 const { mutateAsync: del } = useDeleteLocation();
+
+// ── Picture ────────────────────────────────────────────────────────────────
+// A new picture goes into the draft, so autosave writes it like any field. One that arrives after the DM left
+// this place (a long generation) is written to the row it was made for.
+let alive = true;
+onBeforeUnmount(() => {
+  alive = false;
+});
+const art = usePlaceArt({
+  location: () => props.location,
+  imageUrl: () => imageUrl.value,
+  name: () => name.value,
+  type: () => locationType.value,
+  description: () => description.value,
+  save: (placeId, url) => {
+    if (alive && placeId === (props.location?.id ?? null)) imageUrl.value = url;
+    else if (placeId) void update({ id: placeId, update: { image_url: url } });
+  },
+});
 
 /** The columns this form owns, and no others. */
 function recordFields(d: PlaceDraft) {

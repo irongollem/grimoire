@@ -6,11 +6,61 @@
     @click="onPlacePin"
   />
 
+  <!--
+    Select mode (#1460, frames 01, 02 and 07): a tap picks a pin and names it,
+    "Go there" or a double tap travels, and hovering does nothing. The lit pin
+    (the place on the table, on a map borrowed from above) is named without a
+    "Go there" and the others dim.
+  -->
+  <template v-if="selecting">
+    <div
+      v-for="pin in visiblePins"
+      :key="pin.child_location_id"
+      :data-pin-id="pin.child_location_id"
+      class="absolute cursor-pointer p-1"
+      :class="[
+        isMarked(pin.child_location_id) ? 'z-20' : 'z-10',
+        litShown && !isMarked(pin.child_location_id) ? 'opacity-55' : '',
+      ]"
+      :style="centredStyle(pin)"
+      @click.stop
+    >
+      <div
+        class="rounded-full border-2 border-card shadow-md"
+        :class="[
+          isMarked(pin.child_location_id) ? 'size-5.5 ring-6 ring-gold-500/60' : 'size-3.75',
+          pin.visible_to_players ? '' : 'opacity-50',
+        ]"
+        :style="{ backgroundColor: LOCATION_TYPE_COLORS[getChildType(pin)] }"
+      />
+      <div
+        v-if="isMarked(pin.child_location_id)"
+        class="absolute left-1/2 -translate-x-1/2"
+        :class="pin.y < 0.1 ? 'top-full mt-2' : 'bottom-full mb-2'"
+      >
+        <div data-slip class="bg-card flex items-baseline gap-2 whitespace-nowrap px-3 py-1.5">
+          <span class="text-caption font-semibold text-foreground max-w-48 truncate">{{ pin.child_name }}</span>
+          <AppButton
+            v-if="offersGo(pin.child_location_id)"
+            variant="link"
+            size="inline-caption"
+            class="underline"
+            label="Go there"
+            @click.stop="emit('pin-go', pin.child_location_id)"
+            @pointerdown.stop
+            @pointerup.stop
+          />
+        </div>
+      </div>
+    </div>
+  </template>
+
   <!-- Pins -->
   <div
-    v-for="pin in visiblePins"
+    v-for="pin in selecting ? [] : visiblePins"
     :key="pin.child_location_id"
     :data-pin-id="pin.child_location_id"
+    :data-pan-lock="mode === 'edit' ? '' : undefined"
     class="absolute"
     :class="[
       mode === 'edit' ? 'cursor-grab' : 'cursor-pointer',
@@ -144,8 +194,12 @@ const {
   showHiddenPins = false,
   offerPeek = true,
   suppressActions = false,
+  sharedChildIds,
   scale,
   toImageFraction,
+  interaction = "hover",
+  selectedId = null,
+  litId = null,
 } = defineProps<{
   /** A stable identity for "which map is this" (#884: was `mapUrl` — a
    *  stack's primary layer may be a Drawing, or there may be no image at
@@ -189,12 +243,22 @@ const {
   /** The frame's client-coordinates → image-fraction conversion. Shared with
    *  `onPlacePin` and pin-drag repositioning below — see `MapFrame.vue`. */
   toImageFraction: (clientX: number, clientY: number) => { x: number; y: number } | null;
+  /**
+   * View mode only. `hover` (players, and every map in the page) expands a pin
+   * under the cursor or a first tap; `select` is the Atlas table: a tap picks.
+   */
+  interaction?: "hover" | "select";
+  /** Select mode: the picked pin's child. */
+  selectedId?: string | null;
+  /** Select mode: the pin of the place on the table, on a map borrowed from above. */
+  litId?: string | null;
 }>();
 
 const emit = defineEmits<{
   "pin-click": [childId: string];
   "pin-go": [childId: string];
   "pin-watch": [childId: string];
+  "pin-select": [childId: string];
 }>();
 
 // Pin token images can point at a since-deleted/replaced storage URL (the
@@ -217,6 +281,53 @@ const visiblePins = computed(() => {
     ? shown.map((p) => (p.child_location_id === drag.id ? { ...p, x: drag.x, y: drag.y } : p))
     : shown;
 });
+
+// ── Select mode ────────────────────────────────────────────────────────────────
+const selecting = computed(() => mode === "view" && interaction === "select");
+const litShown = computed(() => !!litId && visiblePins.value.some((p) => p.child_location_id === litId));
+
+function isMarked(childId: string) {
+  return childId === selectedId || childId === litId;
+}
+
+/** No "Go there" to the place already on the table, while a tap means a waypoint, or to a place a player cannot open. */
+function offersGo(childId: string) {
+  if (childId === litId || suppressActions) return false;
+  return sharedChildIds ? sharedChildIds.has(childId) : true;
+}
+
+function centredStyle(pin: MapPinType): Record<string, string> {
+  return {
+    left: `${pin.x * 100}%`,
+    top: `${pin.y * 100}%`,
+    // Origin at the pin point, so counter-scaling leaves the dot on it at any zoom.
+    transform: `scale(${1 / scale}) translate(-50%, -50%)`,
+    transformOrigin: "0 0",
+  };
+}
+
+/**
+ * The frame's pointer capture redirects a pin's `dblclick` away from it, so a
+ * double tap is recognised here: the same pin twice within this long.
+ */
+const DOUBLE_TAP_MS = 400;
+let lastTap: { id: string; at: number } | null = null;
+
+function selectTap(childId: string) {
+  // The measuring tool takes every tap as a waypoint.
+  if (suppressActions) {
+    emit("pin-click", childId);
+    return;
+  }
+  const now = Date.now();
+  if (lastTap && lastTap.id === childId && now - lastTap.at < DOUBLE_TAP_MS && offersGo(childId)) {
+    lastTap = null;
+    emit("pin-go", childId);
+    return;
+  }
+  lastTap = { id: childId, at: now };
+  emit("pin-select", childId);
+}
 
 // ── Hover state with grace period (fixes gap between dot and popup) ────────────
 const hoveredPinId = ref<string | null>(null);
@@ -245,6 +356,7 @@ watch(
   () => {
     hoveredPinId.value = null;
     pinnedPinId.value = null;
+    lastTap = null;
   },
 );
 
@@ -289,7 +401,8 @@ function handleTap(target: EventTarget | null): boolean {
   const pinEl = (target as HTMLElement | null)?.closest?.("[data-pin-id]") ?? null;
   const tappedId = pinEl?.getAttribute("data-pin-id") ?? null;
   if (!tappedId) return false;
-  if (isHovered(tappedId)) emit("pin-click", tappedId);
+  if (selecting.value) selectTap(tappedId);
+  else if (isHovered(tappedId)) emit("pin-click", tappedId);
   else pinnedPinId.value = tappedId;
   return true;
 }
@@ -312,18 +425,17 @@ function getChildType(pin: MapPinType): LocationType {
 // The `mapScale` argument is the map's current zoom. We counter-scale the pin
 // box (scale(1/S)) so pins visually stay at their natural size + natural
 // offset from the pin point regardless of how far the user has zoomed in.
-// transform-origin is aligned to the pin-anchor edge so scaling doesn't
-// drift the attachment point.
+// The origin is the pin point itself for every alignment: the edge-aware
+// placement lives wholly in the translate, so no other origin may move it.
 //
 // Math:
-//   transform: scale(1/S) translate(tx, ty)   with origin at the anchor.
+//   transform: scale(1/S) translate(tx, ty)   with origin 0 0.
 // Parent (the frame's transformed container) has scale(S). The composition
 // (parent * child) is scale(1) translate(tx, ty) — a pure natural-unit
 // translation. So percent and px translates behave the same as if the map
 // weren't zoomed.
 function pinStyle(pin: MapPinType, hovered: boolean, pinned: boolean, mapScale: number): Record<string, string> {
   let tx: string;
-  let originX: string;
   if (hovered) {
     // Overlap the dot by half its width (it is w-3 = 0.75rem) so the pill
     // covers the hover zone, preventing flutter when the cursor entered from
@@ -331,40 +443,35 @@ function pinStyle(pin: MapPinType, hovered: boolean, pinned: boolean, mapScale: 
     // size changes — a px offset would drift off a dot that scales.
     if (pin.x > 0.5) {
       tx = "calc(-100% + 0.375rem)";
-      originX = "right";
     } else {
       tx = "-0.375rem";
-      originX = "left";
     }
   } else {
-    if (pin.x < 0.2) { tx = "0%"; originX = "left"; }
-    else if (pin.x > 0.8) { tx = "-100%"; originX = "right"; }
-    else { tx = "-50%"; originX = "center"; }
+    if (pin.x < 0.2) { tx = "0%"; }
+    else if (pin.x > 0.8) { tx = "-100%"; }
+    else { tx = "-50%"; }
   }
 
   let ty: string;
-  let originY: string;
   if (pinned) {
     // Touch-opened: park the pill clearly above (or below) the finger so the
     // Go/Watch buttons aren't under the hand that just tapped.
     if (pin.y < 0.25) {
       ty = "calc(100% + 1.5rem)";
-      originY = "top";
     } else {
       ty = "calc(-100% - 1.5rem)";
-      originY = "bottom";
     }
   } else {
-    if (pin.y < 0.15) { ty = "0%"; originY = "top"; }
-    else if (pin.y > 0.85) { ty = "-100%"; originY = "bottom"; }
-    else { ty = "-50%"; originY = "center"; }
+    if (pin.y < 0.15) { ty = "0%"; }
+    else if (pin.y > 0.85) { ty = "-100%"; }
+    else { ty = "-50%"; }
   }
 
   return {
     left: `${pin.x * 100}%`,
     top: `${pin.y * 100}%`,
     transform: `scale(${1 / mapScale}) translate(${tx}, ${ty})`,
-    transformOrigin: `${originX} ${originY}`,
+    transformOrigin: "0 0",
   };
 }
 

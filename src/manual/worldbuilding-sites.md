@@ -7,14 +7,14 @@ summary: Build a floor plan out of layered maps, rooms and doors, then explore t
 keywords: site, dungeon, room, map, cartographer, edit map, explore, run, fog, door, plan, drawing, picture, base image, zoning, layers, readiness, level, floor, storey, stair, basement, tower, trace walls, find walls, publish, bring a map, battle map, secret door, locked door, progress, loot
 ---
 
-A **site** is any [Atlas](#atlas-locations) location with a floor plan: a Building, Dungeon, Store, Tavern, Inn or Wilds. Where an ordinary location places its children with pins on a picture, a site places them as traced **rooms** (or, on a Wilds site, **grounds**) on a real map you can draw, scan or photograph. Select a site in the Atlas and its pane has two tabs, **Overview** and **Map**, and an action bar at the top: **Reveal**, ambience, **Explore** and **Details**. The map itself is edited in a full-screen editor you reach with the **Edit map** button on the Map tab.
+A **site** is any [Atlas](#atlas-locations) location with a floor plan: a Building, Dungeon, Store, Tavern, Inn or Wilds. Where an ordinary location places its children with pins on a picture, a site places them as traced **rooms** (or, on a Wilds site, **grounds**) on a real map you can draw, scan or photograph. Select a site in the Atlas and its floor plan fills the screen, with the toolbar under it (**Edit map**, **Explore**, **Show** for the layers, the level list) and the details card beside it (**Reveal**, **Present**, ambience, **Details**). The map itself is edited in a full-screen editor you reach with **Edit map**.
 
 ## Key ideas
 
 | Term | Meaning |
 | --- | --- |
-| Overview / Map | The two tabs of every place. The Overview lists the rooms (add, reorder and set ambience right there), the ways out and the prepared material; the Map tab shows the map. There is no separate editing state. |
-| Edit map | The gilt button at the top-right of the Map tab. It opens the full-screen map editor and comes back to the Map tab when you press the back link. |
+| Table and card | The site's plan is the map you see; its rooms and prepared material are under **Here** in the details card and its ways out under **Travel**. There is no separate editing state. |
+| Edit map | The button in the toolbar under the map. It opens the full-screen map editor and comes back to the site when you press the back link. |
 | Explore | The **Explore** button opens the Play screen for the site: the party's tokens walk the map, with the rooms listed on the left and the room ahead on the right. The same screen runs a fight when one starts. |
 | The map stack | A site's map is up to three independent layers: the **Base image** (a scan, photo, or AI-styled render), the **Drawing** (a Cartographer map, shown as a transparent bake so the Base image shows through where nothing's painted), and the **Zoning** (the rooms, doors and zones traced on top). Any layer can be empty. |
 | Room / Grounds | An ordinary child of a site, typed Room (or, on a Wilds site, Grounds). Listed and ordered in the Rooms panel, and optionally traced as a shape on the map. |
@@ -28,7 +28,7 @@ Set its **Type** to Building, Dungeon, Store, Tavern, Inn or Wilds in the locati
 
 ## Building the map: Base image, Drawing and Zoning
 
-Open the **Map** tab of a site and press **Edit map**. A site with no map yet shows a card instead, with **Draw one**, **Bring a map** and **Blank grid**; each opens the same full-screen editor. Three tabs at the top of the editor switch between the map's layers, bottom-up: **Base image** (key 1), **Drawing** (key 2) and **Zoning** (key 3).
+Select the site and press **Edit map** in the toolbar under its plan. A site with no map yet offers **Draw**, **Bring a map** and **Blank grid** above the toolbar; each opens the same full-screen editor. Three tabs at the top of the editor switch between the map's layers, bottom-up: **Base image** (key 1), **Drawing** (key 2) and **Zoning** (key 3).
 
 1. **Base image**: a scan, screenshot or render. **Upload** (or **Replace**) adds it, and **Line up the grid** lays an amber grid over it: drag the grid to move it, use the arrow keys to nudge it a pixel, type how many squares fit across (the squares down follow from the picture's shape), or draw a box over one square and let the rest follow. Press **Done** to keep it or **Cancel** to drop it. Until the grid is lined up, rooms can't be traced onto the picture. Once it is, **Trace the walls** takes you to the Angled wall tool to draw over the picture's walls (they start hidden, since the picture already shows them), and **Find walls in the picture** proposes the outlines of the building for you to keep or fix. **Remove** clears the picture and its grid. The same layer has a **This is a battle map, not a region** box: it no longer decides whether the map can be played, it only keeps a battle map out of the Atlas's geography zoom.
 2. **Drawing**: the editor's own canvas, with the painting tools described in [Cartographer: Overview](#cartographer-overview). The Drawing autosaves; there's no Save button, and the top bar says **Saved** once it has. The Map menu has **Style it with AI…** (see below) and **Export for another VTT**.
@@ -36,7 +36,7 @@ Open the **Map** tab of a site and press **Edit map**. A site with no map yet sh
 
 ### Bringing a map you already have
 
-**Bring a map** (on the card above, on **New map** in the Cartographer, or by dropping a file onto a place's Map tab) takes PNG, JPEG and WebP pictures, GIF, WebM and MP4 moving maps, and Universal VTT files (`.dd2vtt`, `.uvtt`, `.df2vtt`). It shows the picture with the grid laid on it, so you can line it up, and asks where it lives: a new place, or one you already have.
+**Bring a map** (offered on a place with no map, on **New map** in the Cartographer, or by dropping a file onto such a place's map) takes PNG, JPEG and WebP pictures, GIF, WebM and MP4 moving maps, and Universal VTT files (`.dd2vtt`, `.uvtt`, `.df2vtt`). It shows the picture with the grid laid on it, so you can line it up, and asks where it lives: a new place, or one you already have.
 
 - A grid size in the file name (`crypt_30x20.png`) is read for you.
 - **A moving map** plays on the device you added it on. The file is kept in that browser rather than uploaded, and everyone else (players, your other devices) sees a still of it. On another device the map says it doesn't have the file and lets you pick it.
@@ -70,7 +70,7 @@ Three ways to trace a room's shape once you're in the tool: drag-to-paint cells 
 
 ## Rooms (or Grounds)
 
-The **Rooms** panel (headed **Grounds** on a Wilds site) lists every room as a numbered row, in the order you set. It is always editable, on the Overview:
+The **Rooms** panel (headed **Grounds** on a Wilds site) lists every room as a numbered row, in the order you set. It is always editable, under **Here**:
 
 1. Type a name into the **Add a room…** box (on a Wilds site it reads **Add grounds…**) and press Enter (or click **Add**) to create one.
 2. Drag a row by its handle to reorder.
@@ -87,7 +87,7 @@ The result lands in the editor, not in the room: change anything you like, then 
 
 ## Ways out
 
-Every room has a **Ways out** section listing its doors. A site-wide view of the whole door graph is also available higher up the page. These lists read the doors; one that is not on the map yet says **not on the map** and offers **Place it**, which opens the editor on Zoning. Doors are added and edited in the editor's Zoning tab:
+Every room has a **Ways out** section listing its doors. The site's **Travel** tab also lists the whole door graph. These lists read the doors; one that is not on the map yet says **not on the map** and offers **Place it**, which opens the editor on Zoning. Doors are added and edited in the editor's Zoning tab:
 
 1. Pick the room or nested site to connect to, a **kind** (Door, Arch, Stair, Shaft, Portal), and an optional **label** (read-aloud text: "iron grille," "collapsed stair").
 2. Check **One-way**, **Starts locked** (and add a **lock note**: what opens it), or **Secret** as needed.
@@ -99,9 +99,9 @@ These three flags are what you authored in prep and stay editable as you revise 
 
 A site with more than one floor (a tower, a house with a cellar, a dungeon that goes down three storeys) is built as **levels**. The site itself is level 1: its own map, its own rooms. Every further floor is a place of its own filed under the site, with its own map and its own rooms, so each floor is drawn, styled with AI, traced and run on its own. That keeps every floor's map at the size it needs and lets the AI styler work on one floor at a time.
 
-**Adding a level.** In the editor, the level control in the top bar offers **Add a level** (or the **+** beside the list once there are several). It creates the next floor, named "Level 2", "Level 3" and so on (rename it whatever you like), and opens it ready to draw. On the Map tab, the levels list beside the map also offers **Draw level N** and **Clone this level**, which copies a level's floor plan, rooms and ways out, never its play state or loot.
+**Adding a level.** In the editor, the level control in the top bar offers **Add a level** (or the **+** beside the list once there are several). It creates the next floor, named "Level 2", "Level 3" and so on (rename it whatever you like), and opens it ready to draw. In the Atlas, the level button in the toolbar opens a list that also offers **Draw level N** and **Clone this level**, which copies a level's floor plan, rooms and ways out, never its play state or loot.
 
-**Moving between levels.** In the editor, pick a level from the same control; your drawing is saved before it switches. On the Map tab, click a level in the list beside the map. Whether a place is one of its parent's floors is set in its **Details**.
+**Moving between levels.** In the editor, pick a level from the same control; your drawing is saved before it switches. In the Atlas, open the level list from the toolbar and click a level. Whether a place is one of its parent's floors is set in its **Details**.
 
 **Stairs between levels.** Draw a stair where it stands on the floor plan. When you publish that floor, the review asks where each stair leads, and you pick the level. Stairs between two floors further down the stack show in the levels list's **Vertical ways out**.
 
@@ -121,7 +121,7 @@ Any location with a campaign, most often a room, can hold prepared loot in its *
 
 ## Exploring the site at the table
 
-Click **Explore** on a site in the Atlas (or on a beat staged there, see below) to open the Play screen, which fills the window. A back link in the top bar returns you to the site's Map tab, a chip says you are exploring, and **Start a fight** is always one click away. It opens **Who's in this fight?**: pick the creatures, then press **Start fight**.
+Click **Explore** on a site in the Atlas (or on a beat staged there, see below) to open the Play screen, which fills the window. A back link in the top bar returns you to the site in the Atlas, a chip says you are exploring, and **Start a fight** is always one click away. It opens **Who's in this fight?**: pick the creatures, then press **Start fight**.
 
 - **The map.** The party's tokens stand on the site's map, and the fog shows over what the party has not seen, translucent so you can still read the map. It is the same fog the fights on this map use. As the characters walk, what they can see lifts it, and in **Remembered** mode (Campaign Settings) it stays lifted. Your players see their own version on the table screen and their phones. Click a square and everyone moves together, keeping their order. Click one token to send it alone; press Esc, or **Move everyone** on the left, to bring the party back. The tokens remember where they stood, so a fight that starts here begins with everyone in place.
 - **Stepping into a room.** When the lead token walks into a room, the party is now in that room and it is recorded as Explored. Nothing asks you first. If a fight is prepared in that room and has not been run, a note appears at the top: *Ambush at the crypt is set here.* **Start fight** asks who rolls and who is surprised, then opens the fight on the Play screen; **Not now** dismisses it while the party stays in that room.
@@ -146,7 +146,7 @@ To check exactly what one character would see before a session, use the preview 
 > Line up the grid on the Picture before you try to trace anything on it: an image without a grid shows the map but refuses tracing, because there's no grid to trace onto yet.
 
 - A door with a region on only one side draws dashed: "leads nowhere yet." It resolves itself the moment you trace the far room; there's nothing to fix by hand.
-- The readiness meter on the Atlas pane (Mapped / Calibrated / Traced / Bound / Ways out) is a pre-session gap check, not a requirement: a site is fully runnable via its room list alone, traced or not.
+- The readiness meter in the details card (Mapped / Calibrated / Traced / Bound / Ways out) is a pre-session gap check, not a requirement: a site is fully runnable via its room list alone, traced or not.
 - Removing a site's Picture also clears its grid; a Drawing carries its own independent grid, so it isn't affected.
 - Cleared/Looted facts belong to the room, not to any one quest: a party returning on a different quest chain four sessions later still finds a looted vault looted.
 

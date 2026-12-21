@@ -1,0 +1,550 @@
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
+import { defineComponent, h } from "vue";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import AtlasMapBar from "./AtlasMapBar.vue";
+import AtlasTable from "./AtlasTable.vue";
+import { NO_INSETS } from "@/lib/locations/mapPose";
+import type { ResolvedMap } from "@/lib/locations/resolveMap";
+import { buildAtlasIndex } from "@/lib/locations/tree";
+import type { Location } from "@/types/location.types";
+
+interface World {
+  resolved: ResolvedMap;
+  row: Location | null;
+  lit?: { childId: string; exact: boolean };
+}
+const mocks = vi.hoisted(() => ({
+  world: new Map<string, unknown>(),
+  putPin: vi.fn(),
+  peek: vi.fn(),
+  push: vi.fn(),
+  bring: vi.fn(),
+  pins: [] as unknown[],
+  roads: [] as unknown[],
+}));
+
+vi.mock("@/composables/locations/useResolvedMap", async () => {
+  const { computed, ref } = await import("vue");
+  const { buildMapStack } = await import("@/lib/locations/mapStack");
+  const { standInStack } = await import("@/lib/locations/standIn");
+  return {
+    useResolvedMap: (place: { value: Location | null }) => {
+      const here = computed(() => (place.value ? (mocks.world.get(place.value.id) as World | undefined) : undefined));
+      const row = computed(() => here.value?.row ?? null);
+      return {
+        resolved: computed(() => here.value?.resolved ?? null),
+        mapPlace: row,
+        map: { shown: row, isWindow: ref(false), host: ref(null), failure: ref(null), writePins: vi.fn() },
+        stack: computed(() => (row.value ? buildMapStack(row.value) : standInStack())),
+        lit: computed(() => {
+          const lit = here.value?.lit;
+          return lit ? { kind: "pin", pin: { child_location_id: lit.childId }, exact: lit.exact } : null;
+        }),
+        putPin: mocks.putPin,
+        error: ref(null),
+      };
+    },
+  };
+});
+vi.mock("@/composables/locations/usePlaceMapPins", async () => {
+  const { ref } = await import("vue");
+  return { usePlaceMapPins: () => ({ pins: ref(mocks.pins), candidates: ref([]) }) };
+});
+vi.mock("@/composables/locations/useLocationRoads", async () => {
+  const { ref } = await import("vue");
+  return { useLocationRoads: () => ({ data: ref(mocks.roads) }) };
+});
+vi.mock("@/composables/locations/useLocationMapRegions", async () => {
+  const { ref } = await import("vue");
+  return { useLocationMapRegions: () => ({ data: ref([]) }) };
+});
+vi.mock("@/composables/locations/useSiteMapLayers", async () => {
+  const { ref } = await import("vue");
+  const counts = { trap: 0, feature: 0, secret_feature: 0, puzzle: 0, encounter: 0, loot: 0 };
+  return {
+    useSiteMapLayers: () => ({
+      siteDoors: ref([]), preparedMarks: ref([]), preparedCounts: ref(counts), roomState: ref(new Map()),
+      hasRoomFacts: ref(false), nestedSiteIds: ref(new Set()), layerCounts: ref({ spaces: 0, ways: 0, zones: 0, prepared: 0 }),
+    }),
+  };
+});
+vi.mock("@/composables/locations/useSiteStructure", async () => {
+  const { ref } = await import("vue");
+  return { useSiteStructure: () => ({ doors: ref([]) }) };
+});
+vi.mock("@/composables/locations/useLocations", async () => {
+  const { ref } = await import("vue");
+  return { useLocation: () => ({ data: ref(null) }), useUpdateLocation: () => ({ mutateAsync: vi.fn() }) };
+});
+vi.mock("@/composables/locations/useNoMapActions", async () => {
+  const { ref } = await import("vue");
+  return {
+    useNoMapActions: () => ({
+      busy: ref(false), isSite: ref(false), offersRoll: ref(false), windowHost: ref(null), bring: mocks.bring,
+    }),
+  };
+});
+/** A measured width for the table, for the tests about narrow maps; unset, the DOM's own (unmeasured). */
+const measured = vi.hoisted(() => ({ width: null as number | null }));
+vi.mock("@vueuse/core", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@vueuse/core")>();
+  const { ref } = await import("vue");
+  return {
+    ...actual,
+    useElementSize: (...args: Parameters<typeof actual.useElementSize>) =>
+      measured.width === null ? actual.useElementSize(...args) : { width: ref(measured.width), height: ref(600), stop: () => {} },
+  };
+});
+
+vi.mock("vue-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("vue-router")>()),
+  useRouter: () => ({ push: mocks.push }),
+}));
+vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: vi.fn(), fromError: String }) }));
+vi.mock("@/mapwright/public/usePlaceMap", () => ({
+  peekWindow: mocks.peek,
+  shownView: (of: { map_recipe?: unknown }) => (of.map_recipe ? {} : null),
+  windowZoom: vi.fn(),
+}));
+
+const MapFrameStub = defineComponent({
+  name: "MapFrame",
+  props: { focus: { type: Object, default: null }, rest: { type: String, default: "cover" } },
+  emits: ["tap", "container-click"],
+  setup(_p, { slots, expose }) {
+    expose({
+      // The picture covers 0..100 of the frame: a tap beyond it is beside the map.
+      contentBox: () => ({ x: 0, y: 0, width: 100, height: 100 }),
+      toImageFraction: (x: number, y: number) => ({ x: Math.min(1, x / 100), y: Math.min(1, y / 100) }),
+      swallowClick: vi.fn(),
+      imageNaturalWidth: 1000,
+      imageNaturalHeight: 1000,
+      scale: 1,
+    });
+    return () => h("div", slots.default?.());
+  },
+});
+// A table left mounted keeps its Escape binding, and would answer for the next test's table.
+enableAutoUnmount(afterEach);
+
+const PinsStub = defineComponent({
+  name: "MapPinsLayer",
+  inheritAttrs: false,
+  props: { mode: { type: String, default: "view" }, litId: { type: String, default: null } },
+  emits: ["pin-select", "pin-go", "pin-click"],
+  setup(_p, { expose }) {
+    expose({ handleTap: () => false, clearPinned: vi.fn() });
+    return () => h("div");
+  },
+});
+
+function place(over: Partial<Location> & { id: string }): Location {
+  return {
+    campaign_id: "c", parent_id: null, name: over.id, location_type: "city", map_pins: [], map_url: null,
+    grid_calibration: null, map_layer_url: null, map_layer_stand_url: null, map_layer_calibration: null,
+    plan_size: null, is_level: false, is_battle_map: false, map_scale: null, map_recipe: null, ...over,
+  } as Location;
+}
+const PIC = "https://x/p.png";
+const town = place({ id: "town", map_url: PIC });
+const inn = place({ id: "inn", name: "The Inn", location_type: "tavern", parent_id: "town" });
+const mill = place({ id: "mill", location_type: "tavern", parent_id: "town", map_url: "https://x/m.png" });
+const site = place({ id: "crypt", location_type: "dungeon", parent_id: "town", map_url: PIC });
+const moon = place({ id: "moon", location_type: "plane" });
+const quay = place({ id: "quay", location_type: "district", parent_id: "town" });
+const all = [town, inn, mill, site, moon, quay];
+
+const own = (row: Location): World => ({ resolved: { kind: "own", placeId: row.id }, row });
+const borrowed = (row: Location, over: Partial<World> & { canPin?: boolean } = {}): World => ({
+  resolved: { kind: "borrowed", hostId: row.id, lit: null, canPin: over.canPin ?? true },
+  row,
+  lit: over.lit,
+});
+const standin: World = { resolved: { kind: "standin" }, row: null };
+
+let wrapper: ReturnType<typeof mountTable> | null = null;
+function mountTable(at: Location) {
+  const w = mount(AtlasTable, {
+    props: { place: at, index: buildAtlasIndex(all), free: NO_INSETS },
+    global: {
+      stubs: {
+        MapFrame: MapFrameStub, MapPinsLayer: PinsStub, MapRegionsLayer: true, MapPreparedLayer: true,
+        MapRoadsLayer: true, MapMeasureLayer: true, MapMeasurePanel: true, AtlasGridLineUp: true,
+        AtlasMapZoom: true, AtlasMapMenu: true, SiteRoomCard: true, SiteLevelsColumn: true,
+      },
+    },
+  });
+  wrapper = w;
+  return w;
+}
+type Table = ReturnType<typeof mountTable>;
+const bar = (w: Table) => w.findComponent(AtlasMapBar);
+const tap = async (w: Table, x = 50, y = 50) => {
+  w.findComponent(MapFrameStub).vm.$emit("tap", null, x, y);
+  await flushPromises();
+};
+const offer = (w: Table) => w.findComponent({ name: "AtlasMapOffer" });
+const chooseTool = async (w: Table, tool: string | null) => {
+  bar(w).vm.$emit("update:tool", tool);
+  await flushPromises();
+};
+
+beforeEach(() => {
+  localStorage.clear();
+  setActivePinia(createPinia());
+  mocks.world.clear();
+  mocks.world.set("town", own(town));
+  mocks.world.set("mill", own(mill));
+  mocks.world.set("crypt", own(site));
+  mocks.world.set("inn", borrowed(town));
+  mocks.world.set("moon", standin);
+  mocks.world.set("quay", borrowed(town));
+  mocks.putPin.mockReset().mockResolvedValue(undefined);
+  mocks.push.mockReset();
+  mocks.peek.mockReset();
+  mocks.bring.mockReset();
+  mocks.pins = [];
+  mocks.roads = [];
+});
+afterEach(() => {
+  wrapper?.unmount();
+  wrapper = null;
+  vi.useRealTimers();
+});
+
+describe("the map bar by the map on screen", () => {
+  const flags = (w: Table) => {
+    const p = bar(w).props();
+    return {
+      editMap: p.editMap, explore: p.explore, measure: p.measure, grid: p.grid, pins: p.pins, menu: p.menuFor !== null,
+    };
+  };
+  const none = { editMap: false, explore: false, measure: false, grid: false, pins: false, menu: false };
+
+  it.each([
+    // Bug: a town losing a tool, or gaining the editor button that only a site's plan has.
+    ["a town's own map", town, { ...none, measure: true, grid: true, pins: true, menu: true }],
+    // Bug: Pins, Grid or the Map menu offered on a borrowed map would write on the parent's picture as if the place's own.
+    ["a borrowed map", quay, { ...none, measure: true }],
+    // Bug: anything but zoom on the stand-in offers a write on a map that is nobody's.
+    ["the stand-in", moon, none],
+    // Bug: a site without Edit map has no way into its plan; with the four tools it would edit a plan in place.
+    ["a site's own plan", site, { ...none, editMap: true, explore: true }],
+  ])("%s", (_name, at, expected) => {
+    expect(flags(mountTable(at))).toEqual(expected);
+  });
+
+  it("keeps Explore on a site whose map is borrowed (bug: a site with no plan could not be explored)", () => {
+    mocks.world.set("crypt", borrowed(town));
+    expect(flags(mountTable(site))).toEqual({ ...none, explore: true, measure: true });
+  });
+
+  it("offers no editor on a plan borrowed from the site above (bug: Edit map on a room opening its parent's plan)", () => {
+    mocks.world.set("quay", borrowed(site));
+    expect(flags(mountTable(quay))).toEqual(none);
+  });
+
+  it("opens a site's editor on the layer its plan is made of", () => {
+    const w = mountTable(site);
+    bar(w).vm.$emit("editMap");
+    expect(mocks.push).toHaveBeenCalledWith("/locations/crypt/map?layer=base");
+  });
+});
+
+describe("the offer on a borrowed map", () => {
+  it("closes for this place only, and the bar brings it back (bug: the ✕ silencing the whole Atlas)", async () => {
+    mocks.world.set("mill", borrowed(town));
+    const w = mountTable(inn);
+    expect(offer(w).exists()).toBe(true);
+    offer(w).vm.$emit("close");
+    await flushPromises();
+    expect(offer(w).exists()).toBe(false);
+    expect(bar(w).props("noOwnMap")).toBe(true);
+    await w.setProps({ place: mill });
+    expect(offer(w).exists()).toBe(true);
+    await w.setProps({ place: inn });
+    bar(w).vm.$emit("reopenOffer");
+    await flushPromises();
+    expect(offer(w).exists()).toBe(true);
+  });
+
+  it("Skip closes it the same way (bug: Skip silencing the whole Atlas)", async () => {
+    mocks.world.set("mill", borrowed(town));
+    const w = mountTable(inn);
+    offer(w).vm.$emit("skip");
+    await flushPromises();
+    expect(offer(w).exists()).toBe(false);
+    await w.setProps({ place: mill });
+    expect(offer(w).exists()).toBe(true);
+  });
+
+  it("a tap on the map puts the unpinned place there", async () => {
+    const w = mountTable(inn);
+    await tap(w, 25, 75);
+    expect(mocks.putPin).toHaveBeenCalledWith({ x: 0.25, y: 0.75 });
+  });
+
+  it.each([
+    ["beside the picture (bug: a pin clamped to the edge of the map)", inn, 150, 50, null],
+    ["on the stand-in (bug: a write on a map that is nobody's)", moon, 50, 50, null],
+    ["while measuring (bug: a waypoint also pinning the place)", inn, 50, 50, "measure"],
+  ])("does not pin on a tap %s", async (_name, at, x, y, tool) => {
+    const w = mountTable(at);
+    if (tool) await chooseTool(w, tool);
+    await tap(w, x, y);
+    expect(mocks.putPin).not.toHaveBeenCalled();
+  });
+
+  it("does not pin once the offer is closed (bug: a stray tap moving a pin nobody asked for)", async () => {
+    const w = mountTable(inn);
+    offer(w).vm.$emit("close");
+    await tap(w);
+    expect(mocks.putPin).not.toHaveBeenCalled();
+  });
+
+  it("shows the ghost pin under the pointer, and none while measuring (bug: a waypoint tap promising a pin)", async () => {
+    const w = mountTable(inn);
+    const move = () => w.get(".isolate").trigger("pointermove", { clientX: 10, clientY: 10 });
+    await move();
+    expect(w.find('[data-testid="ghost-pin"]').exists()).toBe(true);
+    await chooseTool(w, "measure");
+    await move();
+    expect(w.find('[data-testid="ghost-pin"]').exists()).toBe(false);
+  });
+
+  it("an exactly pinned place moves only after Move the pin", async () => {
+    mocks.world.set("inn", borrowed(town, { canPin: false, lit: { childId: "inn", exact: true } }));
+    const w = mountTable(inn);
+    expect(offer(w).props("form")).toBe("pinned");
+    await tap(w);
+    expect(mocks.putPin).not.toHaveBeenCalled();
+    offer(w).vm.$emit("movePin");
+    await tap(w);
+    expect(mocks.putPin).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("travel", () => {
+  it("Go there on a place with no map of its own selects it, without a zoom", () => {
+    const w = mountTable(town);
+    w.findComponent(PinsStub).vm.$emit("pin-go", "inn");
+    expect(w.emitted("select")).toEqual([["inn"]]);
+  });
+
+  it("zooms into a mapped place and selects it when the motion lands", async () => {
+    const w = mountTable(town);
+    w.findComponent(PinsStub).vm.$emit("pin-go", "mill");
+    await flushPromises();
+    expect(w.emitted("select")).toBeUndefined();
+    w.findComponent({ name: "AtlasMapZoom" }).vm.$emit("done");
+    expect(w.emitted("select")).toEqual([["mill"]]);
+  });
+
+  it("drops a zoom when the DM goes elsewhere mid-flight (bug: the overlay stuck over another place)", async () => {
+    const w = mountTable(town);
+    w.findComponent(PinsStub).vm.$emit("pin-go", "mill");
+    await flushPromises();
+    await w.setProps({ place: moon });
+    expect(w.findComponent({ name: "AtlasMapZoom" }).exists()).toBe(false);
+  });
+
+  it("draws a window before zooming into it, at its own ground and ratio", async () => {
+    // Bug: a window child, having no picture of its own, selected with no zoom, or zoomed at the pin ratio.
+    mocks.peek.mockResolvedValue({ url: "blob:w", at: { x: 0.25, y: 0.5 }, scale: 3 });
+    mocks.world.set("town", own({ ...town, map_recipe: { maker: "town" } }));
+    const w = mountTable(town);
+    w.findComponent(PinsStub).vm.$emit("pin-go", "inn");
+    await flushPromises();
+    expect(w.findComponent({ name: "AtlasMapZoom" }).props("plan")).toMatchObject({ origin: "25% 50%", scale: 3 });
+  });
+
+  it("a pin click while pins are edited neither travels nor selects (bug: a pin could not be dragged)", async () => {
+    const w = mountTable(town);
+    await chooseTool(w, "pins");
+    expect(w.findComponent(PinsStub).props("mode")).toBe("edit");
+    w.findComponent(PinsStub).vm.$emit("pin-click", "mill");
+    await flushPromises();
+    expect(w.emitted("select")).toBeUndefined();
+  });
+
+  it("drops the measure tool when the place changes (bug: a route carried to another map)", async () => {
+    const w = mountTable(town);
+    await chooseTool(w, "measure");
+    expect(w.findComponent({ name: "MapMeasurePanel" }).exists()).toBe(true);
+    await w.setProps({ place: mill });
+    expect(w.findComponent({ name: "MapMeasurePanel" }).exists()).toBe(false);
+    expect(bar(w).props("tool")).toBeNull();
+  });
+
+  it("gives the map back when the picture being lined up goes", async () => {
+    const w = mountTable(town);
+    await chooseTool(w, "grid");
+    expect(w.findComponent({ name: "AtlasGridLineUp" }).exists()).toBe(true);
+    // The same place, its picture removed from another tab.
+    const drawn = { ...town, map_url: null, map_layer_url: "https://x/d.png" };
+    mocks.world.set("town", own(drawn));
+    await w.setProps({ place: drawn });
+    expect(w.findComponent({ name: "AtlasGridLineUp" }).exists()).toBe(false);
+    expect(bar(w).props("tool")).toBeNull();
+  });
+});
+
+// Bug: a window's drawn picture offered to the grid tool, which would calibrate a picture the place does not store.
+it("offers no grid on a window, whose picture is not the place's own", () => {
+  mocks.world.set("town", own({ ...town, map_url: "blob:drawn" }));
+  expect(bar(mountTable({ ...town, map_url: null })).props("grid")).toBe(false);
+});
+
+describe("measuring", () => {
+  const pin = { child_location_id: "mill", child_name: "mill", child_type: "tavern", child_image_url: null, x: 0.2, y: 0.3, visible_to_players: true };
+  const route = (w: Table) => w.findComponent({ name: "MapMeasureLayer" }).props("points");
+
+  // Bug: a tap while measuring travelling, or a waypoint beside the pin it was meant for.
+  it("lays a waypoint at the tapped spot, snapped to a pin's own spot and named", async () => {
+    mocks.pins = [pin];
+    const w = mountTable(town);
+    await chooseTool(w, "measure");
+    await tap(w, 50, 25);
+    const onPin = document.createElement("div");
+    onPin.dataset.pinId = "mill";
+    w.findComponent(MapFrameStub).vm.$emit("tap", onPin, 90, 90);
+    await flushPromises();
+    expect(route(w)).toEqual([
+      { x: 0.5, y: 0.25, pin: null },
+      { x: 0.2, y: 0.3, pin: { id: "mill", name: "mill" } },
+    ]);
+  });
+
+  it("leaves a tap on a button to the button (bug: a zoom press dropping a waypoint)", async () => {
+    const w = mountTable(town);
+    await chooseTool(w, "measure");
+    w.findComponent(MapFrameStub).vm.$emit("tap", document.createElement("button"), 50, 50);
+    await flushPromises();
+    expect(route(w)).toEqual([]);
+  });
+
+  it("closes its panel when another tool is picked (bug: two tools on at once)", async () => {
+    const w = mountTable(town);
+    await chooseTool(w, "measure");
+    await chooseTool(w, "pins");
+    expect(w.findComponent({ name: "MapMeasurePanel" }).exists()).toBe(false);
+  });
+});
+
+describe("beside the notice boards", () => {
+  // Bug: the breadcrumb lying under the folded details slip.
+  it("draws no breadcrumb when told not to", async () => {
+    const w = mountTable(town);
+    await flushPromises();
+    expect(w.findComponent({ name: "AtlasCrumbSlip" }).exists()).toBe(true);
+    await w.setProps({ crumb: false });
+    expect(w.findComponent({ name: "AtlasCrumbSlip" }).exists()).toBe(false);
+  });
+});
+
+describe("a free map too narrow for the breadcrumb", () => {
+  afterEach(() => {
+    measured.width = null;
+  });
+  // Bug: beside the writing card the breadcrumb was squeezed to a bare arrow over the Places slip.
+  it("drops it", async () => {
+    mocks.world.set("town", own(town));
+    measured.width = 300;
+    const w = mountTable(town);
+    await flushPromises();
+    expect(w.findComponent({ name: "AtlasCrumbSlip" }).exists()).toBe(false);
+  });
+});
+
+describe("leaving the Pins tool", () => {
+  it("is what Escape does (bug: no way out from the keyboard)", async () => {
+    const w = mountTable(town);
+    await chooseTool(w, "pins");
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await flushPromises();
+    expect(bar(w).props("tool")).toBeNull();
+    expect(w.findComponent(PinsStub).props("mode")).toBe("view");
+  });
+});
+
+describe("a room on a site's plan", () => {
+  const nave = place({ id: "nave", location_type: "room", parent_id: "crypt" });
+
+  // Bug: a click on a room diving straight into it, or the card's "Open the room" doing nothing.
+  it("opens its card on a click, and travels from the card", async () => {
+    const w = mount(AtlasTable, {
+      props: { place: site, index: buildAtlasIndex([...all, nave]), free: NO_INSETS },
+      global: {
+        stubs: {
+          MapFrame: MapFrameStub, MapPinsLayer: PinsStub, MapRegionsLayer: true, MapPreparedLayer: true,
+          MapRoadsLayer: true, MapMeasureLayer: true, AtlasMapZoom: true, SiteRoomCard: true,
+        },
+      },
+    });
+    wrapper = w as unknown as Table;
+    w.findComponent({ name: "MapRegionsLayer" }).vm.$emit("descend", "nave");
+    await flushPromises();
+    const card = w.findComponent({ name: "SiteRoomCard" });
+    expect(card.props("room").id).toBe("nave");
+    expect(w.emitted("select")).toBeUndefined();
+
+    card.vm.$emit("open", "nave");
+    await flushPromises();
+    expect(w.findComponent({ name: "SiteRoomCard" }).exists()).toBe(false);
+    expect(w.emitted("select")).toEqual([["nave"]]);
+  });
+});
+
+describe("aiming", () => {
+  const pin = { child_location_id: "mill", child_name: "mill", child_type: "tavern", child_image_url: null, x: 0.2, y: 0.3, visible_to_players: true };
+
+  it("centres a picked pin only after the double tap window (bug: the second tap missing a pin that moved)", async () => {
+    vi.useFakeTimers();
+    mocks.pins = [pin];
+    const w = mountTable(town);
+    w.findComponent(PinsStub).vm.$emit("pin-select", "mill");
+    await vi.advanceTimersByTimeAsync(300);
+    expect(w.findComponent(MapFrameStub).props("focus")).toBeNull();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(w.findComponent(MapFrameStub).props("focus")).toEqual({ x: 0.2, y: 0.3 });
+  });
+});
+
+// #1222: a town's map draws the roads it knows between its pins; a site has rooms, not towns.
+describe("roads", () => {
+  const pin = (id: string, x: number) => ({ child_location_id: id, child_name: id, child_type: "city", child_image_url: null, x, y: 0.5, visible_to_players: true });
+  const road = { id: "r", from_location_id: "a", to_location_id: "b", distance: 40, hours: null, unit: "mi", name: "", going: "road", roll_table_id: null, terrain: "road" };
+
+  it.each([["a town", town, 1], ["a site", site, 0]])("%s draws %s", (_name, at, count) => {
+    mocks.pins = [pin("a", 0.1), pin("b", 0.9)];
+    mocks.roads = [road];
+    expect(mountTable(at).findComponent({ name: "MapRoadsLayer" }).props("lines")).toHaveLength(count);
+  });
+});
+
+describe("dropping a file", () => {
+  const drop = (w: Table) => w.get(".isolate").trigger("drop", { dataTransfer: { files: [new File(["x"], "a.png")] } });
+
+  it("brings it for a place with no map of its own", async () => {
+    await drop(mountTable(inn));
+    expect(mocks.bring).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing for a drop with no file in it", async () => {
+    await mountTable(inn).get(".isolate").trigger("drop", { dataTransfer: { files: [] } });
+    expect(mocks.bring).not.toHaveBeenCalled();
+  });
+
+  it("is ignored over a place's own map (bug: a drop replacing where the DM did not mean to)", async () => {
+    await drop(mountTable(town));
+    expect(mocks.bring).not.toHaveBeenCalled();
+  });
+});
+
+it("keeps the last map up while the next place is being read (bug: an empty table between places)", async () => {
+  const w = mountTable(town);
+  // Nothing is known of this place yet.
+  await w.setProps({ place: place({ id: "unread", parent_id: "town" }) });
+  expect(w.findComponent(MapFrameStub).exists()).toBe(true);
+});

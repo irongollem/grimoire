@@ -1,6 +1,7 @@
 import type { CellKey } from "@/types/dungeonMap.types";
 import type { GridCalibration, Location, MapPin } from "@/types/location.types";
 import { cellRectInImageFractions } from "./gridCalibration";
+import type { Point, Size } from "./mapPose";
 import { buildMapStack, hasAnyMapLayer } from "./mapStack";
 import type { MapStack, MapStackSource } from "./mapStack";
 
@@ -100,6 +101,8 @@ export interface ZoomPlan {
    * directions, which is what makes them reverses of each other.
    */
   origin: string;
+  /** The same point as image fractions, for a filled table, where a map's box is not the frame's. */
+  anchor: Point;
   /** The location to select once the motion lands. */
   targetId: string;
   /** How far the parent is magnified at the hand-over, where the child's ground is known (a window). */
@@ -142,6 +145,12 @@ function pct(fraction: number): number {
 /** Centre, used when the parent has no pin for this child to anchor on. */
 const CENTRE_ORIGIN = "50% 50%";
 
+/** An origin string (`pinOrigin`, `regionOrigin`) as image fractions, held inside the image. */
+function originFraction(origin: string): Point {
+  const [x = 50, y = 50] = origin.split(" ").map((part) => pct(Number.parseFloat(part) / 100) / 100);
+  return { x, y };
+}
+
 /** The child's pin on the parent's map — the anchor both directions share. */
 function anchorOrigin(parent: Pick<Location, "map_pins">, childId: string): string {
   const pin = parent.map_pins.find((p) => p.child_location_id === childId);
@@ -162,11 +171,13 @@ export function planDescent(
   scale?: number,
 ): ZoomPlan | null {
   if (!parent || !child || !canZoomBetween(parent, child)) return null;
+  const at = origin ?? anchorOrigin(parent, child.id);
   return {
     direction: "in",
     from: buildMapStack(parent),
     to: buildMapStack(child),
-    origin: origin ?? anchorOrigin(parent, child.id),
+    origin: at,
+    anchor: originFraction(at),
     targetId: child.id,
     scale,
   };
@@ -209,11 +220,13 @@ export function planAscent(
   scale?: number,
 ): ZoomPlan | null {
   if (!child || !parent || !canZoomBetween(parent, child)) return null;
+  const at = origin ?? anchorOrigin(parent, child.id);
   return {
     direction: "out",
     from: buildMapStack(child),
     to: buildMapStack(parent),
-    origin: origin ?? anchorOrigin(parent, child.id),
+    origin: at,
+    anchor: originFraction(at),
     targetId: parent.id,
     scale,
   };
@@ -228,18 +241,25 @@ export function planAscent(
  * to be ready. Resolves either way: a failed preload
  * should degrade to a slightly rougher transition, never to no navigation
  * at all.
+ *
+ * Resolves to the primary layer's natural size (a blank grid's synthetic one),
+ * or null when it could not be read.
  */
-export function preloadStack(stack: MapStack): Promise<void> {
+export async function preloadStack(stack: MapStack): Promise<Size | null> {
   const urls = [stack.picture?.url, stack.drawing?.url, stack.standing?.url].filter((url): url is string => !!url);
-  return Promise.all(urls.map(preloadOneImage)).then(() => undefined);
+  const sizes = await Promise.all(urls.map(preloadOneImage));
+  if (stack.primary) return sizes[urls.indexOf(stack.primary.url)] ?? null;
+  const blank = stack.blank;
+  return blank ? { width: blank.cols * blank.cellPx, height: blank.rows * blank.cellPx } : null;
 }
 
-function preloadOneImage(url: string): Promise<void> {
+function preloadOneImage(url: string): Promise<Size | null> {
   return new Promise((resolve) => {
     const img = new Image();
-    img.onload = () => resolve();
-    img.onerror = () => resolve();
+    const done = () => resolve(img.naturalWidth ? { width: img.naturalWidth, height: img.naturalHeight } : null);
+    img.onload = done;
+    img.onerror = () => resolve(null);
     img.src = url;
-    if (img.complete) resolve();
+    if (img.complete) done();
   });
 }

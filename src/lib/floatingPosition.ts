@@ -34,21 +34,22 @@ function clamp(value: number, min: number, max: number): number {
 
 /**
  * Position a floating panel of size `floating` relative to `trigger`, staying
- * inside `viewport` with `margin` breathing room. Right edges align by default;
+ * inside `viewport` with `margin` breathing room. Right edges align by default
+ * (`align: "center"` centres the panel on the trigger);
  * the panel opens below the trigger, flipping above when there is more room there.
  */
 export function computeAnchoredPosition(
   trigger: Rect,
   floating: { width: number; height: number },
   viewport: Viewport,
-  opts: { gap?: number; margin?: number } = {},
+  opts: { gap?: number; margin?: number; align?: "end" | "center" } = {},
 ): AnchoredPosition {
   const gap = opts.gap ?? 4;
   const margin = opts.margin ?? 8;
 
-  // Horizontal: align the panel's right edge to the trigger's, then clamp on-screen.
+  // Horizontal: place against the trigger, then clamp on-screen.
   const left = clamp(
-    trigger.right - floating.width,
+    opts.align === "center" ? trigger.left + (trigger.width - floating.width) / 2 : trigger.right - floating.width,
     margin,
     viewport.width - floating.width - margin,
   );

@@ -25,7 +25,6 @@
         :stack="mapStack"
         :pins="playerPins"
         :children="[]"
-        mode="view"
         :show-hidden-pins="false"
         :compact="!isFullSize"
         :shared-child-ids="sharedChildIds"

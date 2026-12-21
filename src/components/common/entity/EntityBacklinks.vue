@@ -1,6 +1,6 @@
 <template>
   <div ref="root" class="flex flex-col gap-2">
-    <h2 :class="headingClass">Mentioned in</h2>
+    <h2 v-if="!bare" :class="headingClass">Mentioned in</h2>
 
     <p v-if="!backlinks?.length" class="text-body text-muted-foreground italic">
       Not mentioned anywhere yet.
@@ -54,6 +54,7 @@ const {
   entityId,
   headingClass = "text-heading-sm font-bold text-foreground",
   lazy = false,
+  bare = false,
 } = defineProps<{
   entityId: string;
   /** Read the mentions only once this section scrolls into view, then keep
@@ -64,6 +65,8 @@ const {
   lazy?: boolean;
   /** The heading idiom of the sections it sits among, which differs per surface; the default is the Atlas place pane's. */
   headingClass?: string;
+  /** Leave the heading out, for a host that titles the section itself. */
+  bare?: boolean;
 }>();
 
 // A latch, not a mirror: once seen it stays read, so scrolling away and back

@@ -142,7 +142,7 @@
  * "Ways out" — named, directional, lockable doors between rooms in one site
  * (#785, epic #780). Mirrors `SiteRoomsPanel` / `LocationPlacements`' shape:
  * self-contained, always-editable, keyed off scalar props rather than a route
- * param so `AtlasPlacePane` can reuse one mounted instance across selections.
+ * param so the Atlas details card can reuse one mounted instance across selections.
  *
  * A door is stored once, directional (`from_location_id` -> `to_location_id`),
  * but this panel always creates it with `from_location_id` = the room it's

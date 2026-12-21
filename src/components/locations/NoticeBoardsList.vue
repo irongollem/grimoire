@@ -6,7 +6,8 @@
     :shown="filteredBoards"
     :item-key="boardKey"
     list-key="notice-boards"
-    search-placeholder="Search notice boards…"
+    :search-placeholder="inCard ? 'Search boards' : 'Search notice boards…'"
+    :columns="inCard ? 2 : undefined"
     no-match-text="No notice boards match your filter."
     empty-icon="Pin"
     empty-title="No notice boards yet"
@@ -23,6 +24,8 @@
         label="Clear"
         @click="locationsUi.resetNoticeBoardsFilters()"
       />
+      <!-- In the places card (design 13, frame 26) there is no page header to hold the layout switch. -->
+      <ListLayoutToggle v-if="inCard" v-model="layout" />
     </template>
     <template #card="{ item: board }">
       <!--
@@ -91,13 +94,18 @@ import type { NoticeBoard, NoticeBoardPin as PinRow } from "@/types/noticeBoard.
 import AppButton from "@/components/common/controls/AppButton.vue";
 import EntityGridCard from "@/components/common/entity/EntityGridCard.vue";
 import { useLowArt } from "@/composables/useLowArt";
+import ListLayoutToggle from "@/components/common/list/ListLayoutToggle.vue";
+import { useListLayout } from "@/composables/useListLayout";
 import EntityListRow from "@/components/common/entity/EntityListRow.vue";
 import NoticeBoardStateChip from "@/components/noticeBoard/NoticeBoardStateChip.vue";
 import NoticeBoardPin from "@/components/noticeBoard/NoticeBoardPin.vue";
 import NoticeBoardSurface from "@/components/noticeBoard/NoticeBoardSurface.vue";
 import DungeonCraftEntityGrid from "@/components/dungeon-features/DungeonCraftEntityGrid.vue";
 
+const { inCard = false } = defineProps<{ inCard?: boolean }>();
+
 const router = useRouter();
+const layout = useListLayout("notice-boards", "grid");
 const { lowArt } = useLowArt();
 const presented = usePresented();
 const isPresenting = (boardId: string) => presented.value?.kind === "noticeBoard" && presented.value.id === boardId;

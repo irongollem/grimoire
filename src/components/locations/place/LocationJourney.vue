@@ -2,6 +2,7 @@
   <!-- How far this place is from where the party stands and how long that takes: by road, or where no road joins
        the two, in a straight line on the map both are pinned on. Shown only when one of them can say. -->
   <div v-if="journey || blockedBySpace" class="flex flex-col gap-2 border border-border bg-card px-3 py-2.5" data-testid="location-journey">
+    <h3 class="text-body font-semibold text-foreground">From the party</h3>
     <!-- A portal has a time and no distance, and pace does not change it. -->
     <p v-if="journey && portalOnly" class="text-body text-foreground" data-testid="location-journey-portal">
       By portal from {{ journey.summary.from?.name }}, where the party is: <span class="font-semibold">{{ portalTime }}</span>.
@@ -73,6 +74,7 @@ import { rollOnTable, type RollTableRollResult } from "@/lib/rollTables/rollTabl
 import type { RollTable } from "@/types/rollTable.types";
 import { useAllLocations, useLocation } from "@/composables/locations/useLocations";
 import { useMapPictureSize } from "@/composables/locations/useMapPictureSize";
+import { usePlaceMap } from "@/mapwright/public/usePlaceMap";
 import { useLocationRoads } from "@/composables/locations/useLocationRoads";
 import { useTravel } from "@/composables/locations/useTravel";
 import { useParty } from "@/composables/party/useParty";
@@ -155,7 +157,9 @@ const shared = computed(() => {
   if (!partyAt.value || roads.data.value === undefined || ((byRoad.value !== null || spaceBetween.value) && !flies.value) || byId.value.size === 0) return null;
   return sharedMapOf(partyAt.value, locationId, parentOf);
 });
-const { data: mapPlace } = useLocation(() => (shared.value ? shared.value.mapId : null));
+const { data: sharedPlace } = useLocation(() => (shared.value ? shared.value.mapId : null));
+// The shared map as it is shown: a window's picture, pins and scale are drawn from the map it looks at.
+const { shown: mapPlace } = usePlaceMap(sharedPlace);
 const pictureSize = useMapPictureSize(() => (mapPlace.value ? (mapPlace.value.map_url ?? mapPlace.value.map_layer_url) : null));
 const byMap = computed(() => {
   const place = mapPlace.value;

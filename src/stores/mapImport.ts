@@ -2,9 +2,9 @@ import { defineStore } from "pinia";
 import { computed, shallowRef } from "vue";
 
 /**
- * The file on its way from "Start a map" (or a place's empty Map tab) to "Bring a map" (#1125, frames 05 and 06).
+ * The file on its way from "Start a map" (or a place with no map in the Atlas) to "Bring a map" (#1125, frames 05 and 06).
  * A File cannot ride in a route, so it waits here, in memory only: a reload loses it, and Bring then sends the DM
- * back to choose again. `targetPlaceId` is set when the drop landed on a place's own Map tab, which locks "Where it
+ * back to choose again. `targetPlaceId` is set when the drop landed on a place in the Atlas, which locks "Where it
  * lives" to that place.
  */
 export const useMapImportStore = defineStore("mapImport", () => {

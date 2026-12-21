@@ -17,11 +17,9 @@
  * `regions`/`calibration` arrive as props from the composite
  * (`LocationMap.vue`), keeping this a pure renderer + interaction layer.
  *
- * Read-only + click-to-navigate/descend (browse) and click-to-move-party
- * (run) ONLY, as of #884 S11 — tracing (paint/pen/template) and the door
- * tool both moved to `MapWorkbench`'s embedded Plan palette, which is the
- * ONLY place Build mode mounts now (`AtlasSiteMapMode.vue` no longer renders this component with editing affordances at all — Browse
- * and Run are the only two modes left here). This surface uses
+ * Read-only, click-to-navigate and click-to-move-party. Tracing
+ * (paint/pen/template) and the door tool live in `MapWorkbench`'s embedded
+ * Plan palette, not here. This surface uses
  * `useRegionNavPointer`, the read/navigate half of what `useRegionPointer`
  * used to be alone — that composable still exists for the Cartographer's
  * Plan canvas (`usePlanCanvasTools.ts`), which still traces, but this

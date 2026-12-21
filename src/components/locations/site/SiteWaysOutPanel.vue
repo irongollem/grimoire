@@ -1,7 +1,7 @@
 <template>
   <section class="flex flex-col gap-3" :aria-label="verticalOnly ? 'Vertical ways out' : 'Ways out'">
     <!-- `hideHeader` for a caller that already renders its own section
-         heading (`LocationDetailSections`'s "Ways out" `h2`) — a second
+         heading (the Travel tab's "Ways out") — a second
          "Ways out" title right beneath the first read as a mistake, not
          emphasis. -->
     <header v-if="!hideHeader" class="flex items-center gap-2">
@@ -244,12 +244,12 @@ const { siteId, spaces, verticalOnly = false, hideHeader = false, editable = fal
   /** Renders the frame-06 "Vertical ways out" variant: filtered, read-only,
    *  no add form — for a levels rail to mount. */
   verticalOnly?: boolean;
-  /** Suppresses the icon+title+count header — for a caller (`LocationDetailSections`)
+  /** Suppresses the icon+title+count header — for a caller (the Travel tab)
    *  that already renders its own "Ways out" section heading above this. */
   hideHeader?: boolean;
   /** Which surface this is mounted on (#1125), not a mode: the editor's Plan
    *  drawer passes true and gets the add form, expand-to-edit and remove; the
-   *  Overview and the map's aside read the same list without them. The row's
+   *  levels rail reads the same list without them. The row's
    *  own badges (secret/locked/kind) read as facts on both. */
   editable?: boolean;
 }>();

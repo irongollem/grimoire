@@ -4,7 +4,7 @@ section: World Building
 section_order: 2
 order: 0
 summary: Chart your world as a tree of places, from a whole plane down to a single room, with maps, pins and per-player visibility at every level.
-keywords: atlas, locations, places, map, hierarchy, world, region, city, town, dungeon, pin, tree, scale rail, measure, distance, travel time, route, road, roads, journey, set out, travel, party position, rations, explored, cleared, looted, loot, reveal, populate
+keywords: atlas, locations, places, map, hierarchy, world, region, city, town, dungeon, pin, tree, stand-in, measure, distance, travel time, route, road, roads, journey, set out, travel, party position, rations, explored, cleared, looted, loot, reveal, populate
 ---
 
 The Atlas is Grimoire's location system: every place in your world, nested as deep as you like, each with its own description, art, map and player-visibility rules. Find it under **World → Atlas** in the sidebar (`/locations`). A location that can hold rooms and a floor plan (a building, dungeon, store, tavern, inn or wilds) is called a **site**; running one at the table has its own page, [Sites: Maps, Rooms & Running a Dungeon](#sites-maps-rooms-running-a-dungeon).
@@ -14,7 +14,7 @@ The Atlas is Grimoire's location system: every place in your world, nested as de
 | Term | Meaning |
 | --- | --- |
 | Hierarchy | Every location has one parent and any number of children. A location's `Type` also gives it a **tier** (cosmic, land, settlement, district, site, or interior) which decides what kind of map it gets and how its children sit on it. |
-| Scale rail | The six tiers shown as rungs beside a place's details, lit at the current tier and dimmed where your world has no content yet. |
+| The table | The map that fills the Atlas, with a card of places on one side and the card of one place on the other. |
 | Site | A building, dungeon, store, tavern, inn or wilds: the six types with a floor plan of their own (rooms, doors, traced regions). Everything else places its children with pins instead. |
 | Vague container | World, Plane, Continent, Region or Country: too broad to be a single map pin, so the Atlas pins straight through them to the nearest concrete place inside. |
 | Interior space | A Room or Grounds: bound to its site's floor plan rather than pinned on a map of its own. |
@@ -23,70 +23,88 @@ The Atlas is Grimoire's location system: every place in your world, nested as de
 
 The Atlas page has two tabs: **Places | Notice boards** (`/locations?tab=notice-boards`). Places is the tree described below; **Notice boards** lists the boards you have pinned for your players. See [Atlas: Notice Boards](#atlas-notice-boards). A place's own page has a **Notice boards here** line with **+ New notice board here**, which makes a board already hung at that place.
 
-## Browsing the tree
+## The map, the places and the details
 
-The Atlas is a two-pane explorer: a **location tree** on the left, and a **place pane** on the right showing whatever you've selected. Below a tablet width the two panes swap instead of sharing the screen: tap **All places** to go back to the tree.
+The Atlas is one map edge to edge. On it float two cards: **Places** on the left and the details of one place on the right. Fold either with its arrow and it becomes a small slip you can open again; the map centres in whatever space is left. On a narrow screen only one card may be open at a time, and on a phone or a tablet held upright the map sits on top with the cards under it. Opening Look up, the Familiar or Chat folds the details.
 
-- Click a row to select it; click its expander arrow to open or close its children without changing the selection.
-- The **collapse arrow** at the top of the tree column folds it out of the way (a thin rail with an arrow to bring it back): useful when you're working a site's map and want the width.
-- Search and the **Type** filter (top of the page) flatten the tree to a flat list of matches. If the tree is folded away, or you are reading a place on a phone, searching brings the list back; picking a match puts it away again.
+**The map you see.** A place with its own map shows it. A place without one shows the nearest map above it, with its own pin lit, and says so above the toolbar. If it has no pin there yet, it asks you to click where it stands (or **Skip**). Skip, and the cross on that note, close it for that place only; **No own map** on the toolbar brings it back. With no map anywhere above, a stand-in world is shown with the ways to get one: **Upload** or **Bring a map**, **Roll a map** (Beta, for towns and lands), and on a site **Draw** and **Blank grid**. You can also drop a picture on the map, or paste one. Nothing is stored on the stand-in until you add a map.
+
+**Getting around.**
+
+- Pick a place in the list and the map travels there.
+- Tap a pin to read that place in the details card without leaving the map. Its actions take you there.
+- The slip at the top names where you are; its arrow button goes up one level. When both ends have a map, going up or down plays a zoom.
+- The address bar remembers the place, so the Back button walks the places you visited.
+
+## The places card
+
+- Click a row to go to it; click its expander arrow to open or close its children without going anywhere. **Collapse all** closes every branch.
+- Search and the type filter flatten the tree to a list of matches. **Clear** resets them.
 - Matches are listed best first: a name that is exactly what you typed, then names that start with it, then names with a later word that starts with it, then names that contain it, then tag matches, and last the places that only mention it in their description or notes (those rows say "mentioned in its text"). Press **Enter** in the search box to open the first match.
 - A branch that is the only one at its level opens along with the branch above it, so you don't click through levels that hold one thing. If you have no branch open in a campaign and its top level has a single branch, it opens on arrival. You can close any of them again.
-- Coming back to the Atlas reopens the place you were last on in that campaign, unless you left it with **All places**. While no place is picked, the right side lists the places you opened recently.
-- Selecting a place is remembered in your browser's address bar, so the Back button walks the trail of places you've visited instead of leaving the Atlas.
+- Above the tree are the places you opened recently. Coming back to the Atlas reopens the last one in that campaign.
+- Drag the card's edge to make it wider or narrower.
 
-The place pane shows: a breadcrumb of clickable ancestors, the sigil, name and type badge, a "N quests staged here" note when a quest beat is waiting at this place or one of its rooms, the **scale rail**, then two tabs on every place: **Overview** (the full detail body first, then its children grouped by tier) and **Map** (its map, with four small buttons at the top right for measuring, lining up the grid, pins and the map image; a site shows a gilt **Edit map** button instead, which opens the full-screen map editor; a place with no map shows a card to start one. See Sites for site-tier places).
+## The details card
+
+The card shows the place's ancestors, its picture, name, type and tags, how many quests are staged there, and on a site what is still missing from its floor plan. Below that are four tabs:
+
+- **Read**: description, player summary, progress and your notes.
+- **Here**: the places inside it, rooms, the store, people, encounters, prepared material and loot.
+- **Travel**: ways out, roads and related places.
+- **Lore**: clues, habitat, connections and mentions.
+
+Long sections open one at a time, show the first five with **Show all**, and can be filtered. Empty sections are gathered into one line that offers to add something.
 
 Beside the name, each button does one job:
 
 | Button | What it is for |
 | --- | --- |
 | **Reveal** (the eye) | Who among the players sees this place, and which parts of it (see Sharing a location with players, below). |
-| **Present to the table** | Puts this place in front of the players who already have it, as a card on their screens, until you press **Stop** (a card stays on a phone until its player closes it). Greyed out until a player has the place. |
-| **Explore** | Sites only: run the place at the table, room by room. |
-| **Details** | What the place is: name, type, sigil, parent, tags, era, ambience, description, player summary. It saves as you type; **Done** closes it. |
+| **Present** | Puts this place in front of the players who already have it, as a card on their screens, until you press **Stop** (a card stays on a phone until its player closes it). Greyed out until a player has the place. |
+| **Ambience** | Plays or stops the place's ambient theme on your device. |
+| **Details** | What the place is: name, type, parent, tags, era, ambience, description, player summary. The card widens to write in; it saves as you type, and **Done** closes it. |
 
 ## Creating a location
 
-1. Click **New Location** (Atlas list page) or the **Add child…** box in a place's own Details.
+1. Open **New** at the top of the places card and choose **Place inside** the place you are on or **Place anywhere**, or use the **Add child…** box in a place's own Details.
 2. Set **Type**: one of 19 options (World, Plane, Continent, Region, Country, City, Town, Village, District, Building, Store, Tavern, Inn, Wilds, Room, Grounds, Dungeon, Wilderness, Other).
 3. Pick a **Parent Location**, or leave it top-level.
 4. Add a **Description** (rich text) and a **Player Summary**: a short plain-text line always shown to players who can see this place, even before you share the full description.
-5. Upload a **Sigil / Emblem** image if you like: it can be cropped with the focal-point control.
+5. Add a picture if you like (its arms, sign or front door) from the square in the details card: it can be cropped with the focal-point control. It is the place's identity, not its map.
 6. Set **Tags**, an optional **Era** (from/to year, the place greys out or hides outside that in-world range), and an **Ambient** theme label. The field opens a list of the labels on your ambient scenes and sounds, each showing what it would play, with **Listen** (plays on your device only). Pick one, type a new one, choose **Use the place above** to inherit from the nearest themed place it sits inside, or **Silence** to keep this place quiet on purpose. Opening a place plays nothing: its ambience plays when you press **Play ambience**, and on its own while the party is there during a session.
 7. **Scope** the location to the active campaign or make it general (available in every campaign): the same toggle every homebrew entity uses.
 8. Click **Create**. From then on, **Details** saves itself as you type.
 
 ## Generating a location with AI
 
-Click **Generate** on the Atlas list page to open the Familiar on the right with a place card. Describe the place in **What to make**, optionally constrain it with a **Location Type** and **Parent Location**, and switch on the location art or map sketch if you want the AI to produce art alongside the write-up. Generation runs in the background: you can close the Familiar and keep working. See [AI Generation & Credits](#ai-generation-credits) for how costs are shown and charged.
+With AI set to **Everything**, open **New** and choose **Generate a place** to open the Familiar on the right with a place card. Describe the place in **What to make**, optionally constrain it with a **Location Type** and **Parent Location**, and switch on the location art or map sketch if you want the AI to produce art alongside the write-up. Generation runs in the background: you can close the Familiar and keep working. See [AI Generation & Credits](#ai-generation-credits) for how costs are shown and charged.
 
-Below **Everything**, the Atlas toolbar shows **Tavern** and **Shop** instead. They open the cards that roll one for free, set in the place you have selected.
+**Tavern, from tables** and **Shop, from tables** are always in **New**. They open the cards that roll one for free, set in the place you have selected.
 
 ## Interactive maps and pins
 
-Open the **Map** tab. A place that is not a site edits its map right there, with four icon-only buttons at the top right of the map. Only one tool is on at a time; press its button again, or Esc, to leave it.
+The toolbar under the map holds its tools. A place that is not a site edits its map right there; only one tool is on at a time, and pressing its button again, or Esc, leaves it.
 
-- **Ruler** measures a route (see the next section).
-- **Hash** lines up the grid on the picture, in place: drag the grid over it, set how many squares fit across, then press **Done**. It shows only when the place has a picture.
-- **Pin** lets you place pins: drag one to move it, and each links to a direct child. Clicking a vague-container child's pin position instead offers the concrete places nested inside it, so a regional map can still pin individual towns. Each pin has its own **visible to players** flag, and every change saves as you make it. Whether players see the map at all is the **Map** switch in Reveal.
-- **Folder** opens the map image menu: **Replace image…**, **Remove image**, a note when the map is a moving one, and the **This is a battle map, not a region** box. A battle map is kept out of the player Atlas and offered to the battle map instead, and then the Map tab shows a card with **Edit battle map** and **Show it in the Atlas**. A battle map, like a site, edits in the full-screen Cartographer.
+- **Measure** measures a route (see the next section).
+- **Grid** lines up the grid on the picture, in place: drag the grid over it, set how many squares fit across, then press **Done**. It shows only when the place has a picture.
+- **Pins** lets you place pins: drag one to move it, and each links to a direct child. Clicking a vague-container child's pin position instead offers the concrete places nested inside it, so a regional map can still pin individual towns. Each pin has its own **visible to players** flag, and every change saves as you make it. Whether players see the map at all is the **Map** switch in Reveal.
+- **Map** opens the map image menu: **Replace image…**, **Remove image**, a note when the map is a moving one, and the **This is a battle map, not a region** box. A battle map is kept out of the player Atlas and offered to the battle map instead, and then the Atlas offers **Edit battle map** and **Show it in the Atlas**. A battle map, like a site, edits in the full-screen Cartographer (**Edit map**).
 
 A town or a land with no hand-made map can have one rolled for it, free and without AI: see [Rolled Maps: Towns and Lands](#rolled-maps-towns-and-lands).
 
-A site-tier place additionally shows traced room regions on the same map: see the Sites page.
+A site additionally shows traced room regions on the same map, with **Show** for its layers: see the Sites page.
 
-Descending into a child that also has its own map plays a zoom transition rather than a flat page change, and an **Up to `<parent>`** control on the map lets you rise the same way.
 
 ## Measuring a route and travel time
 
 A world, region or city map can tell you how far it is from one place to another and how long the walk takes. It needs a **scale** first.
 
-1. On the **Map** tab press the **ruler** at the top right of the map. Its panel opens under the map; with no scale yet, choose **Set scale**.
+1. Press **Measure** in the toolbar under the map. Its panel opens above the toolbar; with no scale yet, choose **Set scale**.
 2. Drag the two handles onto two places whose distance you know, type the distance, and pick **Miles** or **Kilometres**. Each map keeps its own unit. Press **Save Scale**. **Edit scale** in the panel changes it later, and **Clear scale** removes it.
 3. Tap the map to drop stops along your route. Tapping a pin snaps to that place, so a route from Waterdeep to Daggerford is just two taps. **Undo** removes the last stop and **Clear** starts over.
 
-The panel under the map shows the total distance and the travel time. Pick a **Slow**, **Normal** or **Fast** pace: the pace table is the one in the rulebook (24 miles a day at a normal pace, 30 fast, 18 slow, eight hours of travel to a day), and a fast pace costs −5 to passive Perception while a slow pace lets the party use Stealth. Press **Esc** or the close button to leave Measure.
+The panel shows the total distance and the travel time. Pick a **Slow**, **Normal** or **Fast** pace: the pace table is the one in the rulebook (24 miles a day at a normal pace, 30 fast, 18 slow, eight hours of travel to a day), and a fast pace costs −5 to passive Perception while a slow pace lets the party use Stealth. Press **Esc** or the close button to leave Measure.
 
 **Add to calendar** opens a new travel event already filled in: it starts on the campaign's current in-world day, runs for as many days as the trip takes, links the destination, and puts the party members standing at the starting place on the road. You can change anything before saving. Routes are not kept; the calendar event is the record of the trip.
 
@@ -94,16 +112,16 @@ Measuring is for places that use pins. A building or dungeon is measured in feet
 
 ## Sharing a location with players
 
-Click the reveal control (the eye icon) beside any place, in the tree row or the place pane, to open its sharing panel without leaving where you are:
+Click **Reveal** (the eye) in the details card to open the place's sharing panel without leaving where you are:
 
 - **Who**: pick specific party members, or share with everyone.
 - **What**: four independent toggles: **Full description**, **People here** (linked NPCs), **Map** (only offered when this place has a shareable map that isn't a battle map), and **Wares** (store/tavern/inn only).
 
 The **Player Summary** (written in Details) is always shown to anyone who can see the place at all, regardless of the toggles above. Reveal is the only place these switches live.
 
-## What the Overview holds
+## What a place holds
 
-Below the description, a place's **Overview** gathers what the place is carrying right now. Only the parts that apply to the place show.
+The details card's tabs gather what the place is carrying right now. Only the parts that apply to the place show.
 
 - **Progress**: three buttons, **Explored**, **Cleared** and **Looted**. A press marks the place; press it again to take it back. Quests can react to these marks, and a place you walk the party into is marked Explored for you.
 - **Loot**: what is waiting in the place. **Add loot** prepares an entry, and a drop sends it to the party's chat.
@@ -128,7 +146,7 @@ A road joins two places and says how far it is, the way a book writes "Neverwint
 
 A road shows on both of its places. When both ends are pinned on one map with a scale, the form offers the map's straight-line distance with **Use it**, but the figure you type is the one that is kept. A road cannot be edited: remove it with the bin icon and add it again.
 
-**From where the party stands.** When the party's place is joined to this one by roads, the Overview says how far it is, the places the way passes and how long it takes: "145 mi from Luskan, where the party is, by way of Neverwinter". With no road between them it measures a straight line on the map both lie on, when that map has a scale. You can pick the **Slow**, **Normal** or **Fast** pace and how the party travels (on foot, mounted, by sled, ship or air). Then:
+**From where the party stands.** When the party's place is joined to this one by roads, the **Travel** tab says how far it is, the places the way passes and how long it takes: "145 mi from Luskan, where the party is, by way of Neverwinter". With no road between them it measures a straight line on the map both lie on, when that map has a scale. You can pick the **Slow**, **Normal** or **Fast** pace and how the party travels (on foot, mounted, by sled, ship or air). Then:
 
 - **Add to calendar** opens a travel event already filled in, as it does after measuring a route.
 - **Set out** makes the journey in one go. In the **Set out for** dialog, untick anyone staying behind under **Who goes**, and press **Set out**: the travellers move to the place, the campaign's party place follows, and the calendar date moves on by the days the trip takes. A message afterwards has **Undo**.
@@ -139,15 +157,15 @@ Players see **Roads from here** read-only on places they can see, and only to pl
 
 ## Stores, taverns and inns
 
-These three types get an **Inventory** section: add items from your Vault with quantities and optional prices, and restock directly from the place in the Atlas without opening its Details. Link a **Proprietor** NPC to put a face on the vendor: it's used as the sender name on in-chat vendor offers.
+These three types get a store under **Here**: add items from your Vault with quantities and optional prices, and restock directly from the place in the Atlas without opening its Details. Link a **Proprietor** NPC to put a face on the vendor: it's used as the sender name on in-chat vendor offers.
 
-## Populate Setting and Populate Planes
+## Populating a setting or the planes
 
-**Populate Setting** seeds locations appropriate to your campaign's calendar/setting (about 70 for Faerûn, including Waterdeep and Baldur's Gate, already nested correctly). **Populate Planes** seeds all 21 standard D&D cosmological planes as their own World node. Both buttons are idempotent (re-running skips anything that already exists by name) and neither counts against your plan's location cap (see [Billing & Subscription](#billing-subscription)), so a free-tier DM can populate a full setting without hitting it. Locations you add yourself still do.
+**Populate from a setting** (under **New**) seeds locations appropriate to your campaign's calendar/setting (about 70 for Faerûn, including Waterdeep and Baldur's Gate, already nested correctly). **Populate planes** seeds all 21 standard D&D cosmological planes as their own World node. Both buttons are idempotent (re-running skips anything that already exists by name) and neither counts against your plan's location cap (see [Billing & Subscription](#billing-subscription)), so a free-tier DM can populate a full setting without hitting it. Locations you add yourself still do.
 
 ## Related Locations
 
-A place can link to others that aren't parent/child: trade routes, tunnels, two connected dungeons in different regions. Add them in the **Related** row of the place's Details; they show on the Overview as **Related Locations**. An interior space (room or grounds) shows **Ways out** instead: see the Sites page.
+A place can link to others that aren't parent/child: trade routes, tunnels, two connected dungeons in different regions. Add them in the **Related** row of the place's Details; they show under **Travel** as **Related places**. An interior space (room or grounds) shows **Ways out** instead: see the Sites page.
 
 ## Reparenting and reordering
 
@@ -162,7 +180,6 @@ Players reach a read-only, tree-shaped Atlas at **Atlas** in the Player Portal, 
 > Set the **Type** correctly before you build anything else on a place: it decides whether the place gets a Rooms panel, a Store panel, or neither, and changing it later can strand content that no longer has a home for it.
 
 - Related Locations and Ways out are two different mechanisms for two different questions: non-hierarchical links between named places versus a room's own doors. Don't try to make one do the other's job.
-- A site's Map tab, and running a site, fold the tree column automatically to make room, and bring it back when you leave. That never changes a fold you set yourself, and you can reopen the tree beside the map with the rail's arrow.
 
 ## Related
 

@@ -65,3 +65,13 @@ describe("computeAnchoredPosition", () => {
     expect(pos.top).toBe(8);
   });
 });
+
+describe("computeAnchoredPosition centred", () => {
+  // Bug: a menu under a card's button right-aligning over the app sidebar.
+  it("centres the panel on the trigger when asked", () => {
+    const trigger = { top: 30, left: 430, right: 498, bottom: 62, width: 68, height: 32 };
+    const at = computeAnchoredPosition(trigger, { width: 256, height: 200 }, { width: 1440, height: 900 }, { align: "center" });
+    expect(at.left).toBe(336);
+  });
+});
+

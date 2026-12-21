@@ -8,7 +8,6 @@ import {
   isInteriorType,
   isLocationType,
   isSiteType,
-  occupiedTiers,
   spaceHeading,
   spaceNoun,
   tierIndex,
@@ -213,17 +212,6 @@ describe("groupByTier", () => {
 
   it("returns nothing for a childless place", () => {
     expect(groupByTier([])).toEqual([]);
-  });
-});
-
-describe("occupiedTiers", () => {
-  it("reports only tiers that are actually authored", () => {
-    const present = occupiedTiers([loc("Waterdeep", "city"), loc("Faerûn", "continent")]);
-    expect([...present].sort()).toEqual(["land", "settlement"]);
-  });
-
-  it("never counts the unscaled type as occupying a rung", () => {
-    expect(occupiedTiers([loc("???", "other")]).size).toBe(0);
   });
 });
 

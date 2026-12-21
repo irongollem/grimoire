@@ -246,6 +246,21 @@ describe("MapFrame gestures", () => {
     wrapper.unmount();
   });
 
+  // Bug: moving a pin on a zoomed map dragged the map along with it.
+  it("does not pan a zoomed map when the drag starts on something dragged by itself", () => {
+    const { wrapper, frame, container } = mountFrame();
+    wheel(frame, -100);
+    const before = container.style.transform;
+    const pin = document.createElement("div");
+    pin.setAttribute("data-pan-lock", "");
+    container.appendChild(pin);
+    pin.dispatchEvent(pointer("pointerdown", 1, 100, 100));
+    pin.dispatchEvent(pointer("pointermove", 1, 160, 100));
+    pin.dispatchEvent(pointer("pointerup", 1, 160, 100));
+    expect(container.style.transform).toBe(before);
+    wrapper.unmount();
+  });
+
   it("pinches two fingers apart to zoom and does not call it a tap", () => {
     const { wrapper, frame } = mountFrame();
     frame.dispatchEvent(pointer("pointerdown", 1, 150, 150));

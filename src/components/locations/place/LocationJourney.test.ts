@@ -23,10 +23,13 @@ const given = vi.hoisted(() => ({
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => ({ id: "dm" }) }));
 // The places, the party and the picture's size are their own composables' to read; here they are simply given.
 vi.mock("@/composables/locations/useLocations", () => ({
-  useAllLocations: () => ({ data: ref(given.places) }),
+  useAllLocations: () => ({ data: ref(given.places), isPending: ref(false) }),
+  LOCATIONS_QUERY_KEY: "locations",
+  useUpdateLocation: () => ({ mutateAsync: vi.fn() }),
   useLocation: (id: () => string | null) => ({ data: computed(() => (id() === null ? undefined : given.map)) }),
 }));
 vi.mock("@/composables/locations/useMapPictureSize", () => ({ useMapPictureSize: () => ref({ width: 1000, height: 500 }) }));
+vi.mock("@/mapwright/public/windowPicture", () => ({ drawWindow: async () => "blob:quay" }));
 // The campaign's terrains and ways are their own composable's to read; here the books' presets are given, with open
 // land as plain going so a line on a map is timed like a road unless a test says otherwise.
 vi.mock("@/composables/locations/useTravel", () => ({
@@ -40,6 +43,7 @@ vi.mock("@/composables/rules/useOptionalRules", () => ({
 }));
 
 import { useCampaignStore } from "@/stores/campaign";
+import { quayWindow, windowTown } from "@/test/sharedWindowMap";
 import type { Campaign } from "@/types/campaign.types";
 import LocationJourney from "./LocationJourney.vue";
 import SetOutDialog from "./SetOutDialog.vue";
@@ -93,6 +97,8 @@ describe("LocationJourney", () => {
     const said = wrapper.get("[data-testid=location-journey]").text();
     expect(said).toContain("55 mi");
     expect(said).not.toContain("straight line");
+    // Frame 24: the journey is headed "From the party", so the Travel tab reads as three named blocks.
+    expect(wrapper.get("[data-testid=location-journey] h3").text()).toBe("From the party");
     // 55 miles at 24 a day: nights after 24 and 48 miles, and no place between the two towns.
     expect(wrapper.get("[data-testid=location-journey-stops]").text()).toBe("On the way: Night 1, then night 2.");
   });
@@ -317,5 +323,20 @@ describe("LocationJourney", () => {
     const wrapper = await mountAt("saltmarsh");
     expect(wrapper.get("[data-testid=location-journey-blocked]").text()).toContain("Only a spelljamming ship crosses wildspace");
     expect(wrapper.find("[data-testid=location-journey-set-out]").exists()).toBe(false);
+  });
+
+  // #1460: both ends pinned on a window of the town's map. Bug caught: the window's own columns read raw (no pins,
+  // no scale), so a shared map that is on screen in the Atlas measures nothing.
+  it("measures on a shared map that is a window on the map above it", async () => {
+    fake.seed("locations", [windowTown]);
+    given.places = [
+      { id: "town", name: "Harmere", parent_id: null },
+      { id: "quay", name: "Quay", parent_id: "town" },
+      { id: "brightwater", name: "Brightwater", parent_id: "quay" },
+      { id: "saltmarsh", name: "Saltmarsh", parent_id: "quay" },
+    ];
+    given.map = { ...quayWindow };
+    const wrapper = await mountAt("saltmarsh");
+    await vi.waitFor(() => expect(wrapper.get("[data-testid=location-journey]").text()).toContain("2.5 mi"));
   });
 });
