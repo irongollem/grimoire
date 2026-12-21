@@ -16,7 +16,7 @@ import { BIOME_INDEX } from "@/mapwright/lib/land/biome";
 import { riverName } from "@/mapwright/lib/land/names";
 import { nearestOnPolyline } from "@/mapwright/lib/polyline";
 import { stepOf } from "@/mapwright/lib/lattice";
-import { BASE_LOD } from "@/mapwright/lib/land/params";
+import { BASE_LOD, NEUTRAL_DIALS, type Dials } from "@/mapwright/lib/land/params";
 import type { LandGrid, LandRiver } from "@/mapwright/public/land";
 import type { Point, Seed } from "@/mapwright/public/types";
 
@@ -63,16 +63,16 @@ export interface Drainage {
 }
 
 /** What one cell's own rain comes to: wetter is more, a desert and the ice are much less. */
-function rainOf(grid: LandGrid, i: number): number {
+function rainOf(grid: LandGrid, i: number, dials: Dials = NEUTRAL_DIALS): number {
   // By area, so a coarser lattice (a draft's) gathers the same rivers.
   const share = (grid.step / stepOf(BASE_LOD)) * (grid.step / stepOf(BASE_LOD));
-  const base = share * (0.35 + 1.3 * grid.wetness[i]);
+  const base = share * (0.35 + 1.3 * grid.wetness[i]) * dials.rain;
   if (grid.biome[i] === BIOME_INDEX.sand) return base * 0.3;
   if (grid.warmth[i] < 0.15) return base * 0.6;
   return base;
 }
 
-export function drain(grid: LandGrid, seed: Seed): Drainage {
+export function drain(grid: LandGrid, seed: Seed, dials: Dials = NEUTRAL_DIALS): Drainage {
   const { cols, rows, height, ix0, iy0 } = grid;
   const size = cols * rows;
   const sea = seaOf(grid);
@@ -109,7 +109,7 @@ export function drain(grid: LandGrid, seed: Seed): Drainage {
       diagonals: false,
     });
   let reached = fill(new Set());
-  let basins = basinsOf(grid, sea, reached.cost, reached.from);
+  let basins = basinsOf(grid, sea, reached.cost, reached.from, new Set(), dials);
   // A bowl too big for one lake with an outlet is a terminal lake of its lowest nodes, and the land round it drains in.
   // Flooding again can show another such bowl, so it is done until there is none.
   const held: Basin[] = [];
@@ -118,7 +118,7 @@ export function drain(grid: LandGrid, seed: Seed): Drainage {
     held.push(...more);
     for (const basin of more) for (const cell of basin.cells) sinks.add(cell);
     reached = fill(sinks);
-    basins = basinsOf(grid, sea, reached.cost, reached.from, sinks);
+    basins = basinsOf(grid, sea, reached.cost, reached.from, sinks, dials);
   }
   for (const basin of held) {
     for (const cell of basin.cells) basins.of[cell] = basins.list.length;
@@ -126,7 +126,7 @@ export function drain(grid: LandGrid, seed: Seed): Drainage {
   }
 
   const flow = new Float32Array(size);
-  for (let i = 0; i < size; i++) if (!sea[i]) flow[i] = rainOf(grid, i);
+  for (let i = 0; i < size; i++) if (!sea[i]) flow[i] = rainOf(grid, i, dials);
   const { order, from } = reached;
   for (let k = order.length - 1; k >= 0; k--) {
     const cell = order[k];
@@ -382,7 +382,7 @@ export function joinOf(grid: LandGrid, stream: readonly Point[], end: Point): Po
   return [ax + hit.t * (bx - ax), ay + hit.t * (by - ay)];
 }
 
-export function riversOf(grid: LandGrid, drainage: Drainage, seed: Seed): LandRiver[] {
+export function riversOf(grid: LandGrid, drainage: Drainage, seed: Seed, _dials: Dials = NEUTRAL_DIALS): LandRiver[] {
   const { flow, sea, basins } = drainage;
   const chains = chainsOf(grid, drainage);
   const spills = spillsOf(drainage);

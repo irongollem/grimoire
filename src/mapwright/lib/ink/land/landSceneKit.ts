@@ -20,6 +20,7 @@ export const landOptions = (over: Partial<LandInkOptions> = {}): LandInkOptions 
   mood: DEFAULT_MOOD,
   culture: "human",
   zoning: "edges",
+  decline: "none",
   units: "feet",
   labels: true,
   furniture: true,

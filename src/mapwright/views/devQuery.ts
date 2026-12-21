@@ -30,7 +30,14 @@ import {
   DEFAULT_GROWTH,
   DEFAULT_LAND_CLIMATE,
   DEFAULT_LANDMASS,
+  DEFAULT_REALMS,
+  DEFAULT_RUGGED,
+  DEFAULT_SETTLED,
+  DEFAULT_WET,
+  DEFAULT_WOODED,
   DEFAULT_ZONING,
+  MAX_REALMS,
+  MIN_REALMS,
   LAND_CLIMATES,
   ZONINGS,
   type LandClimate,
@@ -84,13 +91,20 @@ export interface DevState {
   /** The year, 0..1. */
   growth: number;
   zoning: Zoning;
+  /** How built up, how rugged, how wet, how wooded the land is: 0..1, the panel's four dials. */
+  settled: number;
+  rugged: number;
+  wet: number;
+  wooded: number;
+  /** How many realms at most, MIN_REALMS..MAX_REALMS. */
+  realms: number;
   strokes: Stroke<LandStrokeKind>[];
   pins: Pin<LandPinKind>[];
 }
 
 /** What only the town reads: left out of a land's address, as the land's settings are left out of a town's. */
-const TOWN_ONLY: readonly (keyof DevState)[] = ["pop", "order", "sprawl", "fort", "green", "decline", "cause", "grid"];
-const LAND_ONLY: readonly (keyof DevState)[] = ["landmass", "broken", "climate", "growth", "zoning", "strokes", "pins"];
+const TOWN_ONLY: readonly (keyof DevState)[] = ["pop", "order", "sprawl", "fort", "green", "grid"];
+const LAND_ONLY: readonly (keyof DevState)[] = ["landmass", "broken", "climate", "growth", "zoning", "settled", "rugged", "wet", "wooded", "realms", "strokes", "pins"];
 
 export const DEFAULT_STATE: DevState = {
   maker: "town",
@@ -119,6 +133,11 @@ export const DEFAULT_STATE: DevState = {
   climate: DEFAULT_LAND_CLIMATE,
   growth: DEFAULT_GROWTH,
   zoning: DEFAULT_ZONING,
+  settled: DEFAULT_SETTLED,
+  rugged: DEFAULT_RUGGED,
+  wet: DEFAULT_WET,
+  wooded: DEFAULT_WOODED,
+  realms: DEFAULT_REALMS,
   strokes: [],
   pins: [],
 };
@@ -156,6 +175,12 @@ function viewOf(value: QueryValue): View | null {
 function unit(value: QueryValue, fallback: number): number {
   const n = number(value);
   return n === null ? fallback : clamp(n, 0, 1);
+}
+
+/** A whole number of realms; one that cannot be read is the default, one out of range is the nearest end. */
+function realmsOf(value: QueryValue, fallback: number): number {
+  const n = number(value);
+  return n === null ? fallback : clamp(Math.round(n), MIN_REALMS, MAX_REALMS);
 }
 
 function flag(value: QueryValue, fallback: boolean): boolean {
@@ -220,6 +245,11 @@ export function parseDevQuery(query: Record<string, QueryValue>): DevState {
     climate: climateOf(query.climate),
     growth: unit(query.growth, d.growth),
     zoning: oneOf(query.zoning, ZONINGS) ?? d.zoning,
+    settled: unit(query.settled, d.settled),
+    rugged: unit(query.rugged, d.rugged),
+    wet: unit(query.wet, d.wet),
+    wooded: unit(query.wooded, d.wooded),
+    realms: realmsOf(query.realms, d.realms),
     strokes: parts.strokes,
     pins: parts.pins,
     seed: seed !== null && Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff ? seed : d.seed,
@@ -258,6 +288,8 @@ export function serialiseDevQuery(state: DevState): Record<string, string> {
       if (state.view) out.view = [state.view.cx, state.view.cy, state.view.width].join(",");
     } else out[key] = typeof value === "boolean" ? (value ? "1" : "0") : String(value);
   }
+  // `cause` is absent from the defaults, so the walk above never meets it.
+  if (state.cause) out.cause = state.cause;
   if (state.maker === "land") {
     const climate = climateText(state.climate);
     if (climate) out.climate = climate;

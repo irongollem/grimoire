@@ -3,7 +3,13 @@
  * sliders (`landmass`, `broken`) come to. Metres from the sheet's centre, x east, y south.
  */
 import type { TerrainProfile } from "@/mapwright/lib/terrain";
-import { LAND_SHEET, type LandRecipe } from "@/mapwright/public/land";
+import {
+  DEFAULT_REALMS,
+  LAND_SHEET,
+  MAX_REALMS,
+  MIN_REALMS,
+  type LandRecipe,
+} from "@/mapwright/public/land";
 import type { Rect } from "@/mapwright/public/types";
 
 /** The whole land is made on a node every 2,048 m: the canvas's 5-unit cell (1.25 mile) is about 2 km. */
@@ -82,5 +88,43 @@ export function shapeOf(recipe: Pick<LandRecipe, "landmass" | "broken">): LandSh
     radial,
     noise,
     islands,
+  };
+}
+
+/**
+ * What the five terrain and people sliders come to: one factor each, resolved here and nowhere else. Every factor is
+ * written `1 + (v - 0.5) * k` (or a shift `(v - 0.5) * k`), so at the slider's default it is exactly 1 (or 0) and the
+ * land is bit-identical to one made before the slider existed. Never a lerp that ends at the default.
+ */
+export interface Dials {
+  /** Settled: a multiplier on how many settle. 0.15 empty, 1 default, 2 crowded. */
+  people: number;
+  /** Rugged: a multiplier on the mountains' strength. 0.2 to 1.8. */
+  ridge: number;
+  /** Wet: a multiplier on the rain the drainage gathers. 0.2 to 1.8. */
+  rain: number;
+  /** Wet: a multiplier on the share of bowls that hold a lake. 0.1 to 1.9. */
+  lakes: number;
+  /** Wooded: subtracted from how wet the ground must be to hold a wood. -0.12 to 0.12. */
+  woodShift: number;
+  /** Realms: the most realms that hold the land. */
+  realms: number;
+}
+
+/** The dials of a default recipe: nothing in the generator moves. */
+export const NEUTRAL_DIALS: Dials = { people: 1, ridge: 1, rain: 1, lakes: 1, woodShift: 0, realms: DEFAULT_REALMS };
+
+export function dialsOf(recipe: Pick<LandRecipe, "settled" | "rugged" | "wet" | "wooded" | "realms">): Dials {
+  const settled = clamp(recipe.settled, 0, 1);
+  const rugged = clamp(recipe.rugged, 0, 1);
+  const wet = clamp(recipe.wet, 0, 1);
+  const wooded = clamp(recipe.wooded, 0, 1);
+  return {
+    people: settled < 0.5 ? 1 - (1 - 2 * settled) * 0.85 : 1 + (2 * settled - 1) * 1.0,
+    ridge: 1 + (rugged - 0.5) * 1.6,
+    rain: 1 + (wet - 0.5) * 1.6,
+    lakes: 1 + (wet - 0.5) * 1.8,
+    woodShift: (wooded - 0.5) * 0.24,
+    realms: clamp(Math.round(recipe.realms), MIN_REALMS, MAX_REALMS),
   };
 }

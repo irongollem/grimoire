@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-col gap-2">
-    <p v-if="places.length === 0 && onMap.size === 0" class="text-caption text-muted-foreground">
+    <p v-if="places.length === 0 && onMap.size === 0 && pins.invented.value.length === 0" class="text-caption text-muted-foreground">
       This place has no places inside it yet.
       {{ tapMakes ? "Tap a building or a landmark on the map to make it one." : "Add one in the Atlas, then pin it here." }}
     </p>
@@ -24,6 +24,19 @@
           />
         </li>
       </ul>
+      <div v-if="chosenMark" class="flex flex-col gap-1">
+        <label class="flex flex-col gap-1">
+          <span class="text-label-lg">Name</span>
+          <AppInput
+            :key="`${chosenMark.id}-${typed}`"
+            v-model.lazy="named"
+            :maxlength="MARK_NAME_MAX"
+            :disabled="disabled"
+            @keydown.enter="(event: KeyboardEvent) => (event.target as HTMLInputElement).blur()"
+          />
+        </label>
+        <p class="text-caption text-muted-foreground">A place the land grew. Drag it, rename it or take it off.</p>
+      </div>
       <div v-if="kinds && chosenKind" class="flex flex-col gap-1">
         <span id="map-pin-kind" class="text-label-lg">Marked as</span>
         <SegmentedControl
@@ -52,7 +65,7 @@
           class="flex-1 justify-center"
           :icon="IconDelete"
           label="Take off"
-          :disabled="disabled || !pins.chosen.value || !onMap.has(pins.chosen.value)"
+          :disabled="disabled || !pins.chosen.value || !(onMap.has(pins.chosen.value) || chosenMark)"
           @click="pins.remove()"
         />
       </div>
@@ -63,12 +76,13 @@
 
 <script setup lang="ts">
 /** The places tool's panel on the Roll a map screen (#1456): the place's children. `usePlacePins` holds the rules. */
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import AppInput from "@/components/common/controls/AppInput.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
 import { useHotkeys } from "@/composables/useHotkeys";
 import { IconDelete, IconPin, IconUndo } from "@/lib/icons";
-import type { PlacePins } from "@/mapwright/composables/usePlacePins";
+import { MARK_NAME_MAX, type PlacePins } from "@/mapwright/composables/usePlacePins";
 import type { ChildPlace } from "@/mapwright/lib/place/pins";
 
 const {
@@ -91,7 +105,19 @@ const {
 }>();
 
 const onMap = computed(() => new Set(pins.shown.value.map((pin) => pin.placeId)));
-const chosenKind = computed(() => (pins.chosen.value ? pins.kindOf(pins.chosen.value) : null));
+/** The invented place chosen, if that is what is: it has a name to change and no kind to pick. */
+const chosenMark = computed(() => pins.invented.value.find((mark) => mark.id === pins.chosen.value) ?? null);
+/** The name box: the place is renamed when it is let go of (blur or Enter), not on every key; an empty box keeps the name. */
+const named = computed<string>({
+  get: () => chosenMark.value?.name ?? "",
+  set: (name) => {
+    pins.rename(name);
+    // An empty or unchanged box would otherwise keep showing what was typed.
+    typed.value += 1;
+  },
+});
+const typed = ref(0);
+const chosenKind = computed(() => (pins.chosen.value && !chosenMark.value ? pins.kindOf(pins.chosen.value) : null));
 
 useHotkeys(
   () => [

@@ -4,7 +4,7 @@ section: World Building
 section_order: 2
 order: 10
 summary: Roll a map of a town or a whole land for any place, free, shape it by hand, and keep it as the place's map. In beta.
-keywords: roll a map, battle map, cut a battle map, start from, watch a town grow, cliffs, crags, hills, mountains, relief, region, lake, cut loose, rolled map, generate map, town map, city map, village, hamlet, land map, world map, continent, region, realm, realms, border, river, coast, mountains, paint, lock, pin, places, draw, road, wall, bridge, district, population, year, founded, decline, ruins, abandoned, frost, harbour, port, quay, lake, start from, hill fort, mountain pass, culture, dwarven, elven, halfling, night, winter, season, lava, ice, window, district window, reroll, keep, mapwright
+keywords: roll a map, battle map, cut a battle map, start from, watch a town grow, cliffs, crags, hills, mountains, relief, region, lake, cut loose, rolled map, generate map, town map, city map, village, hamlet, land map, world map, continent, region, realm, realms, border, river, coast, mountains, paint, lock, pin, places, draw, road, wall, bridge, district, population, year, founded, decline, ruins, abandoned, frost, harbour, port, quay, lake, start from, hill fort, mountain pass, culture, dwarven, elven, halfling, night, winter, season, lava, ice, settled, rugged, wet, wooded, window, district window, reroll, keep, mapwright
 ---
 
 Any town or land in your Atlas can have a map rolled for it. The map is made by Grimoire itself, on your device, so it is **free** and never costs credits. You can roll again as often as you like, shape what comes out by hand, and keep the one you want as the place's map.
@@ -55,7 +55,22 @@ If the land above a town has a rolled map, the town starts from it: the river an
 
 ## A land
 
-A land map is a whole country or continent: mountains and passes, rivers and lakes (some with islands), coasts and islands, settlements from capitals to villages, the roads between them, and the realms that rise in it. **Land mass** (Islands of sea to Mostly land) and **Broken up** (One continent to Archipelago) shape the ground, **Year** shows the land from its first settlements to today, and **Realms** chooses how the realms are drawn: **Edges** (coloured along their borders), **Filled**, **Lines** or **Off**.
+A land map is a whole country or continent: mountains and passes, rivers and lakes (some with islands), coasts and islands, settlements from capitals to villages, the roads between them, and the realms that rise in it. The places your campaign already has come first: every child place you pinned stands where you put it, and the land only invents the rest around them.
+
+### The land's controls
+
+In the order of the panel:
+
+- **Land mass** (Islands of sea to Mostly land) says how much of the sheet is land.
+- **Settled** (Empty to Crowded) says how many places the land grows. Fewer places go first where people would live least: ice, sand, tundra and taiga empty out before the grasslands and river valleys do, and a crowded land fills those up. The capital stays one however many people there are.
+- **Year** shows the land from its first settlements to today. **Decline** (None, Waning, Ruined, Abandoned) lets the land fall, and **Cause** (None or Frost, shown once a decline is chosen) says why. The capital and the realms' seats hold out longest, cities next, then the villages and towns, which fall in an order the map decides for itself. A fallen place is drawn as a ruin with its name in italics, and Frost drifts snow over its foot. Looking at the land before the decline shows it whole.
+- **Terrain** is shut until you open it, and opens by itself when one of its four is off the middle. **Broken up** (One continent to Archipelago), **Rugged** (Rolling to Mountainous), **Wet** (Dry to Rivers and lakes) and **Wooded** (Open to Forest). Rugged only raises or lowers the mountains; the coast stays where it was. Wet changes the rivers and how many lakes the land holds.
+- **Look** is as on a town.
+- **Realms** chooses how many, from 1 to 5. It is a ceiling: a realm needs a capital or a city for its seat, so a land with fewer cities has fewer realms, and a land with no city has none.
+- **Borders** chooses how they are drawn: **Edges** (coloured along their borders), **Filled**, **Lines** or **Off**.
+- **Units** sets the scale bar in miles or kilometres.
+
+**Year** and **Decline** only change how the land looks; they never change what the land is.
 
 A region of the land, shown as a part of its map (see below), is drawn in more detail the smaller it is: hamlets, tracks, fields and the finer brooks appear.
 
@@ -75,9 +90,20 @@ Five tools sit above the sliders (a land map has only Paint and Places). Rolling
 
 - **Paint** lays ground where you want it: on a town Lake, River, High ground, Cliff, Forest or Nothing here; on a land Sea, Land, Mountains, Forest, Desert or Ice. The town grows around what you paint, so a painted cliff gets a keep on its crest and roads that climb it, and painted water gets bridges and quays. Draw a **New shape**, or **Extend selected** to grow one you already made.
 - **Lock** keeps what you like. Tap a house, a street, a landmark or a stretch of wall to lock it, and every reroll keeps it exactly as it is while the rest of the town changes around it. **Unlock** and **Undo** take it back.
-- **Places** puts the place's own children on the map: tap a building or a spot to pin a child place to it, or **Make it a place** to create a new one there. On a land map a pin can also ask for a capital, a city, a pass or a ruin at that spot.
+- **Places** puts the place's own children on the map: tap a building or a spot to pin a child place to it, or **Make it a place** to create a new one there. On a land map a pin can also ask for a capital, a city, a pass or a ruin at that spot. The places the land grew can be changed too; see below.
 - **Draw** adds what the generator should build around: a **Road** (trail, lane, street or avenue), a **Wall** (palisade or stone, open or closed), a **Bridge** or a **District**. A closed wall you draw replaces the ring it follows. **Select** picks one you drew to change or delete it.
 - **Cut** (**Battle map**) takes a square of the town into the Cartographer. See below.
+
+## Moving, renaming and removing the places a land grew
+
+With **Places** in hand, a land map shows the places it invented (its settlements, passes and ruins) as hollow rings, where a place of your campaign is a filled dot. Tap one to choose it. Then:
+
+- **Drag** it to move it. A place dropped in the sea is set on the nearest shore.
+- Type in the **name** box to rename it.
+- **Take off** removes it.
+- **Undo** takes back your last change, to a pin and to these alike.
+
+What you change is remembered with the map, so it holds when you move **Settled**, **Rugged** or any other slider, and a place you removed does not grow back beside the hole. **Reroll** draws a new land: your renames and moves come along, but a removal is dropped, because on a new land it would name some other place. These marks show only while Places is in hand, and not on a land you have not yet drawn.
 
 ## Cutting a battle map from a town
 

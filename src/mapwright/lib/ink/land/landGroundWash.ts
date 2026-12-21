@@ -49,6 +49,8 @@ export const ZONE_TONES: readonly Rgb[] = [
   [196, 150, 56],
   [78, 136, 140],
   [140, 108, 150],
+  // The fifth realm: a lichen green, as muted as the four before it.
+  [118, 140, 88],
 ];
 /** How far in from a border or shore (base cells) a realm's colour reaches. */
 const ZONE_REACH = 7.5;

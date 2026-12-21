@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_DECLINE } from "@/mapwright/public/ink";
 import { LAND_STROKE_COST_BUDGET, parseLandMapRecipe } from "@/mapwright/public/landRecipe";
 
 const stored = {
@@ -16,14 +17,22 @@ const stored = {
     broken: 0.8,
     climate: { north: 0.1, south: 0.9 },
     growth: 0.4,
+    settled: 0.2,
+    rugged: 0.9,
+    wet: 0.1,
+    wooded: 0.7,
+    realms: 4,
+    edits: [{ of: "s-3-4", name: "Hollow", tier: 2, at: [1000, 2000] }, { of: "p-1-1", gone: true }],
   },
+  decline: "ruined",
+  declineCause: "frost",
 };
 const landOf = (over: Record<string, unknown>) => parseLandMapRecipe({ ...stored, land: { ...stored.land, ...over } })!.land;
 
 describe("a land recipe read from a file", () => {
   it("keeps every field it was written with (bug: a reopened land forgets a slider, the climate, the year or the zoning)", () => {
     const parsed = parseLandMapRecipe(stored)!;
-    expect(parsed).toMatchObject({ maker: "land", hand: "quill", paint: "flat", culture: "dwarven", zoning: "filled" });
+    expect(parsed).toMatchObject({ maker: "land", hand: "quill", paint: "flat", culture: "dwarven", zoning: "filled", decline: "ruined", declineCause: "frost" });
     expect(parsed.mood).toEqual({ light: "night", season: "winter", water: "ice" });
     expect(parsed.land).toEqual(stored.land);
   });
@@ -111,5 +120,85 @@ describe("a land recipe read from a file", () => {
       { id: "b", kind: "city", x: 3, y: 4 },
       { id: "c", kind: "ruin", x: 5, y: 6 },
     ]);
+  });
+});
+
+describe("the M2b land fields", () => {
+  const DEFAULTS = { settled: 0.5, rugged: 0.5, wet: 0.5, wooded: 0.5, realms: 3, edits: [] };
+  const NEW = ["settled", "rugged", "wet", "wooded", "realms", "edits"] as const;
+  const editsOf = (edits: unknown) => landOf({ edits }).edits;
+
+  it("a recipe stored before the fields existed reads as one with the defaults written out (bug: an old map rolls a different land)", () => {
+    const old = { ...stored.land } as Record<string, unknown>;
+    for (const key of NEW) delete old[key];
+    const bare = { ...stored, land: old } as Record<string, unknown>;
+    delete bare.decline;
+    delete bare.declineCause;
+    const written = { ...stored, land: { ...old, ...DEFAULTS }, decline: DEFAULT_DECLINE } as Record<string, unknown>;
+    delete written.declineCause;
+    expect(parseLandMapRecipe(bare)).toEqual(parseLandMapRecipe(written));
+    expect(parseLandMapRecipe(bare)!.land).toMatchObject(DEFAULTS);
+  });
+
+  it("pulls the sliders and the realm count into range (bug: realms 99 or 2.6 reaches the realm stage)", () => {
+    expect(landOf({ settled: 9, rugged: -1, wet: "x", wooded: 2 })).toMatchObject({ settled: 1, rugged: 0, wet: 0.5, wooded: 1 });
+    expect([landOf({ realms: 99 }).realms, landOf({ realms: 0 }).realms, landOf({ realms: 2.6 }).realms, landOf({ realms: "3" }).realms]).toEqual([5, 1, 3, 3]);
+  });
+
+  it("reads a decline and a cause alone, and keeps neither a stranger (bug: a stored cause with no ink is kept)", () => {
+    const parsed = parseLandMapRecipe({ ...stored, decline: "doomed", declineCause: "plague" })!;
+    expect(parsed.decline).toBe("none");
+    expect("declineCause" in parsed).toBe(false);
+  });
+
+  it("keeps good edits, and a gone entry carries nothing else (bug: a removed place keeps a name and comes back)", () => {
+    expect(editsOf([{ of: "s-3-4", name: "  Hollow ", tier: 2, at: [5, 6], junk: 1 }, { of: "r--2-7", gone: true, name: "x", tier: 1, at: [1, 1] }, { of: "p-0-0", name: "High Pass", tier: 3 }])).toEqual([
+      { of: "s-3-4", name: "Hollow", tier: 2, at: [5, 6] },
+      { of: "r--2-7", gone: true },
+      { of: "p-0-0", name: "High Pass" },
+    ]);
+  });
+
+  it("drops an entry for each rule it breaks (bug: a hostile edit reaches the generator)", () => {
+    const ok = { of: "s-1-1", name: "A", tier: 1 };
+    const dropped = [
+      { ...ok, of: "x-1-1" },
+      { ...ok, of: "s-1" },
+      { ...ok, of: "s-12345-1" },
+      { ...ok, of: "s-1-1-1" },
+      { ...ok, of: 7 },
+      { ...ok, name: "" },
+      { ...ok, name: "   " },
+      { ...ok, name: "x".repeat(81) },
+      { ...ok, name: undefined },
+      { ...ok, tier: 4 },
+      { ...ok, tier: 1.5 },
+      { ...ok, tier: undefined },
+      { ...ok, gone: false, name: "" },
+      "s-1-1",
+      null,
+    ];
+    for (const bad of dropped) expect(editsOf([bad]), JSON.stringify(bad)).toEqual([]);
+    expect(editsOf([ok])).toEqual([ok]);
+  });
+
+  it("drops a tier from a pass or a ruin, and a move off the sheet from any entry (bug: a pass with a tier, a pin outside the sheet)", () => {
+    expect(editsOf([{ of: "p-1-1", name: "A", tier: 2 }, { of: "s-2-2", name: "B", tier: 0, at: [1e9, 0] }, { of: "r-3-3", name: "C", at: [1, 2, 3] }])).toEqual([
+      { of: "p-1-1", name: "A" },
+      { of: "s-2-2", name: "B", tier: 0 },
+      { of: "r-3-3", name: "C" },
+    ]);
+  });
+
+  it("the first entry per id wins, a bad first one does not count (bug: a later duplicate overrides, or an invalid one shadows)", () => {
+    expect(editsOf([{ of: "s-1-1", name: "", tier: 1 }, { of: "s-1-1", name: "Second", tier: 1 }, { of: "s-1-1", name: "Third", tier: 2 }])).toEqual([{ of: "s-1-1", name: "Second", tier: 1 }]);
+    expect(editsOf([{ of: "s-1-1", gone: true }, { of: "s-1-1", name: "Back", tier: 1 }])).toEqual([{ of: "s-1-1", gone: true }]);
+  });
+
+  it("keeps at most 500 edits and a non-list is none (bug: a recipe of 100k edits slows every roll)", () => {
+    const many = Array.from({ length: 501 }, (_, i) => ({ of: `s-${i}-0`, name: "n", tier: 0 }));
+    expect(editsOf(many)).toHaveLength(500);
+    expect(editsOf("nope")).toEqual([]);
+    expect(editsOf({ of: "s-1-1", name: "A", tier: 1 })).toEqual([]);
   });
 });

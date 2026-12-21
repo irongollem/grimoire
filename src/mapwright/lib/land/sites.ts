@@ -6,7 +6,7 @@
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { BIOME_INDEX } from "@/mapwright/lib/land/biome";
 import { isLand, latticeOf, onRiver, onSheet, SHEET_INSET } from "@/mapwright/lib/land/nodes";
-import { GROUND_METRES } from "@/mapwright/lib/land/params";
+import { GROUND_METRES, NEUTRAL_DIALS, type Dials } from "@/mapwright/lib/land/params";
 import { RIVER_FLOW } from "@/mapwright/lib/land/rivers";
 import { ln } from "@/mapwright/lib/transcendental";
 import type { LandGrid, LandPass, SiteKind } from "@/mapwright/public/land";
@@ -26,6 +26,13 @@ const HARBOUR_REACH = 3;
 const HARBOUR_LAND = 0.62;
 /** What a lake shore is worth: fresh water and fish, but no port. */
 const LAKESIDE = 0.4;
+/**
+ * How little the people want a biome, 0 to 1, by index into `BIOMES`: the ice, the sand and the tundra empty first
+ * when the land is emptied (Settled below its middle), and the grass last. Zero at the default, whatever the biome.
+ */
+const SPARSE: readonly number[] = [1, 0.8, 0.6, 0, 0.4, 0.9, 0.3, 0.5];
+/** What the sparsest biome costs a site at Settled 0, in the score's units. */
+const SPARSE_COST = 2;
 /** Nodes round a pass in which the foot of the pass is a site. */
 export const PASS_FOOT = 3;
 
@@ -68,6 +75,7 @@ export function candidatesOf(
   riverFlow: Float32Array,
   passes: readonly LandPass[],
   seed: Seed,
+  dials: Dials = NEUTRAL_DIALS,
 ): Candidate[] {
   const { cols, rows, height, ridge, cover, warmth, biome } = grid;
   const near = new Uint8Array(cols * rows);
@@ -79,6 +87,8 @@ export function candidatesOf(
     }
   }
   const ocean = oceanOf(grid);
+  // 0 at the default people and above: an emptier land loses its cold and dry ground first.
+  const empty = dials.people < 1 ? 1 - dials.people : 0;
   const water = new Uint8Array(cols * rows);
   for (let i = 0; i < water.length; i++) water[i] = height[i] <= 0 && ocean[i] === 0 ? 1 : 0;
   const out: Candidate[] = [];
@@ -99,6 +109,7 @@ export function candidatesOf(
       score -= (height[i] / GROUND_METRES) * 2.5;
       if (warmth[i] < 0.2) score -= 2.4;
       if (biome[i] === BIOME_INDEX.sand && !river) score -= 1.5;
+      if (empty > 0) score -= SPARSE_COST * SPARSE[biome[i]] * empty;
       const kind: SiteKind = mouth
         ? "mouth"
         : harbour
