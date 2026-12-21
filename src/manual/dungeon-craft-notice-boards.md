@@ -69,6 +69,8 @@ The first player to take a notice gets it, and everyone else is told who got the
 
 To hang a taken notice again, open it and click **Pin back up**. The stub goes away and the notice can be taken again. Pinning it back up does not take back the quest or the handout, which stay revealed.
 
+In the Atlas's **Notice boards** list, each board's caption names the place it hangs at, such as "Redbrook · 6 notices up". The list of recently opened boards holds three.
+
 ## Hanging a board at a place
 
 At the bottom of the board's page, under **Hangs at**, choose a location and click **Place here**. A board can hang at several places. From the other side, a place's page has a **Notice boards here** line listing its boards, with **+ New notice board here**: it makes a new board already hung at that place. Players see a place's shown boards in the place's panel, each with a small preview, and a board you are presenting is marked.

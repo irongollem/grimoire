@@ -40,7 +40,7 @@
         eyebrow="Notice board"
       >
         <template #body>
-          <p class="text-caption text-muted-foreground">{{ countLine(board.id) }}</p>
+          <p class="text-caption text-muted-foreground">{{ captionOf(board) }}</p>
         </template>
         <template #foot>
           <NoticeBoardStateChip v-if="board.is_revealed" :state="isPresenting(board.id) ? 'presenting' : 'shown'" />
@@ -61,7 +61,7 @@
           <h3 class="text-heading-sm font-bold leading-tight text-foreground">{{ board.name }}</h3>
         </div>
         <div class="flex flex-wrap items-center gap-1.5 px-1 pb-1">
-          <span class="text-caption-sm text-muted-foreground">{{ countLine(board.id) }}</span>
+          <span class="text-caption-sm text-muted-foreground">{{ captionOf(board) }}</span>
           <!-- Presenting implies revealed (the database takes a hidden board off the table), so this one test covers both states. -->
           <NoticeBoardStateChip v-if="board.is_revealed" :state="isPresenting(board.id) ? 'presenting' : 'shown'" />
         </div>
@@ -71,7 +71,7 @@
       <EntityListRow
         :to="`/notice-boards/${board.id}`"
         :title="board.name"
-        :subtitle="countLine(board.id)"
+        :subtitle="captionOf(board)"
         :fallback-icon="IconNoticeBoard"
         :tags="stateTags(board)"
         :cells="[countLine(board.id), stateTags(board).join(' · ')]"
@@ -85,6 +85,8 @@ import { computed } from "vue";
 import { storeToRefs } from "pinia";
 import { RouterLink, useRouter } from "vue-router";
 import { useCampaignNoticeBoardPins, useNoticeBoards } from "@/composables/noticeBoards/useNoticeBoards";
+import { useNoticeBoardPlaces } from "@/composables/noticeBoards/useNoticeBoardPlaces";
+import { useAllLocations } from "@/composables/locations/useLocations";
 import { useLocationsUiStore } from "@/stores/ui/locations";
 import { IconNoticeBoard } from "@/lib/icons";
 import { toPinFace } from "@/lib/noticeBoard/faces";
@@ -122,6 +124,11 @@ const { data: allPins } = useCampaignNoticeBoardPins();
 // Filter state lives in the UI store so it survives opening a board and coming back.
 const { noticeBoardsSearch } = storeToRefs(locationsUi);
 
+// Where each board hangs, named in its caption (design 13 frame 26: "Redbrook · 6 notices").
+const placesOfBoard = useNoticeBoardPlaces();
+const { data: places } = useAllLocations();
+const placeNameById = computed(() => new Map((places.value ?? []).map((place) => [place.id, place.name])));
+
 const boardKey = (board: NoticeBoard) => board.id;
 
 const filteredBoards = computed(() => {
@@ -148,6 +155,12 @@ function previewFaces(boardId: string) {
 function countLine(boardId: string): string {
   const up = (pinsByBoard.value.get(boardId) ?? []).filter((p) => p.status === "up").length;
   return `${up} ${up === 1 ? "notice" : "notices"} up`;
+}
+
+/** The place the board hangs at (the first, when it hangs at several), then its notices; just the notices when unhung. */
+function captionOf(board: NoticeBoard): string {
+  const placeName = (placesOfBoard.value.get(board.id) ?? []).map((id) => placeNameById.value.get(id)).find((name) => !!name);
+  return placeName ? `${placeName} · ${countLine(board.id)}` : countLine(board.id);
 }
 
 function stateTags(board: NoticeBoard): string[] {

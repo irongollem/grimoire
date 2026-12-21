@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { config, flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import MapFrame from "./MapFrame.vue";
@@ -191,5 +191,47 @@ describe("MapFrame fill", () => {
     vm.zoomBy(1.5);
     await wrapper.vm.$nextTick();
     expect((400 - at().x) / at().scale).toBeCloseTo((400 - before.x) / before.scale);
+  });
+});
+
+describe("MapFrame fill while the page's layout settles", () => {
+  const observers: Array<() => void> = [];
+  beforeEach(() => {
+    observers.length = 0;
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          observers.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const resize = async (frame: HTMLElement, width: number, height: number) => {
+    frame.getBoundingClientRect = () => rect(width, height);
+    observers.forEach((callback) => callback());
+    await flushPromises();
+  };
+
+  // The first load of a place: the map is aimed in a frame that is not yet its final size (the layout is still
+  // settling), so it rested small with the sheet's title box showing, where every later load covers the table.
+  it("refits a map still at rest when the frame turns out bigger than it was at the first aim", async () => {
+    const { frame, at } = await mountFrame({ fill: true });
+    await resize(frame, 600, 400);
+    expect(at().scale).toBeCloseTo(0.4);
+    await resize(frame, 1200, 800);
+    expect(at()).toEqual({ x: -200, y: 0, scale: 0.8 });
+  });
+
+  it("leaves a map the DM has panned where it is when the frame resizes", async () => {
+    const { frame, at } = await mountFrame({ fill: true });
+    await drag(frame, 90, 40);
+    const panned = at();
+    await resize(frame, 1000, 700);
+    // The pan moves with the middle of the room (as it always did) and keeps its zoom: no refit to 0.7.
+    expect(at()).toEqual({ x: panned.x - 100, y: panned.y - 50, scale: panned.scale });
   });
 });

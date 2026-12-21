@@ -106,6 +106,7 @@
               :is-filtered="locationsUi.locationsHasActiveFilters"
               :total-count="allLocations.length"
               :today-year="todayYear"
+              :party-place-id="partyPlaceId"
               @select="$emit('select', $event)"
               @toggle="toggle"
               @collapse-all="locationsUi.collapseAllLocations()"
@@ -202,7 +203,9 @@ const TREE_SKELETON = [
 const locationsUi = useLocationsUiStore();
 const route = useRoute();
 const router = useRouter();
-const { todayYear, activeCampaignId } = storeToRefs(useCampaignStore());
+const campaignStore = useCampaignStore();
+const { todayYear, activeCampaignId } = storeToRefs(campaignStore);
+const partyPlaceId = computed(() => campaignStore.activeCampaign?.current_location_id ?? null);
 
 const { data: locations, isLoading, isError } = useAllLocations();
 const allLocations = computed(() => locations.value ?? []);
@@ -278,7 +281,8 @@ function newInside(parentId: string) {
     showPaywall.value = true;
     return;
   }
-  router.push(`/locations/new?parent=${parentId}`);
+  // The table asks where it stands and what to call it (frame 25).
+  locationsUi.atlasNewPlace = { parentId };
 }
 // The DM bottom bar's "+" creates what the card is showing, folded or not.
 useBarCreate(() =>

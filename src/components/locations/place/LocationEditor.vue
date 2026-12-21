@@ -126,7 +126,7 @@ import {
   useDeleteLocation,
 } from "@/composables/locations/useLocations";
 import { LOCATION_TYPE_LABELS } from "@/types/location.types";
-import type { Location, LocationSummary } from "@/types/location.types";
+import type { Location, LocationSummary, LocationType } from "@/types/location.types";
 import { markEdited, type AiProvenance } from "@/ai/provenance";
 import { placeRoute } from "@/lib/locations/placeRoute";
 import type { PlaceDraft } from "@/lib/locations/placeDraft";
@@ -135,6 +135,8 @@ const props = defineProps<{
   location: Location | null;
   parentId?: string | null;
   initialName?: string;
+  /** A new place opens on this type (the Atlas slip's choice, `?type=`); an existing place keeps its own. */
+  initialType?: LocationType;
   /** Mounted as the Atlas's details card, which can be widened and carries the DM note. */
   inCard?: boolean;
 }>();
@@ -214,7 +216,7 @@ const { activeCampaignId } = storeToRefs(useCampaignStore());
 function placeToDraft(loc: Location | null): PlaceDraft {
   return {
     name: loc?.name ?? props.initialName ?? "",
-    locationType: loc?.location_type ?? "other",
+    locationType: loc?.location_type ?? props.initialType ?? "other",
     description: loc?.description ?? "",
     playerSummary: loc?.player_summary ?? "",
     tags: loc?.tags ? [...loc.tags] : [],

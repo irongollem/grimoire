@@ -42,17 +42,28 @@
         {{ row.loc.name || "Unnamed Location" }}
       </span>
 
+      <AppButton
+        v-if="isPartyPlace"
+        as="span"
+        variant="tinted"
+        size="xs"
+        tone="caution"
+        label="party"
+        class="shrink-0"
+        data-testid="tree-party-chip"
+      />
+
+      <IconMap
+        v-if="hasMap"
+        class="h-3 w-3 shrink-0 text-muted-foreground/70"
+        :aria-label="`${row.loc.name} has a map`"
+      />
       <span
         v-if="row.descendantCount"
         class="shrink-0 tabular-nums text-caption-sm text-muted-foreground"
         :title="`${row.descendantCount} places inside`"
         >{{ row.descendantCount }}</span
       >
-      <IconMap
-        v-if="hasMapLayers(row.loc)"
-        class="h-3 w-3 shrink-0 text-muted-foreground/70"
-        :aria-label="`${row.loc.name} has a map`"
-      />
     </AppButton>
   </div>
 </template>
@@ -62,7 +73,7 @@ import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { IconChevronDown, IconChevronRight, IconMap } from "@/lib/icons";
 import type { AtlasRow } from "@/lib/locations/tree";
-import { hasMapLayers } from "@/lib/locations/resolveMap";
+import { showsMapIcon } from "@/lib/locations/mapIcon";
 import { LOCATION_TYPE_COLORS } from "@/types/location.types";
 import { usePrefetchLocation } from "@/composables/locations/useLocations";
 
@@ -72,6 +83,8 @@ const {
   selected,
   outOfEra,
   showExpander = true,
+  windowIds,
+  partyPlaceId = null,
 } = defineProps<{
   row: AtlasRow;
   expanded: boolean;
@@ -82,12 +95,20 @@ const {
    * their expansion — a chevron there would open nothing.
    */
   showExpander?: boolean;
+  /** Places that are a window on an ancestor's map: they own a map without a picture of their own. */
+  windowIds: ReadonlySet<string>;
+  /** The place the party is in (the campaign's `current_location_id`); its row carries a "party" chip. The player's tree passes none. */
+  partyPlaceId?: string | null;
 }>();
 
 defineEmits<{ toggle: [id: string]; select: [id: string] }>();
 
 // The pane reads the selected place in full; start that read on intent.
 const prefetchLocation = usePrefetchLocation();
+
+const isPartyPlace = computed(() => partyPlaceId !== null && row.loc.id === partyPlaceId);
+
+const hasMap = computed(() => showsMapIcon(row.loc, windowIds));
 
 /** 1rem per level — deep enough to read as nesting, shallow enough for depth 6. */
 const indent = computed(() => `${row.depth}rem`);

@@ -11,7 +11,7 @@ Outside the screens of one maker, read it with `parseMapRecipe` and `recipePins`
 
 `public/types.ts` holds the stored and shared shapes (seed, points, views, strokes, pins, growth time) and
 `public/town.ts` the town recipe and model. Outside the slice, the Atlas and campaign import use `public/placeRecipe.ts`, and the Atlas `public/usePlaceMap.ts` and
-`public/window.ts`.
+`public/window.ts`. `public/landmarkSpots.ts` is read by the Atlas's Place all (`AtlasTable.vue`): the landmarks a rolled town names, as picture fractions, so a place with the same name is put on its building; it asks the ink worker's `"landmarks"` output, and a map that is not a rolled town gives none.
 
 ## Windows (decision 7)
 

@@ -10,7 +10,7 @@
         class="text-caption text-muted-foreground underline"
         :label="section.addLabel"
         :to="links[section.id]"
-        @click="links[section.id] || open(section.id)"
+        @click="add(section.id)"
       />
     </template>
   </p>
@@ -22,16 +22,20 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import type { PlaceSection, PlaceSectionId } from "@/composables/locations/usePlaceSections";
 import { useLocationsUiStore, type PlaceTab } from "@/stores/ui/locations";
 
-const { sections, tab, links = {} } = defineProps<{
+const { sections, tab, links = {}, actions = {} } = defineProps<{
   sections: readonly PlaceSection[];
   tab: PlaceTab;
   /** Sections whose adding happens on another page; the rest open their drawer. */
   links?: Partial<Record<PlaceSectionId, RouteLocationRaw>>;
+  /** Sections whose adding is something the page does at once (the Atlas's new-place flow), neither a page nor a drawer. */
+  actions?: Partial<Record<PlaceSectionId, () => void>>;
 }>();
 
 const ui = useLocationsUiStore();
 
-function open(id: PlaceSectionId): void {
-  ui.placeDrawerOpen = { ...ui.placeDrawerOpen, [tab]: id };
+function add(id: PlaceSectionId): void {
+  const act = actions[id];
+  if (act) act();
+  else if (!links[id]) ui.placeDrawerOpen = { ...ui.placeDrawerOpen, [tab]: id };
 }
 </script>

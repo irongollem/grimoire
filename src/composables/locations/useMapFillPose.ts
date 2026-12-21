@@ -53,9 +53,17 @@ export function useMapFillPose(options: {
     ty.value = pose.y;
   }
 
-  function readFrame() {
+  /** The pose `fit` placed, until a gesture or a card moves the map off it. */
+  let restedAt: Pose | null = null;
+  const same = (a: Pose, b: Pose) => Math.abs(a.scale - b.scale) < 1e-6 && Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5;
+
+  /** Returns whether the frame's size changed. */
+  function readFrame(): boolean {
     const rect = frame.value?.getBoundingClientRect();
-    if (rect) frameSize.value = { width: rect.width, height: rect.height };
+    if (!rect) return false;
+    const changed = rect.width !== frameSize.value.width || rect.height !== frameSize.value.height;
+    if (changed) frameSize.value = { width: rect.width, height: rect.height };
+    return changed;
   }
 
   /** Back to the resting view, centred on the picked pin if there is one. */
@@ -63,6 +71,7 @@ export function useMapFillPose(options: {
     if (!naturalWidth.value || !frameSize.value.width || !frameSize.value.height) return;
     placedIn = free.value;
     apply(restPose(natural(), frameSize.value, placedIn, options.rest(), options.focus()));
+    restedAt = current();
     aimed.value = true;
   }
 
@@ -83,6 +92,7 @@ export function useMapFillPose(options: {
     cancelAnimationFrame(settleFrame);
     aimed.value = false;
     settled.value = false;
+    restedAt = null;
   }
 
   function clamp(scaleValue: number, x: number, y: number): { tx: number; ty: number } {
@@ -106,6 +116,9 @@ export function useMapFillPose(options: {
     const moved = focus ? centreOn(focus, natural(), scale.value, after) : shiftWithFree(current(), before, after);
     placedIn = after;
     apply(clampPose(moved, natural(), after));
+    // A map that sat at rest still sits at rest in its new room.
+    if (restedAt && same(current(), restPose(natural(), frameSize.value, after, options.rest(), focus))) restedAt = current();
+    else restedAt = null;
   });
 
   watch(
@@ -124,7 +137,11 @@ export function useMapFillPose(options: {
     if (!fill() || !frame.value) return;
     if (typeof ResizeObserver !== "undefined") {
       observer = new ResizeObserver(() => {
-        readFrame();
+        // The layout settles while the page loads, so the frame is often not its final size when the map is first
+        // aimed. A map still at rest follows the frame to its real size; one the DM has moved stays where it is.
+        const atRest = aimed.value && restedAt !== null && same(current(), restedAt);
+        const resized = readFrame();
+        if (atRest && resized) fit();
         aim();
       });
       observer.observe(frame.value);

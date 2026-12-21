@@ -113,6 +113,11 @@ function pick(id: string): void {
   else select(id);
 }
 
+// A new place is asked for on the map (frame 25), so a list that covers the map steps aside.
+watch(() => ui.atlasNewPlace, (asked) => {
+  if (asked && belowLg.value) ui.atlasPlacesOpen = false;
+});
+
 /** The table has already travelled. */
 function go(id: string): void {
   if (belowLg.value) ui.atlasPlacesOpen = false;

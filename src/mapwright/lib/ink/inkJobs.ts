@@ -15,6 +15,7 @@ import { hitTown } from "@/mapwright/lib/ink/townHit";
 import { unnamedPlaces } from "@/mapwright/lib/ink/unnamedPlaces";
 import type { PlaceTarget } from "@/mapwright/lib/place/madePlace";
 import type { GrowthWatcher, TownSnapshot } from "@/mapwright/lib/town/growth";
+import { namedLandmarks, type NamedLandmark } from "@/mapwright/lib/town/landmarkNames";
 import { lockRing } from "@/mapwright/lib/town/locks";
 import type { InkScene, Quality, TextMeasurer } from "@/mapwright/lib/ink/types";
 import { cliffEdges } from "@/mapwright/lib/strokes";
@@ -44,11 +45,11 @@ export interface TownRenderJob {
   /** Null frames the town at the recipe's population. */
   view: View | null;
   /**
-   * "lock", "hit" and "cut" draw nothing: they take `lock`, what stands at `hit`, or the square `cut`, from the town
-   * the job's recipe makes. "closeup" is a picture of `view` that supersedes no drawing and is superseded by none,
+   * "lock", "hit", "cut" and "landmarks" draw nothing: they take `lock`, what stands at `hit`, the square `cut`, or the
+   * named landmarks standing, from the town the job's recipe makes. "closeup" is a picture of `view` that supersedes no drawing and is superseded by none,
    * drawn on layers of its own.
    */
-  output: "bitmap" | "png" | "closeup" | "lock" | "hit" | "cut";
+  output: "bitmap" | "png" | "closeup" | "lock" | "hit" | "cut" | "landmarks";
   lock?: { id: string; ring: Point[] };
   hit?: { point: Point; slopMetres: number };
   cut?: CutFrame;
@@ -83,6 +84,8 @@ export interface RenderResult {
   hit?: PlaceTarget | null;
   /** A "cut" job's answer. */
   cutting?: CutAnswer;
+  /** A "landmarks" job's answer: the named landmarks standing at the recipe's population. */
+  landmarks?: NamedLandmark[];
   view: View;
   t: number;
   souls: number;
@@ -228,7 +231,9 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
                 cause: options.cause,
               }),
             }
-          : null;
+          : job.output === "landmarks"
+            ? { landmarks: namedLandmarks(model, t) }
+            : null;
     if (asked) {
       const souls = populationAt(model, t);
       return {

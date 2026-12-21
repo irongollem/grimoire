@@ -87,7 +87,8 @@ describe("the brooks of a region", () => {
       }
     }
     expect(checked).toBeGreaterThan(10);
-  });
+    // Six land details and a sweep: about 5 s on a quiet machine, so the default 5 s limit flaked under load.
+  }, 30_000);
 
   it("do not move with the window: the same brook is the same line from two views", () => {
     // Bug: a drainage worked out inside the window, so a brook changes its course when the view is dragged.

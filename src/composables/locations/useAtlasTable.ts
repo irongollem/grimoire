@@ -65,6 +65,8 @@ export function useAtlasTable(options: {
   select: (id: string) => void;
   /** Make sure the details card is showing. */
   openDetails: () => void;
+  /** A new place waiting for a click on the map (frame 25): the next tap on the map is its spot. */
+  aim?: { active: () => boolean; pick: (at: Point, px: Point) => void };
 }) {
   const { frame, pinsLayer } = options;
   const ui = useLocationsUiStore();
@@ -384,6 +386,14 @@ export function useAtlasTable(options: {
       return;
     }
     if (el?.closest?.("button")) return;
+    if (options.aim?.active()) {
+      const at = frame.value?.toImageFraction(clientX, clientY);
+      if (!at || !onMap(clientX, clientY)) return;
+      frame.value?.swallowClick();
+      const origin = options.frameOrigin();
+      options.aim.pick(at, { x: clientX - (origin?.left ?? 0), y: clientY - (origin?.top ?? 0) });
+      return;
+    }
     if (placing.value) {
       const at = frame.value?.toImageFraction(clientX, clientY);
       if (!at || !onMap(clientX, clientY)) return;

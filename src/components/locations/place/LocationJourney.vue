@@ -72,25 +72,19 @@ import { useTableResolver } from "@/composables/dungeon-features/useTableResolve
 import { referencesTables } from "@/lib/rollTables/refs";
 import { rollOnTable, type RollTableRollResult } from "@/lib/rollTables/rollTableRoll";
 import type { RollTable } from "@/types/rollTable.types";
-import { useAllLocations, useLocation } from "@/composables/locations/useLocations";
-import { useMapPictureSize } from "@/composables/locations/useMapPictureSize";
-import { usePlaceMap } from "@/mapwright/public/usePlaceMap";
-import { useLocationRoads } from "@/composables/locations/useLocationRoads";
-import { useTravel } from "@/composables/locations/useTravel";
+import { useLocationJourney } from "@/composables/locations/useLocationJourney";
+import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
 import { useParty } from "@/composables/party/useParty";
-import { resolveRuleConfig, useIsRuleEnabled, useOptionalRules } from "@/composables/rules/useOptionalRules";
 import { rationsNeeded } from "@/rules/rations";
 import { IconAddEvent, IconDice, IconCompassRose } from "@/lib/icons";
 import { routeDescription, routeEventPrefill } from "@/lib/locations/mapRoute";
 import { formatDistance } from "@/lib/locations/mapScale";
 import { toTiptapJson } from "@/lib/tiptap/markdownToTiptap";
-import { isPortalOnly, journeyBlockedBySpace, journeyByRoad, passingText, roadTableIds, stopsText, travellersOf } from "@/lib/travel/journey";
-import { journeyByMap } from "@/lib/travel/mapLine";
-import { sharedMapOf } from "@/lib/travel/sharedMap";
+import { isPortalOnly, passingText, roadTableIds, stopsText, travellersOf } from "@/lib/travel/journey";
 import { tablesForPlaces } from "@/lib/travel/wayTables";
 import { useEntityPlacementsFor } from "@/composables/locations/useLocationPlacements";
-import { DEFAULT_TRAVEL_PACE, formatTravelTime, getTravelPace, TRAVEL_PACES, type TravelPaceId } from "@/rules/travelPace";
-import { ON_FOOT_KEY, WAY_PRESETS, wayFlies, type TravelContext, type WayOfTravel } from "@/rules/travelSpeed";
+import { formatTravelTime, TRAVEL_PACES } from "@/rules/travelPace";
+import { ON_FOOT_KEY } from "@/rules/travelSpeed";
 import { useCalendarStore } from "@/stores/calendar";
 import { useCampaignStore } from "@/stores/campaign";
 
@@ -103,74 +97,20 @@ const { locationId } = defineProps<{ locationId: string }>();
 
 const campaign = useCampaignStore();
 const calendar = useCalendarStore();
-const roads = useLocationRoads();
-const { data: locations } = useAllLocations();
 const { data: party } = useParty();
 
 const PACE_OPTIONS = TRAVEL_PACES.map((p) => ({ value: p.id, label: p.label }));
-const paceId = ref<TravelPaceId>(DEFAULT_TRAVEL_PACE);
-const paceLabel = computed(() => getTravelPace(paceId.value).label.toLowerCase());
+const partyAt = computed(() => (campaign.activeCampaign ? campaign.activeCampaign.current_location_id : null));
 
-// How the party travels (decision 9: one formula, the campaign's terrains and ways). A way that has gone from the
-// campaign (its puller dismissed) falls back to walking rather than leaving the picker on nothing.
-const { terrains, ways, companionSpeed, openLand } = useTravel();
-const wayKey = ref(ON_FOOT_KEY);
-const way = computed<WayOfTravel>(() => ways.value.find((w) => w.key === wayKey.value) ?? ways.value.find((w) => w.key === ON_FOOT_KEY) ?? WAY_PRESETS[0]);
+// The distance and the hours are the map's route line's too, so they are worked out in one place.
+const { paceId, paceLabel, wayKey, way, ways, terrains, flies, offRoadOn, byId, parentOf, roads, byRoad, byMap, journey, blockedBySpace, mapPlace } = useLocationJourney({
+  destinationId: () => locationId,
+  partyAtId: partyAt,
+});
 // "by dogsled", but "by The Sea Hag": a book's way is a common noun, the DM's may be a name.
 const wayName = computed(() => (way.value.key === ON_FOOT_KEY ? null : way.value.source !== null ? way.value.name.toLowerCase() : way.value.name));
-const travel = computed<TravelContext>(() => ({ paceId: paceId.value, way: way.value, terrains: terrains.value, companionSpeed }));
 const terrainName = (key: string): string => (terrains.value.find((t) => t.key === key)?.name ?? key).toLowerCase();
 
-// The optional rule "Off the Road": a straight line on a map is lengthened by its winding factor.
-const offRoadOn = useIsRuleEnabled("off_road");
-const { data: ruleRows } = useOptionalRules();
-const offRoadFactor = computed(() => resolveRuleConfig(ruleRows.value, "off_road").factor);
-
-const byId = computed(() => new Map((locations.value ?? []).map((l) => [l.id, l])));
-
-const partyAt = computed(() => (campaign.activeCampaign ? campaign.activeCampaign.current_location_id : null));
-const parentOf = (id: string): string | null => byId.value.get(id)?.parent_id ?? null;
-
-const roadInput = computed(() => {
-  const all = roads.data.value;
-  if (!partyAt.value || !all || byId.value.size === 0) return null;
-  return {
-    fromId: partyAt.value,
-    toId: locationId,
-    roads: all,
-    parentOf,
-    nameOf: (id: string) => byId.value.get(id)?.name ?? "a place that is gone",
-    travel: travel.value,
-  };
-});
-const byRoad = computed(() => (roadInput.value === null ? null : journeyByRoad(roadInput.value)));
-
-// With no road between them: the straight line on the map both are pinned on. Its place is read (with its pins,
-// scale and picture) only once the roads are known to have no way, so a campaign with roads pays nothing for it.
-// A flyer ignores the ground (decision 10), so it asks for the map's line even where roads join the two places.
-// Anyone else is held to the roads that join them: a way of wildspace it cannot cross is a way blocked, not a
-// way unknown, so it is not measured across the map instead (the narrator answers the same).
-const flies = computed(() => wayFlies(way.value));
-/** Roads join the two places but only through wildspace, which this way of travelling cannot cross. */
-const spaceBetween = computed(() => roadInput.value !== null && byRoad.value === null && journeyBlockedBySpace(roadInput.value));
-const shared = computed(() => {
-  if (!partyAt.value || roads.data.value === undefined || ((byRoad.value !== null || spaceBetween.value) && !flies.value) || byId.value.size === 0) return null;
-  return sharedMapOf(partyAt.value, locationId, parentOf);
-});
-const { data: sharedPlace } = useLocation(() => (shared.value ? shared.value.mapId : null));
-// The shared map as it is shown: a window's picture, pins and scale are drawn from the map it looks at.
-const { shown: mapPlace } = usePlaceMap(sharedPlace);
-const pictureSize = useMapPictureSize(() => (mapPlace.value ? (mapPlace.value.map_url ?? mapPlace.value.map_layer_url) : null));
-const byMap = computed(() => {
-  const place = mapPlace.value;
-  if (!shared.value || !place || place.id !== shared.value.mapId) return null;
-  return journeyByMap({ shared: shared.value, pins: place.map_pins, scale: place.map_scale, size: pictureSize.value, travel: travel.value, openLand: { terrain: openLand.value, winding: offRoadOn.value ? offRoadFactor.value : 1 } });
-});
-
-// A flyer takes the map's straight line when the two places share a scaled map, and the roads otherwise.
-const journey = computed(() => (flies.value ? (byMap.value ?? byRoad.value) : (byRoad.value ?? byMap.value)));
-/** No journey, because only wildspace joins the two places. */
-const blockedBySpace = computed(() => journey.value === null && spaceBetween.value);
 const portalOnly = computed(() => journey.value !== null && journey.value === byRoad.value && roads.data.value !== undefined && isPortalOnly(journey.value, roads.data.value));
 /** "at once" for a portal stepped through, else the time it takes. */
 const portalTime = computed(() => (journey.value === null || journey.value.summary.time.totalHours === 0 ? "at once" : formatTravelTime(journey.value.summary.time)));

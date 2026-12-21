@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { flushPromises, shallowMount } from "@vue/test-utils";
 import { reactive, ref } from "vue";
 import LocationEditor from "./LocationEditor.vue";
-import type { Location } from "@/types/location.types";
+import type { Location, LocationType } from "@/types/location.types";
 
 /**
  * #596: a brand-new location used to be forced into the active campaign at
@@ -98,8 +98,8 @@ const stubs = {
   PaywallModal: true,
 };
 
-function mountEditor(location: Location | null = null, inCard = false) {
-  return shallowMount(LocationEditor, { props: { location, inCard }, global: { stubs } });
+function mountEditor(location: Location | null = null, inCard = false, initialType?: LocationType) {
+  return shallowMount(LocationEditor, { props: { location, inCard, initialType }, global: { stubs } });
 }
 
 /** The editor's own buttons, by what they say. */
@@ -152,6 +152,31 @@ describe("LocationEditor scope default", () => {
 // Nadia, 23 Sep 2026: a free DM at the 10-location cap reached this editor from
 // a path that never checked the quota, filled in a place, and got a bare
 // `quota_exceeded` on save — which read as a bug. The cap must say what it is.
+describe("LocationEditor preset type", () => {
+  type Vm = { name: string; draft: { locationType: string }; save: () => Promise<void> };
+  beforeEach(() => {
+    canCreate.value = true;
+    mocks.create.mockReset().mockResolvedValue({ id: "new-location" });
+  });
+
+  // Bug: the Atlas's chosen type dropped, so a store arrived as "other".
+  it("starts a new place on the type it was opened with", async () => {
+    const vm = mountEditor(null, false, "store").vm as unknown as Vm;
+    vm.name = "The Rusty Nail";
+    await vm.save();
+    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ location_type: "store" }));
+  });
+
+  // Bug: the preset re-applied over a type the DM changed afterwards.
+  it("keeps the type the DM picks afterwards", async () => {
+    const wrapper = mountEditor(null, false, "store");
+    const vm = wrapper.vm as unknown as Vm;
+    vm.draft.locationType = "tavern";
+    await wrapper.setProps({ initialType: "store" as LocationType });
+    expect(vm.draft.locationType).toBe("tavern");
+  });
+});
+
 describe("LocationEditor at the free-tier cap", () => {
   beforeEach(() => {
     activeCampaignId.value = "campaign-1";

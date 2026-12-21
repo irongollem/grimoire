@@ -139,6 +139,16 @@ describe("the ink runner", () => {
     expect(made).toHaveLength(0);
   });
 
+  it("names the landmarks standing at the recipe's population, and draws nothing", async () => {
+    // Bug: a landmarks job painting a picture, or naming landmarks of the fully grown town on a young one.
+    const { run, made } = harness();
+    const grown = (await run(job({ ...grownTo(2800), output: "landmarks" }))).landmarks!;
+    expect(grown.length).toBeGreaterThan(0);
+    expect(grown.every((l) => l.name.length > 0 && l.at.length === 2)).toBe(true);
+    expect((await run(job({ ...grownTo(0), output: "landmarks" }))).landmarks!.length).toBeLessThan(grown.length);
+    expect(made).toHaveLength(0);
+  });
+
   it("says what stands under a point at the recipe's population, and draws nothing", async () => {
     // Bug: a hit job painting a picture, or looking at the fully grown town instead of the moment on screen.
     const { run, made } = harness();

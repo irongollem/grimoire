@@ -47,7 +47,7 @@
       :focus="focus"
       :controls="false"
       :placing="!!placingChildId"
-      :class="[kind === 'standin' ? 'saturate-85' : '', measure.measuring.value || placing ? 'cursor-crosshair!' : '']"
+      :class="[kind === 'standin' ? 'saturate-85' : '', measure.measuring.value || placing || newPlace.aiming.value ? 'cursor-crosshair!' : '']"
       @tap="table.onTap"
       @container-click="pinsLayer?.clearPinned()"
     >
@@ -89,7 +89,7 @@
         v-model:placing-child-id="placingChildId"
         :map-key="row?.id ?? null"
         :children="candidates"
-        :mode="editingPins ? 'edit' : 'view'"
+        :mode="editingPins || placingChildId ? 'edit' : 'view'"
         interaction="select"
         :selected-id="ui.atlasPinSelectedId"
         :lit-id="view.litPinId"
@@ -101,6 +101,9 @@
         @pin-select="ui.atlasPinSelectedId = $event"
         @pin-go="table.travelTo"
       />
+      <MapPartyMarker v-if="party.pin.value" :pin="party.pin.value" :name="party.pin.value.child_name" :scale="frame?.scale ?? 1" @select="ui.atlasPinSelectedId = party.partyPlaceId.value" />
+      <MapRouteLine v-if="route" :from="route.from" :to="route.to" :party-place-id="route.partyPlaceId" :destination-id="route.destinationId" :scale="frame?.scale ?? 1" @open="openTravel" />
+      <AtlasPinGhosts v-if="placingAll.active.value" :ghosts="placingAll.ghosts.value" :name-of="placingAll.nameOf" :scale="frame?.scale ?? 1" :to-image-fraction="toImageFraction" @move="placingAll.move" />
     </MapFrame>
 
     <img
@@ -138,7 +141,28 @@
             @close="measure.stop()"
           />
         </div>
-        <AtlasUnplacedChips v-else-if="editingPins && (placingChildId || unplaced.length)" v-model="placingChildId" :candidates="candidates" :unplaced="unplaced" />
+        <AtlasPlacingSlip
+          v-else-if="placingAll.active.value"
+          :ghosts="placingAll.ghosts.value.length"
+          :matched="placingAll.matched.value"
+          :left-over="placingAll.leftOver.value"
+          :place-name="place.name"
+          @accept="placingAll.accept"
+          @cancel="placingAll.cancel"
+        />
+        <AtlasNewPlaceSlip
+          v-else-if="newPlace.step.value === 'aim' || (newPlace.step.value === 'name' && !newPlace.anchor.value)"
+          :key="newPlace.step.value"
+          :step="newPlace.step.value"
+          :parent-name="newPlace.parent.value?.name ?? place.name"
+          :pinned="false"
+          :start-type="newPlace.startType.value"
+          :busy="newPlace.creating.value"
+          @create="newPlace.create"
+          @cancel="newPlace.cancel"
+          @skip="newPlace.skipPin"
+          @full-form="newPlace.fullForm"
+        />
         <div v-else-if="table.levelsOpen.value && isSitePlace" data-slip class="flex min-h-0 flex-col gap-2 overflow-y-auto bg-card p-3">
           <p v-if="table.stairs.value" class="flex items-center gap-1 text-caption text-muted-foreground">
             <IconStairs class="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -201,13 +225,31 @@
             <SiteMapLegend mode="browse" :show-room-facts="hasRoomFacts" :show-prepared="siteMapLayers.prepared" :prepared-counts="preparedCounts" />
           </template>
         </AtlasMapBar>
+
+        <!-- Always under the bar where there is something to place (frame 03), whether Pins is on or not; it coexists with the slips above. -->
+        <AtlasUnplacedChips v-if="hasStrip" ref="strip" v-model="placingChildId" :candidates="candidates" :unplaced="unplaced" :busy="placingAll.reading.value" @place-all="placingAll.start" />
       </div>
     </div>
 
+    <!-- The name slip opens where the click was (frame 25). -->
+    <AtlasNewPlaceSlip
+      v-if="newPlace.step.value === 'name' && newPlace.anchor.value && place"
+      class="absolute z-50"
+      :style="{ left: `${newPlace.anchor.value.x}px`, top: `${newPlace.anchor.value.y}px`, transform: 'translate(-50%, 0.75rem)' }"
+      step="name"
+      :parent-name="newPlace.parent.value?.name ?? place.name"
+      pinned
+      :start-type="newPlace.startType.value"
+      :busy="newPlace.creating.value"
+      @create="newPlace.create"
+      @cancel="newPlace.cancel"
+    />
+    <PaywallModal v-model="newPlace.showPaywall.value" resource="locations" />
+
     <!-- Where the next tap will put this place (frame 08). -->
-    <div v-if="ghost && placing && place" class="pointer-events-none absolute z-40 flex -translate-x-1/2 flex-col items-center gap-1" :style="{ left: `${ghost.x}px`, top: `${ghost.y}px` }" data-testid="ghost-pin">
+    <div v-if="ghost && (placing || newPlace.aiming.value) && place" class="pointer-events-none absolute z-40 flex -translate-x-1/2 flex-col items-center gap-1" :style="{ left: `${ghost.x}px`, top: `${ghost.y}px` }" data-testid="ghost-pin">
       <span class="size-5 -translate-y-1/2 rounded-full border-2 border-dashed border-card bg-gold-500/80" />
-      <span data-slip class="whitespace-nowrap bg-card px-3 py-1 text-caption font-semibold text-foreground">{{ place.name }}: click to put it here</span>
+      <span data-slip class="whitespace-nowrap bg-card px-3 py-1 text-caption font-semibold text-foreground">{{ newPlace.aiming.value ? "New place: click to put it here" : `${place.name}: click to put it here` }}</span>
     </div>
 
     <AtlasMapZoom v-if="table.zoomPlan.value" :plan="table.zoomPlan.value" :settling="table.zoomSettling.value" :fill="table.zoomFill.value" @done="table.finishZoom" />
@@ -231,26 +273,37 @@
 import { computed, ref, useTemplateRef, watch } from "vue";
 import { useElementSize } from "@vueuse/core";
 import compass from "@/assets/atlas/compass.svg";
+import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import AtlasCrumbSlip from "@/components/locations/atlas/AtlasCrumbSlip.vue";
 import AtlasGridLineUp from "@/components/locations/atlas/AtlasGridLineUp.vue";
 import AtlasMapBar from "@/components/locations/atlas/AtlasMapBar.vue";
 import AtlasMapOffer from "@/components/locations/atlas/AtlasMapOffer.vue";
+import AtlasNewPlaceSlip from "@/components/locations/atlas/AtlasNewPlaceSlip.vue";
+import AtlasPinGhosts from "@/components/locations/atlas/AtlasPinGhosts.vue";
+import AtlasPlacingSlip from "@/components/locations/atlas/AtlasPlacingSlip.vue";
 import AtlasMapZoom from "@/components/locations/atlas/AtlasMapZoom.vue";
 import AtlasUnplacedChips from "@/components/locations/atlas/AtlasUnplacedChips.vue";
 import WindowFramer from "@/components/locations/atlas/WindowFramer.vue";
 import MapFrame from "@/components/locations/map/MapFrame.vue";
 import MapMeasureLayer from "@/components/locations/map/MapMeasureLayer.vue";
 import MapMeasurePanel from "@/components/locations/map/MapMeasurePanel.vue";
+import MapPartyMarker from "@/components/locations/map/MapPartyMarker.vue";
 import MapPinsLayer from "@/components/locations/map/MapPinsLayer.vue";
 import MapPreparedLayer from "@/components/locations/map/MapPreparedLayer.vue";
 import MapRegionsLayer from "@/components/locations/map/MapRegionsLayer.vue";
 import MapRoadsLayer from "@/components/locations/map/MapRoadsLayer.vue";
+import MapRouteLine from "@/components/locations/map/MapRouteLine.vue";
 import SiteLevelsColumn from "@/components/locations/site/SiteLevelsColumn.vue";
 import SiteMapLayerBar from "@/components/locations/site/SiteMapLayerBar.vue";
 import SiteMapLegend from "@/components/locations/site/SiteMapLegend.vue";
 import SiteRoomCard from "@/components/locations/site/SiteRoomCard.vue";
 import { useAtlasTable } from "@/composables/locations/useAtlasTable";
+import { useAtlasNewPlace } from "@/composables/locations/useAtlasNewPlace";
+import { useAtlasPlacing } from "@/composables/locations/useAtlasPlacing";
+import { useAtlasParty } from "@/composables/locations/useAtlasParty";
+import { atlasRoute } from "@/lib/locations/atlasRoute";
+import { useAtlasStripRequest } from "@/composables/locations/useAtlasStripRequest";
 import { useNoMapActions } from "@/composables/locations/useNoMapActions";
 import { usePasteFiles } from "@/composables/usePasteFiles";
 import { IconRuler, IconStairs } from "@/lib/icons";
@@ -258,6 +311,7 @@ import { calibrationCellsWide } from "@/lib/locations/gridCalibration";
 import type { Insets } from "@/lib/locations/mapPose";
 import { standInStack } from "@/lib/locations/standIn";
 import { childrenOf, type AtlasIndex } from "@/lib/locations/tree";
+import { landmarkSpots } from "@/mapwright/public/landmarkSpots";
 import type { HostRow } from "@/mapwright/public/usePlaceMap";
 import type { WindowHost } from "@/mapwright/public/window";
 import { useLocationsUiStore } from "@/stores/ui/locations";
@@ -299,6 +353,7 @@ const table = useAtlasTable({
   pinsLayer,
   select: (id) => emit("select", id),
   openDetails: () => emit("open-details"),
+  aim: { active: () => newPlace.aiming.value, pick: (at, px) => newPlace.pick(at, px) },
 });
 const {
   place, view, row, kind, isPlan, isSitePlace, rest, focus, error, pins, candidates, editingPins, tool, measure,
@@ -314,18 +369,40 @@ watch(() => place.value?.id, () => {
   placingChildId.value = null;
   framingHost.value = null;
 });
-watch(editingPins, (on) => {
-  if (!on) placingChildId.value = null;
+// A picked chip arms the map's click with the Pins tool off, as it is; another tool (measure, grid) takes the clicks.
+watch(tool, (on) => {
+  if (on && on !== "pins") placingChildId.value = null;
 });
 const unplaced = computed(() => {
   const placed = new Set(pins.value.map((p) => p.child_location_id));
   return candidates.value.filter((c) => !placed.has(c.id));
 });
 
+/** The strip of places not on this map: any map of the place's own that takes pins (frame 03, "Always, as drawn"). */
+const hasStrip = computed(() => kind.value === "own" && !isPlan.value && (!!placingChildId.value || unplaced.value.length > 0));
+const strip = useTemplateRef<InstanceType<typeof AtlasUnplacedChips>>("strip");
+
+const placingAll = useAtlasPlacing({
+  pins,
+  unplaced,
+  scope: () => [place.value?.id, row.value?.id],
+  spots: () => landmarkSpots(row.value?.map_recipe),
+});
+
 // ── Which tools the map on screen has (README, "Behaviour the frames cannot show"). ──
 /** A map of the place's own that is not a site's plan: a site changes its plan in the editor. */
 const canEdit = computed(() => kind.value === "own" && !isPlan.value);
 const canMeasure = computed(() => kind.value !== "standin" && !isPlan.value);
+const party = useAtlasParty({ pins, index: () => index, show: () => kind.value !== "standin" && !isPlan.value });
+/** The route from the party's flag to the selected pin, where both stand on this map. */
+const route = computed(() => atlasRoute(party.partyPlaceId.value, party.pin.value, ui.atlasPinSelectedId, pins.value));
+/** The route's slip opens the details card on its Travel tab. */
+function openTravel(): void {
+  ui.placeTab = "travel";
+  emit("open-details");
+}
+useAtlasStripRequest({ placeId: () => place.value?.id, hasStrip, reveal: () => strip.value?.reveal() });
+const newPlace = useAtlasNewPlace({ place, canPin: canEdit, pins, select: (id) => emit("select", id) });
 const compact = computed(
   () => width.value > 0 && width.value - free.left - free.right < (isPlan.value || isSitePlace.value ? NARROW_PLAN_BAR : NARROW_BAR),
 );
@@ -383,7 +460,7 @@ const ghost = ref<{ x: number; y: number } | null>(null);
 function trackGhost(e: PointerEvent): void {
   const box = root.value?.getBoundingClientRect();
   const overMap = (e.target as HTMLElement | null)?.closest?.("[data-slip]") == null;
-  ghost.value = placing.value && box && overMap ? { x: e.clientX - box.left, y: e.clientY - box.top } : null;
+  ghost.value = (placing.value || newPlace.aiming.value) && box && overMap ? { x: e.clientX - box.left, y: e.clientY - box.top } : null;
 }
 
 // ── Drop or paste a map file, while the place has none of its own. ──

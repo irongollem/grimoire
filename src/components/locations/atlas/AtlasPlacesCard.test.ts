@@ -154,13 +154,15 @@ describe("AtlasPlacesCard tabs", () => {
 
 describe("AtlasPlacesCard", () => {
   // Bug: "Place inside" walking past the free-tier cap, or losing the parent.
-  it("creates inside the named place only under the cap", () => {
+  it("asks the table for a place inside the named one, and only under the cap", () => {
+    const ui = useLocationsUiStore();
     mountCard().getComponent({ name: "AtlasNewMenu" }).vm.$emit("place-inside", "r");
-    expect(mocks.push).toHaveBeenLastCalledWith("/locations/new?parent=r");
-    mocks.push.mockClear();
+    expect(ui.atlasNewPlace).toEqual({ parentId: "r" });
+    expect(mocks.push).not.toHaveBeenCalled();
+    ui.atlasNewPlace = null;
     mocks.canCreate = false;
     mountCard().getComponent({ name: "AtlasNewMenu" }).vm.$emit("place-inside", "r");
-    expect(mocks.push).not.toHaveBeenCalled();
+    expect(ui.atlasNewPlace).toBeNull();
   });
 
   // Bug: the search slip opening the card without putting the caret in the box.

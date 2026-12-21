@@ -7,6 +7,7 @@ import AtlasTable from "./AtlasTable.vue";
 import { NO_INSETS } from "@/lib/locations/mapPose";
 import type { ResolvedMap } from "@/lib/locations/resolveMap";
 import { buildAtlasIndex } from "@/lib/locations/tree";
+import { useLocationsUiStore } from "@/stores/ui/locations";
 import type { Location } from "@/types/location.types";
 
 interface World {
@@ -22,7 +23,12 @@ const mocks = vi.hoisted(() => ({
   bring: vi.fn(),
   pins: [] as unknown[],
   roads: [] as unknown[],
+  candidates: [] as unknown[],
+  pinsRef: null as { value: { child_location_id: string; x: number; y: number }[] } | null,
+  create: vi.fn(),
+  spots: vi.fn(),
 }));
+vi.mock("@/mapwright/public/landmarkSpots", () => ({ landmarkSpots: mocks.spots }));
 
 vi.mock("@/composables/locations/useResolvedMap", async () => {
   const { computed, ref } = await import("vue");
@@ -49,7 +55,13 @@ vi.mock("@/composables/locations/useResolvedMap", async () => {
 });
 vi.mock("@/composables/locations/usePlaceMapPins", async () => {
   const { ref } = await import("vue");
-  return { usePlaceMapPins: () => ({ pins: ref(mocks.pins), candidates: ref([]) }) };
+  return {
+    usePlaceMapPins: () => {
+      const pins = ref(mocks.pins);
+      mocks.pinsRef = pins as never;
+      return { pins, candidates: ref(mocks.candidates) };
+    },
+  };
 });
 vi.mock("@/composables/locations/useLocationRoads", async () => {
   const { ref } = await import("vue");
@@ -75,7 +87,15 @@ vi.mock("@/composables/locations/useSiteStructure", async () => {
 });
 vi.mock("@/composables/locations/useLocations", async () => {
   const { ref } = await import("vue");
-  return { useLocation: () => ({ data: ref(null) }), useUpdateLocation: () => ({ mutateAsync: vi.fn() }) };
+  return {
+    useLocation: () => ({ data: ref(null) }),
+    useUpdateLocation: () => ({ mutateAsync: vi.fn() }),
+    useCreateLocation: () => ({ mutateAsync: mocks.create, isPending: ref(false) }),
+  };
+});
+vi.mock("@/composables/billing/useCreateGate", async () => {
+  const { ref } = await import("vue");
+  return { useCreateGate: () => ({ canCreate: ref(true), showPaywall: ref(false), gateQuotaError: () => false }) };
 });
 vi.mock("@/composables/locations/useNoMapActions", async () => {
   const { ref } = await import("vue");
@@ -171,7 +191,7 @@ function mountTable(at: Location) {
       stubs: {
         MapFrame: MapFrameStub, MapPinsLayer: PinsStub, MapRegionsLayer: true, MapPreparedLayer: true,
         MapRoadsLayer: true, MapMeasureLayer: true, MapMeasurePanel: true, AtlasGridLineUp: true,
-        AtlasMapZoom: true, AtlasMapMenu: true, SiteRoomCard: true, SiteLevelsColumn: true,
+        AtlasMapZoom: true, AtlasMapMenu: true, PaywallModal: true, SiteRoomCard: true, SiteLevelsColumn: true,
       },
     },
   });
@@ -205,6 +225,9 @@ beforeEach(() => {
   mocks.peek.mockReset();
   mocks.bring.mockReset();
   mocks.pins = [];
+  mocks.candidates = [];
+  mocks.create.mockReset();
+  mocks.spots.mockReset().mockResolvedValue([]);
   mocks.roads = [];
 });
 afterEach(() => {
@@ -478,7 +501,7 @@ describe("a room on a site's plan", () => {
       global: {
         stubs: {
           MapFrame: MapFrameStub, MapPinsLayer: PinsStub, MapRegionsLayer: true, MapPreparedLayer: true,
-          MapRoadsLayer: true, MapMeasureLayer: true, AtlasMapZoom: true, SiteRoomCard: true,
+          MapRoadsLayer: true, MapMeasureLayer: true, AtlasMapZoom: true, SiteRoomCard: true, PaywallModal: true,
         },
       },
     });
@@ -547,4 +570,186 @@ it("keeps the last map up while the next place is being read (bug: an empty tabl
   // Nothing is known of this place yet.
   await w.setProps({ place: place({ id: "unread", parent_id: "town" }) });
   expect(w.findComponent(MapFrameStub).exists()).toBe(true);
+});
+
+describe("Place all (frame 11)", () => {
+  const press = async (w: Table, label: string) => {
+    await w.findAll("button").find((b) => b.text() === label)!.trigger("click");
+    await flushPromises();
+  };
+  const inn1 = { id: "inn", name: "The Inn", location_type: "tavern", image_url: null, parent_id: "town", parent_chain: [] };
+
+  // Bug: ghosts written on the press (nothing may be written before Accept), or Accept not writing them.
+  it("shows ghosts for the unplaced places, writes nothing, and writes them on Accept", async () => {
+    mocks.candidates = [{ id: "inn", name: "The Inn", location_type: "tavern", image_url: null, parent_id: "town", parent_chain: [] }];
+    const w = mountTable(town);
+    await chooseTool(w, "pins");
+    await press(w, "Place all");
+    expect(w.findAll('[data-testid="placing-ghost"]')).toHaveLength(1);
+    expect(w.text()).toContain("Placing 1 of 1.");
+    expect(mocks.pinsRef!.value).toEqual([]);
+    await press(w, "Accept 1");
+    expect(mocks.pinsRef!.value.map((p) => p.child_location_id)).toEqual(["inn"]);
+    expect(w.find('[data-testid="placing-ghost"]').exists()).toBe(false);
+  });
+
+  // Bug: Cancel leaving the pins written, or the ghosts up.
+  it("writes nothing on Cancel", async () => {
+    mocks.candidates = [{ id: "inn", name: "The Inn", location_type: "tavern", image_url: null, parent_id: "town", parent_chain: [] }];
+    const w = mountTable(town);
+    await chooseTool(w, "pins");
+    await press(w, "Place all");
+    await press(w, "Cancel");
+    expect(mocks.pinsRef!.value).toEqual([]);
+    expect(w.find('[data-testid="placing-ghost"]').exists()).toBe(false);
+  });
+
+  // Bug: Cancel (or Escape) on Place all also leaving the Pins tool (or turning it on), or dropping the strip of places
+  // still to place, so the DM has to open things again after changing their mind.
+  it.each([
+    ["Cancel", "pins", (w: Table) => press(w, "Cancel")],
+    ["Cancel", null, (w: Table) => press(w, "Cancel")],
+    ["Escape", "pins", async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await flushPromises();
+    }],
+    ["Escape", null, async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await flushPromises();
+    }],
+  ])("%s with the Pins tool %s discards the ghosts and nothing else", async (_name, tool, leave) => {
+    mocks.candidates = [inn1];
+    const w = mountTable(town);
+    if (tool) await chooseTool(w, tool);
+    await press(w, "Place all");
+    expect(w.find('[data-testid="placing-ghost"]').exists()).toBe(true);
+    await leave(w);
+    expect(w.find('[data-testid="placing-ghost"]').exists()).toBe(false);
+    expect(bar(w).props("tool")).toBe(tool);
+    expect(w.findComponent(PinsStub).props("mode")).toBe(tool ? "edit" : "view");
+    expect(w.findAll("button").some((b) => b.text() === "Place all")).toBe(true);
+  });
+
+  // Bug: Place all needing the Pins tool, or the tool being switched on and off under the ghosts (which dropped them).
+  it("works with the Pins tool off, and keeps its ghosts when the tool is turned on", async () => {
+    mocks.candidates = [inn1];
+    const w = mountTable(town);
+    await press(w, "Place all");
+    expect(w.findAll('[data-testid="placing-ghost"]')).toHaveLength(1);
+    await chooseTool(w, "pins");
+    expect(w.findAll('[data-testid="placing-ghost"]')).toHaveLength(1);
+    await press(w, "Accept 1");
+    expect(mocks.pinsRef!.value.map((p) => p.child_location_id)).toEqual(["inn"]);
+  });
+
+  // Bug: a place named like a drawn landmark spread elsewhere, or the sentence still saying all are spread.
+  it("puts a place on the drawn landmark of its name and says so", async () => {
+    mocks.candidates = [inn1, { ...inn1, id: "cellar", name: "Cellar" }];
+    mocks.spots.mockResolvedValue([{ name: "the inn", x: 0.25, y: 0.75 }]);
+    const w = mountTable(town);
+    await chooseTool(w, "pins");
+    await press(w, "Place all");
+    expect(w.text()).toContain("1 matched a drawn building by name");
+    await press(w, "Accept 2");
+    expect(mocks.pinsRef!.value.find((p) => p.child_location_id === "inn")).toMatchObject({ x: 0.25, y: 0.75 });
+  });
+});
+
+describe("a new place inside the one on the table (frame 25)", () => {
+  // Bug: "Place inside" skipping the click on a map that takes pins, or the pin lost on Create.
+  it("asks for a click, then a name, and writes the place with its pin", async () => {
+    mocks.create.mockResolvedValue({ id: "yard", name: "Tanner's yard", location_type: "tavern", image_url: null });
+    const w = mountTable(town);
+    useLocationsUiStore().atlasNewPlace = { parentId: "town" };
+    await flushPromises();
+    expect(w.text()).toContain("Click where it stands");
+    await tap(w, 30, 70);
+    expect(w.text()).toContain("New place inside town, here");
+    await w.get("input").setValue("Tanner's yard");
+    await w.get("form").trigger("submit");
+    await flushPromises();
+    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ name: "Tanner's yard", parent_id: "town" }));
+    expect(mocks.pinsRef!.value).toEqual([expect.objectContaining({ child_location_id: "yard", x: 0.3, y: 0.7 })]);
+    expect(w.emitted("select")).toEqual([["yard"]]);
+  });
+
+  // Bug: a borrowed map asking for a click there is nothing to click on.
+  it("goes straight to the name on a borrowed map", async () => {
+    const w = mountTable(inn);
+    useLocationsUiStore().atlasNewPlace = { parentId: "inn" };
+    await flushPromises();
+    expect(w.text()).not.toContain("Click where it stands");
+    expect(w.text()).toContain("New place inside The Inn");
+  });
+});
+
+describe("the strip of places not on the map (frame 03, \"Always, as drawn\")", () => {
+  const strip = (w: Table) => w.find('[data-testid="unplaced-strip"]');
+  const inn1 = { id: "inn", name: "The Inn", location_type: "tavern", image_url: null, parent_id: "town", parent_chain: [] };
+
+  // Bug: the strip only showing while the Pins tool is on, as before the maintainer's decision.
+  it("shows on an own map with places not on it, with the Pins tool off", () => {
+    mocks.candidates = [inn1];
+    const w = mountTable(town);
+    expect(bar(w).props("tool")).toBeNull();
+    expect(strip(w).text()).toContain("1 not on the map");
+  });
+
+  // Bug: the strip drawn where there is nothing to pin on, or nothing to place.
+  it.each([
+    ["a stand-in", moon, standin, [inn1]],
+    ["a borrowed map", inn, borrowed(town), [inn1]],
+    ["a site's plan", site, own(site), [inn1]],
+    ["an own map with every child pinned", town, own(town), []],
+  ])("is hidden on %s", (_name, at, world, candidates) => {
+    mocks.world.set(at.id, world);
+    mocks.candidates = candidates;
+    expect(strip(mountTable(at)).exists()).toBe(false);
+  });
+
+  // Bug: a picked chip needing the Pins tool before the click would place it, or turning the tool on to do it.
+  it("arms the map's click for a picked chip without turning the Pins tool on, and disarms on Cancel", async () => {
+    mocks.candidates = [inn1];
+    const w = mountTable(town);
+    expect(w.findComponent(PinsStub).props("mode")).toBe("view");
+    await w.get('[data-testid="unplaced-chips"] button').trigger("click");
+    expect(bar(w).props("tool")).toBeNull();
+    expect(w.findComponent(PinsStub).props("mode")).toBe("edit");
+    expect(strip(w).text()).toContain("Click the map to place");
+    await w.findAll("button").find((b) => b.text() === "Cancel")!.trigger("click");
+    expect(w.findComponent(PinsStub).props("mode")).toBe("view");
+  });
+
+  // Bug: a picked chip still arming clicks while the measure tool wants them for waypoints.
+  it("drops a picked chip when another tool is chosen", async () => {
+    mocks.candidates = [inn1];
+    const w = mountTable(town);
+    await w.get('[data-testid="unplaced-chips"] button').trigger("click");
+    await chooseTool(w, "measure");
+    expect(w.findComponent(PinsStub).props("mode")).toBe("view");
+  });
+
+  // Bug: the strip hidden under an exclusive slip (measure panel, Place all) instead of coexisting under the bar.
+  it("sits under the map bar and coexists with the Place all slip", async () => {
+    mocks.candidates = [inn1];
+    const w = mountTable(town);
+    await w.findAll("button").find((b) => b.text() === "Place all")!.trigger("click");
+    await flushPromises();
+    expect(w.text()).toContain("Placing 1 of 1.");
+    expect(strip(w).exists()).toBe(true);
+    const html = w.html();
+    expect(html.indexOf('data-testid="unplaced-strip"')).toBeGreaterThan(html.indexOf('aria-label="Map tools"'));
+  });
+
+  // Bug: the Here tab's button turning the Pins tool on (the old behaviour), or doing nothing visible.
+  it("the Here tab's request lights the strip, and leaves the Pins tool off", async () => {
+    mocks.candidates = [inn1];
+    const w = mountTable(town);
+    await w.vm.$nextTick();
+    useLocationsUiStore().atlasStripFor = "town";
+    await flushPromises();
+    expect(bar(w).props("tool")).toBeNull();
+    expect(strip(w).classes()).toContain("ring-2");
+    expect(useLocationsUiStore().atlasStripFor).toBeNull();
+  });
 });

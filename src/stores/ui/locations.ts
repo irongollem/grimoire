@@ -3,6 +3,7 @@ import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { useStorage } from "@vueuse/core";
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
+import type { LocationType } from "@/types/location.types";
 
 // Cap on remembered expanded ids; the player atlas (`player.ts`) reuses it so the
 // two atlases cannot drift.
@@ -130,6 +131,13 @@ export const useLocationsUiStore = defineStore("ui:locations", () => {
 
   /** The pin picked on the map: the details card reads it instead of the place on the table. */
   const atlasPinSelectedId = ref<string | null>(null);
+  /**
+   * A new place asked for inside `parentId` (#1460, frame 25): the New menu's "Place inside" and the Here tab's
+   * "add a store" set it, the table reads it (a click on the map, then a name slip). `type` presets the picker.
+   */
+  const atlasNewPlace = ref<{ parentId: string; type?: LocationType } | null>(null);
+  /** The Here tab's "N not on the map" asks the table to reveal the unplaced strip of this place's map; the table answers and clears it. */
+  const atlasStripFor = ref<string | null>(null);
   /** Kept across places, so a DM walking a town stays on the tab they read. */
   const placeTab = ref<PlaceTab>("read");
 
@@ -248,6 +256,8 @@ export const useLocationsUiStore = defineStore("ui:locations", () => {
     atlasPlacesWidth,
     openAtlasCard,
     atlasPinSelectedId,
+    atlasNewPlace,
+    atlasStripFor,
     placeTab,
     placeDrawerOpen,
     placeDrawerFilter,

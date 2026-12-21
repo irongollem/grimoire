@@ -32,6 +32,8 @@
           <AtlasTreeRow
             :row="flatRow(loc)"
             :expanded="false"
+            :window-ids="windowIds"
+            :party-place-id="partyPlaceId"
             :selected="loc.id === selectedId"
             :out-of-era="isLocationOutOfEra(loc, todayYear)"
             @select="$emit('select', $event)"
@@ -51,6 +53,8 @@
           <AtlasTreeRow
             :row="row"
             :expanded="expanded.has(row.loc.id)"
+            :window-ids="windowIds"
+            :party-place-id="partyPlaceId"
             :selected="row.loc.id === selectedId"
             :out-of-era="isLocationOutOfEra(row.loc, todayYear)"
             @select="$emit('select', $event)"
@@ -66,6 +70,7 @@
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AtlasTreeRow from "@/components/locations/atlas/AtlasTreeRow.vue";
+import { useWindowPlaceIds } from "@/composables/locations/useWindowPlaceIds";
 import { isLocationOutOfEra } from "@/lib/locations/era";
 import { visibleRows } from "@/lib/locations/tree";
 import type { AtlasIndex, AtlasRow } from "@/lib/locations/tree";
@@ -80,6 +85,7 @@ const {
   isFiltered,
   totalCount,
   todayYear,
+  partyPlaceId = null,
 } = defineProps<{
   index: AtlasIndex;
   expanded: ReadonlySet<string>;
@@ -91,6 +97,8 @@ const {
   isFiltered: boolean;
   totalCount: number;
   todayYear: number;
+  /** The place the party is in; its row carries the "party" chip (frame 03). */
+  partyPlaceId?: string | null;
 }>();
 
 defineEmits<{
@@ -98,6 +106,8 @@ defineEmits<{
   toggle: [id: string];
   "collapse-all": [];
 }>();
+
+const windowIds = useWindowPlaceIds();
 
 const rows = computed(() => visibleRows(index, expanded));
 

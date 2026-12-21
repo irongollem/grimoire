@@ -67,7 +67,7 @@ Beside the name, each button does one job:
 
 ## Creating a location
 
-1. Open **New** at the top of the places card and choose **Place inside** the place you are on or **Place anywhere**, or use the **Add child…** box in a place's own Details.
+1. Open **New** at the top of the places card and choose **Place inside** the place you are on or **Place anywhere**, or use the **Add child…** box in a place's own Details. **Place inside** asks you to click the map where the new place stands, then to give it a name and a type and press **Create**; it is pinned there at once. **No pin** skips the click, and **Full form** opens the whole form described below. When the map on screen is only borrowed from a place above, or is the stand-in, there is nothing to click and you go straight to the name.
 2. Set **Type**: one of 19 options (World, Plane, Continent, Region, Country, City, Town, Village, District, Building, Store, Tavern, Inn, Wilds, Room, Grounds, Dungeon, Wilderness, Other).
 3. Pick a **Parent Location**, or leave it top-level.
 4. Add a **Description** (rich text) and a **Player Summary**: a short plain-text line always shown to players who can see this place, even before you share the full description.
@@ -88,8 +88,16 @@ The toolbar under the map holds its tools. A place that is not a site edits its 
 
 - **Measure** measures a route (see the next section).
 - **Grid** lines up the grid on the picture, in place: drag the grid over it, set how many squares fit across, then press **Done**. It shows only when the place has a picture.
-- **Pins** lets you place pins: drag one to move it, and each links to a direct child. Clicking a vague-container child's pin position instead offers the concrete places nested inside it, so a regional map can still pin individual towns. Each pin has its own **visible to players** flag, and every change saves as you make it. Whether players see the map at all is the **Map** switch in Reveal.
+- **Pins** lets you move and hide pins. Whenever places inside this one have no pin yet, a slip under the map bar says **N not on the map** and lists them, with or without Pins on. Pick one, then click where it stands, or press **Place all** (see below). In a place's **Here** list, the **N not on the map** button points you to that slip. Drag a pin to move it, and each links to a direct child. Clicking a vague-container child's pin position instead offers the concrete places nested inside it, so a regional map can still pin individual towns. Each pin has its own **visible to players** flag, and every change saves as you make it. Whether players see the map at all is the **Map** switch in Reveal.
 - **Map** opens the map image menu: **Replace image…**, **Remove image**, a note when the map is a moving one, and the **This is a battle map, not a region** box. A battle map is kept out of the player Atlas and offered to the battle map instead, and then the Atlas offers **Edit battle map** and **Show it in the Atlas**. A battle map, like a site, edits in the full-screen Cartographer (**Edit map**).
+
+**Place all.** With some places still off the map, **Place all** lays a faint ghost pin on the map for each of them and writes nothing yet. Drag any ghost to where it belongs, then press **Accept** to keep them all, or **Cancel** (or Esc) to throw them away. Any place that could not be fitted is listed under **Left over**. The same **N not on the map** button sits at the top of a place's **Here** tab and turns the Pins tool on for you. On a map Grimoire rolled, a place named exactly like a landmark drawn on it (say **Market Hall** or **Raven Mill**) is put on that building and its ghost is ringed; the slip says how many matched. Grimoire never guesses at near names: the others are spread over the map for you to drag.
+
+**The party and the route.** In the places list, the place the party is in carries a small **party** tag. A gold flag, **The party**, sits on the pin of the place the party is standing in (or on the nearest pinned place above it). It is not shown on the stand-in world or on a building's floor plan. Click it to open that place. Select any other pin and a dashed line runs from the flag to it, with a chip such as "40 mi · 13 hours". Click the chip to open that place's **Travel** tab.
+
+**The tree.** A place that has a map of its own shows a small map icon in the places card, and so does a place that is a window onto an ancestor's rolled map. A place that only borrows a map above it does not.
+
+**An empty town.** A town, city or village with no store inside it shows **Empty: add a store** on its **Here** tab, which starts a new store inside it.
 
 A town or a land with no hand-made map can have one rolled for it, free and without AI: see [Rolled Maps: Towns and Lands](#rolled-maps-towns-and-lands).
 

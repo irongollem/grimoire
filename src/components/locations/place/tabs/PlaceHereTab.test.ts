@@ -10,7 +10,8 @@ const { fake } = await vi.hoisted(async () => {
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => ({ id: "dm" }) }));
 
 import { useCampaignStore } from "@/stores/campaign";
-import type { Location } from "@/types/location.types";
+import { useLocationsUiStore } from "@/stores/ui/locations";
+import type { Location, MapPin } from "@/types/location.types";
 import PlaceHereTab from "./PlaceHereTab.vue";
 import { openCampaign, placeRow, tabPlugins } from "./tabTestKit";
 
@@ -95,5 +96,46 @@ describe("PlaceHereTab", () => {
     const wrapper = await mountFor(placeRow("harbour", "city"));
     await openDrawer(wrapper, "currentlyHere");
     expect(wrapper.text()).toContain("Fighter 4 / Wizard 3");
+  });
+
+  // Frame 03, "Empty: add a store". Bug: offered on a town that has a store (here in a district), or on a building, or not wired to the new-place flow.
+  it("offers a store to a settlement without one, through the new-place flow", async () => {
+    fake.seed("locations", [placeRow("harbour", "town"), placeRow("quay", "district", { parent_id: "harbour" })]);
+    const wrapper = await mountFor(placeRow("harbour", "town"));
+    await wrapper.findAll("button").find((b) => b.text() === "add a store")!.trigger("click");
+    expect(useLocationsUiStore().atlasNewPlace).toEqual({ parentId: "harbour", type: "store" });
+  });
+
+  it("does not offer a store where one stands, however deep, nor to a building", async () => {
+    fake.seed("locations", [
+      placeRow("harbour", "town"),
+      placeRow("quay", "district", { parent_id: "harbour" }),
+      placeRow("shop", "store", { parent_id: "quay" }),
+      placeRow("hut", "building"),
+    ]);
+    expect((await mountFor(placeRow("harbour", "town"))).findAll("button").some((b) => b.text() === "add a store")).toBe(false);
+    expect((await mountFor(placeRow("hut", "building"))).findAll("button").some((b) => b.text() === "add a store")).toBe(false);
+  });
+  // Frame 03, "3 not on the map". Bugs: counts pinned children, shows on a place with no map to pin on, or does not ask the table for the strip.
+  describe("N not on the map", () => {
+    const pin = (id: string): MapPin => ({ child_location_id: id, child_name: id, child_type: "building", child_image_url: null, x: 0.5, y: 0.5, visible_to_players: true });
+    const town = (over: Partial<Location> = {}) => placeRow("town", "town", { map_url: "https://x/map.png", map_pins: [pin("inn")], ...over });
+    const seedKids = () =>
+      fake.seed("locations", [town(), placeRow("inn", "building", { parent_id: "town" }), placeRow("mill", "building", { parent_id: "town" }), placeRow("forge", "building", { parent_id: "town" })]);
+    const button = (wrapper: Awaited<ReturnType<typeof mountFor>>) => wrapper.find("[data-testid='not-on-the-map']");
+
+    it("counts only the children with no pin, and asks the table to reveal the strip of this place", async () => {
+      seedKids();
+      const wrapper = await mountFor(town());
+      expect(button(wrapper).text()).toBe("2 not on the map");
+      await button(wrapper).trigger("click");
+      expect(useLocationsUiStore().atlasStripFor).toBe("town");
+    });
+
+    it("is absent where the place has no map of its own, and where every child is pinned", async () => {
+      seedKids();
+      expect(button(await mountFor(town({ map_url: null }))).exists()).toBe(false);
+      expect(button(await mountFor(town({ map_pins: [pin("inn"), pin("mill"), pin("forge")] }))).exists()).toBe(false);
+    });
   });
 });

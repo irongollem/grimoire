@@ -12,33 +12,37 @@
     >
       <PlaceCutList
         v-if="section.id === 'inside'"
-        v-slot="{ shown }"
         cut-key="inside"
         :items="inside"
         :match="matchName"
       >
-        <template v-for="group in groupByTier(shown)" :key="group.label">
-          <h3 v-if="tiered" class="pt-1.5 text-label font-bold text-muted-foreground">{{ group.label }}</h3>
-          <PlaceRow
-            v-for="child in group.locations"
-            :key="child.id"
-            :name="child.name || 'Unnamed Location'"
-            :dot="LOCATION_TYPE_COLORS[child.location_type]"
-            :meta="LOCATION_TYPE_LABELS[child.location_type].toLowerCase()"
-            :dim="isLocationOutOfEra(child, campaign.todayYear)"
-            @click="emit('select', child.id)"
-            @pointerenter="prefetch(child.id)"
-            @focus="prefetch(child.id)"
-          >
-            <TagChip v-if="levelOf(child.id)" class="shrink-0">Level {{ levelOf(child.id) }}</TagChip>
-            <span
-              v-if="index.descendantCount.get(child.id)"
-              class="shrink-0 text-caption-sm tabular-nums text-muted-foreground"
-              :title="`${index.descendantCount.get(child.id)} places inside`"
-              >{{ index.descendantCount.get(child.id) }}</span
+        <template v-if="offPlan > 0" #tools>
+          <AppButton variant="subtle" size="sm" class="shrink-0" :icon="IconLocation" :label="`${offPlan} not on the map`" data-testid="not-on-the-map" @click="ui.atlasStripFor = location.id" />
+        </template>
+        <template #default="{ shown }">
+          <template v-for="group in groupByTier(shown)" :key="group.label">
+            <h3 v-if="tiered" class="pt-1.5 text-label font-bold text-muted-foreground">{{ group.label }}</h3>
+            <PlaceRow
+              v-for="child in group.locations"
+              :key="child.id"
+              :name="child.name || 'Unnamed Location'"
+              :dot="LOCATION_TYPE_COLORS[child.location_type]"
+              :meta="LOCATION_TYPE_LABELS[child.location_type].toLowerCase()"
+              :dim="isLocationOutOfEra(child, campaign.todayYear)"
+              @click="emit('select', child.id)"
+              @pointerenter="prefetch(child.id)"
+              @focus="prefetch(child.id)"
             >
-            <IconMap v-if="hasMapLayers(child)" class="h-3 w-3 shrink-0 text-muted-foreground" :aria-label="`${child.name} has a map`" />
-          </PlaceRow>
+              <TagChip v-if="levelOf(child.id)" class="shrink-0">Level {{ levelOf(child.id) }}</TagChip>
+              <span
+                v-if="index.descendantCount.get(child.id)"
+                class="shrink-0 text-caption-sm tabular-nums text-muted-foreground"
+                :title="`${index.descendantCount.get(child.id)} places inside`"
+                >{{ index.descendantCount.get(child.id) }}</span
+              >
+              <IconMap v-if="hasMapLayers(child)" class="h-3 w-3 shrink-0 text-muted-foreground" :aria-label="`${child.name} has a map`" />
+            </PlaceRow>
+          </template>
         </template>
       </PlaceCutList>
 
@@ -102,7 +106,12 @@
       <LocationSortPanel v-else-if="section.id === 'sort'" :location-id="location.id" bare />
     </PlaceDrawer>
 
-    <PlaceEmptyLine tab="here" :sections="emptyLine" :links="{ inside: `/locations/new?parent=${location.id}` }" />
+    <PlaceEmptyLine
+      tab="here"
+      :sections="emptyLine"
+      :links="{ inside: `/locations/new?parent=${location.id}` }"
+      :actions="noStore ? { store: addStore } : {}"
+    />
   </div>
 </template>
 
@@ -119,15 +128,16 @@ import PlaceCutList from "@/components/locations/place/tabs/PlaceCutList.vue";
 import PlaceEmptyLine from "@/components/locations/place/tabs/PlaceEmptyLine.vue";
 import PlaceRow from "@/components/locations/place/tabs/PlaceRow.vue";
 import SiteRoomsPanel from "@/components/locations/site/SiteRoomsPanel.vue";
-import { usePrefetchLocation } from "@/composables/locations/useLocations";
-import { splitSections, usePlaceSections } from "@/composables/locations/usePlaceSections";
+import { getPinnableDescendants, usePrefetchLocation } from "@/composables/locations/useLocations";
+import { splitSections, usePlaceSections, type PlaceSection } from "@/composables/locations/usePlaceSections";
 import { useNpc } from "@/composables/npcs/useNpcs";
 import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
-import { IconMap } from "@/lib/icons";
+import { IconLocation, IconMap } from "@/lib/icons";
 import { isLocationOutOfEra } from "@/lib/locations/era";
 import { levelOrdinal, levelsOf } from "@/lib/locations/levels";
 import { hasMapLayers } from "@/lib/locations/resolveMap";
-import { groupByTier } from "@/lib/locations/tiers";
+import { groupByTier, tierOf } from "@/lib/locations/tiers";
+import { childrenOf } from "@/lib/locations/tree";
 import { useCampaignStore } from "@/stores/campaign";
 import { useLocationsUiStore } from "@/stores/ui/locations";
 import { LOCATION_TYPE_COLORS, LOCATION_TYPE_LABELS, STORE_LOCATION_TYPES, type Location } from "@/types/location.types";
@@ -142,7 +152,35 @@ const { index, inside, people, encounters, members, loot, isSite, hereSections }
 
 const split = computed(() => splitSections(hereSections.value, ui.placeDrawerOpen.here));
 const drawers = computed(() => split.value.drawers);
-const emptyLine = computed(() => split.value.emptyLine);
+/** "Empty: add a store" (frame 03): a settlement with no store anywhere in it offers one, through the new-place flow. */
+const noStore = computed(() => {
+  if (tierOf(location.location_type) !== "settlement" || !index.value.byId.has(location.id)) return false;
+  const stack = [location.id];
+  while (stack.length) {
+    for (const child of childrenOf(index.value, stack.pop()!)) {
+      if (child.location_type === "store") return false;
+      stack.push(child.id);
+    }
+  }
+  return true;
+});
+const emptyLine = computed<PlaceSection[]>(() => [
+  ...split.value.emptyLine,
+  ...(noStore.value ? [{ id: "store" as const, title: "Store", empty: true, addLabel: "add a store" }] : []),
+]);
+function addStore(): void {
+  ui.atlasNewPlace = { parentId: location.id, type: "store" };
+}
+
+/**
+ * "N not on the map" (frame 03): the places the tray would offer that have no pin yet on this place's own map. Shown
+ * only where there is a map of its own to pin them on (a site's plan takes none), and it reveals the strip of them under the map bar.
+ */
+const offPlan = computed(() => {
+  if (isSite.value || !hasMapLayers(location)) return 0;
+  const pinned = new Set(location.map_pins.map((p) => p.child_location_id));
+  return getPinnableDescendants(location.id, [...index.value.byId.values()]).filter((c) => !pinned.has(c.id)).length;
+});
 
 /** Subheads only where there is more than one scale of place to tell apart. */
 const tiered = computed(() => groupByTier(inside.value).length > 1);
