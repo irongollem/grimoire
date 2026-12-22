@@ -24,6 +24,9 @@ describe("a realm's tint in a region window", () => {
     const wash = landGroundWash({
       grid,
       base,
+      realm: base.realm,
+      edge: base.edge,
+      tone: (id) => id,
       realms: new Set([0]),
       zoning: "filled",
       sheet: makeSheet({ cx: 4096, cy: 2048, width: 8192 }, size, 7),
@@ -43,16 +46,49 @@ describe("a realm's tint in a region window", () => {
   });
 });
 
+describe("a realm's tint in another year", () => {
+  it("follows that year's holders and their tones, never the base grid's", () => {
+    // Bug: the wash reading today's realms from the grid, or a gone realm coloured by its id and not its tone.
+    const rect = { x0: 0, y0: 0, x1: 8192, y1: 4096 };
+    const base = emptyGrid(rect, 11);
+    base.height.fill(100);
+    const size = { width: 800, height: 400 };
+    const middle = (realm: number, tone: number) => {
+      const wash = landGroundWash({
+        grid: base,
+        base,
+        realm: new Int8Array(base.height.length).fill(realm),
+        edge: new Float32Array(base.height.length),
+        tone: () => tone,
+        realms: new Set([0]),
+        zoning: "filled",
+        sheet: makeSheet({ cx: 4096, cy: 2048, width: 8192 }, size, 7),
+        paint: PAINT_SPECS.flat,
+        mood: moodSpec(DEFAULT_MOOD, HAND_SPECS.surveyor),
+      });
+      const at = 4 * ((wash?.rows ?? 0) / 2) * (wash?.cols ?? 0) + 2 * (wash?.cols ?? 0);
+      return [...(wash?.rgba.slice(at, at + 3) ?? [])];
+    };
+    // Nobody's ground on a grid whose own realms are empty: the given holder alone tints it.
+    const none = middle(-1, 0);
+    const red = middle(0, 0);
+    const slate = middle(0, 5);
+    expect(red).not.toEqual(none);
+    expect(slate[2] - slate[0]).toBeGreaterThan(red[2] - red[0] + 10);
+  });
+});
+
 describe("the realms' tones", () => {
-  it("gives each of the five realms its own tone, the first four as they were", () => {
-    // Bug: the fifth realm sharing the first's colour, or a new tone moving a realm already drawn.
-    expect(ZONE_TONES).toHaveLength(5);
-    expect(new Set(ZONE_TONES.map((tone) => tone.join(","))).size).toBe(5);
-    expect(ZONE_TONES.slice(0, 4)).toEqual([
+  it("gives five realms and a gone one each its own tone, the first five as they were", () => {
+    // Bug: a gone realm sharing a living one's colour, or a new tone moving a realm already drawn.
+    expect(ZONE_TONES).toHaveLength(6);
+    expect(new Set(ZONE_TONES.map((tone) => tone.join(","))).size).toBe(6);
+    expect(ZONE_TONES.slice(0, 5)).toEqual([
       [188, 92, 80],
       [196, 150, 56],
       [78, 136, 140],
       [140, 108, 150],
+      [118, 140, 88],
     ]);
   });
 });

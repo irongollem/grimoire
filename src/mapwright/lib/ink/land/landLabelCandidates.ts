@@ -5,7 +5,7 @@
  * it is lettered at and the way its spot is searched; none is ever shrunk. The list is bounded and sorted in the order
  * the placer takes it: the greater first, the older before the younger, then by id.
  */
-import { boxOf, placeSettlements } from "@/mapwright/lib/ink/land/landSettlements";
+import { boxOf, fortsShown, placeSettlements } from "@/mapwright/lib/ink/land/landSettlements";
 import { hamletBoxes, hamletFalls, hamletsIn } from "@/mapwright/lib/ink/land/landRegion";
 import {
   featureFont,
@@ -29,7 +29,6 @@ import type { LinePath } from "@/mapwright/lib/ink/streetSpots";
 import { letter } from "@/mapwright/lib/ink/textPath";
 import type { Box, FontSpec, LandLabelKind, Rgb } from "@/mapwright/lib/ink/types";
 import { DETAIL_WIDTH } from "@/mapwright/lib/land/detailParams";
-import { landAt } from "@/mapwright/lib/land/eras";
 import { clamp } from "@/mapwright/lib/town/params";
 import type { Point } from "@/mapwright/public/types";
 
@@ -73,7 +72,7 @@ export interface LandCandidate {
 }
 
 /** What a land names, in the order of the placer's turns. */
-const WEIGHT = { capital: 100, city: 90, realm: 85, sea: 80, town: 70, range: 60, river: 55, peak: 52, wood: 50, desert: 50, lake: 54, mark: 40, village: 35, hamlet: 30 } as const;
+const WEIGHT = { capital: 100, city: 90, realm: 85, sea: 80, town: 70, range: 60, river: 55, peak: 52, wood: 50, desert: 50, lake: 54, mark: 40, village: 35, hamlet: 30, fort: 28 } as const;
 const PLACE_WEIGHT = [WEIGHT.village, WEIGHT.town, WEIGHT.city, WEIGHT.capital] as const;
 
 export interface Candidates {
@@ -133,9 +132,12 @@ function hamlets(draw: LandDraw, near: number, out: LandCandidate[]): void {
 
 /** A realm's name in its zone's colour, darkened toward the ink, large and wide-set across its long axis. */
 function realms(draw: LandDraw, out: LandCandidate[], tooSmall: string[]): void {
-  const { sheet, model, fonts, measure, mood, hand, growth, view } = draw;
-  const shapes = realmShapes(model.grid);
-  for (const realm of landAt(model, growth).realms) {
+  const { sheet, model, fonts, measure, mood, hand, era, view } = draw;
+  const shapes = realmShapes(model.grid, era.realm);
+  // In another year a realm may hold only a march or two, and a DM tells the story by its name: it is lettered at the
+  // least size and runs past its ground, where today's too-small realm goes unnamed as it always has.
+  const past = era.realm !== model.grid.realm;
+  for (const realm of era.realms) {
     const shape = shapes.get(realm.id);
     const [mx, my] = realm.label;
     if (realm.name.trim() === "" || !sheet.visible(mx, my, -0.1 * view.width)) continue;
@@ -149,14 +151,15 @@ function realms(draw: LandDraw, out: LandCandidate[], tooSmall: string[]): void 
     const reach = sheet.len(shape.reach) * REALM_FILL;
     const wanted = clamp(sheet.len(Math.sqrt(shape.area)) * 0.075, REALM_LEAST + 3, REALM_MOST);
     const width = letter(realm.name, realmFont(fonts, wanted), measure).width;
-    const size = width > reach ? (wanted * reach) / width : wanted;
+    const fits = width > reach ? (wanted * reach) / width : wanted;
+    const size = past ? Math.max(fits, REALM_LEAST) : fits;
     if (size < REALM_LEAST) {
       tooSmall.push(id);
       continue;
     }
     // On dark paper the ink is the light one, and a zone's tone needs more of it to be read.
     const lit = hand.ink[0] + hand.ink[1] + hand.ink[2] > hand.paperRgb[0] + hand.paperRgb[1] + hand.paperRgb[2];
-    const tone = mix(graded(mood.mood.light, ZONE_TONES[realm.id % ZONE_TONES.length]), hand.ink, lit ? 0.8 : 0.58);
+    const tone = mix(graded(mood.mood.light, ZONE_TONES[era.tone(realm.id) % ZONE_TONES.length]), hand.ink, lit ? 0.8 : 0.58);
     out.push({
       id,
       kind: "realm",
@@ -284,6 +287,27 @@ function marks(draw: LandDraw, near: number, symbols: ReadonlyMap<string, Box>, 
   }
 }
 
+/** A fort's name is one more mark, under a hamlet's: it is lettered only where there is room. */
+function forts(draw: LandDraw, near: number, symbols: ReadonlyMap<string, Box>, out: LandCandidate[]): void {
+  for (const fort of fortsShown(draw)) {
+    const box = symbols.get(`fort:${fort.id}`);
+    if (!box) continue;
+    out.push({
+      id: `mark:fort:${fort.id}`,
+      kind: "mark",
+      weight: WEIGHT.fort,
+      born: fort.born,
+      text: fort.name,
+      font: featureFont(draw.fonts, "mark", featureSize("mark", near)),
+      rgb: featureRgb(draw, "mark"),
+      alpha: 0.9,
+      anchor: [fort.x, fort.y],
+      owner: `fort:${fort.id}`,
+      place: { form: "beside", box },
+    });
+  }
+}
+
 /** The greater first, then the older, then by id; bounded, so a crowded view stays cheap. */
 export const byTurn = (a: LandCandidate, b: LandCandidate): number =>
   b.weight - a.weight || a.born - b.born || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -299,5 +323,6 @@ export function landCandidates(draw: LandDraw, symbols: ReadonlyMap<string, Box>
   rivers(draw, near, list);
   lakes(draw, near, list);
   marks(draw, near, symbols, list);
+  forts(draw, near, symbols, list);
   return { list: list.sort(byTurn).slice(0, MOST_CANDIDATES), tooSmall };
 }

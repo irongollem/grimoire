@@ -20,7 +20,7 @@ import { landAt } from "@/mapwright/lib/land/eras";
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { smoothstep } from "@/mapwright/lib/town/params";
 import { direction } from "@/mapwright/lib/trig";
-import type { LandSettlement } from "@/mapwright/public/land";
+import type { LandFort, LandSettlement } from "@/mapwright/public/land";
 
 const WINDOW = stage("ink.land.window");
 
@@ -94,14 +94,32 @@ export function boxOf(draw: LandDraw, p: Placed): Box {
   return { x0: p.x - rr, y0: p.y - rr, x1: p.x + rr, y1: p.y + rr };
 }
 
-/** What every place, pass, ruin and hamlet of the view takes on the sheet. */
+/** The border forts of the view that are built by the year; none where the zoning is off or the land has no history. */
+export function fortsShown(draw: LandDraw): LandFort[] {
+  const { history } = draw.model;
+  if (!history || draw.options.zoning === "off") return [];
+  return history.forts.filter((f) => f.born <= draw.growth && draw.sheet.visible(f.x, f.y, 20 / draw.sheet.k));
+}
+
+/** Units: a fort's own scale, larger on a nearer view. */
+export const fortScale = (draw: LandDraw): number => FORT_UNITS * (1 + 0.5 * smoothstep(1.5, 5, canvasScale(draw)));
+const FORT_UNITS = 3.6;
+
+function fortBox(draw: LandDraw, f: LandFort): Box {
+  const x = draw.sheet.x(f.x);
+  const y = draw.sheet.y(f.y);
+  const z = fortScale(draw);
+  return { x0: x - 3.4 * z, y0: y - 4 * z, x1: x + 3.4 * z, y1: y + 1.8 * z };
+}
+
+/** What every place, pass, ruin, hamlet and fort of the view takes on the sheet. */
 export function settlementBoxes(draw: LandDraw): Box[] {
   const { sheet } = draw;
   const boxes = placeSettlements(draw).map((p) => boxOf(draw, p));
   for (const m of [...draw.model.passes, ...draw.model.ruins]) {
     if (sheet.visible(m.x, m.y, 20 / sheet.k)) boxes.push({ x0: sheet.x(m.x) - 4, y0: sheet.y(m.y) - 5, x1: sheet.x(m.x) + 4, y1: sheet.y(m.y) + 4 });
   }
-  return [...boxes, ...hamletBoxes(draw)];
+  return [...boxes, ...hamletBoxes(draw), ...fortsShown(draw).map((f) => fortBox(draw, f))];
 }
 
 function drawDetailed(draw: LandDraw, sink: OpSink, p: Placed): void {
@@ -219,7 +237,7 @@ const RUIN_REACH = 4.2;
 const ruinZoom = (draw: LandDraw): number => 1 + ZOOM_GAIN * smoothstep(1.5, 5, canvasScale(draw));
 
 /** A ruin's glyph: a tower broken at the top and two columns left standing. `x`, `y` are sheet units, `z` the glyph's scale. */
-function ruinGlyph(draw: LandDraw, sink: OpSink, mx: number, my: number, x: number, y: number, z: number): void {
+export function ruinGlyph(draw: LandDraw, sink: OpSink, mx: number, my: number, x: number, y: number, z: number): void {
   const { pen } = draw;
   const broken = [x - z * 1.5, y + z * 1.2, x - z * 1.5, y - z * 1.6, x - z * 0.7, y - z * 0.9, x - z * 0.1, y - z * 1.9, x + z * 0.6, y - z * 1.0, x + z * 1.2, y - z * 1.5, x + z * 1.2, y + z * 1.2];
   sink.push("ink", { t: "fill", shape: shapeOf([[...broken]], true), rgb: draw.hand.paperRgb, alpha: 1, erase: true });

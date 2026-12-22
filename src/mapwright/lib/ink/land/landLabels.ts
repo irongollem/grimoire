@@ -17,7 +17,7 @@ import type { Spots } from "@/mapwright/lib/ink/land/landLabelSpots";
 import { fieldOf } from "@/mapwright/lib/ink/land/landStampKit";
 import { hamletsIn } from "@/mapwright/lib/ink/land/landRegion";
 import { mountainBoxes } from "@/mapwright/lib/ink/land/landMountains";
-import { placeSettlements, settlementBoxes } from "@/mapwright/lib/ink/land/landSettlements";
+import { fortsShown, placeSettlements, settlementBoxes } from "@/mapwright/lib/ink/land/landSettlements";
 import type { LandDraw, LandLabelPart } from "@/mapwright/lib/ink/land/landTypes";
 import { letter } from "@/mapwright/lib/ink/textPath";
 import type { Lettering } from "@/mapwright/lib/ink/textPath";
@@ -42,7 +42,7 @@ export const REGIONAL = 2.5;
 const RIVER_KEEP = 0.35;
 
 /**
- * Every symbol the sheet holds, with the name of what it marks: the places, the passes and ruins, the hamlets.
+ * Every symbol the sheet holds, with the name of what it marks: the places, the passes and ruins, the hamlets, the forts.
  * `settlementBoxes` lists them in this order, so the owners are read off it by position.
  */
 export function symbolsOf(draw: LandDraw): { box: Box; owner: string }[] {
@@ -55,6 +55,7 @@ export function symbolsOf(draw: LandDraw): { box: Box; owner: string }[] {
   ];
   for (const { m, owner } of marks) if (sheet.visible(m.x, m.y, 20 / sheet.k)) owners.push(owner);
   for (const h of hamletsIn(draw)) owners.push(`place:${h.id}`);
+  for (const fort of fortsShown(draw)) owners.push(`fort:${fort.id}`);
   return boxes.map((box, i) => ({ box, owner: owners[i] ?? "" }));
 }
 
@@ -128,7 +129,7 @@ export function placeLand(
     const at = (g: { x: number; y: number }) => {
       const col = Math.round((sheet.view.cx + (g.x - sheet.width / 2) / sheet.k) / grid.step) - grid.ix0;
       const row = Math.round((sheet.view.cy + (g.y - sheet.height / 2) / sheet.k) / grid.step) - grid.iy0;
-      return col >= 0 && row >= 0 && col < grid.cols && row < grid.rows ? grid.realm[row * grid.cols + col] : -1;
+      return col >= 0 && row >= 0 && col < grid.cols && row < grid.rows ? draw.era.realm[row * grid.cols + col] : -1;
     };
     return glyphs.filter((g) => at(g) === realm).length / glyphs.length;
   };

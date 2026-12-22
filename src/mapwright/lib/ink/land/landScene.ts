@@ -10,6 +10,7 @@ import { fontsFor } from "@/mapwright/lib/ink/fonts";
 import { proceduralFurniture } from "@/mapwright/lib/ink/furniture";
 import { fadeMask, grainTile, granulationTile, paperOps } from "@/mapwright/lib/ink/groundWash";
 import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
+import { fortOps, hatchOps } from "@/mapwright/lib/ink/land/landHistory";
 import { landHarmOf } from "@/mapwright/lib/ink/land/landHarm";
 import { ashGround, floodWater } from "@/mapwright/lib/ink/land/landHarmDraw";
 import { dryDraw, lakeOps, lakesAsLand, outOfLakes } from "@/mapwright/lib/ink/land/landLakes";
@@ -29,6 +30,7 @@ import type { Box, InkScene, OpSink } from "@/mapwright/lib/ink/types";
 import { penModel } from "@/mapwright/lib/ink/land/penSpacing";
 import { contourLines, smoothLine } from "@/mapwright/lib/land/coast";
 import { drawnGrid } from "@/mapwright/lib/land/drawnGrid";
+import { realmEra } from "@/mapwright/lib/land/eras";
 import { regionModel } from "@/mapwright/lib/land/regionShape";
 import type { LandGrid } from "@/mapwright/public/land";
 import type { View } from "@/mapwright/public/types";
@@ -68,6 +70,7 @@ export function landDrawOf(input: LandSceneInput): LandDraw {
     coast: outOfLakes(coast, drawn.lakes),
     shoals: drawn.shoals.map((lines) => outOfLakes(lines, drawn.lakes)),
     growth,
+    era: realmEra(input.model, growth),
     detail: input.detail,
     view,
     sheet,
@@ -85,7 +88,7 @@ export function landDrawOf(input: LandSceneInput): LandDraw {
 }
 
 export function buildLandScene(input: LandSceneInput): InkScene {
-  const { growth, size, seed, options, measure } = input;
+  const { size, seed, options, measure } = input;
   const parts = input.parts ?? { base: true, ink: true };
   const draw = landDrawOf(input);
   const { model, sheet, mood, hand, paint, fonts, grid } = draw;
@@ -111,6 +114,8 @@ export function buildLandScene(input: LandSceneInput): InkScene {
   // A flood lies over the roads and borders, which ghost through it, and the rivers that feed it run on top.
   const flooded = draw.harm?.cause === "flood";
   if (!flooded) riverOps(draw, sink);
+  // The hatch lies under the border's own line, and under a flood with it. It and the forts hold to the zoning themselves.
+  hatchOps(draw, sink);
   if (options.zoning !== "off") borderOps(draw, sink);
   landRoads(draw, sink);
   if (flooded) {
@@ -119,6 +124,7 @@ export function buildLandScene(input: LandSceneInput): InkScene {
     riverOps(draw, sink);
   }
   landSettlements(draw, sink);
+  fortOps(draw, sink);
 
   const obstacles: Box[] = [];
   let plan: unknown = null;
@@ -136,8 +142,9 @@ export function buildLandScene(input: LandSceneInput): InkScene {
   landLabelOps(lettering.placed, sink, hand.paperRgb);
   if (options.furniture) proceduralFurniture.draw(sink, plan, hand, draw.pen, mood.tones.rubric, paint.ground ? mood.pigment("green") : null);
 
-  const realms = new Set(model.realms.filter((realm) => realm.born <= growth).map((realm) => realm.id));
-  const ground = parts.base ? landGroundWash({ cell: input.quality === "draft" ? LAND_CELL * 2 : LAND_CELL, grid: lakesAsLand(grid, model.lakes), base: model.grid, realms, zoning: options.zoning, sheet, paint, mood }) : null;
+  const { era } = draw;
+  const realms = new Set(era.realms.map((realm) => realm.id));
+  const ground = parts.base ? landGroundWash({ cell: input.quality === "draft" ? LAND_CELL * 2 : LAND_CELL, grid: lakesAsLand(grid, model.lakes), base: model.grid, realm: era.realm, edge: era.edge, tone: era.tone, realms, zoning: options.zoning, sheet, paint, mood }) : null;
   return {
     width: size.width,
     height: size.height,

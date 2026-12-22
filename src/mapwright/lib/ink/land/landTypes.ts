@@ -10,6 +10,7 @@ import type { MoodSpec } from "@/mapwright/lib/ink/moods";
 import type { PaintSpec } from "@/mapwright/lib/ink/paints";
 import type { Box, Brush, OpSink, Pen, PlacedLabel, Quality, Sheet, TextMeasurer } from "@/mapwright/lib/ink/types";
 import type { LandInkOptions } from "@/mapwright/public/ink";
+import type { RealmEra } from "@/mapwright/lib/land/eras";
 import type { LandDetail, LandGrid, LandModel } from "@/mapwright/public/land";
 import type { Point, Seed, View } from "@/mapwright/public/types";
 
@@ -44,6 +45,8 @@ export interface LandDraw {
   coast: Point[][];
   shoals: Point[][][];
   growth: number;
+  /** Who holds what at that year: read a realm through this, never through `model.grid.realm`. */
+  era: RealmEra;
   /** The region's hamlets, tracks and fields, when the caller made them. */
   detail?: LandSceneDetail;
   view: View;

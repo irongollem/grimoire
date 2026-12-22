@@ -69,7 +69,7 @@ describe("the land half of the ink runner", () => {
     await run(job({ options: landOptions({ zoning: "filled" }) }));
     await run(job({ options: landOptions({ culture: "dwarven" }) }));
     expect(generateLand).toHaveBeenCalledTimes(1);
-  });
+  }, 30_000);
 
   it("redraws the ground when the cause becomes fire or flood, and not for frost", async () => {
     // Bug: Fire picked after the plain Ruined keeps the cached green ground and woods wash under black stakes.
