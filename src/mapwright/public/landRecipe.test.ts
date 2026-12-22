@@ -22,6 +22,8 @@ const stored = {
     wet: 0.1,
     wooded: 0.7,
     realms: 4,
+    contested: 0.7,
+    holds: [{ id: "h", ring: [[0, 0], [5000, 0], [0, 5000]] }],
     edits: [{ of: "s-3-4", name: "Hollow", tier: 2, at: [1000, 2000] }, { of: "p-1-1", gone: true }],
   },
   decline: "ruined",
@@ -124,8 +126,8 @@ describe("a land recipe read from a file", () => {
 });
 
 describe("the M2b land fields", () => {
-  const DEFAULTS = { settled: 0.5, rugged: 0.5, wet: 0.5, wooded: 0.5, realms: 3, edits: [] };
-  const NEW = ["settled", "rugged", "wet", "wooded", "realms", "edits"] as const;
+  const DEFAULTS = { settled: 0.5, rugged: 0.5, wet: 0.5, wooded: 0.5, realms: 3, contested: 0, holds: [], edits: [] };
+  const NEW = ["settled", "rugged", "wet", "wooded", "realms", "contested", "holds", "edits"] as const;
   const editsOf = (edits: unknown) => landOf({ edits }).edits;
 
   it("a recipe stored before the fields existed reads as one with the defaults written out (bug: an old map rolls a different land)", () => {
@@ -143,6 +145,32 @@ describe("the M2b land fields", () => {
   it("pulls the sliders and the realm count into range (bug: realms 99 or 2.6 reaches the realm stage)", () => {
     expect(landOf({ settled: 9, rugged: -1, wet: "x", wooded: 2 })).toMatchObject({ settled: 1, rugged: 0, wet: 0.5, wooded: 1 });
     expect([landOf({ realms: 99 }).realms, landOf({ realms: 0 }).realms, landOf({ realms: 2.6 }).realms, landOf({ realms: "3" }).realms]).toEqual([5, 1, 3, 3]);
+  });
+
+  it("pulls Contested into range, and reads a stranger as no history (bug: 9 asks for nine takes a dial step, or a kept land starts to move)", () => {
+    expect([landOf({ contested: 9 }).contested, landOf({ contested: -1 }).contested, landOf({ contested: "1" }).contested]).toEqual([1, 0, 0]);
+  });
+
+  it("drops a hold it cannot use and keeps the rest (bug: a two-point ring, a NaN, a repeated id or a 25th hold reaches the generator)", () => {
+    const ring = [[0, 0], [1000, 0], [0, 1000]];
+    const bad = [
+      { id: "two", ring: ring.slice(0, 2) },
+      { id: "nan", ring: [[0, 0], [NaN, 0], [0, 1]] },
+      { id: "far", ring: [[0, 0], [9e9, 0], [0, 1]] },
+      { id: 5, ring },
+      { id: "many", ring: Array.from({ length: 65 }, (_, i) => [i, i * i]) },
+      { id: "text", ring: "ring" },
+      null,
+    ];
+    const kept = landOf({ holds: [...bad, { id: "a", ring, extra: 1 }, { id: "a", ring }] }).holds;
+    expect(kept).toEqual([{ id: "a", ring }]);
+    expect(landOf({ holds: Array.from({ length: 30 }, (_, i) => ({ id: `${i}`, ring })) }).holds).toHaveLength(24);
+    expect(landOf({ holds: {} }).holds).toEqual([]);
+  });
+
+  it("stops reading a list of holds that is only noise (bug: a file with a million bad entries is walked to the end)", () => {
+    const noise = [...Array.from({ length: 200 }, () => null), { id: "late", ring: [[0, 0], [1, 0], [0, 1]] }];
+    expect(landOf({ holds: noise }).holds).toEqual([]);
   });
 
   it("reads a decline and a cause alone, and keeps neither a stranger (bug: a stored cause with no ink is kept)", () => {

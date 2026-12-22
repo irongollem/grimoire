@@ -26,6 +26,8 @@ export function landJobOf(
       wet: of.wet,
       wooded: of.wooded,
       realms: of.realms,
+      contested: of.contested,
+      holds: [],
       edits: [],
     },
     options: {

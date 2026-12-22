@@ -51,8 +51,23 @@ export interface LandRecipe extends RecipeCore<LandStrokeKind, LandPinKind> {
   wooded: number;
   /** How many realms at most hold it, an integer from MIN_REALMS to MAX_REALMS. Default DEFAULT_REALMS. */
   realms: number;
+  /**
+   * 0..1: how fought over the borders were, quiet to fought over. 0 is no history at all: realms and borders appear
+   * whole at their founding, exactly as before the field existed, and a recipe without it reads 0. So unlike the
+   * other dials its neutral value is 0, not the middle. A newly rolled land starts at `NEW_LAND_CONTESTED`.
+   */
+  contested: number;
+  /** Stretches of border the DM holds: they never move and are never disputed. Default none. */
+  holds: LandHold[];
   /** What the DM changed on the generated places, kept by id (the recipe is stored, never the picture). Default none. */
   edits: LandEdit[];
+}
+
+/** A held stretch of border: every border of today inside the ring stays where it is, in every year. */
+export interface LandHold {
+  id: string;
+  /** A closed ring in the land's metres, first point not repeated. */
+  ring: Point[];
 }
 
 /**
@@ -81,6 +96,11 @@ export const DEFAULT_WOODED = 0.5;
 export const DEFAULT_REALMS = 3;
 export const MIN_REALMS = 1;
 export const MAX_REALMS = 5;
+/** What a recipe without `contested` reads as: no history. Never change it: every land kept before it depends on it. */
+export const DEFAULT_CONTESTED = 0;
+export const NEW_LAND_CONTESTED = 0.5;
+export const MAX_HOLDS = 24;
+export const MAX_HOLD_CORNERS = 64;
 
 /** Biomes the ground colour and the stamps come from (frame 10). Indexed by LandGrid.biome. */
 export const BIOMES = ["ice", "tundra", "taiga", "grass", "steppe", "sand", "savanna", "jungle"] as const;

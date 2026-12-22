@@ -195,6 +195,7 @@ const LAND_SLIDERS = [
   { key: "rugged", label: "Rugged" },
   { key: "wet", label: "Wet" },
   { key: "wooded", label: "Wooded" },
+  { key: "contested", label: "Contested" },
   { key: "growth", label: "Year" },
 ] as const;
 type SliderKey = (typeof SLIDERS)[number]["key"] | (typeof LAND_SLIDERS)[number]["key"];

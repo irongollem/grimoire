@@ -13,6 +13,7 @@ import {
   DEFAULT_SETTLED,
   DEFAULT_WET,
   DEFAULT_WOODED,
+  NEW_LAND_CONTESTED,
   DEFAULT_LAND_CLIMATE,
   DEFAULT_LANDMASS,
   DEFAULT_ZONING,
@@ -62,6 +63,8 @@ export function startingLandRecipe(place: { id: string; locationType: LocationTy
       wet: DEFAULT_WET,
       wooded: DEFAULT_WOODED,
       realms: DEFAULT_REALMS,
+      contested: NEW_LAND_CONTESTED,
+      holds: [],
       edits: [],
     },
   };

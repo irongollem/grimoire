@@ -27,6 +27,7 @@ import {
 } from "@/mapwright/public/ink";
 import {
   DEFAULT_BROKEN,
+  DEFAULT_CONTESTED,
   DEFAULT_GROWTH,
   DEFAULT_LAND_CLIMATE,
   DEFAULT_LANDMASS,
@@ -99,6 +100,8 @@ export interface DevState {
   wooded: number;
   /** How many realms at most, MIN_REALMS..MAX_REALMS. */
   realms: number;
+  /** How fought over the borders were, 0..1; 0 (the default here) is no history. */
+  contested: number;
   strokes: Stroke<LandStrokeKind>[];
   pins: Pin<LandPinKind>[];
   /** The town's painted burns and floods. */
@@ -107,7 +110,7 @@ export interface DevState {
 
 /** What only the town reads: left out of a land's address, as the land's settings are left out of a town's. */
 const TOWN_ONLY: readonly (keyof DevState)[] = ["pop", "order", "sprawl", "fort", "green", "grid", "scars"];
-const LAND_ONLY: readonly (keyof DevState)[] = ["landmass", "broken", "climate", "growth", "zoning", "settled", "rugged", "wet", "wooded", "realms", "strokes", "pins"];
+const LAND_ONLY: readonly (keyof DevState)[] = ["landmass", "broken", "climate", "growth", "zoning", "settled", "rugged", "wet", "wooded", "realms", "contested", "strokes", "pins"];
 
 export const DEFAULT_STATE: DevState = {
   maker: "town",
@@ -141,6 +144,7 @@ export const DEFAULT_STATE: DevState = {
   wet: DEFAULT_WET,
   wooded: DEFAULT_WOODED,
   realms: DEFAULT_REALMS,
+  contested: DEFAULT_CONTESTED,
   strokes: [],
   pins: [],
   scars: [],
@@ -259,6 +263,7 @@ export function parseDevQuery(query: Record<string, QueryValue>): DevState {
     wet: unit(query.wet, d.wet),
     wooded: unit(query.wooded, d.wooded),
     realms: realmsOf(query.realms, d.realms),
+    contested: unit(query.contested, d.contested),
     strokes: parts.strokes,
     pins: parts.pins,
     scars: scarsOf(strokesOf(query.scars)),
