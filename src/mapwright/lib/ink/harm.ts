@@ -8,7 +8,8 @@
 import { causeOf, fallenShare, hurtOf, type Harm } from "@/mapwright/lib/ink/decline";
 import { fireTimes, type FireTimes } from "@/mapwright/lib/ink/harmFire";
 import { floodRise, type FloodRise } from "@/mapwright/lib/ink/harmFlood";
-import { ringsOf, sample, scarDistance } from "@/mapwright/lib/ink/harmGrid";
+import { ringsOf, sample } from "@/mapwright/lib/ink/harmGrid";
+import { scarIndex } from "@/mapwright/lib/ink/harmScars";
 import { stage } from "@/mapwright/lib/hash";
 import { ringCentroid } from "@/mapwright/lib/town/geom";
 import { valueNoise2 } from "@/mapwright/lib/town/valueNoise";
@@ -71,29 +72,22 @@ const wobble = (st: ReturnType<typeof stage>, x: number, y: number, metres: numb
 
 /** The painted burn's own strength: 0.5 at its ragged edge. */
 function scarBurn(scars: readonly Scar[]): Field {
-  const all = scars.map((scar) => ({ radius: scar.radius, from: scarDistance(scar, scar.radius * 1.15 + SCAR_BAND) }));
+  const index = scarIndex(scars);
   return (x, y) => {
-    let best = 0;
-    for (const { radius, from } of all) {
-      const d = from(x, y);
-      if (d === Infinity) continue;
-      const edge = radius * (0.85 + 0.3 * (wobble(CHAR, x, y, 30) + 0.5));
-      best = Math.max(best, unit(0.5 + (edge - d) / SCAR_BAND));
-    }
-    return best;
+    const ragged = 0.85 + 0.3 * (wobble(CHAR, x, y, 30) + 0.5);
+    // How far inside the edge: beyond half a band either way the answer no longer changes.
+    const inside = index.best(x, y, (radius, d) => radius * ragged - d, -SCAR_BAND / 2, SCAR_BAND / 2);
+    return unit(0.5 + inside / SCAR_BAND);
   };
 }
 
 /** A painted flood is exactly its stroke, deeper toward the middle. */
 function scarDepth(scars: readonly Scar[]): Field {
-  const all = scars.map((scar) => ({ radius: scar.radius, from: scarDistance(scar, scar.radius) }));
+  const index = scarIndex(scars);
   return (x, y) => {
-    let best = 0;
-    for (const { radius, from } of all) {
-      const d = from(x, y);
-      if (d <= radius) best = Math.max(best, 0.6 + 0.9 * (1 - d / radius));
-    }
-    return best;
+    // How far toward the middle, 1 on the path and 0 at the edge. Past nine tenths the water is as deep as it looks.
+    const inward = index.best(x, y, (radius, d) => (d <= radius ? 1 - d / radius : -1), -1e-9, 0.9, 0.02);
+    return inward < 0 ? 0 : 0.6 + 0.9 * inward;
   };
 }
 

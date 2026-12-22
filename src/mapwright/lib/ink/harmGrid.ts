@@ -6,10 +6,9 @@
 import { waterTest } from "@/mapwright/lib/ink/declineLand";
 import { Heap } from "@/mapwright/lib/heap";
 import { contourLines, smoothLine } from "@/mapwright/lib/land/coast";
-import { nearestOnSegment } from "@/mapwright/lib/polyline";
 import { pointInRing, ringArea } from "@/mapwright/lib/town/geom";
 import type { Grid, TownModel } from "@/mapwright/public/town";
-import type { Point, Rect, Scar } from "@/mapwright/public/types";
+import type { Point, Rect } from "@/mapwright/public/types";
 
 /** A window of a model's height lattice: node (c, r) stands at (x0 + c * step, y0 + r * step), node i = r * cols + c. */
 export interface Lattice {
@@ -150,34 +149,6 @@ export function between(lat: Lattice, values: Float64Array, x: number, y: number
     weight += w;
   }
   return weight > 0 ? sum / weight : least;
-}
-
-/** The distance from a place to a scar's paths where it is within `far`, else Infinity. */
-export function scarDistance(scar: Scar, far: number): (x: number, y: number) => number {
-  const segments: { a: Point; b: Point; x0: number; y0: number; x1: number; y1: number }[] = [];
-  const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
-  for (const path of scar.paths) {
-    for (let i = 0; i < Math.max(1, path.length - 1); i++) {
-      const a = path[i];
-      const b = path[i + 1] ?? a;
-      if (!a) continue;
-      const s = { a, b, x0: Math.min(a[0], b[0]) - far, y0: Math.min(a[1], b[1]) - far, x1: Math.max(a[0], b[0]) + far, y1: Math.max(a[1], b[1]) + far };
-      segments.push(s);
-      box.x0 = Math.min(box.x0, s.x0);
-      box.y0 = Math.min(box.y0, s.y0);
-      box.x1 = Math.max(box.x1, s.x1);
-      box.y1 = Math.max(box.y1, s.y1);
-    }
-  }
-  return (x, y) => {
-    let best = Infinity;
-    if (x < box.x0 || x > box.x1 || y < box.y0 || y > box.y1) return best;
-    for (const s of segments) {
-      if (x < s.x0 || x > s.x1 || y < s.y0 || y > s.y1) continue;
-      best = Math.min(best, nearestOnSegment(s.a, s.b, x, y).distance);
-    }
-    return best <= far ? best : Infinity;
-  };
 }
 
 /** Metres past the asked rect that a field is read, so a shape's edge is never the sheet's. */
