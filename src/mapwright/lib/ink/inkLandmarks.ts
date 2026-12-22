@@ -6,6 +6,8 @@
  */
 import { gapSkips, rubbleIn } from "@/mapwright/lib/ink/declineBuildings";
 import { landmarkFalls } from "@/mapwright/lib/ink/decline";
+import { burntAt, charInk, guttedPlan } from "@/mapwright/lib/ink/declineFire";
+import { awashPlan, wetAt } from "@/mapwright/lib/ink/declineFlood";
 import { rand01, stage } from "@/mapwright/lib/hash";
 import type { Roofing } from "@/mapwright/lib/ink/inkRoofs";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
@@ -107,6 +109,16 @@ function drawPart(roofing: Roofing, landmark: Landmark, source: BuildingPart, in
   const base = ring.flatMap(([x, y]) => [sheet.x(x), sheet.y(y)]);
   const key = keyAt(landmark.at[0], landmark.at[1], 100 + index);
   const { detail } = roofing.measure(ring);
+  const [lx, ly] = landmark.at;
+  // Fire guts a roofed part: every wall stands, the roof and ridge are gone.
+  if (roofing.input.harm && (look.kind === "roof" || look.kind === "crossed") && burntAt(roofing.input, lx, ly)) {
+    roofing.erase(base);
+    const path = roofing.outline(ring);
+    guttedPlan(roofing, ring, path, key);
+    pen.edges(path, true, { id: "landmark", weight: look.weight, rgb: charInk(roofing.input.mood), key });
+    roofing.commit();
+    return;
+  }
 
   roofing.shadow(ring, look.reach);
   // A fallen landmark keeps its parts and its colour, thinner: a temple is still a cross of nave and transept, its roof gone.
@@ -141,6 +153,7 @@ function drawPart(roofing: Roofing, landmark: Landmark, source: BuildingPart, in
   const gaps = fallen && decline ? gapSkips(decline, `landmark:${landmark.id}:${index}`, ring.length, 0.5) : undefined;
   pen.edges(roofing.outline(ring), true, { id: "landmark", weight: look.weight, key }, gaps);
   if (fallen && detail !== "mini") rubbleIn(pen, sheet.seed, ring, (m) => sheet.x(m), (m) => sheet.y(m), 3, key);
+  if (look.kind !== "planks" && wetAt(roofing.input, lx, ly)) awashPlan(roofing, roofing.outline(ring), key);
   roofing.commit();
 }
 

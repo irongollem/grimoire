@@ -219,7 +219,8 @@ export function stillLit(decline: Decline, id: string, where?: FallWhere): boole
 }
 
 /** Whether a landmark's windows glow at night: never a fallen one, and an abandoned town's great buildings are dim like its houses. */
-export function landmarkLit(decline: Decline | undefined, landmarkId: string): boolean {
+export function landmarkLit(decline: Decline | undefined, landmarkId: string, where?: FallWhere): boolean {
+  if (where && hurtOf(where.harm, `landmark:${landmarkId}`, where.at)) return false;
   if (!decline || isIntact(decline)) return true;
   if (landmarkFalls(decline, landmarkId)) return false;
   return rand01(FIXED, LIT, hashOf(`landmark:${landmarkId}`), 0) < LIT_SHARE[decline];

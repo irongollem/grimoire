@@ -5,6 +5,8 @@
  * a crown would be a dot, one crown stands for those of its patch of ground.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
+import { charInk, charredAt, charTree } from "@/mapwright/lib/ink/declineFire";
+import { wetAt } from "@/mapwright/lib/ink/declineFlood";
 import { BLOSSOM_FROM } from "@/mapwright/lib/ink/moods";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
 import { TREE_STRIDE } from "@/mapwright/lib/ink/townIndex";
@@ -153,10 +155,28 @@ function linework(crowns: readonly Crown[], lobed: boolean): number[][] {
   return runs;
 }
 
+/** The crowns still green: a burned wood stands as black stakes, and an abandoned town's water has taken the rest. */
+function harmed(input: DrawInput, sink: OpSink, crowns: readonly Crown[]): Crown[] {
+  const { sheet, hand, pen, mood } = input;
+  const green: Crown[] = [];
+  const soot = charInk(mood);
+  for (const crown of crowns) {
+    const mx = (crown.x - sheet.width / 2) / sheet.k + sheet.view.cx;
+    const my = (crown.y - sheet.height / 2) / sheet.k + sheet.view.cy;
+    if (input.decline === "abandoned" && wetAt(input, mx, my)) continue;
+    if (!charredAt(input, mx, my)) green.push(crown);
+    // Not every trunk is left standing, or a burned wood is one black mat.
+    else if (crown.roll < 0.45) charTree(pen, crown.x, crown.y, crown.r * 0.9, hand.projection === "elevation" ? "standing" : "disc", Math.floor(crown.roll * 0xffff), soot);
+  }
+  pen.flush(sink, "ink");
+  return green;
+}
+
 /** The washes go to the brush, the outlines straight to the ink, where what is drawn later may still erase them. */
 export function inkWoods(input: DrawInput, sink: OpSink): void {
   const { town, sheet, hand, brush, mood } = input;
-  const crowns = crownsOf(town.outskirts.trees, sheet);
+  let crowns = crownsOf(town.outskirts.trees, sheet);
+  if (input.harm) crowns = harmed(input, sink, crowns);
   if (!crowns.length) return;
   const lobed = hand.tree !== "disc";
   const tiles = tilesOf(crowns);

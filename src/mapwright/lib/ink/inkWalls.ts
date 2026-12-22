@@ -15,8 +15,7 @@ import {
   viewRect,
   washShape,
 } from "@/mapwright/lib/ink/inkGeometry";
-import { breakWall, rubbleOps, towerFell } from "@/mapwright/lib/ink/declineLand";
-import { isIntact } from "@/mapwright/lib/ink/decline";
+import { breakWall, rubbleOps, towerFell, wallStands } from "@/mapwright/lib/ink/declineLand";
 import { cityness, type HandSpec } from "@/mapwright/lib/ink/hands";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
@@ -327,7 +326,7 @@ export function inkWalls(input: DrawInput, sink: OpSink): void {
   const walls = town.walls.slice().sort((a, b) => a.ring - b.ring);
   for (const wall of walls) {
     const style = wall.kind;
-    if (isIntact(input.decline)) {
+    if (wallStands(input, wall)) {
       inkWall(input, sink, { id: `wall:${wall.ring}`, runs: wall.runs, closed: false, centre: town.centre }, style);
       inkGate(input, sink, wall, style);
       if (style === "stone") inkTowers(input, sink, `wall:${wall.ring}:tower`, wall.towers);

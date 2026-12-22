@@ -95,7 +95,7 @@ function lamps(input: DrawInput, sink: OpSink): void {
         const my = along.y + along.ux * side * reach;
         if (!sheet.visible(mx, my, 4)) continue;
         if (rand01(sheet.seed, LAMP, quantise(mx), quantise(my), 2) >= share) continue;
-        if (decline && !stillLit(decline, `lamp:${quantise(mx)}_${quantise(my)}`)) continue;
+        if (decline && !stillLit(decline, `lamp:${quantise(mx)}_${quantise(my)}`, input.harm && { harm: input.harm, at: [mx, my] })) continue;
         if (waters.some((rings) => insideRings(rings, [mx, my] as Point))) continue;
         const x = sheet.x(mx);
         const y = sheet.y(my);

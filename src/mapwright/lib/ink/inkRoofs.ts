@@ -8,7 +8,9 @@ import { rand01, stage } from "@/mapwright/lib/hash";
 import { culturePart, frameAt, leafVeins, ringFrame, slabOf } from "@/mapwright/lib/ink/cultureBuildings";
 import { inkCultureCity } from "@/mapwright/lib/ink/cultureCity";
 import { roofInk, roofTint } from "@/mapwright/lib/ink/cultureTint";
-import { drawPlanPatch, drawPlanShell, houseState, houseWhere, patchPigment } from "@/mapwright/lib/ink/declineBuildings";
+import { drawPlanPatch, drawPlanShell, houseHurt, houseState, houseWhere, patchPigment } from "@/mapwright/lib/ink/declineBuildings";
+import { scorchPlan } from "@/mapwright/lib/ink/declineFire";
+import { awashPlan } from "@/mapwright/lib/ink/declineFlood";
 import { inkCultureYards } from "@/mapwright/lib/ink/cultureYard";
 import { cityness } from "@/mapwright/lib/ink/hands";
 import { inkLandmarks } from "@/mapwright/lib/ink/inkLandmarks";
@@ -233,7 +235,8 @@ export function createRoofing(input: DrawInput, sink: OpSink): Roofing {
   pen.flush(sink, "ink");
 
   const group = (stroke: WashStroke) => {
-    const bucket = stroke.pigment === "shadow" ? 0 : Math.round(stroke.strength * 5);
+    // Every drop shadow is one group; soot has its own, or it would take the shadows' strength.
+    const bucket = stroke.pigment === "shadow" ? (stroke.id.startsWith("char") ? stroke.id : 0) : Math.round(stroke.strength * 5);
     const id = `${stroke.pigment}|${bucket}|${stroke.rim === true}|${stroke.knockout === true}`;
     let found = groups.get(id);
     if (!found) {
@@ -560,10 +563,12 @@ function drawBuildings(roofing: Roofing, town: TownModel): void {
     const path = roofing.outline(part.ring, culture === "dwarven");
     const base = flat(part.ring).map((v, n) => (n % 2 === 0 ? sheet.x(v) : sheet.y(v)));
     const state = decline ? houseState(decline, building.id, houseWhere(roofing.input, building)) : "whole";
+    const hurt = houseHurt(roofing.input, building);
+    const scorched = hurt === "scorched";
     if (state === "shell") {
       // No roof, no shadow, no wash: the ground shows through the walls.
       roofing.erase(base);
-      drawPlanShell(roofing, { id: building.id, ring: part.ring, path, weight, key: keyAt(cx, cy, index), city: inCity, long });
+      drawPlanShell(roofing, { id: building.id, ring: part.ring, path, weight, key: keyAt(cx, cy, index), city: inCity, long, ...(hurt && { hurt }) });
       return;
     }
     roofing.shadow(part.ring, 1 + 0.6 * city);
@@ -576,7 +581,7 @@ function drawBuildings(roofing: Roofing, town: TownModel): void {
       roofing.input.pen.edges(roofing.outline(body), true, { id: "building-body", weight: 1, key: keyAt(cx, cy, index + 7), alpha: 0.9 });
     }
     // From a city's height a mended roof is one wash in the patch colour: a second wash per house breaks the wash groups.
-    roofing.wash(base, state === "patched" && inCity ? patchPigment(pigment) : pigment, strength * soften);
+    roofing.wash(base, state === "patched" && inCity && !scorched ? patchPigment(pigment) : pigment, strength * soften);
     roofing.erase(base);
     if (inCity && stone && culture !== "dwarven") roofing.slate([...base]);
     roofing.tint(base);
@@ -584,9 +589,11 @@ function drawBuildings(roofing: Roofing, town: TownModel): void {
     const hip = part.ring.length === 4 && rand01(sheet.seed, HIP, quantise(cx), quantise(cy), 0) < HIP_SHARE;
     // A mended roof has lost its ridge and its hatching: a plain slope with a patch of another colour on it.
     roofing.part(part, { detail: state === "patched" ? "mini" : detail, hip, weight, id: "building", ...(culture !== "human" && { culture }) }, key);
-    if (state === "patched" && !inCity) drawPlanPatch(roofing, part.ring, pigment, key);
+    if (scorched) scorchPlan(roofing, part.ring, key);
+    else if (state === "patched" && !inCity) drawPlanPatch(roofing, part.ring, pigment, key);
     const faint = small && !inCity && hand.pen === "ruled";
     roofing.input.pen.edges(path, true, { id: "building", weight, key, ...(faint && { alpha: 0.72 }), ...(roofing.hue && { rgb: roofing.hue }) }, part.ring.length === skips[i].length ? skips[i] : undefined);
+    if (hurt === "awash" || (hurt === "drowned" && state === "whole")) awashPlan(roofing, path, key);
   });
   roofing.commit();
 }

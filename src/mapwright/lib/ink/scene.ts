@@ -21,12 +21,14 @@ import { makeSheet } from "@/mapwright/lib/ink/sheet";
 import { indexTown, momentAt, type TownIndex } from "@/mapwright/lib/ink/townIndex";
 import { LAYERS } from "@/mapwright/lib/ink/types";
 import type { Cliff } from "@/mapwright/lib/strokes";
-import type { Box, DrawInput, InkScene, OpSink, Quality, TextMeasurer } from "@/mapwright/lib/ink/types";
+import type { Box, InkScene, OpSink, Quality, TextMeasurer } from "@/mapwright/lib/ink/types";
 import { bandOf } from "@/mapwright/lib/town/params";
 import { soulsSaid } from "@/mapwright/lib/townYears";
 import { populationAt, townAt } from "@/mapwright/lib/town/view";
 import { causeOf } from "@/mapwright/lib/ink/decline";
 import { coreOf } from "@/mapwright/lib/ink/declineCore";
+import type { FireInput } from "@/mapwright/lib/ink/declineFire";
+import { smokeOver } from "@/mapwright/lib/ink/declineSmoke";
 import { harmOf } from "@/mapwright/lib/ink/harm";
 import type { InkOptions } from "@/mapwright/public/ink";
 import type { TownModel } from "@/mapwright/public/town";
@@ -97,7 +99,7 @@ export function buildScene(input: SceneInput): InkScene {
       list.push(layer, op);
     },
   };
-  const draw: DrawInput = {
+  const draw: FireInput = {
     town,
     t,
     sheet,
@@ -106,7 +108,7 @@ export function buildScene(input: SceneInput): InkScene {
     culture: options.culture,
     decline: options.decline,
     ...(cause && { cause, core: coreOf(model) }),
-    ...(harm && { harm }),
+    ...(harm && { harm, inkOnly: paint.fills === "knockout" }),
     pen: parts.ink ? createPen(hand, sheet) : nullPen,
     brush: parts.base ? createBrush(paint, mood, sheet) : nullBrush,
     furniture: proceduralFurniture,
@@ -120,6 +122,7 @@ export function buildScene(input: SceneInput): InkScene {
   let standing = 0;
   if (elevation) standing = inkStanding(draw, sink).standing;
   else inkRoofs(draw, sink);
+  if (parts.ink) smokeOver(draw, sink);
   if (parts.ink) inkLights(draw, sink);
 
   const obstacles: Box[] = [];

@@ -7,7 +7,9 @@
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { frostOf } from "@/mapwright/lib/ink/declineFrost";
-import { fallenStanding, houseState, houseWhere } from "@/mapwright/lib/ink/declineBuildings";
+import { fallenStanding, houseHurt, houseState, houseWhere } from "@/mapwright/lib/ink/declineBuildings";
+import { burntAt, charStanding, charredAt } from "@/mapwright/lib/ink/declineFire";
+import { awashStanding, wetAt } from "@/mapwright/lib/ink/declineFlood";
 import { type FallContext, landmarkFalls, landmarkLit, stillLit, towerFalls } from "@/mapwright/lib/ink/decline";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import { HEAVY_BELOW, KEPT_CLEAR, streetsOf, type Streets } from "@/mapwright/lib/ink/inkStreets";
@@ -35,7 +37,7 @@ import {
 import { pointInRing, ringArea, ringCentroid } from "@/mapwright/lib/town/geom";
 import { clamp, quantise } from "@/mapwright/lib/town/params";
 import { direction } from "@/mapwright/lib/trig";
-import { TREE_KINDS, type Building, type Landmark, type Lot, type TownModel, type Wall } from "@/mapwright/public/town";
+import { TREE_KINDS, type Building, type Landmark, type Lot, type Wall } from "@/mapwright/public/town";
 import type { Culture, Decline } from "@/mapwright/public/ink";
 import type { Point } from "@/mapwright/public/types";
 
@@ -186,8 +188,16 @@ function placeHouse(
 
 const LANDMARK_KIND: Record<string, HouseKind | undefined> = { temple: "church", keep: "keep", mill: "mill", hall: "hall", guildhall: "hall" };
 
-function landmarkStanding(landmark: Landmark, sheet: Sheet, culture: Culture, decline: Decline, out: Standing[]): void {
+function landmarkStanding(landmark: Landmark, sheet: Sheet, culture: Culture, decline: Decline, harm: DrawInput["harm"], out: Standing[]): void {
   const stage0 = landmark.stages[0];
+  const where = harm && { harm, at: landmark.at };
+  const burnt = burntAt({ harm }, landmark.at[0], landmark.at[1]);
+  /** The building as fire, flood or its fall has left it: gutted or breached, never a shell, or standing in water. */
+  const asLeft = (standing: Standing, spec: HouseSpec): Standing => {
+    if (burnt) return fallenStanding(standing, spec, "breached", false, "burned");
+    const left = landmarkFalls(decline, landmark.id) ? fallenStanding(standing, spec, "breached") : standing;
+    return wetAt({ harm }, landmark.at[0], landmark.at[1]) ? awashStanding(left, spec) : left;
+  };
   // The warehouses on a harbour's quay stand like any long building; the rest of the docks lies flat.
   if (landmark.kind === "docks") {
     for (const [i, part] of stage0.parts.filter((p) => p.role === "warehouse").entries()) {
@@ -205,10 +215,10 @@ function landmarkStanding(landmark: Landmark, sheet: Sheet, culture: Culture, de
         chimney: false,
         heavy: sheet.k < HEAVY_BELOW,
         culture,
-        ...(!landmarkLit(decline, landmark.id) && { dark: true }),
+        ...(!landmarkLit(decline, landmark.id, where) && { dark: true }),
       };
       const standing = houseStanding(spec, `landmark:${landmark.id}:${i}`, at, true);
-      out.push(landmarkFalls(decline, landmark.id) ? fallenStanding(standing, spec, "breached") : standing);
+      out.push(asLeft(standing, spec));
     }
     return;
   }
@@ -224,7 +234,7 @@ function landmarkStanding(landmark: Landmark, sheet: Sheet, culture: Culture, de
   const size = clamp(long * 1.2 * sheet.k, least, 52);
   const [cos] = direction(landmark.angle);
   // A fallen landmark is dark, and in a thinning town the rest are dim like its houses; `dark` is read as the house is drawn.
-  const dark = !landmarkLit(decline, landmark.id);
+  const dark = !landmarkLit(decline, landmark.id, where);
   const spec: HouseSpec = {
     kind,
     x: sheet.x(centre[0]),
@@ -242,7 +252,7 @@ function landmarkStanding(landmark: Landmark, sheet: Sheet, culture: Culture, de
   };
   const standing = houseStanding(spec, `landmark:${landmark.id}`, centre, true);
   // A fallen landmark is the same building with a breach in it, never a shell: a church keeps its tower.
-  out.push(landmarkFalls(decline, landmark.id) ? fallenStanding(standing, spec, "breached") : standing);
+  out.push(asLeft(standing, spec));
 }
 
 /** Towers stand thinned by the elder rule along their wall, so a wide view does not make a picket fence. */
@@ -271,7 +281,8 @@ function wallStandings(wall: Wall, level: MonkLevel, sheet: Sheet, decline: Decl
 }
 
 /** The trees that stand alone; the woods are massed with the ground, in every hand (`inkWoods`). */
-function treeStandings(town: TownModel, sheet: Sheet, culture: Culture, out: Standing[]): void {
+function treeStandings(input: DrawInput, out: Standing[]): void {
+  const { town, sheet, culture } = input;
   const { trees } = town.outskirts;
   for (let i = 0; i < trees.length; i += TREE_STRIDE) {
     const [x, y] = [trees[i], trees[i + 1]];
@@ -279,7 +290,15 @@ function treeStandings(town: TownModel, sheet: Sheet, culture: Culture, out: Sta
     if (kind === "wood" || !sheet.visible(x, y, 12)) continue;
     const rs = trees[i + 2] * sheet.k * crownScale(culture, sheet.seed, x, y);
     const mode: TreeMode = rs < CROWN && kind === "lone" ? "speck" : "whole";
-    out.push(treeStanding(`tree:${quantise(x)}_${quantise(y)}`, [x, y], sheet.x(x), sheet.y(y), rs, keyAt(x, y, 5), mode));
+    const id = `tree:${quantise(x)}_${quantise(y)}`;
+    if (input.harm) {
+      if (input.decline === "abandoned" && wetAt(input, x, y)) continue;
+      if (charredAt(input, x, y)) {
+        out.push(charStanding(id, [x, y], sheet.x(x), sheet.y(y), Math.max(1.4, rs), keyAt(x, y, 5)));
+        continue;
+      }
+    }
+    out.push(treeStanding(id, [x, y], sheet.x(x), sheet.y(y), rs, keyAt(x, y, 5), mode));
   }
 }
 
@@ -386,7 +405,9 @@ export function planTown(input: DrawInput): MonkPlan {
     if (placed) {
       const house = houseStanding(placed.spec, `house:${building.id}`, placed.at);
       const state = input.decline ? houseState(input.decline, building.id, houseWhere(input, building)) : "whole";
-      out.push(state === "whole" ? house : fallenStanding(house, placed.spec, state, frostOf(input)));
+      const hurt = houseHurt(input, building);
+      const flooded = hurt === "awash" || (hurt === "drowned" && state === "whole");
+      out.push(state !== "whole" ? fallenStanding(house, placed.spec, state, frostOf(input), hurt) : flooded ? awashStanding(house, placed.spec) : house);
       housed.push({ building, size: placed.spec.size });
     }
     // An elder that will not clear an avenue or a wall joins the wash: left out of both, its frontage read as empty ground.
@@ -394,12 +415,13 @@ export function planTown(input: DrawInput): MonkPlan {
   }
   for (const landmark of town.landmarks) {
     if (!sheet.visible(landmark.at[0], landmark.at[1], landmark.radius + 20)) continue;
-    landmarkStanding(landmark, sheet, input.culture, input.decline, out);
+    landmarkStanding(landmark, sheet, input.culture, input.decline, input.harm, out);
     const fence = landmark.stages[0].enclosure;
     if (fence?.kind === "curtain") towerStandings(landmark.id, fence.towers, level, sheet, undefined, out);
   }
-  for (const wall of town.walls) wallStandings(wall, level, sheet, input.decline, out);
-  treeStandings(town, sheet, input.culture, out);
+  // Under the fire cause stone towers stand, in the burn and out of it.
+  for (const wall of town.walls) wallStandings(wall, level, sheet, input.harm?.cause === "fire" ? undefined : input.decline, out);
+  treeStandings(input, out);
   yardStandings(input, housed, out);
   return { level, things: out.sort(byFoot), washed };
 }
@@ -412,8 +434,17 @@ export function standingLayout(input: DrawInput): Standing[] {
 /** The plan of every house that does not stand, as one wash: the mass of a block under the few drawn standing. */
 function washUnstanding(input: DrawInput, washed: readonly Building[]): void {
   const { sheet, hand, brush } = input;
-  const rings = washed.map((building) => sheet.ring(building.parts[0].ring, hand.wobble));
+  const rings: Float32Array[] = [];
+  const burnt: Float32Array[] = [];
+  const wet: Float32Array[] = [];
+  for (const building of washed) {
+    const hurt = houseHurt(input, building);
+    // A scorched house is still a house from here; a burned one is black, a flooded one is under the water's colour.
+    (hurt === "burned" ? burnt : hurt === "drowned" || hurt === "awash" ? wet : rings).push(sheet.ring(building.parts[0].ring, hand.wobble));
+  }
   if (rings.length) brush.wash(shapeOf(rings, true), { id: "standing-plan", pigment: "earth", strength: 0.55, key: keyAt(0, 0, 8) });
+  if (burnt.length) brush.wash(shapeOf(burnt, true), { id: "standing-plan:char", pigment: "shadow", strength: 0.45, key: keyAt(0, 0, 9) });
+  if (wet.length) brush.wash(shapeOf(wet, true), { id: "standing-plan:wet", pigment: "water", strength: 0.75, key: keyAt(0, 0, 10) });
 }
 
 /** What lies flat under the standing pass: mounds, enclosures, quays and wells. */
@@ -429,6 +460,8 @@ function groundOf(input: DrawInput, sink: OpSink, plan: MonkPlan): void {
     for (const block of town.blocks) {
       const [cx, cy] = ringCentroid(block.ring);
       if (!sheet.visible(cx, cy, 40)) continue;
+      // The mass of a block would lie over the ash or the water.
+      if (burntAt(input, cx, cy) || wetAt(input, cx, cy)) continue;
       brush.wash(shapeOf([sheet.ring(block.ring, hand.wobble)], true), { id: "standing-block", pigment: "earth", strength: 0.35, key: keyAt(cx, cy, 6) });
     }
     washUnstanding(input, plan.washed);

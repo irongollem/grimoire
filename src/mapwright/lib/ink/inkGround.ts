@@ -8,7 +8,11 @@
  * was drawn as it was and a city of 50,000 costs what the sheet shows.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
-import { isIntact } from "@/mapwright/lib/ink/decline";
+import { isIntact, untouched } from "@/mapwright/lib/ink/decline";
+import { houseHurt } from "@/mapwright/lib/ink/declineBuildings";
+import { ashGround, ashPatch } from "@/mapwright/lib/ink/declineAsh";
+import { burntAt } from "@/mapwright/lib/ink/declineFire";
+import { inkFlood, reedsIn, wetAt } from "@/mapwright/lib/ink/declineFlood";
 import { frostOf } from "@/mapwright/lib/ink/declineFrost";
 import { inkOvergrowth, lotFallen, scrubbed, scrubIn } from "@/mapwright/lib/ink/declineLand";
 import { inkClimbs } from "@/mapwright/lib/ink/inkClimbs";
@@ -88,9 +92,15 @@ function fields(input: DrawInput, sink: OpSink): void {
   const near = town.outskirts.fields.filter((field) => field.ring.length >= 3 && touches(rect, field.ring));
   // A field nobody works goes to scrub: no furrows, the crop's colour gone to earth and grass.
   const fallow = (field: (typeof near)[number]) => !isIntact(input.decline) && scrubbed(input, idAt("field:", field.ring[0][0], field.ring[0][1]), field.ring[0]);
+  // A burned field is black stubble until, in an abandoned town, the green comes back over it.
+  const burnt = (field: (typeof near)[number]) => input.decline !== "abandoned" && !frostOf(input) && burntAt(input, field.ring[0][0], field.ring[0][1]) && !wetAt(input, field.ring[0][0], field.ring[0][1]);
   for (const field of near) {
     const [x, y] = field.ring[0];
     const shape = washShape([sheet.ring(field.ring, 0)]);
+    if (burnt(field)) {
+      brush.wash(shape, { id: idAt("field:", x, y), pigment: "shadow", strength: 0.16, key: key(x, y) });
+      continue;
+    }
     if (fallow(field)) {
       if (frostOf(input)) brush.wash(shape, { id: idAt("field:", x, y), pigment: "snow", strength: 0.85, key: key(x, y) });
       else {
@@ -103,8 +113,8 @@ function fields(input: DrawInput, sink: OpSink): void {
   }
   for (const field of near) {
     const [x, y] = field.ring[0];
-    const gone = fallow(field);
-    if (gone) scrubIn(input, sink, field.ring, 6);
+    const gone = !burnt(field) && fallow(field);
+    if (gone && !wetAt(input, x, y)) scrubIn(input, sink, field.ring, 6);
     // Under snow a field shows only some of its furrows, every third, faint.
     const snowed = gone && frostOf(input);
     if (field.shade < 0.85 && !draft && (!gone || snowed)) {
@@ -191,12 +201,19 @@ function gardens(input: DrawInput, sink: OpSink): void {
   const tones: { paths: number[][] }[] = [{ paths: [] }, { paths: [] }];
   // A garden whose house fell is scrub: its own wash, no furrows and a fainter edge, the same lot in every layer.
   const wild: number[][] = [];
+  const ash: number[][] = [];
   const houseOf = new Map(town.buildings.map((building) => [building.lot, building]));
   for (const lot of town.lots) {
     const garden = lot.garden;
     if (!garden || !touches(rect, garden.ring)) continue;
     const [x, y] = garden.ring[0];
-    const gone = !isIntact(input.decline) && lotFallen(input, houseOf.get(lot.id), lot.id, garden.ring[0]);
+    const house = houseOf.get(lot.id);
+    // A garden is ash exactly when its house is burned.
+    if (house && input.harm && !frostOf(input) && houseHurt(input, house) === "burned") {
+      ash.push(ashPatch(sheet.ring(garden.ring, 0), key(x, y)));
+      continue;
+    }
+    const gone = !untouched(input) && lotFallen(input, house, lot.id, garden.ring[0]) && !wetAt(input, x, y);
     if (gone) {
       wild.push(Array.from(sheet.ring(garden.ring, 0)));
       if (sheet.k >= SHOW_GARDEN_EDGE) scrubIn(input, sink, garden.ring, 3);
@@ -228,6 +245,7 @@ function gardens(input: DrawInput, sink: OpSink): void {
     if (paths.length === 0) return;
     brush.wash(washShape(paths), { id: `gardens:${i}`, pigment: "green", strength: i === 0 ? 0.24 : 0.2, key: key(0, 0, i) });
   });
+  if (ash.length) brush.wash(washShape(ash), { id: "gardens:ash", pigment: "shadow", strength: 0.14, key: key(0, 0, 4) });
   if (wild.length && frostOf(input)) brush.wash(washShape(wild), { id: "gardens:snow", pigment: "snow", strength: 0.9, key: key(0, 0, 2) });
   else if (wild.length) {
     brush.wash(washShape(wild), { id: "gardens:scrub", pigment: "straw", strength: 0.24, key: key(0, 0, 2) });
@@ -260,6 +278,7 @@ export function inkGround(input: DrawInput, sink: OpSink): void {
   fields(input, sink);
   gardens(input, sink);
   inkWoods(input, sink);
+  ashGround(input, sink);
   inkCliffs(input, sink);
   washWater(input);
   inkWater(input, sink);
@@ -268,7 +287,9 @@ export function inkGround(input: DrawInput, sink: OpSink): void {
   inkClimbs(input, sink);
   squares(input, sink);
   inkBridges(input, sink);
+  inkFlood(input, sink);
   inkWalls(input, sink);
   inkOvergrowth(input, sink);
+  reedsIn(input, sink);
   input.brush.flush(sink);
 }

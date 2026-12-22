@@ -8,7 +8,9 @@ import { rand01, stage } from "@/mapwright/lib/hash";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import type { Roofing } from "@/mapwright/lib/ink/inkRoofs";
 import { driftAt, frostOf } from "@/mapwright/lib/ink/declineFrost";
-import { houseState, houseWhere, scrubAt, scrubStanding } from "@/mapwright/lib/ink/declineBuildings";
+import { houseHurt, houseState, houseWhere, scrubAt, scrubStanding } from "@/mapwright/lib/ink/declineBuildings";
+import { charInk, charStanding, charTree } from "@/mapwright/lib/ink/declineFire";
+import { wetAt } from "@/mapwright/lib/ink/declineFlood";
 import { frameAt, ringFrame } from "@/mapwright/lib/ink/cultureBuildings";
 import { insideRings } from "@/mapwright/lib/ink/inkGeometry";
 import { waterArea } from "@/mapwright/lib/ink/inkWater";
@@ -275,6 +277,13 @@ export function inkCultureYards(roofing: Roofing, town: TownModel, t: number): v
       const spot = yardSpot(building, seed, r, taken, 0, lots.get(building.lot));
       if (!spot) continue;
       const sr = r * k;
+      if (roofing.input.harm) {
+        if (decline === "abandoned" && wetAt(roofing.input, spot[0], spot[1])) continue;
+        if (houseHurt(roofing.input, building) === "burned") {
+          charTree(pen, sheet.x(spot[0]), sheet.y(spot[1]), Math.max(1.4, sr), hand.tree, keyAt(spot[0], spot[1], 11), charInk(mood));
+          continue;
+        }
+      }
       if (decline && houseState(decline, building.id, houseWhere(roofing.input, building)) !== "whole") {
         // The garden of a house that has fallen has gone to scrub.
         gone(sheet.x(spot[0]), sheet.y(spot[1]), Math.max(2, sr * 1.4), keyAt(spot[0], spot[1], 14));
@@ -292,6 +301,13 @@ export function inkCultureYards(roofing: Roofing, town: TownModel, t: number): v
     const key = keyAt(spot[0], spot[1], 12);
     const units = r * k;
     if (units < SPECK) continue;
+    if (roofing.input.harm) {
+      if (decline === "abandoned" && wetAt(roofing.input, spot[0], spot[1])) continue;
+      if (houseHurt(roofing.input, building) === "burned") {
+        charTree(pen, x, y, Math.max(1.4, units * 0.6), "disc", key, charInk(mood));
+        continue;
+      }
+    }
     if (decline && houseState(decline, building.id, houseWhere(roofing.input, building)) !== "whole") {
       gone(x, y, Math.max(2, units * 1.2), key);
       continue;
@@ -375,7 +391,8 @@ export function yardStandings(input: DrawInput, houses: readonly { building: Bui
       const key = keyAt(spot[0], spot[1], 13);
       const id = `yard:${building.id}`;
       const fallen = decline && houseState(decline, building.id, houseWhere(input, building)) !== "whole";
-      const made = fallen ? scrubStanding(id, spot, x, y, r * 0.8, key, frostOf(input)) : culture === "elven" ? treeStanding(id, spot, x, y, r, key, "whole") : shrubStanding(id, spot, x, y, r * 0.8, key);
+      if (input.harm && decline === "abandoned" && wetAt(input, spot[0], spot[1])) continue;
+      const made = input.harm && houseHurt(input, building) === "burned" ? charStanding(id, spot, x, y, r * 0.8, key) : fallen ? scrubStanding(id, spot, x, y, r * 0.8, key, frostOf(input)) : culture === "elven" ? treeStanding(id, spot, x, y, r, key, "whole") : shrubStanding(id, spot, x, y, r * 0.8, key);
       if (grid.overlaps(made.box)) continue;
       thing = made;
       break;
