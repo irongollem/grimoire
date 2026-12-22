@@ -47,7 +47,7 @@
         @units="preview.setUnits"
       >
         <template v-if="today !== null && founded !== null" #year>
-          <LandYearControl :year="year" :today="today" :founded="founded" :disabled="locked" @year="lookAt" />
+          <LandYearControl :year="year" :today="today" :founded="founded" :ago="ago" :disabled="locked" @year="lookAt" />
         </template>
       </LandMapPanel>
     </template>
@@ -86,6 +86,7 @@ import { growthAt, landFounded } from "@/mapwright/lib/place/landYear";
 import { pinsAsNow } from "@/mapwright/lib/place/pins";
 import { startingLandRecipe } from "@/mapwright/lib/place/startingLandRecipe";
 import { scaleUnit, screenUnits } from "@/mapwright/lib/place/units";
+import { youngCalendar } from "@/mapwright/lib/townYears";
 import { MAX_HOLDS, type LandHold, type LandRecipe } from "@/mapwright/public/land";
 import { isLandHold, type LandMapRecipe } from "@/mapwright/public/landRecipe";
 import { offersGeneratedMap, parseMapRecipe, storedRecipe } from "@/mapwright/public/placeRecipe";
@@ -149,6 +150,8 @@ const founded = computed(() => {
   const first = landFounded(today.value, place.value?.era_start ?? null);
   return first < today.value ? first : null;
 });
+/** A calendar too young for the history, and no start year of the place's own: the years are counted back. */
+const ago = computed(() => today.value !== null && youngCalendar(today.value) && (place.value?.era_start ?? null) === null);
 const { tool, year, lookAt, forget } = useRollTools({
   brush,
   pins,

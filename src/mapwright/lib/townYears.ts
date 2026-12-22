@@ -14,6 +14,13 @@ export type Growth = (typeof GROWTHS)[number];
 /** How long ago a place of each size was founded, when nothing says. */
 const FOUNDED_AGO: Record<TownBand, number> = { hamlet: 40, village: 90, town: 200, city: 400 };
 const DECLINING_FOR = 20;
+/** A calendar with fewer years than this behind today cannot hold a history, so the years are counted back from today. */
+const HISTORY_YEARS = 100;
+
+export const youngCalendar = (today: number): boolean => today >= 1 && today - 1 < HISTORY_YEARS;
+
+/** How a young calendar says a year: never as a number of its own, which would be zero or below. */
+export const agoSaid = (years: number): string => (years === 1 ? "1 year ago" : `${years.toLocaleString("en-US")} years ago`);
 /** The farthest year the recipe's reader keeps, either way (`public/placeRecipe.ts`; held equal by its test). */
 export const MAX_YEAR = 1_000_000;
 /** The first houses: the slider never reaches an empty map. */
@@ -29,8 +36,11 @@ const GROWN: Record<Growth, (x: number) => number> = {
 export interface Timeline {
   today: number;
   founded: number;
-  /** Where the founding year came from; "first" is a proposal held at the calendar's year 1. */
-  source: "chosen" | "atlas" | "proposed" | "first";
+  /**
+   * Where the founding year came from; "first" is a proposal held at the calendar's year 1, "young" one in a calendar
+   * too young to hold it, where years are said as "years ago".
+   */
+  source: "chosen" | "atlas" | "proposed" | "first" | "young";
   growth: Growth;
   /** The year the decline began; it only means something while the place declines. */
   since: number;
@@ -52,13 +62,14 @@ export function timelineOf(of: TimelineInput): Timeline {
   const told = of.founded ?? of.eraStart;
   const said = told === null ? null : clamp(told, -MAX_YEAR, MAX_YEAR);
   const proposed = of.today - FOUNDED_AGO[bandOf(of.peak)];
-  // No calendar says it has years before 1, and a new campaign starts at 1; one already dated earlier does.
-  const first = said === null && of.today >= 1 && proposed < 1;
+  const young = said === null && youngCalendar(of.today);
+  // No calendar says it has years before 1; one already dated earlier does.
+  const first = !young && said === null && of.today >= 1 && proposed < 1;
   const founded = Math.min(of.today, said ?? (first ? 1 : proposed));
   return {
     today: of.today,
     founded,
-    source: of.founded !== undefined ? "chosen" : of.eraStart !== null ? "atlas" : first ? "first" : "proposed",
+    source: of.founded !== undefined ? "chosen" : of.eraStart !== null ? "atlas" : young ? "young" : first ? "first" : "proposed",
     growth: of.growth ?? "steady",
     since: clamp(of.declineSince ?? of.today - DECLINING_FOR, founded, of.today),
   };

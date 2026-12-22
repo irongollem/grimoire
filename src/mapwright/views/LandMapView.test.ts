@@ -228,11 +228,15 @@ describe("LandMapView", () => {
     expect(wrapper.findAll("label").map((l) => l.text())).not.toContain("Year");
   });
 
-  it("has no Year control in a calendar at its first year (bug: a dead slider from 1 to 1)", async () => {
-    // Bug: a slider over years that do not exist.
+  it("replays a thousand years at the calendar's first year, in years ago (bug: no Year slider for most campaigns)", async () => {
     env.campaign = { id: "mine", current_year: 1, climate: "temperate" };
-    const { wrapper } = await screen();
-    expect(wrapper.findAll("label").map((l) => l.text())).not.toContain("Year");
+    env.place = { ...realm, era_start: null };
+    const { wrapper, lookBack, growth } = await screen();
+    await lookBack(-399);
+    expect(growth()).toBe(0.6);
+    expect(wrapper.text()).toContain("400 years ago. Only what stood by then is drawn.");
+    expect(wrapper.text()).toContain("1,000 years ago, founded");
+    expect(wrapper.text()).not.toMatch(/-\d/);
   });
 
   it("draws and keeps in the unit and the realm drawing chosen", async () => {

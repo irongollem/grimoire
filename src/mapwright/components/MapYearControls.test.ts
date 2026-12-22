@@ -46,8 +46,18 @@ describe("MapYearControls", () => {
   });
 
   it("says why the proposed year is the calendar's first", () => {
-    const first = timelineOf({ today: 100, eraStart: null, peak: 2800 });
+    const first = timelineOf({ today: 150, eraStart: null, peak: 2800 });
     expect(controls({ timeline: first }).text()).toContain("The calendar's first year.");
+  });
+
+  it("says years ago and shows no year in a young calendar (bug: a town founded in -199)", () => {
+    const line = timelineOf({ today: 1, eraStart: null, peak: 2800 });
+    const wrapper = controls({ recipe: { ...recipe, decline: "ruined" }, timeline: line, year: -99 });
+    expect(wrapper.text()).toContain("200 years ago, founded");
+    expect(wrapper.text()).toContain("Not yet ruined 100 years ago (it began 20 years ago).");
+    expect(wrapper.text()).not.toMatch(/-\d/);
+    expect((wrapper.get("#map-founded").element as HTMLInputElement).value).toBe("");
+    expect(wrapper.getComponent({ name: "RecipeSlider" }).props("valueText")(-99)).toBe("100 years ago");
   });
 
   it("treats the slider at its far end as today (bug: today looked at as a past year)", async () => {
