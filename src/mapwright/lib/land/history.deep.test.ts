@@ -176,16 +176,17 @@ describe("the history", () => {
     }
   });
 
-  it("takes a march that shares a real front with its rival, along rivers, ridges and passes", () => {
-    // Bug: a cell handed to a realm it barely touches, or takes picked without regard to the ground.
+  it("takes a march that shares a real front with its rival, along rivers and passes rather than mountain walls", () => {
+    // Bug: a cell handed to a realm it barely touches, or takes piled into mountains, where no border is fought over
+    // and the hatch cannot be seen.
     let taken = 0;
     let all = 0;
     let count = 0;
     for (const seed of SEEDS) {
       const model = at(seed, 1);
       const cells = cellsFor(model);
-      const share = (lines: { shared: number; natural: number }[]): number =>
-        lines.reduce((s, l) => s + l.natural, 0) / lines.reduce((s, l) => s + l.shared, 0);
+      const share = (lines: { shared: number; river: number; pass: number; ridge: number }[]): number =>
+        lines.reduce((s, l) => s + l.river + l.pass - 0.5 * l.ridge, 0) / lines.reduce((s, l) => s + l.shared, 0);
       const fought = historyOf(model).events.flatMap((e) =>
         e.kind === "take" ? [{ cell: e.cell, rival: e.from }] : e.kind === "dispute" ? [{ cell: e.cell, rival: e.rival }] : [],
       );

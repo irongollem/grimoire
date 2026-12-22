@@ -23,7 +23,7 @@ import type {
 import type { Seed } from "@/mapwright/public/types";
 
 /** The year by which realms have their land, and the most pictures of itself a realm grows through. */
-const GROWN_BY = 0.8;
+const GROWN_BY = 0.72;
 const GROWN_LATEST = 0.94;
 const STAGES_MOST = 4;
 /** A strip is hatched from a little before its take until a while after. */
@@ -311,7 +311,7 @@ function toldWith(input: StoryInput, split: Split | null): Story | null {
     }
   }
 
-  // Takes and disputes, the most natural fronts first.
+  // Takes and disputes, the fronts most worth fighting over first.
   const passed = new Set(handed);
   const ranked: { p: number; rival: number; q: number; face: ReturnType<typeof front>; rank: number }[] = [];
   cells.cells.forEach(({ owner }, p) => {
@@ -327,7 +327,9 @@ function toldWith(input: StoryInput, split: Split | null): Story | null {
     const theirs = cells.neighbours[p].filter((q) => cells.cells[q].owner === rival);
     const q = [...theirs].sort((a, b) => sharedOf(cells, p, b) - sharedOf(cells, p, a) || a - b)[0];
     const face = front(cells, p, theirs);
-    ranked.push({ p, rival, q, face, rank: (0.6 * face.natural) / face.shared + 0.4 * roll(input, ST.take, p) });
+    // A river or a pass is what gets fought over. Mountains part two realms and keep the peace, so they count against.
+    const fought = (face.river + face.pass - 0.5 * face.ridge) / face.shared;
+    ranked.push({ p, rival, q, face, rank: 0.6 * fought + 0.4 * roll(input, ST.take, p) });
   });
   ranked.sort((a, b) => b.rank - a.rank || a.p - b.p);
 
