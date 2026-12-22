@@ -42,13 +42,10 @@ export const boxOf = (points: readonly Point[], margin: number): Rect => {
   return box;
 };
 
-/**
- * `houses` are the houses standing at `t`, by their middles. A painted burn (`painted`, over the box `reach`)
- * is where the fire starts when there is one.
- */
-export function fireTimes(model: TownModel, t: number, houses: readonly Point[], painted?: (x: number, y: number) => boolean, reach: readonly Point[] = []): FireTimes {
+/** `houses` are the houses standing at `t`, by their middles. */
+export function fireTimes(model: TownModel, t: number, houses: readonly Point[]): FireTimes {
   if (!houses.length) return { timeAt: () => Infinity };
-  const lat = windowOf(model.ground.height, boxOf([...houses, ...reach], MARGIN));
+  const lat = windowOf(model.ground.height, boxOf(houses, MARGIN));
   const size = lat.cols * lat.rows;
   const fuel = new Uint16Array(size);
   for (const [x, y] of houses) {
@@ -84,15 +81,13 @@ export function fireTimes(model: TownModel, t: number, houses: readonly Point[],
     metre[i] = (fuel[i] ? 1 : OPEN) * (0.7 + 0.6 * valueNoise2(FIXED, PATCH, nodeX(lat, i) / 90, nodeY(lat, i) / 90));
   }
   const cost = new Float64Array(size).fill(Infinity);
-  const seats: number[] = [];
-  if (painted) for (let i = 0; i < size; i++) if (painted(nodeX(lat, i), nodeY(lat, i))) seats.push(i);
-  if (!seats.length) seats.push(...seatsOf(lat, fuel, houses.length));
+  const seats = seatsOf(lat, fuel, houses.length);
   for (const i of seats) cost[i] = 0;
   spread(lat, cost, seats, (from, to, length) => cost[from] + length * metre[to] + toll[to]);
   return { timeAt: (x, y) => between(lat, cost, x, y, apart) ?? Infinity };
 }
 
-/** Where an unpainted fire starts: a node among the thickest of the houses, picked by its own place in the world. */
+/** Where a fire starts: a node among the thickest of the houses, picked by its own place in the world. */
 function seatsOf(lat: ReturnType<typeof windowOf>, fuel: Uint16Array, houses: number): number[] {
   const around = new Float64Array(fuel.length);
   let densest = 0;

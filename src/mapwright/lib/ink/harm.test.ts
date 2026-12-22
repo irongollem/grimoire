@@ -9,6 +9,7 @@ import { buildScene } from "@/mapwright/lib/ink/scene";
 import { TEST_SEED, TEST_VIEW, testTown } from "@/mapwright/lib/ink/testTown";
 import { DEFAULT_MOOD, type Decline, type InkOptions } from "@/mapwright/public/ink";
 import type { TownModel } from "@/mapwright/public/town";
+import type { Scar } from "@/mapwright/public/types";
 
 vi.mock("@/mapwright/lib/ink/harm", async (original) => {
   const real = await original<typeof import("@/mapwright/lib/ink/harm")>();
@@ -100,14 +101,23 @@ describe("fire", () => {
     expect(sides.size).toBe(1);
   });
 
-  it("starts where the DM painted a burn", () => {
-    // Bug: the seat picked by hash whatever was painted, so the cause's fire burned somewhere else.
-    const strip = townWithHouses(block(-400, -20, 400, 20));
-    for (const end of [-390, 390]) {
-      const harm = harmOf(strip, 1, { decline: "waning", cause: "fire", scars: [scar("burned", [[end, 0]], 30)] })!;
-      const burned = burnedOf(strip, harm);
-      expect(burned.length).toBeGreaterThan(10);
-      expect(burned.every((b) => Math.abs(middle(b)[0] - end) < 250)).toBe(true);
+  it.each(["fire", "flood"] as const)("a painted %s only adds: nothing hurt or fallen before the dab is spared by it", (cause) => {
+    // Bug: the painted burn taken as the fire's seat (one dab in empty fields un-burned hundreds of houses), or
+    // the painted houses counted against the share, so houses elsewhere stood up again.
+    const strip = townWithHouses(block(-400, -20, 400, 20), { water: cause === "flood" ? [lake(rect(-640, -640, -420, 640))] : [] });
+    const gone = (scars?: Scar[]) => {
+      const harm = harmOf(strip, 1, { decline: "waning", cause, scars })!;
+      return {
+        burned: idsOf(burnedOf(strip, harm)),
+        wet: idsOf(wetOf(strip, harm)),
+        lost: idsOf(strip.buildings.filter((b) => hurtOf(harm, b.id, middle(b)) || fallsAt("waning", { cause, harm }, b.id, 0, ...middle(b)))),
+      };
+    };
+    const before = gone();
+    const kind = cause === "fire" ? "burned" : "flooded";
+    for (const scars of [[scar(kind, [[0, 600]], 40)], [scar(kind, [[390, 0]], 120)]]) {
+      const after = gone(scars);
+      for (const part of ["burned", "wet", "lost"] as const) for (const id of before[part]) expect(after[part].has(id), `${part} ${id}`).toBe(true);
     }
   });
 
@@ -251,6 +261,19 @@ describe("what the cause does not reach", () => {
     const ruined = gone("ruined");
     expect(waning.dry.size).toBeGreaterThan(0);
     expect([...waning.dry].every((id) => ruined.dry.has(id) || ruined.hurt.has(id))).toBe(true);
+  });
+
+  it("lets nobody back into a house when a flood is painted on the high ground", () => {
+    // Bug: painted houses counted against the step's share, so the leftover shrank and fallen houses stood again.
+    for (const decline of STEPS) {
+      const before = gone(decline);
+      const scars = [scar("flooded", [[110, -40], [250, -40]], 30)];
+      const harm = harmOf(town, 1, { decline, cause: "flood", scars })!;
+      for (const b of town.buildings) {
+        if (!before.dry.has(b.id) && !before.hurt.has(b.id)) continue;
+        expect(hurtOf(harm, b.id, middle(b)) !== undefined || fallsAt(decline, { cause: "flood", harm }, b.id, 0, ...middle(b)), b.id).toBe(true);
+      }
+    }
   });
 
   it("leaves a road's fade as the plain decline has it", () => {

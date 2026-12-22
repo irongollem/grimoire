@@ -168,15 +168,8 @@ function build(
   let order: Field | undefined;
   let pools = false;
   if (cause === "fire") {
-    const times = recall(town.fire, JSON.stringify([t, burned]), 2, () =>
-      fireTimes(
-        model,
-        t,
-        points,
-        burned.length ? (x, y) => paintedBurn(x, y) >= 0.5 : undefined,
-        burned.flatMap((s) => s.paths.flat()),
-      ),
-    );
+    // Never told of the paint: a painted burn only adds, so the cause's own fire burns as it would without it.
+    const times = recall(town.fire, String(t), 2, () => fireTimes(model, t, points));
     order = (x, y) => times.timeAt(x, y) + 30 * wobble(RAGGED, x, y, 20);
   } else if (cause === "flood") {
     town.flood ??= floodRise(model, model.buildings.filter((b) => b.parts[0]).map((b) => ringCentroid(b.parts[0].ring)));
@@ -192,25 +185,27 @@ function build(
     // A hair over the depth that counts as awash, so the house the level was read from is awash.
     return cause === "fire" ? reached : Math.min(reached + AWASH + 1e-9, (pools ? POOL_CAP : CAP)[step]);
   };
-  // Painted burns stay exactly where they were painted; only the cause's own fire keeps to the buildings.
+  // Only the cause's own fire keeps to the buildings; a painted burn lies exactly where it was painted.
   const near = byBuildings([...points, ...model.landmarks.map((landmark) => landmark.at)]);
-  const burnFrom = (level: number): Field =>
+  const causeBurn = (level: number): Field =>
     cause === "fire" && order
       ? (x, y) => {
           const reached = level === -Infinity ? 0 : unit(0.5 + (level - order(x, y)) / BAND);
-          return Math.max(paintedBurn(x, y), reached && reached * near(x, y));
+          return reached && reached * near(x, y);
         }
-      : paintedBurn;
-  const depthFrom = (level: number): Field =>
-    cause === "flood" && order ? (x, y) => Math.max(paintedDepth(x, y), level - order(x, y)) : paintedDepth;
+      : () => 0;
+  const causeDepth = (level: number): Field => (cause === "flood" && order ? (x, y) => level - order(x, y) : () => 0);
 
   const level = levelOf(decline);
-  const burn = burnFrom(level);
-  const depth = depthFrom(level);
+  const fromFire = causeBurn(level);
+  const fromFlood = causeDepth(level);
+  const burn: Field = (x, y) => Math.max(paintedBurn(x, y), fromFire(x, y));
+  const depth: Field = (x, y) => Math.max(paintedDepth(x, y), fromFlood(x, y));
 
   /*
    * What the cause leaves of the step's share falls as the plain decline does, outside its reach. The share left is
-   * never less than an earlier step's, so a house fallen at one step has not stood up again at the next.
+   * never less than an earlier step's, so a house fallen at one step has not stood up again at the next. Counted
+   * without the paint, which adds to the cause and takes nothing from it.
    */
   let rest = 1;
   const share = fallenShare(decline);
@@ -218,7 +213,7 @@ function build(
     let left = 0;
     for (const step of DECLINES.slice(1, DECLINES.indexOf(decline) + 1)) {
       const at = levelOf(step);
-      const probe = { decline: step, fire: true, flood: true, rest: 1, burn: burnFrom(at), depth: depthFrom(at), floodRings: () => [] };
+      const probe = { decline: step, fire: true, flood: true, rest: 1, burn: causeBurn(at), depth: causeDepth(at), floodRings: () => [] };
       const hurt = houses.filter((h) => hurtOf(probe, h.id, h.at)).length / Math.max(1, houses.length);
       if (hurt < 1) left = Math.max(left, (fallenShare(step) - hurt) / (1 - hurt));
     }
