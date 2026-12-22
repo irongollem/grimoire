@@ -31,6 +31,11 @@ const open = async (w: ReturnType<typeof mountMore>) => {
   await w.get('button[aria-haspopup="menu"]').trigger("click");
   await flushPromises();
 };
+// The image menu is a chunk of its own, so it lands when its import does: later than one flush on a busy machine.
+const openImagePage = async () => {
+  item("Map image")!.click();
+  await vi.waitFor(() => expect(item("Replace image")).toBeDefined(), { timeout: 4000, interval: 10 });
+};
 
 beforeEach(() => mocks.setPicture.mockReset());
 afterEach(() => {
@@ -69,15 +74,12 @@ describe("AtlasMapMore (frame 30)", () => {
   it("opens on its tools each time, and 'Map image' turns the page to the image menu with a way back", async () => {
     const w = mountMore();
     await open(w);
-    item("Map image")!.click();
-    await flushPromises();
-    expect(item("Replace image")).toBeDefined();
+    await openImagePage();
     expect(item("Measure")).toBeUndefined();
     item("Map tools")!.click();
     await flushPromises();
     expect(item("Measure")).toBeDefined();
-    item("Map image")!.click();
-    await flushPromises();
+    await openImagePage();
     await w.get('button[aria-haspopup="menu"]').trigger("click");
     await w.get('button[aria-haspopup="menu"]').trigger("click");
     await flushPromises();
@@ -88,8 +90,7 @@ describe("AtlasMapMore (frame 30)", () => {
   it("replaces the picture with the file chosen from the image page, then closes", async () => {
     const w = mountMore();
     await open(w);
-    item("Map image")!.click();
-    await flushPromises();
+    await openImagePage();
     const input = document.body.querySelector<HTMLInputElement>('input[type="file"]')!;
     const click = vi.spyOn(input, "click");
     item("Replace image")!.click();
