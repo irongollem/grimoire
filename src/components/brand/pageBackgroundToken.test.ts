@@ -28,6 +28,8 @@ const ALLOWED: Record<string, string> = {
   "src/views/dev/ComponentCatalogueView.vue": "full-page view root",
   "src/components/npcs/NpcEditMobile.vue": "full-screen mobile editor root",
   "src/components/monsters/MonsterEditMobile.vue": "full-screen mobile editor root",
+  "src/components/locations/atlas/AtlasDetailsBody.vue": "full-screen phone writing screen root: fixed inset-0 over the Atlas (#1460)",
+  "src/components/locations/place/LocationEditor.vue": "the sticky top bar of that phone writing screen: the page's own paper, so what scrolls goes under it (#1460)",
   "src/components/common/entity/EntitySheetMobile.vue": "the phone read sheets' page body",
   "src/components/world/WorldWebTopBar.vue": "page-edge top bar of the World web view",
   "src/components/common/list/ListPageLayout.vue": "sticky page header of a list page",

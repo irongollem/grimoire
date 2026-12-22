@@ -36,13 +36,13 @@
         v-if="levelPlace"
         variant="ghost"
         size="md"
-        class="-ml-2 min-w-0 justify-start font-cinzel text-heading-sm font-bold"
+        class="-ml-2 min-w-0 justify-start text-heading-sm font-bold"
         :label="levelPlace.name || 'Unnamed Location'"
         :aria-label="`Open ${levelPlace.name || 'Unnamed Location'}`"
         data-testid="phone-list-level"
         @click="$emit('select', levelPlace.id)"
       />
-      <h2 v-else class="py-2 font-cinzel text-heading-sm font-bold text-foreground">All places</h2>
+      <h2 v-else class="py-2 text-heading-sm font-bold text-foreground">All places</h2>
       <span class="shrink-0 text-caption text-muted-foreground tabular-nums">{{ insideLabel }}</span>
     </div>
 
