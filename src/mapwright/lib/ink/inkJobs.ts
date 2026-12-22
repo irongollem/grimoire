@@ -1,6 +1,7 @@
 /*
  * One drawing job, from recipe to picture (#1456): what the worker does, and what the main thread does where
- * there is no worker. It owns the town models, so they never cross threads, and the two kept layers.
+ * there is no worker. It owns the town models, in memory and on the device, so they never cross threads, and the two
+ * kept layers.
  */
 import { createLandHalf, type LandRenderJob, type LandRenderResult } from "@/mapwright/lib/ink/land/landJobs";
 import { MAX_PIXELS } from "@/mapwright/lib/ink/pixels";
@@ -14,9 +15,11 @@ import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
 import { hitTown } from "@/mapwright/lib/ink/townHit";
 import { unnamedPlaces } from "@/mapwright/lib/ink/unnamedPlaces";
 import type { PlaceTarget } from "@/mapwright/lib/place/madePlace";
+import { keepTown, readTown, townTicket } from "@/mapwright/lib/place/townStore";
 import type { GrowthWatcher, TownSnapshot } from "@/mapwright/lib/town/growth";
 import { namedLandmarks, type NamedLandmark } from "@/mapwright/lib/town/landmarkNames";
 import { lockRing } from "@/mapwright/lib/town/locks";
+import { relabelTown } from "@/mapwright/lib/town/names";
 import type { InkScene, Quality, TextMeasurer } from "@/mapwright/lib/ink/types";
 import { cliffEdges } from "@/mapwright/lib/strokes";
 import { landDetail } from "@/mapwright/lib/land/detail";
@@ -121,6 +124,13 @@ export interface InkEnv {
   detailLand(model: LandModel, recipe: LandRecipe, view: View): LandDetail;
   toBitmap(canvas: CanvasLike): Promise<ImageBitmap>;
   toPng(canvas: CanvasLike): Promise<Blob>;
+  /** Grown towns kept on the device; absent keeps none. */
+  towns?: {
+    /** Taken before a town is read or grown, so that one outlived by a sign-out is not kept. */
+    ticket(): Promise<number | null>;
+    read(key: string): Promise<TownModel | null>;
+    keep(key: string, model: TownModel, ticket: number | null): Promise<void>;
+  };
 }
 
 export function browserEnv(makeCanvas: MakeCanvas): InkEnv {
@@ -136,6 +146,7 @@ export function browserEnv(makeCanvas: MakeCanvas): InkEnv {
       },
     },
     generate: generateTown,
+    towns: { ticket: townTicket, read: readTown, keep: keepTown },
     generateLand,
     detailLand: landDetail,
     toBitmap: async (canvas) =>
@@ -158,6 +169,8 @@ export function browserEnv(makeCanvas: MakeCanvas): InkEnv {
 export type InkRunner = ((job: RenderJob, onPhase?: (phase: InkPhase) => void, onGrowth?: GrowthWatcher) => Promise<AnyRenderResult>) & {
   /** Drops the kept models and layers; a job asked for afterwards is refused. */
   dispose?(): void;
+  /** Called once a job's reply is on its way: what must not delay the picture is done here. */
+  replied?(): void;
 };
 
 /** What `createInkRunner` makes: the same, with each kind of job answered with its own result. */
@@ -166,6 +179,7 @@ export interface TypedInkRunner extends InkRunner {
   (job: LandRenderJob, onPhase?: (phase: InkPhase) => void): Promise<LandRenderResult>;
   (job: RenderJob, onPhase?: (phase: InkPhase) => void, onGrowth?: GrowthWatcher): Promise<AnyRenderResult>;
   dispose(): void;
+  replied(): void;
 }
 
 export function createInkRunner(env: InkEnv): TypedInkRunner {
@@ -176,9 +190,25 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
   const cache: LayerCache = { base: null, ink: null };
   let keys = { base: "", ink: "" };
 
-  function modelFor(key: string, recipe: TownRecipe, watch?: GrowthWatcher): TownModel {
+  /** Towns grown by the job in hand, not yet on the device. */
+  let unkept: (() => Promise<void>)[] = [];
+
+  async function grownOrKept(key: string, recipe: TownRecipe, watch?: GrowthWatcher): Promise<TownModel> {
+    const ticket = (await env.towns?.ticket()) ?? null;
+    // A store that fails costs the growing and never the picture.
+    const stored = await env.towns?.read(key).catch(() => null);
+    if (disposed) throw new Error("The renderer was stopped.");
+    if (stored) return stored;
+    const model = env.generate({ ...recipe, population: 0 }, watch);
+    const towns = env.towns;
+    if (towns) unkept.push(() => towns.keep(key, model, ticket));
+    return model;
+  }
+
+  async function modelFor(key: string, recipe: TownRecipe, watch?: GrowthWatcher): Promise<TownModel> {
     const held = models.find((entry) => entry.key === key);
-    const model = held?.model ?? env.generate({ ...recipe, population: 0 }, watch);
+    // One town answers for every name it goes by.
+    const model = relabelTown(held?.model ?? (await grownOrKept(key, recipe, watch)), recipe);
     // The budget follows what is held, whichever model is new: the oldest go until the rest fit (the newest stays).
     const kept = [...models.filter((entry) => entry.key !== key), { key, model }].slice(-MODELS_KEPT);
     let from = 0;
@@ -210,8 +240,9 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
     // A cut's pin only says where a battle map was taken from: it neither regrows the town nor widens the sheet.
     const pins = recipe.pins.filter((pin) => pin.kind !== "cut");
     const grown = { ...recipe, pins };
-    const modelKey = JSON.stringify({ ...grown, population: 0 });
-    const model = modelFor(modelKey, grown, job.watch ? onGrowth : undefined);
+    const { name: siteName, ...site } = recipe.site ?? {};
+    const modelKey = JSON.stringify({ ...grown, population: 0, site: Object.keys(site).length > 0 ? site : undefined });
+    const model = await modelFor(modelKey, grown, job.watch ? onGrowth : undefined);
     onPhase?.("model");
 
     const t = bornForPopulation(recipe.population);
@@ -286,7 +317,7 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
     const ratio = Math.min(wanted, Math.sqrt(MAX_PIXELS / (size.width * size.height)));
 
     // Hand and mood change every layer; paint colours the base only; what is lettered or pinned cuts the ink only.
-    const drawn = [modelKey, t, view, size, ratio, job.quality ?? "final", options.hand, options.mood, options.culture, options.decline, fontsMissing];
+    const drawn = [modelKey, siteName, t, view, size, ratio, job.quality ?? "final", options.hand, options.mood, options.culture, options.decline, fontsMissing];
     const next = {
       base: JSON.stringify([drawn, options.paint]),
       ink: JSON.stringify([drawn, options.labels, options.furniture, options.units, options.pins, options.title, options.unlettered]),
@@ -337,9 +368,13 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
     return job.kind === "render-land" ? land.run(job, onPhase) : runTown(job, onPhase, onGrowth);
   }
   return Object.assign(run, {
+    replied() {
+      for (const keep of unkept.splice(0)) void keep().catch(() => {});
+    },
     dispose() {
       disposed = true;
       models = [];
+      unkept = [];
       land.drop();
       release();
     },
@@ -383,6 +418,7 @@ export function createInkQueue(run: InkRunner, post: (reply: InkReply) => void):
       } catch (error) {
         post({ id, ok: false, message: error instanceof Error ? error.message : String(error) });
       }
+      run.replied?.();
     }
     draining = false;
   }

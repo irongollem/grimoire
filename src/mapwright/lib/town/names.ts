@@ -19,8 +19,9 @@ import {
 } from "@/mapwright/lib/town/nameParts";
 import { idAt, MAX_BORN, quantise, WALL_RINGS } from "@/mapwright/lib/town/params";
 import { direction } from "@/mapwright/lib/trig";
+import { lockedNames } from "@/mapwright/lib/town/locks";
 import { segmentIndex } from "@/mapwright/lib/town/segmentIndex";
-import type { Label, Landmark, Lot, Road, Square, Wall, Ward, WaterBody } from "@/mapwright/public/town";
+import type { Label, Landmark, Lot, Road, Square, TownModel, TownRecipe, Wall, Ward, WaterBody } from "@/mapwright/public/town";
 import type { DrawnDistrict, Point, Seed } from "@/mapwright/public/types";
 
 const ST_TOWN = stage("town.names.town");
@@ -639,6 +640,30 @@ function townName(seed: Seed): string {
   return first + TOWN_LAST[Math.floor(rand01(seed, ST_TOWN, 0, 0, 1) * TOWN_LAST.length)];
 }
 
+const townLabel = (seed: Seed, siteName: string | undefined, centre: Point): Label =>
+  label("town", "town", 100, "town", [{ born: 0, text: siteName ?? townName(seed) }], centre);
+
+/** What the DM holds a name to: a lock's over the generated text, the recipe's own over both. */
+function holdName(entry: Label, locked: ReadonlyMap<string, Label["texts"]>, overrides: Record<string, string> | undefined): void {
+  const held = locked.get(entry.id);
+  if (held) entry.texts = held.map(({ born, text }) => ({ born, text }));
+  if (!overrides || !Object.hasOwn(overrides, entry.id)) return;
+  const own = overrides[entry.id];
+  entry.texts = entry.texts.map(({ born }) => ({ born, text: own }));
+}
+
+/**
+ * A model grown under another site name, as this recipe would have grown it: the name reaches the town's own label
+ * and nothing else. The model is left as it was, since a drawing may still be reading it.
+ */
+export function relabelTown(model: TownModel, recipe: TownRecipe): TownModel {
+  const entry = townLabel(recipe.seed, recipe.site?.name, model.centre);
+  holdName(entry, lockedNames(recipe.locks), recipe.names);
+  const same = (held: Label) => held.id !== entry.id || JSON.stringify(held.texts) === JSON.stringify(entry.texts);
+  if (model.labels.every(same)) return model;
+  return { ...model, labels: model.labels.map((held) => (held.id === entry.id ? { ...held, texts: entry.texts } : held)) };
+}
+
 export function makeLabels(input: {
   seed: Seed;
   siteName?: string;
@@ -664,25 +689,14 @@ export function makeLabels(input: {
 }): Label[] {
   const { seed, overrides } = input;
   const locked = input.locked ?? new Map<string, Label["texts"]>();
-  const name = input.siteName ?? townName(seed);
   const labels = [
-    label("town", "town", 100, "town", [{ born: 0, text: name }], input.centre),
+    townLabel(seed, input.siteName, input.centre),
     ...waterLabels(seed, input.water, input.siteRivers ?? []),
     ...streetLabels(seed, input.roads, input.stems, locked),
     ...landmarkLabels(seed, input.landmarks),
     ...squareLabels(input.squares, input.mainSquare, locked),
     ...districtLabels(seed, input.centre, input.crossing, input.walls, input.wards, input.water, input.lots, input.districts ?? []),
   ];
-  for (const entry of labels) {
-    const held = locked.get(entry.id);
-    if (held) entry.texts = held.map(({ born, text }) => ({ born, text }));
-  }
-  if (overrides) {
-    for (const entry of labels) {
-      if (!Object.hasOwn(overrides, entry.id)) continue;
-      const own = overrides[entry.id];
-      entry.texts = entry.texts.map(({ born }) => ({ born, text: own }));
-    }
-  }
+  for (const entry of labels) holdName(entry, locked, overrides);
   return labels.sort((a, b) => byText(a.id, b.id));
 }

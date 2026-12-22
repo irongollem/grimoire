@@ -20,7 +20,8 @@ A child of a land (a region) or a district of a town can store only where it loo
 one with a rolled and kept map that the same maker draws (`public/window.ts`, `windowHost`); nothing else is stored,
 and the database clears a window when its place is moved. A window has no picture of its own: each DM's device draws it
 (`public/windowPicture.ts`, cached by what it is drawn from). Its plate says what it is ("District of Ashby"), not
-what its ancestor is. A first drawing grows the whole ancestor town (about 2 s for any population), so the picture is
+what its ancestor is. A first drawing needs the whole ancestor town, grown (about 2 s for any population) unless this
+device has it ("Towns kept on this device", below), so the picture is
 also kept on the device (`lib/place/pictureStore.ts`): a reload reads it back; a new build draws afresh, and
 signing out drops them all (`public/forgetPictures.ts`, called by `src/forgetAccount.ts`).
 
@@ -58,8 +59,20 @@ On a first open and a reroll the screen sketches the town while the worker makes
 lanes, a village's houses, the town's. `lib/town/growth.ts` is told by the generator as each is made (a side
 channel: the model is the same with or without it), the worker posts it, and `lib/ink/sketch.ts` draws it on the
 page in a few milliseconds, so growth never waits for drawing. The stages follow the order the town is made, not its
-population: a house has no date until nearly the end. A window, a redraw of a town already held, and a land do not
+population: a house has no date until nearly the end. A window, a redraw of a town already held or read from the
+device, and a land do not
 play it.
+
+## Towns kept on this device
+
+A grown town is kept on the device (`lib/place/townStore.ts`), so reopening it, or drawing a window on it, reads it
+back (about 0.1 s) and does not grow it again. The ink worker reads and writes it, so the model never crosses threads,
+and stores it after the picture's reply has gone out. It is kept by what it grows from (the recipe without
+population, cut pins and the town's name, which only its title label carries: `relabelTown` in `lib/town/names.ts`)
+and by build, so two districts and their town are one model. At most `KEPT_TOWNS` (6) are held, gzipped, oldest
+first out. It follows the picture store's rules: never the record, nothing kept in a development build, a store that
+fails only costs the growing, and `forgetKeptPictures` drops the towns at sign-out (a sign-out count in its own cache
+stops a town grown across one from being kept). A reopen from the device does not play the growth.
 
 ## Space and detail
 
@@ -284,3 +297,7 @@ massed crowns (`inkWoods.ts`) for every hand, one stamp for the lone and orchard
 model takes 2.7 to 2.9 s at 20,000 and 50,000 souls. Drawing on top at pixel ratio 1: 0.5 s at 20,000 and 0.85 to
 1.25 s at 50,000 (Monk the quickest, Surveyor the slowest); at ratio 2: 0.9 to 1.05 s and 1.5 to 1.75 s, the extra
 being lettering. The whole page, model and drawing, is 3.1 to 4.5 s.
+`scripts/mapwright-time.ts` times the generator alone and prints a digest of each model, so a speed change shows that
+no map moved. On 22 Dec 2026 a round of cheap wins took 5 to 7% off it. With the town kept on the device (production
+build, same laptop), a district window's first draw went from 2.6 s to 0.9 s and a reopen of the roll screen from
+2.4 s to 0.85 s; the stored town is 4.2 MB.
