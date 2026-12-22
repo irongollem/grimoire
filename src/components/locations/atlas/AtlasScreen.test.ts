@@ -6,9 +6,9 @@ import { nextTick, ref } from "vue";
 import AtlasScreen from "./AtlasScreen.vue";
 import { useLocationsUiStore } from "@/stores/ui/locations";
 
-const m = vi.hoisted(() => ({ belowLg: false, select: vi.fn(), travelTo: vi.fn(), detail: null as { id: string } | null, tableId: "town" as string | null }));
+const m = vi.hoisted(() => ({ edit: undefined as string | undefined, belowLg: false, select: vi.fn(), travelTo: vi.fn(), detail: null as { id: string } | null, tableId: "town" as string | null }));
 
-vi.mock("vue-router", () => ({ useRoute: () => ({ query: { at: "town" } }) }));
+vi.mock("vue-router", () => ({ useRoute: () => ({ query: { at: "town", edit: m.edit } }) }));
 vi.mock("@/stores/campaign", async () => {
   const { defineStore } = await import("pinia");
   const { ref: r } = await import("vue");
@@ -37,6 +37,7 @@ const stubs = {
   AtlasTable: { name: "AtlasTable", template: "<div />", methods: { travelTo: m.travelTo } },
   AtlasPlacesCard: { name: "AtlasPlacesCard", emits: ["select"], template: "<div />" },
   AtlasDetailsCard: { name: "AtlasDetailsCard", emits: ["select"], template: "<div />" },
+  AtlasSheet: { name: "AtlasSheet", template: "<div><slot /></div>" },
 };
 const mountScreen = () => shallowMount(AtlasScreen, { global: { stubs } });
 
@@ -45,6 +46,7 @@ beforeEach(() => {
   setActivePinia(createPinia());
   vi.clearAllMocks();
   m.belowLg = false;
+  m.edit = undefined;
   m.tableId = "town";
   m.detail = { id: "town" };
 });
@@ -89,5 +91,34 @@ describe("AtlasScreen", () => {
   it("does not call a campaign with places empty while the place to open on is still being chosen", () => {
     m.tableId = null;
     expect(mountScreen().findComponent({ name: "AtlasTable" }).attributes("loading")).toBe("true");
+  });
+
+  // Bug: the folded "Places · N" slip drawn on a phone as well as the table's own Places button (frame 17 has one).
+  it("draws the folded Places slip on a desk only, and the open list on both", () => {
+    const list = (w: ReturnType<typeof mountScreen>) => w.findComponent({ name: "AtlasPlacesCard" }).exists();
+    m.belowLg = true;
+    expect(list(mountScreen())).toBe(false);
+    useLocationsUiStore().atlasPlacesOpen = true;
+    expect(list(mountScreen())).toBe(true);
+    useLocationsUiStore().atlasPlacesOpen = false;
+    m.belowLg = false;
+    expect(list(mountScreen())).toBe(true);
+  });
+
+  // Bug: a phone showing the desk's floating card, or a desk showing the phone's sheet.
+  it("reads the place in a bottom sheet on a phone and in the floating card on a desk", () => {
+    m.belowLg = true;
+    expect(mountScreen().findComponent({ name: "AtlasSheet" }).findComponent({ name: "AtlasDetailsCard" }).exists()).toBe(true);
+    m.belowLg = false;
+    const desk = mountScreen();
+    expect(desk.findComponent({ name: "AtlasSheet" }).exists()).toBe(false);
+    expect(desk.findComponent({ name: "AtlasDetailsCard" }).exists()).toBe(true);
+  });
+
+  // Bug: no sheet drawn over the map with no place to read (an empty campaign).
+  it("draws no sheet when there is no place to describe", () => {
+    m.belowLg = true;
+    m.detail = null;
+    expect(mountScreen().findComponent({ name: "AtlasSheet" }).exists()).toBe(false);
   });
 });

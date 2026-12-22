@@ -79,6 +79,8 @@ The **Rooms** panel (headed **Grounds** on a Wilds site) lists every room as a n
 
 Rows show **Cleared**/**Looted** markers read-only whenever those facts have been asserted.
 
+**A room on the table.** Open a room and the Atlas keeps the site's own floor plan on the table, with the room lit in gold and the same tools under it as on the site (**Edit map**, **Explore**, **Show**, the level list). Both buttons work on the site, not the room. The room never offers "no map of its own": it is a part of the site's plan, not a place with a map to add. **Up** in the crumb goes back to the site. In the room's **Travel** tab, each way out that is drawn on the plan has a pin button; press it to light that way on the plan, and press it again (or open another place) to put it out. The same button sits on each row of the site's own **Travel** tab.
+
 ### Filling an unwritten room
 
 A room with no description shows **Unwritten** and a **Fill** button, in the quest handoff as well as here. Fill opens an editor in place: write the room yourself, or, when the campaign is set to **Everything**, type an optional steer ("a flooded shrine", "a guard post") and click **Roll it with AI**. The AI reads the site, the level the room is on, the rooms it connects to and the ways out you have recorded, and writes a short passage to read aloud (shown as a quote), a paragraph about the room for you, and a few things worth noting. It never invents exits you have not drawn, and secret doors stay out of the read-aloud.

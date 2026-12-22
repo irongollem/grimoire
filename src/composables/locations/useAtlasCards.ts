@@ -1,7 +1,7 @@
 /**
  * The two floating cards of the Atlas (#1460, design 13, frames 03 to 05): which may be open together, what the side
  * dock and the writing card do to them, and the part of the map they leave free. Below `lg` the cards are the page
- * itself, so none of the folding applies there.
+ * itself, so none of the folding applies there; the details are a bottom sheet and the map aims above it.
  */
 import { computed, watch } from "vue";
 import { useBelow, useIsBarNav } from "@/composables/useBreakpoint";
@@ -11,6 +11,7 @@ import {
   CARD_GAP,
   DETAILS_CARD_WIDTH,
   freeInsets,
+  phoneFreeInsets,
   placesCardWidth,
   type AtlasTab,
 } from "@/lib/locations/atlasCards";
@@ -24,6 +25,8 @@ export function useAtlasCards(options: {
   editing: () => boolean;
   /** False when there is no place for the details card to be about. */
   hasDetails?: () => boolean;
+  /** Below `lg`: how tall the details sheet stands over the map right now, in px (0 with no sheet). */
+  sheetPx?: () => number;
 }) {
   const ui = useLocationsUiStore();
   const belowLg = useBelow("lg");
@@ -96,7 +99,7 @@ export function useAtlasCards(options: {
   );
 
   const free = computed<Insets>(() => {
-    if (belowLg.value) return { top: CARD_GAP, right: CARD_GAP, bottom: CARD_GAP, left: CARD_GAP };
+    if (belowLg.value) return phoneFreeInsets(options.hasDetails?.() === false ? 0 : (options.sheetPx?.() ?? 0));
     return freeInsets({
       placesOpen: ui.atlasPlacesOpen,
       placesWidth: placesCardWidth(options.tab(), ui.atlasPlacesWidth),

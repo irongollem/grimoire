@@ -36,6 +36,10 @@ The Atlas is one map edge to edge. On it float two cards: **Places** on the left
 - The slip at the top names where you are; its arrow button goes up one level. When both ends have a map, going up or down plays a zoom.
 - The address bar remembers the place, so the Back button walks the places you visited.
 
+## On a phone
+
+On a phone (and a tablet held upright) the map fills the screen and the details are a sheet at the bottom. Drag its handle, or tap it, between three heights: just the handle, half open, and raised; the map aims at the part left clear. **Places** opens the list as a full screen, one level at a time: tap a row's arrow to go inside, the Up button to come back out, a name to go there. The map's tools (Measure, Line up the grid, Place pins, Map image) are behind the **...** button. While you place pins the sheet drops out of the way, the whole map is fitted on screen, and you can drag the ghost pins with a finger. Travel starts with the journey on a phone. **Details** opens a full-screen editor; **Done** brings the map back. A tablet held sideways keeps the two floating cards, one at a time.
+
 ## The places card
 
 - Click a row to go to it; click its expander arrow to open or close its children without going anywhere. **Collapse all** closes every branch.

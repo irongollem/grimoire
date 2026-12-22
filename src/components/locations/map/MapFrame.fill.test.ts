@@ -10,7 +10,7 @@ config.global.stubs = { ...config.global.stubs, AiImageBadge: true };
 const stackFor = (mapUrl: string) =>
   buildMapStack({ map_url: mapUrl, grid_calibration: null, map_layer_url: null, map_layer_stand_url: null, map_layer_calibration: null, plan_size: null });
 
-type Props = { fill?: boolean; free?: Insets; rest?: MapRest; focus?: Point | null; controls?: boolean };
+type Props = { fill?: boolean; free?: Insets; rest?: MapRest; focus?: Point | null; reveal?: Point | null; controls?: boolean };
 
 const rect = (width: number, height: number) =>
   ({ left: 0, top: 0, width, height, right: width, bottom: height, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
@@ -152,6 +152,21 @@ describe("MapFrame fill", () => {
     expect(at()).toEqual({ x: 400, y: 400, scale: 0.8 });
   });
 
+  // Bug: a lit room recentring a plan that already fits (frame 06 shows the whole plan), or one out of sight staying so.
+  it("brings a revealed point into view only when it is out of sight", async () => {
+    const { wrapper, at } = await mountFrame({ fill: true });
+    const rest = at();
+    // Middle of a map that fills the frame: in sight, so the map stays.
+    await wrapper.setProps({ reveal: { x: 0.5, y: 0.5 } });
+    expect(at()).toEqual(rest);
+    // Zoomed in on the middle, the map's left edge is far out of sight: revealing it centres it.
+    (wrapper.vm as unknown as { zoomBy: (f: number) => void }).zoomBy(3);
+    await wrapper.vm.$nextTick();
+    await wrapper.setProps({ reveal: { x: 0, y: 0.5 } });
+    const after = at();
+    expect(after.x + 0 * 2000 * after.scale).toBeCloseTo(600);
+  });
+
   it("moves a hand-panned map with the free rect when no pin is picked", async () => {
     const { wrapper, frame, at } = await mountFrame({ fill: true });
     await drag(frame, 30, 0);
@@ -170,6 +185,18 @@ describe("MapFrame fill", () => {
     (wrapper.vm as unknown as { fit: () => void }).fit();
     await wrapper.vm.$nextTick();
     expect(at()).toEqual({ x: -1000, y: 0, scale: 0.8 });
+  });
+
+  // Place all on a phone switches a cover map to contain so every ghost is reachable; Accept switches it back.
+  it("aims the map again when how it rests changes, and back again when it changes back", async () => {
+    const { wrapper, at } = await mountFrame({ fill: true, rest: "cover" });
+    expect(at()).toEqual({ x: -200, y: 0, scale: 0.8 });
+    await wrapper.setProps({ rest: "contain" });
+    await flushPromises();
+    expect(at()).toEqual({ x: 0, y: 100, scale: 0.6 });
+    await wrapper.setProps({ rest: "cover" });
+    await flushPromises();
+    expect(at()).toEqual({ x: -200, y: 0, scale: 0.8 });
   });
 
   it("aims a new map afresh rather than keeping the last one's pan", async () => {

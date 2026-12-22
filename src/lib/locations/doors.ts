@@ -1,7 +1,7 @@
 // ── Pure derivations for a site's door graph (#868, epic #780) ──────────────
 //
 // "Ways out" used to be read one room at a time — `useLocationDoors.ts`'s
-// `doorsFromRoomPerspective`, mirrored on `LocationDoors.vue`. #868 lifts the
+// `doorsFromRoomPerspective`, once mirrored on a room-only panel. #868 lifts the
 // same list to the site: a DM wants to see all eight of a dungeon's doors at
 // a glance, not walk into each room in turn to find them. This module holds
 // every pure derivation both scales read from, so the room panel and the
@@ -22,7 +22,7 @@ import type { LocationMapRegion } from "@/types/locationMapRegion.types";
 
 /**
  * One glyph per `DOOR_KIND` (#868), shared by the room-level panel
- * (`LocationDoors.vue`) and the site-wide one (`SiteWaysOutPanel.vue`) so a
+ * (now one `SiteWaysOutPanel.vue` with a `roomId`) so a
  * stair reads as a stair wherever it's listed. Lucide ships no
  * stair/shaft/portal icon — see the comment on each export in `lib/icons.ts`
  * for what each one borrows.
@@ -185,7 +185,7 @@ export function doorSubtitle(door: DoorSubtitleRow): string {
   return parts.join(" · ");
 }
 
-/** The phrase `SiteWaysOutPanel`/`LocationDoors` show in place of a room name
+/** The phrase `SiteWaysOutPanel` shows in place of a room name
  *  for a one-sided door's far end (#884) — never "???", the marker this
  *  codebase reserves for a genuinely unknown lookup miss. A one-sided door's
  *  far side isn't unknown; it's a known, nameable state — there is no room

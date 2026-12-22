@@ -14,6 +14,8 @@ const m = vi.hoisted(() => ({
   push: vi.fn(),
   update: vi.fn(),
   staged: null as unknown,
+  fightAt: null as unknown,
+  fight: null as { id: string; name: string } | null,
   save: (_id: string | null, _url: string | null) => {},
 }));
 vi.mock("vue-router", () => ({
@@ -27,11 +29,16 @@ vi.mock("@/composables/locations/usePlaceArt", () => ({
     return {};
   },
 }));
-vi.mock("@/composables/locations/useSiteStructure", () => ({ useSiteStructure: () => ({ readiness: ref({}) }) }));
 vi.mock("@/composables/quests/useBeatsStagedAt", () => ({
   useBeatsStagedAt: (ids: { value: string[] }) => {
     m.staged = ids;
     return { data: ref(m.quests) };
+  },
+}));
+vi.mock("@/composables/locations/useRoomFight", () => ({
+  useRoomFight: (id: () => string | null) => {
+    m.fightAt = id;
+    return { stagedFight: { value: m.fight }, setupFightId: ref<string | null>(null) };
   },
 }));
 vi.mock("@/composables/locations/useAmbiencePlayback", () => ({
@@ -84,12 +91,6 @@ describe("AtlasPlaceHead (frame 03)", () => {
   it("counts quests staged here and in its rooms, not on a level below", () => {
     mountHead(all[2]!);
     expect((m.staged as { value: string[] }).value).toEqual(["keep", "hall"]);
-  });
-
-  it("draws the readiness chips for a site only", () => {
-    const meter = (l: Location) => mountHead(l).findComponent({ name: "SiteReadinessMeter" }).exists();
-    expect(meter(all[2]!)).toBe(true);
-    expect(meter(all[1]!)).toBe(false);
   });
 
   it("writes a new picture to the place's row", () => {
@@ -157,15 +158,83 @@ describe("AtlasPlaceHead facts", () => {
     expect(mountOne(p).text()).toContain("2 quests staged here");
   });
 
-  it("names the era only when the place is out of it", () => {
-    expect(mountOne(place("p", "town", null, { era_start: 900, era_end: 1100 })).text()).not.toContain("900");
-    expect(mountOne(place("p", "town", null, { era_start: 100, era_end: 200 })).text()).toContain("100–200");
-  });
-
   it("says how many levels a site stacks, from the site itself and not from a floor", () => {
     const top = place("top", "dungeon", null);
     const low = place("low", "dungeon", "top", { is_level: true });
     expect(mountOne(top, [low]).text()).toContain("2 levels");
     expect(mountOne(low, [top]).text()).not.toContain("levels");
+  });
+});
+
+describe("AtlasPlaceHead on a phone (frames 17 and 18)", () => {
+  const mountCompact = (location: Location) =>
+    shallowMount(AtlasPlaceHead, { props: { index: buildAtlasIndex(all), location, todayYear: 100, compact: true } });
+  const subtitle = (w: ReturnType<typeof mountCompact>) => w.findComponent({ name: "AtlasPlaceSubtitle" });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    m.quests = [];
+    m.playing = ref(null);
+    m.answered = true;
+    m.fight = null;
+  });
+
+  // Bug: the compact head dropping Details, so a phone could not open the writing screen.
+  it("opens Details from the pencil, which is icon-only", () => {
+    const w = mountCompact(all[1]!);
+    const pencil = w.findAllComponents({ name: "AppButton" }).find((b) => b.props("ariaLabel") === "Details")!;
+    expect(pencil.props("label")).toBeUndefined();
+    pencil.vm.$emit("click");
+    expect(m.push).toHaveBeenCalledWith({ query: { at: "town", edit: "true" } });
+  });
+
+  // Bug: the staged-quest count dropped from the line when the chip row was folded into it.
+  it("hands the subtitle the staged quests and the levels a site stacks", () => {
+    m.quests = [{ quest_id: "q1" }, { quest_id: "q2" }];
+    const top = place("top", "dungeon", null);
+    const low = place("low", "dungeon", "top", { is_level: true });
+    const w = shallowMount(AtlasPlaceHead, { props: { index: buildAtlasIndex([top, low]), location: top, todayYear: 100, compact: true } });
+    expect(subtitle(w).props("questCount")).toBe(2);
+    expect(subtitle(w).props("levels")).toBe(2);
+  });
+
+  // Bug: the phone head going silent about ambience, which the desk head offers.
+  it("keeps the ambience button", () => {
+    m.answered = true;
+    const tavern = place("tavern", "tavern", null, { audio_theme: "tavern" } as Partial<Location>);
+    const w = shallowMount(AtlasPlaceHead, { props: { index: buildAtlasIndex([tavern]), location: tavern, todayYear: 100, compact: true } });
+    expect(w.findAllComponents({ name: "AppButton" }).some((b) => b.props("ariaLabel") === "Play ambience")).toBe(true);
+  });
+
+  // Frame 28: a room with a fight staged leads with Fight here; a place with none shows no such button.
+  it("shows Fight here for a room with a staged fight, asking only about a room", () => {
+    m.fight = { id: "e1", name: "Drowned guards" };
+    const w = mountCompact(all[3]!);
+    const fight = w.findAllComponents({ name: "AppButton" }).find((b) => b.props("label") === "Fight here")!;
+    expect(fight.props("variant")).toBe("live");
+    expect((m.fightAt as () => string | null)()).toBe("hall");
+    expect(w.findComponent({ name: "FightSetupDialog" }).props("encounterId")).toBeNull();
+    fight.vm.$emit("click");
+    return nextTick().then(() => expect(w.findComponent({ name: "FightSetupDialog" }).props("encounterId")).toBe("e1"));
+  });
+
+  it("asks no fight of a place that is not a room, and shows no button without one", () => {
+    mountCompact(all[1]!);
+    expect((m.fightAt as () => string | null)()).toBeNull();
+    m.fight = null;
+    const w = mountCompact(all[3]!);
+    expect(w.findAllComponents({ name: "AppButton" }).some((b) => b.props("label") === "Fight here")).toBe(false);
+  });
+
+  it("has no trail or widen button: those are the desk card's", () => {
+    const w = mountCompact(all[1]!);
+    expect(w.find("nav").exists()).toBe(false);
+    expect(w.findAllComponents({ name: "AppButton" }).some((b) => /card|details/i.test(String(b.props("ariaLabel"))) && b.props("ariaLabel") !== "Details")).toBe(false);
+  });
+
+  it("selecting the parent in the subtitle climbs to it", () => {
+    const w = mountCompact(all[1]!);
+    subtitle(w).vm.$emit("select", "march");
+    expect(w.emitted("select")).toEqual([["march"]]);
   });
 });

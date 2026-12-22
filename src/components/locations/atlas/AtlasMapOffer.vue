@@ -34,7 +34,8 @@
       <AppButton v-if="canMove" variant="outline" size="sm" :icon="IconLocation" label="Move the pin" :active="moving" @click="emit('movePin')" />
     </div>
 
-    <p class="text-caption text-muted-foreground">
+    <!-- No file to drop or key to paste on a touch screen. -->
+    <p class="hidden text-caption text-muted-foreground lg:block">
       Or drop a file on the map (a picture, a moving map or a Universal VTT file), or paste one with {{ pasteKey }}.
     </p>
     <input ref="fileInput" type="file" :accept="BRING_ACCEPT" class="sr-only" aria-label="Choose a map file" @change="onFile" />

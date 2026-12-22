@@ -21,8 +21,9 @@
 
   <!-- Open (frames 03 and 26). The torn paper never scrolls or clips; the body inside it does. -->
   <div v-else class="relative h-full w-full lg:w-(--places-w) lg:max-w-full" :style="{ '--places-w': `${width}px` }">
-    <div class="torn h-full rounded-lg border border-border bg-card">
-      <div class="mx-1.5 my-[0.4375rem] flex h-[calc(100%-0.875rem)] flex-col">
+    <!-- Frame 19: on a phone the list is a full-bleed page, not a torn card. -->
+    <div class="h-full bg-card" :class="!phone && 'torn rounded-lg border border-border'" :data-unbounded="phone || undefined">
+      <div class="flex flex-col" :class="phone ? 'h-full' : 'mx-1.5 my-[0.4375rem] h-[calc(100%-0.875rem)]'">
         <div class="flex shrink-0 flex-col gap-2 px-2.5 pt-2.5 pb-2">
           <div class="flex items-center gap-1.5">
             <h1 class="text-heading-sm font-bold text-foreground">Atlas</h1>
@@ -39,9 +40,10 @@
             <AppButton
               variant="subtle"
               size="icon-sm"
-              :icon="IconChevronLeft"
-              tooltip="Fold places"
-              aria-label="Fold places"
+              :icon="phone ? IconClose : IconChevronLeft"
+              :class="phone && 'size-11'"
+              :tooltip="phone ? 'Close places' : 'Fold places'"
+              :aria-label="phone ? 'Close places' : 'Fold places'"
               @click="$emit('fold')"
             />
           </div>
@@ -51,7 +53,7 @@
               v-model="locationsUi.locationsSearch"
               :inline="false"
               class="min-w-0 flex-1"
-              placeholder="Search places"
+              :placeholder="phone && allLocations.length ? `Search ${allLocations.length} places` : 'Search places'"
               @keydown.enter="openFirstMatch"
             />
             <AppSelect v-model="locationsUi.locationsFilterType" size="md" :block="false" aria-label="Location type filter">
@@ -90,14 +92,27 @@
             </template>
           </EmptyState>
           <template v-else>
+            <AtlasPhoneList
+              v-if="phone"
+              :index="index"
+              :selected-id="selectedId"
+              :matches="matches"
+              :text-only-ids="textOnlyIds"
+              :is-filtered="locationsUi.locationsHasActiveFilters"
+              :total-count="allLocations.length"
+              :today-year="todayYear"
+              :party-place-id="partyPlaceId"
+              @select="$emit('select', $event)"
+            />
             <AtlasRecentPlaces
               v-if="!locationsUi.locationsHasActiveFilters && recentIds.length"
               :index="index"
               :ids="recentIds"
-              class="mb-1.5 border-b border-border pb-1.5"
+              :class="phone ? 'mt-2 border-t border-border pt-2 pb-2' : 'mb-1.5 border-b border-border pb-1.5'"
               @select="$emit('select', $event)"
             />
             <AtlasTree
+              v-if="!phone"
               :index="index"
               :expanded="locationsUi.locationsExpanded"
               :selected-id="selectedId"
@@ -161,6 +176,7 @@ import ListSearchInput from "@/components/common/list/ListSearchInput.vue";
 import ManualHelpLink from "@/components/common/ManualHelpLink.vue";
 import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
 import NoticeBoardsList from "@/components/locations/NoticeBoardsList.vue";
+import AtlasPhoneList from "@/components/locations/atlas/AtlasPhoneList.vue";
 import AtlasNewMenu from "@/components/locations/atlas/AtlasNewMenu.vue";
 import AtlasRecentPlaces from "@/components/locations/atlas/AtlasRecentPlaces.vue";
 import AtlasTree from "@/components/locations/atlas/AtlasTree.vue";
@@ -168,7 +184,8 @@ import { useCreateGate } from "@/composables/billing/useCreateGate";
 import { useAtlasSearch } from "@/composables/locations/useAtlasSearch";
 import { useAllLocations } from "@/composables/locations/useLocations";
 import { useBarCreate } from "@/composables/useBarCreate";
-import { IconChevronLeft, IconList, IconNavAtlas, IconSearch } from "@/lib/icons";
+import { useBelow } from "@/composables/useBreakpoint";
+import { IconChevronLeft, IconClose, IconList, IconNavAtlas, IconSearch } from "@/lib/icons";
 import { atlasTabOf, placesCardWidth, type AtlasTab } from "@/lib/locations/atlasCards";
 import { buildAtlasIndex, loneBranchChain } from "@/lib/locations/tree";
 import { useCampaignStore } from "@/stores/campaign";
@@ -200,6 +217,8 @@ const TREE_SKELETON = [
   { id: 8, indent: "pl-5", width: "w-2/5" },
 ] as const;
 
+/** Below `lg` the list is a full screen of one level at a time (frame 19); the tree is the wide screens'. */
+const phone = useBelow("lg");
 const locationsUi = useLocationsUiStore();
 const route = useRoute();
 const router = useRouter();

@@ -17,12 +17,20 @@
       <div v-for="row in rows" :key="row.door.id" class="flex flex-col gap-1.5 rounded-md border border-border bg-card px-3 py-2">
         <div class="flex min-w-0 items-center gap-2">
           <component :is="DOOR_KIND_ICONS[row.door.door_kind]" class="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span class="min-w-0 flex-1 truncate text-caption font-semibold text-foreground">{{ row.title }}</span>
+          <span class="min-w-0 flex-1 truncate text-caption font-semibold text-foreground">
+            <!-- A room's view links the room on the other side, as its old list did (LocationDoors). -->
+            <template v-if="row.otherId">
+              {{ row.lead }}
+              <RouterLink :to="placeRoute(row.otherId)" class="transition-colors hover:text-primary">{{ row.otherName }}</RouterLink>
+            </template>
+            <template v-else>{{ row.title }}</template>
+          </span>
 
           <span v-if="row.door.is_secret" class="shrink-0 rounded bg-tone-arcane/15 px-1.5 py-0.5 text-label uppercase text-ink-arcane">secret</span>
           <span v-if="row.door.starts_locked" class="shrink-0 rounded bg-tone-caution/15 px-1.5 py-0.5 text-label uppercase text-ink-caution">locked</span>
           <span v-if="row.isVertical" class="shrink-0 rounded bg-tone-info/15 px-1.5 py-0.5 text-label uppercase text-ink-info">{{ DOOR_KIND_LABELS[row.door.door_kind] }}</span>
           <TagChip v-if="row.isOneSided" class="shrink-0 uppercase">{{ ONE_SIDED_DOOR_LABEL }}</TagChip>
+          <DoorLightButton :door-id="row.door.id" :placed="row.door.edge_key !== null" />
 
           <template v-if="!verticalOnly && editable">
             <AppButton
@@ -135,13 +143,22 @@
       </div>
     </div>
     <p v-else class="text-caption italic text-muted-foreground">
-      {{ verticalOnly ? "No ways up or down yet." : editable ? "No ways out yet. Add one below." : "No ways out yet. Draw them in the map editor." }}
+      {{ verticalOnly ? "No ways up or down yet." : editable ? "No ways out yet." : "No ways out yet. Draw them in the map editor." }}
     </p>
 
-    <!-- Inline add: the editor's Plan drawer only. -->
-    <div v-if="!verticalOnly && editable" class="flex flex-col gap-2 rounded-md border border-dashed border-border bg-muted/40 px-3 py-2">
-      <div class="grid grid-cols-2 gap-2">
-        <EntityCombobox v-model="newFromId" :options="spaces" placeholder="From…" />
+    <!-- Inline add (frame 27): folded behind "+ Add a way". From a room, From is that room and is not asked. -->
+    <AppButton
+      v-if="!verticalOnly && editable && !formOpen"
+      variant="outline"
+      size="sm"
+      class="self-start"
+      :icon="IconAdd"
+      label="Add a way"
+      @click="formOpen = true"
+    />
+    <div v-if="!verticalOnly && editable && formOpen" class="flex flex-col gap-2 rounded-md border border-dashed border-border bg-muted/40 px-3 py-2">
+      <div :class="roomId ? undefined : 'grid grid-cols-2 gap-2'">
+        <EntityCombobox v-if="!roomId" v-model="newFromId" :options="spaces" placeholder="From…" />
         <EntityCombobox v-model="newToId" :options="toOptions" placeholder="To…" />
       </div>
       <AppSelect v-model="newKind" size="xs" aria-label="Way-out kind">
@@ -172,18 +189,20 @@
         size="inline-xs"
         label="Add"
         class="self-start"
-        :disabled="!newFromId || !newToId || newFromId === newToId || isCreating"
+        :disabled="!fromId || !newToId || fromId === newToId || isCreating"
         @click="addDoor"
       />
     </div>
+    <p v-if="!verticalOnly && editable" class="text-caption text-muted-foreground">
+      Kind, one way, locked with a key note, secret, label and remove open on a row.
+    </p>
   </section>
 </template>
 
 <script setup lang="ts">
 /**
  * "Ways out", lifted to the site (#868, epic #780, frames 03/06/11).
- * `LocationDoors.vue` reads one room's doors from that room's own point of
- * view; a site-tier place has as many as eight of them, and no one-room panel
+ * A site-tier place has as many as eight of them, and no one-room panel
  * ever showed the graph as a whole. This panel reads `useSiteDoors` directly —
  * every door whose origin is one of the site's own bindable spaces (#868
  * widened the endpoint guard from "two rooms" to "two bindable spaces sharing
@@ -195,9 +214,9 @@
  * form — for a levels rail (S6) to mount without also offering to author a
  * new door from that context.
  *
- * The three authored flags are live toggles here, exactly as `LocationDoors.vue`
- * implements them: one graph, one interaction model, whether you are reading it
- * from a room or from the site. Editing `door_kind` after creation is likewise
+ * With `roomId` the same panel is one room's list (it replaced `LocationDoors`, so a
+ * room and its site never drift apart): one graph, one interaction model, whether you
+ * read it from a room or from the site. The three authored flags are live toggles. Editing `door_kind` after creation is likewise
  * allowed — `LocationDoorUpdate` always has — because only the *endpoints* are
  * a delete-and-recreate; everything else, including which feature governs a
  * door, is prep that gets revised.
@@ -209,11 +228,12 @@ import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
+import DoorLightButton from "@/components/locations/place/DoorLightButton.vue";
 import PlacementNoteInput from "@/components/locations/place/PlacementNoteInput.vue";
 import DoorFeatureCard from "@/components/locations/place/DoorFeatureCard.vue";
 import { drawerTransition } from "@/lib/motion";
-import { mapEditorRoute } from "@/lib/locations/placeRoute";
-import { IconChevronDown, IconChevronUp, IconClose, IconDoor, IconHide, IconLock } from "@/lib/icons";
+import { mapEditorRoute, placeRoute } from "@/lib/locations/placeRoute";
+import { IconChevronDown, IconChevronUp, IconClose, IconDoor, IconHide, IconLock, IconAdd } from "@/lib/icons";
 import { useToast } from "@/composables/useToast";
 import { useDungeonFeatureIndex } from "@/composables/dungeon-features/useDungeonFeatures";
 import { featureRefColumns, featureRefOf } from "@/lib/dungeon-features/library";
@@ -224,7 +244,7 @@ import {
   useUpdateLocationDoor,
   useDeleteLocationDoor,
 } from "@/composables/locations/useLocationDoors";
-import { DOOR_KIND_ICONS, ONE_SIDED_DOOR_LABEL, doorSubtitle, doorTitle, verticalWays } from "@/lib/locations/doors";
+import { DOOR_KIND_ICONS, ONE_SIDED_DOOR_LABEL, doorSubtitle, doorTitle, doorsOfSpace, verticalWays } from "@/lib/locations/doors";
 import { DOOR_KINDS, DOOR_KIND_LABELS, VERTICAL_DOOR_KINDS } from "@/types/locationDoor.types";
 import type { DoorKind, LocationDoorInsert, LocationDoorUpdate } from "@/types/locationDoor.types";
 import type { DungeonFeatureType } from "@/types/dungeonFeature.types";
@@ -238,9 +258,12 @@ export interface WaysOutSpace {
 
 // Doors are scoped by `spaces`, exhaustive for the site; `siteId` only builds
 // the "Place it" link into this site's editor.
-const { siteId, spaces, verticalOnly = false, hideHeader = false, editable = false } = defineProps<{
+const { siteId, spaces, roomId, verticalOnly = false, hideHeader = false, editable = false } = defineProps<{
   siteId: string;
   spaces: WaysOutSpace[];
+  /** One room's view (#1460, frame 27): only the ways touching this room, each titled from it whichever end
+   *  it is stored at, and the add form's From is this room. `spaces` is then the room and its siblings. */
+  roomId?: string;
   /** Renders the frame-06 "Vertical ways out" variant: filtered, read-only,
    *  no add form — for a levels rail to mount. */
   verticalOnly?: boolean;
@@ -277,20 +300,43 @@ interface WaysOutRow {
    *  a way out to untraced space, not an error. Resolves itself once the far
    *  side is traced; nothing to do here but say so. */
   isOneSided: boolean;
+  /** Room view: "Region 2 →" and the room on the other end, which links. Null in the site view. */
+  lead: string;
+  otherId: string | null;
+  otherName: string;
+}
+
+// A room reads only its own ways, merged from either storage direction; a one-way way INTO it is not one of its
+// ways out, same rule the room list always had (`doorsOfSpace`).
+const roomViews = computed(() => (roomId ? doorsOfSpace(filteredDoors.value, roomId) : null));
+const sourceDoors = computed(() => roomViews.value?.map((v) => v.door) ?? filteredDoors.value);
+const otherEnd = (door: SiteDoorWithSpaces) => roomViews.value?.find((v) => v.door.id === door.id);
+
+function roomTitle(door: SiteDoorWithSpaces, other: string): { lead: string; title: string } {
+  const arrow = VERTICAL_DOOR_KINDS.has(door.door_kind) ? "↓" : "→";
+  const lead = `${names.value.get(roomId ?? "") ?? "???"} ${arrow}`;
+  return { lead, title: `${lead} ${other}` };
 }
 
 const rows = computed<WaysOutRow[]>(() =>
-  [...filteredDoors.value]
-    .map((door) => ({
+  [...sourceDoors.value]
+    .map((door) => {
+      const end = otherEnd(door);
+      const named = end ? roomTitle(door, end.otherRoomName) : null;
+      return {
       door,
       // `doorTitle` itself reads `ONE_SIDED_DOOR_LABEL` for a null
       // `to_location_id` (#884) — see that function's own docstring.
-      title: doorTitle(door, names.value),
+      title: named?.title ?? doorTitle(door, names.value),
+      lead: named?.lead ?? "",
+      otherId: end?.otherRoomId ?? null,
+      otherName: end?.otherRoomName ?? "",
       subtitle: doorSubtitle(door),
       isVertical: VERTICAL_DOOR_KINDS.has(door.door_kind),
       isUnplaced: door.edge_key === null,
       isOneSided: door.edge_key !== null && door.to_location_id === null,
-    }))
+      };
+    })
     .sort((a, b) => a.title.localeCompare(b.title)),
 );
 
@@ -303,7 +349,7 @@ function toggleExpanded(doorId: string) {
   expandedIds.value = next;
 }
 
-// ── Editing an existing door — same authored-prep model as LocationDoors.vue ────
+// ── Editing an existing door: authored prep, revised freely ─────────────────────
 const { mutate: updateDoor } = useUpdateLocationDoor();
 
 function commit(door: SiteDoorWithSpaces, update: LocationDoorUpdate) {
@@ -380,13 +426,15 @@ const newLockNote = ref("");
 
 // A door cannot join a space to itself — excluded from the "to" picker rather
 // than merely validated on submit, so the DM never selects the invalid pair.
-const toOptions = computed(() => spaces.filter((s) => s.id !== newFromId.value));
+const fromId = computed(() => roomId ?? newFromId.value);
+const toOptions = computed(() => spaces.filter((s) => s.id !== fromId.value));
+const formOpen = ref(false);
 
 const { mutate: createDoor, isPending: isCreating } = useCreateLocationDoor();
 
 function buildInsert(): LocationDoorInsert {
   return {
-    from_location_id: newFromId.value,
+    from_location_id: fromId.value,
     to_location_id: newToId.value,
     label: newLabel.value.trim(),
     is_one_way: newIsOneWay.value,
@@ -398,11 +446,12 @@ function buildInsert(): LocationDoorInsert {
 }
 
 function addDoor() {
-  if (!newFromId.value || !newToId.value || newFromId.value === newToId.value) return;
+  if (!fromId.value || !newToId.value || fromId.value === newToId.value) return;
   createDoor(buildInsert(), {
     onSuccess: () => {
       newFromId.value = "";
       newToId.value = "";
+      formOpen.value = false;
       newKind.value = "door";
       newLabel.value = "";
       newIsOneWay.value = false;

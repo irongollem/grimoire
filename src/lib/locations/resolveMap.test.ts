@@ -35,9 +35,24 @@ describe("resolveMap", () => {
     expect(resolveMap(above[0], above.slice(1))).toMatchObject({ kind: "borrowed", hostId: "town" });
   });
 
-  it("lights a room on its own site's plan, though a pin for it sits there", () => {
+  it("shows a room as its site's plan with the room lit, though a pin for it sits there (frame 27)", () => {
     const above = [row("keep", "dungeon", null, { map_url: "k.webp", map_pins: [pin("hall")] })];
-    expect(resolveMap(row("hall", "room", "keep"), above)).toEqual({ kind: "borrowed", hostId: "keep", lit: { kind: "region", spaceId: "hall" }, canPin: false });
+    expect(resolveMap(row("hall", "room", "keep"), above)).toEqual({ kind: "plan", hostId: "keep", litRoomId: "hall" });
+  });
+
+  it("keeps a room of a site that has no plan of its own on the stand-in, not on a plan it lacks", () => {
+    expect(resolveMap(row("hall", "room", "keep"), [row("keep", "dungeon", null)])).toEqual({ kind: "standin" });
+  });
+
+  it("still borrows for a place in a site that is not a room of it, and offers a pin", () => {
+    // Bug caught: every child of a site counted as a room, so a town pinned on a dungeon's plan lost its offer.
+    const above = [row("keep", "dungeon", null, { map_url: "k.webp" })];
+    expect(resolveMap(row("camp", "other", "keep"), above)).toMatchObject({ kind: "borrowed", hostId: "keep", lit: null });
+  });
+
+  it("does not light a room of a town's map: only a site has regions", () => {
+    const above = [row("town", "town", null, { map_url: "t.webp" })];
+    expect(resolveMap(row("hall", "room", "town"), above)).toMatchObject({ kind: "borrowed" });
   });
 
   it("marks a place by the pin of what lies between, and still lets it be pinned", () => {

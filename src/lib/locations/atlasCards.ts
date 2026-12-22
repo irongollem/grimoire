@@ -33,6 +33,17 @@ export function freeInsets(i: {
   };
 }
 
+/** On a phone the map's own slips (the crumb row, frames 17 and 28) take the top of the screen: 3.5rem at the default font size. */
+export const PHONE_TOP_INSET = 56;
+
+/**
+ * Below `lg` the one card is a bottom sheet over the map (frames 17 and 18), so the map aims into what the sheet
+ * leaves: all the way down to its top edge, and under the crumb row. `sheetPx` is 0 while there is no place to read.
+ */
+export function phoneFreeInsets(sheetPx: number): Insets {
+  return { top: PHONE_TOP_INSET, right: CARD_GAP, left: CARD_GAP, bottom: CARD_GAP + sheetPx };
+}
+
 export type AtlasTab = "places" | "notice-boards";
 
 /** A place in the address always wins, so a place link or the /locations/:id redirect never lands on the boards. */

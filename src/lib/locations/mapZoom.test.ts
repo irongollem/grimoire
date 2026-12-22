@@ -8,6 +8,7 @@ import {
   planAscent,
   planDescent,
   preloadStack,
+  regionCentroid,
   regionOrigin,
 } from "./mapZoom";
 import { buildMapStack } from "./mapStack";
@@ -239,5 +240,20 @@ describe("timing constants", () => {
     // it made the departing map *grow*, so rising visibly began by zooming in.
     expect(ZOOM_CHILD_SCALE).toBe(1 / ZOOM_PARENT_SCALE);
     expect(ZOOM_CHILD_SCALE).toBeLessThan(1);
+  });
+});
+
+describe("regionCentroid", () => {
+  const calibration: GridCalibration = { cells_per_image_width: 10, origin_x_pct: 0, origin_y_pct: 0 };
+
+  // Bug: aiming at a room's bounding-box middle, which for an L-shaped room is in the empty corner.
+  it("is the cell average as a fraction of the image, so a room's aim stays inside it", () => {
+    const at = regionCentroid(["0,0", "1,0", "0,1"], calibration, 1000, 1000);
+    expect(at?.x).toBeCloseTo((0.05 + 0.15 + 0.05) / 3, 9);
+    expect(at?.y).toBeCloseTo((0.05 + 0.05 + 0.15) / 3, 9);
+  });
+
+  it("has no centre for a region with no cells, so the map is left where it is", () => {
+    expect(regionCentroid([], calibration, 1000, 1000)).toBeNull();
   });
 });

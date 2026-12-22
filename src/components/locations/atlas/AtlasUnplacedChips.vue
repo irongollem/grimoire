@@ -7,14 +7,14 @@
     data-slip
     data-testid="unplaced-strip"
     tabindex="-1"
-    class="flex max-w-full items-center gap-1.5 bg-card px-3 py-2 outline-none transition-shadow duration-500"
+    class="flex max-w-full min-w-0 items-center gap-1.5 bg-card px-3 py-2 outline-none transition-shadow duration-500"
     :class="lit ? 'ring-2 ring-primary' : ''"
     aria-label="Places not on this map"
   >
     <template v-if="placing">
       <IconLocation class="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
       <span class="text-caption text-primary"
-        >Click the map to place <strong>{{ placing.name }}</strong></span
+        >{{ touch ? "Tap" : "Click" }} the map to place <strong>{{ placing.name }}</strong></span
       >
       <AppButton variant="ghost" size="inline-xs" label="Cancel" @click="placingChildId = null" />
     </template>
@@ -68,6 +68,7 @@ const {
   candidates,
   unplaced,
   busy = false,
+  touch = false,
 } = defineProps<{
   candidates: ReadonlyArray<{ id: string; name: string }>;
   unplaced: ReadonlyArray<{
@@ -78,6 +79,8 @@ const {
   }>;
   /** Place all is reading the town's landmarks: a second press waits. */
   busy?: boolean;
+  /** A phone: there is no pointer to click with, so the strip says "Tap". */
+  touch?: boolean;
 }>();
 
 const emit = defineEmits<{ "place-all": [] }>();

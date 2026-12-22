@@ -6,9 +6,9 @@
     data-testid="placing-ghost"
     :data-matched="ghost.matched || undefined"
     data-pan-lock
-    class="absolute z-30 cursor-grab touch-none"
+    class="absolute z-30 cursor-grab touch-none before:absolute before:-inset-3 before:content-['']"
     :style="{ left: `${ghost.x * 100}%`, top: `${ghost.y * 100}%`, transform: `scale(${1 / scale}) translate(-50%, -50%)`, transformOrigin: '0 0' }"
-    @pointerdown.stop.prevent="grab(ghost.id)"
+    @pointerdown.stop.prevent="grab(ghost.id, $event)"
     @click.stop
   >
     <span
@@ -33,19 +33,29 @@ const { toImageFraction } = defineProps<{
 }>();
 const emit = defineEmits<{ move: [id: string, at: { x: number; y: number }] }>();
 
-let dragging: string | null = null;
+// One finger moves one ghost: a second finger on the map is the frame's own pinch, and must not move it too.
+let dragging: { id: string; pointerId: number } | null = null;
 function onMove(e: PointerEvent): void {
-  const at = dragging ? toImageFraction(e.clientX, e.clientY) : null;
-  if (dragging && at) emit("move", dragging, at);
+  if (!dragging || e.pointerId !== dragging.pointerId) return;
+  const at = toImageFraction(e.clientX, e.clientY);
+  if (at) emit("move", dragging.id, at);
+}
+function onEnd(e: PointerEvent): void {
+  if (dragging && e.pointerId === dragging.pointerId) drop();
 }
 function drop(): void {
   dragging = null;
   window.removeEventListener("pointermove", onMove);
+  window.removeEventListener("pointerup", onEnd);
+  window.removeEventListener("pointercancel", onEnd);
 }
-function grab(id: string): void {
-  dragging = id;
+function grab(id: string, e: PointerEvent): void {
+  drop();
+  dragging = { id, pointerId: e.pointerId };
   window.addEventListener("pointermove", onMove);
-  window.addEventListener("pointerup", drop, { once: true });
+  window.addEventListener("pointerup", onEnd);
+  // A touch the system takes over (a scroll, a call) ends the drag as a lift does.
+  window.addEventListener("pointercancel", onEnd);
 }
 onBeforeUnmount(drop);
 </script>

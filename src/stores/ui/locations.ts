@@ -2,6 +2,7 @@
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { useStorage } from "@vueuse/core";
+import { asSheetHeight, type SheetHeight } from "@/lib/locations/atlasSheet";
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
 import type { LocationType } from "@/types/location.types";
 
@@ -121,6 +122,15 @@ export const useLocationsUiStore = defineStore("ui:locations", () => {
     },
   });
 
+  /** The phone's details sheet (frames 17 and 18): where the DM left it, kept across places and reloads. */
+  const storedSheetHeight = useStorage("grimoire:atlas:sheetHeight", "rest", safeLocalStorage());
+  const atlasSheetHeight = computed({
+    get: () => asSheetHeight(storedSheetHeight.value),
+    set: (height: SheetHeight) => {
+      storedSheetHeight.value = height;
+    },
+  });
+
   /** Opens a card; where the screen holds only one, the other folds. */
   function openAtlasCard(which: "places" | "details", bothFit: boolean) {
     const [opening, other] =
@@ -131,6 +141,8 @@ export const useLocationsUiStore = defineStore("ui:locations", () => {
 
   /** The pin picked on the map: the details card reads it instead of the place on the table. */
   const atlasPinSelectedId = ref<string | null>(null);
+  /** The way (a door) picked in a Travel tab's Ways out: the table lights it on the plan; the table clears it when the place changes (#1460, frame 27). */
+  const atlasLitWayId = ref<string | null>(null);
   /**
    * A new place asked for inside `parentId` (#1460, frame 25): the New menu's "Place inside" and the Here tab's
    * "add a store" set it, the table reads it (a click on the map, then a name slip). `type` presets the picker.
@@ -254,8 +266,10 @@ export const useLocationsUiStore = defineStore("ui:locations", () => {
     atlasDetailsWide,
     atlasWritingWide,
     atlasPlacesWidth,
+    atlasSheetHeight,
     openAtlasCard,
     atlasPinSelectedId,
+    atlasLitWayId,
     atlasNewPlace,
     atlasStripFor,
     placeTab,

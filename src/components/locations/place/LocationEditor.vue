@@ -1,7 +1,21 @@
 <template>
-  <div class="@container flex min-w-0 flex-col gap-3">
+  <div class="@container flex min-w-0 flex-col gap-3" :class="fullScreen ? 'px-4 pb-10' : ''">
+    <!-- The phone's writing screen: Back, the name, Done. Everything saves itself, so both leave the same way. -->
+    <div
+      v-if="fullScreen && !isNew"
+      class="sticky top-0 z-10 -mx-4 flex items-center gap-2 border-b border-border bg-background px-3 py-2"
+      data-testid="writing-bar"
+    >
+      <AppButton variant="ghost" size="md" :icon="IconChevronLeft" label="Back" @click="onCancel" />
+      <div class="min-w-0 flex-1 text-center">
+        <p class="truncate text-label-lg font-semibold text-foreground">{{ name.trim() || "Unnamed Location" }}</p>
+        <AutosaveStatus v-if="autosaveBar" :status="autosaveBar.status" :error="autosaveBar.error" :paused-label="autosaveBar.pausedLabel" />
+      </div>
+      <AppButton variant="primary" size="md" label="Done" @click="onCancel" />
+    </div>
+
     <!-- Breadcrumb: full ancestor chain -->
-    <div v-if="ancestors.length || isNew" class="flex flex-wrap items-center gap-1 text-caption text-muted-foreground">
+    <div v-if="!fullScreen && (ancestors.length || isNew)" class="flex flex-wrap items-center gap-1 text-caption text-muted-foreground">
       <RouterLink to="/locations" class="transition-colors hover:text-foreground">Locations</RouterLink>
       <template v-for="anc in ancestors" :key="anc.id">
         <span class="opacity-40">/</span>
@@ -12,7 +26,7 @@
     </div>
 
     <!-- Done (or Create) and the autosave line. Who sees the place is Reveal's alone (#958). -->
-    <div class="flex flex-wrap items-center gap-2">
+    <div v-if="!fullScreen || isNew" class="flex flex-wrap items-center gap-2">
       <template v-if="isNew">
         <AppButton variant="primary" size="md" :icon="IconSave" :label="saving ? 'Saving…' : 'Create'" :disabled="!name.trim() || saving" @click="save" />
         <AppButton variant="subtle" size="md" label="Cancel" @click="onCancel" />
@@ -100,7 +114,7 @@ import { storeToRefs } from "pinia";
 import { useRoute, useRouter } from "vue-router";
 import { useCampaignStore } from "@/stores/campaign";
 import { useLocationsUiStore } from "@/stores/ui/locations";
-import { IconChevronRight, IconDelete, IconSave } from "@/lib/icons";
+import { IconChevronLeft, IconChevronRight, IconDelete, IconSave } from "@/lib/icons";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
@@ -139,6 +153,8 @@ const props = defineProps<{
   initialType?: LocationType;
   /** Mounted as the Atlas's details card, which can be widened and carries the DM note. */
   inCard?: boolean;
+  /** The phone's writing screen (README: "writing is a full screen editor"): its own top row, Back, name, Done. */
+  fullScreen?: boolean;
 }>();
 
 const { confirm } = useConfirm();

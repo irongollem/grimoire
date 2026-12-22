@@ -15,6 +15,9 @@ import {
   type Rect,
 } from "@/lib/locations/mapPose";
 
+/** How far inside the free rect a revealed point must be to count as in sight, in px. */
+const REVEAL_MARGIN = 24;
+
 /**
  * `MapFrame`'s fill mode (#1460, frames 01 and 05): aims the map inside the
  * part of the frame no card covers, and keeps it aimed as the cards, the
@@ -32,6 +35,8 @@ export function useMapFillPose(options: {
   free: () => Insets | undefined;
   rest: () => MapRest;
   focus: () => Point | null | undefined;
+  /** A point to bring into view without recentring: the lit room of a plan that already fits. */
+  reveal?: () => Point | null | undefined;
 }) {
   const { fill, frame, scale, tx, ty, naturalWidth, naturalHeight } = options;
 
@@ -121,6 +126,10 @@ export function useMapFillPose(options: {
     else restedAt = null;
   });
 
+  // How the map rests changed under it (a phone's Place all shows the whole picture, #1460 frame 30): it is aimed
+  // again at the new rest, and again at the old one when it changes back.
+  watch(() => options.rest(), () => { if (aimed.value) fit(); }, { flush: "post" });
+
   watch(
     () => {
       const focus = options.focus();
@@ -129,6 +138,26 @@ export function useMapFillPose(options: {
     () => {
       const focus = options.focus();
       if (aimed.value && focus) apply(centreOn(focus, natural(), scale.value, free.value));
+    },
+  );
+
+  // A room picked on a plan that fits the free rect is lit where it stands; the map moves only if the room is
+  // out of sight, or at the free rect's edge, and then it is centred as a pin is.
+  watch(
+    () => {
+      const at = options.reveal?.();
+      return at ? `${at.x},${at.y}` : null;
+    },
+    () => {
+      const at = options.reveal?.();
+      if (!aimed.value || !at) return;
+      const centre = centreOn(at, natural(), scale.value, free.value);
+      const onScreen = { x: tx.value + at.x * naturalWidth.value * scale.value, y: ty.value + at.y * naturalHeight.value * scale.value };
+      const rect = free.value;
+      const inside =
+        onScreen.x >= rect.x + REVEAL_MARGIN && onScreen.x <= rect.x + rect.width - REVEAL_MARGIN &&
+        onScreen.y >= rect.y + REVEAL_MARGIN && onScreen.y <= rect.y + rect.height - REVEAL_MARGIN;
+      if (!inside) apply(clampPose(centre, natural(), free.value));
     },
   );
 

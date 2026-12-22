@@ -21,7 +21,7 @@
 /**
  * Three durable-state toggles for a location — Explored / Cleared / Looted
  * (#787, epic #780). Self-contained and always-editable, same shape as
- * `LocationDoors` / `SiteRoomsPanel`: keyed off a scalar `locationId` prop
+ * `SiteRoomsPanel`: keyed off a scalar `locationId` prop
  * rather than a route param, so the Atlas details card can reuse one mounted
  * instance across selections.
  *

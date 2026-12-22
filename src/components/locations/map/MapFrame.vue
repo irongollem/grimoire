@@ -153,7 +153,7 @@ import { boxOf, type Insets, type MapRest, type Point, type Rect } from "@/lib/l
 import type { MapStack } from "@/lib/locations/mapStack";
 import { useLocationsUiStore } from "@/stores/ui/locations";
 
-const { stack, compact, placing = false, fill = false, free, rest = "cover", focus = null, controls = true } = defineProps<{
+const { stack, compact, placing = false, fill = false, free, rest = "cover", focus = null, reveal = null, controls = true } = defineProps<{
   stack: MapStack;
   /** Cap map height at ~800px with scroll (useful for very tall portrait maps). */
   compact?: boolean;
@@ -172,6 +172,8 @@ const { stack, compact, placing = false, fill = false, free, rest = "cover", foc
   rest?: MapRest;
   /** Fill mode: the image fraction to hold at the middle of the free rect (the picked pin). */
   focus?: Point | null;
+  /** Fill mode: a point to bring into view, moving the map only if it is out of sight (the lit room of a plan). */
+  reveal?: Point | null;
   /** The frame's own zoom buttons. Off where a map bar owns zooming. */
   controls?: boolean;
 }>();
@@ -568,6 +570,7 @@ const fillPose = useMapFillPose({
   free: () => free,
   rest: () => rest,
   focus: () => focus,
+  reveal: () => reveal,
 });
 const freeArea = fillPose.free;
 
@@ -637,6 +640,9 @@ function toImageFraction(clientX: number, clientY: number): { x: number; y: numb
 
 defineExpose({
   scale,
+  /** The map's pan, in the frame's own pixels (read with `scale` to put an image point on screen). */
+  tx,
+  ty,
   toImageFraction,
   zoomBy,
   fit,

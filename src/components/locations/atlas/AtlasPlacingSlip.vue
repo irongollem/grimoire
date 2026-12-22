@@ -3,8 +3,12 @@
   <section data-slip class="flex max-h-60 max-w-full min-w-0 flex-col gap-2 overflow-y-auto bg-card px-4 py-3" aria-label="Place all">
     <p class="text-body text-foreground">
       <strong>Placing {{ ghosts }} of {{ total }}.</strong>
-      <template v-if="matched">{{ " " }}{{ matched }} matched a drawn building by name (marked on it); {{ ghosts - matched }} are spread inside {{ placeName }}.</template>
-      <template v-else>{{ " " }}{{ ghosts }} are spread inside {{ placeName }}.</template>
+      <!-- Frame 30 (phone): "Placing 5 of 5. Drag any to move it." The matched-building sentence is for lg and up. -->
+      <span class="hidden lg:inline">
+        <template v-if="matched">{{ " " }}{{ matched }} matched a drawn building by name (marked on it); {{ ghosts - matched }} are spread inside {{ placeName }}.</template>
+        <template v-else>{{ " " }}{{ ghosts }} are spread inside {{ placeName }}.</template>
+      </span>
+      {{ " " }}
       Drag any to move it.
     </p>
     <div class="flex flex-wrap items-center gap-2">

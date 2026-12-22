@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   failed: false,
   text: { term: null as string | null, ids: [] as string[] },
   barCreate: vi.fn(),
+  phone: false,
 }));
 
 vi.mock("vue-router", () => ({
@@ -26,7 +27,9 @@ vi.mock("@/stores/campaign", async () => {
 });
 vi.mock("@/composables/locations/useLocations", () => ({
   useAllLocations: () => ({ data: ref(mocks.places), isLoading: ref(false), isError: ref(mocks.failed) }),
+  usePrefetchLocation: () => vi.fn(),
 }));
+vi.mock("@/composables/locations/useWindowPlaceIds", () => ({ useWindowPlaceIds: () => new Set<string>() }));
 vi.mock("@/composables/locations/useLocationTextSearch", () => ({
   LOCATION_TEXT_SEARCH_MIN_LENGTH: 2,
   useLocationTextSearch: () => ({ matchedIds: ref(new Set(mocks.text.ids)), matchedTerm: ref(mocks.text.term) }),
@@ -38,6 +41,10 @@ vi.mock("@/composables/billing/useCreateGate", () => ({
     handleNew: vi.fn(),
     gateQuotaError: vi.fn(),
   }),
+}));
+vi.mock("@/composables/useBreakpoint", async (original) => ({
+  ...(await original<typeof import("@/composables/useBreakpoint")>()),
+  useBelow: () => (mocks.phone ? ref(true) : ref(false)),
 }));
 vi.mock("@/composables/useBarCreate", () => ({ useBarCreate: mocks.barCreate }));
 vi.mock("@/components/common/overlays/PaywallModal.vue", () => ({ default: { render: () => null } }));
@@ -64,6 +71,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.query = {};
   mocks.canCreate = true;
+  mocks.phone = false;
   mocks.failed = false;
   mocks.text = { term: null, ids: [] };
   mocks.places = [place("r", "Redbrook"), place("a", "Ashton", "r"), place("w", "Wynwell", "r")];
@@ -192,5 +200,31 @@ describe("AtlasPlacesCard", () => {
     const w = mountCard();
     expect(w.get('[role="alert"]').text()).toContain("could not be read");
     expect(w.text()).not.toContain("No locations yet");
+  });
+});
+
+describe("AtlasPlacesCard on a phone (frame 19)", () => {
+  // Bug: the nested tree still shown below lg, or the wide screens losing it.
+  it("shows one level at a time below lg and the tree above it", () => {
+    mocks.phone = true;
+    const phone = mountCard();
+    expect(phone.findComponent({ name: "AtlasTree" }).exists()).toBe(false);
+    expect(phone.find('[data-testid="phone-list"]').exists()).toBe(true);
+    mocks.phone = false;
+    const wide = mountCard();
+    expect(wide.findComponent({ name: "AtlasTree" }).exists()).toBe(true);
+    expect(wide.find('[data-testid="phone-list"]').exists()).toBe(false);
+  });
+
+  // Bug: the close x doing nothing (it is the only way back to the map), or Recently opened lost from the phone.
+  it("closes the list from the x and keeps Recently opened at the foot", async () => {
+    mocks.phone = true;
+    const ui = useLocationsUiStore();
+    for (const id of ["w", "a"]) ui.rememberPlace("c1", id);
+    ui.locationsSelectedId = "r";
+    const w = mountCard();
+    await w.get('[aria-label="Close places"]').trigger("click");
+    expect(w.emitted("fold")).toHaveLength(1);
+    expect(w.text()).toContain("Recently opened");
   });
 });

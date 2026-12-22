@@ -262,4 +262,13 @@ describe("Atlas cards and drawers (design 13)", () => {
     store.atlasPlacesWidth = 10;
     expect(store.atlasPlacesWidth).toBe(240);
   });
+
+  // Bug: the phone sheet forgetting where the DM left it on reload, or a junk stored value leaving it heightless.
+  it("remembers the phone sheet's height and reads an unknown stored one as rest", () => {
+    localStorage.setItem("grimoire:atlas:sheetHeight", "raised");
+    expect(useLocationsUiStore().atlasSheetHeight).toBe("raised");
+    setActivePinia(createPinia());
+    localStorage.setItem("grimoire:atlas:sheetHeight", "huge");
+    expect(useLocationsUiStore().atlasSheetHeight).toBe("rest");
+  });
 });

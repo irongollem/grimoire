@@ -14,7 +14,7 @@ import type { Location } from "@/types/location.types";
 import PlaceTravelTab from "./PlaceTravelTab.vue";
 import { openCampaign, placeRow, tabPlugins } from "./tabTestKit";
 
-const STUBS = ["LocationDoors", "SiteWaysOutPanel", "LocationJourney", "LocationRoadsPanel"];
+const STUBS = ["SiteWaysOutPanel", "LocationJourney", "LocationRoadsPanel"];
 
 async function mountFor(location: Location) {
   const wrapper = mount(PlaceTravelTab, {
@@ -38,10 +38,12 @@ describe("PlaceTravelTab", () => {
   // Bug: a room offered roads, or a town offered doors.
   it("gives a room its ways out and no roads, and a town the reverse", async () => {
     const room = await mountFor(placeRow("cell", "room", { parent_id: "keep", related_location_ids: ["town"] }));
-    expect([has(room, "LocationDoors"), has(room, "LocationRoadsPanel")]).toEqual([true, false]);
+    expect([has(room, "SiteWaysOutPanel"), has(room, "LocationRoadsPanel")]).toEqual([true, false]);
+    // The room's ways are read through its site's panel, scoped to the room.
+    expect(room.findComponent({ name: "SiteWaysOutPanel" }).props("roomId")).toBe("cell");
     expect(room.find('[data-drawer="related"]').exists()).toBe(false);
     const town = await mountFor(placeRow("town", "town"));
-    expect([has(town, "LocationDoors"), has(town, "SiteWaysOutPanel"), has(town, "LocationRoadsPanel")]).toEqual([false, false, true]);
+    expect([has(town, "SiteWaysOutPanel"), has(town, "LocationRoadsPanel")]).toEqual([false, true]);
   });
 
   // Bug: a place of another campaign shown the open campaign's roads and party, and a road added there
@@ -66,5 +68,14 @@ describe("PlaceTravelTab", () => {
     const wrapper = await mountFor(placeRow("town", "town", { related_location_ids: ["mill"] }));
     await wrapper.get('[data-drawer="related"] button').trigger("click");
     expect(wrapper.get('a[href="/locations?at=mill"]').text()).toContain("mill");
+  });
+
+  // Bug: on the phone the ways-out form came before the journey, which sat below the fold (frame 29 leads with it).
+  // CSS order is the mechanism, so the classes are the only thing a DOM without layout can show.
+  it("puts the journey before the ways out below lg and the ways out first from lg up", async () => {
+    const wrapper = await mountFor(placeRow("hall", "building", { related_location_ids: [] }));
+    const order = (key: string) => wrapper.get(`[data-travel="${key}"]`).classes().filter((c) => c.includes("order-"));
+    expect(order("journey")).toEqual(["order-1", "lg:order-2"]);
+    expect(order("ways-out")).toEqual(["order-2", "lg:order-1"]);
   });
 });

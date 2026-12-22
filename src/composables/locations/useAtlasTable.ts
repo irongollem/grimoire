@@ -23,7 +23,7 @@ import type { ResolvedMap } from "@/lib/locations/resolveMap";
 import { parseMapScale } from "@/lib/locations/mapScale";
 import type { MapStack } from "@/lib/locations/mapStack";
 import type { MapTool } from "@/lib/locations/mapTool";
-import { pinOrigin, planAscent, planDescent, regionOrigin, type ZoomPlan } from "@/lib/locations/mapZoom";
+import { pinOrigin, planAscent, planDescent, regionCentroid, regionOrigin, type ZoomPlan } from "@/lib/locations/mapZoom";
 import { exploreRoute, mapEditorRoute, type MapEditorLayer } from "@/lib/locations/placeRoute";
 import { bindableSpaces, isSiteType } from "@/lib/locations/tiers";
 import { childrenOf, type AtlasIndex } from "@/lib/locations/tree";
@@ -49,6 +49,8 @@ interface OnTable {
   windowOn: { name: string } | null;
   litPinId: string | null;
   litExact: boolean;
+  /** The room of the site's plan this place is (frame 27). */
+  litRoomId: string | null;
 }
 
 export function useAtlasTable(options: {
@@ -79,7 +81,7 @@ export function useAtlasTable(options: {
     if (next) place.value = next;
   });
 
-  const { resolved, mapPlace, map, stack, lit, putPin, error } = useResolvedMap(place);
+  const { resolved, mapPlace, map, stack, lit, litRoomId: placeRoomId, putPin, error } = useResolvedMap(place);
 
   const live = computed<OnTable | null>(() => {
     const of = place.value;
@@ -94,6 +96,7 @@ export function useAtlasTable(options: {
       windowOn: map.isWindow.value ? (map.host.value?.place ?? null) : null,
       litPinId: mark?.kind === "pin" ? mark.pin.child_location_id : null,
       litExact: mark?.kind === "pin" && mark.exact,
+      litRoomId: placeRoomId.value,
     };
   });
   const view = shallowRef<OnTable | null>(null);
@@ -105,7 +108,17 @@ export function useAtlasTable(options: {
   const kind = computed(() => view.value?.resolved.kind ?? null);
   /** The shown map is a site's plan. */
   const isPlan = computed(() => !!row.value && isSiteType(row.value.location_type));
-  const isSitePlace = computed(() => !!place.value && isSiteType(place.value.location_type));
+  /**
+   * The site the bar speaks for: the place itself when it is one (its plan, own or borrowed), or the site a room
+   * belongs to, whose plan is on the table with the room lit (frame 27: the room carries the site's tools).
+   */
+  const site = computed<Location | null>(() => {
+    if (place.value && isSiteType(place.value.location_type)) return place.value;
+    return view.value?.resolved.kind === "plan" ? row.value : null;
+  });
+  /** The map on the table is a site's plan that its tools (Edit map) work on: its own, or the room's site's. */
+  const editsPlan = computed(() => (kind.value === "own" || kind.value === "plan") && isPlan.value);
+  const isSitePlace = computed(() => !!site.value);
   const mapName = computed(() => row.value?.name ?? null);
 
   function restFor(of: { location_type: Location["location_type"] } | null | undefined, on: MapStack): MapRest {
@@ -168,8 +181,26 @@ export function useAtlasTable(options: {
   const openRoomId = ref<string | null>(null);
   const openRoom = computed(() => spaces.value.find((s) => s.id === openRoomId.value) ?? null);
 
+  /**
+   * The room lit on the plan: the one whose card is open, else the one this place is, else the one picked on it (a
+   * Prepared mark, frame 06).
+   */
+  const litRoomId = computed(() => {
+    if (openRoom.value) return openRoom.value.id;
+    if (view.value?.litRoomId) return view.value.litRoomId;
+    const picked = ui.atlasPinSelectedId;
+    return isPlan.value && picked && spaces.value.some((s) => s.id === picked) ? picked : null;
+  });
+
+  /** A click on a room of the plan: the first opens its card and lights it, a second on the same room goes in. */
+  function pickRoom(spaceId: string): void {
+    if (openRoomId.value === spaceId) openSpace(spaceId);
+    else openRoomId.value = spaceId;
+  }
+
   /** A Prepared mark selects its room and opens Here at what is prepared there. */
   async function showPrepared(spaceId: string): Promise<void> {
+    openRoomId.value = null;
     ui.atlasPinSelectedId = spaceId;
     options.openDetails();
     // The details card shuts its drawers when its place changes; this opens one after that.
@@ -179,15 +210,21 @@ export function useAtlasTable(options: {
   }
 
   // ── Levels (#868, frame 06): a site's floors, in its own map bar. ────────
-  const levels = computed(() => (place.value && isSitePlace.value ? levelsOf(options.index(), place.value) : null));
-  const levelLabel = computed(() => {
+  const levels = computed(() => (site.value ? levelsOf(options.index(), site.value) : null));
+  /** Which of the site's levels this is, 1-based; "Levels" (null) where this one is not among them. */
+  const levelAt = computed(() => {
     const info = levels.value;
-    if (!info?.levels.length || !place.value) return null;
-    const at = levelOrdinal(info.levels, place.value.id);
-    return at === null ? "Levels" : `Level ${at} of ${info.levels.length}`;
+    if (!info?.levels.length || !site.value) return undefined;
+    return levelOrdinal(info.levels, site.value.id);
   });
+  const levelLabel = computed(() => {
+    if (levelAt.value === undefined) return null;
+    return levelAt.value === null ? "Levels" : `Level ${levelAt.value} of ${levels.value?.levels.length}`;
+  });
+  /** The phone's bar has no room for "of 2" (frame 28: "Level 1"). */
+  const levelShort = computed(() => (levelAt.value === undefined ? null : levelAt.value === null ? "Levels" : `Level ${levelAt.value}`));
   const levelsOpen = ref(false);
-  const { doors } = useSiteStructure(computed(() => (place.value && isSitePlace.value ? place.value : null)));
+  const { doors } = useSiteStructure(site);
   const stairs = computed(() => verticalWays(doors.value).length);
 
   // ── The offer on a map that is not this place's own (frames 07 to 10). ───
@@ -235,6 +272,16 @@ export function useAtlasTable(options: {
     clearTimeout(aimTimer);
     if (id === null) aimedPick.value = null;
     else aimTimer = setTimeout(() => { aimedPick.value = id; }, AIM_AFTER_PICK_MS);
+  });
+  /** The lit room's centre, for the map to bring into sight (frame 06): a plan that fits is not moved for it. */
+  const roomReveal = computed<Point | null>(() => {
+    const id = litRoomId.value;
+    const calibration = view.value?.stack.frameCalibration;
+    const width = frame.value?.imageNaturalWidth ?? 0;
+    const height = frame.value?.imageNaturalHeight ?? 0;
+    if (!id || !calibration || !width || !height) return null;
+    const region = regions.value.find((r) => r.space_location_id === id && r.cells.length > 0);
+    return region ? regionCentroid(region.cells, calibration, width, height) : null;
   });
   const focus = computed<Point | null>(() => {
     const find = (id: string | null | undefined) => (id ? pins.value.find((p) => p.child_location_id === id) : undefined);
@@ -351,14 +398,15 @@ export function useAtlasTable(options: {
 
   function selectLevel(id: string): void {
     levelsOpen.value = false;
-    if (id === place.value?.id) return;
+    if (id === site.value?.id) return;
     // Our own levels zoom like a pin; a sibling level is a plain move between maps that do not nest.
-    if (levels.value?.container.id === place.value?.id) void travelTo(id);
+    if (levels.value?.container.id === site.value?.id) void travelTo(id);
     else options.select(id);
   }
 
   // ── Leaving a place drops what was scratch on it. ────────────────────────
   watch(() => place.value?.id, () => {
+    ui.atlasLitWayId = null;
     tool.value = null;
     measure.stop();
     openRoomId.value = null;
@@ -422,7 +470,7 @@ export function useAtlasTable(options: {
     if (row.value) void router.push(mapEditorRoute(row.value.id, editorLayer.value));
   }
   function explore(): void {
-    if (place.value) void router.push(exploreRoute(place.value.id));
+    if (site.value) void router.push(exploreRoute(site.value.id));
   }
 
   useHotkeys(
@@ -452,10 +500,10 @@ export function useAtlasTable(options: {
   });
 
   return {
-    place, view, row, kind, isPlan, isSitePlace, mapName, rest, focus, error, map,
-    pins, candidates, editingPins, tool, measure, measureScale, roadLines,
-    regions, spaces, layers, hasRegionContent, openRoomId, openRoom, showPrepared,
-    levels, levelLabel, levelsOpen, stairs, selectLevel,
+    place, view, row, kind, isPlan, isSitePlace, site, editsPlan, litRoomId, mapName, rest, focus, error, map,
+    pins, candidates, editingPins, tool, measure, measureScale, roadLines, roomReveal,
+    regions, spaces, layers, hasRegionContent, openRoomId, openRoom, pickRoom, showPrepared,
+    levels, levelLabel, levelShort, levelsOpen, stairs, selectLevel,
     offer, offerHidden, movingPin, placing, closeOffer, reopenOffer,
     zoomPlan, zoomSettling, zoomFill, finishZoom, travelTo, up, openSpace,
     onTap, editMap, explore,

@@ -27,7 +27,14 @@ const mocks = vi.hoisted(() => ({
   pinsRef: null as { value: { child_location_id: string; x: number; y: number }[] } | null,
   create: vi.fn(),
   spots: vi.fn(),
+  regions: [] as unknown[],
+  /** Below `lg`: the phone's layout. */
+  phone: false,
 }));
+vi.mock("@/composables/useBreakpoint", async (importOriginal) => {
+  const { computed } = await import("vue");
+  return { ...(await importOriginal<typeof import("@/composables/useBreakpoint")>()), useBelow: () => computed(() => mocks.phone) };
+});
 vi.mock("@/mapwright/public/landmarkSpots", () => ({ landmarkSpots: mocks.spots }));
 
 vi.mock("@/composables/locations/useResolvedMap", async () => {
@@ -46,6 +53,10 @@ vi.mock("@/composables/locations/useResolvedMap", async () => {
         lit: computed(() => {
           const lit = here.value?.lit;
           return lit ? { kind: "pin", pin: { child_location_id: lit.childId }, exact: lit.exact } : null;
+        }),
+        litRoomId: computed(() => {
+          const at = here.value?.resolved;
+          return at?.kind === "plan" ? at.litRoomId : null;
         }),
         putPin: mocks.putPin,
         error: ref(null),
@@ -69,7 +80,7 @@ vi.mock("@/composables/locations/useLocationRoads", async () => {
 });
 vi.mock("@/composables/locations/useLocationMapRegions", async () => {
   const { ref } = await import("vue");
-  return { useLocationMapRegions: () => ({ data: ref([]) }) };
+  return { useLocationMapRegions: () => ({ data: ref(mocks.regions) }) };
 });
 vi.mock("@/composables/locations/useSiteMapLayers", async () => {
   const { ref } = await import("vue");
@@ -130,7 +141,7 @@ vi.mock("@/mapwright/public/usePlaceMap", () => ({
 
 const MapFrameStub = defineComponent({
   name: "MapFrame",
-  props: { focus: { type: Object, default: null }, rest: { type: String, default: "cover" } },
+  props: { focus: { type: Object, default: null }, reveal: { type: Object, default: null }, rest: { type: String, default: "cover" } },
   emits: ["tap", "container-click"],
   setup(_p, { slots, expose }) {
     expose({
@@ -141,6 +152,8 @@ const MapFrameStub = defineComponent({
       imageNaturalWidth: 1000,
       imageNaturalHeight: 1000,
       scale: 1,
+      tx: 0,
+      ty: 0,
     });
     return () => h("div", slots.default?.());
   },
@@ -181,12 +194,14 @@ const borrowed = (row: Location, over: Partial<World> & { canPin?: boolean } = {
   row,
   lit: over.lit,
 });
+const onPlan = (row: Location, litRoomId: string): World => ({ resolved: { kind: "plan", hostId: row.id, litRoomId }, row });
 const standin: World = { resolved: { kind: "standin" }, row: null };
 
 let wrapper: ReturnType<typeof mountTable> | null = null;
-function mountTable(at: Location) {
+function mountTable(at: Location, over: { free?: typeof NO_INSETS; attach?: boolean } = {}) {
   const w = mount(AtlasTable, {
-    props: { place: at, index: buildAtlasIndex(all), free: NO_INSETS },
+    attachTo: over.attach ? document.body : undefined,
+    props: { place: at, index: buildAtlasIndex(all), free: over.free ?? NO_INSETS },
     global: {
       stubs: {
         MapFrame: MapFrameStub, MapPinsLayer: PinsStub, MapRegionsLayer: true, MapPreparedLayer: true,
@@ -229,6 +244,8 @@ beforeEach(() => {
   mocks.create.mockReset();
   mocks.spots.mockReset().mockResolvedValue([]);
   mocks.roads = [];
+  mocks.regions = [];
+  mocks.phone = false;
 });
 afterEach(() => {
   wrapper?.unmount();
@@ -519,6 +536,68 @@ describe("a room on a site's plan", () => {
   });
 });
 
+describe("a room is its site's plan with the room lit (frame 27)", () => {
+  const nave = place({ id: "nave", location_type: "room", parent_id: "crypt" });
+  const hall = place({ id: "hall", location_type: "room", parent_id: "crypt" });
+  const withRooms = [...all, nave, hall];
+  function mountRoom(at: Location) {
+    const w = mount(AtlasTable, {
+      props: { place: at, index: buildAtlasIndex(withRooms), free: NO_INSETS },
+      global: {
+        stubs: {
+          MapFrame: MapFrameStub, MapPinsLayer: PinsStub, MapRegionsLayer: true, MapPreparedLayer: true,
+          MapRoadsLayer: true, MapMeasureLayer: true, AtlasMapZoom: true, SiteRoomCard: true, PaywallModal: true,
+        },
+      },
+    });
+    wrapper = w as unknown as Table;
+    return w;
+  }
+  const regions = (w: ReturnType<typeof mountRoom>) => w.findComponent({ name: "MapRegionsLayer" });
+
+  it("carries the site's tools and no 'no map of its own' offer (bug: a room read as a place borrowing a map)", () => {
+    mocks.world.set("nave", onPlan(site, "nave"));
+    const w = mountRoom(nave);
+    expect(w.findComponent({ name: "AtlasMapOffer" }).exists()).toBe(false);
+    expect(bar(w).props()).toMatchObject({ editMap: true, explore: true, measure: false, pins: false, grid: false });
+  });
+
+  it("lights the room it is, not another (bug: the lit region left unset, or the first one lit)", () => {
+    mocks.world.set("nave", onPlan(site, "nave"));
+    expect(regions(mountRoom(nave)).props("litRoomId")).toBe("nave");
+  });
+
+  it("explores and edits the site, not the room (bug: Explore opening the room's own route)", () => {
+    mocks.world.set("nave", onPlan(site, "nave"));
+    const w = mountRoom(nave);
+    bar(w).vm.$emit("explore");
+    bar(w).vm.$emit("editMap");
+    expect(mocks.push.mock.calls.map(([to]) => to)).toEqual([expect.stringContaining("crypt"), "/locations/crypt/map?layer=base"]);
+  });
+
+  it("lights the room picked on its site's plan, and none on the site itself otherwise", async () => {
+    const w = mountRoom(site);
+    expect(regions(w).props("litRoomId")).toBeNull();
+    useLocationsUiStore().atlasPinSelectedId = "hall";
+    await flushPromises();
+    expect(regions(w).props("litRoomId")).toBe("hall");
+    // Bug: a pin picked that is no room of this plan (a stray id) lighting nothing real, or throwing.
+    useLocationsUiStore().atlasPinSelectedId = "stranger";
+    await flushPromises();
+    expect(regions(w).props("litRoomId")).toBeNull();
+  });
+
+  it("lights the way picked in Travel, and lets go of it when the place changes (bug: a lit way left on the next plan)", async () => {
+    mocks.world.set("nave", onPlan(site, "nave"));
+    const w = mountRoom(nave);
+    useLocationsUiStore().atlasLitWayId = "door-1";
+    await flushPromises();
+    expect(regions(w).props("litWayId")).toBe("door-1");
+    await w.setProps({ place: site });
+    expect(regions(w).props("litWayId")).toBeNull();
+  });
+});
+
 describe("aiming", () => {
   const pin = { child_location_id: "mill", child_name: "mill", child_type: "tavern", child_image_url: null, x: 0.2, y: 0.3, visible_to_players: true };
 
@@ -563,6 +642,14 @@ describe("dropping a file", () => {
     await drop(mountTable(town));
     expect(mocks.bring).not.toHaveBeenCalled();
   });
+
+  // Bug: a file dropped on a room's map (its site's plan) replacing the site's picture by accident (A3 round 2, #9).
+  it("is ignored while the table shows a room on its site's plan", async () => {
+    const nave = place({ id: "nave", location_type: "room", parent_id: "crypt" });
+    mocks.world.set("nave", onPlan(site, "nave"));
+    await drop(mountTable(nave));
+    expect(mocks.bring).not.toHaveBeenCalled();
+  });
 });
 
 it("keeps the last map up while the next place is being read (bug: an empty table between places)", async () => {
@@ -578,6 +665,24 @@ describe("Place all (frame 11)", () => {
     await flushPromises();
   };
   const inn1 = { id: "inn", name: "The Inn", location_type: "tavern", image_url: null, parent_id: "town", parent_chain: [] };
+
+  // Bug (frame 30): on a phone the cover-fitted map fills a tall screen, so ghosts start off screen and cannot be dragged.
+  it("shows the whole picture while Place all runs on a phone, the desk keeps its framing, and both go back after Cancel", async () => {
+    mocks.candidates = [{ id: "inn", name: "The Inn", location_type: "tavern", image_url: null, parent_id: "town", parent_chain: [] }];
+    for (const phone of [true, false]) {
+      mocks.phone = phone;
+      const w = mountTable(town);
+      const framing = () => w.findComponent(MapFrameStub).props("rest");
+      const before = framing();
+      expect(before).toBe("cover");
+      await chooseTool(w, "pins");
+      await press(w, "Place all");
+      expect(framing()).toBe(phone ? "contain" : before);
+      await press(w, "Cancel");
+      expect(framing()).toBe(before);
+      w.unmount();
+    }
+  });
 
   // Bug: ghosts written on the press (nothing may be written before Accept), or Accept not writing them.
   it("shows ghosts for the unplaced places, writes nothing, and writes them on Accept", async () => {
@@ -751,5 +856,291 @@ describe("the strip of places not on the map (frame 03, \"Always, as drawn\")", 
     expect(bar(w).props("tool")).toBeNull();
     expect(strip(w).classes()).toContain("ring-2");
     expect(useLocationsUiStore().atlasStripFor).toBeNull();
+  });
+});
+
+describe("the stand-in's compass (frame 23)", () => {
+  const free = { top: 56, right: 12, bottom: 12 + 266, left: 12 };
+  const compassOf = (phone: boolean) => {
+    mocks.phone = phone;
+    const w = mountTable(moon, { free });
+    const style = (w.get('[data-testid="standin-compass"]').element as HTMLElement).style;
+    w.unmount();
+    return style;
+  };
+
+  // Bug: on a phone the compass sat in the desk's bottom-left spot, behind the offer slip with only an "N" showing.
+  it("sits top left under the Places button on a phone, and bottom left of the free rect on a desk", () => {
+    const phone = compassOf(true);
+    expect([phone.left, phone.top, phone.bottom]).toEqual(["0.75rem", "4.25rem", ""]);
+    const desk = compassOf(false);
+    expect([desk.left, desk.bottom, desk.top]).toEqual(["12px", "278px", ""]);
+  });
+});
+
+describe("the phone's layer over the map (frames 17, 28, 29 and 30)", () => {
+  const free = { top: 56, right: 12, bottom: 12 + 266, left: 12 };
+  const layerOf = (w: Table) => w.get('[data-testid="slip-layer"]').element as HTMLElement;
+  const menuItems = () => [...document.body.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent!.trim());
+  const openMore = async (w: Table) => {
+    await w.get('button[aria-label="Map tools"][aria-haspopup="menu"]').trigger("click");
+    await flushPromises();
+  };
+  afterEach(() => {
+    document.body.innerHTML = "";
+    measured.width = null;
+  });
+
+  // Bug: the bar under the sheet at rest, because the slips' layer kept to the free width only and ignored the sheet.
+  it("keeps its slips inside the free rect on all four sides, above the sheet", () => {
+    mocks.phone = true;
+    const style = layerOf(mountTable(town, { free })).style;
+    expect([style.left, style.right, style.bottom]).toEqual(["12px", "12px", "278px"]);
+    expect(style.top).toBe("0.5rem");
+  });
+
+  // Bug: a row of slips and the tray piled onto the strip of map a raised sheet leaves (frame 18 draws none).
+  it("draws no slips over the strip of map a raised sheet leaves", () => {
+    mocks.phone = true;
+    measured.width = 390;
+    const raised = { top: 56, right: 12, bottom: 12 + 500, left: 12 };
+    expect(mountTable(town, { free: raised }).find('[data-testid="slip-layer"]').exists()).toBe(false);
+    expect(mountTable(town, { free }).find('[data-testid="slip-layer"]').exists()).toBe(true);
+    measured.width = null;
+  });
+
+  // Bug: the Here tab's "N not on the map" doing nothing with the sheet raised, because the strip is off screen.
+  it("brings a raised sheet down to rest when the Here tab asks for the strip", async () => {
+    mocks.phone = true;
+    measured.width = 390;
+    mocks.candidates = [{ id: "inn", name: "The Inn", location_type: "tavern", image_url: null, parent_id: "town", parent_chain: [] }];
+    const ui = useLocationsUiStore();
+    ui.atlasSheetHeight = "raised";
+    mountTable(town, { free: { top: 56, right: 12, bottom: 12 + 500, left: 12 } });
+    ui.atlasStripFor = "town";
+    await flushPromises();
+    expect(ui.atlasSheetHeight).toBe("rest");
+    measured.width = null;
+  });
+
+  // Bug: the desk's top row growing under a card because its layer stopped following the free rect's top.
+  it("on the desk follows the free rect's top and bottom too, with no phone row", () => {
+    const w = mountTable(town, { free: { top: 14, right: 400, bottom: 30, left: 300 } });
+    expect(w.find('[data-testid="phone-top-row"]').exists()).toBe(false);
+    expect(w.find('[data-testid="phone-zoom"]').exists()).toBe(false);
+    const style = (w.get('[data-testid="slip-layer"]').element as HTMLElement).style;
+    expect([style.top, style.bottom, style.left, style.right]).toEqual(["14px", "30px", "300px", "400px"]);
+  });
+
+  // Bug: the Places slip doubling with the screen's folded one, or not opening the full-screen list.
+  it("opens the place list from its Places slip", async () => {
+    mocks.phone = true;
+    const w = mountTable(town, { free });
+    expect(useLocationsUiStore().atlasPlacesOpen).toBe(false);
+    await w.get('[data-testid="phone-places"]').trigger("click");
+    expect(useLocationsUiStore().atlasPlacesOpen).toBe(true);
+  });
+
+  // Bug: "Up" going nowhere, or drawn at the top of the Atlas where there is no place above.
+  it("names the place above and rises to it, and has no Up at a root", async () => {
+    mocks.phone = true;
+    const w = mountTable(mill, { free });
+    expect(w.get('[data-testid="phone-up"]').attributes("aria-label")).toBe("Up to town");
+    expect(mountTable(moon, { free }).find('[data-testid="phone-up"]').exists()).toBe(false);
+  });
+
+  // Bug: the crumb's "X's map" note lost on the phone, so a borrowed map reads as the place's own.
+  it("keeps the borrowed map's note, under the row, and has none on a map of its own", () => {
+    mocks.phone = true;
+    expect(mountTable(quay, { free }).get('[data-testid="phone-top-row"]').text()).toContain("town's map");
+    expect(mountTable(town, { free }).get('[data-testid="phone-top-row"]').text()).not.toContain("map");
+  });
+
+  // Bug: the full-view button doing nothing, or not coming back from the handle.
+  it("lowers the sheet to its handle for the full view, and raises it again", async () => {
+    mocks.phone = true;
+    const ui = useLocationsUiStore();
+    ui.atlasSheetHeight = "raised";
+    const w = mountTable(town, { free });
+    await w.get('[data-testid="phone-expand"]').trigger("click");
+    expect(ui.atlasSheetHeight).toBe("handle");
+    await w.get('[data-testid="phone-expand"]').trigger("click");
+    expect(ui.atlasSheetHeight).toBe("rest");
+  });
+
+  // Bug: the phone's menu offering a tool its map has not (Pins on a borrowed map writes on the parent's picture).
+  it.each([
+    ["a town's own map", town, ["Measure", "Line up the grid", "Place pins", "Map image"]],
+    ["a borrowed map", quay, ["Measure"]],
+  ])("lists, behind the dots, exactly the tools of %s", async (_name, at, items) => {
+    mocks.phone = true;
+    const w = mountTable(at, { free, attach: true });
+    await openMore(w);
+    expect(menuItems()).toEqual(items);
+  });
+
+  // Bug: a dots button with an empty list behind it on the stand-in, or on a plan that keeps its tools in the bar.
+  it.each([["the stand-in", moon], ["a site's plan", site]])("has no dots on %s", (_name, at) => {
+    mocks.phone = true;
+    const w = mountTable(at, { free });
+    expect(w.find('button[aria-label="Map tools"][aria-haspopup="menu"]').exists()).toBe(false);
+  });
+
+  // Bug: a tool picked in the phone's menu not reaching the table, so Measure never starts.
+  it("turns the picked tool on, and the menu closes", async () => {
+    mocks.phone = true;
+    const w = mountTable(town, { free, attach: true });
+    await openMore(w);
+    [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((b) => b.textContent?.includes("Place pins"))!.click();
+    await flushPromises();
+    expect(w.findComponent(PinsStub).props("mode")).toBe("edit");
+    expect(menuItems()).toEqual([]);
+  });
+
+  // Bug: zoom lost on the phone, where the bar that carried it is no longer drawn.
+  it("keeps zoom on the screen's edge, and the desk's bar out of the phone", () => {
+    mocks.phone = true;
+    const w = mountTable(moon, { free });
+    expect(w.get('[data-testid="phone-zoom"]').find('button[aria-label="Zoom in"]').exists()).toBe(true);
+    expect(w.find('[role="toolbar"][aria-label="Map tools"]').exists()).toBe(false);
+  });
+
+  // Bug: a site's phone bar running past 390px with "Level 1 of 2" (frame 28 reads "Level 1").
+  it("gives a site's bar the short level label", () => {
+    mocks.phone = true;
+    const w = mountTable(site, { free });
+    expect(bar(w).props("phone")).toBe(true);
+    expect(bar(w).props("levelLabel") ?? "").not.toContain(" of ");
+  });
+
+  // Bug: Place all's ghosts under the sheet, so half the map could not be dragged on.
+  it("takes the sheet down to its handle while Place all shows its ghosts, and back after Cancel", async () => {
+    mocks.phone = true;
+    mocks.candidates = [{ id: "inn", name: "The Inn", location_type: "tavern", image_url: null, parent_id: "town", parent_chain: [] }];
+    const ui = useLocationsUiStore();
+    ui.atlasSheetHeight = "raised";
+    const w = mountTable(town, { free });
+    await w.findAll("button").find((b) => b.text() === "Place all")!.trigger("click");
+    await flushPromises();
+    expect(ui.atlasSheetHeight).toBe("handle");
+    // Frame 30 draws the Placing slip alone: the tray under it would cover the ghosts being dragged.
+    expect(w.find('[data-testid="unplaced-strip"]').exists()).toBe(false);
+    await w.findAll("button").find((b) => b.text() === "Cancel")!.trigger("click");
+    await flushPromises();
+    expect(ui.atlasSheetHeight).toBe("raised");
+    expect(w.find('[data-testid="unplaced-strip"]').exists()).toBe(true);
+  });
+
+  // Bug: a finger leaving a "click to put it here" ghost where it last touched, since a touch has no hover to follow.
+  it("shows the placing ghost under a hovering mouse and not under a touch", async () => {
+    mocks.phone = true;
+    // A borrowed map with no pin for the place: the next tap puts it there (frame 08).
+    const w = mountTable(quay, { free });
+    const root = w.get(".isolate");
+    await root.trigger("pointermove", { pointerType: "touch", clientX: 40, clientY: 40 });
+    expect(w.find('[data-testid="ghost-pin"]').exists()).toBe(false);
+    await root.trigger("pointermove", { pointerType: "mouse", clientX: 40, clientY: 40 });
+    expect(w.find('[data-testid="ghost-pin"]').exists()).toBe(true);
+  });
+
+  // Bug: "Click the map" on a screen with no pointer.
+  it("tells a finger to tap where the desk says click", async () => {
+    mocks.phone = true;
+    mocks.candidates = [{ id: "inn", name: "The Inn", location_type: "tavern", image_url: null, parent_id: "town", parent_chain: [] }];
+    const w = mountTable(town, { free });
+    await w.get('[data-testid="unplaced-chips"] button').trigger("click");
+    expect(w.get('[data-testid="unplaced-strip"]').text()).toContain("Tap the map to place");
+  });
+});
+
+describe("a room's card on the plan (frame 06)", () => {
+  const nave = place({ id: "nave", location_type: "room", parent_id: "crypt" });
+  const hall = place({ id: "hall", location_type: "room", parent_id: "crypt" });
+  const cal = { cells_per_image_width: 10, origin_x_pct: 0, origin_y_pct: 0 };
+  const planned = place({ id: "crypt", location_type: "dungeon", parent_id: "town", map_url: PIC, grid_calibration: cal });
+  function mountPlan() {
+    mocks.world.set("crypt", own(planned));
+    const w = mount(AtlasTable, {
+      props: { place: planned, index: buildAtlasIndex([...all.filter((p) => p.id !== "crypt"), planned, nave, hall]), free: NO_INSETS },
+      global: {
+        stubs: {
+          MapFrame: MapFrameStub, MapPinsLayer: PinsStub, MapRegionsLayer: true, MapPreparedLayer: true,
+          MapRoadsLayer: true, MapMeasureLayer: true, AtlasMapZoom: true, SiteRoomCard: true, PaywallModal: true,
+        },
+      },
+    });
+    wrapper = w as unknown as Table;
+    return w;
+  }
+  const layer = (w: Table) => w.findComponent({ name: "MapRegionsLayer" });
+  const click = async (w: Table, id: string) => {
+    layer(w).vm.$emit("descend", id);
+    await flushPromises();
+  };
+
+  // Bug: an ordinary room navigating straight in on its first click, because only a nested site was told to "descend".
+  it("answers a click on every room, not only a nested site, with its card", () => {
+    const ids = layer(mountPlan()).props("nestedSiteIds") as Set<string>;
+    expect([...ids].sort()).toEqual(["hall", "nave"]);
+  });
+
+  // Bug: the card open and the room it is about left dark on the plan.
+  it("lights the room whose card is open, and puts the light out with the card", async () => {
+    const w = mountPlan();
+    await click(w, "nave");
+    expect(layer(w).props("litRoomId")).toBe("nave");
+    w.findComponent({ name: "SiteRoomCard" }).vm.$emit("close");
+    await flushPromises();
+    expect(layer(w).props("litRoomId")).toBeNull();
+  });
+
+  // Bug: the second click doing nothing, so the only way in is the card's button.
+  it("goes into the room on a second click on the same room, and not on a click on another", async () => {
+    const w = mountPlan();
+    await click(w, "nave");
+    await click(w, "hall");
+    expect(w.emitted("select")).toBeUndefined();
+    expect(w.findComponent({ name: "SiteRoomCard" }).props("room").id).toBe("hall");
+    await click(w, "hall");
+    expect(w.emitted("select")).toEqual([["hall"]]);
+  });
+
+  // Bug (A3 round 2): the room's card left in the bottom stack on the desk, far from the room it is about.
+  it("sits above the lit room on the desk, and in the slip stack on the phone", async () => {
+    mocks.regions = [{ id: "r1", region_role: "space", space_location_id: "nave", cells: ["4,5", "5,5"] }];
+    measured.width = 1000;
+    try {
+      const w = mountPlan();
+      await click(w, "nave");
+      // The room spans x 400..600, y 500..600 of the frame at scale 1; the stub's card is unmeasured (guess 280x130).
+      expect(w.get('[data-testid="room-card-anchor"]').attributes("style")).toContain("top: 358px");
+      expect(w.get('[data-testid="slip-layer"]').find('[data-testid="room-card-anchor"]').exists()).toBe(false);
+      mocks.phone = true;
+      const p = mountPlan();
+      await click(p, "nave");
+      expect(p.find('[data-testid="room-card-anchor"]').exists()).toBe(false);
+      expect(p.get('[data-testid="slip-layer"]').findComponent({ name: "SiteRoomCard" }).exists()).toBe(true);
+    } finally {
+      measured.width = null;
+    }
+  });
+
+  // Bug: a room with no traced region losing its card altogether now that the desk anchors it on the region.
+  it("keeps a room with no traced region's card in the stack", async () => {
+    const w = mountPlan();
+    await click(w, "nave");
+    expect(w.get('[data-testid="slip-layer"]').findComponent({ name: "SiteRoomCard" }).exists()).toBe(true);
+  });
+
+  // Bug: the map staying where it was while the card names a room off to one side.
+  it("offers the lit room's centre to the map to bring into sight, and keeps the plan's rest otherwise", async () => {
+    mocks.regions = [{ id: "r1", region_role: "space", space_location_id: "nave", cells: ["2,0"] }];
+    const w = mountPlan();
+    expect(w.findComponent(MapFrameStub).props("reveal")).toBeNull();
+    await click(w, "nave");
+    // 10 cells across a 1000 x 1000 picture: cell 2,0 spans x 0.2..0.3, y 0..0.1.
+    expect(w.findComponent(MapFrameStub).props("reveal")).toEqual({ x: 0.25, y: 0.05 });
+    // A pin's aim is a recentre; a room that is already in sight must not shove the plan off its rest.
+    expect(w.findComponent(MapFrameStub).props("focus")).toBeNull();
   });
 });

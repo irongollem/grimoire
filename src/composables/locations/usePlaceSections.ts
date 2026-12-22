@@ -83,7 +83,12 @@ export function usePlaceSections(location: MaybeRefOrGetter<Location>) {
   const inside = computed(() =>
     isSite.value ? children.value.filter((c) => !isInteriorType(c.location_type)) : children.value,
   );
-  const spaces = computed(() => (isSite.value ? bindableSpaces(children.value) : []));
+  /** A site's own spaces; for a room, its siblings and itself (the ways out between them are one list). */
+  const spaces = computed(() => {
+    if (isSite.value) return bindableSpaces(children.value);
+    const parentId = place.value.parent_id;
+    return isInterior.value && parentId ? bindableSpaces(childrenOf(index.value, parentId)) : [];
+  });
   const related = computed<LocationSummary[]>(() =>
     isInterior.value
       ? []

@@ -1,11 +1,21 @@
 <template>
   <!--
     The Atlas (#1460, design 13): one map edge to edge with the places card on the left and the details card on the
-    right, floating over it (frames 01 to 03). Below `lg` the same three stand in one column.
+    right, floating over it (frames 01 to 03). Below `lg` the screen is just as still: the map fills it, the place
+    sits in a bottom sheet over it (frames 17 and 18) and the list, when open, is the whole view (frame 19). The
+    page never scrolls; the layout's `<main>` leaves exactly the room between its bars.
   -->
-  <div ref="root" class="relative flex flex-col gap-3 max-lg:p-3 lg:block lg:min-h-0 lg:flex-1 lg:overflow-hidden">
+  <!--
+    On a phone the layout's <main> keeps 4.5rem for the fixed bottom bar, which is a little taller than the bar, so a
+    strip of bare page showed between the sheet and the bar. The screen runs a hand's breadth under the bar (which
+    covers it) so the sheet meets it.
+  -->
+  <div ref="root" class="relative min-h-0 flex-1 overflow-clip barnav:max-lg:-mb-3">
+    <!-- On a phone the folded slip is the table's own Places button (frame 17), so only the open list is drawn here. -->
     <div
-      class="z-10 lg:pointer-events-none lg:absolute lg:top-3 lg:bottom-3 lg:left-3 lg:max-w-[calc(100%-1.5rem)] lg:*:pointer-events-auto"
+      v-if="!belowLg || ui.atlasPlacesOpen"
+      class="pointer-events-none absolute z-10 *:pointer-events-auto"
+      :class="belowLg && ui.atlasPlacesOpen ? 'inset-0' : 'top-3 bottom-3 left-3 max-w-[calc(100%-1.5rem)]'"
     >
       <AtlasPlacesCard
         :open="ui.atlasPlacesOpen"
@@ -17,7 +27,7 @@
 
     <!-- On a phone the open place list is the whole view. -->
     <template v-if="!(belowLg && ui.atlasPlacesOpen)">
-      <div class="relative max-lg:h-[55dvh] max-lg:shrink-0 lg:absolute lg:inset-0">
+      <div class="absolute inset-0">
         <AtlasTable
           ref="table"
           :place="tablePlace"
@@ -43,23 +53,37 @@
         </AtlasTable>
       </div>
 
-      <div
-        v-if="hasDetails"
-        class="z-10 lg:pointer-events-none lg:absolute lg:top-3 lg:bottom-3 lg:flex lg:max-w-[calc(100%-1.5rem)] lg:items-start lg:justify-end lg:*:pointer-events-auto"
-        :class="ui.atlasDetailsOpen && cards.chatTab.value ? 'lg:right-[2.875rem]' : 'lg:right-3'"
-      >
-        <AtlasDetailsCard
-          :location="detailPlace"
-          :loading="detailLoading"
-          :failed="detailFailed"
-          :index="index"
-          :today-year="todayYear"
-          :editing="editing"
-          :in-flow="belowLg"
-          @select="pick"
-          @open="cards.openDetails"
-        />
-      </div>
+      <template v-if="hasDetails">
+        <AtlasSheet v-if="belowLg" :available="height">
+          <AtlasDetailsCard
+            :location="detailPlace"
+            :loading="detailLoading"
+            :failed="detailFailed"
+            :index="index"
+            :today-year="todayYear"
+            :editing="editing"
+            in-sheet
+            @select="pick"
+            @open="cards.openDetails"
+          />
+        </AtlasSheet>
+        <div
+          v-else
+          class="pointer-events-none absolute top-3 bottom-3 z-10 flex max-w-[calc(100%-1.5rem)] items-start justify-end *:pointer-events-auto"
+          :class="ui.atlasDetailsOpen && cards.chatTab.value ? 'right-[2.875rem]' : 'right-3'"
+        >
+          <AtlasDetailsCard
+            :location="detailPlace"
+            :loading="detailLoading"
+            :failed="detailFailed"
+            :index="index"
+            :today-year="todayYear"
+            :editing="editing"
+            @select="pick"
+            @open="cards.openDetails"
+          />
+        </div>
+      </template>
     </template>
 
     <PaywallModal v-model="showPaywall" resource="locations" />
@@ -67,7 +91,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, useTemplateRef, watch } from "vue";
+import { computed, useTemplateRef, watch } from "vue";
 import { useElementSize } from "@vueuse/core";
 import { storeToRefs } from "pinia";
 import { useRoute } from "vue-router";
@@ -75,12 +99,13 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
 import AtlasDetailsCard from "@/components/locations/atlas/AtlasDetailsCard.vue";
 import AtlasPlacesCard from "@/components/locations/atlas/AtlasPlacesCard.vue";
+import AtlasSheet from "@/components/locations/atlas/AtlasSheet.vue";
 import AtlasTable from "@/components/locations/atlas/AtlasTable.vue";
 import { useCreateGate } from "@/composables/billing/useCreateGate";
 import { useAtlasCards } from "@/composables/locations/useAtlasCards";
 import { useAtlasSelection } from "@/composables/locations/useAtlasSelection";
 import { atlasTabOf } from "@/lib/locations/atlasCards";
-import { scrollParentOf } from "@/lib/scrollParent";
+import { sheetPx } from "@/lib/locations/atlasSheet";
 import { useCampaignStore } from "@/stores/campaign";
 import { useLocationsUiStore } from "@/stores/ui/locations";
 
@@ -92,7 +117,7 @@ const { index, isLoading, isError, at, tableId, tablePlace, detailPlace, detailL
 
 const root = useTemplateRef<HTMLElement>("root");
 const table = useTemplateRef<InstanceType<typeof AtlasTable>>("table");
-const { width } = useElementSize(root);
+const { width, height } = useElementSize(root);
 
 const editing = computed(() => route.query.edit === "true");
 const hasDetails = computed(() => !!detailPlace.value || detailLoading.value || detailFailed.value);
@@ -101,6 +126,7 @@ const cards = useAtlasCards({
   tab: () => atlasTabOf(route.query),
   editing: () => editing.value,
   hasDetails: () => hasDetails.value,
+  sheetPx: () => sheetPx(ui.atlasSheetHeight, height.value),
 });
 const { belowLg } = cards;
 
@@ -123,16 +149,4 @@ function go(id: string): void {
   if (belowLg.value) ui.atlasPlacesOpen = false;
   select(id);
 }
-
-// Below lg the list and the place take turns on one page that the layout's `<main>` scrolls: a place starts at its
-// top, and going back to the list puts it where the DM was reading.
-let listScrollTop = 0;
-watch([() => ui.atlasPlacesOpen, at], async ([listOpen], [wasOpen]) => {
-  if (!belowLg.value || !root.value) return;
-  const scroller = scrollParentOf(root.value);
-  if (!scroller) return;
-  if (wasOpen && !listOpen) listScrollTop = scroller.scrollTop;
-  await nextTick();
-  scroller.scrollTop = listOpen && !wasOpen ? listScrollTop : listOpen ? scroller.scrollTop : 0;
-});
 </script>

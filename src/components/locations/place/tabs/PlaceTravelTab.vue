@@ -1,14 +1,20 @@
 <template>
   <!-- "Travel" (design 13, frame 24): the ways out of a site or a room, how far the party is, roads, related places. -->
   <div :key="location.id" class="flex flex-col gap-3">
-    <section v-if="isInterior || isSite" class="flex flex-col gap-2">
+    <!-- Below lg the journey leads (frame 29) and the ways out follow the roads; from lg up the desk order (frame 24) holds. -->
+    <section v-if="isInterior || isSite" data-travel="ways-out" class="order-2 flex flex-col gap-2 lg:order-1">
       <h3 class="flex items-baseline justify-between text-body font-semibold text-foreground">
         Ways out
         <span class="text-caption tabular-nums text-muted-foreground">{{ wayCount }}</span>
       </h3>
-      <LocationDoors v-if="isInterior" :room-id="location.id" :parent-id="location.parent_id" editable />
-      <template v-else>
-        <SiteWaysOutPanel :site-id="location.id" :spaces="spaces" hide-header editable />
+      <SiteWaysOutPanel
+        :site-id="isInterior && location.parent_id ? location.parent_id : location.id"
+        :room-id="isInterior ? location.id : undefined"
+        :spaces="spaces"
+        hide-header
+        editable
+      />
+      <template v-if="isSite">
         <AppButton
           variant="outline"
           size="sm"
@@ -21,7 +27,7 @@
     </section>
 
     <!-- A room has doors, not roads, and only the open campaign's places are on its roads (#1222). -->
-    <template v-if="hasRoads">
+    <div v-if="hasRoads" data-travel="journey" class="order-1 flex flex-col gap-3 lg:order-2">
       <LocationJourney :location-id="location.id" />
       <section class="flex flex-col gap-2">
         <h3 class="flex items-baseline justify-between text-body font-semibold text-foreground">
@@ -30,9 +36,9 @@
         </h3>
         <LocationRoadsPanel :location-id="location.id" />
       </section>
-    </template>
+    </div>
 
-    <PlaceDrawer v-if="related.length" id="related" tab="travel" title="Related places" :count="related.length">
+    <PlaceDrawer v-if="related.length" id="related" tab="travel" title="Related places" :count="related.length" class="order-3">
       <PlaceCutList v-slot="{ shown }" cut-key="related" :items="related" :match="matchName">
         <PlaceRow
           v-for="rel in shown"
@@ -49,7 +55,6 @@
 
 <script setup lang="ts">
 import AppButton from "@/components/common/controls/AppButton.vue";
-import LocationDoors from "@/components/locations/place/LocationDoors.vue";
 import LocationJourney from "@/components/locations/place/LocationJourney.vue";
 import LocationRoadsPanel from "@/components/locations/place/LocationRoadsPanel.vue";
 import PlaceDrawer from "@/components/locations/place/PlaceDrawer.vue";

@@ -39,3 +39,17 @@ describe("AtlasTreeRow party chip", () => {
     expect(chip("redbrook").exists()).toBe(false);
   });
 });
+
+describe("AtlasTreeRow drill (the phone list)", () => {
+  const branch = { ...rowOf("keep"), hasChildren: true };
+  const mountDrill = (drill: boolean) =>
+    mount(AtlasTreeRow, { props: { row: branch, expanded: false, selected: false, outOfEra: false, windowIds: new Set<string>(), drill } });
+
+  // Bug: a phone chevron still labelled and sized as the tree's 24px expander, so it is hard to hit and reads as a fold.
+  it("makes the chevron a thumb-sized 'show places inside' that does not claim to be expanded", () => {
+    const chevron = mountDrill(true).get('[aria-label="Show places inside keep"]');
+    expect(chevron.classes()).toContain("w-9");
+    expect(chevron.attributes("aria-expanded")).toBeUndefined();
+    expect(mountDrill(false).find('[aria-label="Expand keep"]').attributes("aria-expanded")).toBe("false");
+  });
+});

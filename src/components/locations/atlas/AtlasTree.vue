@@ -34,6 +34,8 @@
             :expanded="false"
             :window-ids="windowIds"
             :party-place-id="partyPlaceId"
+            :drill="drill"
+            :show-expander="!drill"
             :selected="loc.id === selectedId"
             :out-of-era="isLocationOutOfEra(loc, todayYear)"
             @select="$emit('select', $event)"
@@ -86,6 +88,7 @@ const {
   totalCount,
   todayYear,
   partyPlaceId = null,
+  drill = false,
 } = defineProps<{
   index: AtlasIndex;
   expanded: ReadonlySet<string>;
@@ -99,6 +102,8 @@ const {
   todayYear: number;
   /** The place the party is in; its row carries the "party" chip (frame 03). */
   partyPlaceId?: string | null;
+  /** The phone list's search results: rows are thumb sized (a result has no places to drill into, flattened). */
+  drill?: boolean;
 }>();
 
 defineEmits<{

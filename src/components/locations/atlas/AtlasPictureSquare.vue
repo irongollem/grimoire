@@ -1,7 +1,8 @@
 <template>
   <div
     ref="zone"
-    class="group relative size-23 shrink-0"
+    class="group relative shrink-0"
+    :class="compact ? 'size-16' : 'size-23'"
     data-testid="picture-square"
     @dragover.prevent
     @drop.prevent="art.drop($event.dataTransfer)"
@@ -47,7 +48,7 @@
         <AppButton
           variant="dashed"
           size="xs"
-          class="size-23 flex-col"
+          class="size-full flex-col"
           :icon="IconImage"
           label="Add picture"
           :loading="art.isUploading.value || art.isGenerating.value"
@@ -129,7 +130,11 @@ import PictureIlluminator from "@/illuminator/public/components/PictureIlluminat
 import { IconEdit, IconImage, IconPlay } from "@/lib/icons";
 import { useCampaignStore } from "@/stores/campaign";
 
-const { art } = defineProps<{ art: PlaceArt }>();
+const { art, compact = false } = defineProps<{
+  art: PlaceArt;
+  /** The phone sheet's 4rem square (frames 17 and 18) instead of the card's 92px one. */
+  compact?: boolean;
+}>();
 
 const open = ref(false);
 const campaign = useCampaignStore();

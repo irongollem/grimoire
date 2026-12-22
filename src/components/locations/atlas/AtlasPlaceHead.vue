@@ -1,5 +1,45 @@
 <template>
-  <header class="@container flex flex-col gap-2">
+  <!--
+    The phone's head (frames 17, 18, 23, 28): a small square, the name, one line saying what and where, and one row
+    of buttons. The way up is the parent in that line and the map bar's Up; the chips are the Read tab's top.
+  -->
+  <header v-if="compact" class="flex flex-col gap-3" data-testid="place-head-compact">
+    <div class="flex items-center gap-3">
+      <AtlasPictureSquare :art="art" compact />
+      <div class="min-w-0 flex-1">
+        <h2 class="break-words text-heading font-bold leading-tight text-foreground">{{ location.name || "Unnamed Location" }}</h2>
+        <AtlasPlaceSubtitle :index="index" :location="location" :levels="levelsCount" :quest-count="stagedQuestCount" @select="emit('select', $event)" />
+      </div>
+    </div>
+    <!-- A room with a fight staged in it leads with it (frame 28); the same dialog the room card on the desk opens. -->
+    <div v-if="roomFight.stagedFight.value" class="flex items-center gap-2">
+      <AppButton
+        variant="live"
+        size="md"
+        :icon="IconEncounter"
+        label="Fight here"
+        :tooltip="`Run ${roomFight.stagedFight.value.name}`"
+        @click="roomFight.setupFightId.value = roomFight.stagedFight.value.id"
+      />
+      <FightSetupDialog :encounter-id="roomFight.setupFightId.value" @close="roomFight.setupFightId.value = null" />
+    </div>
+    <div class="flex items-center gap-2">
+      <LocationRevealControl :location="location" />
+      <PresentControl kind="location" :id="location.id" size="md" start-label="Present" class="max-w-52 min-w-0 flex-1 [&>button]:w-full" />
+      <AppButton
+        v-if="ambienceTarget"
+        variant="outline"
+        size="icon-sm"
+        :icon="previewing ? IconStop : IconMusicNote"
+        :active="previewing"
+        :aria-label="previewing ? 'Stop ambience' : 'Play ambience'"
+        :tooltip="previewTooltip"
+        @click="toggleAmbience"
+      />
+      <AppButton variant="outline" size="icon-sm" :icon="IconEdit" aria-label="Details" @click="openEdit" />
+    </div>
+  </header>
+  <header v-else class="@container flex flex-col gap-2">
     <!--
       Every ancestor is a target, so climbing is one click. One line that scrolls sideways: a wrapping trail would
       change the head's height from place to place.
@@ -35,19 +75,9 @@
       <AtlasPictureSquare :art="art" />
       <div class="min-w-0 flex-1">
         <h2 class="break-words text-heading font-bold text-foreground">{{ location.name || "Unnamed Location" }}</h2>
-        <p v-if="levelsSuffix" class="text-caption text-muted-foreground">{{ levelsSuffix }}</p>
+        <p v-if="levelsCount !== null" class="text-caption text-muted-foreground">{{ levelsCount }} levels</p>
         <div class="mt-1 flex flex-wrap items-center gap-1.5">
-          <span
-            class="rounded px-1.5 py-0.5 text-label font-bold"
-            :style="{ backgroundColor: typeColor + '22', color: typeColor }"
-          >{{ LOCATION_TYPE_LABELS[location.location_type] }}</span>
-          <!-- On a phone the five chips are a prep checklist for a desk (4 Oct 2026), so they are not shown. -->
-          <SiteReadinessMeter v-if="isSite" inline class="max-sm:hidden" :readiness="readiness" />
-          <span v-if="eraLabel" class="flex items-center gap-1 text-caption italic text-muted-foreground">
-            <IconClock class="h-3 w-3 shrink-0" />{{ eraLabel }}
-          </span>
-          <!-- A `tavern` tag beside a Tavern chip says nothing twice. -->
-          <TagChip v-for="tag in shownTags" :key="tag">{{ tag }}</TagChip>
+          <AtlasPlaceChips :location="location" :today-year="todayYear" />
           <!-- Staged here or in one of its rooms, not on a deeper level; silent at zero. -->
           <span v-if="stagedQuestCount > 0" class="flex items-center gap-1 text-caption text-muted-foreground">
             <IconQuest class="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -85,52 +115,43 @@
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";
-import TagChip from "@/components/common/TagChip.vue";
 import AtlasPictureSquare from "@/components/locations/atlas/AtlasPictureSquare.vue";
+import AtlasPlaceChips from "@/components/locations/atlas/AtlasPlaceChips.vue";
+import AtlasPlaceSubtitle from "@/components/locations/atlas/AtlasPlaceSubtitle.vue";
+import FightSetupDialog from "@/components/encounters/FightSetupDialog.vue";
 import LocationRevealControl from "@/components/locations/place/LocationRevealControl.vue";
-import SiteReadinessMeter from "@/components/locations/site/SiteReadinessMeter.vue";
 import PresentControl from "@/components/moments/presented/PresentControl.vue";
 import { useAmbiencePlayback } from "@/composables/locations/useAmbiencePlayback";
 import { useUpdateLocation } from "@/composables/locations/useLocations";
 import { usePlaceArt } from "@/composables/locations/usePlaceArt";
-import { useSiteStructure } from "@/composables/locations/useSiteStructure";
+import { useRoomFight } from "@/composables/locations/useRoomFight";
 import { useBeatsStagedAt } from "@/composables/quests/useBeatsStagedAt";
-import { IconChevronRight, IconClock, IconEdit, IconMaximize, IconMusicNote, IconQuest, IconStop } from "@/lib/icons";
+import { IconChevronRight, IconEdit, IconEncounter, IconMaximize, IconMusicNote, IconQuest, IconStop } from "@/lib/icons";
 import { resolveInheritedTheme } from "@/lib/locations/ambience";
-import { isLocationOutOfEra } from "@/lib/locations/era";
 import { levelsOf } from "@/lib/locations/levels";
-import { visibleTags } from "@/lib/locations/tags";
-import { isInteriorType, isSiteType } from "@/lib/locations/tiers";
+import { isInteriorType } from "@/lib/locations/tiers";
 import { ancestorPath, childrenOf } from "@/lib/locations/tree";
 import type { AtlasIndex } from "@/lib/locations/tree";
 import { useLocationsUiStore } from "@/stores/ui/locations";
-import { LOCATION_TYPE_COLORS, LOCATION_TYPE_LABELS } from "@/types/location.types";
 import type { Location } from "@/types/location.types";
 
-const { index, location, todayYear } = defineProps<{ index: AtlasIndex; location: Location; todayYear: number }>();
+const { index, location, todayYear, compact = false } = defineProps<{
+  index: AtlasIndex;
+  location: Location;
+  todayYear: number;
+  /** The phone sheet's head: the same actions in one small row (frames 17 and 18). */
+  compact?: boolean;
+}>();
 const emit = defineEmits<{ select: [id: string] }>();
 
 const store = useLocationsUiStore();
 const trail = computed(() => ancestorPath(index, location.id).slice(0, -1));
-const typeColor = computed(() => LOCATION_TYPE_COLORS[location.location_type]);
-const shownTags = computed(() => visibleTags(location));
 
 /** The site itself is level 1, so a stack of N child sites reads as N + 1 levels. */
-const levelsSuffix = computed(() => {
+const levelsCount = computed(() => {
   const info = levelsOf(index, location);
-  return info && info.container.id === location.id ? `${info.levels.length} levels` : null;
+  return info && info.container.id === location.id ? info.levels.length : null;
 });
-
-const eraLabel = computed(() => {
-  if (!isLocationOutOfEra(location, todayYear)) return null;
-  const { era_start, era_end } = location;
-  if (era_start && era_end) return `${era_start}–${era_end}`;
-  if (era_start) return `From ${era_start}`;
-  return era_end ? `Until ${era_end}` : null;
-});
-
-const isSite = computed(() => isSiteType(location.location_type));
-const { readiness } = useSiteStructure(computed(() => (isSite.value ? location : null)));
 
 const questSpaceIds = computed(() => [
   location.id,
@@ -168,6 +189,9 @@ const router = useRouter();
 function openEdit() {
   void router.push({ query: { ...route.query, edit: "true" } });
 }
+
+// Only a room stages a fight of its own here; for any other place the query asks for nothing.
+const roomFight = useRoomFight(() => (isInteriorType(location.location_type) ? location.id : null));
 
 const { mutate: updateLocation } = useUpdateLocation();
 const art = usePlaceArt({

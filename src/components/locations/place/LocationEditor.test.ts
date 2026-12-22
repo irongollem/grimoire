@@ -98,8 +98,8 @@ const stubs = {
   PaywallModal: true,
 };
 
-function mountEditor(location: Location | null = null, inCard = false, initialType?: LocationType) {
-  return shallowMount(LocationEditor, { props: { location, inCard, initialType }, global: { stubs } });
+function mountEditor(location: Location | null = null, inCard = false, initialType?: LocationType, fullScreen = false) {
+  return shallowMount(LocationEditor, { props: { location, inCard, initialType, fullScreen }, global: { stubs } });
 }
 
 /** The editor's own buttons, by what they say. */
@@ -561,5 +561,61 @@ describe("LocationEditor writing card (#1460, frame 04)", () => {
     wrapper.unmount();
     save("loc1", "https://cdn.example.invalid/late.webp");
     expect(mocks.update).toHaveBeenCalledWith({ id: "loc1", update: { image_url: "https://cdn.example.invalid/late.webp" } });
+  });
+});
+
+// The phone's writing screen (README: "writing is a full screen editor"): Back, the name, Done.
+describe("LocationEditor as the phone's full screen", () => {
+  const existing = { id: "loc1", campaign_id: "campaign-1", name: "Keep", location_type: "other", tags: [] } as unknown as Location;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    mocks.update.mockReset();
+    mocks.push.mockClear();
+    mocks.confirm.mockReset();
+    mocks.query.value = { edit: "true", tab: "details" };
+  });
+  afterEach(() => vi.useRealTimers());
+
+  // Bug: a Back that only pops the route, dropping edits still waiting for the autosave.
+  it.each(["Back", "Done"])("%s saves what is waiting, then leaves edit mode", async (label) => {
+    mocks.update.mockResolvedValue({ id: "loc1" });
+    // The refetch that clears "unsaved" never comes in a unit test, so the leave is the confirmed one.
+    mocks.confirm.mockResolvedValue(true);
+    const wrapper = mountEditor(existing, true, undefined, true);
+    (wrapper.vm as unknown as { draft: { tags: string[] } }).draft.tags = ["ruin"];
+    await wrapper.vm.$nextTick();
+    press(wrapper, label);
+    await vi.advanceTimersByTimeAsync(2100);
+    await flushPromises();
+    expect(mocks.update).toHaveBeenCalled();
+    expect(mocks.push).toHaveBeenCalledWith({ query: { tab: "details" } });
+  });
+
+  // Bug: both rows drawn, so the desk's Done sits under the screen's own Done.
+  it("has its own top row and not the card's breadcrumb or action row", () => {
+    const screen = mountEditor(existing, true, undefined, true);
+    expect(screen.find("[data-testid=writing-bar]").exists()).toBe(true);
+    expect(button(screen, "Back")).toBeDefined();
+    expect(button(screen, "Wider")).toBeUndefined();
+    const card = mountEditor(existing, true);
+    expect(card.find("[data-testid=writing-bar]").exists()).toBe(false);
+    expect(button(card, "Back")).toBeUndefined();
+  });
+
+  // Bug: the breadcrumb under the top row, so a phone gets two ways to say where it is and loses the height.
+  it("leaves the ancestor breadcrumb to the card", () => {
+    allLocationsRef.value = [{ id: "p1", name: "Brightwater", parent_id: null }];
+    const child = { ...existing, parent_id: "p1" } as Location;
+    expect(mountEditor(child, true).text()).toContain("Brightwater");
+    expect(mountEditor(child, true, undefined, true).text()).not.toContain("Brightwater");
+    allLocationsRef.value = [];
+  });
+
+  it("names the place in the top row as it is typed", async () => {
+    const wrapper = mountEditor(existing, true, undefined, true);
+    (wrapper.vm as unknown as { name: string }).name = "The Keep";
+    await wrapper.vm.$nextTick();
+    expect(wrapper.get("[data-testid=writing-bar]").text()).toContain("The Keep");
   });
 });

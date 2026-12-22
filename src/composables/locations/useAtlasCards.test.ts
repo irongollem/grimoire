@@ -13,12 +13,12 @@ vi.mock("@/composables/useBreakpoint", async () => {
   return { useBelow: () => r(m.belowLg), useIsBarNav: () => r(m.barNav) };
 });
 
-function cards(options: { width?: number; tab?: AtlasTab } = {}) {
+function cards(options: { width?: number; tab?: AtlasTab; sheetPx?: () => number; hasDetails?: () => boolean } = {}) {
   const width = ref(options.width ?? 1440);
   const editing = ref(false);
   const scope = effectScope();
   const tab = ref<AtlasTab>(options.tab ?? "places");
-  const made = scope.run(() => useAtlasCards({ width: () => width.value, tab: () => tab.value, editing: () => editing.value }))!;
+  const made = scope.run(() => useAtlasCards({ width: () => width.value, tab: () => tab.value, editing: () => editing.value, sheetPx: options.sheetPx, hasDetails: options.hasDetails }))!;
   return { ...made, width, editing, tab };
 }
 const open = () => {
@@ -103,6 +103,23 @@ describe("useAtlasCards", () => {
     m.dock.value = true;
     await nextTick();
     expect(open()).toEqual({ places: true, details: true });
-    expect(c.free.value).toEqual({ top: 12, right: 12, bottom: 12, left: 12 });
+    expect(c.free.value).toMatchObject({ right: 12, left: 12 });
+  });
+
+  // Bug: the map aimed at the middle of the whole screen, so the selected place sits behind the sheet (frames 17, 18).
+  it("aims the phone's map above the sheet, under the crumb row", () => {
+    m.belowLg = true;
+    expect(cards({ width: 390, sheetPx: () => 269 }).free.value).toEqual({ top: 56, right: 12, bottom: 281, left: 12 });
+  });
+
+  // Bug: room kept for a sheet that is not there when there is no place to read.
+  it("keeps no room for a sheet while there is no place for it to be about", () => {
+    m.belowLg = true;
+    expect(cards({ width: 390, sheetPx: () => 269, hasDetails: () => false }).free.value.bottom).toBe(12);
+  });
+
+  // Bug: the sheet's room taken from a desk's map, where the cards float beside it.
+  it("ignores the sheet on a desk", () => {
+    expect(cards({ sheetPx: () => 269 }).free.value.bottom).toBe(12);
   });
 });

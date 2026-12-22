@@ -8,6 +8,12 @@ vi.mock("@/composables/locations/useLocationJourney", () => ({
   useLocationJourney: () => ({ distance: ref(given.journey?.distance ?? null), time: ref(given.journey?.time ?? null) }),
 }));
 
+// happy-dom lays nothing out, so the chip's measured size is given.
+vi.mock("@vueuse/core", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@vueuse/core")>();
+  return { ...actual, useElementSize: () => ({ width: ref(110), height: ref(28), stop: () => {} }) };
+});
+
 import MapRouteLine from "./MapRouteLine.vue";
 
 const make = (scale = 1) => mount(MapRouteLine, { props: { from: { x: 0.2, y: 0.4 }, to: { x: 0.6, y: 0.6 }, partyPlaceId: "a", destinationId: "b", scale } });
@@ -37,5 +43,18 @@ describe("MapRouteLine", () => {
     const wrapper = make(2);
     expect(wrapper.get("[data-testid=map-route-slip]").attributes("style")).toContain("scale(0.5)");
     expect(wrapper.get("[data-testid=map-route-line]").classes()).toContain("pointer-events-none");
+  });
+
+  // Bug: the chip cut at the screen's edge on a phone, where the line's middle sits near the free rect's side.
+  it("slides the chip back inside the free rect, and leaves one that fits alone", () => {
+    given.journey = { distance: { value: 14, unit: "mi" }, time: { days: 0, hours: 5 } };
+    const keep = { x: 12, y: 56, width: 366, height: 400 };
+    const at = (x: number) => mount(MapRouteLine, {
+      props: { from: { x: 0.2, y: 0.4 }, to: { x: 0.6, y: 0.6 }, partyPlaceId: "a", destinationId: "b", scale: 1, keep, toFrame: () => ({ x, y: 200 }) },
+    }).get("[data-testid=map-route-slip]").attributes("style");
+    expect(at(200)).toContain("translate(0px, 0px)");
+    // 378 is the free rect's right edge, the chip is 110 wide: its middle may not pass 323.
+    expect(at(370)).toContain("translate(-47px, 0px)");
+    expect(at(20)).toContain("translate(47px, 0px)");
   });
 });

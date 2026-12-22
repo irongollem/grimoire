@@ -10,8 +10,9 @@
       data-slip
       data-pan-lock
       data-testid="map-route-slip"
+      ref="chip"
       class="pointer-events-auto absolute bg-card"
-      :style="{ left: `${((from.x + to.x) / 2) * 100}%`, top: `${((from.y + to.y) / 2) * 100}%`, transform: `translate(-50%, -50%) scale(${1 / scale})` }"
+      :style="{ left: `${mid.x * 100}%`, top: `${mid.y * 100}%`, transform: `translate(${nudge.x / scale}px, ${nudge.y / scale}px) translate(-50%, -50%) scale(${1 / scale})` }"
     >
       <AppButton
         variant="ghost"
@@ -28,14 +29,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, useTemplateRef } from "vue";
+import { useElementSize } from "@vueuse/core";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { useLocationJourney } from "@/composables/locations/useLocationJourney";
+import { keepInside } from "@/lib/locations/keepInside";
 import { formatDistance } from "@/lib/locations/mapScale";
+import type { Point, Rect } from "@/lib/locations/mapPose";
 import { formatTravelTime } from "@/rules/travelPace";
 import type { MapPin } from "@/types/location.types";
 
-const { from, to, partyPlaceId, destinationId, scale } = defineProps<{
+const { from, to, partyPlaceId, destinationId, scale, toFrame = null, keep = null } = defineProps<{
   /** The party marker's pin and the selected pin: the two ends. */
   from: Pick<MapPin, "x" | "y">;
   to: Pick<MapPin, "x" | "y">;
@@ -43,10 +47,23 @@ const { from, to, partyPlaceId, destinationId, scale } = defineProps<{
   destinationId: string;
   /** The frame's zoom, so the slip keeps its size. */
   scale: number;
+  /** Where an image fraction is in the frame's own pixels (reads the pan and zoom, so a pan moves the chip's keep). */
+  toFrame?: ((at: Point) => Point | null) | null;
+  /** The part of the frame the chip must stay inside: the free rect, in the frame's own pixels. */
+  keep?: Rect | null;
 }>();
 const emit = defineEmits<{ open: [] }>();
 
 // The same numbers as the Travel tab's sentence: one computation. With no known distance there is no line.
 const { distance, time } = useLocationJourney({ destinationId: () => destinationId, partyAtId: () => partyPlaceId });
 const label = computed(() => (distance.value && time.value ? `${formatDistance(distance.value.value, distance.value.unit)} · ${formatTravelTime(time.value)}` : null));
+const mid = computed(() => ({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }));
+const chip = useTemplateRef<HTMLElement>("chip");
+const { width, height } = useElementSize(chip);
+/** The chip rides the line's middle, and slides along its own rect's edge rather than past it (frame 29, at 390). */
+const nudge = computed<Point>(() => {
+  const centre = toFrame?.(mid.value);
+  if (!centre || !keep || width.value === 0) return { x: 0, y: 0 };
+  return keepInside(centre, { width: width.value / 2, height: height.value / 2 }, keep);
+});
 </script>

@@ -9,13 +9,14 @@
       <AppButton
         v-if="row.hasChildren"
         variant="ghost"
-        size="icon-xs"
-        :icon="expanded ? IconChevronDown : IconChevronRight"
-        :aria-label="`${expanded ? 'Collapse' : 'Expand'} ${row.loc.name}`"
-        :aria-expanded="expanded"
+        :size="drill ? 'icon-sm' : 'icon-xs'"
+        :class="drill && 'h-11 w-9'"
+        :icon="expanded && !drill ? IconChevronDown : IconChevronRight"
+        :aria-label="drill ? `Show places inside ${row.loc.name}` : `${expanded ? 'Collapse' : 'Expand'} ${row.loc.name}`"
+        :aria-expanded="drill ? undefined : expanded"
         @click="$emit('toggle', row.loc.id)"
       />
-      <span v-else class="w-5 shrink-0" aria-hidden="true" />
+      <span v-else class="shrink-0" :class="drill ? 'w-9' : 'w-5'" aria-hidden="true" />
     </template>
 
     <AppButton
@@ -24,6 +25,7 @@
       block
       :active="selected"
       class="min-w-0 justify-start gap-2 rounded-md px-2 hover:bg-muted"
+      :class="drill && 'min-h-11'"
       @click="$emit('select', row.loc.id)"
       @pointerenter="prefetchLocation(row.loc.id)"
       @focus="prefetchLocation(row.loc.id)"
@@ -85,6 +87,7 @@ const {
   showExpander = true,
   windowIds,
   partyPlaceId = null,
+  drill = false,
 } = defineProps<{
   row: AtlasRow;
   expanded: boolean;
@@ -99,6 +102,11 @@ const {
   windowIds: ReadonlySet<string>;
   /** The place the party is in (the campaign's `current_location_id`); its row carries a "party" chip. The player's tree passes none. */
   partyPlaceId?: string | null;
+  /**
+   * The phone's one-level list (frame 19): the chevron goes into the place rather than unfolding it in line, and
+   * both targets are thumb sized.
+   */
+  drill?: boolean;
 }>();
 
 defineEmits<{ toggle: [id: string]; select: [id: string] }>();

@@ -197,7 +197,18 @@ export function regionOrigin(
   imageNaturalWidth: number,
   imageNaturalHeight: number,
 ): string {
-  if (!cells.length) return CENTRE_ORIGIN;
+  const at = regionCentroid(cells, calibration, imageNaturalWidth, imageNaturalHeight);
+  return at ? `${pct(at.x)}% ${pct(at.y)}%` : CENTRE_ORIGIN;
+}
+
+/** The same centroid as an image-fraction point, for aiming the map at a room; null for a region with no cells. */
+export function regionCentroid(
+  cells: readonly CellKey[],
+  calibration: GridCalibration,
+  imageNaturalWidth: number,
+  imageNaturalHeight: number,
+): Point | null {
+  if (!cells.length) return null;
   let sumX = 0;
   let sumY = 0;
   for (const cell of cells) {
@@ -205,7 +216,7 @@ export function regionOrigin(
     sumX += rect.x + rect.w / 2;
     sumY += rect.y + rect.h / 2;
   }
-  return `${pct(sumX / cells.length)}% ${pct(sumY / cells.length)}%`;
+  return { x: sumX / cells.length, y: sumY / cells.length };
 }
 
 /**

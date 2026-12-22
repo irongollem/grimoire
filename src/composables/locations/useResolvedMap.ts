@@ -45,7 +45,10 @@ export function useResolvedMap(place: MaybeRefOrGetter<Location | null>) {
     return resolveMap(of, above.value, hasChildren);
   });
 
-  const hostId = computed(() => (resolved.value?.kind === "borrowed" ? resolved.value.hostId : null));
+  const hostId = computed(() => {
+    const at = resolved.value;
+    return at?.kind === "borrowed" || at?.kind === "plan" ? at.hostId : null;
+  });
   const { data: hostRow } = useLocation(hostId);
 
   /** The row whose map is on screen. Null on the stand-in, and until a borrowed map's row is read. */
@@ -58,6 +61,9 @@ export function useResolvedMap(place: MaybeRefOrGetter<Location | null>) {
 
   const stack = computed<MapStack>(() => (resolved.value?.kind === "standin" ? standInStack() : buildMapStack(map.shown.value)));
 
+  /** The room of the site's plan this place is, to be lit (frame 27). */
+  const litRoomId = computed(() => (resolved.value?.kind === "plan" ? resolved.value.litRoomId : null));
+
   /** From the pins as shown, so a window as the host lights the right spot. */
   const lit = computed<Lit>(() => {
     const of = toValue(place);
@@ -67,7 +73,7 @@ export function useResolvedMap(place: MaybeRefOrGetter<Location | null>) {
     // Until the host's row (and, for a window, the map it looks at) is here, the rows above are what is known.
     if (!host || !above.value || (map.window.value && !map.host.value)) return at.lit;
     const between = above.value.slice(0, above.value.findIndex((row) => row.id === host.id));
-    return litOn(of, host, between, map.pins.value);
+    return litOn(of, between, map.pins.value);
   });
 
   /** Puts this place's pin on the map it is borrowing, or moves it there. */
@@ -90,5 +96,5 @@ export function useResolvedMap(place: MaybeRefOrGetter<Location | null>) {
     await map.writePins(mine ? pins.map((pin) => (pin === mine ? placed : pin)) : [...pins, placed]);
   }
 
-  return { resolved, mapPlace, map, stack, lit, putPin, error };
+  return { resolved, mapPlace, map, stack, lit, litRoomId, putPin, error };
 }
