@@ -13,7 +13,7 @@
         :brush="brush"
         :canvas="canvas"
         :view="preview.result.value.view"
-        :strokes="preview.recipe.value.town.strokes"
+        :strokes="painted"
         :disabled="locked"
       />
       <MapDrawLayer
@@ -170,7 +170,8 @@ import { useRollTools } from "@/mapwright/composables/useRollTools";
 import { useTownHandoff } from "@/mapwright/composables/useTownHandoff";
 import { useTownPreview } from "@/mapwright/composables/useTownPreview";
 import { parentFor, type MadePlaceType, type PlaceTarget } from "@/mapwright/lib/place/madePlace";
-import { TOWN_BRUSH } from "@/mapwright/lib/brush/palettes";
+import { TOWN_BRUSH, TOWN_PAINT } from "@/mapwright/lib/brush/palettes";
+import { paintOf, splitPaint } from "@/mapwright/lib/brush/scars";
 import { momentAt, timelineOf } from "@/mapwright/lib/townYears";
 import { cutLoose, followLand, sameGround, shapedLine } from "@/mapwright/lib/place/handoff";
 import { pinNote, pinsAsNow } from "@/mapwright/lib/place/pins";
@@ -194,10 +195,12 @@ const canvas = computed(() => shell.value?.canvas ?? null);
 /** The map letters no child place, made or about to be: the picture is the players' (#1460). */
 const unlettered = () => [...roll.unlettered.value, ...pins.made.value.map((place) => place.name)];
 const preview = useTownPreview(() => canvas.value, unlettered);
+/** Ground and harm as the one list the brush works on. */
+const painted = computed(() => (preview.recipe.value ? paintOf(preview.recipe.value) : []));
 const brush = useMapBrush({
-  palette: TOWN_BRUSH,
-  strokes: () => preview.recipe.value?.town.strokes ?? [],
-  commit: (strokes) => preview.change({ strokes }, "final"),
+  palette: TOWN_PAINT,
+  strokes: () => painted.value,
+  commit: (next) => preview.paint(splitPaint(next)),
   newId: () => crypto.randomUUID(),
 });
 const draw = useMapDraw({
@@ -336,7 +339,11 @@ function forgetMarks() {
   asking.value = null;
 }
 
-const keyOf = (recipe: PlaceRecipe, units: string) => JSON.stringify([storedRecipe(recipe), units]);
+/** `scars` apart, since a harm deleted and undone comes back as the recipe's last field. */
+function keyOf(recipe: PlaceRecipe, units: string) {
+  const { scars, ...rest } = storedRecipe(recipe);
+  return JSON.stringify([rest, scars, units]);
+}
 
 function settlementAbove(from: Location, byId: ReadonlyMap<string, LocationSummary>): LocationType | null {
   const seen = new Set<string>();

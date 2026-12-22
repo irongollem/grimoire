@@ -58,7 +58,7 @@
   </div>
 </template>
 
-<script setup lang="ts" generic="K extends StrokeKind">
+<script setup lang="ts" generic="K extends PaintKind">
 /** The brush's small toolbar on the Roll a map screen (#1456), and its keys. `useMapBrush` holds the rules. */
 import { computed, useId } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
@@ -69,7 +69,7 @@ import { IconDelete, IconUndo } from "@/lib/icons";
 import type { MapBrush } from "@/mapwright/composables/useMapBrush";
 import { brushKind } from "@/mapwright/lib/brush/palettes";
 import type { MapUnits } from "@/mapwright/public/ink";
-import type { StrokeKind } from "@/mapwright/public/types";
+import type { PaintKind } from "@/mapwright/public/types";
 import type { BrushRegionMode } from "@/types/dungeonMap.types";
 
 const { brush, units, disabled = false } = defineProps<{

@@ -14,7 +14,7 @@ import type { Moment } from "@/mapwright/lib/townYears";
 import type { PlaceTarget } from "@/mapwright/lib/place/madePlace";
 import type { PlaceRecipe } from "@/mapwright/public/placeRecipe";
 import type { TownLock, TownRecipe } from "@/mapwright/public/town";
-import type { Point, View } from "@/mapwright/public/types";
+import type { Point, Scar, Stroke, TownStrokeKind, View } from "@/mapwright/public/types";
 
 /** What can change about a recipe without growing the town again. */
 export type RecipeFinish = Partial<Pick<PlaceRecipe, "hand" | "paint" | "culture" | "decline" | "declineCause" | "founded" | "growth" | "declineSince">> & {
@@ -92,11 +92,33 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null, unlettere
   function change(patch: Partial<TownRecipe>, quality: InkQuality = "final") {
     if (!recipe.value) return;
     // A mark on the map keeps the framing the DM is aiming at; anything else frames on the town again.
-    const marked = "strokes" in patch || "locks" in patch || "pins" in patch || "drawn" in patch;
-    held = marked ? (held ?? result.value?.view ?? null) : null;
+    if ("locks" in patch || "pins" in patch || "drawn" in patch) holdFrame();
+    else held = null;
     past = null;
     recipe.value = { ...recipe.value, town: { ...recipe.value.town, ...patch } };
     void draw(quality);
+  }
+
+  /** A mark on the map keeps the framing the DM is aiming at. */
+  function holdFrame() {
+    held ??= result.value?.view ?? null;
+  }
+
+  /**
+   * What the brush leaves behind: the ground, which grows the town, and the harm over it, which only the ink reads.
+   * With the same ground `town` stays the object it was, so a painted harm is a redraw and never a regrowth.
+   */
+  function paint({ strokes, scars }: { strokes: Stroke<TownStrokeKind>[]; scars: Scar[] }) {
+    const of = recipe.value;
+    if (!of) return;
+    holdFrame();
+    past = null;
+    const same = strokes.length === of.town.strokes.length && strokes.every((stroke, i) => stroke === of.town.strokes[i]);
+    const next: PlaceRecipe = { ...of, town: same ? of.town : { ...of.town, strokes }, scars };
+    // No harm is no field, as the parser reads it back: an empty list would read as an unkept change.
+    if (scars.length === 0) delete next.scars;
+    recipe.value = next;
+    void draw("final");
   }
 
   /** Puts another recipe in place of the one being tried (the ground it stands on changed), framed on the town. */
@@ -184,5 +206,5 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null, unlettere
     });
   }
 
-  return { recipe, units, result, busy, sketching, failure, open, close, draw, change, reshape, restyle, look, release, setUnits, reroll, takeLock, hitAt, cutAt, closeUp, png };
+  return { recipe, units, result, busy, sketching, failure, open, close, draw, change, paint, reshape, restyle, look, release, setUnits, reroll, takeLock, hitAt, cutAt, closeUp, png };
 }
