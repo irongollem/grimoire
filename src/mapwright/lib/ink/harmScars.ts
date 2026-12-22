@@ -8,7 +8,9 @@ import type { Point, Scar } from "@/mapwright/public/types";
 /** Metres: the longest piece, unless the strokes are so long that they would make more than `MOST_PIECES`. */
 const PIECE = 64;
 const MOST_PIECES = 120_000;
-const LEAF = 6; /** Room in a sort key for a piece's own number: more than the most pieces there can be. */ const INDEXES = 2 ** 20;
+const LEAF = 6;
+/** Room in a sort key for a piece's own number: more than the most pieces there can be. */
+const INDEXES = 1_048_576;
 /** Numbers per piece: its two ends, then its stroke's radius. */
 const WIDE = 5;
 /** Numbers per node: its box, then the widest radius under it. */
