@@ -15,9 +15,12 @@ CREATE FUNCTION private.shared_window(p_recipe jsonb, p_host_url text, p_host_re
       and jsonb_typeof(p_recipe -> 'shared' -> 'host') = 'string'
       and p_recipe -> 'shared' ->> 'host' = nullif(substring(p_host_url from '[^/]*$'), '')
       and p_recipe -> 'shared' -> 'window' = p_recipe -> 'window'
-      and jsonb_typeof(p_host_recipe -> 'keptView' -> 'cx') = 'number'
-      and jsonb_typeof(p_host_recipe -> 'keptView' -> 'cy') = 'number'
-      and jsonb_typeof(p_host_recipe -> 'keptView' -> 'width') = 'number'
+      and private.bounded_number(p_recipe -> 'window' -> 'cx') is not null
+      and private.bounded_number(p_recipe -> 'window' -> 'cy') is not null
+      and private.bounded_number(p_recipe -> 'window' -> 'width') > 0
+      and private.bounded_number(p_host_recipe -> 'keptView' -> 'cx') is not null
+      and private.bounded_number(p_host_recipe -> 'keptView' -> 'cy') is not null
+      and private.bounded_number(p_host_recipe -> 'keptView' -> 'width') > 0
     then p_recipe -> 'shared'
   end
 $_$;

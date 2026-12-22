@@ -70,13 +70,13 @@ begin
                       'layer_url', l.map_layer_url,
                       'layer_calibration', l.map_layer_calibration,
                       'plan_size', l.plan_size,
-                      'scale', case when l.map_recipe ->> 'maker' = 'window' then w.sw -> 'scale' else l.map_scale end) end,
+                      'scale', case when l.map_recipe ->> 'maker' = 'window' and l.map_url is null then w.sw -> 'scale' else l.map_scale end) end,
              -- Only with a shared map, and no pin for a place the book does not hold (#1460).
              'pins', case when l.is_map_shared then coalesce((
                       select jsonb_agg(pin)
                         from jsonb_array_elements(case
                                when w.sw is not null then private.window_pins(h.map_pins, h.map_recipe -> 'keptView', l.map_recipe -> 'window', l.id)
-                               when l.map_recipe ->> 'maker' = 'window' then '[]'::jsonb
+                               when l.map_recipe ->> 'maker' = 'window' and l.map_url is null then '[]'::jsonb
                                when jsonb_typeof(l.map_pins) = 'array' then l.map_pins
                                else '[]'::jsonb end) pin
                        where pin->'visible_to_players' = 'true'::jsonb
@@ -91,8 +91,9 @@ begin
       into v_places
       from public.locations l
       left join tree on tree.id = l.id
-      left join public.locations h on h.id = tree.host and l.map_recipe ->> 'maker' = 'window'
-      cross join lateral (select private.shared_window(l.map_recipe, h.map_url, h.map_recipe) as sw) w
+      left join public.locations h on h.id = tree.host and l.map_recipe ->> 'maker' = 'window' and l.map_url is null
+      -- offset 0: flattened, the function would run again for every use of w.sw.
+      cross join lateral (select private.shared_window(l.map_recipe, h.map_url, h.map_recipe) as sw offset 0) w
      where l.campaign_id = p_campaign_id
        and private.open_book_takes(p_campaign_id, 'location', l.id,
              l.audience = 'party', v_book.include_shared);

@@ -5,7 +5,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(36);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 values
@@ -166,7 +166,74 @@ select is((select count(*)::int from book where p::text like '%hosta%'), 0, 'and
 
 reset role;
 
--- The file is let go by the row's own triggers.
+-- A window with a picture of its own: picture, scale and pins all come from the window itself.
+update public.locations set map_url = 'http://127.0.0.1:54321/storage/v1/object/public/location-images/u/own.webp',
+  map_recipe = (select recipe from win), map_scale = '{"unit":"mi","distance":9,"a":{"x":0,"y":0.5},"b":{"x":1,"y":0.5}}',
+  map_pins = '[{"child_location_id":"13560000-0000-4000-8000-000000000061","x":0.2,"y":0.3,"visible_to_players":true}]'
+  where id = '13560000-0000-4000-8000-000000000060';
+-- The upload of a picture drops a recipe left unchanged, so it is put back beside the picture.
+update public.locations set map_recipe = (select recipe from win) where id = '13560000-0000-4000-8000-000000000060';
+set local role authenticated;
+select pg_temp.as_user('13560000-0000-4000-8000-000000000002');
+select is(
+  (select format('%s|%s|%s', right(s.map_url, 8), s.map_scale ->> 'distance', pg_temp.pins(s.map_pins)) from pg_temp.seen('13560000-0000-4000-8000-000000000060') s),
+  'own.webp|9|61 0.200000 0.300000', 'a window with a picture of its own shows that picture, its scale and its pins');
+reset role;
+update public.locations set map_url = null, map_pins = '[]', map_scale = null where id = '13560000-0000-4000-8000-000000000060';
+update public.locations set map_recipe = (select recipe from win) where id = '13560000-0000-4000-8000-000000000060';
+
+-- Numbers that would overflow, underflow or divide by zero, each written by hand: neither read may raise. A bad
+-- window or sheet shows nothing; a bad pin is skipped and the rest stand.
+create function pg_temp.reads(p_window text, p_view text, p_pin text) returns text language plpgsql as $$
+declare
+  w constant uuid := '13560000-0000-4000-8000-000000000060';
+  h constant uuid := '13560000-0000-4000-8000-000000000050';
+  frame jsonb := coalesce(p_window::jsonb, (select recipe -> 'window' from win));
+  seen public.locations;
+  book jsonb;
+begin
+  update public.locations set map_recipe = jsonb_set(jsonb_set((select recipe from win), '{window}', frame), '{shared,window}', frame)
+    where id = w;
+  update public.locations set
+    map_recipe = jsonb_set(map_recipe, '{keptView}', coalesce(p_view, '{"cx":0,"cy":0,"width":1000}')::jsonb),
+    map_pins = jsonb_build_array(
+      jsonb_build_object('child_location_id', '13560000-0000-4000-8000-000000000061', 'x', 0.6, 'y', 0.5, 'visible_to_players', true))
+      || coalesce(jsonb_build_array(p_pin::jsonb), '[]'::jsonb)
+    where id = h;
+  perform pg_temp.as_user('13560000-0000-4000-8000-000000000002');
+  select * into seen from pg_temp.seen(w::text);
+  perform pg_temp.as_user('13560000-0000-4000-8000-000000000001');
+  select p into book from jsonb_array_elements(public.preview_open_book('13560000-0000-4000-8000-000000000010') -> 'places') p
+    where p ->> 'id' = w::text;
+  return format('%s|%s|%s', seen.map_url is not null, pg_temp.pins(seen.map_pins), pg_temp.pins(book -> 'pins'));
+exception when others then
+  return 'raised: ' || sqlerrm;
+end $$;
+
+select is(pg_temp.reads('{"cx":1e400,"cy":0,"width":500}', null, null), 'f||', 'a window centre past every float shows nothing');
+select is(pg_temp.reads('{"cx":100,"cy":0,"width":1e-400}', null, null), 'f||', 'a window width that underflows shows nothing');
+select is(pg_temp.reads('{"cx":100,"cy":0,"width":1e-320}', null, null), 'f||', 'a window width too small to divide by shows nothing');
+select is(pg_temp.reads(null, '{"cx":0,"cy":0,"width":1e400}', null), 'f||', 'a sheet width past every float shows nothing');
+select is(pg_temp.reads(null, '{"cx":1e400,"cy":0,"width":1000}', null), 'f||', 'a sheet centre past every float shows nothing');
+select is(pg_temp.reads(null, '{"cx":0,"cy":0,"width":0}', null), 'f||', 'a sheet of no width shows nothing');
+select is(pg_temp.reads(null, '{"cx":0,"cy":0,"width":-1000}', null), 'f||', 'a sheet of negative width shows nothing');
+-- A window of no width cannot be stored, so the function is asked directly.
+select is(
+  private.shared_window(jsonb_set(jsonb_set((select recipe from win), '{window,width}', w), '{shared,window,width}', w),
+    'https://x/u/hosta.webp', '{"maker":"town","keptView":{"cx":0,"cy":0,"width":1000}}'),
+  null::jsonb, format('a window %s wide is no window', w))
+from (values ('0'::jsonb), ('-500'::jsonb)) v(w);
+select is(pg_temp.reads(null, null, p), 't|61 0.500000 0.500000|61 0.500000 0.500000', label)
+from (values
+  ('{"child_location_id":"13560000-0000-4000-8000-000000000065","x":1e400,"y":0.5,"visible_to_players":true}', 'a pin past every float is skipped'),
+  ('{"child_location_id":"13560000-0000-4000-8000-000000000065","x":1e400,"y":0.5,"visible_to_players":false}', 'a hidden pin past every float breaks nothing'),
+  ('{"child_location_id":"13560000-0000-4000-8000-000000000065","x":0.6,"y":1e-400,"visible_to_players":true}', 'a pin that underflows is skipped'),
+  ('{"child_location_id":"13560000-0000-4000-8000-000000000065","x":1e308,"y":0.5,"visible_to_players":true}', 'a pin that overflows in the arithmetic is skipped')
+) v(p, label);
+update public.locations set map_recipe = jsonb_set(map_recipe, '{keptView}', '{"cx":0,"cy":0,"width":1000}'), map_pins = '[]'
+  where id = '13560000-0000-4000-8000-000000000050';
+update public.locations set map_recipe = (select recipe from win) where id = '13560000-0000-4000-8000-000000000060';
+
 delete from private.storage_release_queue;
 update public.locations set map_recipe = jsonb_set(map_recipe, '{shared,url}', '"http://127.0.0.1:54321/storage/v1/object/public/location-images/u/winpic2.webp"')
   where id = '13560000-0000-4000-8000-000000000060';

@@ -18,8 +18,21 @@
 -- with no DM device open. The pins are the ancestor's inside the frame, worked out at read time. The recipe, the
 -- ancestor's picture and its id never go out. The file is released by the row's own release trigger.
 
--- The published picture of a window, or null when it is no longer one of this window on this map. Only ever used
--- affirmatively, so a missing key answers null and nothing is shown.
+-- A number of a recipe or a pin as the arithmetic below may take it: null for anything else, and for a number so
+-- large or so near zero that casting or working with it would raise. A DM's app never writes one; a row written by
+-- hand must not be able to break every player's read of the campaign.
+create function private.bounded_number(p jsonb) returns float8
+    language sql immutable set search_path = ''
+    as $$
+  select case when jsonb_typeof(p) = 'number' then
+    case when abs((p #>> '{}')::numeric) <= 1e9 and ((p #>> '{}')::numeric = 0 or abs((p #>> '{}')::numeric) >= 1e-9)
+      then (p #>> '{}')::float8 end
+  end
+$$;
+
+-- The published picture of a window, or null when it is no longer one of this window on this map. Null for a window
+-- or a sheet view that is not three bounded numbers with a positive width. Only ever used affirmatively, so a
+-- missing key answers null and nothing is shown.
 create function private.shared_window(p_recipe jsonb, p_host_url text, p_host_recipe jsonb) returns jsonb
     language sql immutable set search_path = ''
     as $$
@@ -30,44 +43,54 @@ create function private.shared_window(p_recipe jsonb, p_host_url text, p_host_re
       and jsonb_typeof(p_recipe -> 'shared' -> 'host') = 'string'
       and p_recipe -> 'shared' ->> 'host' = nullif(substring(p_host_url from '[^/]*$'), '')
       and p_recipe -> 'shared' -> 'window' = p_recipe -> 'window'
-      and jsonb_typeof(p_host_recipe -> 'keptView' -> 'cx') = 'number'
-      and jsonb_typeof(p_host_recipe -> 'keptView' -> 'cy') = 'number'
-      and jsonb_typeof(p_host_recipe -> 'keptView' -> 'width') = 'number'
+      and private.bounded_number(p_recipe -> 'window' -> 'cx') is not null
+      and private.bounded_number(p_recipe -> 'window' -> 'cy') is not null
+      and private.bounded_number(p_recipe -> 'window' -> 'width') > 0
+      and private.bounded_number(p_host_recipe -> 'keptView' -> 'cx') is not null
+      and private.bounded_number(p_host_recipe -> 'keptView' -> 'cy') is not null
+      and private.bounded_number(p_host_recipe -> 'keptView' -> 'width') > 0
     then p_recipe -> 'shared'
   end
 $$;
 
--- The ancestor's pins inside a window, as fractions of the window, its own pin left off. The same arithmetic as
--- windowPins (src/mapwright/public/window.ts), on a sheet SHEET_HEIGHT / SHEET_WIDTH = 1131 / 1600. p_sheet is the
--- view the ancestor's picture was kept with, p_window the frame; shared_window has checked both. A pin that is not
--- what the app writes is skipped and never raises.
+-- The ancestor's pins that players may see inside a window, as fractions of the window, its own pin left off. The
+-- same arithmetic as windowPins (src/mapwright/public/window.ts), on a sheet SHEET_HEIGHT / SHEET_WIDTH = 1131 / 1600.
+-- p_sheet is the view the ancestor's picture was kept with, p_window the frame; shared_window has checked both, so
+-- their numbers are bounded and the widths positive. A pin that is not what the app writes is skipped, never raised.
 create function private.window_pins(p_pins jsonb, p_sheet jsonb, p_window jsonb, p_self uuid) returns jsonb
     language sql immutable set search_path = ''
     as $$
-  with frame as (
-    select (p_sheet ->> 'cx')::float8 as sx, (p_sheet ->> 'cy')::float8 as sy, (p_sheet ->> 'width')::float8 as sw,
-           (p_window ->> 'cx')::float8 as wx, (p_window ->> 'cy')::float8 as wy, (p_window ->> 'width')::float8 as ww,
+  -- Materialized: inlined, private.bounded_number would run again for every use of its column, on every pin.
+  with frame as materialized (
+    select private.bounded_number(p_sheet -> 'cx') as sx, private.bounded_number(p_sheet -> 'cy') as sy,
+           private.bounded_number(p_sheet -> 'width') as sw, private.bounded_number(p_window -> 'cx') as wx,
+           private.bounded_number(p_window -> 'cy') as wy, private.bounded_number(p_window -> 'width') as ww,
            1131.0::float8 / 1600.0::float8 as tall
+  ),
+  -- Only the pins players may see are worked out.
+  shared as materialized (
+    select pins.pin, pins.ordinal
+    from jsonb_array_elements(case when jsonb_typeof(p_pins) = 'array' then p_pins else '[]'::jsonb end)
+         with ordinality as pins(pin, ordinal)
+    where pins.pin -> 'visible_to_players' = 'true'::jsonb
+      and pins.pin ->> 'child_location_id' is distinct from p_self::text
+  ),
+  numbers as materialized (
+    select s.pin, s.ordinal, private.bounded_number(s.pin -> 'x') as x, private.bounded_number(s.pin -> 'y') as y
+    from shared s
   ),
   moved as (
     select p.pin, p.ordinal,
            0.5 + (f.sx + (p.x - 0.5) * f.sw - f.wx) / f.ww as x,
            0.5 + (f.sy + (p.y - 0.5) * f.sw * f.tall - f.wy) / (f.ww * f.tall) as y
-    from frame f,
-    lateral (
-      select pins.pin, pins.ordinal,
-             case when jsonb_typeof(pins.pin -> 'x') = 'number' then (pins.pin ->> 'x')::float8 end as x,
-             case when jsonb_typeof(pins.pin -> 'y') = 'number' then (pins.pin ->> 'y')::float8 end as y
-      from jsonb_array_elements(case when jsonb_typeof(p_pins) = 'array' then p_pins else '[]'::jsonb end)
-           with ordinality as pins(pin, ordinal)
-    ) p
+    from frame f, numbers p
   )
   select coalesce(jsonb_agg(m.pin || jsonb_build_object('x', m.x, 'y', m.y) order by m.ordinal), '[]'::jsonb)
   from moved m
   where m.x between 0 and 1 and m.y between 0 and 1
-    and m.pin ->> 'child_location_id' is distinct from p_self::text
 $$;
 
+revoke execute on function private.bounded_number(jsonb) from public, anon, authenticated;
 revoke execute on function private.shared_window(jsonb, text, jsonb) from public, anon, authenticated;
 revoke execute on function private.window_pins(jsonb, jsonb, jsonb, uuid) from public, anon, authenticated;
 
@@ -141,7 +164,7 @@ begin
       from jsonb_array_elements(case
              -- A window's pins are its ancestor's inside the frame, and only with its published picture.
              when w.sw is not null then private.window_pins(h.map_pins, h.map_recipe -> 'keptView', l.map_recipe -> 'window', l.id)
-             when l.map_recipe ->> 'maker' = 'window' then '[]'::jsonb
+             when l.map_recipe ->> 'maker' = 'window' and l.map_url is null then '[]'::jsonb
              when jsonb_typeof(l.map_pins) = 'array' then l.map_pins
              else '[]'::jsonb end)
            with ordinality as pins(pin, ordinal)
@@ -176,7 +199,7 @@ begin
     null::text,                                                               -- demo_source (#912): a quota marker, nothing for players
     l.is_level and up.parent_id is not distinct from l.parent_id,             -- a floor only of the parent it really has
     case when not l.is_map_shared then null::jsonb                            -- map_scale (#932): travels with the map
-      when l.map_recipe ->> 'maker' = 'window' then w.sw -> 'scale' else l.map_scale end,
+      when l.map_recipe ->> 'maker' = 'window' and l.map_url is null then w.sw -> 'scale' else l.map_scale end,
     case when l.is_map_shared then l.map_live else null::jsonb end,           -- map_live (#1073): the live layer's snapshot, likewise
     case when l.is_map_shared then l.map_layer_stand_url else null::text end,      -- map_layer_stand_url (#1073): the Drawing's standing layer
     case when l.is_map_shared then l.map_layer_stand_live_url else null::text end, -- map_layer_stand_live_url (#1073): the same, less what sways
@@ -191,8 +214,9 @@ begin
   from locations l
   join mine on mine.campaign_id = l.campaign_id
   left join tree on tree.id = l.id
-  left join locations h on h.id = tree.host and l.map_recipe ->> 'maker' = 'window'
-  cross join lateral (select private.shared_window(l.map_recipe, h.map_url, h.map_recipe) as sw) w
+  left join locations h on h.id = tree.host and l.map_recipe ->> 'maker' = 'window' and l.map_url is null
+  -- offset 0: flattened, the function would run again for every use of w.sw.
+  cross join lateral (select private.shared_window(l.map_recipe, h.map_url, h.map_recipe) as sw offset 0) w
   -- parent_id (#1460): the nearest revealed place above. The exception is a read by id while a fight is on the parent
   -- (a room's battle map is on its site), which needs the real one.
   cross join lateral (
@@ -280,13 +304,13 @@ begin
                       'layer_url', l.map_layer_url,
                       'layer_calibration', l.map_layer_calibration,
                       'plan_size', l.plan_size,
-                      'scale', case when l.map_recipe ->> 'maker' = 'window' then w.sw -> 'scale' else l.map_scale end) end,
+                      'scale', case when l.map_recipe ->> 'maker' = 'window' and l.map_url is null then w.sw -> 'scale' else l.map_scale end) end,
              -- Only with a shared map, and no pin for a place the book does not hold (#1460).
              'pins', case when l.is_map_shared then coalesce((
                       select jsonb_agg(pin)
                         from jsonb_array_elements(case
                                when w.sw is not null then private.window_pins(h.map_pins, h.map_recipe -> 'keptView', l.map_recipe -> 'window', l.id)
-                               when l.map_recipe ->> 'maker' = 'window' then '[]'::jsonb
+                               when l.map_recipe ->> 'maker' = 'window' and l.map_url is null then '[]'::jsonb
                                when jsonb_typeof(l.map_pins) = 'array' then l.map_pins
                                else '[]'::jsonb end) pin
                        where pin->'visible_to_players' = 'true'::jsonb
@@ -301,8 +325,9 @@ begin
       into v_places
       from public.locations l
       left join tree on tree.id = l.id
-      left join public.locations h on h.id = tree.host and l.map_recipe ->> 'maker' = 'window'
-      cross join lateral (select private.shared_window(l.map_recipe, h.map_url, h.map_recipe) as sw) w
+      left join public.locations h on h.id = tree.host and l.map_recipe ->> 'maker' = 'window' and l.map_url is null
+      -- offset 0: flattened, the function would run again for every use of w.sw.
+      cross join lateral (select private.shared_window(l.map_recipe, h.map_url, h.map_recipe) as sw offset 0) w
      where l.campaign_id = p_campaign_id
        and private.open_book_takes(p_campaign_id, 'location', l.id,
              l.audience = 'party', v_book.include_shared);

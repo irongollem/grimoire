@@ -8,28 +8,34 @@ CREATE FUNCTION private.window_pins(p_pins jsonb, p_sheet jsonb, p_window jsonb,
     LANGUAGE sql IMMUTABLE
     SET search_path TO ''
     AS $$
-  with frame as (
-    select (p_sheet ->> 'cx')::float8 as sx, (p_sheet ->> 'cy')::float8 as sy, (p_sheet ->> 'width')::float8 as sw,
-           (p_window ->> 'cx')::float8 as wx, (p_window ->> 'cy')::float8 as wy, (p_window ->> 'width')::float8 as ww,
+  -- Materialized: inlined, private.bounded_number would run again for every use of its column, on every pin.
+  with frame as materialized (
+    select private.bounded_number(p_sheet -> 'cx') as sx, private.bounded_number(p_sheet -> 'cy') as sy,
+           private.bounded_number(p_sheet -> 'width') as sw, private.bounded_number(p_window -> 'cx') as wx,
+           private.bounded_number(p_window -> 'cy') as wy, private.bounded_number(p_window -> 'width') as ww,
            1131.0::float8 / 1600.0::float8 as tall
+  ),
+  -- Only the pins players may see are worked out.
+  shared as materialized (
+    select pins.pin, pins.ordinal
+    from jsonb_array_elements(case when jsonb_typeof(p_pins) = 'array' then p_pins else '[]'::jsonb end)
+         with ordinality as pins(pin, ordinal)
+    where pins.pin -> 'visible_to_players' = 'true'::jsonb
+      and pins.pin ->> 'child_location_id' is distinct from p_self::text
+  ),
+  numbers as materialized (
+    select s.pin, s.ordinal, private.bounded_number(s.pin -> 'x') as x, private.bounded_number(s.pin -> 'y') as y
+    from shared s
   ),
   moved as (
     select p.pin, p.ordinal,
            0.5 + (f.sx + (p.x - 0.5) * f.sw - f.wx) / f.ww as x,
            0.5 + (f.sy + (p.y - 0.5) * f.sw * f.tall - f.wy) / (f.ww * f.tall) as y
-    from frame f,
-    lateral (
-      select pins.pin, pins.ordinal,
-             case when jsonb_typeof(pins.pin -> 'x') = 'number' then (pins.pin ->> 'x')::float8 end as x,
-             case when jsonb_typeof(pins.pin -> 'y') = 'number' then (pins.pin ->> 'y')::float8 end as y
-      from jsonb_array_elements(case when jsonb_typeof(p_pins) = 'array' then p_pins else '[]'::jsonb end)
-           with ordinality as pins(pin, ordinal)
-    ) p
+    from frame f, numbers p
   )
   select coalesce(jsonb_agg(m.pin || jsonb_build_object('x', m.x, 'y', m.y) order by m.ordinal), '[]'::jsonb)
   from moved m
   where m.x between 0 and 1 and m.y between 0 and 1
-    and m.pin ->> 'child_location_id' is distinct from p_self::text
 $$;
 
 --
