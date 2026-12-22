@@ -155,7 +155,11 @@ function deeper(input: DrawInput, rect: Rect): void {
       dabs.push(blobPath(FIXED, keyAt(mx, my, 1), sheet.x(mx), sheet.y(my), r * 1.5, r * 0.5, 13));
     }
   }
-  if (dabs.length) brush.wash(shapeOf(dabs, true), { id: "flood:deep", pigment: "water", strength: 0.34, key: keyAt(0, 0, 612) });
+  if (dabs.length) {
+    brush.wash(shapeOf(dabs, true), { id: "flood:deep", pigment: "water", strength: 0.7, key: keyAt(0, 0, 612) });
+    // Water over water hardly shows; a breath of shade is what makes a dab read as depth.
+    brush.wash(shapeOf(dabs, true), { id: "flood:deep-shade", pigment: "shadow", strength: 0.11, key: keyAt(0, 0, 612) });
+  }
   const beds = town.water.flatMap(waterArea).filter((ring) => touches(rect, ring));
   if (beds.length) brush.wash(shapeOf(beds.map((ring) => sheet.ring(ring, 0)), true), { id: "flood:bed", pigment: "water", strength: 0.5, key: keyAt(0, 0, 613) });
 }
