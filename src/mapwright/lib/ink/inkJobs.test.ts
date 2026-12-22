@@ -108,6 +108,16 @@ describe("the ink runner and the towns it keeps", () => {
     built.mockRestore();
   });
 
+  it("redraws both layers when only the cause changes (bug: Frost picked after Ruined changed only the title plate)", async () => {
+    const built = vi.spyOn(sceneModule, "buildScene");
+    const { run } = visit(device());
+    const ruined = { ...job().options, decline: "ruined" as const };
+    await run(job({ options: ruined }));
+    await run(job({ options: { ...ruined, cause: "frost" } }));
+    expect(built.mock.calls[1][0].parts).toEqual({ base: true, ink: true });
+    built.mockRestore();
+  });
+
   it("reads a town grown on an earlier visit instead of growing it (bug: a reopen waits for the growing again)", async () => {
     const towns = device();
     const before = visit(towns);
