@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
+import { shallowRef } from "vue";
 import { usePlacePins } from "@/mapwright/composables/usePlacePins";
 import type { MadePlace } from "@/mapwright/lib/place/madePlace";
-import type { LandPinKind } from "@/mapwright/public/land";
+import type { InventedMark } from "@/mapwright/lib/land/edits";
+import type { LandEdit, LandPinKind } from "@/mapwright/public/land";
 import type { TownPinKind } from "@/mapwright/public/town";
 import type { Pin, Point, View } from "@/mapwright/public/types";
 import type { MapPin } from "@/types/location.types";
@@ -322,5 +324,128 @@ describe("marking what a place is on a land", () => {
     expect(now()).toEqual([]);
     tool.setKind("city");
     expect(now()).toEqual([{ id: "n1", kind: "city", x: 160_000, y: 0, locationId: "inn" }]);
+  });
+});
+
+describe("the places a land invented", () => {
+  const marks: InventedMark[] = [
+    { id: "s-1-1", kind: "settlement", at: [400, 0], name: "Harrow", tier: 1 },
+    { id: "r-5-5", kind: "ruin", at: [-300, 100], name: "Old Keep", tier: 0 },
+  ];
+  function land(rowPins: MapPin[] = []) {
+    // Reactive, as the recipe the screen holds them in is.
+    const held = shallowRef<LandEdit[]>([]);
+    let pins: Pin<LandPinKind>[] = [];
+    const tool = usePlacePins({
+      recipePins: () => pins,
+      rowPins: () => rowPins,
+      places: () => [{ id: "inn", name: "The Gull", location_type: "inn", image_url: null }],
+      storedView: () => VIEW,
+      view: () => VIEW,
+      commit: (next) => {
+        pins = next;
+      },
+      newId: () => "n1",
+      maxCoord: 20_000,
+      marks: () => marks,
+      edits: () => held.value,
+      commitEdits: (next) => {
+        held.value = next;
+      },
+    });
+    tool.on.value = true;
+    const drag = (...points: Point[]) => {
+      tool.begin(points[0], SLOP);
+      points.slice(1).forEach(tool.to);
+      tool.end();
+    };
+    return { tool, drag, edits: () => held.value, pins: () => pins };
+  }
+
+  it("takes a child's pin before an invented place under it", () => {
+    // Bug: the invented place's ring swallowing a tap meant for the child pin drawn on the same spot.
+    const { tool } = land([atlas]);
+    tool.begin([400, 0], SLOP);
+    expect(tool.chosen.value).toBe("mill");
+  });
+
+  it("picks an invented place where no pin is, and drags it into an edit that carries its name, tier and new place", () => {
+    // Bug: a drag of an invented place writing a pin (decision 7), or losing its name and tier.
+    const { tool, drag, edits, pins } = land();
+    drag([400, 0], [500, 50]);
+    expect(tool.chosen.value).toBe("s-1-1");
+    expect(edits()).toEqual([{ of: "s-1-1", name: "Harrow", tier: 1, at: [500, 50] }]);
+    expect(pins()).toEqual([]);
+  });
+
+  it("draws a dragged invented place at the finger, and a moved one where it was put", () => {
+    // Bug: the ring staying where the drag began until the land is drawn again.
+    const { tool, edits } = land();
+    tool.begin([400, 0], SLOP);
+    tool.to([500, 50]);
+    expect(tool.invented.value[0].at).toEqual([500, 50]);
+    tool.end();
+    expect(edits()).toHaveLength(1);
+    expect(tool.invented.value[0].at).toEqual([500, 50]);
+  });
+
+  it("writes nothing for a drag that ends where it began", () => {
+    // Bug: a wobble out of the slop and back recording a move to the spot it stood on.
+    const { drag, edits } = land();
+    drag([400, 0], [500, 0], [401, 1]);
+    expect(edits()).toEqual([]);
+  });
+
+  it("undoes a drag of an invented place on the same stack as the child pins", () => {
+    // Bug: an invented place's move that Undo cannot reach, or one that undoes a pin instead.
+    const { tool, drag, edits } = land([atlas]);
+    drag([-300, 100], [-250, 120]);
+    expect(edits()).toHaveLength(1);
+    expect(tool.canUndo.value).toBe(true);
+    tool.undo();
+    expect(edits()).toEqual([]);
+    expect(tool.canUndo.value).toBe(false);
+  });
+
+  it("takes an invented place off with a gone edit that carries nothing else, and Undo brings it back", () => {
+    // Bug: Remove on an invented place rewriting a pin, or leaving it standing.
+    const { tool, drag, edits } = land();
+    drag([-300, 100]);
+    tool.remove();
+    expect(edits()).toEqual([{ of: "r-5-5", gone: true }]);
+    expect(tool.invented.value.map((m) => m.id)).toEqual(["s-1-1"]);
+    expect(tool.chosen.value).toBeNull();
+    tool.undo();
+    expect(edits()).toEqual([]);
+  });
+
+  it("renames keeping where it was moved to, and writes nothing for an empty or unchanged name", () => {
+    // Bug: a rename dropping the move, or an emptied box wiping the name.
+    const { tool, drag, edits } = land();
+    drag([400, 0], [500, 50]);
+    tool.rename("Harrowgate");
+    expect(edits()).toEqual([{ of: "s-1-1", name: "Harrowgate", tier: 1, at: [500, 50] }]);
+    tool.rename("   ");
+    tool.rename("Harrowgate");
+    expect(edits()).toHaveLength(1);
+    tool.rename("x".repeat(200));
+    expect(edits()[0].name).toHaveLength(80);
+  });
+
+  it("does not drop a child place on the map when an invented one is chosen and the bare map is tapped", () => {
+    // Bug: the invented id handled as a child, so a tap beside it put a pin that names no place.
+    const { tool, drag, pins } = land();
+    drag([400, 0]);
+    drag([0, 800]);
+    expect(pins()).toEqual([]);
+    expect(tool.chosen.value).toBeNull();
+  });
+
+  it("offers no invented places to a town", () => {
+    // Bug: a town's tool gaining marks or edits from nothing.
+    const { tool } = setup();
+    expect(tool.invented.value).toEqual([]);
+    tool.rename("x");
+    expect(tool.canUndo.value).toBe(false);
   });
 });

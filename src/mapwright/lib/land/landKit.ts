@@ -7,6 +7,11 @@ export { heightAt } from "@/mapwright/lib/land/grid";
 import {
   DEFAULT_BROKEN,
   DEFAULT_GROWTH,
+  DEFAULT_REALMS,
+  DEFAULT_RUGGED,
+  DEFAULT_SETTLED,
+  DEFAULT_WET,
+  DEFAULT_WOODED,
   DEFAULT_LAND_CLIMATE,
   DEFAULT_LANDMASS,
   LAND_SHEET,
@@ -25,6 +30,12 @@ export function rolledLand(overrides: Partial<LandRecipe> = {}): LandRecipe {
     broken: DEFAULT_BROKEN,
     climate: { ...DEFAULT_LAND_CLIMATE },
     growth: DEFAULT_GROWTH,
+    settled: DEFAULT_SETTLED,
+    rugged: DEFAULT_RUGGED,
+    wet: DEFAULT_WET,
+    wooded: DEFAULT_WOODED,
+    realms: DEFAULT_REALMS,
+    edits: [],
     ...overrides,
   };
 }

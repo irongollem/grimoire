@@ -104,8 +104,16 @@
         <SegmentedControl :model-value="state.hand" :options="handOptions" block @update:model-value="(hand) => commit({ hand })" />
         <SegmentedControl :model-value="state.paint" :options="paintOptions" block @update:model-value="(paint) => commit({ paint })" />
         <SegmentedControl :model-value="state.culture" :options="cultureOptions" block @update:model-value="(culture) => commit({ culture })" />
-        <SegmentedControl v-if="!isLand" :model-value="state.decline" :options="declineOptions" block @update:model-value="(decline) => commit({ decline })" />
-        <template v-else>
+        <SegmentedControl :model-value="state.decline" :options="declineOptions" block @update:model-value="(decline) => commit({ decline })" />
+        <SegmentedControl
+          v-if="state.decline !== 'none'"
+          :model-value="state.cause ?? 'none'"
+          :options="causeOptions"
+          block
+          @update:model-value="(cause) => commit({ cause: cause === 'none' ? undefined : cause })"
+        />
+        <template v-if="isLand">
+          <SegmentedControl :model-value="String(state.realms)" :options="realmOptions" block @update:model-value="(realms) => commit({ realms: Number(realms) })" />
           <SegmentedControl :model-value="climateName" :options="climateOptions" block @update:model-value="pickClimate" />
           <SegmentedControl :model-value="state.zoning" :options="zoningOptions" block @update:model-value="(zoning) => commit({ zoning })" />
         </template>
@@ -155,9 +163,9 @@ import AppInput from "@/components/common/controls/AppInput.vue";
 import AppRange from "@/components/common/controls/AppRange.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
-import { CULTURES, DECLINES, HANDS, LIGHTS, PAINTS, SEASONS, SHEET_HEIGHT, SHEET_WIDTH, WATER_KINDS } from "@/mapwright/public/ink";
+import { CULTURES, DECLINES, DECLINE_CAUSES, HANDS, LIGHTS, PAINTS, SEASONS, SHEET_HEIGHT, SHEET_WIDTH, WATER_KINDS } from "@/mapwright/public/ink";
 import { createInkClient, InkSupersededError, type LandRenderResult, type RenderResult } from "@/mapwright/public/inkClient";
-import { LAND_CLIMATES, ZONINGS } from "@/mapwright/public/land";
+import { LAND_CLIMATES, MAX_REALMS, MIN_REALMS, ZONINGS } from "@/mapwright/public/land";
 import { SLIDER_STEPS, sliderAtSouls, soulsAtSlider } from "@/mapwright/lib/town/populationScale";
 import { landJobOf } from "@/mapwright/views/devLandJob";
 import {
@@ -183,6 +191,10 @@ const SLIDERS = [
 const LAND_SLIDERS = [
   { key: "landmass", label: "Landmass" },
   { key: "broken", label: "Broken" },
+  { key: "settled", label: "Settled" },
+  { key: "rugged", label: "Rugged" },
+  { key: "wet", label: "Wet" },
+  { key: "wooded", label: "Wooded" },
   { key: "growth", label: "Year" },
 ] as const;
 type SliderKey = (typeof SLIDERS)[number]["key"] | (typeof LAND_SLIDERS)[number]["key"];
@@ -193,6 +205,8 @@ const handOptions = options(HANDS);
 const paintOptions = options(PAINTS);
 const cultureOptions = options(CULTURES);
 const declineOptions = options(DECLINES);
+const causeOptions = options(["none", ...DECLINE_CAUSES] as const);
+const realmOptions = Array.from({ length: MAX_REALMS - MIN_REALMS + 1 }, (_, i) => ({ value: String(MIN_REALMS + i), label: String(MIN_REALMS + i) }));
 const lightOptions = options(LIGHTS);
 const seasonOptions = options(SEASONS);
 const waterOptions = options(WATER_KINDS);

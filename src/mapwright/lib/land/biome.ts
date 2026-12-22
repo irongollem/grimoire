@@ -2,6 +2,7 @@
  * What grows where: the biome from warmth and wetness, the way the canvas's `ground()` blends them, and what stands
  * on it. Pure functions of numbers, so the ink can colour at any zoom from the same two fields the grid holds.
  */
+import { NEUTRAL_DIALS, type Dials } from "@/mapwright/lib/land/params";
 import { BIOMES, type Biome } from "@/mapwright/public/land";
 
 /** Warmth below which the ground is ice, then cold (tundra, taiga), mild (steppe, grass), and hot from `HOT`. */
@@ -34,10 +35,10 @@ export function biomeOf(warmth: number, wetness: number, ridge: number, arid: nu
 }
 
 /** How likely a wood is: 1 when the ground is warm enough and wet enough, which the point's own cover then follows. */
-export function woodiness(warmth: number, wetness: number, ridge: number, heightAbove: number): number {
+export function woodiness(warmth: number, wetness: number, ridge: number, heightAbove: number, dials: Dials = NEUTRAL_DIALS): number {
   if (warmth <= 0.2 || ridge >= 0.27 || heightAbove <= 30) return 0;
   const need = warmth > 0.62 || warmth < 0.3 ? 0.6 : 0.555;
-  const t = 0.5 + (wetness - need) * 12;
+  const t = 0.5 + (wetness - (need - dials.woodShift)) * 12;
   return t < 0 ? 0 : t > 1 ? 1 : t;
 }
 

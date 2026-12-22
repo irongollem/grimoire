@@ -112,6 +112,10 @@ const pins = usePlacePins({
   commit: (next) => preview.change({ pins: next }, "final"),
   newId: () => crypto.randomUUID(),
   maxCoord: LAND_BRUSH.maxCoord,
+  // The places the land grew are edited here, as `LandEdit`s in the recipe, never as pins.
+  marks: () => preview.result.value?.marks ?? [],
+  edits: () => preview.recipe.value?.land.edits ?? [],
+  commitEdits: (edits) => preview.change({ edits }, "final"),
 });
 
 /** Null when there is nothing to look back on: no calendar year, or a land founded this year. */

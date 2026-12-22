@@ -98,7 +98,8 @@ export const SHEET_HEIGHT = 1131;
 
 /**
  * What a caller chooses about the drawing of a land (#1456, story 10): the town's choices that mean something on a
- * land, and the realm zoning. A decline is a town's way of speaking and has no part here.
+ * land, the realm zoning, and how far the land has fallen (M2b): ink only, so a settlement that falls is drawn as a
+ * ruin and the model never changes.
  */
 export interface LandInkOptions {
   hand: Hand;
@@ -106,6 +107,9 @@ export interface LandInkOptions {
   mood: Mood;
   culture: Culture;
   zoning: Zoning;
+  decline: Decline;
+  /** Why it fell; ignored while the decline is none. Absent is the plain decline. */
+  cause?: DeclineCause;
   units: MapUnits;
   labels: boolean;
   furniture: boolean;

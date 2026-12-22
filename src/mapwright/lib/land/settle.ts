@@ -4,6 +4,7 @@
  * are the canvas's at the default landmass and scale with the land's area; a position hash breaks ties and dates each
  * place (the capital earliest, then cities, towns, villages), so a land founded in order reads as one grown.
  */
+import { NEUTRAL_DIALS, type Dials } from "@/mapwright/lib/land/params";
 import { rand01 } from "@/mapwright/lib/hash";
 import { isLand, latticeOf, nodeOf, nodeX, nodeY, onSheet, SHEET_INSET } from "@/mapwright/lib/land/nodes";
 import { placeName } from "@/mapwright/lib/land/names";
@@ -52,11 +53,30 @@ export function landScale(grid: LandGrid): number {
   return landNodesOf(grid) / REFERENCE_LAND_NODES;
 }
 
-function countOf(tier: Tier, scale: number, pinnedCapitals: number): number {
-  if (tier.tier === 3) return pinnedCapitals > 0 || scale < 0.05 ? 0 : 1;
-  const scaled = Math.round(tier.count * scale);
-  // A land big enough to hold one has a city and a town, however the rounding falls.
-  return tier.tier >= 1 && scale >= 0.2 ? Math.max(1, scaled) : scaled;
+/** What the pins already are: they stand for settlements of their own and come off what is invented. */
+export interface Standing {
+  /** Pins that stand for a capital (tier 3), a city (tier 2) and a place of the campaign (a child, tier 1). */
+  capitals: number;
+  cities: number;
+  children: number;
+}
+
+/**
+ * How many of a tier are invented at the land's size and the Settled dial. The capital stays one however many people
+ * there are. A land big enough to hold one has a city and a town, however the rounding falls (at the default people
+ * the product is exact, so the counts are today's). The pins that stand for a city or a place of the campaign come
+ * off their own tier, and the places beyond the towns off the villages: the campaign's children first.
+ */
+function countOf(tier: Tier, scale: number, standing: Standing, dials: Dials): number {
+  if (tier.tier === 3) return standing.capitals > 0 || scale < 0.05 ? 0 : 1;
+  const fresh = (t: Tier): number => {
+    const scaled = Math.round(t.count * scale * dials.people);
+    return t.tier >= 1 && scale >= 0.2 ? Math.max(1, scaled) : scaled;
+  };
+  if (tier.tier === 2) return Math.max(0, fresh(tier) - standing.cities);
+  const towns = TIERS[2];
+  if (tier.tier === 1) return Math.max(0, fresh(tier) - standing.children);
+  return Math.max(0, fresh(tier) - Math.max(0, standing.children - fresh(towns)));
 }
 
 /** The most places founded at passes, and the room one keeps from a place already there (its relaxed floor is one node). */
@@ -124,11 +144,12 @@ export function settle(
   riverFlow: Float32Array,
   passes: readonly LandPass[],
   pinned: readonly PinnedSettlement[],
+  dials: Dials = NEUTRAL_DIALS,
 ): LandSettlement[] {
   const placed: LandSettlement[] = [];
   const taken = new Set<string>();
   const coastOf = new Map<number, boolean>();
-  const candidates = candidatesOf(grid, riverFlow, passes, seed);
+  const candidates = candidatesOf(grid, riverFlow, passes, seed, dials);
   for (const candidate of candidates) coastOf.set(candidate.index, candidate.coast);
 
   // Pins first: they outrank the seed, the sliders and the brush.
@@ -155,9 +176,15 @@ export function settle(
   }
 
   const scale = landScale(grid);
-  const pinnedCapitals = pinned.filter((p) => p.tier === 3).length;
+  const standing: Standing = {
+    capitals: pinned.filter((p) => p.tier === 3).length,
+    cities: pinned.filter((p) => p.tier === 2).length,
+    children: pinned.filter((p) => p.tier === 1 && p.pin.locationId !== undefined).length,
+  };
+  // Settled thins or crowds the land: places keep a little more or less room, by the square root of how many there are.
+  const room = Math.sqrt(dials.people);
   for (const tier of TIERS) {
-    const want = countOf(tier, scale, pinnedCapitals);
+    const want = countOf(tier, scale, standing, dials);
     if (want === 0) continue;
     const ranked = candidates
       .map((candidate): [number, Candidate] => [candidate.score * tier.scoreWeight + candidate.hash * tier.hashWeight, candidate])
@@ -169,10 +196,10 @@ export function settle(
       const y = nodeY(grid, candidate.index);
       let clear = true;
       for (const other of placed) {
-        const room = other.tier === tier.tier ? tier.apart : tier.apart * 0.75;
+        const apart = (other.tier === tier.tier ? tier.apart : tier.apart * 0.75) / room;
         const dx = other.x - x;
         const dy = other.y - y;
-        if (dx * dx + dy * dy < room * room) {
+        if (dx * dx + dy * dy < apart * apart) {
           clear = false;
           break;
         }

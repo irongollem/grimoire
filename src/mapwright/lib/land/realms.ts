@@ -4,6 +4,7 @@
  * than flat land), so a border follows a range or a river where there is one. Borders are the lines between the
  * land nodes two realms hold, chained and smoothed. A realm is lettered where it is widest.
  */
+import { NEUTRAL_DIALS, type Dials } from "@/mapwright/lib/land/params";
 import { flood } from "@/mapwright/lib/flood";
 import { chamfer } from "@/mapwright/lib/land/grid";
 import { realmName } from "@/mapwright/lib/land/names";
@@ -12,8 +13,6 @@ import { chaikin } from "@/mapwright/lib/polyline";
 import type { LandBorder, LandGrid, LandRealm, LandSettlement } from "@/mapwright/public/land";
 import type { Point, Seed } from "@/mapwright/public/types";
 
-/** The most realms a land has. */
-export const MAX_REALMS = 3;
 /** No realm stands before this year (the canvas's frame 09 draws none); a border waits for the later of its realms. */
 export const REALMS_FROM = 0.42;
 /** The share of the years left that a realm's founding spreads over, in the order its seat was founded. */
@@ -31,16 +30,19 @@ const FAR = 1e6;
 const RELAX_PASSES = 8;
 const RELAX_REACH = 0.7;
 
-/** The seats: every capital, then the cities farthest from the seats so far, up to `MAX_REALMS`. */
-export function seatsOf(settlements: readonly LandSettlement[]): LandSettlement[] {
+/**
+ * The seats: every capital, then the cities farthest from the seats so far, up to the realms dial, which is a ceiling
+ * (a land with fewer cities has fewer realms; one with none, because its capital and cities were taken off, has none).
+ */
+export function seatsOf(settlements: readonly LandSettlement[], dials: Dials = NEUTRAL_DIALS): LandSettlement[] {
   const reachable = settlements.filter((s) => !s.isolated);
-  const seats = reachable.filter((s) => s.tier === 3);
+  const seats = reachable.filter((s) => s.tier === 3).slice(0, dials.realms);
   if (seats.length === 0) {
-    const top = [...reachable].sort((a, b) => b.tier - a.tier || a.born - b.born || (a.id < b.id ? -1 : 1))[0];
+    const top = [...reachable].filter((s) => s.tier >= 2).sort((a, b) => b.tier - a.tier || a.born - b.born || (a.id < b.id ? -1 : 1))[0];
     if (top) seats.push(top);
   }
   const cities = reachable.filter((s) => s.tier === 2 && !seats.includes(s));
-  while (seats.length < MAX_REALMS && cities.length > 0) {
+  while (seats.length < dials.realms && cities.length > 0) {
     let pick = 0;
     let far = -1;
     cities.forEach((city, k) => {
@@ -227,9 +229,10 @@ export function realmsOf(
   seed: Seed,
   settlements: LandSettlement[],
   riverFlow: Float32Array,
+  dials: Dials = NEUTRAL_DIALS,
 ): Realms {
   if (settlements.length < 2) return { realms: [], borders: [] };
-  const seats = seatsOf(settlements);
+  const seats = seatsOf(settlements, dials);
   if (seats.length === 0) return { realms: [], borders: [] };
   holdLand(grid, seats, riverFlow);
   edgeOf(grid);

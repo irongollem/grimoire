@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
-import { landGroundWash } from "@/mapwright/lib/ink/land/landGroundWash";
+import { ZONE_TONES, landGroundWash } from "@/mapwright/lib/ink/land/landGroundWash";
 import { moodSpec } from "@/mapwright/lib/ink/moods";
 import { PAINT_SPECS } from "@/mapwright/lib/ink/paints";
 import { makeSheet } from "@/mapwright/lib/ink/sheet";
@@ -40,5 +40,19 @@ describe("a realm's tint in a region window", () => {
       }
     }
     expect(sharpest).toBeLessThan(6);
+  });
+});
+
+describe("the realms' tones", () => {
+  it("gives each of the five realms its own tone, the first four as they were", () => {
+    // Bug: the fifth realm sharing the first's colour, or a new tone moving a realm already drawn.
+    expect(ZONE_TONES).toHaveLength(5);
+    expect(new Set(ZONE_TONES.map((tone) => tone.join(","))).size).toBe(5);
+    expect(ZONE_TONES.slice(0, 4)).toEqual([
+      [188, 92, 80],
+      [196, 150, 56],
+      [78, 136, 140],
+      [140, 108, 150],
+    ]);
   });
 });

@@ -40,6 +40,8 @@ export function landOptions(of: LandMapRecipe, { units, name, sentence }: { unit
     mood: of.mood,
     culture: of.culture,
     zoning: of.zoning,
+    decline: of.decline,
+    ...(of.declineCause && { cause: of.declineCause }),
     units,
     labels: true,
     furniture: true,

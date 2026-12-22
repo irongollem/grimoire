@@ -33,6 +33,7 @@ const recipe: LandMapRecipe = {
   mood: DEFAULT_MOOD,
   culture: "human",
   zoning: "edges",
+  decline: "none",
   land: rolledLand(),
 };
 const reply = (width: number) => ({ bitmap: { width, height: 10, close: vi.fn() }, view: { cx: 0, cy: 0, width } });
@@ -140,6 +141,20 @@ describe("useLandPreview", () => {
     expect(job.recipe).toEqual(recipe.land);
   });
 
+  it("draws a fall without rolling the land again, with its cause, and the cause goes when it is cleared", () => {
+    // Bug: decline routed through `change`, so each step of the fall regenerates (and moves) the land; or a cleared cause left on.
+    const { preview } = host();
+    preview.open(recipe, opening);
+    preview.restyle({ decline: "ruined", declineCause: "frost" });
+    let job = ink.calls[ink.calls.length - 1].job;
+    expect(job.options).toMatchObject({ decline: "ruined", cause: "frost" });
+    expect(job.recipe).toEqual(recipe.land);
+    preview.restyle({ declineCause: undefined });
+    job = ink.calls[ink.calls.length - 1].job;
+    expect(job.options.decline).toBe("ruined");
+    expect(job.options).not.toHaveProperty("cause");
+  });
+
   it("opens on the view a kept picture was drawn with, and keeps a picture in its mood and units", async () => {
     // Bug: a reopened land framed on the whole sheet, or a kept picture drawn in the default mood.
     const { preview } = host();
@@ -209,5 +224,24 @@ describe("useLandPreview", () => {
     const { wrapper } = host();
     wrapper.unmount();
     expect(ink.dispose).toHaveBeenCalled();
+  });
+
+  it("drops the removals on a seed reroll and carries what the DM kept", () => {
+    // Bug: a place taken off the old land removing whatever the new seed grew at that id, or a rename lost.
+    const { preview } = host();
+    const land = { ...recipe.land, edits: [{ of: "s-1-1", gone: true as const }, { of: "r-2-2", name: "Old Keep" }] };
+    preview.open({ ...recipe, land }, opening);
+    preview.reroll();
+    expect(preview.recipe.value?.land.edits).toEqual([{ of: "r-2-2", name: "Old Keep" }]);
+    expect(preview.recipe.value?.land.seed).not.toBe(land.seed);
+  });
+
+  it("keeps the edits through any other change", () => {
+    // Bug: a slider move forgetting the DM's edits.
+    const { preview } = host();
+    const edits = [{ of: "s-1-1", gone: true as const }];
+    preview.open({ ...recipe, land: { ...recipe.land, edits } }, opening);
+    preview.change({ landmass: 0.3 });
+    expect(preview.recipe.value?.land.edits).toEqual(edits);
   });
 });

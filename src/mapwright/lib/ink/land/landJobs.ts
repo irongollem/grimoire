@@ -5,6 +5,7 @@
  */
 import { buildLandScene } from "@/mapwright/lib/ink/land/landScene";
 import { MAX_PIXELS } from "@/mapwright/lib/ink/pixels";
+import { inventedMarks, type InventedMark } from "@/mapwright/lib/land/edits";
 import { landHandoff, type HandoffSpot, type TownHandoff } from "@/mapwright/lib/land/handoff";
 import { renderScene, type LayerCache } from "@/mapwright/lib/ink/render";
 import type { InkEnv, InkPhase } from "@/mapwright/lib/ink/inkJobs";
@@ -50,6 +51,11 @@ export interface LandRenderResult {
   counts: InkScene["counts"];
   /** What the generator made, for the bench. */
   land: { settlements: number; roads: number; rivers: number; realms: number };
+  /**
+   * The settlements, passes and ruins the generator invented, by the id an edit names them by, for the Places tool to
+   * hit-test. Empty for a draft, whose coarser land has other ids. Plain data: it crosses the worker.
+   */
+  marks: InventedMark[];
   /** What the closer window holds; null when the view is the whole land. */
   detail: { lod: number; hamlets: number; tracks: number; fields: number; brooks: number } | null;
   fontsMissing: string[];
@@ -62,6 +68,11 @@ export interface LandHalf {
   run(job: LandRenderJob, onPhase?: (phase: InkPhase) => void): Promise<LandRenderResult>;
   /** Drops the kept lands and layers. */
   drop(): void;
+}
+
+/** A mark is named to be edited by name: a pass or a ruin the generator left unlettered is not offered. */
+function namedMarks(model: LandModel): InventedMark[] {
+  return inventedMarks(model).filter((mark) => mark.name !== "");
 }
 
 const STOPPED = "The renderer was stopped.";
@@ -121,6 +132,7 @@ export function createLandHalf(env: LandEnv, stopped: () => boolean): LandHalf {
         counts: { buildings: 0, standing: 0, ops: 0 },
         land: { settlements: model.settlements.length, roads: model.roads.length, rivers: model.rivers.length, realms: model.realms.length },
         detail: null,
+        marks: [],
         fontsMissing: [],
       };
     }
@@ -144,12 +156,12 @@ export function createLandHalf(env: LandEnv, stopped: () => boolean): LandHalf {
     const wanted = draft ? DRAFT_RATIO : job.pixelRatio;
     const ratio = Math.min(wanted, Math.sqrt(MAX_PIXELS / (size.width * size.height)));
 
-    // The year, the hand, the mood and the zoning change every layer; paint colours the base only; what is lettered
-    // or pinned cuts the ink only.
+    // The year, the hand, the mood and the zoning change every layer; paint colours the base only; what is lettered,
+    // pinned or fallen cuts the ink only.
     const drawn = [modelKey, full, recipe.growth, view, size, ratio, job.quality ?? "final", options.hand, options.mood, options.culture, options.zoning, fontsMissing];
     const next = {
       base: JSON.stringify([drawn, options.paint]),
-      ink: JSON.stringify([drawn, options.labels, options.furniture, options.units, options.pins, options.title]),
+      ink: JSON.stringify([drawn, options.labels, options.furniture, options.units, options.pins, options.title, options.decline, options.cause]),
     };
     if (next.base !== keys.base) cache.base = null;
     if (next.ink !== keys.ink) cache.ink = null;
@@ -195,6 +207,7 @@ export function createLandHalf(env: LandEnv, stopped: () => boolean): LandHalf {
           fields: detail.fields.length,
           brooks: detail.brooks.length,
         },
+        marks: full ? namedMarks(model) : [],
         fontsMissing,
       };
     } catch (error) {

@@ -5,6 +5,7 @@
  * Fields are drawn under the rivers and roads, tracks with the roads, hamlets with the places. A land with no detail
  * (the whole land, or a caller that made none) draws none of it.
  */
+import { falls } from "@/mapwright/lib/ink/decline";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import { drawRuns, roadRuns } from "@/mapwright/lib/ink/land/landRoads";
 import { FIELD_MOST, ownersOf, readable } from "@/mapwright/lib/ink/land/landFarmland";
@@ -55,6 +56,16 @@ export function hamletsIn(draw: LandDraw) {
   return (draw.detail?.hamlets ?? []).filter((h) => h.born <= growth && sheet.visible(h.x, h.y, 10 / sheet.k));
 }
 
+/** Whether a hamlet has fallen at the land's decline: an ordinary place by its id, the same deterministic answer as a village's. */
+export function hamletFalls(draw: LandDraw, h: { id: string }): boolean {
+  return falls(draw.options.decline, h.id, 0);
+}
+
+/** The hamlets of the view that have fallen: drawn as ruins by the settlements' pass, lettered in italic. */
+export function fallenHamlets(draw: LandDraw) {
+  return hamletsIn(draw).filter((h) => hamletFalls(draw, h));
+}
+
 /** The boxes of the hamlets, for the lettering to keep clear of. */
 export function hamletBoxes(draw: LandDraw): Box[] {
   const { sheet } = draw;
@@ -68,7 +79,7 @@ export function hamletBoxes(draw: LandDraw): Box[] {
 
 /** Hamlets: a few small houses on a pad, in the hand and culture of the sheet. */
 export function drawHamlets(draw: LandDraw, sink: OpSink): void {
-  const hamlets = hamletsIn(draw);
+  const hamlets = hamletsIn(draw).filter((h) => !hamletFalls(draw, h));
   if (hamlets.length === 0) return;
   const { sheet, brush, pen, hand } = draw;
   const scale = hamletSize(draw.view.width);

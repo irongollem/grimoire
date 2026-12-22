@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { countOf, laid, spied, viewAt } from "@/mapwright/lib/ink/land/landDrawKit";
-import { drawFields, drawHamlets, drawTracks, hamletBoxes } from "@/mapwright/lib/ink/land/landRegion";
+import { countOf, laid, optionsOf, spied, viewAt } from "@/mapwright/lib/ink/land/landDrawKit";
+import { drawSettlements } from "@/mapwright/lib/ink/land/landSettlements";
+import { drawFields, drawHamlets, drawTracks, hamletBoxes, hamletFalls } from "@/mapwright/lib/ink/land/landRegion";
 import { testLand } from "@/mapwright/lib/ink/land/landSceneKit";
 import type { LandSceneDetail } from "@/mapwright/lib/ink/land/landTypes";
 import { landDetail } from "@/mapwright/lib/land/detail";
@@ -52,6 +53,35 @@ describe("the region's hamlets", () => {
     expect(width(150_000)).toBeLessThan(width(90_000));
     expect(width(90_000)).toBeLessThan(width(50_000));
     expect(width(30_000)).toBe(width(20_000));
+  });
+});
+
+describe("the region's hamlets under decline", () => {
+  const many = Array.from({ length: 24 }, (_, i): LandSettlement => ({ ...hamlet(0.2), id: `h${i}`, x: hx + i * 90, y: hy + (i % 3) * 70 }));
+  const lay = (decline: "none" | "waning" | "abandoned", cause?: "frost") => {
+    const bare = { ...model, settlements: [], passes: [], ruins: [] };
+    const d = spied({ model: bare, view: near(30_000), detail: detailOf({ hamlets: many }), options: optionsOf({ decline, cause }) });
+    const ops = laid((sink) => drawSettlements(d.draw, sink));
+    return { d, ops };
+  };
+
+  it("fall by their id: more of them at each step, none standing as houses and ruin at once", () => {
+    // Bug: a decline that ruins the towns and leaves every hamlet of a close region standing and lit.
+    const none = lay("none").d;
+    const waning = lay("waning").d;
+    const gone = lay("abandoned").d;
+    expect(countOf(none.pen, "ruin")).toBe(0);
+    expect(countOf(gone.pen, "ruin")).toBeGreaterThan(countOf(waning.pen, "ruin"));
+    expect(countOf(gone.pen, "ruin")).toBe(many.filter((h) => hamletFalls(gone.draw, h)).length);
+    expect(countOf(gone.pen, "ruin")).toBeGreaterThan(12);
+    expect(countOf(gone.pen, "house")).toBeLessThan(countOf(none.pen, "house"));
+    for (const h of many) if (hamletFalls(waning.draw, h)) expect(hamletFalls(gone.draw, h)).toBe(true);
+  });
+
+  it("are drifted over under frost, and only under frost", () => {
+    // Bug: snow laid on a plain decline's ruins, or none on a frost one's.
+    const discs = (cause?: "frost") => lay("abandoned", cause).ops.ink?.filter((op) => op.t === "discs").length ?? 0;
+    expect(discs("frost")).toBeGreaterThan(discs());
   });
 });
 

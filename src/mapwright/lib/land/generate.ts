@@ -15,7 +15,8 @@ import { riverFlowOf } from "@/mapwright/lib/land/nodes";
 import { coastOf, shoalsOf } from "@/mapwright/lib/land/coast";
 import { passesOf } from "@/mapwright/lib/land/passes";
 import { pinnedPlaces } from "@/mapwright/lib/land/pins";
-import { BASE_LOD, LAND_GRID_RECT } from "@/mapwright/lib/land/params";
+import { applyEdits } from "@/mapwright/lib/land/edits";
+import { BASE_LOD, dialsOf, LAND_GRID_RECT } from "@/mapwright/lib/land/params";
 import { realmsOf } from "@/mapwright/lib/land/realms";
 import { drain, riversOf } from "@/mapwright/lib/land/rivers";
 import { roadsOf } from "@/mapwright/lib/land/roads";
@@ -32,17 +33,20 @@ export function generateLand(recipe: LandRecipe, lod = BASE_LOD): LandModel {
   breakStraights(grid, recipe.seed, recipe.strokes);
   // The bowls with no lake are cut through before anything reads a height.
   // A draft drains once and cuts nothing: the picture is gone at the next step.
-  const drainage = lod > BASE_LOD ? drain(grid, recipe.seed) : breach(grid, recipe.seed);
-  const rivers = riversOf(grid, drainage, recipe.seed);
-  const lakes = lakesOf(grid, drainage.basins, recipe.seed).sort((a, b) => b.nodes - a.nodes || (a.id < b.id ? -1 : 1));
+  const dials = dialsOf(recipe);
+  const drainage = lod > BASE_LOD ? drain(grid, recipe.seed, dials) : breach(grid, recipe.seed, dials);
+  const rivers = riversOf(grid, drainage, recipe.seed, dials);
+  const lakes = lakesOf(grid, drainage.basins, recipe.seed, dials).sort((a, b) => b.nodes - a.nodes || (a.id < b.id ? -1 : 1));
   const riverFlow = riverFlowOf(grid, rivers);
   // The people see the lakes as water: nobody settles, builds a road or holds a border on one. The ground itself is untouched.
   const dry = lakesAsWater(grid, drainage.basins);
   const pinned = pinnedPlaces(dry, recipe.pins);
   const passes = [...passesOf(dry, Math.round(PASSES_AT_REFERENCE * landScale(grid))), ...pinned.passes];
-  const settlements = settle(dry, recipe.seed, riverFlow, passes, pinned.settlements);
-  const roads = roadsOf(dry, recipe.seed, settlements, riverFlow, passes);
-  const { realms, borders } = realmsOf(dry, recipe.seed, settlements, riverFlow);
+  const settled = settle(dry, recipe.seed, riverFlow, passes, pinned.settlements, dials);
+  // The DM's edits come after the selection, which never hears of them, and before the roads and realms read the result.
+  const { settlements, passes: edited, ruins } = applyEdits(dry, recipe.seed, { settlements: settled, passes, ruins: pinned.ruins }, recipe.edits);
+  const roads = roadsOf(dry, recipe.seed, settlements, riverFlow, edited);
+  const { realms, borders } = realmsOf(dry, recipe.seed, settlements, riverFlow, dials);
   return {
     seed: recipe.seed,
     name: landName(recipe.seed),
@@ -57,7 +61,7 @@ export function generateLand(recipe: LandRecipe, lod = BASE_LOD): LandModel {
     realms,
     // A name is not lettered on the water of a lake (a wood's name where the wood is under water).
     features: featuresOf(grid, recipe.seed).filter((feature) => !inLake(lakes, feature.x, feature.y)),
-    passes,
-    ruins: pinned.ruins,
+    passes: edited,
+    ruins,
   };
 }

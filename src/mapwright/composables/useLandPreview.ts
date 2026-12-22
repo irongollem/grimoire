@@ -7,12 +7,13 @@
  * part of it, so the kept picture is always today's.
  */
 import { randomSeed } from "@/lib/utils";
+import type { LandRestyle } from "@/mapwright/components/LandMapPanel.vue";
 import { inkPixelRatio, useInkPreview, type InkOutput, type InkQuality, type Lens } from "@/mapwright/composables/useInkPreview";
-import { SHEET_HEIGHT, SHEET_WIDTH, type Culture, type MapUnits, type Mood, type Paint, type PickedHand } from "@/mapwright/public/ink";
+import { SHEET_HEIGHT, SHEET_WIDTH, type MapUnits } from "@/mapwright/public/ink";
 import { landOptions } from "@/mapwright/lib/place/inkOptions";
 import type { LandRenderResult } from "@/mapwright/public/inkClient";
 import type { LandMapRecipe } from "@/mapwright/public/landRecipe";
-import type { LandRecipe, Zoning } from "@/mapwright/public/land";
+import type { LandRecipe } from "@/mapwright/public/land";
 import type { View } from "@/mapwright/public/types";
 
 export interface LandOpening {
@@ -77,7 +78,8 @@ export function useLandPreview(canvas: () => HTMLCanvasElement | null) {
     void draw(quality);
   }
 
-  const restyle: (patch: { hand?: PickedHand; paint?: Paint; culture?: Culture; zoning?: Zoning; mood?: Partial<Mood> }) => void = ink.restyle;
+  /** A change of look, of border drawing or of fall: drawn again, never generated again. */
+  const restyle: (patch: LandRestyle) => void = ink.restyle;
 
   /** Looks at a window of the sheet; null shows the whole land again. */
   function frame(view: View | null, quality: InkQuality = "final") {
@@ -94,8 +96,11 @@ export function useLandPreview(canvas: () => HTMLCanvasElement | null) {
   }
 
   function reroll() {
+    // A removal is keyed to the old land: on the new seed its id names another place. What the DM kept (a name, a move)
+    // is a snapshot and is carried to the new land.
+    const edits = recipe.value?.land.edits.filter((edit) => edit.gone !== true);
     // Drawn outside the slice: nothing in src/mapwright reads entropy (`lib/determinism.test.ts`).
-    change({ seed: randomSeed() });
+    change({ seed: randomSeed(), ...(edits && { edits }) });
   }
 
   /** The sheet as it will be kept, with the recipe and the window it was drawn from. */
