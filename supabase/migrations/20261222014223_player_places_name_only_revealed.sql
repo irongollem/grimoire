@@ -585,3 +585,55 @@ begin
 end;
 $function$
 ;
+
+-- Books released before this keep the old snapshot, and with it the names of hidden places pinned on their maps, until
+-- the DM releases again. The same rule is applied to what they stored, read from the snapshot alone: a place is named
+-- only if that book holds it. Nothing else in a release changes (the maintainer's OK, 22 Dec 2026). A parent the book
+-- does not hold becomes null, not the nearest one above it: the tree as it stood at the release is not recorded.
+with cleaned as (
+  select r.id,
+         r.snapshot || jsonb_build_object('places', coalesce(places.kept, '[]'::jsonb))
+           || case when jsonb_typeof(r.snapshot->'folk') = 'array'
+                   then jsonb_build_object('folk', coalesce(folk.kept, '[]'::jsonb)) else '{}'::jsonb end as snapshot
+    from public.open_book_releases r
+    cross join lateral (
+      select jsonb_agg(
+               p.place
+               || case when p.place->>'parent_id' is not null and not p.parent_held
+                       then '{"parent_id": null, "is_level": false}'::jsonb else '{}'::jsonb end
+               || jsonb_build_object('pins', case when jsonb_typeof(p.place->'map') = 'object' then coalesce((
+                    select jsonb_agg(pin.value order by pin.ordinality)
+                      from jsonb_array_elements(case when jsonb_typeof(p.place->'pins') = 'array' then p.place->'pins' else '[]'::jsonb end)
+                           with ordinality pin
+                     where r.snapshot->'places' @> jsonb_build_array(jsonb_build_object('id', pin.value->'child_location_id'))),
+                    '[]'::jsonb) else '[]'::jsonb end)
+               order by p.ordinality) as kept
+        from (
+          select e.value as place, e.ordinality,
+                 r.snapshot->'places' @> jsonb_build_array(jsonb_build_object('id', e.value->'parent_id')) as parent_held
+            from jsonb_array_elements(r.snapshot->'places') with ordinality e
+        ) p
+    ) places
+    cross join lateral (
+      select jsonb_agg(
+               case when f.value->>'location_id' is not null
+                     and not r.snapshot->'places' @> jsonb_build_array(jsonb_build_object('id', f.value->'location_id'))
+                    then f.value || '{"location_id": null}'::jsonb else f.value end
+               order by f.ordinality) as kept
+        from jsonb_array_elements(case when jsonb_typeof(r.snapshot->'folk') = 'array' then r.snapshot->'folk' else '[]'::jsonb end)
+             with ordinality f
+    ) folk
+   where jsonb_typeof(r.snapshot->'places') = 'array'
+),
+changed as (
+  update public.open_book_releases r
+     set snapshot = c.snapshot
+    from cleaned c
+   where c.id = r.id and r.snapshot is distinct from c.snapshot
+  returning r.id
+)
+-- The open-book function's ETag is the release id and the book's updated_at, so an untouched book would go on answering
+-- 304 to every cache that holds the old text.
+update public.open_books b
+   set updated_at = now()
+ where b.live_release_id in (select id from changed);
