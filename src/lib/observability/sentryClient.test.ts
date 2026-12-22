@@ -108,6 +108,14 @@ describe("data collection (the privacy-policy claim, #644)", () => {
     expect(ignored("Cannot read properties of null")).toBe(false);
   });
 
+  // DUNGEON-GRIMOIRE-1T: session recovery refreshes and refetches a read refused for an expired token.
+  it("drops a read refused for an expired token, and only that", () => {
+    const { options } = start();
+    const hint = (message: string): EventHint => ({ originalException: { code: "PGRST303", message, details: null, hint: null } });
+    expect(options.beforeSend(errorEvent("callback"), hint("JWT expired"))).toBeNull();
+    expect(options.beforeSend(errorEvent("callback"), hint("JWT expired before the save"))).not.toBeNull();
+  });
+
   it("ignores Chrome's dropped connection, as it does Firefox's and Safari's", () => {
     const { options } = start();
     const ignored = (m: string) =>

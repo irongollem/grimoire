@@ -55,6 +55,11 @@ const IGNORED: (string | RegExp)[] = [
   // handled path, not the fault; the fault would be the 200 [] it replaced.
   /AnonymousReadError/,
   "Request blocked: the session is not usable yet",
+  // The same wake-up, one step later: a read sent on an access token that expired while the tab was frozen.
+  // PostgREST answers 401 PGRST303, `authAwareFetch` hands that to the session recovery in main.ts, which
+  // refreshes and refetches. The read is answered again; only the reader that saw the 401 reports it
+  // (DUNGEON-GRIMOIRE-1T, from an encounter re-read on a phone left asleep overnight).
+  /^JWT expired$/,
 ];
 
 const DENY_URLS: RegExp[] = [

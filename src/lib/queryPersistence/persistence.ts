@@ -65,8 +65,10 @@ const REFRESH_AFTER_MS = 24 * HOUR_MS;
  * 3: `origin_grants` carries the species' and subrace's speed (#911).
  * 4: a party member's `spell_slots` is the derived list, every entry with its `pool` and `recovery`, beside `spell_slots_used`, and
  *    `class_resources` is gone for `resources_used`, what is spent of each feature pool (#1323); `unspent_levels` and `level_choices` are computed from `level_grants`, never columns (#1298). A party member also carries `rule_effects`, what its table's custom rules do to it now (#911 wave 7); a read cached before it has none, which reads as no rule acting.
+ * 5: a session rhythm carries `skipped_dates`, which the schedule reads as an array (#1437). Raised late: a rhythm cached
+ *    before it crashed the player's home on its first paint (DUNGEON-GRIMOIRE-1S).
  */
-export const ROW_SHAPE = 4;
+export const ROW_SHAPE = 5;
 
 /** How a persisted key is trusted when it comes back from disk. See the header. */
 export type PersistClass = "static" | "live";

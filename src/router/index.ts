@@ -1,6 +1,6 @@
 import { watch } from "vue";
 import { START_LOCATION, type Router, type RouteLocationNormalized, type RouteLocationRaw } from "vue-router";
-import type { QueryClient } from "@tanstack/vue-query";
+import { isCancelledError, type QueryClient } from "@tanstack/vue-query";
 import type { CampaignRole } from "@/types/campaign.types";
 import { useAuthStore } from "@/stores/auth";
 import { useAppUiStore } from "@/stores/ui/app";
@@ -83,7 +83,9 @@ async function lensForNewDevice(
       return lensFromMemberships(memberships);
     } catch (error) {
       if (moot()) return undefined;
-      if (attempt === 0) reportHandledError(error, "router.lensForNewDevice");
+      // A cancel is the cache reset on a new identity stopping this read on purpose (`resetForNewIdentity`), not a
+      // fault: the retry below asks again as the new account (DUNGEON-GRIMOIRE-1R).
+      if (attempt === 0 && !isCancelledError(error)) reportHandledError(error, "router.lensForNewDevice");
       lensUnresolved.value = true;
       lensReadFailed.value = true;
     }

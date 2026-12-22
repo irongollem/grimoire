@@ -138,6 +138,19 @@ describe("CaptchaGate", () => {
     expect(mocks.report.mock.calls[0][2]).toEqual({ code: "300010" });
   });
 
+  // DUNGEON-GRIMOIRE-K: a login page left open was reported as a broken configuration.
+  it.each(["110600", "110620"])("reports a timed-out check (%s) only once a submit waits on it, and not as configuration", async (code) => {
+    const wrapper = await mountGate();
+    widget["error-callback"](code);
+    expect(mocks.report).not.toHaveBeenCalled();
+
+    const taken = wrapper.vm.take();
+    widget["error-callback"](code);
+    await expect(taken).rejects.toBeInstanceOf(CaptchaUnavailableError);
+    expect(mocks.report).toHaveBeenCalledTimes(1);
+    expect(mocks.report.mock.calls[0][0].message).toBe(`Turnstile error ${code}`);
+  });
+
   it("releases a stalled submit and resets the widget so a retry can succeed", async () => {
     vi.useFakeTimers();
     try {

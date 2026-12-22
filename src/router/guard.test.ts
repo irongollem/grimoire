@@ -7,6 +7,7 @@ import type { QueryClient } from "@tanstack/vue-query";
 import type { User } from "@supabase/supabase-js";
 import type { Campaign, CampaignMember } from "@/types/campaign.types";
 import { flushPromises } from "@vue/test-utils";
+import { CancelledError } from "@tanstack/vue-query";
 
 /**
  * The lens fence, wired (#847).
@@ -38,6 +39,11 @@ vi.mock("@/lib/supabase", () => ({
   setCachedUser: () => {},
 }));
 vi.mock("@/lib/themeRuntime", () => ({ setTheme: () => {}, setPlayerSeat: () => {} }));
+const { reportHandledError } = vi.hoisted(() => ({ reportHandledError: vi.fn() }));
+vi.mock("@/lib/observability/sentry", async (original) => ({
+  ...(await original<typeof import("@/lib/observability/sentry")>()),
+  reportHandledError,
+}));
 // The real one dynamically imports a shell .vue, which this has no use for.
 vi.mock("@/layouts/layoutLoader", () => ({ preloadLayout: async () => undefined }));
 
@@ -135,6 +141,7 @@ async function signedInDm(campaignId: string | null) {
 }
 
 beforeEach(() => {
+  reportHandledError.mockClear();
   localStorage.clear();
   fake.reset();
   setActivePinia(createPinia());
@@ -562,6 +569,30 @@ describe("who may be where", () => {
     expect(heldAtResolve).toBe(true);
     expect(lensUnresolved.value).toBe(false);
     expect(lensReadFailed.value).toBe(false);
+  });
+
+  // DUNGEON-GRIMOIRE-1R: a new identity's cache reset cancels the read on purpose, and the retry answers it.
+  it("reports a failed membership read, but not one the cache reset cancelled", async () => {
+    const { router, fetchQuery } = makeRouter([{ campaign_id: "c1", role: "player" }]);
+    fetchQuery.mockRejectedValueOnce(new CancelledError());
+    const auth = useAuthStore();
+    await auth.initialize();
+    auth.user = { id: "u1" } as User;
+
+    vi.useFakeTimers();
+    const landing = router.push("/npcs");
+    await vi.advanceTimersByTimeAsync(500);
+    await landing;
+    expect(router.currentRoute.value.name).toBe("play-home");
+    expect(reportHandledError).not.toHaveBeenCalled();
+
+    useAppUiStore().userMode = "";
+    fetchQuery.mockRejectedValueOnce(new Error("network down"));
+    const again = router.push("/account");
+    await vi.advanceTimersByTimeAsync(500);
+    await again;
+    vi.useRealTimers();
+    expect(reportHandledError).toHaveBeenCalledWith(expect.objectContaining({ message: "network down" }), "router.lensForNewDevice");
   });
 
   // Unknown is not "never chose": a failing read must neither send the account to /welcome nor guess a

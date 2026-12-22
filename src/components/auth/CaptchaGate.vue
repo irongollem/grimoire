@@ -91,13 +91,22 @@ function onToken(fresh: string) {
   if (waiters.length === 0) stopWatchingForStall();
 }
 
+// The meaning of a code is the code, not its 110 prefix, which covers both of
+// these (Cloudflare, "Client-side errors: error codes").
+/** Invalid site key, unknown site key, domain not authorized. */
+const MISCONFIGURED = new Set(["110100", "110110", "110200"]);
+/** The challenge, or the visitor's click on it, took too long. */
+const TIMED_OUT = new Set(["110600", "110620"]);
+
 function onError(code: string): boolean {
   token = null;
   // The refill after a token went out stops nobody: the visitor already got
   // through (DUNGEON-GRIMOIRE-K came from a refill ten seconds after a new
   // account signed in). Should they submit again, they wait on the next
-  // challenge, and its failure or stall is reported then.
-  const blocking = !handedOut || waiters.length > 0;
+  // challenge, and its failure or stall is reported then. A timed-out check
+  // is the same: Turnstile starts another by itself, so on a login page left
+  // open it stops nobody until a submit waits on it.
+  const blocking = waiters.length > 0 || (!handedOut && !TIMED_OUT.has(code));
   // A failed check stays on screen ("Verification failed", with Turnstile's
   // Troubleshoot link) after the interaction that preceded it has ended, so
   // the host goes back into the flow; out of it, the failure box sat on top
@@ -105,16 +114,15 @@ function onError(code: string): boolean {
   interactive.value = false;
   failed.value = true;
   rejectWaiters();
-  if (blocking) report(code.startsWith("110") ? `Turnstile configuration error ${code}` : `Turnstile error ${code}`, code);
+  if (blocking) report(MISCONFIGURED.has(code) ? `Turnstile configuration error ${code}` : `Turnstile error ${code}`, code);
   return true;
 }
 
 // Every failure is reported, because this widget stands in front of sign-in:
 // when it breaks, nobody gets past it, and a visitor stuck on it can tell us
-// nothing. The 110xxx family is configuration (a wrong site key, a hostname
-// missing from the widget's list), which fails every visitor and only we can
-// fix; the rest are usually one browser's trouble (a blocker, a privacy mode)
-// and are grouped per code, so a code that turns up everywhere stands out.
+// nothing. A configuration fault fails every visitor and only we can fix it;
+// the rest are usually one browser's trouble (a blocker, a privacy mode) and
+// are grouped per code, so a code that turns up everywhere stands out.
 // Once per code per page: Turnstile retries on its own and would otherwise
 // report the same failure every few seconds.
 const reported = new Set<string>();
