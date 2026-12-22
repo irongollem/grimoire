@@ -187,7 +187,7 @@ Drag a location to a new parent from its own editor's parent picker, or use the 
 
 Players get the same screen under **Atlas** in the Player Portal, read only: see [Player Portal: The Atlas](#player-portal-the-atlas). They see only places you have revealed to them. A place under one you have kept back is still there for them to reach.
 
-- **Pins on hidden places are not sent.** A pin you show to players reaches them only once they have been given the place it stands for. Point at or select such a pin and its note says so.
+- **Pins on hidden places are not sent.** A pin you show to players reaches them only once they have been given the place it stands for, and the Table screen shows it once the whole party has been given that place. Point at or select such a pin and its note says so.
 - **Names on a rolled map.** A kept town or land map leaves off the names of the places inside it, because players see that picture. A map kept before this may still letter a hidden place's name. The pin's note tells you when it does (it cannot check an older land map); choose **Change the rolled map…** and keep it again to take the name off.
 - **Your own pictures** show whatever is printed on them.
 

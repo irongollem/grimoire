@@ -40,7 +40,13 @@ const pin = (id: string, name: string, visible: boolean, x = 0.25, y = 0.5) => (
   visible_to_players: visible,
 });
 
+/** The pinned places, and who has been shown each. */
+const places = (audiences: Record<string, string>) =>
+  fake.seed("locations", Object.entries(audiences).map(([id, audience]) => ({ id, audience })));
+const names = (w: ReturnType<typeof mountPlace>) => w.findAll("[data-testid='plain-map-pin']").map((p) => p.text());
+
 function mountMap() {
+  places({ a: "party", b: "party" });
   h.place = {
     id: "s1",
     name: "Targos",
@@ -62,9 +68,17 @@ function mountPlace() {
 
 describe("MapTablePlainMap", () => {
   // Bug: a DM-only pin read out on the TV in front of the players.
-  it("shows only the pins shared with players", () => {
-    const names = mountMap().findAll("[data-testid='plain-map-pin']").map((p) => p.text());
-    expect(names).toEqual(["The Harbour"]);
+  it("shows only the pins shared with players", async () => {
+    const w = mountMap();
+    await vi.waitFor(() => expect(names(w)).toEqual(["The Harbour"]));
+  });
+
+  // Bug: a pin switched on for players names a place the DM has not revealed, on the TV.
+  it("leaves off a shared pin whose place the party has not been shown", async () => {
+    h.place = { ...(mountMap(), h.place as object), map_pins: [pin("a", "The Harbour", true), pin("v", "Hidden Vault", true), pin("m", "Nessa's Room", true)] };
+    places({ a: "party", v: "nobody", m: "members" });
+    const w = mountPlace();
+    await vi.waitFor(() => expect(names(w)).toEqual(["The Harbour"]));
   });
 
   // Bug: pins placed against the letterboxed screen drift off the image they mark.
@@ -74,6 +88,7 @@ describe("MapTablePlainMap", () => {
     Object.defineProperty(img.element, "naturalWidth", { value: 2000 });
     Object.defineProperty(img.element, "naturalHeight", { value: 1000 });
     await img.trigger("load");
+    await vi.waitFor(() => expect(names(w)).toEqual(["The Harbour"]));
     const frame = w.get("[data-testid='plain-map-frame']");
     expect(frame.attributes("style")).toContain("aspect-ratio: 2");
     const pinEl = frame.get("[data-testid='plain-map-pin']");
@@ -84,13 +99,14 @@ describe("MapTablePlainMap", () => {
   // Bug: a window has no columns of its own, so the TV stays black; or it shows the DM's drawing, hidden names and all.
   it("shows a window with the players' drawing and only their pins", async () => {
     fake.seed("locations", [{ ...windowTown, map_pins: [...windowTown.map_pins, { ...windowTown.map_pins[0], child_location_id: "den", child_name: "den", visible_to_players: false }] }]);
+    fake.seed("locations", [...fake.rows("locations"), ...["brightwater", "saltmarsh", "den"].map((id) => ({ id, audience: "party" }))]);
     h.place = quayWindow;
     h.draw.mockResolvedValue("blob:quay");
     const w = mountPlace();
     await vi.waitFor(() => expect(w.find("img").attributes("src")).toBe("blob:quay"));
     expect(h.draw).toHaveBeenCalledTimes(1);
     expect(h.draw).toHaveBeenCalledWith(expect.objectContaining({ sentence: "District", unlettered: ["Harmere", "Quay"] }));
-    expect(w.findAll("[data-testid='plain-map-pin']").map((p) => p.text())).toEqual(["brightwater", "saltmarsh"]);
+    await vi.waitFor(() => expect(names(w)).toEqual(["brightwater", "saltmarsh"]));
   });
 
   it("names the place as the party arrives", () => {
