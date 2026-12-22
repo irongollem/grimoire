@@ -120,6 +120,18 @@ describe("MapMarksLayer, on a map with no locks", () => {
   });
 });
 
+describe("MapMarksLayer, what is held", () => {
+  it("strokes the whole held stretch while the Lock is in hand, and not otherwise", async () => {
+    // Bug: a DM who cannot see what a ring holds, or lock-coloured lines left over the map under another tool.
+    const { wrapper, locks } = pane();
+    await wrapper.setProps({ held: [{ id: "h", lines: [[[0, 0], [10, 0]], [[0, 5], [10, 5]]] }] });
+    expect(wrapper.findAll('[data-held="h"] polyline')).toHaveLength(0);
+    locks.on.value = true;
+    await wrapper.vm.$nextTick();
+    expect(wrapper.findAll('[data-held="h"] polyline').map((p) => p.attributes("points"))).toEqual(["0,0 10,0", "0,5 10,5"]);
+  });
+});
+
 describe("MapMarksLayer, what was tapped", () => {
   it("outlines it", async () => {
     const { wrapper } = pane();

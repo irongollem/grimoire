@@ -13,10 +13,13 @@ interface RollTool {
 export function useRollTools({
   brush,
   pins,
+  locks,
   look,
 }: {
   brush: RollTool;
   pins: RollTool;
+  /** The town keeps its Lock among its own tools and leaves this out. */
+  locks?: RollTool;
   /** Draws the map as of `year`; null is today. */
   look: (year: number | null, quality: "draft" | "final") => void;
 }) {
@@ -33,6 +36,7 @@ export function useRollTools({
   watch(tool, (now) => {
     brush.on.value = now === "paint";
     pins.on.value = now === "places";
+    if (locks) locks.on.value = now === "lock";
     if (now && year.value !== null) lookAt(null);
   });
 
@@ -40,6 +44,7 @@ export function useRollTools({
   function forget() {
     brush.reset();
     pins.reset();
+    locks?.reset();
     year.value = null;
   }
 

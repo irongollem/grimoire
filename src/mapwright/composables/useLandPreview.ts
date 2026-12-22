@@ -8,13 +8,13 @@
  */
 import { randomSeed } from "@/lib/utils";
 import type { LandRestyle } from "@/mapwright/components/LandMapPanel.vue";
-import { inkPixelRatio, useInkPreview, type InkOutput, type InkQuality, type Lens } from "@/mapwright/composables/useInkPreview";
+import { inkPixelRatio, useInkPreview, type InkQuality, type Lens } from "@/mapwright/composables/useInkPreview";
 import { SHEET_HEIGHT, SHEET_WIDTH, type MapUnits } from "@/mapwright/public/ink";
 import { landOptions } from "@/mapwright/lib/place/inkOptions";
-import type { LandRenderResult } from "@/mapwright/public/inkClient";
+import type { LandRenderJob, LandRenderResult } from "@/mapwright/public/inkClient";
 import type { LandMapRecipe } from "@/mapwright/public/landRecipe";
-import type { LandRecipe } from "@/mapwright/public/land";
-import type { View } from "@/mapwright/public/types";
+import type { LandHold, LandRecipe } from "@/mapwright/public/land";
+import type { Point, View } from "@/mapwright/public/types";
 
 export interface LandOpening {
   /** The land's name as lettered on the map; null letters the one the generator gave it. */
@@ -37,9 +37,9 @@ export function useLandPreview(canvas: () => HTMLCanvasElement | null, unlettere
   const ink = useInkPreview<LandMapRecipe, LandRenderResult>(canvas, (client, of, output, quality): Promise<LandRenderResult> =>
     client.renderLand(job(of, output, quality)),
   );
-  const { recipe, units, result, busy, failure, draw, setUnits } = ink;
+  const { client, recipe, units, result, busy, failure, draw, setUnits } = ink;
 
-  function job(of: LandMapRecipe, output: InkOutput, quality: InkQuality) {
+  function job(of: LandMapRecipe, output: LandRenderJob["output"], quality: InkQuality) {
     // Keep always keeps today's land.
     const then = output === "bitmap" ? past : null;
     const through = output === "png" ? null : lens;
@@ -97,15 +97,25 @@ export function useLandPreview(canvas: () => HTMLCanvasElement | null, unlettere
   }
 
   function reroll() {
+    // A held stretch names a border of the old land, so none of them is carried.
     // A removal is keyed to the old land: on the new seed its id names another place. What the DM kept (a name, a move)
     // is a snapshot and is carried to the new land.
     const edits = recipe.value?.land.edits.filter((edit) => edit.gone !== true);
     // Drawn outside the slice: nothing in src/mapwright reads entropy (`lib/determinism.test.ts`).
-    change({ seed: randomSeed(), ...(edits && { edits }) });
+    change({ seed: randomSeed(), holds: [], ...(edits && { edits }) });
+  }
+
+  /** A hold on the border of today's land inside the ring; null when none runs there. Nothing is drawn or changed. */
+  async function takeHold(id: string, ring: Point[]): Promise<LandHold | null> {
+    const of = recipe.value;
+    if (!of) throw new Error("There is no map to lock yet.");
+    const answer = await client.renderLand({ ...job(of, "hold", "final"), hold: { id, ring } });
+    if (!answer.hold) throw new Error("That stretch of border could not be held.");
+    return answer.hold.found ? { id, ring } : null;
   }
 
   /** The sheet as it will be kept, with the recipe and the window it was drawn from. */
   const png = () => ink.png();
 
-  return { recipe, units, result, busy, failure, open, close, draw, change, restyle, frame, look, setUnits, reroll, png };
+  return { recipe, units, result, busy, failure, open, close, draw, change, restyle, frame, look, setUnits, reroll, takeHold, png };
 }

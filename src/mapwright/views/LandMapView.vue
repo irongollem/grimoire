@@ -19,6 +19,9 @@
       <MapMarksLayer
         v-if="preview.result.value"
         :pins="pins"
+        :locks="locks"
+        :lock-list="preview.recipe.value?.land.holds"
+        :held="preview.result.value.held"
         :canvas="canvas"
         :view="preview.result.value.view"
         :disabled="locked"
@@ -31,6 +34,7 @@
 
       <MapToolBar v-model="tool" :tools="LAND_TOOLS" :disabled="locked">
         <MapBrushBar v-if="tool === 'paint'" :brush="brush" :units="preview.units.value" :disabled="locked" />
+        <MapLockBar v-else-if="tool === 'lock'" :locks="locks" :copy="lockCopy" :disabled="locked" />
         <MapPlacesBar v-else-if="tool === 'places'" :pins="pins" :places="pins.places.value" :kinds="LAND_PIN_CHOICES" :tap-makes="false" :disabled="locked" />
       </MapToolBar>
 
@@ -61,6 +65,7 @@ import LandYearControl from "@/mapwright/components/LandYearControl.vue";
 import MakerSwitch from "@/mapwright/components/MakerSwitch.vue";
 import MapBrushBar from "@/mapwright/components/MapBrushBar.vue";
 import MapBrushLayer from "@/mapwright/components/MapBrushLayer.vue";
+import MapLockBar, { LAND_LOCK_COPY, LAND_LOCK_STILL } from "@/mapwright/components/MapLockBar.vue";
 import MapMarksLayer from "@/mapwright/components/MapMarksLayer.vue";
 import MapPlacesBar from "@/mapwright/components/MapPlacesBar.vue";
 import MapToolBar from "@/mapwright/components/MapToolBar.vue";
@@ -69,25 +74,27 @@ import WindowBanner from "@/mapwright/components/WindowBanner.vue";
 import { useKeepMap } from "@/mapwright/composables/useKeepMap";
 import { useLandPreview } from "@/mapwright/composables/useLandPreview";
 import { useMapBrush } from "@/mapwright/composables/useMapBrush";
+import { useMapLocks } from "@/mapwright/composables/useMapLocks";
 import { usePlaceCalendar } from "@/mapwright/composables/usePlaceCalendar";
 import { usePlacePins } from "@/mapwright/composables/usePlacePins";
 import { useRollSession, type Maker, type WindowSession } from "@/mapwright/composables/useRollSession";
 import { useRollTools } from "@/mapwright/composables/useRollTools";
 import { LAND_BRUSH } from "@/mapwright/lib/brush/palettes";
+import { LAND_RING } from "@/mapwright/lib/lock/lockRing";
 import { LAND_PIN_CHOICES } from "@/mapwright/lib/place/landPins";
 import { growthAt, landFounded } from "@/mapwright/lib/place/landYear";
 import { pinsAsNow } from "@/mapwright/lib/place/pins";
 import { startingLandRecipe } from "@/mapwright/lib/place/startingLandRecipe";
 import { scaleUnit, screenUnits } from "@/mapwright/lib/place/units";
-import type { LandRecipe } from "@/mapwright/public/land";
-import type { LandMapRecipe } from "@/mapwright/public/landRecipe";
+import { MAX_HOLDS, type LandHold, type LandRecipe } from "@/mapwright/public/land";
+import { isLandHold, type LandMapRecipe } from "@/mapwright/public/landRecipe";
 import { offersGeneratedMap, parseMapRecipe, storedRecipe } from "@/mapwright/public/placeRecipe";
 import type { Location } from "@/types/location.types";
 
 const { through } = defineProps<{ through?: WindowSession }>();
 defineEmits<{ maker: [maker: Maker] }>();
 
-const LAND_TOOLS = ["paint", "places"] as const;
+const LAND_TOOLS = ["paint", "lock", "places"] as const;
 
 const keeper = useKeepMap();
 const roll = useRollSession({ keeper, offers: offersGeneratedMap, through });
@@ -120,6 +127,22 @@ const pins = usePlacePins({
   commitEdits: (edits) => preview.change({ edits }, "final"),
 });
 
+const locks = useMapLocks<LandHold>({
+  locks: () => preview.recipe.value?.land.holds ?? [],
+  // The year is only looked at and the holds are what is being added to, so neither is a change of land.
+  town: () => JSON.stringify({ ...preview.recipe.value?.land, growth: 0, holds: [] }),
+  ready: () => !preview.busy.value && !preview.failure.value,
+  take: preview.takeHold,
+  isWhole: isLandHold,
+  ring: LAND_RING,
+  fits: (next) => next.length <= MAX_HOLDS,
+  commit: (holds) => preview.change({ holds }, "final"),
+  newId: () => crypto.randomUUID(),
+});
+const lockCopy = computed(() =>
+  preview.recipe.value?.land.contested ? LAND_LOCK_COPY : { ...LAND_LOCK_COPY, aside: LAND_LOCK_STILL },
+);
+
 /** Null when there is nothing to look back on: no calendar year, or a land founded this year. */
 const founded = computed(() => {
   if (today.value === null) return null;
@@ -129,6 +152,7 @@ const founded = computed(() => {
 const { tool, year, lookAt, forget } = useRollTools({
   brush,
   pins,
+  locks,
   look: (next, quality) =>
     preview.look(next === null || today.value === null || founded.value === null ? null : growthAt(next, founded.value, today.value), quality),
 });
@@ -139,6 +163,8 @@ function changeLand(patch: Partial<LandRecipe>) {
 }
 function reroll() {
   year.value = null;
+  // The Lock's Undo holds rings drawn on the land that is being replaced.
+  locks.reset();
   preview.reroll();
 }
 
@@ -170,6 +196,7 @@ const { frame, locked, keep, switchMaker, mayDrop } = roll.start({
   prepare,
   key: () => (preview.recipe.value ? keyOf(preview.recipe.value, preview.units.value) : null),
   pending: () => pins.removed.value.size > 0,
+  blocked: () => locks.pending.value,
   forget,
   leavePlace: () => (tool.value = null),
   preview,
