@@ -205,7 +205,7 @@ interface Boxed {
 }
 
 /** Even-odd over the water's rings, with their edges filed by band of y so a point reads only the edges that cross its row. */
-function waterTest(rings: readonly (readonly Point[])[]): (x: number, y: number) => boolean {
+export function waterTest(rings: readonly (readonly Point[])[]): (x: number, y: number) => boolean {
   const bands = new Map<number, number[]>();
   for (const ring of rings) {
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {

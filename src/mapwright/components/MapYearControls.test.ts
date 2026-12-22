@@ -135,7 +135,7 @@ describe("MapYearControls", () => {
       await wrapper.setProps({ recipe: { ...recipe, decline } });
       expect(causes().exists()).toBe(true);
     }
-    expect(causes().findAll("button").map((b) => b.text())).toEqual(["None", "Frost"]);
+    expect(causes().findAll("button").map((b) => b.text())).toEqual(["None", "Frost", "Fire", "Flood"]);
     expect(causes().get('[aria-pressed="true"]').text()).toBe("None");
     await press(wrapper, "Frost");
     await wrapper.setProps({ recipe: { ...recipe, decline: "ruined", declineCause: "frost" } });

@@ -118,6 +118,16 @@ describe("the ink runner and the towns it keeps", () => {
     built.mockRestore();
   });
 
+  it("redraws for a painted burn without growing the town again (bug: a stroke of fire waits for the growing, or is not drawn)", async () => {
+    const built = vi.spyOn(sceneModule, "buildScene");
+    const { run, generate } = visit(device());
+    await run(job());
+    await run(job({ options: { ...job().options, scars: [{ id: "b1", kind: "burned", paths: [[[0, 0], [40, 0]]], radius: 40 }] } }));
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(built.mock.calls[1][0].parts).toEqual({ base: true, ink: true });
+    built.mockRestore();
+  });
+
   it("reads a town grown on an earlier visit instead of growing it (bug: a reopen waits for the growing again)", async () => {
     const towns = device();
     const before = visit(towns);

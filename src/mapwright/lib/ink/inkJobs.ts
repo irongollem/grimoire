@@ -318,7 +318,7 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
     const ratio = Math.min(wanted, Math.sqrt(MAX_PIXELS / (size.width * size.height)));
 
     // Hand and mood change every layer; paint colours the base only; what is lettered or pinned cuts the ink only.
-    const drawn = [modelKey, siteName, t, view, size, ratio, job.quality ?? "final", options.hand, options.mood, options.culture, options.decline, options.cause, fontsMissing];
+    const drawn = [modelKey, siteName, t, view, size, ratio, job.quality ?? "final", options.hand, options.mood, options.culture, options.decline, options.cause, options.scars, fontsMissing];
     const next = {
       base: JSON.stringify([drawn, options.paint]),
       ink: JSON.stringify([drawn, options.labels, options.furniture, options.units, options.pins, options.title, options.unlettered]),

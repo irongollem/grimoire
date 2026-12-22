@@ -27,6 +27,7 @@ import { soulsSaid } from "@/mapwright/lib/townYears";
 import { populationAt, townAt } from "@/mapwright/lib/town/view";
 import { causeOf } from "@/mapwright/lib/ink/decline";
 import { coreOf } from "@/mapwright/lib/ink/declineCore";
+import { harmOf } from "@/mapwright/lib/ink/harm";
 import type { InkOptions } from "@/mapwright/public/ink";
 import type { TownModel } from "@/mapwright/public/town";
 import type { Seed, View } from "@/mapwright/public/types";
@@ -85,6 +86,8 @@ export function buildScene(input: SceneInput): InkScene {
   const elevation = hand.projection === "elevation";
   const town = momentFor(input, elevation);
   const cause = causeOf(options.decline, options.cause);
+  // From the whole model, not the culled town: a pan must not move the fire.
+  const harm = harmOf(model, t, options);
 
   const list = createOpList();
   const sink: OpSink = {
@@ -103,6 +106,7 @@ export function buildScene(input: SceneInput): InkScene {
     culture: options.culture,
     decline: options.decline,
     ...(cause && { cause, core: coreOf(model) }),
+    ...(harm && { harm }),
     pen: parts.ink ? createPen(hand, sheet) : nullPen,
     brush: parts.base ? createBrush(paint, mood, sheet) : nullBrush,
     furniture: proceduralFurniture,

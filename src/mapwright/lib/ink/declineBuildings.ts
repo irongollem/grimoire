@@ -12,7 +12,7 @@ import { shapeOf } from "@/mapwright/lib/ink/opList";
 import { cultureHouse, cultureOwns } from "@/mapwright/lib/ink/cultureStanding";
 import { frameOf, strokeOf, type HouseSpec, type Kit, type Standing } from "@/mapwright/lib/ink/standingFrame";
 import { frostCapElevation, frostCapPlan, frostOf, frostShellElevation, frostShellPlan, driftAt } from "@/mapwright/lib/ink/declineFrost";
-import { falls, fallsAt, GAP_HOLDS, type FallContext, type FallWhere, isIntact, RESISTANCE } from "@/mapwright/lib/ink/decline";
+import { falls, fallsAt, GAP_HOLDS, hurtOf, type FallContext, type FallWhere, isIntact, RESISTANCE } from "@/mapwright/lib/ink/decline";
 import type { Roofing } from "@/mapwright/lib/ink/inkRoofs";
 import type { Pen, PenStroke, Pigment, Weight } from "@/mapwright/lib/ink/types";
 import { lerp, quantise } from "@/mapwright/lib/town/params";
@@ -36,6 +36,18 @@ export const plain = (decline: Decline | undefined): boolean => !decline || isIn
  * and a few of those (the same `falls` asked once more, by another name) are shells already.
  */
 export function houseState(decline: Decline | undefined, id: string, where?: FallWhere): HouseState {
+  // Fire and flood first: a painted scar harms a town that has not declined at all.
+  switch (where && hurtOf(where.harm, id, where.at)) {
+    case "burned":
+      return "shell";
+    case "scorched":
+      return "patched";
+    case "drowned":
+      // While the town is only waning, or has not declined, the house stands whole in the water.
+      return decline === "ruined" || decline === "abandoned" ? "shell" : "whole";
+    case "awash":
+      return "whole";
+  }
   if (!decline || isIntact(decline)) return "whole";
   const fell = (key: string) => (where ? fallsAt(decline, where, key, RESISTANCE.house, where.at[0], where.at[1]) : falls(decline, key, RESISTANCE.house));
   if (!fell(id)) return "whole";
@@ -43,10 +55,10 @@ export function houseState(decline: Decline | undefined, id: string, where?: Fal
   return fell(`${id}:gone`) ? "shell" : "patched";
 }
 
-/** A house's `where`: the draw input's cause and core at the footprint's centroid; undefined without a cause, so the plain path is untouched. */
+/** A house's `where`: the draw input's cause, core and harm at the footprint's centroid; undefined without either, so the plain path is untouched. */
 export function houseWhere(ctx: FallContext, building: Building): FallWhere | undefined {
-  if (!ctx.cause) return undefined;
-  return { cause: ctx.cause, core: ctx.core, at: ringCentroid(building.parts[0].ring) };
+  if (!ctx.cause && !ctx.harm) return undefined;
+  return { cause: ctx.cause, core: ctx.core, harm: ctx.harm, at: ringCentroid(building.parts[0].ring) };
 }
 
 /**

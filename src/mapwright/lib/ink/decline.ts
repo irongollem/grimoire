@@ -7,7 +7,7 @@
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { quantise } from "@/mapwright/lib/town/params";
 import type { Decline, DeclineCause } from "@/mapwright/public/ink";
-import type { Point, Seed } from "@/mapwright/public/types";
+import type { Point, Rect, Seed } from "@/mapwright/public/types";
 
 /**
  * What falls is a choice about the THING (its id or its place), never about the recipe's seed: a reroll of the seed
@@ -54,7 +54,7 @@ export function roadFade(decline: Decline, cls: number): number {
  * With no cause (or no core) it is exactly `roadFade`.
  */
 export function roadFadeAt(decline: Decline, ctx: FallContext | undefined, cls: number, x: number, y: number): number {
-  if (!ctx?.cause || !ctx.core) return roadFade(decline, cls);
+  if (ctx?.cause !== "frost" || !ctx.core) return roadFade(decline, cls);
   const base = decline === "waning" ? ([0.3, 0.15, 0, 0][cls] ?? 0) : roadFade(decline, cls);
   return Math.min(1, base * (0.55 + 0.9 * reachOf(ctx.core, x, y)));
 }
@@ -82,10 +82,56 @@ export interface DeclineCore {
   mean: number;
 }
 
+/** What fire or flood has done to a house. */
+export type Hurt = "burned" | "scorched" | "drowned" | "awash";
+
+/**
+ * Where the town burned and how deep it flooded (built by `harmOf`, harm.ts). Absent everywhere unless the cause is
+ * fire or flood or the DM painted a scar, and then every layer draws as it did before either existed.
+ */
+export interface Harm {
+  readonly decline: Decline;
+  /** The decline's cause when it is fire or flood; absent for painted scars alone. */
+  readonly cause?: "fire" | "flood";
+  readonly fire: boolean;
+  readonly flood: boolean;
+  /** Under a cause, what multiplies the plain share of everything outside it, so the step's share is not passed. */
+  readonly rest: number;
+  /** 0..1: 0.5 and up burned, 0.25 and up scorched. */
+  burn(x: number, y: number): number;
+  /** Metres of water; 0 or less where dry. */
+  depth(x: number, y: number): number;
+  burnRings(rect: Rect, level: number): Point[][];
+  floodRings(rect: Rect): Point[][];
+}
+
 /** What a layer knows about the fall beyond the step: why, and where the heart is. Absent cause is the plain decline. */
 export interface FallContext {
   cause?: DeclineCause;
   core?: DeclineCore;
+  harm?: Harm;
+}
+
+/** Whether a layer that fire or flood touches draws as it always did: nothing fallen and nothing painted. */
+export const untouched = (input: { decline: Decline; harm?: Harm }): boolean => isIntact(input.decline) && !input.harm;
+
+const SPARE = stage("ink.decline.spare");
+
+/** Of the houses a fire reaches, the share that come through only scorched. */
+const SPARED = 0.07;
+
+/** What fire or flood has done to the house with this id at this place; undefined where neither reached it. */
+export function hurtOf(harm: Harm | undefined, id: string, at: Point): Hurt | undefined {
+  if (!harm) return undefined;
+  if (harm.fire) {
+    const burn = harm.burn(at[0], at[1]);
+    if (burn >= 0.5 && rand01(FIXED, SPARE, hashOf(id), 0) >= SPARED) return "burned";
+    if (burn >= 0.25) return "scorched";
+  }
+  if (!harm.flood) return undefined;
+  const depth = harm.depth(at[0], at[1]);
+  if (depth >= 1) return "drowned";
+  return depth > 0.1 ? "awash" : undefined;
 }
 
 /** The cause that applies: none when nothing has fallen, whatever was asked. Every layer asks this one function. */
@@ -103,6 +149,10 @@ function weightOf(cause: DeclineCause, reach: number): number {
   switch (cause) {
     case "frost":
       return 0.35 + 1.3 * reach;
+    // Fire and flood pick by place, through `Harm`; a weight here would pick twice.
+    case "fire":
+    case "flood":
+      return 1;
   }
 }
 
@@ -117,6 +167,8 @@ export const townShare = (decline: Decline, _cause?: DeclineCause): number => fa
  * share is scaled by the reach, capped so it never exceeds 1, and decided by the same hash of the id.
  */
 export function fallsAt(decline: Decline, ctx: FallContext | undefined, id: string, resistance: number, x: number, y: number): boolean {
+  // Under fire or flood what they did not reach falls evenly, by what is left of the step's share.
+  if (ctx?.harm?.cause) return !isIntact(decline) && rand01(FIXED, FALL, hashOf(id), 0) < fallenShare(decline, resistance) * ctx.harm.rest;
   const cause = ctx?.cause;
   if (!cause || !ctx.core) return falls(decline, id, resistance);
   if (isIntact(decline)) return false;
@@ -159,6 +211,8 @@ const LIT_SHARE: Record<Decline, number> = { none: 1, waning: 0.55, ruined: 0.25
  * a waning town has about half its lights and an abandoned one a few. Intact answers true without asking anything.
  */
 export function stillLit(decline: Decline, id: string, where?: FallWhere): boolean {
+  // Burned or flooded is dark, whatever the decline is.
+  if (where && hurtOf(where.harm, id, where.at)) return false;
   if (!decline || isIntact(decline)) return true;
   if (where ? fallsAt(decline, where, id, RESISTANCE.house, where.at[0], where.at[1]) : falls(decline, id, RESISTANCE.house)) return false;
   return rand01(FIXED, LIT, hashOf(id), 0) < LIT_SHARE[decline];
