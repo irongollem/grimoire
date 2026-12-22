@@ -10,9 +10,10 @@ import { moodSpec } from "@/mapwright/lib/ink/moods";
 import { createOpList, spyPen } from "@/mapwright/lib/ink/opList";
 import { makeSheet } from "@/mapwright/lib/ink/sheet";
 import { TEST_SEED, TEST_VIEW } from "@/mapwright/lib/ink/testTown";
-import type { Brush, DrawInput, WashStroke } from "@/mapwright/lib/ink/types";
+import type { Brush, DrawInput, Shape, WashStroke } from "@/mapwright/lib/ink/types";
 import { DEFAULT_MOOD, type Decline, type Hand, type Mood } from "@/mapwright/public/ink";
 import type { TownModel } from "@/mapwright/public/town";
+import type { View } from "@/mapwright/public/types";
 
 /** A harm that reaches nothing until told to. Fire and flood are on where a field is given. */
 export const harmed = (over: Partial<Harm> = {}): Harm => ({
@@ -44,15 +45,17 @@ export interface Asked {
   hand?: Hand;
   inkOnly?: boolean;
   quality?: DrawInput["quality"];
+  view?: View;
 }
 
 export function harmInput(town: TownModel, asked: Asked = {}) {
-  const sheet = makeSheet(TEST_VIEW, { width: 1600, height: 1131 }, TEST_SEED);
+  const sheet = makeSheet(asked.view ?? TEST_VIEW, { width: 1600, height: 1131 }, TEST_SEED);
   const hand = HAND_SPECS[asked.hand ?? "quill"];
   const spy = spyPen();
   const sink = createOpList();
   const washes: WashStroke[] = [];
-  const brush: Brush = { wash: (_shape, stroke) => void washes.push(stroke), flush: () => {} };
+  const shapes: Shape[] = [];
+  const brush: Brush = { wash: (shape, stroke) => void (washes.push(stroke), shapes.push(shape)), flush: () => {} };
   const input = {
     town,
     t: 1,
@@ -72,5 +75,5 @@ export function harmInput(town: TownModel, asked: Asked = {}) {
   const strokes = (id: string) => spy.calls.filter((c) => c.stroke.id === id);
   const washIds = () => washes.map((w) => w.id);
   const discs = () => sink.layers.ink.flatMap((op) => (op.t === "discs" ? [...op.xyr] : []));
-  return { input, spy, sink, washes, strokes, washIds, discs };
+  return { input, spy, sink, washes, shapes, strokes, washIds, discs };
 }

@@ -18,11 +18,14 @@ const FIXED: Seed = 0x0f19e;
 const ASH = stage("ink.fire.ash");
 const SPARED = stage("ink.fire.spared");
 
+/** Sheet units per metre below which the burn is seen from a city's height. */
+const FAR = 0.8;
+
 /** A torn patch: its corners strayed in and out, so no edge of it reads as a drawn curve. */
-function ragged(key: number, cx: number, cy: number, rx: number, ry: number): number[] {
+function ragged(key: number, cx: number, cy: number, rx: number, ry: number, corners = 17): number[] {
   const out: number[] = [];
-  for (let i = 0; i < 17; i++) {
-    const [dx, dy] = direction((2 * Math.PI * i) / 17);
+  for (let i = 0; i < corners; i++) {
+    const [dx, dy] = direction((2 * Math.PI * i) / corners);
     const roll = rand01(FIXED, SPARED, key, i);
     const reach = 0.68 + 0.6 * roll;
     out.push(cx + dx * rx * reach, cy + dy * ry * reach);
@@ -47,6 +50,9 @@ export function ashGround(input: FireInput, sink: OpSink): void {
   const cell = Math.max(8, 7 / sheet.k);
   const each = input.inkOnly ? 2 : 1;
   const draft = isDraft(input);
+  // From a city's height a patch is a few units across: fewer corners say the same, and what broke off it is
+  // too small to see. Every corner costs in a fill where thousands of patches lie over each other.
+  const far = sheet.k < FAR;
   for (let iy = Math.floor(rect.y0 / cell); iy * cell < rect.y1; iy++) {
     for (let ix = Math.floor(rect.x0 / cell); ix * cell < rect.x1; ix++) {
       const roll = (extra: number) => rand01(FIXED, ASH, ix, iy, extra);
@@ -69,9 +75,9 @@ export function ashGround(input: FireInput, sink: OpSink): void {
         const r = unit * (0.45 + 0.55 * roll(5));
         const lean = 0.45 + 0.4 * roll(6);
         const drift = drifts[Math.max(0, depth)];
-        drift.push(ragged(keyAt(mx, my, 1), x, y, r, r * lean));
+        drift.push(ragged(keyAt(mx, my, 1), x, y, r, r * lean, far ? 7 : 17));
         // And what broke off it: small pieces round about, so the edge is torn.
-        for (let n = 0; n < 3; n++) {
+        for (let n = 0; n < (far ? 0 : 3); n++) {
           const [sx, sy] = [x + (roll(20 + n) - 0.5) * r * 3, y + (roll(23 + n) - 0.5) * r * 2.4];
           const small = r * (0.12 + 0.28 * roll(26 + n));
           drift.push(ragged(keyAt(mx, my, 4 + n), sx, sy, small, small * 0.7));
@@ -123,13 +129,14 @@ export function charPlot(input: DrawInput, ring: readonly Point[], lines: readon
     cx += x / ring.length;
     cy += y / ring.length;
   }
-  return Array.from({ length: 3 }, (_, i) => {
+  const far = sheet.k < FAR;
+  return Array.from({ length: far ? 1 : 3 }, (_, i) => {
     const roll = (extra: number) => rand01(FIXED, ASH, key, 90 + i, extra);
     const [vx, vy] = ring[Math.floor(roll(0) * ring.length)];
     const f = 0.25 + 0.5 * roll(1);
     const [mx, my] = [lerp(cx, vx, f), lerp(cy, vy, f)];
     const reach = Math.sqrt((vx - cx) * (vx - cx) + (vy - cy) * (vy - cy));
     const r = sheet.len(reach * (0.18 + 0.2 * roll(2)));
-    return ragged(keyAt(mx, my, 90 + i), sheet.x(mx), sheet.y(my), r, r * (0.6 + 0.4 * roll(3)));
+    return ragged(keyAt(mx, my, 90 + i), sheet.x(mx), sheet.y(my), r, r * (0.6 + 0.4 * roll(3)), far ? 7 : 17);
   });
 }

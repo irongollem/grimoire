@@ -59,6 +59,17 @@ describe("burned ground", () => {
     expect(Math.min(...xs)).toBeGreaterThan(shore - drawn.input.sheet.len(5));
   });
 
+  it("draws a city's ash with few corners, a street's with torn edges", () => {
+    // Bug: thousands of many-cornered patches lying over each other take seconds to fill on a city sheet.
+    const corners = (width: number) => {
+      const drawn = harmInput(houses(), { harm: burned, view: { cx: 0, cy: 0, width } });
+      ashGround(drawn.input, drawn.sink);
+      return Math.max(...drawn.shapes.flatMap((s) => Array.from(s.starts, (from, i) => (i + 1 < s.starts.length ? s.starts[i + 1] : s.points.length / 2) - from)));
+    };
+    expect(corners(3000)).toBeLessThanOrEqual(7);
+    expect(corners(420)).toBeGreaterThan(12);
+  });
+
   it("chars a burned plot in patches, never as one solid block", () => {
     // Bug: a burned yard washed wall to wall reads as a grey rectangle.
     const area = (ring: readonly number[]) => {
