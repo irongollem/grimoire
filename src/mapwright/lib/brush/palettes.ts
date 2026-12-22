@@ -6,7 +6,7 @@ import { CLIFF_FACE } from "@/mapwright/lib/strokes";
 import type { MapUnits } from "@/mapwright/public/ink";
 import { LAND_SHEET } from "@/mapwright/public/land";
 import { MAX_COORD } from "@/mapwright/public/lockShape";
-import type { LandStrokeKind, StrokeKind, TownStrokeKind } from "@/mapwright/public/types";
+import type { LandStrokeKind, PaintKind, ScarKind, TownStrokeKind } from "@/mapwright/public/types";
 
 export interface BrushSize {
   /** Metres of radius, like the other three. */
@@ -16,7 +16,7 @@ export interface BrushSize {
   start: number;
 }
 
-export interface BrushKind<K extends StrokeKind> {
+export interface BrushKind<K extends PaintKind> {
   value: K;
   label: string;
   /** A text colour class: the pane draws in `currentColor`. */
@@ -30,7 +30,7 @@ export interface BrushKind<K extends StrokeKind> {
   note?: string;
 }
 
-export interface BrushPalette<K extends StrokeKind> {
+export interface BrushPalette<K extends PaintKind> {
   /** In the order offered. */
   kinds: readonly BrushKind<K>[];
   start: K;
@@ -43,12 +43,12 @@ export interface BrushPalette<K extends StrokeKind> {
   sizeText(units: MapUnits, kind: K, radius: number): string;
 }
 
-export function brushKind<K extends StrokeKind>(palette: BrushPalette<K>, value: K): BrushKind<K> {
+export function brushKind<K extends PaintKind>(palette: BrushPalette<K>, value: K): BrushKind<K> {
   // Every kind of a recipe is in its palette (palettes.test.ts).
   return palette.kinds.find((kind) => kind.value === value)!;
 }
 
-function palette<K extends StrokeKind>(spec: Omit<BrushPalette<K>, "sizeText">): BrushPalette<K> {
+function palette<K extends PaintKind>(spec: Omit<BrushPalette<K>, "sizeText">): BrushPalette<K> {
   const made: BrushPalette<K> = {
     ...spec,
     sizeText: (units, value, radius) => spec.lengthText(units, radius * (brushKind(made, value).face ? 1 : 2)),
@@ -87,6 +87,22 @@ export const TOWN_BRUSH = palette<TownStrokeKind>({
     },
     { value: "forest", label: "Forest", colour: "text-green-800", size: { min: 10, max: 300, step: 10, start: 40 } },
     { value: "clear", label: "Nothing here", colour: "text-rose-700", size: { min: 10, max: 300, step: 10, start: 30 } },
+  ],
+});
+
+/** A quarter burned or flooded is a mark on the drawing, not ground: both are one size of brush. */
+const SCAR_SIZE: BrushSize = { min: 10, max: 300, step: 10, start: 40 };
+const SCAR_NOTE = "Ink only: the town does not move.";
+
+/** Everything the brush offers on a town: its ground, then the harms (`scars.ts`). */
+export const TOWN_PAINT = palette<TownStrokeKind | ScarKind>({
+  start: TOWN_BRUSH.start,
+  maxCoord: TOWN_BRUSH.maxCoord,
+  lengthText: TOWN_BRUSH.lengthText,
+  kinds: [
+    ...TOWN_BRUSH.kinds,
+    { value: "burned", label: "Burned", colour: "text-orange-700", size: SCAR_SIZE, note: SCAR_NOTE },
+    { value: "flooded", label: "Flooded", colour: "text-teal-700", size: SCAR_SIZE, note: SCAR_NOTE },
   ],
 });
 

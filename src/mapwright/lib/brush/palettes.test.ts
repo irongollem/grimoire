@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { LAND_BRUSH, TOWN_BRUSH } from "@/mapwright/lib/brush/palettes";
+import { LAND_BRUSH, TOWN_BRUSH, TOWN_PAINT } from "@/mapwright/lib/brush/palettes";
 import { fitPath } from "@/mapwright/lib/brush/strokeEdit";
 import { LAND_SHEET } from "@/mapwright/public/land";
 import { parseLandMapRecipe } from "@/mapwright/public/landRecipe";
-import { LAND_STROKES, TOWN_STROKES, type Point } from "@/mapwright/public/types";
+import { LAND_STROKES, TOWN_SCARS, TOWN_STROKES, type Point } from "@/mapwright/public/types";
 
 describe("LAND_BRUSH", () => {
   it("keeps a stroke's coordinates out to the corners of the sheet", () => {
@@ -40,6 +40,7 @@ describe("palettes", () => {
   it.each([
     [TOWN_BRUSH, TOWN_STROKES],
     [LAND_BRUSH, LAND_STROKES],
+    [TOWN_PAINT, [...TOWN_STROKES, ...TOWN_SCARS]],
   ])("offer every kind of their recipe, each size reachable by its steps", (palette, all) => {
     // Bug: a kind that cannot be painted, or a slider whose end or start no step lands on.
     expect(palette.kinds.map((k) => k.value).sort()).toEqual([...all].sort());
