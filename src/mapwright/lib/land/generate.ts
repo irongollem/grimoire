@@ -17,6 +17,9 @@ import { passesOf } from "@/mapwright/lib/land/passes";
 import { pinnedPlaces } from "@/mapwright/lib/land/pins";
 import { applyEdits } from "@/mapwright/lib/land/edits";
 import { BASE_LOD, dialsOf, LAND_GRID_RECT } from "@/mapwright/lib/land/params";
+import { cellsOf } from "@/mapwright/lib/land/cells";
+import { historyOf } from "@/mapwright/lib/land/history";
+import { heldBy } from "@/mapwright/lib/land/holds";
 import { realmsOf } from "@/mapwright/lib/land/realms";
 import { drain, riversOf } from "@/mapwright/lib/land/rivers";
 import { roadsOf } from "@/mapwright/lib/land/roads";
@@ -46,7 +49,14 @@ export function generateLand(recipe: LandRecipe, lod = BASE_LOD): LandModel {
   // The DM's edits come after the selection, which never hears of them, and before the roads and realms read the result.
   const { settlements, passes: edited, ruins } = applyEdits(dry, recipe.seed, { settlements: settled, passes, ruins: pinned.ruins }, recipe.edits);
   const roads = roadsOf(dry, recipe.seed, settlements, riverFlow, edited);
-  const { realms, borders } = realmsOf(dry, recipe.seed, settlements, riverFlow, dials);
+  const { realms, borders, reach } = realmsOf(dry, recipe.seed, settlements, riverFlow, dials);
+  // Borders with a history (contested above 0): a draft is a coarser land, and nothing reads its past.
+  let past: ReturnType<typeof historyOf> | undefined;
+  if (dials.contest > 0 && lod === BASE_LOD && reach) {
+    const cells = cellsOf(dry, realms, settlements, reach, riverFlow, edited);
+    const held = heldBy(dry, cells.cell, recipe.holds.map((hold) => hold.ring));
+    past = historyOf({ grid: dry, seed: recipe.seed, contest: dials.contest, cells, held, realms, borders, settlements, roads, riverFlow, passes: edited, ruins });
+  }
   return {
     seed: recipe.seed,
     name: landName(recipe.seed),
@@ -57,11 +67,12 @@ export function generateLand(recipe: LandRecipe, lod = BASE_LOD): LandModel {
     lakes,
     settlements,
     roads,
-    borders,
+    borders: past?.borders ?? borders,
     realms,
     // A name is not lettered on the water of a lake (a wood's name where the wood is under water).
     features: featuresOf(grid, recipe.seed).filter((feature) => !inLake(lakes, feature.x, feature.y)),
     passes: edited,
     ruins,
+    ...(past && { history: past.history }),
   };
 }

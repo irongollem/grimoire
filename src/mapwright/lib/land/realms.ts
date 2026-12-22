@@ -16,7 +16,7 @@ import type { Point, Seed } from "@/mapwright/public/types";
 /** No realm stands before this year (the canvas's frame 09 draws none); a border waits for the later of its realms. */
 export const REALMS_FROM = 0.42;
 /** The share of the years left that a realm's founding spreads over, in the order its seat was founded. */
-const REALM_SPREAD = 0.5;
+export const REALM_SPREAD = 0.5;
 const RIDGE_COST = 15;
 const RIVER_COST = 2.5;
 const SEA_COST = 2.4;

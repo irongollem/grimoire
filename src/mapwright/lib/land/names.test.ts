@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   desertName,
+  fortName,
   freshName,
   landName,
   peakName,
@@ -48,6 +49,7 @@ describe("names", () => {
     expect(woodName(7, 5, 6, taken)).toMatch(/(wood|weald|Forest|holt)$/);
     expect(desertName(7, 7, 8, taken)).toMatch(/(Waste|Sands|Dunes|Barrens)$/);
     expect(seaName(7, 9, 10, taken)).toMatch(/(Sea|Sound|Deeps)$/);
+    expect(fortName(7, 11, 12, taken)).toMatch(/^Fort \S+|(Watch|Keep)$/);
     expect(realmName(7, 0, taken)).toMatch(/^(Kingdom of|The March of|Duchy of|The Free) /);
   });
 
