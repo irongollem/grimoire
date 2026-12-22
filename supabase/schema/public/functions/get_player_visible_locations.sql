@@ -29,6 +29,8 @@ begin
     where cm.user_id = (select auth.uid())
       and (p_campaign_id is null or cm.campaign_id = p_campaign_id)
       and (v_play_campaign is null or cm.campaign_id = v_play_campaign)
+      -- A read by id walks that place's campaign only.
+      and (p_location_id is null or cm.campaign_id = (select p.campaign_id from locations p where p.id = p_location_id))
   ),
   places as materialized (
     select p.id, p.parent_id, private.in_audience(p.audience, p.audience_members, m.member) as shown
@@ -62,13 +64,13 @@ begin
     l.updated_at,
     case when l.is_map_shared then l.map_url else null::text end,
     -- map_pins (#1460): only with a shared map, only those shown to players, and none for a place not revealed to
-    -- this reader. A pin that stands for no place stays.
+    -- this reader. No cast here can raise: one bad pin must not break the read for the campaign.
     case when l.is_map_shared then coalesce((
       select jsonb_agg(pin order by ordinal)
-      from jsonb_array_elements(coalesce(l.map_pins, '[]'::jsonb)) with ordinality as pins(pin, ordinal)
-      where coalesce((pin->>'visible_to_players')::boolean, false)
-        and (coalesce(pin->>'child_location_id', '') = ''
-             or pin->>'child_location_id' in (select s.id::text from shown s))
+      from jsonb_array_elements(case when jsonb_typeof(l.map_pins) = 'array' then l.map_pins else '[]'::jsonb end)
+           with ordinality as pins(pin, ordinal)
+      where pin->'visible_to_players' = 'true'::jsonb
+        and pin->>'child_location_id' in (select s.id::text from shown s)
     ), '[]'::jsonb) else '[]'::jsonb end,
     l.is_map_shared,
     l.player_summary,

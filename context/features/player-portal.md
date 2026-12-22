@@ -106,8 +106,8 @@ The one place that decides which character is `private.reader_of(campaign, play_
 - **A member with no seat reads nothing that needs a character**: canon, quests, notes, places, and the party-wide
   discoveries too (a `party` audience means every character, and `private.in_audience` is false for a reader with none).
   The calendar, notice boards (the boards, not the places on them) and story facts are whole-campaign facts and are unchanged.
-- **A battle map outside the reader's audience** is read by id only while a fight is running on that place or on one of
-  its rooms (`private.place_is_live`), never on `is_map_shared` alone.
+- **A battle map outside the reader's audience** is read by id only while a fight is running on that place or, for a
+  site, on one of its rooms (`private.place_is_live`), never on `is_map_shared` alone.
   A room the audience does not list stays withheld even then (it has no shared map of its own), so the fight's state
   (`get_player_encounter_state`) also carries the structure of its place, `location_type` and `location_parent_id` and
   nothing else (#1383), to the members and DM it already serves, only while the fight runs. The player's map and the
@@ -545,7 +545,7 @@ Five tabs:
 
 Route: `/play/atlas` (`views/player/PlayerAtlasView.vue`, #1460, design 13, frames 15 and 20 to 22): the DM's Atlas screen, read only, with the same map, cards, bottom sheet and resolver (`AtlasShell`, `AtlasTableView`). The view provides `ATLAS_SOURCE` = `playerAtlasSource` (`composables/locations/atlasPlayerSource.ts`), the data seam: every shared part reads through it (`atlasSource.ts` holds the DM's), so the player screen reads player projections only and no DM editor is in its bundle. `?open=<id>` (chat chips, the unread list, quest links) is rewritten to `?at=<id>`.
 
-- **What exists.** Only places revealed to the character: in the count, the list, search, pins, breadcrumb, Up and tab counts. `get_player_visible_locations` sends pins only with a shared map, only those the DM shows to players and only for revealed places (a pin that stands for no place stays), related places only when revealed, and `parent_id` as the nearest revealed place above, so a place under a hidden one is still reachable (migration `20261222014223`).
+- **What exists.** Only places revealed to the character: in the count, the list, search, pins, breadcrumb, Up and tab counts. `get_player_visible_locations` sends pins only with a shared map, only those the DM shows to players and only for revealed places (a pin that names no place is dropped), related places only when revealed, and `parent_id` as the nearest revealed place above, so a place under a hidden one is still reachable (migration `20261222014223`).
 - **The map** is the place's own shared map, else the nearest shared map above it with its pin lit, else the blank "Uncharted" chart (`lib/locations/uncharted.ts`), never the DM's stand-in. A kept Mapwright picture leaves off the names of the map place's child places (see `src/mapwright/README.md`, "Locks and places on the screen"); an uploaded picture shows what is printed on it. Battle maps are not shown here.
 - **A site** shows the composed plan of what the party walked (`lib/locations/playerSiteShown.ts`, `PlayerSitePlan.vue`), never the DM's drawing, with no pins and no travel zoom. A room of a site shows that plan with the room lit.
 - **Tools** are zoom and Measure (no scale can be set here; on a phone Measure is behind "…"). The party's flag shows only when the party's own place is revealed; a hidden position shows nothing, on no place above it either.

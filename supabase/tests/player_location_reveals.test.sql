@@ -1,11 +1,12 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(31);
 
 -- What a player's read of places may name (#1460): a revealed place hands out nothing of an unrevealed one. No pin
 -- for it, no id of it among the related places, and no parent id of it: the parent is the nearest revealed ancestor,
--- except while a fight needs the real one. The open book's pins keep the same rule.
+-- except while a fight needs the real one (the place it is on, and that place's site when it is a room). The open
+-- book keeps the same rule for its pins and for where its people are.
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 values
@@ -93,8 +94,8 @@ select results_eq(
 );
 select results_eq(
   $$ select p->>'child_name' from seen, jsonb_array_elements(map_pins) p where name = 'Town' order by 1 $$,
-  $$ values ('A mark'), ('Hall') $$,
-  'no pin for an unrevealed place or for another character''s place; a pin with no place stays'
+  $$ values ('Hall') $$,
+  'no pin for an unrevealed place, for another character''s place, or for no place at all'
 );
 select is((select related_location_ids from seen where name = 'Town'), array['14601000-0000-4000-8000-0000000000c6']::uuid[],
   'a hidden related place is not named');
@@ -124,7 +125,7 @@ select results_eq(
   $$ select p->>'child_name' from public.get_player_visible_locations(
        '14601000-0000-4000-8000-0000000000b1', null, '14601000-0000-4000-8000-0000000000d1') l,
        jsonb_array_elements(l.map_pins) p where l.name = 'Town' order by 1 $$,
-  $$ values ('A mark'), ('Hall') $$,
+  $$ values ('Hall') $$,
   'a DM playing Wren gets Wren''s pins'
 );
 select is(
@@ -166,6 +167,79 @@ select is(
 );
 select is((select parent_id from seen where name = 'Crypt'), '14601000-0000-4000-8000-0000000000c3'::uuid,
   'the list read keeps the rewrite during a fight');
+
+-- ── While a fight is on the Keep itself, a hidden site under Wren's Town ────
+reset role;
+update public.encounters set location_id = '14601000-0000-4000-8000-0000000000c8' where id = '14601000-0000-4000-8000-0000000000e1';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '14601000-0000-4000-8000-0000000000a3', true);
+select is(
+  (select name from public.get_player_visible_locations('14601000-0000-4000-8000-0000000000b1', '14601000-0000-4000-8000-0000000000c8')),
+  'Keep',
+  'another member reads the place the fight is on (positive control)'
+);
+select is_empty(
+  $$ select 1 from public.get_player_visible_locations('14601000-0000-4000-8000-0000000000b1', '14601000-0000-4000-8000-0000000000c3') $$,
+  'but not the hidden place above it, which is no room''s site'
+);
+select is(
+  (select parent_id from public.get_player_visible_locations('14601000-0000-4000-8000-0000000000b1', '14601000-0000-4000-8000-0000000000c5')),
+  '14601000-0000-4000-8000-0000000000c1'::uuid,
+  'and a sibling of the fight''s place does not name that hidden parent'
+);
+select throws_ok(
+  $$ select 1 from public.get_player_visible_locations('14601000-0000-4000-8000-0000000000b1', null, '14601000-0000-4000-8000-0000000000d1') $$,
+  '42501', null,
+  'a player cannot read as someone else''s character'
+);
+
+-- ── Pins nothing in the app writes ─────────────────────────────────────────
+reset role;
+update public.locations set map_pins = '[
+    "junk", 7, null,
+    {"child_location_id":"14601000-0000-4000-8000-0000000000c7","child_name":"Shut","visible_to_players":"yes please"},
+    {"child_location_id":"not-a-uuid","child_name":"Broken","visible_to_players":true},
+    {"child_location_id":"14601000-0000-4000-8000-0000000000c6","child_name":"Hall","visible_to_players":true}
+  ]'::jsonb
+where id = '14601000-0000-4000-8000-0000000000c1';
+update public.locations set map_pins = '{"not":"a list"}'::jsonb, is_map_shared = true where id = '14601000-0000-4000-8000-0000000000c7';
+insert into public.npcs (id, user_id, campaign_id, name, audience, player_visible_fields, location_id) values
+  ('14601000-0000-4000-8000-0000000000f8', '14601000-0000-4000-8000-0000000000a1', '14601000-0000-4000-8000-0000000000b1', 'Hidden Home', 'party', '{name,location}', '14601000-0000-4000-8000-0000000000c4'),
+  ('14601000-0000-4000-8000-0000000000f9', '14601000-0000-4000-8000-0000000000a1', '14601000-0000-4000-8000-0000000000b1', 'Known Home', 'party', '{name,location}', '14601000-0000-4000-8000-0000000000c6');
+select is(
+  (select jsonb_path_query_array(private.open_book_snapshot('14601000-0000-4000-8000-0000000000b1'), '$.places[*] ? (@.name == "World").pins[*].child_name')),
+  '["Hall"]'::jsonb,
+  'a malformed pin does not break the open book, which drops it'
+);
+select is(
+  (select jsonb_path_query_first(private.open_book_snapshot('14601000-0000-4000-8000-0000000000b1'), '$.folk[*] ? (@.name == "Known Home").location_id') #>> '{}'),
+  '14601000-0000-4000-8000-0000000000c6',
+  'the open book says where someone is when it holds the place (positive control)'
+);
+select is(
+  (select jsonb_path_query_first(private.open_book_snapshot('14601000-0000-4000-8000-0000000000b1'), '$.folk[*] ? (@.name == "Hidden Home").location_id')),
+  'null'::jsonb,
+  'and not when it does not'
+);
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '14601000-0000-4000-8000-0000000000a2', true);
+select is((select map_pins->0->>'child_name' || ' of ' || jsonb_array_length(map_pins) from seen where name = 'World'), 'Hall of 1',
+  'a malformed pin does not break a player''s read, which drops it');
+select is((select map_pins from seen where name = 'Shut'), '[]'::jsonb, 'pins that are not a list are read as none');
+
+-- ── A loop of parents ──────────────────────────────────────────────────────
+reset role;
+update public.locations set parent_id = '14601000-0000-4000-8000-0000000000c7' where id = '14601000-0000-4000-8000-0000000000c6';
+update public.locations set parent_id = '14601000-0000-4000-8000-0000000000c6' where id = '14601000-0000-4000-8000-0000000000c7';
+set local role authenticated;
+select results_eq(
+  $$ select name, parent_id from seen where name in ('Hall', 'Shut') order by name $$,
+  $$ values ('Hall', null::uuid), ('Shut', null::uuid) $$,
+  'places that are each other''s parent are read once, with no parent'
+);
+reset role;
+update public.locations set parent_id = '14601000-0000-4000-8000-0000000000c3' where id = '14601000-0000-4000-8000-0000000000c6';
+update public.locations set parent_id = '14601000-0000-4000-8000-0000000000c1' where id = '14601000-0000-4000-8000-0000000000c7';
 
 -- ── A deep chain ───────────────────────────────────────────────────────────
 reset role;

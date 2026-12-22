@@ -8,9 +8,34 @@
 -- map that is not shared.
 --
 -- After: a pin goes out only with a shared map, when players may see the pin and the reader has been shown the place
--- it stands for (a pin with no place is unchanged); related places are the revealed ones; parent_id is the nearest
--- revealed ancestor, except on a read by id while a fight is on the parent, whose map a room's battle needs. The open
--- book does the same with the places it holds, and pins only those.
+-- it stands for (a pin that names no place is dropped: nothing in the app writes one); related places are the revealed
+-- ones; parent_id is the nearest revealed ancestor, except on a read by id of the place a fight is on, or of the site
+-- of the room it is on. private.place_is_live is narrowed to exactly that (its only caller is this function): it used
+-- to take any parent of the fight's place, so a fight in a hidden dungeon opened the hidden town above it. A map_pins
+-- value that is not a list, or a pin that is not what the app writes, is skipped and never raises. The open book does
+-- the same with the places it holds: it pins only those, and names a person's home only when it is one of them.
+
+CREATE OR REPLACE FUNCTION private.place_is_live(p_location_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO ''
+AS $function$
+  select coalesce(exists (
+    select 1
+      from public.locations l
+      join public.encounter_state s on s.campaign_id = l.campaign_id and s.is_running and s.ended_at is null and private.campaign_in_session(s.campaign_id)
+      join public.encounters e on e.id = s.encounter_id
+     where l.id = p_location_id
+       and e.location_id is not null
+       and (e.location_id = l.id
+            -- A room's fight is drawn on its site.
+            or exists (select 1 from public.locations r
+                        where r.id = e.location_id and r.parent_id = l.id
+                          and private.location_is_interior(r.location_type)))
+  ), false)
+$function$
+;
 
 CREATE OR REPLACE FUNCTION public.get_player_visible_locations(p_campaign_id uuid DEFAULT NULL::uuid, p_location_id uuid DEFAULT NULL::uuid, p_play_as_member_id uuid DEFAULT NULL::uuid)
  RETURNS SETOF locations
@@ -39,6 +64,8 @@ begin
     where cm.user_id = (select auth.uid())
       and (p_campaign_id is null or cm.campaign_id = p_campaign_id)
       and (v_play_campaign is null or cm.campaign_id = v_play_campaign)
+      -- A read by id walks that place's campaign only.
+      and (p_location_id is null or cm.campaign_id = (select p.campaign_id from locations p where p.id = p_location_id))
   ),
   places as materialized (
     select p.id, p.parent_id, private.in_audience(p.audience, p.audience_members, m.member) as shown
@@ -72,13 +99,13 @@ begin
     l.updated_at,
     case when l.is_map_shared then l.map_url else null::text end,
     -- map_pins (#1460): only with a shared map, only those shown to players, and none for a place not revealed to
-    -- this reader. A pin that stands for no place stays.
+    -- this reader. No cast here can raise: one bad pin must not break the read for the campaign.
     case when l.is_map_shared then coalesce((
       select jsonb_agg(pin order by ordinal)
-      from jsonb_array_elements(coalesce(l.map_pins, '[]'::jsonb)) with ordinality as pins(pin, ordinal)
-      where coalesce((pin->>'visible_to_players')::boolean, false)
-        and (coalesce(pin->>'child_location_id', '') = ''
-             or pin->>'child_location_id' in (select s.id::text from shown s))
+      from jsonb_array_elements(case when jsonb_typeof(l.map_pins) = 'array' then l.map_pins else '[]'::jsonb end)
+           with ordinality as pins(pin, ordinal)
+      where pin->'visible_to_players' = 'true'::jsonb
+        and pin->>'child_location_id' in (select s.id::text from shown s)
     ), '[]'::jsonb) else '[]'::jsonb end,
     l.is_map_shared,
     l.player_summary,
@@ -212,15 +239,14 @@ begin
              -- Only with a shared map, and no pin for a place the book does not hold (#1460).
              'pins', case when l.is_map_shared then coalesce((
                       select jsonb_agg(pin)
-                        from jsonb_array_elements(coalesce(l.map_pins, '[]'::jsonb)) pin
-                       where coalesce((pin->>'visible_to_players')::boolean, false)
-                         and (coalesce(pin->>'child_location_id', '') = ''
-                              or exists (
+                        from jsonb_array_elements(case when jsonb_typeof(l.map_pins) = 'array' then l.map_pins else '[]'::jsonb end) pin
+                       where pin->'visible_to_players' = 'true'::jsonb
+                         and exists (
                                 select 1 from public.locations child
                                  where child.id::text = pin->>'child_location_id'
                                    and child.campaign_id = p_campaign_id
                                    and private.open_book_takes(p_campaign_id, 'location', child.id,
-                                         child.audience = 'party', v_book.include_shared)))),
+                                         child.audience = 'party', v_book.include_shared))),
                       '[]'::jsonb) else '[]'::jsonb end
            ) order by l.sort_order nulls last, l.name), '[]'::jsonb)
       into v_places
@@ -251,7 +277,9 @@ begin
                 when s.concealed and s.disguise_portrait_url is not null then s.disguise_portrait_focal_point
                 else s.portrait_focal_point end,
              'cutout_url', case when 'portrait' = any (s.player_visible_fields) and not s.concealed then s.cutout_url end,
-             'location_id', case when 'location' = any (s.player_visible_fields) then s.location_id end,
+             -- Only a place the book holds (#1460); v_places is built above.
+             'location_id', case when 'location' = any (s.player_visible_fields)
+                  and v_places @> jsonb_build_array(jsonb_build_object('id', s.location_id)) then s.location_id end,
              'former_name', case when s.unmasked then s.disguise_name end,
              'former_portrait_url', case when s.unmasked and 'portrait' = any (s.player_visible_fields) then s.disguise_portrait_url end
            ) order by s.name), '[]'::jsonb)

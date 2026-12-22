@@ -73,15 +73,14 @@ begin
              -- Only with a shared map, and no pin for a place the book does not hold (#1460).
              'pins', case when l.is_map_shared then coalesce((
                       select jsonb_agg(pin)
-                        from jsonb_array_elements(coalesce(l.map_pins, '[]'::jsonb)) pin
-                       where coalesce((pin->>'visible_to_players')::boolean, false)
-                         and (coalesce(pin->>'child_location_id', '') = ''
-                              or exists (
+                        from jsonb_array_elements(case when jsonb_typeof(l.map_pins) = 'array' then l.map_pins else '[]'::jsonb end) pin
+                       where pin->'visible_to_players' = 'true'::jsonb
+                         and exists (
                                 select 1 from public.locations child
                                  where child.id::text = pin->>'child_location_id'
                                    and child.campaign_id = p_campaign_id
                                    and private.open_book_takes(p_campaign_id, 'location', child.id,
-                                         child.audience = 'party', v_book.include_shared)))),
+                                         child.audience = 'party', v_book.include_shared))),
                       '[]'::jsonb) else '[]'::jsonb end
            ) order by l.sort_order nulls last, l.name), '[]'::jsonb)
       into v_places
@@ -112,7 +111,9 @@ begin
                 when s.concealed and s.disguise_portrait_url is not null then s.disguise_portrait_focal_point
                 else s.portrait_focal_point end,
              'cutout_url', case when 'portrait' = any (s.player_visible_fields) and not s.concealed then s.cutout_url end,
-             'location_id', case when 'location' = any (s.player_visible_fields) then s.location_id end,
+             -- Only a place the book holds (#1460); v_places is built above.
+             'location_id', case when 'location' = any (s.player_visible_fields)
+                  and v_places @> jsonb_build_array(jsonb_build_object('id', s.location_id)) then s.location_id end,
              'former_name', case when s.unmasked then s.disguise_name end,
              'former_portrait_url', case when s.unmasked and 'portrait' = any (s.player_visible_fields) then s.disguise_portrait_url end
            ) order by s.name), '[]'::jsonb)
