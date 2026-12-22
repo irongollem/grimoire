@@ -263,6 +263,7 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
                 pins: recipe.pins,
                 decline: options.decline,
                 cause: options.cause,
+                scars: options.scars,
                 unlettered: options.unlettered,
               }),
             }

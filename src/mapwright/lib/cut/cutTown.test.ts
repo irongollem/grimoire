@@ -186,3 +186,53 @@ describe("cutTown of a fallen town", () => {
     expect(length("abandoned")).toBeLessThan(length("none") - 1);
   });
 });
+
+describe("cutTown of a burned or flooded quarter", () => {
+  const town = testTown();
+  const whole = around(10, 0);
+  const options = { seed: TEST_SEED, cornerJitter: 0, pins: [] };
+  const plain = cutTown(town, 1, whole, options).cut;
+  const house = plain.buildings.find((b) => b.name === "House" && b.rings[0].every(([x, y]) => x > 0 && y > 0 && x < 80 && y < 80))!;
+  const [ox, oy] = frameOrigin(whole);
+  const metres = ([x, y]: readonly number[]): [number, number] => [ox + x * SIDE, oy + y * SIDE];
+  const middle = (ring: readonly number[][]): [number, number] =>
+    metres([ring.reduce((sum, p) => sum + p[0], 0) / ring.length, ring.reduce((sum, p) => sum + p[1], 0) / ring.length]);
+  const scar = (kind: "burned" | "flooded", at: [number, number], radius: number) => [{ id: "s", kind, radius, paths: [[at]] }];
+
+  it("cuts a painted burn's house as walls with no floor or door, with no decline (bug: a burned house cut whole)", () => {
+    const made = cutTown(town, 1, whole, { ...options, scars: scar("burned", middle(house.rings[0]), 60) }).cut;
+    const after = made.buildings.find((b) => b.id === house.id)!;
+    expect([after.ruined, after.door]).toEqual([true, null]);
+  });
+
+  it("lays painted floodwater where it was painted and no street over it (bug: a dry street through the flood)", () => {
+    const street = plain.surfaces.find((s) => s.name === "Streets")!.strokes[0].points[1];
+    const at = metres(street);
+    const made = cutTown(town, 1, whole, { ...options, scars: scar("flooded", at, 20) }).cut;
+    expect(made.surfaces.find((s) => s.name === "Floodwater")?.kind).toBe("water");
+    const near = (points: readonly number[][]) => points.some((p) => Math.hypot(metres(p)[0] - at[0], metres(p)[1] - at[1]) < 18);
+    const roads = made.surfaces.filter((s) => s.name === "Streets" || s.name === "Lanes").flatMap((s) => s.strokes);
+    expect(roads.filter((s) => near(s.points))).toEqual([]);
+  });
+
+  it("leaves the floodwater to the painted circle (bug: water over ground the DM did not paint)", () => {
+    const at: [number, number] = [10, 0];
+    const water = cutTown(town, 1, whole, { ...options, scars: scar("flooded", at, 30) }).cut.surfaces.find((s) => s.name === "Floodwater")!;
+    const far = water.strokes.flatMap((s) => s.points).map((p) => Math.hypot(metres(p)[0] - at[0], metres(p)[1] - at[1]));
+    expect(Math.max(...far)).toBeLessThan(33);
+    expect(Math.max(...far)).toBeGreaterThan(24);
+  });
+
+  it("leaves out the trees a fire took (bug: green trees standing in the burn)", () => {
+    const wooded = around(150, -108, 40);
+    const before = cutTown(town, 1, wooded, options).cut.trees;
+    const [left, top] = frameOrigin(wooded);
+    const at: [number, number] = [left + before[0].at[0] * SIDE, top + before[0].at[1] * SIDE];
+    expect(before.length).toBeGreaterThan(0);
+    expect(cutTown(town, 1, wooded, { ...options, scars: scar("burned", at, 60) }).cut.trees).toEqual([]);
+  });
+
+  it("is today's cut with nothing painted and no cause (bug: the harm path changing every cut)", () => {
+    expect(cutTown(town, 1, whole, { ...options, scars: [] }).cut).toEqual(plain);
+  });
+});
