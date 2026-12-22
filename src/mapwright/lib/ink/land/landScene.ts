@@ -10,6 +10,8 @@ import { fontsFor } from "@/mapwright/lib/ink/fonts";
 import { proceduralFurniture } from "@/mapwright/lib/ink/furniture";
 import { fadeMask, grainTile, granulationTile, paperOps } from "@/mapwright/lib/ink/groundWash";
 import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
+import { landHarmOf } from "@/mapwright/lib/ink/land/landHarm";
+import { ashGround, floodWater } from "@/mapwright/lib/ink/land/landHarmDraw";
 import { dryDraw, lakeOps, lakesAsLand, outOfLakes } from "@/mapwright/lib/ink/land/landLakes";
 import { LAND_CELL, landGroundWash } from "@/mapwright/lib/ink/land/landGroundWash";
 import { landLabelOps } from "@/mapwright/lib/ink/land/landLabelKit";
@@ -72,6 +74,7 @@ export function landDrawOf(input: LandSceneInput): LandDraw {
     mood,
     paint: PAINT_SPECS[options.paint],
     options,
+    harm: landHarmOf(input.model, options.decline, options.cause),
     fonts: fontsFor(options.hand, options.culture),
     measure,
     pen: parts.ink ? createPen(hand, sheet) : nullPen,
@@ -102,17 +105,24 @@ export function buildLandScene(input: LandSceneInput): InkScene {
   }
   lakeOps(draw, sink);
   coastOps(draw, sink);
+  ashGround(draw, sink);
   landStamps(dryDraw(draw), sink);
-  riverOps(draw, sink);
+  // A flood lies over the roads and borders, which ghost through it, and the rivers that feed it run on top.
+  const flooded = draw.harm?.cause === "flood";
+  if (!flooded) riverOps(draw, sink);
   if (options.zoning !== "off") borderOps(draw, sink);
   landRoads(draw, sink);
+  if (flooded) {
+    floodWater(draw, sink);
+    riverOps(draw, sink);
+  }
   landSettlements(draw, sink);
 
   const obstacles: Box[] = [];
   let plan: unknown = null;
   if (options.furniture) {
     const name = options.title.name ?? model.name;
-    const laid = proceduralFurniture.layout(sheet, { name, band: "land", souls: 0, dateLine: options.title.dateLine, sentence: options.title.sentence }, options.units, fonts, measure);
+    const laid = proceduralFurniture.layout(sheet, { name, band: "land", souls: 0, decline: options.decline, cause: options.cause, dateLine: options.title.dateLine, sentence: options.title.sentence }, options.units, fonts, measure);
     obstacles.push(...laid.boxes);
     plan = laid.plan;
   }

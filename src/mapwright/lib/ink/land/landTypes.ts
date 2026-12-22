@@ -5,6 +5,7 @@
  */
 import type { FontSet } from "@/mapwright/lib/ink/fonts";
 import type { HandSpec } from "@/mapwright/lib/ink/hands";
+import type { LandHarm } from "@/mapwright/lib/ink/land/landHarm";
 import type { MoodSpec } from "@/mapwright/lib/ink/moods";
 import type { PaintSpec } from "@/mapwright/lib/ink/paints";
 import type { Box, Brush, OpSink, Pen, PlacedLabel, Quality, Sheet, TextMeasurer } from "@/mapwright/lib/ink/types";
@@ -51,6 +52,8 @@ export interface LandDraw {
   mood: MoodSpec;
   paint: PaintSpec;
   options: LandInkOptions;
+  /** What fire or flood has done to the land; absent for any other cause, and every part then draws as it always did. */
+  harm?: LandHarm;
   fonts: FontSet;
   measure: TextMeasurer;
   pen: Pen;

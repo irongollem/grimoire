@@ -69,6 +69,21 @@ describe("the land half of the ink runner", () => {
     expect(generateLand).toHaveBeenCalledTimes(1);
   });
 
+  it("redraws the ground when the cause becomes fire or flood, and not for frost", async () => {
+    // Bug: Fire picked after the plain Ruined keeps the cached green ground and woods wash under black stakes.
+    const { run, latest } = harness();
+    const ruined = (cause?: "frost" | "fire" | "flood") => job({ options: landOptions({ decline: "ruined", cause }) });
+    await run(ruined());
+    const plain = latest().base;
+    await run(ruined("frost"));
+    expect(latest().base).toBe(plain);
+    await run(ruined("fire"));
+    const burned = latest().base;
+    expect(burned).not.toBe(plain);
+    await run(ruined("flood"));
+    expect(latest().base).not.toBe(burned);
+  });
+
   it("makes the land again for a new seed, landmass, brokenness, climate, stroke or pin", async () => {
     // Bug: a recipe field left out of the model's key, so the change draws the old land.
     const { run, generateLand } = harness();

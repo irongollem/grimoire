@@ -163,7 +163,8 @@ export function createLandHalf(env: LandEnv, stopped: () => boolean): LandHalf {
     // pinned or fallen cuts the ink only.
     const drawn = [modelKey, full, recipe.growth, view, size, ratio, job.quality ?? "final", options.hand, options.mood, options.culture, options.zoning, fontsMissing];
     const next = {
-      base: JSON.stringify([drawn, options.paint]),
+      // Fire and flood alone change the ground's own colours and woods; no other decline redraws them.
+      base: JSON.stringify([drawn, options.paint, ...(options.cause === "fire" || options.cause === "flood" ? [options.decline, options.cause] : [])]),
       ink: JSON.stringify([drawn, options.labels, options.furniture, options.units, options.pins, options.title, options.decline, options.cause, options.unlettered]),
     };
     if (next.base !== keys.base) cache.base = null;

@@ -8,6 +8,8 @@
 import { causeOf, falls } from "@/mapwright/lib/ink/decline";
 import { driftDiscs, frostOf } from "@/mapwright/lib/ink/declineFrost";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
+import { HOLDS } from "@/mapwright/lib/ink/land/landHarm";
+import { smokeAt, sootAt, waterAt } from "@/mapwright/lib/ink/land/landHarmDraw";
 import { canvasScale, tierAt } from "@/mapwright/lib/ink/land/landStampKit";
 import { drawHamlets, fallenHamlets, hamletBoxes } from "@/mapwright/lib/ink/land/landRegion";
 import { house, roofOf, tower, type Plot } from "@/mapwright/lib/ink/land/landSymbols";
@@ -40,17 +42,20 @@ export interface Placed {
   detailed: boolean;
   /** Fallen in the land's decline: drawn as a ruin and lettered in italic, never moved into the model's ruins. */
   fallen: boolean;
+  /** What took it: fire or water, or just the fall. */
+  fate?: Fate;
 }
 
-/** How well a settlement holds out against the fall: a capital and a realm's seat never fall, a city mostly holds. */
-const HOLDS = { seat: 1, city: 0.6, other: 0 } as const;
+export type Fate = "burned" | "drowned" | "fallen";
 
-/** Whether the settlement has fallen at this decline: one answer by its id, so it only ever grows with the step. */
-export function settlementFalls(draw: LandDraw, s: LandSettlement): boolean {
+/** What has become of the settlement at this decline: one answer by the place, so it only ever grows with the step. */
+export function settlementFate(draw: LandDraw, s: LandSettlement): Fate | undefined {
   const { decline } = draw.options;
-  if (decline === "none") return false;
+  if (decline === "none") return undefined;
   const seat = s.tier === 3 || draw.model.realms.some((r) => r.seat === s.id);
-  return falls(decline, s.id, seat ? HOLDS.seat : s.tier === 2 ? HOLDS.city : HOLDS.other);
+  const holds = seat ? HOLDS.seat : s.tier === 2 ? HOLDS.city : HOLDS.other;
+  if (draw.harm) return draw.harm.fate(s, holds);
+  return falls(decline, s.id, holds) ? "fallen" : undefined;
 }
 
 const placed = new WeakMap<LandDraw, Placed[]>();
@@ -67,8 +72,9 @@ export function placeSettlements(draw: LandDraw): Placed[] {
     const tier = tierAt(s, draw.growth);
     if (tier < 0) continue;
     const r = RADIUS[tier] * zoom;
-    const fallen = settlementFalls(draw, s);
-    out.push({ s, tier, x: sheet.x(s.x), y: sheet.y(s.y), r, detailed: !fallen && hand.id !== "surveyor" && r >= DETAILED_FROM, fallen });
+    const fate = settlementFate(draw, s);
+    const fallen = fate !== undefined;
+    out.push({ s, tier, x: sheet.x(s.x), y: sheet.y(s.y), r, detailed: !fallen && hand.id !== "surveyor" && r >= DETAILED_FROM, fallen, fate });
   }
   out.sort((a, b) => a.y - b.y);
   placed.set(draw, out);
@@ -230,13 +236,36 @@ function ruinGlyph(draw: LandDraw, sink: OpSink, mx: number, my: number, x: numb
 function drawFallen(draw: LandDraw, sink: OpSink, fallen: readonly Placed[]): void {
   const zoom = ruinZoom(draw);
   for (const p of fallen) ruinGlyph(draw, sink, p.s.x, p.s.y, p.x, p.y, 1.6 * zoom * (1 + 0.25 * p.tier));
-  const lost = fallenHamlets(draw).map((h) => ({ mx: h.x, my: h.y, x: draw.sheet.x(h.x), y: draw.sheet.y(h.y) }));
+  const lost = fallenHamlets(draw).map((h) => ({ mx: h.x, my: h.y, x: draw.sheet.x(h.x), y: draw.sheet.y(h.y), fate: draw.harm?.fate(h, HOLDS.other) }));
   for (const h of lost) ruinGlyph(draw, sink, h.mx, h.my, h.x, h.y, 1.6 * zoom);
+  const marked = [
+    ...fallen.map((p) => ({ mx: p.s.x, my: p.s.y, x: p.x, y: p.y, z: 1.6 * zoom * (1 + 0.25 * p.tier), fate: p.fate })),
+    ...lost.map((h) => ({ ...h, z: 1.6 * zoom })),
+  ];
+  for (const m of marked) {
+    if (m.fate === "drowned") waterAt(draw, sink, m.x, m.y, m.z, m.mx, m.my);
+    if (m.fate !== "burned") continue;
+    sootAt(draw, sink, m.x, m.y, m.z, m.mx, m.my);
+    // Still smoking only while the fire is fresh, and not while a slider moves.
+    if (draw.harm?.decline === "waning" && draw.quality !== "draft") smokeAt(draw, sink, m.x, m.y, m.z, m.mx, m.my);
+  }
   if (!frostOf({ cause: causeOf(draw.options.decline, draw.options.cause) })) return;
   const drifts = [...fallen.map((p) => ({ x: p.x, y: p.y, z: 1.6 * zoom * (1 + 0.25 * p.tier) })), ...lost.map((h) => ({ x: h.x, y: h.y, z: 1.6 * zoom }))].flatMap(({ x, y, z }) => [
     x - z * 1.2, y + z * 1.5, z * 1.1, x + z * 1.6, y + z * 1.6, z * 0.8,
   ]);
   driftDiscs(draw, sink, drifts);
+}
+
+/** The places the water has reached and not taken: they stand with it round their feet. */
+function drawWet(draw: LandDraw, sink: OpSink, standing: readonly Placed[]): void {
+  const { harm } = draw;
+  if (harm?.cause !== "flood") return;
+  for (const p of standing) {
+    if (harm.depth(p.s.x, p.s.y) <= 0) continue;
+    // Under the mark, never through it.
+    const r = p.detailed ? p.r * 0.5 : markRadius(draw, p.tier);
+    waterAt(draw, sink, p.x, p.y + r * 0.7, r / 2.4, p.s.x, p.s.y);
+  }
 }
 
 /** A pass: a notch between two hills. A ruin: a tower broken at the top and two columns left standing. */
@@ -265,6 +294,7 @@ export function drawSettlements(draw: LandDraw, sink: OpSink): void {
   drawMarks(draw, sink, all.filter((p) => !p.detailed && !p.fallen));
   for (const p of all) if (p.detailed) drawDetailed(draw, sink, p);
   drawFallen(draw, sink, all.filter((p) => p.fallen));
+  drawWet(draw, sink, all.filter((p) => !p.fallen));
   drawMarksOnTheLand(draw, sink);
   drawHamlets(draw, sink);
 }
