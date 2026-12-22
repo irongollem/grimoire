@@ -4,7 +4,7 @@ section: World Building
 section_order: 2
 order: 10
 summary: Roll a map of a town or a whole land for any place, free, shape it by hand, and keep it as the place's map. In beta.
-keywords: roll a map, battle map, cut a battle map, start from, watch a town grow, cliffs, crags, hills, mountains, relief, region, lake, cut loose, rolled map, generate map, town map, city map, village, hamlet, land map, world map, continent, region, realm, realms, border, river, coast, mountains, paint, lock, pin, places, draw, road, wall, bridge, district, population, year, founded, decline, ruins, abandoned, frost, harbour, port, quay, lake, start from, hill fort, mountain pass, culture, dwarven, elven, halfling, night, winter, season, lava, ice, settled, rugged, wet, wooded, window, district window, reroll, keep, mapwright
+keywords: burned, flooded, fire, flood, roll a map, battle map, cut a battle map, start from, watch a town grow, cliffs, crags, hills, mountains, relief, region, lake, cut loose, rolled map, generate map, town map, city map, village, hamlet, land map, world map, continent, region, realm, realms, border, river, coast, mountains, paint, lock, pin, places, draw, road, wall, bridge, district, population, year, founded, decline, ruins, abandoned, frost, harbour, port, quay, lake, start from, hill fort, mountain pass, culture, dwarven, elven, halfling, night, winter, season, lava, ice, settled, rugged, wet, wooded, window, district window, reroll, keep, mapwright
 ---
 
 Any town or land in your Atlas can have a map rolled for it. The map is made by Grimoire itself, on your device, so it is **free** and never costs credits. You can roll again as often as you like, shape what comes out by hand, and keep the one you want as the place's map.
@@ -28,7 +28,13 @@ A rolled town is grown once, all the way from its first houses to a great city, 
 
 - **Year** walks the same town through its history, from the year it was founded to today. **Founded** sets the calendar year it began; a place with a start year in the Atlas uses that.
 - **Grew** says when the town did most of its growing: steadily, early or late.
-- **Decline** lets a place fall: waning, ruined or abandoned. Roofs go, then walls, and the green comes back. **Cause** says why, for example **Frost**, which buries the emptied outskirts under snow and ice and freezes the river while the last of the people huddle round the keep. The title on the map says what still stands.
+- **Decline** lets a place fall: waning, ruined or abandoned. Roofs go, then walls, and the green comes back. **Cause** says why:
+
+  - **Frost** buries the emptied outskirts under snow and ice and freezes the river while the last of the people huddle round the keep.
+  - **Fire** spreads from one quarter through houses that stand close and jumps the lanes, but stops at the river, wide avenues, the market square and stone. Stone temples and keeps stand as shells.
+  - **Flood** rises from the river, sea or lake over the lowest ground first. Houses stand in the water, bridges go, and people live on the high ground. A town with no water near floods in its hollows.
+
+  The title on the map says what still stands.
 - **Order** (Grown to Planned), **Sprawl** (Huddled to Spread out), **Fortification** (Open to Walled) and **Greenery** (Bare to Wooded) shape what the town builds. A city that grows big enough earns more than one ring of walls.
 
 The first time you open a town's roll screen, and on every reroll, you can watch it being made: the ground, then the great roads, the lanes, the village and the town, before the finished drawing takes its place.
@@ -63,7 +69,7 @@ In the order of the panel:
 
 - **Land mass** (Islands of sea to Mostly land) says how much of the sheet is land.
 - **Settled** (Empty to Crowded) says how many places the land grows. Fewer places go first where people would live least: ice, sand, tundra and taiga empty out before the grasslands and river valleys do, and a crowded land fills those up. The capital stays one however many people there are.
-- **Year** shows the land from its first settlements to today. **Decline** (None, Waning, Ruined, Abandoned) lets the land fall, and **Cause** (None or Frost, shown once a decline is chosen) says why. The capital and the realms' seats hold out longest, cities next, then the villages and towns, which fall in an order the map decides for itself. A fallen place is drawn as a ruin with its name in italics, and Frost drifts snow over its foot. Looking at the land before the decline shows it whole.
+- **Year** shows the land from its first settlements to today. **Decline** (None, Waning, Ruined, Abandoned) lets the land fall, and **Cause** (None, Frost, Fire or Flood, shown once a decline is chosen) says why. Fire burns woods, fields and villages; Flood fills river valleys and low coasts. The capital and the realms' seats hold out longest, cities next, then the villages and towns, which fall in an order the map decides for itself. A fallen place is drawn as a ruin with its name in italics, and Frost drifts snow over its foot. Looking at the land before the decline shows it whole.
 - **Terrain** is shut until you open it, and opens by itself when one of its four is off the middle. **Broken up** (One continent to Archipelago), **Rugged** (Rolling to Mountainous), **Wet** (Dry to Rivers and lakes) and **Wooded** (Open to Forest). Rugged only raises or lowers the mountains; the coast stays where it was. Wet changes the rivers and how many lakes the land holds.
 - **Look** is as on a town.
 - **Realms** chooses how many, from 1 to 5. It is a ceiling: a realm needs a capital or a city for its seat, so a land with fewer cities has fewer realms, and a land with no city has none.
@@ -88,7 +94,7 @@ The **Look** section changes how the map is drawn without changing what is on it
 
 Five tools sit above the sliders (a land map has only Paint and Places). Rolling again keeps what you painted, locked, placed and drew.
 
-- **Paint** lays ground where you want it: on a town Lake, River, High ground, Cliff, Forest or Nothing here; on a land Sea, Land, Mountains, Forest, Desert or Ice. The town grows around what you paint, so a painted cliff gets a keep on its crest and roads that climb it, and painted water gets bridges and quays. Draw a **New shape**, or **Extend selected** to grow one you already made.
+- **Paint** lays ground where you want it: on a town Lake, River, High ground, Cliff, Forest, Nothing here, Burned or Flooded; on a land Sea, Land, Mountains, Forest, Desert or Ice. The town grows around what you paint, so a painted cliff gets a keep on its crest and roads that climb it, and painted water gets bridges and quays. Draw a **New shape**, or **Extend selected** to grow one you already made. **Burned** and **Flooded** only mark the drawing: they burn or flood that quarter without moving a house, and work with Decline on None too. A district map shows its town's painted quarter.
 - **Lock** keeps what you like. Tap a house, a street, a landmark or a stretch of wall to lock it, and every reroll keeps it exactly as it is while the rest of the town changes around it. **Unlock** and **Undo** take it back.
 - **Places** puts the place's own children on the map: tap a building or a spot to pin a child place to it, or **Make it a place** to create a new one there. On a land map a pin can also ask for a capital, a city, a pass or a ruin at that spot. The places the land grew can be changed too; see below.
 - **Draw** adds what the generator should build around: a **Road** (trail, lane, street or avenue), a **Wall** (palisade or stone, open or closed), a **Bridge** or a **District**. A closed wall you draw replaces the ring it follows. **Select** picks one you drew to change or delete it.
@@ -115,7 +121,7 @@ What you change is remembered with the map, so it holds when you move **Settled*
 
 To make a room of another building later, add the place in the Atlas first, then bind it to that building on the map's **Zoning** tab.
 
-The drawing has the streets and lanes, water, yards and fields, buildings with a door on the street side, town walls and towers, trees and wells, and the names of landmarks where a name fits its square legibly. In a declined town a ruined house comes across as broken walls with no door, and a fallen watchtower does not come across at all. Cobbles, fences, hedges, piers, quays, boats, cliffs and street names are not carried over; add what you need in the editor.
+The drawing has the streets and lanes, water, yards and fields, buildings with a door on the street side, town walls and towers, trees and wells, and the names of landmarks where a name fits its square legibly. In a declined town a ruined or burned house comes across as broken walls with no door, a fallen watchtower does not come across at all, and flooded ground is floodwater. Cobbles, fences, hedges, piers, quays, boats, cliffs and street names are not carried over; add what you need in the editor.
 
 The drawing is not published yet. Open the new place's map, edit it as you like and publish it. It is a copy: changing the town later does not change it. If you change the town before keeping, the cut takes the ground as it is when you keep.
 
