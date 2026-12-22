@@ -134,6 +134,28 @@ describe("fire", () => {
     expect(painted.burn(0, 600)).toBeGreaterThanOrEqual(0.5);
   });
 
+  it("answers for the year asked, not for one it worked out before", () => {
+    // Bug: `t` left out of either cache key, so a year looked back at burned as today does: the cutoff and ragged
+    // edge of today's harm, or a fire spread through houses not yet built.
+    const gap = 0.8;
+    const grown = () =>
+      townWithHouses([
+        ...block(-300, -40, -200, 40, 20),
+        ...block(-190, -40, 90, 40, 16).map((b) => ({ ...b, born: gap, parts: b.parts.map((p) => ({ ...p, born: gap })) })),
+        ...block(100, -100, 200, 100, 16).map((b) => ({ ...b, born: gap, parts: b.parts.map((p) => ({ ...p, born: gap })) })),
+        ...block(100, 140, 200, 200, 20),
+      ]);
+    const burnAt = (town: TownModel, t: number) => {
+      const harm = harmOf(town, t, { decline: "ruined", cause: "fire" })!;
+      return town.buildings.map((b) => harm.burn(...middle(b)));
+    };
+    const seen = grown();
+    const today = burnAt(seen, 1);
+    const then = burnAt(seen, 0.5);
+    expect(then).toEqual(burnAt(grown(), 0.5));
+    expect(then).not.toEqual(today);
+  });
+
   it("is worked out from the whole model, not the part a sheet shows", () => {
     // Bug: the harm built from the culled town, so a pan changed which houses burned.
     const spy = vi.mocked(harmModule.harmOf);

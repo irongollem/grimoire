@@ -4,6 +4,7 @@ import { inkFlood, reedsIn, uneven } from "@/mapwright/lib/ink/declineFlood";
 import { awashPlan } from "@/mapwright/lib/ink/declineFloodHouses";
 import { harmed, harmInput, houses } from "@/mapwright/lib/ink/declineHarmKit";
 import { bridgeBroken, inkOvergrowth } from "@/mapwright/lib/ink/declineLand";
+import { inkStanding } from "@/mapwright/lib/ink/inkMonk";
 import { inkRoofs } from "@/mapwright/lib/ink/inkRoofs";
 import { fakeMeasurer } from "@/mapwright/lib/ink/opList";
 import { buildScene } from "@/mapwright/lib/ink/scene";
@@ -154,5 +155,19 @@ describe("a painted flood and burn in a whole scene", () => {
     const first = numbers(scene(options).layers);
     expect(first.every(Number.isFinite)).toBe(true);
     expect(numbers(scene(options).layers)).toEqual(first);
+  });
+});
+
+describe("houses in the flood, seen from the side", () => {
+  it("stands water against the foot of a whole house, awash or drowned, and none against a dry one", () => {
+    // Bug: the monk's view asking only the decline, so a flooded town stands on dry ground.
+    const banded = (depth: number) => {
+      const drawn = harmInput(houses(), { harm: harmed({ depth: () => depth }), hand: "monk" });
+      inkStanding(drawn.input, drawn.sink);
+      return drawn.washIds().filter((id) => id === "standing-water").length;
+    };
+    expect(banded(-1)).toBe(0);
+    expect(banded(0.5)).toBe(houses().buildings.length);
+    expect(banded(2)).toBe(houses().buildings.length);
   });
 });
