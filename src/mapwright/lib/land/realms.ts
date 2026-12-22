@@ -5,7 +5,7 @@
  * land nodes two realms hold, chained and smoothed. A realm is lettered where it is widest.
  */
 import { NEUTRAL_DIALS, type Dials } from "@/mapwright/lib/land/params";
-import { flood } from "@/mapwright/lib/flood";
+import { flood, type FloodResult } from "@/mapwright/lib/flood";
 import { chamfer } from "@/mapwright/lib/land/grid";
 import { realmName } from "@/mapwright/lib/land/names";
 import { isLand, nodeOf, nodeX, nodeY, onRiver, onSheet, SHEET_INSET } from "@/mapwright/lib/land/nodes";
@@ -58,20 +58,24 @@ export function seatsOf(settlements: readonly LandSettlement[], dials: Dials = N
   return seats;
 }
 
-/** Writes the realm each land node belongs to (and -1 for the sea) into `grid.realm`. */
-export function holdLand(grid: LandGrid, seats: readonly LandSettlement[], riverFlow: Float32Array): void {
-  const { cols, rows, ridge } = grid;
+/** What one step between neighbouring nodes costs a realm: its cells are found by the same measure (cells.ts). */
+export function stepCost(grid: LandGrid, riverFlow: Float32Array, from: number, to: number): number {
+  const diagonal = Math.abs(to - from) !== 1 && Math.abs(to - from) !== grid.cols;
+  const weight = isLand(grid, to) ? 1 + grid.ridge[to] * RIDGE_COST + (onRiver(riverFlow, to) ? RIVER_COST : 0) : SEA_COST;
+  return (diagonal ? DIAGONAL : 1) * weight;
+}
+
+/** Writes the realm each land node belongs to (and -1 for the sea) into `grid.realm`; the flood that found them. */
+export function holdLand(grid: LandGrid, seats: readonly LandSettlement[], riverFlow: Float32Array): FloodResult {
+  const { cols, rows } = grid;
   const held = flood({
     cols,
     rows,
     seeds: seats.map((seat, k) => ({ index: nodeOf(grid, seat.x, seat.y), cost: 0, label: k })),
-    relax: (cost, from, to) => {
-      const diagonal = Math.abs(to - from) !== 1 && Math.abs(to - from) !== cols;
-      const weight = isLand(grid, to) ? 1 + ridge[to] * RIDGE_COST + (onRiver(riverFlow, to) ? RIVER_COST : 0) : SEA_COST;
-      return cost + (diagonal ? DIAGONAL : 1) * weight;
-    },
+    relax: (cost, from, to) => cost + stepCost(grid, riverFlow, from, to),
   });
   for (let i = 0; i < cols * rows; i++) grid.realm[i] = isLand(grid, i) ? held.label[i] : -1;
+  return held;
 }
 
 interface Dual {
@@ -80,9 +84,17 @@ interface Dual {
   b: number;
 }
 
-/** The lines where two realms meet, in metres, smoothed. */
-export function bordersOf(grid: LandGrid, realms: readonly LandRealm[]): LandBorder[] {
-  const { cols, rows, realm } = grid;
+/** One unbroken stretch where realms `lo` and `hi` meet: the `n`th of that pair, as the lattice vertices along it. */
+export interface BorderChain {
+  lo: number;
+  hi: number;
+  n: number;
+  line: number[];
+}
+
+/** Where the realms of `realm` meet, by pair. Ids stay under 16; -1 meets nothing. */
+export function borderChains(grid: LandGrid, realm: Int8Array): BorderChain[] {
+  const { cols, rows } = grid;
   const byPair = new Map<number, Dual[]>();
   const key = (qc: number, qr: number): number => (qr + 1) * cols + qc;
   const meet = (u: number, v: number, a: Dual): void => {
@@ -101,24 +113,36 @@ export function bordersOf(grid: LandGrid, realms: readonly LandRealm[]): LandBor
       if (r < rows - 1) meet(u, u + cols, { a: key(c - 1, r), b: key(c, r) });
     }
   }
+  const chains: BorderChain[] = [];
+  for (const pair of [...byPair.keys()].sort((x, y) => x - y)) {
+    const lo = pair >> 4;
+    const hi = pair & 15;
+    chainDuals(byPair.get(pair) as Dual[]).forEach((line, n) => {
+      if (line.length - 1 >= LEAST_SEGMENTS) chains.push({ lo, hi, n, line });
+    });
+  }
+  return chains;
+}
+
+/** A chain in metres, smoothed. */
+export function borderLine(grid: LandGrid, chain: BorderChain): Point[] {
+  const { cols } = grid;
   const point = (vertex: number): Point => {
     const qc = vertex % cols;
     const qr = (vertex - qc) / cols - 1;
     return [(grid.ix0 + qc + 0.5) * grid.step, (grid.iy0 + qr + 0.5) * grid.step];
   };
-  const borders: LandBorder[] = [];
-  for (const pair of [...byPair.keys()].sort((x, y) => x - y)) {
-    const lo = pair >> 4;
-    const hi = pair & 15;
+  const closed = chain.line[0] === chain.line[chain.line.length - 1];
+  return chaikin(relax(chain.line.map(point), grid.step * RELAX_REACH, closed), 2);
+}
+
+/** The lines where two realms meet, in metres, smoothed. */
+export function bordersOf(grid: LandGrid, realms: readonly LandRealm[]): LandBorder[] {
+  return borderChains(grid, grid.realm).map((chain) => {
+    const { lo, hi, n } = chain;
     const born = Math.max(realms[lo]?.born ?? 0, realms[hi]?.born ?? 0);
-    chainDuals(byPair.get(pair) as Dual[]).forEach((line, n) => {
-      if (line.length - 1 < LEAST_SEGMENTS) return;
-      const closed = line[0] === line[line.length - 1];
-      const relaxed = relax(line.map(point), grid.step * RELAX_REACH, closed);
-      borders.push({ id: `border-${lo}-${hi}-${n}`, points: chaikin(relaxed, 2), born, between: [lo, hi] });
-    });
-  }
-  return borders;
+    return { id: `border-${lo}-${hi}-${n}`, points: borderLine(grid, chain), born, between: [lo, hi] };
+  });
 }
 
 /**
@@ -203,24 +227,51 @@ export function edgeOf(grid: LandGrid): void {
   grid.edge.set(chamfer(far, cols, rows));
 }
 
-/** Where a realm's name is lettered: the node of the realm furthest from shore and border, not in the mountains. */
-function labelOf(grid: LandGrid, index: number, seat: LandSettlement): Point {
+/**
+ * `edgeOf` for the realms of another year, into an array of its own. Dry land is where today's realms are
+ * (`grid.realm`), so a frontier with land nobody holds yet counts as a border too.
+ */
+export function edgeFor(grid: LandGrid, realm: Int8Array): Float32Array {
+  const { cols, rows } = grid;
+  const dry = grid.realm;
+  const far = new Float32Array(cols * rows);
+  for (let i = 0; i < far.length; i++) far[i] = dry[i] >= 0 ? FAR : 0;
+  const fence = (u: number, v: number): void => {
+    if (dry[u] >= 0 && dry[v] >= 0 && realm[u] !== realm[v]) far[u] = far[v] = 0;
+  };
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const u = r * cols + c;
+      if (c < cols - 1) fence(u, u + 1);
+      if (r < rows - 1) fence(u, u + cols);
+    }
+  }
+  return chamfer(far, cols, rows);
+}
+
+/**
+ * Where a realm's name is lettered: the node of the realm furthest from shore and border, not in the mountains;
+ * `fallback` for a realm with no node on the sheet. `realm` and `edge` are the grid's, or another year's.
+ */
+export function labelOf(grid: LandGrid, realm: Int8Array, edge: Float32Array, index: number, fallback: Point): Point {
   let best = -1;
   let bestScore = -Infinity;
   for (let i = 0; i < grid.cols * grid.rows; i++) {
-    if (grid.realm[i] !== index || !onSheet(grid, i, SHEET_INSET)) continue;
-    const score = grid.edge[i] - grid.ridge[i] * LETTER_RIDGE;
+    if (realm[i] !== index || !onSheet(grid, i, SHEET_INSET)) continue;
+    const score = edge[i] - grid.ridge[i] * LETTER_RIDGE;
     if (score > bestScore) {
       bestScore = score;
       best = i;
     }
   }
-  return best < 0 ? [seat.x, seat.y] : [nodeX(grid, best), nodeY(grid, best)];
+  return best < 0 ? fallback : [nodeX(grid, best), nodeY(grid, best)];
 }
 
 export interface Realms {
   realms: LandRealm[];
   borders: LandBorder[];
+  /** The flood the realms were found by (parents first in `order`); absent where no realm was laid. */
+  reach?: FloodResult;
 }
 
 /** Fills `grid.realm` and `grid.edge`, and each settlement's realm; the realms and their borders. */
@@ -234,7 +285,7 @@ export function realmsOf(
   if (settlements.length < 2) return { realms: [], borders: [] };
   const seats = seatsOf(settlements, dials);
   if (seats.length === 0) return { realms: [], borders: [] };
-  holdLand(grid, seats, riverFlow);
+  const reach = holdLand(grid, seats, riverFlow);
   edgeOf(grid);
   const taken = new Set<string>();
   const realms: LandRealm[] = seats.map((seat, id) => ({
@@ -242,8 +293,8 @@ export function realmsOf(
     name: realmName(seed, id, taken),
     seat: seat.id,
     born: REALMS_FROM + REALM_SPREAD * seat.born,
-    label: labelOf(grid, id, seat),
+    label: labelOf(grid, grid.realm, grid.edge, id, [seat.x, seat.y]),
   }));
   for (const s of settlements) s.realm = isLand(grid, nodeOf(grid, s.x, s.y)) ? grid.realm[nodeOf(grid, s.x, s.y)] : -1;
-  return { realms, borders: bordersOf(grid, realms) };
+  return { realms, borders: bordersOf(grid, realms), reach };
 }

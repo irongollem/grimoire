@@ -232,6 +232,18 @@ export interface LandBorder {
   between: [number, number];
 }
 
+/** The land round one settlement: the unit the history of borders moves. Never straddles a border of today. */
+export interface LandCell {
+  /** `c-<ix>-<iy>`: the lattice node of its settlement. */
+  id: string;
+  /** The settlement it is the land of, and that names it. */
+  of: string;
+  /** Today's realm. */
+  owner: number;
+  /** Who held it from when, oldest first; unclaimed before the first. The last `realm` is `owner`. */
+  held: { from: number; realm: number }[];
+}
+
 export interface LandRealm {
   id: number;
   name: string;
