@@ -121,6 +121,62 @@ describe("the history", () => {
     }
   });
 
+  it("shows every state for a 32nd of the years or more (bug: a march that blinks past under the slider)", () => {
+    for (const seed of SEEDS) {
+      const { moments } = historyOf(at(seed, 1));
+      moments.forEach((from, k) => expect((moments[k + 1] ?? 1) - from).toBeGreaterThanOrEqual(1 / 32));
+    }
+  });
+
+  it("never cuts a realm in pieces that today's shape and the sea do not", () => {
+    // Bug: a split, a fall or a take that leaves part of a realm standing alone for some years, or a scrap of a cell
+    // lying apart from it. Seeds 2, 5, 8 and 14 each did before the story checked its states.
+    for (const seed of [2, 5, 8, 14, 23]) {
+      const model = at(seed, 1);
+      const { cols } = model.grid;
+      const h = historyOf(model);
+      const lots = (of: ArrayLike<number>): number[][] => {
+        const seen = new Uint8Array(of.length);
+        const out: number[][] = [];
+        for (let start = 0; start < of.length; start++) {
+          if (seen[start] || of[start] < 0) continue;
+          seen[start] = 1;
+          const lot = [start];
+          for (let n = 0; n < lot.length; n++) {
+            const c = lot[n] % cols;
+            for (const dr of [-cols, 0, cols]) {
+              for (const dc of [-1, 0, 1]) {
+                const to = lot[n] + dr + dc;
+                if (c + dc < 0 || c + dc >= cols || to < 0 || to >= of.length || seen[to] || of[to] !== of[start]) continue;
+                seen[to] = 1;
+                lot.push(to);
+              }
+            }
+          }
+          out.push(lot);
+        }
+        return out;
+      };
+      // A lot counts from forty nodes (160 square kilometres): an island's scrap is the sea's doing.
+      // Pieces are counted island by island: a realm over the water from itself is not cut.
+      const island = new Int32Array(model.grid.realm.length);
+      lots(Int8Array.from(model.grid.realm, (r) => (r < 0 ? -1 : 0))).forEach((lot, n) => lot.forEach((i) => (island[i] = n)));
+      const great = (of: ArrayLike<number>) => {
+        const count = new Map<string, number>();
+        for (const lot of lots(of)) {
+          if (lot.length < 40) continue;
+          const key = `realm ${of[lot[0]]} on island ${island[lot[0]]}`;
+          count.set(key, (count.get(key) ?? 0) + 1);
+        }
+        return count;
+      };
+      const today = great(model.grid.realm);
+      for (const year of h.moments) {
+        for (const [key, pieces] of great(realmEra(model, year).realm)) expect(pieces, `seed ${seed}, ${key}, year ${year}`).toBeLessThanOrEqual(Math.max(1, today.get(key) ?? 0));
+      }
+    }
+  });
+
   it("starts each realm at its seat and grows it in few rings, with few events", () => {
     // Bug: growth that jumps to the whole realm, the dial not scaling the story, or an unending flicker of events.
     for (const seed of SEEDS) {
@@ -182,7 +238,9 @@ describe("the history", () => {
     let taken = 0;
     let all = 0;
     let count = 0;
-    for (const seed of SEEDS) {
+    // Over three lands the preference is within one take of nothing: it takes a dozen to show it.
+    const lands = Array.from({ length: 12 }, (_, k) => k + 1);
+    for (const seed of lands) {
       const model = at(seed, 1);
       const cells = cellsFor(model);
       const share = (lines: { shared: number; river: number; pass: number; ridge: number }[]): number =>
@@ -203,7 +261,7 @@ describe("the history", () => {
       }
       all += share([...cells.lines.values()].filter((l) => cells.cells[l.a].owner !== cells.cells[l.b].owner));
     }
-    expect(taken / count).toBeGreaterThan(all / SEEDS.length);
+    expect(taken / count).toBeGreaterThan(all / lands.length);
   });
 
   it("leaves a march alone that only grazes its rival", () => {

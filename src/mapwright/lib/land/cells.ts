@@ -78,13 +78,24 @@ export function cellsOf(
     if (cell[i] < 0 && realm[i] >= 0) cell[i] = carry[i];
   }
 
+  gather(grid, cell, nodes);
+
   const lines = linesOf(grid, cell, riverFlow, passReach(grid, passes));
   const neighbours: number[][] = cells.map(() => []);
   const join = (a: number, b: number): void => {
     if (!neighbours[a].includes(b)) neighbours[a].push(b);
     if (!neighbours[b].includes(a)) neighbours[b].push(a);
   };
-  for (const line of lines.values()) join(line.a, line.b);
+  // Neighbours are cells whose own bodies touch, side or corner (the floods that laid them step diagonally). A scrap
+  // lying apart from its cell joins nothing: a realm held together by one would be in pieces on the map.
+  const main = bodies(grid, cell, nodes);
+  for (let i = 0; i < cell.length; i++) {
+    if (!main[i]) continue;
+    const c = i % cols;
+    for (const to of [c < cols - 1 ? i + 1 : -1, i + cols, c > 0 ? i + cols - 1 : -1, c < cols - 1 ? i + cols + 1 : -1]) {
+      if (to >= 0 && to < cell.length && main[to] && cell[i] !== cell[to]) join(cell[i], cell[to]);
+    }
+  }
 
   // A cell no land joins to its own realm is joined to where the realm crossed the water to it.
   const lone = cells.map((c, k) => !neighbours[k].some((other) => cells[other].owner === c.owner));
@@ -99,6 +110,67 @@ export function cellsOf(
   for (const list of neighbours) list.sort((a, b) => a - b);
 
   return { cell, cells, nodes, neighbours, lines };
+}
+
+/** The up to eight nodes round node `i`. */
+function around({ cols, rows }: LandGrid, i: number): number[] {
+  const c = i % cols;
+  const r = (i - c) / cols;
+  const out: number[] = [];
+  for (let nr = Math.max(0, r - 1); nr <= Math.min(rows - 1, r + 1); nr++) {
+    for (let nc = Math.max(0, c - 1); nc <= Math.min(cols - 1, c + 1); nc++) if (nr !== r || nc !== c) out.push(nr * cols + nc);
+  }
+  return out;
+}
+
+/** 1 for each node of a cell's own body: what lies in one piece with its settlement. */
+function bodies(grid: LandGrid, cell: Int16Array, nodes: Int32Array): Uint8Array {
+  const main = new Uint8Array(cell.length);
+  nodes.forEach((start, own) => {
+    if (cell[start] !== own) return;
+    main[start] = 1;
+    const body = [start];
+    for (let k = 0; k < body.length; k++) {
+      for (const to of around(grid, body[k])) {
+        if (cell[to] !== own || main[to]) continue;
+        main[to] = 1;
+        body.push(to);
+      }
+    }
+  });
+  return main;
+}
+
+/**
+ * Gives every scrap of a cell that lies apart from its settlement to the cell of the same realm it touches most, so a
+ * cell that changes hands never leaves bits of a realm standing alone. A scrap no such cell touches is an island's and
+ * stays.
+ */
+function gather(grid: LandGrid, cell: Int16Array, nodes: Int32Array): void {
+  const { realm } = grid;
+  for (let moved = true; moved; ) {
+    moved = false;
+    const seen = new Uint8Array(cell.length);
+    for (let start = 0; start < cell.length; start++) {
+      const own = cell[start];
+      if (own < 0 || seen[start]) continue;
+      seen[start] = 1;
+      const scrap = [start];
+      const touches = new Map<number, number>();
+      for (let k = 0; k < scrap.length; k++) {
+        for (const to of around(grid, scrap[k])) {
+          if (cell[to] === own) {
+            if (!seen[to]) scrap.push(to);
+            seen[to] = 1;
+          } else if (cell[to] >= 0 && realm[to] === realm[start]) touches.set(cell[to], (touches.get(cell[to]) ?? 0) + 1);
+        }
+      }
+      if (touches.size === 0 || scrap.includes(nodes[own])) continue;
+      const [to] = [...touches].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+      for (const i of scrap) cell[i] = to;
+      moved = true;
+    }
+  }
 }
 
 /** The settlements that get a cell: the seats, then the greatest and oldest of the rest, a march apart. */

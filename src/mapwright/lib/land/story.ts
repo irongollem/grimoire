@@ -31,8 +31,11 @@ const LEAD = 0.05;
 const LATELY = 0.1;
 /** Years after a fall before the fort on its front is a ruin. */
 const RUIN_AFTER = 0.12;
+/** Corners of the land tried for a fallen realm before the story goes without one. */
+const FALLS_TRIED = 8;
 const EVENTS_FROM = 0.6;
-const EVENTS_TO = 0.96;
+/** The last tick before today: a change after it would last no time to be seen. */
+const EVENTS_TO = 31 / 32;
 /** Segments two realms, or a cell and its rival, must share for there to be a front at all. */
 const LEAST_SHARED = 4;
 /** A split later than this leaves the child no years to grow in. */
@@ -47,9 +50,12 @@ const ST = {
   split: stage("land.history.split"),
 };
 
-/** Years snap up to a 128th, so that equal times are equal and the number of states stays small. */
+/** The shares of the years a change can fall on. So every state of the map lasts a 32nd of them, long enough to be seen. */
+const TICKS = 32;
+
+/** Years snap up to the next tick, so that equal times are equal and no two states are a blink apart. */
 export function tick(t: number): number {
-  return Math.ceil(t * 128 - 1e-9) / 128;
+  return Math.ceil(t * TICKS - 1e-9) / TICKS;
 }
 
 export interface StoryInput {
@@ -96,8 +102,15 @@ interface Fall {
 
 export function storyOf(input: StoryInput): Story {
   const split = splitOf(input);
-  // A split whose mother cannot reach the child's home in time never happened.
-  return (split && toldWith(input, split)) || (toldWith(input, null) as Story);
+  // A split whose mother cannot reach the child's home in time never happened, and neither did a split or a fall that
+  // would leave a realm cut in two: the next fall is tried, then none.
+  for (const told of split ? [split, null] : [null]) {
+    for (const fall of [...fallsOf(input, told), null]) {
+      const story = toldWith(input, told, fall);
+      if (story) return story;
+    }
+  }
+  return toldWith(input, null, null, true) as Story;
 }
 
 const latticeAt = (input: StoryInput, cell: number): [number, number] => latticeOf(input.grid, input.cells.nodes[cell]);
@@ -183,12 +196,15 @@ function growth(input: StoryInput, realm: number, ground: ReadonlySet<number>, r
   return { when, parent };
 }
 
-/** At most one realm of the past: a corner of a large realm of today that once stood alone. */
-function fallOf(input: StoryInput, split: Split | null): Fall | null {
+/**
+ * At most one realm of the past: a corner of a large realm of today that once stood alone. The corners it could be,
+ * the best first; none where the dial says nothing fell.
+ */
+function fallsOf(input: StoryInput, split: Split | null): Fall[] {
   const { cells, realms, settlements, held, contest } = input;
   const seats = new Set(realms.map((r) => r.seat));
   const byId = new Map(settlements.map((s) => [s.id, s]));
-  let best: { cell: number; host: number; tier: number; draw: number; depth: Map<number, number> } | null = null;
+  const found: { cell: number; host: number; tier: number; draw: number; depth: Map<number, number> }[] = [];
   for (let host = 0; host < realms.length; host++) {
     if (host === split?.child) continue;
     const own = new Set(cells.cells.flatMap((c, k) => (c.owner === host ? [k] : [])));
@@ -199,12 +215,17 @@ function fallOf(input: StoryInput, split: Split | null): Fall | null {
       const tier = settlement.tier;
       if (cell < realms.length || held.cells.has(cell) || (depth.get(cell) ?? 0) < 2) continue;
       if (tier < 1 || tier > 2 || seats.has(settlement.id)) continue;
-      const draw = roll(input, ST.fall, cell);
-      if (!best || tier > best.tier || (tier === best.tier && draw > best.draw)) best = { cell, host, tier, draw, depth };
+      found.push({ cell, host, tier, draw: roll(input, ST.fall, cell), depth });
     }
   }
-  if (!best || roll(input, ST.fall, best.cell, 1) >= contest * 0.9) return null;
-  const { cell, host, depth } = best;
+  found.sort((a, b) => b.tier - a.tier || b.draw - a.draw || a.cell - b.cell);
+  if (found.length === 0 || roll(input, ST.fall, found[0].cell, 1) >= contest * 0.9) return [];
+  return found.slice(0, FALLS_TRIED).map((corner) => fallAt(input, corner));
+}
+
+function fallAt(input: StoryInput, { cell, host, depth }: { cell: number; host: number; depth: Map<number, number> }): Fall {
+  const { cells, settlements, held } = input;
+  const byId = new Map(settlements.map((s) => [s.id, s]));
   const far = depth.get(cell) as number;
   const beside = cells.neighbours[cell]
     .filter((c) => cells.cells[c].owner === host && (depth.get(c) ?? 0) >= far && !held.cells.has(c))
@@ -239,11 +260,57 @@ function front(cells: Cells, p: number, others: readonly number[]) {
   return { ...sum, along, line: [...nodes].sort((a, b) => a - b) };
 }
 
-/** Null when the split cannot be told: the mother never reaches the child's home in time. */
-function toldWith(input: StoryInput, split: Split | null): Story | null {
+/** The connected lots of the cells `of` gives a value of 0 or more, joined where two neighbours share it. */
+function lots(cells: Cells, of: (cell: number) => number): number[][] {
+  const seen = new Set<number>();
+  const out: number[][] = [];
+  cells.cells.forEach((_, start) => {
+    const value = of(start);
+    if (value < 0 || seen.has(start)) return;
+    seen.add(start);
+    const lot = [start];
+    for (let i = 0; i < lot.length; i++) {
+      for (const to of cells.neighbours[lot[i]]) {
+        if (seen.has(to) || of(to) !== value) continue;
+        seen.add(to);
+        lot.push(to);
+      }
+    }
+    out.push(lot);
+  });
+  return out;
+}
+
+/**
+ * Whether every realm is in one piece at every state: each lot it holds reaches ground that is its own today, and no
+ * two lots the same lot of today's shape. So a realm is in pieces only where today's is (the sea divides it). A fallen
+ * realm, `gone`, has no ground today and is one lot.
+ */
+function inOnePiece(cells: Cells, holdings: readonly { from: number; realm: number }[][], gone: number): boolean {
+  const today = new Map<number, number>();
+  lots(cells, (c) => cells.cells[c].owner).forEach((lot, i) => lot.forEach((c) => today.set(c, i)));
+  for (const at of new Set(holdings.flatMap((h) => h.map((x) => x.from)))) {
+    const holder = holdings.map((h) => h.reduce((realm, x) => (x.from <= at ? x.realm : realm), -1));
+    const reached = new Set<string>();
+    for (const lot of lots(cells, (c) => holder[c])) {
+      const realm = holder[lot[0]];
+      const own = lot.find((c) => cells.cells[c].owner === realm);
+      if (own === undefined && realm !== gone) return false;
+      const key = `${realm}:${own === undefined ? "" : today.get(own)}`;
+      if (reached.has(key)) return false;
+      reached.add(key);
+    }
+  }
+  return true;
+}
+
+/**
+ * Null when the split or the fall cannot be told: the mother never reaches the child's home in time, or a realm would
+ * be cut in two. `anyhow` tells it regardless, for a land whose plain growth is all there is left to tell.
+ */
+function toldWith(input: StoryInput, split: Split | null, fall: Fall | null, anyhow = false): Story | null {
   const { cells, realms, held, contest } = input;
   const R = realms.length;
-  const fall = fallOf(input, split);
   const fallen = new Set(fall?.cells);
   const first = realms.map((r) => tick(r.born));
   if (split) first[split.child] = split.at;
@@ -267,7 +334,7 @@ function toldWith(input: StoryInput, split: Split | null): Story | null {
     }
     if (!split || split.mother !== r) continue;
     // The mother hurries to the child's home: on the ring-a-time years alone it would rarely be there before the split.
-    const latest = Math.floor((split.at - 0.04) * 128) / 128;
+    const latest = Math.floor((split.at - 0.04) * TICKS) / TICKS;
     const hurried = new Set<number>();
     for (let c: number | undefined = split.child; c !== undefined; c = parent.get(c)) hurried.add(c);
     if (!parent.has(split.child) || !childs.includes(split.child)) return null;
@@ -311,6 +378,8 @@ function toldWith(input: StoryInput, split: Split | null): Story | null {
     }
   }
 
+  if (!anyhow && !inOnePiece(cells, holdings, R)) return null;
+
   // Takes and disputes, the fronts most worth fighting over first.
   const passed = new Set(handed);
   const ranked: { p: number; rival: number; q: number; face: ReturnType<typeof front>; rank: number }[] = [];
@@ -348,10 +417,15 @@ function toldWith(input: StoryInput, split: Split | null): Story | null {
       // Never before the winner is a realm at all.
       const at = tick(Math.max(drawn, lost + 0.1, first[owner] + 0.03));
       if (at > EVENTS_TO) continue;
+      const before = holdings[p];
       holdings[p] = [
         { from: lost, realm: rival },
         { from: at, realm: owner },
       ];
+      if (!inOnePiece(cells, holdings, R)) {
+        holdings[p] = before;
+        continue;
+      }
       const event: LandEvent = { kind: "take", at, cell: p, from: rival, to: owner, along };
       events.push(event);
       const until = tick(at + LATELY);
