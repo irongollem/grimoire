@@ -50,6 +50,10 @@ select is(
   'encounter_state and agent_turns release on delete only'
 );
 
+-- The assertions below read the whole queue, so the test starts from an empty one (rolled back at the end): a local
+-- stack where someone has replaced a picture would otherwise fail on rows that are not this test's.
+delete from private.storage_release_queue;
+
 -- Fixture: content_sources has a `*_url` column and three required fields.
 insert into public.content_sources (key, title, publisher, product_url)
 values ('t1422', 'Test', 'Test', 'https://cdn.example.test/monster-images/u1/aaa.webp');
