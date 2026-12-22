@@ -46,6 +46,13 @@
 
     <div class="flex flex-col gap-4 [@media(max-height:56rem)]:order-3 [@media(max-height:56rem)]:gap-3">
       <ChoiceRow :row="realmsRow" :disabled="disabled" />
+      <RecipeSlider
+        label="Contested"
+        :value="percent(recipe.land.contested)"
+        :marks="CONTESTED_MARKS"
+        :disabled="disabled"
+        @commit="(at) => $emit('change', { contested: at / 100 })"
+      />
       <ChoiceRow :row="bordersRow" :disabled="disabled" />
     </div>
 
@@ -106,6 +113,8 @@ const TERRAIN_SLIDERS = [
   { key: "wet", label: "Wet", marks: ["Dry", "Rivers and lakes"] },
   { key: "wooded", label: "Wooded", marks: ["Open", "Forest"] },
 ] as const;
+
+const CONTESTED_MARKS = ["Quiet borders", "Fought over"] as const;
 
 // Open on arrival only when the land was rolled with one of its four set away from the middle.
 const terrainOpen = ref(

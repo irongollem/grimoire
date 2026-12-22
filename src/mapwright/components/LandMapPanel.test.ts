@@ -31,7 +31,7 @@ describe("LandMapPanel", () => {
   it("offers every control: the mass, Settled, Terrain's four, Realms, Borders and the fall", () => {
     // Bug: a slider rolled into the recipe and never given a control.
     const w = panel();
-    for (const label of ["Land mass", "Settled", "Broken up", "Rugged", "Wet", "Wooded", "Realms", "Borders", "Decline", "Units"]) {
+    for (const label of ["Land mass", "Settled", "Broken up", "Rugged", "Wet", "Wooded", "Realms", "Contested", "Borders", "Decline", "Units"]) {
       expect(labels(w), label).toContain(label);
     }
     expect(w.text()).toContain("Crowded");
@@ -57,6 +57,19 @@ describe("LandMapPanel", () => {
     const settled = sliders.find((s) => s.props("label") === "Settled")!;
     settled.vm.$emit("commit", 15);
     expect(w.emitted("change")).toEqual([[{ wet: 0.8 }], [{ settled: 0.15 }]]);
+  });
+
+  it("asks how contested the borders were, between Realms and Borders, as a change", () => {
+    // Bug: the dial shown and not wired, wired to another field, sent as a percent or as a restyle.
+    const w = panel({}, { contested: 0.25 });
+    const dial = w.findAllComponents({ name: "RecipeSlider" }).find((s) => s.props("label") === "Contested")!;
+    expect(dial.props("value")).toBe(25);
+    dial.vm.$emit("commit", 80);
+    expect(w.emitted("change")).toEqual([[{ contested: 0.8 }]]);
+    expect(w.emitted("restyle")).toBeUndefined();
+    const html = w.html();
+    expect(html.indexOf('aria-label="Realms"')).toBeLessThan(html.indexOf("Fought over"));
+    expect(html.indexOf("Fought over")).toBeLessThan(html.indexOf('aria-label="Borders"'));
   });
 
   it("says how many realms, as a number, and leaves the borders to their own row", async () => {

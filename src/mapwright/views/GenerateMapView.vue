@@ -163,6 +163,8 @@ import { useKeepMap } from "@/mapwright/composables/useKeepMap";
 import { useMapBrush } from "@/mapwright/composables/useMapBrush";
 import { useMapDraw } from "@/mapwright/composables/useMapDraw";
 import { useMapLocks } from "@/mapwright/composables/useMapLocks";
+import { isEmptyLock, TOWN_RING } from "@/mapwright/lib/lock/lockRing";
+import { isLock } from "@/mapwright/public/lockShape";
 import { usePlaceCalendar } from "@/mapwright/composables/usePlaceCalendar";
 import { usePlacePins } from "@/mapwright/composables/usePlacePins";
 import { useRollSession, type Maker, type WindowSession } from "@/mapwright/composables/useRollSession";
@@ -249,6 +251,9 @@ const locks = useMapLocks({
   town: () => preview.recipe.value?.town,
   ready: () => !preview.busy.value && !preview.failure.value,
   take: preview.takeLock,
+  isEmpty: isEmptyLock,
+  isWhole: isLock,
+  ring: TOWN_RING,
   fits: (next) => {
     const of = preview.recipe.value;
     return !!of && fitsStorage({ ...of, town: { ...of.town, locks: next } });

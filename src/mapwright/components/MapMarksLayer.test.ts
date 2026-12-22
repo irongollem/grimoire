@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import MapMarksLayer from "@/mapwright/components/MapMarksLayer.vue";
 import { useMapLocks } from "@/mapwright/composables/useMapLocks";
 import { usePlacePins } from "@/mapwright/composables/usePlacePins";
+import { TOWN_RING } from "@/mapwright/lib/lock/lockRing";
 import type { TownPinKind } from "@/mapwright/public/town";
 import type { Pin } from "@/mapwright/public/types";
 
@@ -16,7 +17,7 @@ afterEach(() => mounted.splice(0).forEach((w) => w.unmount()));
 function pane(options: { locks: boolean } = { locks: true }) {
   let pins: Pin<TownPinKind>[] = [];
   const take = vi.fn(() => new Promise<never>(() => {}));
-  const locks = useMapLocks({ locks: () => [], town: () => null, ready: () => true, take, fits: () => true, commit: () => {}, newId: () => "l" });
+  const locks = useMapLocks({ locks: () => [], town: () => null, ready: () => true, take, isWhole: () => true, ring: TOWN_RING, fits: () => true, commit: () => {}, newId: () => "l" });
   const places = usePlacePins({
     recipePins: () => pins,
     rowPins: () => [],

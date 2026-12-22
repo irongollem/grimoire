@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useMapLocks } from "@/mapwright/composables/useMapLocks";
+import { isEmptyLock, LAND_RING, TOWN_RING } from "@/mapwright/lib/lock/lockRing";
+import type { LandHold } from "@/mapwright/public/land";
+import { isLandHold } from "@/mapwright/public/landRecipe";
+import { isLock } from "@/mapwright/public/lockShape";
 import type { TownLock } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
 
@@ -41,6 +45,9 @@ function setup(start: TownLock[] = [], answer: (id: string, ring: Point[]) => Pr
     town: () => town,
     ready: () => drawn,
     take,
+    isEmpty: isEmptyLock,
+    isWhole: isLock,
+    ring: TOWN_RING,
     fits: () => fits,
     commit,
     newId: () => `l${++ids}`,
@@ -162,5 +169,72 @@ describe("locking", () => {
     expect(now()).toEqual([]);
     tool.undo();
     expect(now().map((l) => l.id)).toEqual(["old"]);
+  });
+});
+
+describe("a land's held stretches", () => {
+  const WIDE: Point[] = RING.map(([x, y]): Point => [x * 200, y * 200]);
+
+  function land(answer: (id: string, ring: Point[]) => LandHold | null = (id, ring) => ({ id, ring })) {
+    let holds: LandHold[] = [];
+    let ids = 0;
+    const commit = vi.fn((next: LandHold[]) => {
+      holds = next;
+    });
+    const tool = useMapLocks<LandHold>({
+      locks: () => holds,
+      town: () => "land",
+      ready: () => true,
+      take: async (id, ring) => answer(id, ring),
+      isWhole: isLandHold,
+      ring: LAND_RING,
+      fits: () => true,
+      commit,
+      newId: () => `h${++ids}`,
+    });
+    tool.on.value = true;
+    const drag = async (points: Point[]) => {
+      tool.begin(points[0], SLOP);
+      points.slice(1).forEach(tool.to);
+      tool.end();
+      await vi.runAllTimersAsync();
+    };
+    return { tool, commit, drag, now: () => holds };
+  }
+
+  it("says nothing stands there when the map answers null, and keeps nothing", async () => {
+    // Bug: a null answer stored as a hold, or reported as a failure.
+    const { tool, commit, drag } = land(() => null);
+    await drag(WIDE);
+    expect([tool.refused.value, tool.pending.value]).toEqual(["nothing", false]);
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it("fits the ring by the land's numbers, not a town's", async () => {
+    // Bug: the town's 400 square metres letting a slip of the finger hold a stretch of a whole land.
+    const small = land();
+    await small.drag(RING);
+    expect(small.tool.refused.value).toBe("tooSmall");
+    // Nor shows one while the pointer rests: the ring previewed is the ring that would be held.
+    small.tool.begin(RING[0], SLOP);
+    RING.slice(1).forEach(small.tool.to);
+    await vi.runAllTimersAsync();
+    expect(small.tool.draft.value?.fitted).toBeNull();
+    small.tool.cancel();
+    small.tool.begin(WIDE[0], SLOP);
+    WIDE.slice(1).forEach(small.tool.to);
+    await vi.runAllTimersAsync();
+    expect(small.tool.draft.value?.fitted).toHaveLength(4);
+  });
+
+  it("Undo brings back the holds there were before", async () => {
+    const { tool, drag, now } = land();
+    await drag(WIDE);
+    await drag(WIDE.map(([x, y]): Point => [x + 50_000, y]));
+    expect(now().map((h) => h.id)).toEqual(["h1", "h2"]);
+    tool.undo();
+    expect(now().map((h) => h.id)).toEqual(["h1"]);
+    tool.undo();
+    expect(now()).toEqual([]);
   });
 });
