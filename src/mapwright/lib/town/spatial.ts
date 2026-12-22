@@ -18,27 +18,32 @@ interface CellGrid {
 function cellGrid(size: number): CellGrid {
   const cells = new Map<number, number[]>();
   /* A number a cell, one row per 65,536: far wider than any sheet, and much cheaper to look up than text. */
-  function keys(x0: number, y0: number, x1: number, y1: number): number[] {
-    const out: number[] = [];
-    for (let cx = Math.floor(x0 / size); cx <= Math.floor(x1 / size); cx++) {
-      for (let cy = Math.floor(y0 / size); cy <= Math.floor(y1 / size); cy++) out.push(cx * 65536 + cy);
-    }
-    return out;
-  }
   return {
     put(id, x0, y0, x1, y1) {
-      for (const key of keys(x0, y0, x1, y1)) {
-        const cell = cells.get(key);
-        if (cell) cell.push(id);
-        else cells.set(key, [id]);
+      for (let cx = Math.floor(x0 / size); cx <= Math.floor(x1 / size); cx++) {
+        for (let cy = Math.floor(y0 / size); cy <= Math.floor(y1 / size); cy++) {
+          const cell = cells.get(cx * 65536 + cy);
+          if (cell) cell.push(id);
+          else cells.set(cx * 65536 + cy, [id]);
+        }
       }
     },
     find(x0, y0, x1, y1) {
-      const found = new Set<number>();
-      for (const key of keys(x0, y0, x1, y1)) {
-        for (const id of cells.get(key) ?? []) found.add(id);
+      const found: number[] = [];
+      for (let cx = Math.floor(x0 / size); cx <= Math.floor(x1 / size); cx++) {
+        for (let cy = Math.floor(y0 / size); cy <= Math.floor(y1 / size); cy++) {
+          const cell = cells.get(cx * 65536 + cy);
+          if (cell) for (const id of cell) found.push(id);
+        }
       }
-      return [...found].sort((a, b) => a - b);
+      // Sorted, then the repeats of a thing filed in several cells dropped: cheaper than a Set.
+      found.sort((a, b) => a - b);
+      let kept = 0;
+      for (let i = 0; i < found.length; i++) {
+        if (i === 0 || found[i] !== found[i - 1]) found[kept++] = found[i];
+      }
+      found.length = kept;
+      return found;
     },
   };
 }

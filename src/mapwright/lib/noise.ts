@@ -9,7 +9,7 @@
  * (each moves the zeros off the nodes), and no normalising by the amplitudes included, which would rescale the
  * coarse value as finer octaves arrive.
  */
-import { hash32, type StageKey } from "@/mapwright/lib/hash";
+import { hashColumn, hashTail, type StageKey } from "@/mapwright/lib/hash";
 import { stepOf } from "@/mapwright/lib/lattice";
 import type { Seed } from "@/mapwright/public/types";
 
@@ -44,8 +44,8 @@ function fade(t: number): number {
 }
 
 /** What one lattice node contributes at (dx, dy) cells from it: its value and the slope through it. */
-function corner(seed: Seed, st: StageKey, cx: number, cy: number, j: number, dx: number, dy: number, top: boolean) {
-  const h = hash32(seed, st, cx, cy, j);
+function corner(column: number, cx: number, cy: number, j: number, dx: number, dy: number, top: boolean) {
+  const h = hashTail(column, cy, j);
   const g = GRAD[h & 7];
   // Even both ways is a node of the level above, which must keep the value it already has.
   const coarser = !top && (cx & 1) === 0 && (cy & 1) === 0;
@@ -61,10 +61,12 @@ export function octave(seed: Seed, st: StageKey, x: number, y: number, j: number
   const fx = x / w - ix;
   const fy = y / w - iy;
   const u = fade(fx);
-  const n00 = corner(seed, st, ix, iy, j, fx, fy, top);
-  const n10 = corner(seed, st, ix + 1, iy, j, fx - 1, fy, top);
-  const n01 = corner(seed, st, ix, iy + 1, j, fx, fy - 1, top);
-  const n11 = corner(seed, st, ix + 1, iy + 1, j, fx - 1, fy - 1, top);
+  const west = hashColumn(seed, st, ix);
+  const east = hashColumn(seed, st, ix + 1);
+  const n00 = corner(west, ix, iy, j, fx, fy, top);
+  const n10 = corner(east, ix + 1, iy, j, fx - 1, fy, top);
+  const n01 = corner(west, ix, iy + 1, j, fx, fy - 1, top);
+  const n11 = corner(east, ix + 1, iy + 1, j, fx - 1, fy - 1, top);
   const north = n00 + u * (n10 - n00);
   const south = n01 + u * (n11 - n01);
   return north + fade(fy) * (south - north);
