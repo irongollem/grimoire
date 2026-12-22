@@ -14,7 +14,7 @@ import { frameOf, strokeOf, type HouseSpec, type Kit, type Standing } from "@/ma
 import { frostCapElevation, frostCapPlan, frostOf, frostShellElevation, frostShellPlan, driftAt } from "@/mapwright/lib/ink/declineFrost";
 import { falls, fallsAt, GAP_HOLDS, hurtOf, type FallContext, type FallWhere, type Hurt, isIntact, RESISTANCE } from "@/mapwright/lib/ink/decline";
 import { burntShellElevation, burntShellPlan, charInk, guttedElevation, scorchElevation } from "@/mapwright/lib/ink/declineFire";
-import { floodedShellPlan, waterAtFoot } from "@/mapwright/lib/ink/declineFlood";
+import { floodedShellPlan, waterAtFoot } from "@/mapwright/lib/ink/declineFloodHouses";
 import type { Roofing } from "@/mapwright/lib/ink/inkRoofs";
 import type { Pen, PenStroke, Pigment, Weight } from "@/mapwright/lib/ink/types";
 import { lerp, quantise } from "@/mapwright/lib/town/params";
@@ -187,7 +187,7 @@ function drawShell(kit: Kit, spec: HouseSpec, frost = false, hurt?: Hurt): void 
     }
   }
   if (burned) {
-    burntShellElevation(kit, spec, [frontTop, sideTop]);
+    burntShellElevation(kit, spec);
     // Under frost a burned house has snow on its floor and keeps its black walls.
     if (frost) driftAt(pen, brush, seed, kit.mood, frame.at(0, 0)[0], frame.at(0, -frame.wh * 0.12)[1], size * 0.16, key);
     return;

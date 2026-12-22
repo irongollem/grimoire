@@ -7,7 +7,8 @@
 import { gapSkips, rubbleIn } from "@/mapwright/lib/ink/declineBuildings";
 import { landmarkFalls } from "@/mapwright/lib/ink/decline";
 import { burntAt, charInk, guttedPlan } from "@/mapwright/lib/ink/declineFire";
-import { awashPlan, wetAt } from "@/mapwright/lib/ink/declineFlood";
+import { wetAt } from "@/mapwright/lib/ink/declineFlood";
+import { awashPlan } from "@/mapwright/lib/ink/declineFloodHouses";
 import { rand01, stage } from "@/mapwright/lib/hash";
 import type { Roofing } from "@/mapwright/lib/ink/inkRoofs";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";

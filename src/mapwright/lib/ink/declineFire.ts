@@ -133,26 +133,35 @@ export function guttedPlan(roofing: Roofing, ring: readonly Point[], path: numbe
 }
 
 /** A burned house in elevation, over its broken walls: the chimney standing above them, rafters leaning, soot at the foot. */
-export function burntShellElevation(kit: Kit, spec: HouseSpec, tops: readonly (readonly Point[])[]): void {
+export function burntShellElevation(kit: Kit, spec: HouseSpec): void {
   const { pen, brush, mood } = kit;
   const frame = frameOf(spec);
   const { key, size } = spec;
   const soot = charInk(mood);
   const roll = (i: number) => rand01(FIXED, BEAM, key, i);
-  // Rafters from the wall's broken top, leaning across the open room.
-  const [front] = tops;
-  for (let i = 0; i < 3; i++) {
-    const [x, y] = front[Math.min(front.length - 1, 1 + i)] ?? front[0];
-    const [tx, ty] = frame.at(frame.fw * (-0.1 + 0.3 * i), -frame.wh * (1.3 + 0.25 * roll(i)));
-    pen.tick(x, y + size * 0.02, lerp(x, tx, 0.9), ty, strokeOf(size >= 22 ? 2 : 1, key, 160 + i, { rgb: soot }));
-  }
+  // The roof's frame still stands where the roof was: a gable, the ridge sagging back from it, a rafter or two.
+  const [, , c, p, d] = frame.front;
+  const [, , pb, s1b] = frame.roof;
+  const toward = (from: Point, to: Point, t: number): Point => [lerp(from[0], to[0], t), lerp(from[1], to[1], t)];
+  const peak: Point = [p[0], Math.min(p[1], c[1] - frame.wh * 0.7)];
+  const mid = toward(peak, pb, 0.5);
+  const sag: Point = [mid[0], mid[1] + size * (0.05 + 0.04 * roll(0))];
+  const beam = (from: Point, to: Point, i: number, weight: 1 | 2 | 3) => pen.tick(from[0], from[1], to[0], to[1], strokeOf(weight, key, 160 + i, { rgb: soot }));
+  beam(d, peak, 0, 3);
+  beam(c, toward(c, peak, 0.55 + 0.3 * roll(1)), 1, 3);
+  beam(peak, sag, 2, 3);
+  beam(sag, toward(sag, pb, 0.6 + 0.3 * roll(2)), 3, 2);
+  beam(sag, toward(c, s1b, 0.45), 4, 2);
+  beam(toward(peak, sag, 0.5), toward(c, s1b, 0.15), 5, 1);
+  // One beam has come down across the room.
+  pen.tick(...frame.at(-frame.fw * 0.45, -frame.wh * 1.05), ...frame.at(frame.fw * 0.4, -frame.wh * (0.55 + 0.2 * roll(4))), strokeOf(2, key, 166, { rgb: soot }));
   const lx = -frame.fw * (0.3 - 0.1 * roll(5));
-  const w = frame.fw * 0.09;
-  const h = frame.wh * 1.55;
+  const w = frame.fw * 0.11;
+  const h = frame.wh * 2.2;
   const stack = [frame.at(lx - w, 0), frame.at(lx - w, -h), frame.at(lx - w * 0.3, -h - size * 0.025), frame.at(lx + w, -h + size * 0.015), frame.at(lx + w, 0)];
   brush.wash(shapeOf([flat(stack)], true), { id: "standing-ground", pigment: "paper", strength: 1, knockout: true, key: key + 7 });
   brush.wash(shapeOf([flat(stack)], true), { id: "standing-chimney", pigment: "stone", strength: 0.9, key: key + 8 });
-  pen.edges(flat(stack), false, strokeOf(1, key, 170));
+  pen.edges(flat(stack), false, strokeOf(2, key, 170, { rgb: soot }));
   for (let i = 0; i < 3; i++) pen.tick(...frame.at(lx - w * 0.8, -h * (0.9 - 0.09 * i)), ...frame.at(lx + w * 0.5, -h * (0.96 - 0.09 * i)), strokeOf(0, key, 175 + i, { rgb: soot, alpha: 0.85 }));
   for (let i = 0; i < 7; i++) {
     const [fx, fy] = frame.at(frame.fw * (-0.55 + 1.15 * roll(10 + i)), frame.wh * (0.04 + 0.1 * roll(20 + i)));

@@ -111,15 +111,17 @@ describe("fire", () => {
     }
   });
 
-  it("draws the edge of a fire from the same places wherever the sheet lies", () => {
-    // Bug: rings sampled from the sheet's corner, so a pan moved the edge.
-    const rings = (dx: number) =>
-      at("waning")
-        .burnRings({ x0: -300 + dx, y0: -300, x1: 300 + dx, y1: 300 }, 0.5)
-        .flat()
-        .map(([x, y]) => `${x.toFixed(3)},${y.toFixed(3)}`)
-        .sort();
-    expect(rings(0.7)).toEqual(rings(0));
+  it("chars the town and not the country round it, but burns open ground where it was painted", () => {
+    // Bug: the fire's field running on over open fields and woods, a grey sheet far from any house.
+    const lost = at("abandoned");
+    const inside = burnedOf(town, lost)[0];
+    expect(lost.burn(...middle(inside))).toBeGreaterThanOrEqual(0.5);
+    const [x, y] = middle(inside);
+    expect(lost.burn(x, y + 600)).toBe(0);
+    const edge = Math.max(...town.buildings.map((b) => middle(b)[0]));
+    for (const b of town.buildings) if (middle(b)[0] === edge) expect(lost.burn(edge + 60, middle(b)[1])).toBe(0);
+    const painted = harmOf(town, 1, { decline: "abandoned", cause: "fire", scars: [scar("burned", [[0, 600]], 40)] })!;
+    expect(painted.burn(0, 600)).toBeGreaterThanOrEqual(0.5);
   });
 
   it("is worked out from the whole model, not the part a sheet shows", () => {

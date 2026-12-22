@@ -10,7 +10,7 @@ import { inkCultureCity } from "@/mapwright/lib/ink/cultureCity";
 import { roofInk, roofTint } from "@/mapwright/lib/ink/cultureTint";
 import { drawPlanPatch, drawPlanShell, houseHurt, houseState, houseWhere, patchPigment } from "@/mapwright/lib/ink/declineBuildings";
 import { scorchPlan } from "@/mapwright/lib/ink/declineFire";
-import { awashPlan } from "@/mapwright/lib/ink/declineFlood";
+import { awashPlan } from "@/mapwright/lib/ink/declineFloodHouses";
 import { inkCultureYards } from "@/mapwright/lib/ink/cultureYard";
 import { cityness } from "@/mapwright/lib/ink/hands";
 import { inkLandmarks } from "@/mapwright/lib/ink/inkLandmarks";

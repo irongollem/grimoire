@@ -22,7 +22,6 @@ export const harmed = (over: Partial<Harm> = {}): Harm => ({
   rest: 1,
   burn: () => 0,
   depth: () => -1,
-  burnRings: () => [rect(-60, -40, 60, 40)],
   floodRings: () => [rect(-60, -40, 60, 40)],
   ...over,
 });

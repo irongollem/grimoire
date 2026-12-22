@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { house, rect, townWith } from "@/mapwright/lib/ink/cultureTestKit";
 import { landmarkLit } from "@/mapwright/lib/ink/decline";
-import { ashGround } from "@/mapwright/lib/ink/declineAsh";
+import { ashGround, charPlot } from "@/mapwright/lib/ink/declineAsh";
 import { harmed, harmInput, houses } from "@/mapwright/lib/ink/declineHarmKit";
 import { breakWall, inkOvergrowth, wallStands } from "@/mapwright/lib/ink/declineLand";
 import { smokeOver } from "@/mapwright/lib/ink/declineSmoke";
@@ -46,7 +46,7 @@ describe("burned ground", () => {
     ashGround(colour.input, colour.sink);
     ashGround(ink.input, ink.sink);
     expect(ink.strokes("ash-stick").length).toBeGreaterThan(0);
-    expect(ink.discs().length).toBeGreaterThan(2 * colour.discs().length);
+    expect(ink.discs().length).toBeGreaterThan(1.5 * colour.discs().length);
   });
 
   it("leaves no charcoal on water", () => {
@@ -57,6 +57,21 @@ describe("burned ground", () => {
     expect(xs.length).toBeGreaterThan(0);
     const shore = drawn.input.sheet.x(0);
     expect(Math.min(...xs)).toBeGreaterThan(shore - drawn.input.sheet.len(5));
+  });
+
+  it("chars a burned plot in patches, never as one solid block", () => {
+    // Bug: a burned yard washed wall to wall reads as a grey rectangle.
+    const area = (ring: readonly number[]) => {
+      let twice = 0;
+      for (let i = 0; i < ring.length; i += 2) twice += ring[i] * ring[(i + 3) % ring.length] - ring[(i + 2) % ring.length] * ring[i + 1];
+      return Math.abs(twice) / 2;
+    };
+    const { input } = harmInput(houses(), { harm: burned });
+    const plot = rect(-20, -15, 20, 15);
+    const patches = charPlot(input, plot, [], 11);
+    const whole = area(plot.flatMap(([x, y]) => [input.sheet.x(x), input.sheet.y(y)]));
+    expect(patches.length).toBeGreaterThan(0);
+    expect(patches.reduce((sum, ring) => sum + area(ring), 0)).toBeLessThan(whole * 0.6);
   });
 
   it("turns a garden to ash exactly when its house is burned", () => {

@@ -10,7 +10,7 @@
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { isIntact, untouched } from "@/mapwright/lib/ink/decline";
 import { houseHurt } from "@/mapwright/lib/ink/declineBuildings";
-import { ashGround, ashPatch } from "@/mapwright/lib/ink/declineAsh";
+import { ashGround, charPlot } from "@/mapwright/lib/ink/declineAsh";
 import { burntAt } from "@/mapwright/lib/ink/declineFire";
 import { inkFlood, reedsIn, wetAt } from "@/mapwright/lib/ink/declineFlood";
 import { frostOf } from "@/mapwright/lib/ink/declineFrost";
@@ -98,7 +98,9 @@ function fields(input: DrawInput, sink: OpSink): void {
     const [x, y] = field.ring[0];
     const shape = washShape([sheet.ring(field.ring, 0)]);
     if (burnt(field)) {
-      brush.wash(shape, { id: idAt("field:", x, y), pigment: "shadow", strength: 0.16, key: key(x, y) });
+      const lines = field.strips.map((strip): [number, number, number, number] => [...strip[0], ...strip[strip.length - 1]]);
+      const patches = charPlot(input, field.ring, sheet.k >= SHOW_GARDEN_EDGE ? lines : [], key(x, y));
+      brush.wash(washShape(patches), { id: idAt("field:", x, y), pigment: "shadow", strength: 0.12, key: key(x, y) });
       continue;
     }
     if (fallow(field)) {
@@ -210,7 +212,7 @@ function gardens(input: DrawInput, sink: OpSink): void {
     const house = houseOf.get(lot.id);
     // A garden is ash exactly when its house is burned.
     if (house && input.harm && !frostOf(input) && houseHurt(input, house) === "burned") {
-      ash.push(ashPatch(sheet.ring(garden.ring, 0), key(x, y)));
+      ash.push(...charPlot(input, garden.ring, sheet.k >= SHOW_GARDEN_EDGE ? furrows(garden.ring) : [], key(x, y)));
       continue;
     }
     const gone = !untouched(input) && lotFallen(input, house, lot.id, garden.ring[0]) && !wetAt(input, x, y);

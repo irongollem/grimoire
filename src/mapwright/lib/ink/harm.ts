@@ -8,7 +8,7 @@
 import { causeOf, fallenShare, hurtOf, type Harm } from "@/mapwright/lib/ink/decline";
 import { fireTimes, type FireTimes } from "@/mapwright/lib/ink/harmFire";
 import { floodRise, type FloodRise } from "@/mapwright/lib/ink/harmFlood";
-import { ringsOf, sample, scarDistance, type Sampled } from "@/mapwright/lib/ink/harmGrid";
+import { ringsOf, sample, scarDistance } from "@/mapwright/lib/ink/harmGrid";
 import { stage } from "@/mapwright/lib/hash";
 import { ringCentroid } from "@/mapwright/lib/town/geom";
 import { valueNoise2 } from "@/mapwright/lib/town/valueNoise";
@@ -23,6 +23,7 @@ const FIXED: Seed = 0x0f19e;
 const RAGGED = stage("ink.harm.ragged");
 const LAP = stage("ink.harm.lap");
 const CHAR = stage("ink.harm.char");
+const YARDS = stage("ink.harm.yards");
 
 /** The fire's edge, in metres of burning houses, from scorched (burn 0.25) through burned (0.5) to deep in it. */
 const BAND = 60;
@@ -96,6 +97,39 @@ function scarDepth(scars: readonly Scar[]): Field {
   };
 }
 
+/** Within this many metres of a building the cause's burn is whole; beyond the second it has nothing to take. */
+const YARD = 14;
+const PAST_YARD = 46;
+
+/**
+ * 1 at a building and its yard, falling to 0 in open country, the edge strayed by place: a town fire chars the
+ * town, not the fields round it. Buildings are filed in cells as wide as the reach, so a place asks nine cells.
+ */
+function byBuildings(points: readonly Point[]): Field {
+  const cells = new Map<number, Point[]>();
+  const cellOf = (x: number, y: number) => Math.floor(x / PAST_YARD) * 100003 + Math.floor(y / PAST_YARD);
+  for (const point of points) {
+    const key = cellOf(point[0], point[1]);
+    const known = cells.get(key);
+    if (known) known.push(point);
+    else cells.set(key, [point]);
+  }
+  return (x, y) => {
+    let best = PAST_YARD * PAST_YARD;
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (const [px, py] of cells.get(cellOf(x + dx * PAST_YARD, y + dy * PAST_YARD)) ?? []) {
+          const d = (px - x) * (px - x) + (py - y) * (py - y);
+          if (d < best) best = d;
+        }
+      }
+    }
+    if (best >= PAST_YARD * PAST_YARD) return 0;
+    const away = Math.sqrt(best) + 20 * wobble(YARDS, x, y, 13);
+    return unit((PAST_YARD - away) / (PAST_YARD - YARD));
+  };
+}
+
 /** The value below which `share` of the houses lie (with ties, at least that share); -Infinity for none. */
 function quantile(values: readonly number[], share: number): number {
   const count = Math.round(share * values.length);
@@ -158,8 +192,15 @@ function build(
     // A hair over the depth that counts as awash, so the house the level was read from is awash.
     return cause === "fire" ? reached : Math.min(reached + AWASH + 1e-9, (pools ? POOL_CAP : CAP)[step]);
   };
+  // Painted burns stay exactly where they were painted; only the cause's own fire keeps to the buildings.
+  const near = byBuildings([...points, ...model.landmarks.map((landmark) => landmark.at)]);
   const burnFrom = (level: number): Field =>
-    cause === "fire" && order ? (x, y) => Math.max(paintedBurn(x, y), level === -Infinity ? 0 : unit(0.5 + (level - order(x, y)) / BAND)) : paintedBurn;
+    cause === "fire" && order
+      ? (x, y) => {
+          const reached = level === -Infinity ? 0 : unit(0.5 + (level - order(x, y)) / BAND);
+          return Math.max(paintedBurn(x, y), reached && reached * near(x, y));
+        }
+      : paintedBurn;
   const depthFrom = (level: number): Field =>
     cause === "flood" && order ? (x, y) => Math.max(paintedDepth(x, y), level - order(x, y)) : paintedDepth;
 
@@ -177,15 +218,12 @@ function build(
     let left = 0;
     for (const step of DECLINES.slice(1, DECLINES.indexOf(decline) + 1)) {
       const at = levelOf(step);
-      const probe = { decline: step, fire: true, flood: true, rest: 1, burn: burnFrom(at), depth: depthFrom(at), burnRings: () => [], floodRings: () => [] };
+      const probe = { decline: step, fire: true, flood: true, rest: 1, burn: burnFrom(at), depth: depthFrom(at), floodRings: () => [] };
       const hurt = houses.filter((h) => hurtOf(probe, h.id, h.at)).length / Math.max(1, houses.length);
       if (hurt < 1) left = Math.max(left, (fallenShare(step) - hurt) / (1 - hurt));
     }
     rest = unit(left / share);
   }
-
-  // The ash is traced at two levels of one rect.
-  let ash: { key: string; sampled: Sampled } | undefined;
 
   return {
     decline,
@@ -195,11 +233,6 @@ function build(
     rest,
     burn,
     depth,
-    burnRings: (rect, at) => {
-      const key = `${rect.x0},${rect.y0},${rect.x1},${rect.y1}`;
-      if (ash?.key !== key) ash = { key, sampled: sample(rect, burn) };
-      return ringsOf(ash.sampled, at);
-    },
     floodRings: (rect) => ringsOf(sample(rect, depth), AWASH),
   };
 }

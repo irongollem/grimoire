@@ -101,7 +101,6 @@ export interface Harm {
   burn(x: number, y: number): number;
   /** Metres of water; 0 or less where dry. */
   depth(x: number, y: number): number;
-  burnRings(rect: Rect, level: number): Point[][];
   floodRings(rect: Rect): Point[][];
 }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { house, rect, townWith } from "@/mapwright/lib/ink/cultureTestKit";
 import { inkFlood, reedsIn, uneven } from "@/mapwright/lib/ink/declineFlood";
+import { awashPlan } from "@/mapwright/lib/ink/declineFloodHouses";
 import { harmed, harmInput, houses } from "@/mapwright/lib/ink/declineHarmKit";
 import { bridgeBroken, inkOvergrowth } from "@/mapwright/lib/ink/declineLand";
 import { inkRoofs } from "@/mapwright/lib/ink/inkRoofs";
@@ -31,6 +32,38 @@ describe("flood water", () => {
     const drawn = flood({ inkOnly: true });
     expect(drawn.strokes("waterline").length).toBeGreaterThan(0);
     expect(drawn.strokes("ripple").length).toBeGreaterThan(0);
+  });
+
+  it("keeps the river's banks to be read inside the flood, and not under ice", () => {
+    // Bug: the channel vanishes under the water, so nobody can say where the river was.
+    const banks = (asked: Parameters<typeof harmInput>[1]) => {
+      const town = townWith();
+      town.water = testTown().water;
+      const drawn = harmInput(town, { harm: water, ...asked });
+      inkFlood(drawn.input, drawn.sink);
+      return drawn.strokes("channel").length;
+    };
+    expect(banks({})).toBeGreaterThan(0);
+    expect(banks({ decline: "ruined", cause: "frost" })).toBe(0);
+    expect(banks({ harm: harmed({ depth: () => -1 }) })).toBe(0);
+  });
+
+  it("lays paper under the water, so the meadow does not turn it to mud", () => {
+    // Bug: water washed straight over green and earth reads as a grey-green sheet.
+    const ids = flood().washIds();
+    expect(ids.indexOf("flood:under")).toBeGreaterThan(-1);
+    expect(ids.indexOf("flood:under")).toBeLessThan(ids.indexOf("flood"));
+  });
+
+  it("puts no ring of water round a roof that is only a speck", () => {
+    // Bug: at a city's height every flooded roof is outlined in dark water and reads as burned.
+    const ring = (side: number) => {
+      const drawn = harmInput(houses(), { harm: water });
+      awashPlan({ input: drawn.input } as unknown as Parameters<typeof awashPlan>[0], [100, 100, 100 + side, 100, 100 + side, 100 + side, 100, 100 + side], 7);
+      return drawn.strokes("awash").filter((c) => c.stroke.weight > 0).length;
+    };
+    expect(ring(8)).toBe(0);
+    expect(ring(60)).toBeGreaterThan(0);
   });
 
   it("is ice with nothing flowing on it under frost", () => {
