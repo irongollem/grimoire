@@ -294,13 +294,16 @@ export function storedRecipe<R extends MapRecipe>(recipe: R): R {
   return { ...recipe, town: Object.keys(rest).length > 0 ? { ...town, site: rest } : town };
 }
 
+/** A picture's file name, by which a stamp tells which picture it was made of. */
+export const pictureName = (url: string) => url.slice(url.lastIndexOf("/") + 1);
+
 /**
  * The recipe as a write of a new picture sends it. The database drops a recipe that does not change while `map_url`
  * does (`locations_drop_stale_map_recipe`), so whatever keeps it (Keep, a later AI finish, a move of the file to
  * another address) stamps it with the new picture's file name. A new render also passes the view it was drawn with.
  */
 export function stampRecipe<R extends MapRecipe>(recipe: R, pictureUrl: string, view?: View): R & { keptAs: string } {
-  return { ...storedRecipe(recipe), ...(view && { keptView: view }), keptAs: pictureUrl.slice(pictureUrl.lastIndexOf("/") + 1) };
+  return { ...storedRecipe(recipe), ...(view && { keptView: view }), keptAs: pictureName(pictureUrl) };
 }
 
 /** jsonb text is longer than JSON's by a space after each separator; this stays under the column's 1 MB check. */

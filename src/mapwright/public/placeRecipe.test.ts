@@ -410,3 +410,11 @@ describe("a town's record of what its picture letters", () => {
     expect(parsePlaceRecipe(town)!.printed).toBeUndefined();
   });
 });
+
+describe("an imported window", () => {
+  it("loses its shared picture (bug: the copy shows players another campaign's picture address)", () => {
+    const window = { cx: 1, cy: 2, width: 300 };
+    const shared = { url: "https://cdn.example/other/quay.png", host: "a.png", window, name: "Quay", sentence: "District", printed: [] };
+    expect(importableRecipe({ maker: "window", window, shared }, () => null)).toStrictEqual({ maker: "window", window });
+  });
+});
