@@ -97,6 +97,21 @@ describe("grown towns kept on the device", () => {
     expect(towns().size).toBe(0);
   });
 
+  it("counts a sign-out before deleting (bug: a town put right after the delete stays for the next account)", async () => {
+    const ticket = await townTicket();
+    // The worker's put lands the moment the cache is gone.
+    vi.stubGlobal("caches", {
+      ...device,
+      delete: async (name: string) => {
+        const gone = await device.delete(name);
+        await keepTown("town-a", model, ticket);
+        return gone;
+      },
+    });
+    await forgetKeptTowns();
+    expect(towns().size).toBe(0);
+  });
+
   it("is a miss, not an error, where the device refuses storage", async () => {
     // Bug: a private window with storage blocked fails the map.
     vi.stubGlobal("caches", { open: async () => Promise.reject(new Error("SecurityError")), delete: async () => false });

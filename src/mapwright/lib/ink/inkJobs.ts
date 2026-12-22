@@ -24,6 +24,7 @@ import type { InkScene, Quality, TextMeasurer } from "@/mapwright/lib/ink/types"
 import { cliffEdges } from "@/mapwright/lib/strokes";
 import { landDetail } from "@/mapwright/lib/land/detail";
 import { generateLand } from "@/mapwright/lib/land/generate";
+import { stableJson } from "@/mapwright/lib/stableJson";
 import { generateTown } from "@/mapwright/lib/town/generate";
 import { bandOf, bornForPopulation } from "@/mapwright/lib/town/params";
 import { populationAt, sheetFor } from "@/mapwright/lib/town/view";
@@ -241,7 +242,7 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
     const pins = recipe.pins.filter((pin) => pin.kind !== "cut");
     const grown = { ...recipe, pins };
     const { name: siteName, ...site } = recipe.site ?? {};
-    const modelKey = JSON.stringify({ ...grown, population: 0, site: Object.keys(site).length > 0 ? site : undefined });
+    const modelKey = stableJson({ ...grown, population: 0, site: Object.keys(site).length > 0 ? site : undefined });
     const model = await modelFor(modelKey, grown, job.watch ? onGrowth : undefined);
     onPhase?.("model");
 
