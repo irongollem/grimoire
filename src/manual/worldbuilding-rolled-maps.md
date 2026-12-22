@@ -4,7 +4,7 @@ section: World Building
 section_order: 2
 order: 10
 summary: Roll a map of a town or a whole land for any place, free, shape it by hand, and keep it as the place's map. In beta.
-keywords: burned, flooded, fire, flood, roll a map, battle map, cut a battle map, start from, watch a town grow, cliffs, crags, hills, mountains, relief, region, lake, cut loose, rolled map, generate map, town map, city map, village, hamlet, land map, world map, continent, region, realm, realms, border, river, coast, mountains, paint, lock, pin, places, draw, road, wall, bridge, district, population, year, founded, decline, ruins, abandoned, frost, harbour, port, quay, lake, start from, hill fort, mountain pass, culture, dwarven, elven, halfling, night, winter, season, lava, ice, settled, rugged, wet, wooded, window, district window, reroll, keep, mapwright
+keywords: burned, flooded, fire, flood, roll a map, battle map, cut a battle map, start from, watch a town grow, cliffs, crags, hills, mountains, relief, region, lake, cut loose, rolled map, generate map, town map, city map, village, hamlet, land map, world map, continent, region, realm, realms, border, borders, contested, quiet borders, fought over, history, disputed, hatch, hatched, fort, border fort, hold a border, unlock, river, coast, mountains, paint, lock, pin, places, draw, road, wall, bridge, district, population, year, founded, decline, ruins, abandoned, frost, harbour, port, quay, lake, start from, hill fort, mountain pass, culture, dwarven, elven, halfling, night, winter, season, lava, ice, settled, rugged, wet, wooded, window, district window, reroll, keep, mapwright
 ---
 
 Any town or land in your Atlas can have a map rolled for it. The map is made by Grimoire itself, on your device, so it is **free** and never costs credits. You can roll again as often as you like, shape what comes out by hand, and keep the one you want as the place's map.
@@ -73,10 +73,26 @@ In the order of the panel:
 - **Terrain** is shut until you open it, and opens by itself when one of its four is off the middle. **Broken up** (One continent to Archipelago), **Rugged** (Rolling to Mountainous), **Wet** (Dry to Rivers and lakes) and **Wooded** (Open to Forest). Rugged only raises or lowers the mountains; the coast stays where it was. Wet changes the rivers and how many lakes the land holds.
 - **Look** is as on a town.
 - **Realms** chooses how many, from 1 to 5. It is a ceiling: a realm needs a capital or a city for its seat, so a land with fewer cities has fewer realms, and a land with no city has none.
-- **Borders** chooses how they are drawn: **Edges** (coloured along their borders), **Filled**, **Lines** or **Off**.
+- **Contested** (Quiet borders to Fought over) gives the borders a past. See **Borders with a history**, below.
+- **Borders** chooses how they are drawn: **Edges** (coloured along their borders), **Filled**, **Lines** or **Off**. **Off** also hides the hatching and the border forts.
 - **Units** sets the scale bar in miles or kilometres.
 
 **Year** and **Decline** only change how the land looks; they never change what the land is.
+
+### Borders with a history
+
+With **Contested** above its lowest, the borders of today have a story behind them, and **Year** lets you read it. A new land starts in the middle; a land you kept before has it at the lowest, where realms have no past. Today's borders, realms and names are the same at every setting. The setting only changes what happened before, and the higher it is, the more was fought over.
+
+Look back with **Year** and you see:
+
+- Realms starting small around their seats, with land nobody holds between them, edged by a fainter dotted line.
+- A province changing hands, mostly along a river or a pass. A realm may also split in two, or fall and be taken in by a neighbour. A realm that is gone has its own name and colour in the years it lived.
+- Hatched strips on ground that is disputed or has lately changed hands. A quarrel that is still open is hatched on today's map too.
+- Named border forts where ground was fought over. They stay on the map once built, and some end as ruins.
+
+The kept picture shows today's hatching and forts, so players who see the map see them too.
+
+To hold a border still, choose **Lock** and draw a ring around a stretch of it. The whole natural stretch the ring touches is held, not only the part inside, and is highlighted while Lock is in hand. A held stretch stays where it is, and is never disputed, in every year both realms stand. Moving the sliders keeps your holds; **Reroll** drops them, because a new land has other borders. Tap inside a ring and choose **Unlock** to let go, or **Undo** to take back your last change. A ring over no border does nothing, and a land keeps up to 24 holds. With **Contested** at its lowest nothing moves, so a hold has nothing to do until you raise it.
 
 A region of the land, shown as a part of its map (see below), is drawn in more detail the smaller it is: hamlets, tracks, fields and the finer brooks appear.
 
@@ -92,10 +108,10 @@ The **Look** section changes how the map is drawn without changing what is on it
 
 ## Shaping it by hand
 
-Five tools sit above the sliders (a land map has only Paint and Places). Rolling again keeps what you painted, locked, placed and drew.
+Five tools sit above the sliders (a land map has three: Paint, Lock and Places). Rolling again keeps what you painted, locked, placed and drew, except that a land's held borders are dropped.
 
 - **Paint** lays ground where you want it: on a town Lake, River, High ground, Cliff, Forest, Nothing here, Burned or Flooded; on a land Sea, Land, Mountains, Forest, Desert or Ice. The town grows around what you paint, so a painted cliff gets a keep on its crest and roads that climb it, and painted water gets bridges and quays. Draw a **New shape**, or **Extend selected** to grow one you already made. **Burned** and **Flooded** only mark the drawing: they burn or flood that quarter without moving a house, add to whatever the Cause has already done, and work with Decline on None too. They are today's damage, so a past **Year** from before any decline does not show them. A district map shows its town's painted quarter.
-- **Lock** keeps what you like. Tap a house, a street, a landmark or a stretch of wall to lock it, and every reroll keeps it exactly as it is while the rest of the town changes around it. **Unlock** and **Undo** take it back.
+- **Lock** keeps what you like. On a town, draw a ring around a part of it: the houses, streets, landmarks and walls inside stay exactly as they are through every reroll while the rest of the town changes around them. Tap a ring and choose **Unlock**, or use **Undo**. On a land it holds a stretch of border instead; see **Borders with a history**, above.
 - **Places** puts the place's own children on the map: tap a building or a spot to pin a child place to it, or **Make it a place** to create a new one there. On a land map a pin can also ask for a capital, a city, a pass or a ruin at that spot. The places the land grew can be changed too; see below.
 - **Draw** adds what the generator should build around: a **Road** (trail, lane, street or avenue), a **Wall** (palisade or stone, open or closed), a **Bridge** or a **District**. A closed wall you draw replaces the ring it follows. **Select** picks one you drew to change or delete it.
 - **Cut** (**Battle map**) takes a square of the town into the Cartographer. See below.
