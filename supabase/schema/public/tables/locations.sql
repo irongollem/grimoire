@@ -316,7 +316,7 @@ COMMENT ON COLUMN public.locations.map_published_rev IS 'The dungeon_maps.rev th
 --
 -- Name: COLUMN locations.map_recipe; Type: COMMENT; Schema: public; Owner: -
 --
-COMMENT ON COLUMN public.locations.map_recipe IS 'The generated map''s recipe (#1456 decision 9): { maker, hand, paint, town | land }, maker naming the key that holds it, or { maker: "window", window: { cx, cy, width } } for a window on the nearest ancestor''s map (decision 7). The only record of the map; nothing derived from it is stored. DM-only: get_player_visible_locations returns null.';
+COMMENT ON COLUMN public.locations.map_recipe IS 'The generated map''s recipe (#1456 decision 9): { maker, hand, paint, town | land }, maker naming the key that holds it, or { maker: "window", window: { cx, cy, width } } for a window on the nearest ancestor''s map (decision 7). A shared window also carries shared: { url, host, window, name, sentence, scale, printed }, the picture drawn for players and what it was drawn from. DM-only: get_player_visible_locations returns null and hands out a current shared picture as map_url.';
 
 --
 -- Name: COLUMN locations.map_scale; Type: COMMENT; Schema: public; Owner: -

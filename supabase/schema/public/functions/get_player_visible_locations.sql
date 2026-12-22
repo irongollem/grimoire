@@ -33,18 +33,20 @@ begin
       and (p_location_id is null or cm.campaign_id = (select p.campaign_id from locations p where p.id = p_location_id))
   ),
   places as materialized (
-    select p.id, p.parent_id, private.in_audience(p.audience, p.audience_members, m.member) as shown
+    select p.id, p.parent_id, private.in_audience(p.audience, p.audience_members, m.member) as shown,
+           coalesce(p.map_recipe ->> 'maker' in ('town', 'land'), false) as rolled
     from locations p
     join mine m on m.campaign_id = p.campaign_id
   ),
-  -- Down from the roots once, carrying the nearest revealed place above. A loop of parents has no root, so it is
-  -- never walked into.
+  -- Down from the roots once, carrying the nearest revealed place above, and the nearest place above with a rolled
+  -- map, which a window looks at. A loop of parents has no root, so it is never walked into.
   tree as (
-    select p.id, p.shown, null::uuid as above
+    select p.id, p.shown, p.rolled, null::uuid as above, null::uuid as host
     from places p
     where p.parent_id is null or not exists (select 1 from places q where q.id = p.parent_id)
     union all
-    select c.id, c.shown, case when t.shown then t.id else t.above end
+    select c.id, c.shown, c.rolled, case when t.shown then t.id else t.above end,
+           case when t.rolled then t.id else t.host end
     from tree t
     join places c on c.parent_id = t.id
   ),
@@ -62,12 +64,17 @@ begin
     l.image_url,
     l.created_at,
     l.updated_at,
-    case when l.is_map_shared then l.map_url else null::text end,
+    case when l.is_map_shared then coalesce(l.map_url, w.sw ->> 'url') else null::text end,  -- a window's: #1456
     -- map_pins (#1460): only with a shared map, only those shown to players, and none for a place not revealed to
     -- this reader. No cast here can raise: one bad pin must not break the read for the campaign.
     case when l.is_map_shared then coalesce((
       select jsonb_agg(pin order by ordinal)
-      from jsonb_array_elements(case when jsonb_typeof(l.map_pins) = 'array' then l.map_pins else '[]'::jsonb end)
+      from jsonb_array_elements(case
+             -- A window's pins are its ancestor's inside the frame, and only with its published picture.
+             when w.sw is not null then private.window_pins(h.map_pins, h.map_recipe -> 'keptView', l.map_recipe -> 'window', l.id)
+             when l.map_recipe ->> 'maker' = 'window' then '[]'::jsonb
+             when jsonb_typeof(l.map_pins) = 'array' then l.map_pins
+             else '[]'::jsonb end)
            with ordinality as pins(pin, ordinal)
       where pin->'visible_to_players' = 'true'::jsonb
         and pin->>'child_location_id' in (select s.id::text from shown s)
@@ -99,7 +106,8 @@ begin
     case when l.is_map_shared then l.plan_size else null::jsonb end,
     null::text,                                                               -- demo_source (#912): a quota marker, nothing for players
     l.is_level and up.parent_id is not distinct from l.parent_id,             -- a floor only of the parent it really has
-    case when l.is_map_shared then l.map_scale else null::jsonb end,          -- map_scale (#932): travels with the map
+    case when not l.is_map_shared then null::jsonb                            -- map_scale (#932): travels with the map
+      when l.map_recipe ->> 'maker' = 'window' then w.sw -> 'scale' else l.map_scale end,
     case when l.is_map_shared then l.map_live else null::jsonb end,           -- map_live (#1073): the live layer's snapshot, likewise
     case when l.is_map_shared then l.map_layer_stand_url else null::text end,      -- map_layer_stand_url (#1073): the Drawing's standing layer
     case when l.is_map_shared then l.map_layer_stand_live_url else null::text end, -- map_layer_stand_live_url (#1073): the same, less what sways
@@ -114,6 +122,8 @@ begin
   from locations l
   join mine on mine.campaign_id = l.campaign_id
   left join tree on tree.id = l.id
+  left join locations h on h.id = tree.host and l.map_recipe ->> 'maker' = 'window'
+  cross join lateral (select private.shared_window(l.map_recipe, h.map_url, h.map_recipe) as sw) w
   -- parent_id (#1460): the nearest revealed place above. The exception is a read by id while a fight is on the parent
   -- (a room's battle map is on its site), which needs the real one.
   cross join lateral (

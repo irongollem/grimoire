@@ -38,17 +38,18 @@ begin
     -- A place's parent is the nearest place above it that the book holds (#1460): one walk down from the roots.
     with recursive
     places as materialized (
-      select p.id, p.parent_id,
+      select p.id, p.parent_id, coalesce(p.map_recipe ->> 'maker' in ('town', 'land'), false) as rolled,
              private.open_book_takes(p_campaign_id, 'location', p.id, p.audience = 'party', v_book.include_shared) as held
         from public.locations p
        where p.campaign_id = p_campaign_id
     ),
     tree as (
-      select p.id, p.held, null::uuid as above
+      select p.id, p.held, p.rolled, null::uuid as above, null::uuid as host
         from places p
        where p.parent_id is null or not exists (select 1 from places q where q.id = p.parent_id)
       union all
-      select c.id, c.held, case when t.held then t.id else t.above end
+      select c.id, c.held, c.rolled, case when t.held then t.id else t.above end,
+             case when t.rolled then t.id else t.host end
         from tree t
         join places c on c.parent_id = t.id
     )
@@ -65,15 +66,19 @@ begin
              'is_battle_map', l.is_battle_map,
              'npcs_shared', l.is_npcs_shared,
              'map', case when l.is_map_shared then jsonb_build_object(
-                      'url', l.map_url,
+                      'url', coalesce(l.map_url, w.sw ->> 'url'),
                       'layer_url', l.map_layer_url,
                       'layer_calibration', l.map_layer_calibration,
                       'plan_size', l.plan_size,
-                      'scale', l.map_scale) end,
+                      'scale', case when l.map_recipe ->> 'maker' = 'window' then w.sw -> 'scale' else l.map_scale end) end,
              -- Only with a shared map, and no pin for a place the book does not hold (#1460).
              'pins', case when l.is_map_shared then coalesce((
                       select jsonb_agg(pin)
-                        from jsonb_array_elements(case when jsonb_typeof(l.map_pins) = 'array' then l.map_pins else '[]'::jsonb end) pin
+                        from jsonb_array_elements(case
+                               when w.sw is not null then private.window_pins(h.map_pins, h.map_recipe -> 'keptView', l.map_recipe -> 'window', l.id)
+                               when l.map_recipe ->> 'maker' = 'window' then '[]'::jsonb
+                               when jsonb_typeof(l.map_pins) = 'array' then l.map_pins
+                               else '[]'::jsonb end) pin
                        where pin->'visible_to_players' = 'true'::jsonb
                          and exists (
                                 select 1 from public.locations child
@@ -86,6 +91,8 @@ begin
       into v_places
       from public.locations l
       left join tree on tree.id = l.id
+      left join public.locations h on h.id = tree.host and l.map_recipe ->> 'maker' = 'window'
+      cross join lateral (select private.shared_window(l.map_recipe, h.map_url, h.map_recipe) as sw) w
      where l.campaign_id = p_campaign_id
        and private.open_book_takes(p_campaign_id, 'location', l.id,
              l.audience = 'party', v_book.include_shared);
