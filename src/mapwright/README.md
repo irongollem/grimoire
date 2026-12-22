@@ -33,7 +33,11 @@ with the ancestor's pins inside the frame (`private.window_pins`, the SQL twin o
 still the file name of the ancestor's picture and `window` the frame. So a kept ancestor, a moved window and an end to
 sharing take it away at that commit, with no DM device open; the released book is a snapshot, as for every map.
 `public/useWindowSharing.ts`, mounted by the DM's Atlas, draws whatever is missing or no longer current
-(`isCurrent`), one window at a time and once per session for each state. Until a DM device has the Atlas open, players
+(`isCurrent`), one window at a time, and publishes each state once per session. A draw cancelled by an unshare or a
+move does not count; a failure, or a second write that matched no row, waits for the next Atlas visit, sharing again
+or coming back online, with one toast. A queued publish stops at sign-out or an account change. A window with a
+picture of its own (`map_url`) is not published: players get that picture, its scale and its pins. Numbers too large
+or too near zero in a hand-written row show nothing, or skip the pin (`private.bounded_number`). Until a DM device has the Atlas open, players
 see the nearest shared map above, or none. A renamed window, a changed unit, or a new place whose name the picture
 letters leaves the old picture up until then. A window shared before this existed is published the same way.
 The Table screen draws the players' variant itself (`usePlaceMap(place, { audience: "players" })`).
@@ -67,7 +71,7 @@ play it.
 
 A grown town is kept on the device (`lib/place/townStore.ts`), so reopening it, or drawing a window on it, reads it
 back (about 0.1 s) and does not grow it again. The ink worker reads and writes it, so the model never crosses threads,
-and stores it after the picture's reply has gone out. It is kept by what it grows from (the recipe without
+and stores it after the picture's reply has gone out. It is kept by what it grows from, keys sorted so that the recipe the database gives back is the same one (the recipe without
 population, cut pins and the town's name, which only its title label carries: `relabelTown` in `lib/town/names.ts`)
 and by build, so two districts and their town are one model. At most `KEPT_TOWNS` (6) are held, gzipped, oldest
 first out. It follows the picture store's rules: never the record, nothing kept in a development build, a store that

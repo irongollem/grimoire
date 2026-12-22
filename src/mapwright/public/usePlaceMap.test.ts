@@ -1,6 +1,6 @@
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createApp, effectScope, nextTick, ref, shallowRef } from "vue";
+import { createApp, effectScope, isRef, nextTick, ref, shallowRef, type Ref } from "vue";
 import { peekWindow, usePlaceMap } from "@/mapwright/public/usePlaceMap";
 import type { Location, MapPin } from "@/types/location.types";
 
@@ -29,10 +29,10 @@ const quay = {
   map_recipe: { maker: "window", window: { cx: 0, cy: 0, width: 200 } },
 } as unknown as Location;
 
-function usePlaceMapIn(place: Location, options?: { audience: "players" }) {
+function usePlaceMapIn(place: Location | Ref<Location>, options?: { audience: "players" }) {
   const app = createApp({});
   app.use(VueQueryPlugin, { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) });
-  return app.runWithContext(() => effectScope().run(() => usePlaceMap(shallowRef(place), options))!);
+  return app.runWithContext(() => effectScope().run(() => usePlaceMap(isRef(place) ? place : shallowRef(place), options))!);
 }
 
 async function use(place: Location) {
@@ -83,6 +83,13 @@ describe("usePlaceMap", () => {
     expect(mocks.draw).not.toHaveBeenCalled();
   });
 
+  it("shows a window's own picture, pins and scale where it has one (bug: a drawing over the DM's own map)", async () => {
+    const own = { ...quay, map_url: "https://cdn/own.webp", map_pins: [pin("own", 0.2)] };
+    const map = await use(own);
+    expect(map.shown.value).toEqual(own);
+    expect(mocks.draw).not.toHaveBeenCalled();
+  });
+
   it("is no window once the ancestor has no rolled map", async () => {
     // Bug: a map tab that spins for ever after the ancestor's picture was replaced.
     fake.reset();
@@ -113,6 +120,25 @@ describe("usePlaceMap for players", () => {
     expect(drawn()).toEqual([]);
     mocks.places.isFetching.value = false;
     await vi.waitFor(() => expect(drawn()).toHaveLength(1));
+  });
+
+  it("draws nothing from a list whose read failed (bug: names left off by a stale list)", async () => {
+    mocks.places.isError.value = true;
+    const map = usePlaceMapIn(quay, { audience: "players" });
+    await vi.waitFor(() => expect(map.host.value).toBeTruthy());
+    await nextTick();
+    expect(drawn()).toEqual([]);
+  });
+
+  it("never shows one window's drawing for another (bug: the TV keeps the last place up while the list is read)", async () => {
+    const place = shallowRef(quay);
+    const map = usePlaceMapIn(place, { audience: "players" });
+    await vi.waitFor(() => expect(map.picture.value).toBe("blob:quay"));
+    mocks.places.isFetching.value = true;
+    place.value = { ...quay, id: "mill", name: "Mill" };
+    await nextTick();
+    expect(map.picture.value).toBeNull();
+    expect(drawn()).toHaveLength(1);
   });
 });
 

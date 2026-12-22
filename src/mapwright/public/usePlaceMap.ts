@@ -75,7 +75,8 @@ export function useWindowHost(place: MaybeRefOrGetter<Location | null | undefine
 
 /** `audience: "players"` draws a window as players may see it, for a screen they look at. */
 export function usePlaceMap(place: MaybeRefOrGetter<Location | null | undefined>, options: { audience?: "players" } = {}) {
-  const window = computed<View | null>(() => parseWindow(toValue(place)?.map_recipe));
+  // A place with a picture of its own shows that, its pins and its scale, whatever its recipe says.
+  const window = computed<View | null>(() => (toValue(place)?.map_url ? null : parseWindow(toValue(place)?.map_recipe)));
   // Only a window needs what is above it.
   const { host, pending, error } = useWindowHost(() => (window.value ? toValue(place) : null));
   const { mutateAsync: updateLocation } = useUpdateLocation();

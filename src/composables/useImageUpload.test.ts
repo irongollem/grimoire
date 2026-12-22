@@ -9,7 +9,8 @@ vi.mock("@/lib/storage", async (orig) => ({
   uploadWithVariants,
   uploadToBucket: uploadWithVariants,
 }));
-vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ user: { id: "u1" } }) }));
+const auth = vi.hoisted(() => ({ user: { id: "u1" } }));
+vi.mock("@/stores/auth", () => ({ useAuthStore: () => auth }));
 
 import { useImageUpload } from "./useImageUpload";
 
@@ -52,5 +53,20 @@ describe("useImageUpload folderPrefix", () => {
   it("names the prefixed path itself for a bucket without variants", async () => {
     await useImageUpload("asset-images", { folderPrefix: "srd" }).upload(new File(["y"], "m.png"));
     expect(uploadWithVariants.mock.calls[0][0].path).toMatch(/^srd\/[0-9a-f-]+\.webp$/);
+  });
+});
+
+describe("useImageUpload account", () => {
+  // Bug: an account switch during the conversion filed the picture in the next account's folder.
+  it("uploads under the account that asked, not the one signed in once the conversion is done", async () => {
+    setActivePinia(createPinia());
+    uploadWithVariants.mockReset().mockResolvedValue("https://cdn/x.webp");
+    toWebP.mockReset().mockImplementation(async () => {
+      auth.user = { id: "u2" };
+      return new File(["x"], "a.webp", { type: "image/webp" });
+    });
+    await useImageUpload("asset-images").upload(new File(["y"], "m.png"));
+    expect(uploadWithVariants.mock.calls[0][0].userId).toBe("u1");
+    auth.user = { id: "u1" };
   });
 });

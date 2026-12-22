@@ -1,10 +1,12 @@
+// @vitest-environment happy-dom
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, effectScope, type EffectScope } from "vue";
+import { allLocationsQuery } from "@/composables/locations/useLocations";
 import { forgetWindowAttempts, useWindowSharing } from "@/mapwright/public/useWindowSharing";
 
-const mocks = vi.hoisted(() => ({ render: vi.fn(), upload: vi.fn(), release: vi.fn(), toast: vi.fn(), report: vi.fn() }));
+const mocks = vi.hoisted(() => ({ user: { id: "u1" } as { id: string } | null, render: vi.fn(), upload: vi.fn(), release: vi.fn(), toast: vi.fn(), report: vi.fn() }));
 const { fake } = await vi.hoisted(async () => {
   const { createSupabaseFake } = await import("@/test/supabaseFake");
   return { fake: createSupabaseFake() };
@@ -24,7 +26,7 @@ fake.client.from = ((table: string) => {
   });
 }) as typeof fake.client.from;
 
-vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => ({ id: "u1" }) }));
+vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => mocks.user }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c", activeCampaign: { id: "c", user_id: "u1" } }) }));
 vi.mock("@/mapwright/public/windowPicture", () => ({ renderWindow: mocks.render, drawWindow: vi.fn() }));
 vi.mock("@/composables/useImageUpload", async () => {
@@ -83,6 +85,7 @@ async function ring() {
 
 beforeEach(() => {
   forgetWindowAttempts();
+  mocks.user = { id: "u1" };
   fake.reset();
   fake.seed("locations", [town, quay()]);
   mocks.render.mockReset().mockResolvedValue({ png: new Blob(["x"]), printed: ["Fish Street"] });
@@ -220,5 +223,166 @@ describe("useWindowSharing", () => {
     await settle();
     expect(mocks.render).toHaveBeenCalledTimes(1);
     expect(mocks.report).toHaveBeenCalledWith(expect.anything(), "mapwright:publish-window-read");
+  });
+
+  it("publishes a window shared again after being unshared while drawn (bug: a cancelled attempt counts as tried)", async () => {
+    mocks.upload.mockImplementationOnce(async () => {
+      await change("quay", { is_map_shared: false });
+      return "https://cdn/quay.webp";
+    });
+    mount();
+    await settle();
+    await ring();
+    await change("quay", { is_map_shared: true });
+    await ring();
+    expect(stored().shared).toMatchObject({ window });
+  });
+
+  it("stops drawing a window whose write matches no row twice (bug: drawn and released again on every change)", async () => {
+    mocks.upload.mockImplementation(async () => {
+      await change("quay", { is_map_shared: false });
+      return "https://cdn/quay.webp";
+    });
+    // Shared again after the write and before anything reads the row, so it never leaves the list.
+    mocks.release.mockImplementation(() => change("quay", { is_map_shared: true }));
+    mount();
+    await settle();
+    for (const unit of ["ft", "m", "km"]) {
+      await change("quay", { map_scale: { unit } });
+      await ring();
+    }
+    expect(mocks.render).toHaveBeenCalledTimes(2);
+  });
+
+  it("tries a failed upload again on the next visit, on sharing again and back online, saying so once (bug: no map until a reload, or a toast each time)", async () => {
+    mocks.upload.mockResolvedValue(null);
+    mount();
+    await settle();
+    // A change that alters nothing about the picture.
+    await change("quay", { map_scale: { unit: "ft" } });
+    await ring();
+    expect(mocks.render).toHaveBeenCalledTimes(1);
+
+    scope.stop();
+    mount();
+    await settle();
+    expect(mocks.render).toHaveBeenCalledTimes(2);
+
+    await change("quay", { is_map_shared: false });
+    await ring();
+    await change("quay", { is_map_shared: true });
+    await ring();
+    expect(mocks.render).toHaveBeenCalledTimes(3);
+
+    globalThis.dispatchEvent(new Event("online"));
+    await settle();
+    expect(mocks.render).toHaveBeenCalledTimes(4);
+    expect(mocks.toast).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["signed out", null],
+    ["another account", { id: "u2" }],
+  ])("stops when %s while drawing, queued windows too (bug: an upload into the next account's folder)", async (_, user) => {
+    const first = holdRender();
+    fake.seed("locations", [quay({ id: "zed", name: "Zed" })]);
+    mount();
+    await settle();
+    mocks.user = user;
+    first.letGo();
+    await settle();
+    expect(mocks.render).toHaveBeenCalledTimes(1);
+    expect(mocks.upload).not.toHaveBeenCalled();
+    expect(published()).toEqual([]);
+    expect(mocks.toast).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the upload lands", "https://cdn/quay.webp"],
+    ["the upload fails", null],
+  ])("neither writes nor toasts when signed out during the upload and %s (bug: a write or a toast after sign-out)", async (_, url) => {
+    mocks.upload.mockImplementation(async () => {
+      mocks.user = null;
+      return url;
+    });
+    mount();
+    await settle();
+    expect(published()).toEqual([]);
+    expect(mocks.toast).not.toHaveBeenCalled();
+  });
+
+  it("says nothing when the drawing fails after sign-out (bug: a toast on the sign-in screen)", async () => {
+    mocks.render.mockImplementation(async () => {
+      mocks.user = null;
+      throw new Error("gone");
+    });
+    mount();
+    await settle();
+    expect(mocks.toast).not.toHaveBeenCalled();
+  });
+
+  it("leaves a window with its own map alone (bug: a picture players never see is drawn and stored)", async () => {
+    fake.seed("locations", [quay({ map_url: "https://cdn/own.webp" })]);
+    fake.reset();
+    fake.seed("locations", [town, quay({ map_url: "https://cdn/own.webp" })]);
+    mount();
+    await settle();
+    expect(mocks.render).not.toHaveBeenCalled();
+  });
+
+  it("publishes only the active campaign's windows (bug: another campaign's window drawn from this one's places)", async () => {
+    fake.seed("locations", [quay({ id: "far", campaign_id: "other", name: "Far" })]);
+    mount();
+    await settle();
+    expect(mocks.render.mock.calls.map((call) => call[0].name)).toEqual(["Quay"]);
+  });
+
+  const key = {
+    windows: ["locations", "c", "shared-windows"],
+    places: () => allLocationsQuery("c").queryKey,
+    hosts: ["locations", "window-hosts", "town"],
+  };
+  const move = () => change("quay", { map_recipe: { maker: "window", window: { ...window, cx: 50 } } });
+  it.each(["windows", "places", "hosts"] as const)(
+    "publishes nothing while the %s read has failed (bug: a picture decided from a stale cache)",
+    async (failing) => {
+      mount();
+      await settle();
+      const keyOf = () => (failing === "places" ? key.places() : key[failing]);
+      fake.failNext("locations", { message: "offline" });
+      await client.invalidateQueries({ queryKey: keyOf(), exact: true });
+      await settle();
+      expect(client.getQueryState(keyOf())?.status).toBe("error");
+
+      // A change the other reads bring, which alone would ask for a new picture.
+      if (failing === "windows") {
+        fake.seed("locations", [{ id: "den", campaign_id: "c", parent_id: "town", name: "Fish Street" }]);
+        await client.invalidateQueries({ queryKey: key.places(), exact: true });
+      } else {
+        await move();
+        await client.invalidateQueries({ queryKey: key.windows, exact: true });
+      }
+      await settle();
+      expect(mocks.render).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("queues a waiting window once however often the data changes (bug: the queue grows with every ring)", async () => {
+    const first = holdRender();
+    // Quay's upload fails, so no write of its own brings another change while Zed is drawn.
+    mocks.upload.mockResolvedValueOnce(null);
+    fake.seed("locations", [quay({ id: "zed", name: "Zed" })]);
+    mount();
+    await settle();
+    for (const unit of ["ft", "mi"]) {
+      await change("zed", { map_scale: { unit } });
+      await ring();
+    }
+    const before = fake.calls.length;
+    first.letGo();
+    await settle();
+    // Each queued job begins by reading its own window.
+    const reads = fake.calls.slice(before).filter((call) => call.op === "select" && call.filters.some((f) => f.column === "id" && f.value === "zed"));
+    expect(reads).toHaveLength(1);
   });
 });

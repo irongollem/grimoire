@@ -80,4 +80,11 @@ describe("resolveMap", () => {
     // 0.55 of 1000 m is 50 m east of centre: three quarters across a 200 m window.
     expect(found.kind === "borrowed" && found.lit?.kind === "pin" ? found.lit.pin.x : null).toBeCloseTo(0.75);
   });
+
+  it("reads the own pins of a window with a picture of its own", () => {
+    // Bug caught: the ancestor's pins read onto the DM's own picture.
+    const above = [row("quay", "district", "town", { map_url: "own.webp", map_recipe: windowRecipe, map_pins: [pin("inn", 0.2)] }), row("town", "town", null, { map_url: "t.webp", map_recipe: townRecipe, map_pins: [pin("inn", 0.55)] })];
+    const found = resolveMap(row("inn", "inn", "quay"), above);
+    expect(found.kind === "borrowed" && found.lit?.kind === "pin" ? found.lit.pin.x : null).toBe(0.2);
+  });
 });
