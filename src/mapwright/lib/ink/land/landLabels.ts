@@ -10,14 +10,14 @@ import { boxGrid, grown, overlaps, turnedBox } from "@/mapwright/lib/ink/collide
 import { SHEET_INSET_UNITS, jittered } from "@/mapwright/lib/ink/labels";
 import { CLEARANCE, nearness, peakLoad, stampLoad } from "@/mapwright/lib/ink/land/landLabelKit";
 import type { StampLoad } from "@/mapwright/lib/ink/land/landLabelKit";
-import { REALM_LEAST, landCandidates } from "@/mapwright/lib/ink/land/landLabelCandidates";
+import { REALM_LEAST, fortCandidates, landCandidates } from "@/mapwright/lib/ink/land/landLabelCandidates";
 import type { LandCandidate } from "@/mapwright/lib/ink/land/landLabelCandidates";
 import { afieldSpots, alongSpots, axisSpots, besideSpots, centredSpots } from "@/mapwright/lib/ink/land/landLabelSpots";
 import type { Spots } from "@/mapwright/lib/ink/land/landLabelSpots";
 import { fieldOf } from "@/mapwright/lib/ink/land/landStampKit";
 import { hamletsIn } from "@/mapwright/lib/ink/land/landRegion";
 import { mountainBoxes } from "@/mapwright/lib/ink/land/landMountains";
-import { fortsShown, placeSettlements, settlementBoxes } from "@/mapwright/lib/ink/land/landSettlements";
+import { fortBox, placeForts, placeSettlements, settlementBoxes } from "@/mapwright/lib/ink/land/landSettlements";
 import type { LandDraw, LandLabelPart } from "@/mapwright/lib/ink/land/landTypes";
 import { letter } from "@/mapwright/lib/ink/textPath";
 import type { Lettering } from "@/mapwright/lib/ink/textPath";
@@ -42,7 +42,7 @@ export const REGIONAL = 2.5;
 const RIVER_KEEP = 0.35;
 
 /**
- * Every symbol the sheet holds, with the name of what it marks: the places, the passes and ruins, the hamlets, the forts.
+ * Every symbol the sheet holds, with the name of what it marks: the places, the passes and ruins, the hamlets.
  * `settlementBoxes` lists them in this order, so the owners are read off it by position.
  */
 export function symbolsOf(draw: LandDraw): { box: Box; owner: string }[] {
@@ -55,7 +55,6 @@ export function symbolsOf(draw: LandDraw): { box: Box; owner: string }[] {
   ];
   for (const { m, owner } of marks) if (sheet.visible(m.x, m.y, 20 / sheet.k)) owners.push(owner);
   for (const h of hamletsIn(draw)) owners.push(`place:${h.id}`);
-  for (const fort of fortsShown(draw)) owners.push(`fort:${fort.id}`);
   return boxes.map((box, i) => ({ box, owner: owners[i] ?? "" }));
 }
 
@@ -208,13 +207,22 @@ export function placeLand(
 
 /**
  * The names of a land at its year and view, clear of the furniture and pins in `obstacles`. Realm names only where the
- * zoning is not "off"; hamlet names only on a close region.
+ * zoning is not "off"; hamlet names only on a close region. The forts are fitted in after every other name, so a border
+ * history never costs a village its name: a fort's own name gives way first, then its mark moves or is left out.
  */
 export const landLabels: LandLabelPart = (draw, obstacles) => {
   const symbols = symbolsOf(draw);
   const { list, tooSmall } = landCandidates(draw, new Map(symbols.map((s) => [s.owner, s.box])));
   const unlettered = nameKeys(draw.options.unlettered);
   const offered = list.filter((c) => !unlettered.has(nameKey(c.text)));
-  const { placed, dropped } = placeLand(draw, offered, obstacles, symbols, stampLoad(draw), peakLoad(draw), mountainBoxes(draw));
-  return { placed, dropped: [...tooSmall, ...dropped] };
+  const load = stampLoad(draw);
+  const peaks = peakLoad(draw);
+  const mountains = mountainBoxes(draw);
+  const names = placeLand(draw, offered, obstacles, symbols, load, peaks, mountains);
+  const taken = names.placed.flatMap((label) => label.boxes);
+  const forts = placeForts(draw, [...obstacles, ...symbols.map((s) => s.box), ...taken]);
+  const marks = forts.map((spot) => ({ box: fortBox(draw, spot), owner: `fort:${spot.fort.id}` }));
+  const fortNames = fortCandidates(draw, marks).filter((c) => !unlettered.has(nameKey(c.text)));
+  const named = placeLand(draw, fortNames, [...obstacles, ...taken], [...symbols, ...marks], load);
+  return { placed: [...names.placed, ...named.placed], dropped: [...tooSmall, ...names.dropped, ...named.dropped], forts };
 };

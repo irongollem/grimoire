@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { fortRuined, hatchStrokes, fortOps, type HatchStroke } from "@/mapwright/lib/ink/land/landHistory";
-import { symbolsOf } from "@/mapwright/lib/ink/land/landLabels";
-import { landCandidates } from "@/mapwright/lib/ink/land/landLabelCandidates";
+import { fortRuined, hatchOps, hatchStrokes, fortOps, type HatchStroke } from "@/mapwright/lib/ink/land/landHistory";
+import { landLabels, symbolsOf } from "@/mapwright/lib/ink/land/landLabels";
+import { fortCandidates, landCandidates } from "@/mapwright/lib/ink/land/landLabelCandidates";
 import { borderOps } from "@/mapwright/lib/ink/land/landLines";
 import { realmShapes } from "@/mapwright/lib/ink/land/landRealmShape";
 import { landDrawOf } from "@/mapwright/lib/ink/land/landScene";
 import { WHOLE_LAND, landInput, landOptions, testLand } from "@/mapwright/lib/ink/land/landSceneKit";
-import { fortsShown, settlementBoxes } from "@/mapwright/lib/ink/land/landSettlements";
+import { fortBox, fortsShown, placeForts } from "@/mapwright/lib/ink/land/landSettlements";
 import type { LandSceneInput } from "@/mapwright/lib/ink/land/landTypes";
 import { createOpList } from "@/mapwright/lib/ink/opList";
 import { nodeOf, nodeX, nodeY } from "@/mapwright/lib/land/nodes";
@@ -96,6 +96,19 @@ describe("the hatch over a disputed strip", () => {
     expect(strokes({ options: landOptions({ hand: "quill", zoning: "off" }) })).toHaveLength(0);
   });
 
+  it("keeps off the letters of the names (bug: hatching scratched through a village's name)", () => {
+    const draw = drawOf();
+    const inked = (names: { x0: number; y0: number; x1: number; y1: number }[]) => {
+      const list = createOpList();
+      hatchOps(draw, list, names);
+      return JSON.stringify(list.layers.ink).length;
+    };
+    const all = strokes();
+    const [x, y] = [all[0].points[2], all[0].points[3]];
+    expect(inked([{ x0: x - 4, y0: y - 4, x1: x + 4, y1: y + 4 }])).toBeLessThan(inked([]));
+    expect(inked([{ x0: -10, y0: -10, x1: draw.sheet.width + 10, y1: draw.sheet.height + 10 }])).toBe(2);
+  });
+
   it("is each hand's own: the monk's sparser, the surveyor's ruled straight", () => {
     // Bug: one hatch for all three hands.
     const quill = strokes();
@@ -112,7 +125,7 @@ const forted = withHistory([fort]);
 const inkOfForts = (over: Partial<LandSceneInput> = {}) => {
   const draw = drawOf({ model: forted, ...over });
   const list = createOpList();
-  fortOps(draw, list);
+  fortOps(draw, list, placeForts(draw, []));
   return list.layers.ink;
 };
 
@@ -139,16 +152,47 @@ describe("the border forts", () => {
     expect(ids.some((id) => fortRuined(at("none"), { ...fort, id }))).toBe(false);
   });
 
-  it("keep the lettering clear, and are named as their own mark", () => {
-    // Bug: a place name lettered over a fort, a fort with no name, or its name refused beside its own symbol.
+  it("is named as its own mark, and its name is not refused beside it", () => {
+    // Bug: a fort with no name, or its name refused beside its own symbol.
     const draw = drawOf({ model: forted });
-    const plain = drawOf();
-    expect(settlementBoxes(draw)).toHaveLength(settlementBoxes(plain).length + 1);
-    const symbols = new Map(symbolsOf(draw).map((s) => [s.owner, s.box]));
-    const box = symbols.get("fort:f-1-1");
-    expect(box && box.x0 < draw.sheet.x(fort.x) && box.x1 > draw.sheet.x(fort.x)).toBe(true);
-    const named = landCandidates(draw, symbols).list.find((c) => c.id === "mark:fort:f-1-1");
-    expect(named).toMatchObject({ kind: "mark", text: "Fort Test", weight: 28, owner: "fort:f-1-1" });
+    const [spot] = placeForts(draw, []);
+    const marks = [{ box: fortBox(draw, spot), owner: "fort:f-1-1" }];
+    expect(fortCandidates(draw, marks)).toMatchObject([{ kind: "mark", text: "Fort Test", weight: 28, owner: "fort:f-1-1" }]);
+    expect(landLabels(draw, []).placed.map((l) => l.text)).toContain("Fort Test");
+  });
+
+  it("never costs another name its room (bug: a village unnamed once the dial is up)", () => {
+    const view = { cx: spot.x, cy: spot.y, width: 120_000 };
+    const lettered = (of: LandModel) => {
+      const draw = drawOf({ model: of, view, growth: 1 });
+      return { draw, ...landLabels(draw, []) };
+    };
+    const plain = lettered(withHistory());
+    // A fort built where a place's name stands: it is the fort that moves or is left out.
+    const name = plain.placed.find((l) => l.kind === "place");
+    expect(name).toBeDefined();
+    const { sheet } = plain.draw;
+    const mid = name!.glyphs[Math.floor(name!.glyphs.length / 2)];
+    const on: LandFort = { ...fort, x: view.cx + (mid.x - sheet.width / 2) / sheet.k, y: view.cy + (mid.y - sheet.height / 2) / sheet.k };
+    const forts = lettered(withHistory([on]));
+    // Every name is where it was without the fort: none is dropped or pushed aside to make room for it.
+    const kept = new Map(forts.placed.map((l) => [l.id, l.glyphs]));
+    for (const label of plain.placed) expect(kept.get(label.id)).toEqual(label.glyphs);
+    // Its mark stands clear of every letter.
+    for (const at of forts.forts) {
+      const box = fortBox(forts.draw, at);
+      for (const label of plain.placed) for (const b of label.boxes) expect(b.x0 < box.x1 && b.x1 > box.x0 && b.y0 < box.y1 && b.y1 > box.y0).toBe(false);
+    }
+  });
+
+  it("moves off what stands in its way, and is left out where there is no room", () => {
+    // Bug: a tower drawn across a name because its spot was taken.
+    const draw = drawOf({ model: forted });
+    const [free] = placeForts(draw, []);
+    const home = { x0: free.x - 1, y0: free.y - 1, x1: free.x + 1, y1: free.y + 1 };
+    const [moved] = placeForts(draw, [home]);
+    expect([moved.x, moved.y]).not.toEqual([free.x, free.y]);
+    expect(placeForts(draw, [{ x0: free.x - 500, y0: free.y - 500, x1: free.x + 500, y1: free.y + 500 }])).toEqual([]);
   });
 
   it("leave nothing on a sheet with the zoning off", () => {
@@ -179,6 +223,17 @@ describe("the lines of a border with a history", () => {
     expect(laid({ until: 0.6 }, 0.59).ink.length).toBeGreaterThan(0);
     expect(laid({ until: 0.6 }, 0.6).ink).toHaveLength(0);
     expect(laid({ until: 0.6 }, 1).wash).toHaveLength(0);
+  });
+
+  it("are drawn stronger in a year with other holders (bug: the story too faint to follow)", () => {
+    const at = (past: boolean) => {
+      const draw = drawOf({ model: { ...testLand(), borders: [{ id: "b", points, born: 0.2, between: [0, 1] }] }, growth: 1 });
+      if (past) draw.era = { ...draw.era, realm: draw.era.realm.slice() };
+      const list = createOpList();
+      borderOps(draw, list);
+      return Math.max(...list.layers.wash.map((op) => (op.t === "stroke" ? op.alpha : 0)));
+    };
+    expect(at(true)).toBeGreaterThan(at(false));
   });
 
   it("are a fainter line with no band where they face land nobody holds", () => {

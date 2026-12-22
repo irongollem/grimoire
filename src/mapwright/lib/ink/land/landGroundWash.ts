@@ -78,6 +78,8 @@ export interface LandWashInput {
   edge: Float32Array;
   /** The zone tone of a realm, by id. */
   tone: (id: number) => number;
+  /** The year drawn has other holders than today's (`looksBack`). */
+  past?: boolean;
   /** Realm ids that exist at the year being drawn. */
   realms: ReadonlySet<number>;
   zoning: Zoning;
@@ -134,6 +136,8 @@ export function landGroundWash(input: LandWashInput): RasterImage | null {
   const sea = seaTone(mood);
   const rim = paint.rim !== null ? mood.ground.bloomEdge : null;
   const zoned = zoning === "edges" || zoning === "filled" ? zoning : null;
+  // In another year the colour is laid a little stronger, so who held what reads at a glance.
+  const strength = input.past ? 1.5 : 1;
   const paperRgb = mood.hand.paperRgb;
   const bloomEdge = mood.ground.bloomEdge;
   const { nodes, at: need } = tonesOf(grid, mood);
@@ -240,7 +244,7 @@ export function landGroundWash(input: LandWashInput): RasterImage | null {
             const tone = toneOf.get(realm);
             if (!tone) continue;
             const near = zoneFall[Math.round(clamp01(1 - input.edge[node] / ZONE_REACH) * TABLE)];
-            const a = (zoned === "filled" ? 0.12 + near * 0.26 : near * 0.3) * weight;
+            const a = (zoned === "filled" ? 0.12 + near * 0.26 : near * 0.3) * strength * weight;
             alpha += a;
             zr += tone[0] * a;
             zg += tone[1] * a;

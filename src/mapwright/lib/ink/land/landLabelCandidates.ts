@@ -22,6 +22,7 @@ import { realmShapes } from "@/mapwright/lib/ink/land/landRealmShape";
 import { riverLines } from "@/mapwright/lib/ink/land/landRiverLines";
 import { stemsOf } from "@/mapwright/lib/land/stems";
 import type { LandDraw } from "@/mapwright/lib/ink/land/landTypes";
+import { looksBack } from "@/mapwright/lib/ink/land/landTypes";
 import { graded } from "@/mapwright/lib/ink/moods";
 import { mix } from "@/mapwright/lib/ink/palette";
 import { ZONE_TONES } from "@/mapwright/lib/ink/land/landGroundWash";
@@ -136,7 +137,7 @@ function realms(draw: LandDraw, out: LandCandidate[], tooSmall: string[]): void 
   const shapes = realmShapes(model.grid, era.realm);
   // In another year a realm may hold only a march or two, and a DM tells the story by its name: it is lettered at the
   // least size and runs past its ground, where today's too-small realm goes unnamed as it always has.
-  const past = era.realm !== model.grid.realm;
+  const past = looksBack(draw);
   for (const realm of era.realms) {
     const shape = shapes.get(realm.id);
     const [mx, my] = realm.label;
@@ -159,7 +160,7 @@ function realms(draw: LandDraw, out: LandCandidate[], tooSmall: string[]): void 
     }
     // On dark paper the ink is the light one, and a zone's tone needs more of it to be read.
     const lit = hand.ink[0] + hand.ink[1] + hand.ink[2] > hand.paperRgb[0] + hand.paperRgb[1] + hand.paperRgb[2];
-    const tone = mix(graded(mood.mood.light, ZONE_TONES[era.tone(realm.id) % ZONE_TONES.length]), hand.ink, lit ? 0.8 : 0.58);
+    const tone = mix(graded(mood.mood.light, ZONE_TONES[era.tone(realm.id) % ZONE_TONES.length]), hand.ink, lit ? 0.8 : past ? 0.72 : 0.58);
     out.push({
       id,
       kind: "realm",
@@ -168,7 +169,7 @@ function realms(draw: LandDraw, out: LandCandidate[], tooSmall: string[]): void 
       text: realm.name,
       font: realmFont(fonts, size),
       rgb: tone,
-      alpha: 0.78,
+      alpha: past ? 0.95 : 0.78,
       anchor: realm.label,
       owner: null,
       ground: "land",
@@ -287,10 +288,13 @@ function marks(draw: LandDraw, near: number, symbols: ReadonlyMap<string, Box>, 
   }
 }
 
-/** A fort's name is one more mark, under a hamlet's: it is lettered only where there is room. */
-function forts(draw: LandDraw, near: number, symbols: ReadonlyMap<string, Box>, out: LandCandidate[]): void {
+/** A fort's name is one more mark, lettered after every other name and only where there is room. */
+export function fortCandidates(draw: LandDraw, marks: readonly { box: Box; owner: string }[]): LandCandidate[] {
+  const near = nearness(draw);
+  const boxes = new Map(marks.map((m) => [m.owner, m.box]));
+  const out: LandCandidate[] = [];
   for (const fort of fortsShown(draw)) {
-    const box = symbols.get(`fort:${fort.id}`);
+    const box = boxes.get(`fort:${fort.id}`);
     if (!box) continue;
     out.push({
       id: `mark:fort:${fort.id}`,
@@ -306,6 +310,7 @@ function forts(draw: LandDraw, near: number, symbols: ReadonlyMap<string, Box>, 
       place: { form: "beside", box },
     });
   }
+  return out.sort(byTurn);
 }
 
 /** The greater first, then the older, then by id; bounded, so a crowded view stays cheap. */
@@ -323,6 +328,5 @@ export function landCandidates(draw: LandDraw, symbols: ReadonlyMap<string, Box>
   rivers(draw, near, list);
   lakes(draw, near, list);
   marks(draw, near, symbols, list);
-  forts(draw, near, symbols, list);
   return { list: list.sort(byTurn).slice(0, MOST_CANDIDATES), tooSmall };
 }

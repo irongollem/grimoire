@@ -3,6 +3,7 @@
  * what every part of the drawing is handed (the base layers here, the stamps, settlements, roads and lettering of
  * the next round beside them), so each part reads the same sheet, hand, mood and pen.
  */
+import type { FortSpot } from "@/mapwright/lib/ink/land/landSettlements";
 import type { FontSet } from "@/mapwright/lib/ink/fonts";
 import type { HandSpec } from "@/mapwright/lib/ink/hands";
 import type { LandHarm } from "@/mapwright/lib/ink/land/landHarm";
@@ -71,4 +72,7 @@ export type LandPart = (draw: LandDraw, sink: OpSink) => void;
 export type LandLabelPart = (
   draw: LandDraw,
   obstacles: readonly Box[],
-) => { placed: PlacedLabel[]; dropped: string[] };
+) => { placed: PlacedLabel[]; dropped: string[]; forts: FortSpot[] };
+
+/** Whether the year drawn has other holders than today's: the borders and realm names are then drawn clearer, to follow the story. */
+export const looksBack = (draw: LandDraw): boolean => draw.era.realm !== draw.model.grid.realm;

@@ -5,17 +5,18 @@
  * the view narrows. The zoning switched off shows neither.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
+import { boxGrid, grown } from "@/mapwright/lib/ink/collide";
 import { falls } from "@/mapwright/lib/ink/decline";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import { HOLDS } from "@/mapwright/lib/ink/land/landHarm";
 import { waterAt } from "@/mapwright/lib/ink/land/landHarmDraw";
 import { dryDraw } from "@/mapwright/lib/ink/land/landLakes";
-import { fortScale, fortsShown, ruinGlyph } from "@/mapwright/lib/ink/land/landSettlements";
+import { fortScale, ruinGlyph, type FortSpot } from "@/mapwright/lib/ink/land/landSettlements";
 import { fieldOf, spotsOf, viewBounds, type Field, type LevelRule, type Spot } from "@/mapwright/lib/ink/land/landStampKit";
 import { tower, type Plot } from "@/mapwright/lib/ink/land/landSymbols";
 import type { LandDraw } from "@/mapwright/lib/ink/land/landTypes";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
-import type { OpSink } from "@/mapwright/lib/ink/types";
+import type { Box as Letters, OpSink, Rgb } from "@/mapwright/lib/ink/types";
 import { nodeOf, nodeX, nodeY } from "@/mapwright/lib/land/nodes";
 import { smoothstep } from "@/mapwright/lib/town/params";
 import type { LandFort, LandHistory, LandStrip } from "@/mapwright/public/land";
@@ -183,20 +184,41 @@ export function hatchStrokes(draw: LandDraw): HatchStroke[] {
   return out;
 }
 
-/** The hatch, in the rubric's ink, under the borders' own line. */
-export function hatchOps(draw: LandDraw, sink: OpSink): void {
+/** Units of clear paper kept between a stroke and a letter. */
+const NAME_ROOM = 2.5;
+
+/** The strokes that touch no letter of a name, along their whole length. */
+function clearOf(strokes: HatchStroke[], names: readonly Letters[]): HatchStroke[] {
+  if (names.length === 0) return strokes;
+  const letters = boxGrid<true>();
+  for (const box of names) letters.add(grown(box, NAME_ROOM), true);
+  const lettered = (x: number, y: number) => letters.hits({ x0: x, y0: y, x1: x, y1: y }).length > 0;
+  return strokes.filter(({ points: p }) => {
+    for (let i = 0; i <= 4; i++) {
+      const t = i / 4;
+      if (lettered(p[0] + (p[4] - p[0]) * t, p[1] + (p[5] - p[1]) * t)) return false;
+    }
+    return true;
+  });
+}
+
+/** The hatch, in a brown-red ink, under the borders' own line and clear of the names' letters. */
+export function hatchOps(draw: LandDraw, sink: OpSink, names: readonly Letters[] = []): void {
   const { pen, hand, mood } = draw;
   const monk = hand.id === "monk";
-  const strokes = hatchStrokes(draw);
+  const strokes = clearOf(hatchStrokes(draw), names);
   if (strokes.length === 0) return;
   // A thread of paper under each stroke: the rubric's red is lost on a wood's green without it.
-  sink.push("ink", { t: "stroke", shape: shapeOf(strokes.map((s) => s.points), false), rgb: hand.paperRgb, alpha: 0.55, width: monk ? 4 : 3.2, cap: "round", join: "round" });
+  sink.push("ink", { t: "stroke", shape: shapeOf(strokes.map((s) => s.points), false), rgb: hand.paperRgb, alpha: 0.4, width: monk ? 3 : 2.4, cap: "round", join: "round" });
+  // Two parts rubric to one of the pen's own ink: pen hatching along the land, not a red scratch over it.
+  const half = (i: 0 | 1 | 2) => Math.round((2 * mood.tones.rubric[i] + hand.ink[i]) / 3);
+  const rgb: Rgb = [half(0), half(1), half(2)];
   for (const stroke of strokes) {
     pen.line(stroke.points, false, {
       id: "hatch",
       weight: monk ? 2 : 1,
-      rgb: mood.tones.rubric,
-      alpha: monk ? 0.85 : 0.95,
+      rgb,
+      alpha: monk ? 0.65 : 0.68,
       breaks: hand.pen !== "ruled",
       key: keyAt(stroke.x, stroke.y, 33),
     });
@@ -244,14 +266,11 @@ function diamond(draw: LandDraw, sink: OpSink, x: number, y: number, z: number, 
   if (!ruin) sink.push("ink", { t: "discs", xyr: Float32Array.of(x, y, r * 0.3), rgb: hand.ink, alpha: 1 });
 }
 
-/** The forts built by the year, over the places. */
-export function fortOps(draw: LandDraw, sink: OpSink): void {
+/** The forts built by the year, over the places, where `placeForts` fitted them. */
+export function fortOps(draw: LandDraw, sink: OpSink, spots: readonly FortSpot[]): void {
   const z = fortScale(draw);
   const surveyor = draw.hand.id === "surveyor";
-  const forts = [...fortsShown(draw)].sort((a, b) => a.y - b.y);
-  for (const f of forts) {
-    const x = draw.sheet.x(f.x);
-    const y = draw.sheet.y(f.y);
+  for (const { fort: f, x, y } of [...spots].sort((a, b) => a.y - b.y)) {
     const ruin = fortRuined(draw, f);
     if (surveyor) diamond(draw, sink, x, y, z, ruin);
     else if (ruin) ruinGlyph(draw, sink, f.x, f.y, x, y, 1.2 * z);

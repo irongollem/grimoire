@@ -5,12 +5,14 @@
  * quill and the monk draw them standing up, in a few houses and towers, as the canvas did. Passes and ruins the model
  * names are marked here too. Nothing here ever vanishes at the whole land: the smallest mark is three units wide.
  */
+import { boxGrid } from "@/mapwright/lib/ink/collide";
 import { causeOf, falls } from "@/mapwright/lib/ink/decline";
 import { driftDiscs, frostOf } from "@/mapwright/lib/ink/declineFrost";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
+import { dryDraw } from "@/mapwright/lib/ink/land/landLakes";
 import { HOLDS } from "@/mapwright/lib/ink/land/landHarm";
 import { smokeAt, sootAt, waterAt } from "@/mapwright/lib/ink/land/landHarmDraw";
-import { canvasScale, tierAt } from "@/mapwright/lib/ink/land/landStampKit";
+import { canvasScale, fieldOf, tierAt } from "@/mapwright/lib/ink/land/landStampKit";
 import { drawHamlets, fallenHamlets, hamletBoxes } from "@/mapwright/lib/ink/land/landRegion";
 import { house, roofOf, tower, type Plot } from "@/mapwright/lib/ink/land/landSymbols";
 import type { LandDraw } from "@/mapwright/lib/ink/land/landTypes";
@@ -103,23 +105,68 @@ export function fortsShown(draw: LandDraw): LandFort[] {
 
 /** Units: a fort's own scale, larger on a nearer view. */
 export const fortScale = (draw: LandDraw): number => FORT_UNITS * (1 + 0.5 * smoothstep(1.5, 5, canvasScale(draw)));
-const FORT_UNITS = 3.6;
+const FORT_UNITS = 4.6;
 
-function fortBox(draw: LandDraw, f: LandFort): Box {
-  const x = draw.sheet.x(f.x);
-  const y = draw.sheet.y(f.y);
-  const z = fortScale(draw);
-  return { x0: x - 3.4 * z, y0: y - 4 * z, x1: x + 3.4 * z, y1: y + 1.8 * z };
+/** A fort where its mark is drawn, in sheet units. */
+export interface FortSpot {
+  fort: LandFort;
+  x: number;
+  y: number;
 }
 
-/** What every place, pass, ruin, hamlet and fort of the view takes on the sheet. */
+export function fortBox(draw: LandDraw, { x, y }: { x: number; y: number }): Box {
+  const z = fortScale(draw);
+  return { x0: x - 3.4 * z, y0: y - 4.6 * z, x1: x + 3.4 * z, y1: y + 1.8 * z };
+}
+
+/** Where a crowded fort's mark may move to, in the fort's own units: near first, then twice as far. */
+const DIAGONAL = 0.7071;
+const SHIFTS = [
+  [0, 0],
+  ...[4, 7].flatMap((far) =>
+    [[0, -1], [1, 0], [-1, 0], [0, 1], [DIAGONAL, -DIAGONAL], [-DIAGONAL, -DIAGONAL], [DIAGONAL, DIAGONAL], [-DIAGONAL, DIAGONAL]].map(([x, y]) => [x * far, y * far]),
+  ),
+];
+
+/**
+ * Where each fort of the view is drawn, clear of `blocked` (the names, the places' marks and the furniture) and of each
+ * other: the names come first. A fort with no room near its spot on the land is left out of this view.
+ */
+export function placeForts(draw: LandDraw, blocked: readonly Box[]): FortSpot[] {
+  const forts = [...fortsShown(draw)].sort((a, b) => a.born - b.born || (a.id < b.id ? -1 : 1));
+  if (forts.length === 0) return [];
+  const { sheet } = draw;
+  const taken = boxGrid<Box>();
+  for (const box of blocked) taken.add(box, box);
+  const ground = fieldOf(dryDraw(draw));
+  const z = fortScale(draw);
+  const out: FortSpot[] = [];
+  for (const fort of forts) {
+    for (const [dx, dy] of SHIFTS) {
+      const x = sheet.x(fort.x) + dx * z;
+      const y = sheet.y(fort.y) + dy * z;
+      // A mark moved off its spot still stands on land.
+      const mx = sheet.view.cx + (x - sheet.width / 2) / sheet.k;
+      const my = sheet.view.cy + (y - sheet.height / 2) / sheet.k;
+      if ((dx !== 0 || dy !== 0) && !(ground.at(mx, my) && ground.height() > 0)) continue;
+      const box = fortBox(draw, { x, y });
+      if (taken.hits(box).length > 0) continue;
+      taken.add(box, box);
+      out.push({ fort, x, y });
+      break;
+    }
+  }
+  return out;
+}
+
+/** What every place, pass, ruin and hamlet of the view takes on the sheet. A fort takes room only after the names (`placeForts`). */
 export function settlementBoxes(draw: LandDraw): Box[] {
   const { sheet } = draw;
   const boxes = placeSettlements(draw).map((p) => boxOf(draw, p));
   for (const m of [...draw.model.passes, ...draw.model.ruins]) {
     if (sheet.visible(m.x, m.y, 20 / sheet.k)) boxes.push({ x0: sheet.x(m.x) - 4, y0: sheet.y(m.y) - 5, x1: sheet.x(m.x) + 4, y1: sheet.y(m.y) + 4 });
   }
-  return [...boxes, ...hamletBoxes(draw), ...fortsShown(draw).map((f) => fortBox(draw, f))];
+  return [...boxes, ...hamletBoxes(draw)];
 }
 
 function drawDetailed(draw: LandDraw, sink: OpSink, p: Placed): void {
