@@ -315,6 +315,17 @@ describe("LandMapView", () => {
     expect(wrapper.text()).toContain("Draw a ring round a stretch of border.");
   });
 
+  it("says when a kept ring no longer touches the drawn border (bug: a hold that silently holds nothing)", async () => {
+    const { found, holds, slider, wrapper } = await ring();
+    await found(true);
+    await answer();
+    await slider("Land mass").setValue("80");
+    env.replies.at(-1)?.({ bitmap: { width: 4, height: 3, close: vi.fn() }, view: { cx: 0, cy: 0, width: 640_000 }, held: [{ id: "h", lines: [] }] });
+    await flushPromises();
+    expect(wrapper.text()).toContain("so it holds nothing");
+    expect(holds()).toHaveLength(1);
+  });
+
   it("drops a hold on a reroll", async () => {
     // Bug: the Lock's ring carried to a land whose borders it was never drawn round.
     const { found, holds, press, button } = await ring();

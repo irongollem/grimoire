@@ -23,6 +23,7 @@
       />
     </div>
     <p v-if="note" class="text-caption text-muted-foreground" role="status">{{ note }}</p>
+    <p v-if="idle" class="text-caption text-muted-foreground">{{ idleNote }}</p>
   </div>
 </template>
 
@@ -76,7 +77,18 @@ const {
   locks,
   disabled = false,
   copy = TOWN_LOCK_COPY,
-} = defineProps<{ locks: MapLocks; disabled?: boolean; copy?: LockCopy }>();
+  idle = 0,
+} = defineProps<{
+  locks: MapLocks;
+  disabled?: boolean;
+  copy?: LockCopy;
+  /** How many kept rings hold nothing on the map as it stands: a land's border moved out from under them. */
+  idle?: number;
+}>();
+
+const idleNote = computed(() =>
+  idle === 1 ? "One held ring touches no border now, so it holds nothing." : `${idle} held rings touch no border now, so they hold nothing.`,
+);
 
 const note = computed(() => {
   if (locks.pending.value) return "Locking…";

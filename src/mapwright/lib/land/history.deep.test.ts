@@ -7,7 +7,7 @@ import { landOf, rolledLand } from "@/mapwright/lib/land/landKit";
 import { colOf, latticeOf, nodeOf, nodeX, nodeY, onSheet, riverFlowOf, rowOf, SHEET_INSET } from "@/mapwright/lib/land/nodes";
 import { borderChains, borderLine, realmsOf } from "@/mapwright/lib/land/realms";
 import { storyOf } from "@/mapwright/lib/land/story";
-import type { LandHistory, LandModel, LandRecipe } from "@/mapwright/public/land";
+import type { LandEdit, LandHistory, LandModel, LandRecipe } from "@/mapwright/public/land";
 import type { Point } from "@/mapwright/public/types";
 
 // Each test grows whole lands, and CI runs them two to three times slower than a laptop.
@@ -416,6 +416,28 @@ describe("the border forts", () => {
       for (const e of h.events) {
         if (e.kind !== "split" && e.fort) expect(h.forts.map((f) => f.id)).toContain(e.fort);
       }
+    }
+  });
+});
+
+describe("a hold when a realm's seat is edited", () => {
+  it("still leaves today whole and the held stretch unmoved once the seat is moved or removed", () => {
+    // Bug: a hold kept from the old realms breaking the story, or the land, when the seat they grew from moves or goes.
+    const plain = at(7, 1);
+    const seat = plain.settlements.find((s) => s.id === plain.realms[0].seat);
+    if (!seat) throw new Error("No seat.");
+    const border = plain.borders[0].points;
+    const [x, y] = border[Math.floor(border.length / 2)];
+    const ring: Point[] = [[x - 8_000, y - 8_000], [x + 8_000, y - 8_000], [x + 8_000, y + 8_000], [x - 8_000, y + 8_000]];
+    const edits: LandEdit[] = [{ of: seat.id, gone: true }, { of: seat.id, name: seat.name, tier: seat.tier, at: [seat.x + 40_000, seat.y + 20_000] }];
+    for (const edit of edits) {
+      const model = at(7, 1, { edits: [edit], holds: [{ id: "h", ring }] });
+      expect(realmEra(model, 1).realm).toBe(model.grid.realm);
+      expect(historyOf(model).cells.every((c) => c.held[c.held.length - 1].realm === c.owner)).toBe(true);
+      const cells = historyOf(model).cell;
+      const held = heldBy(model.grid, cells, [ring]);
+      const h = historyOf(model);
+      for (const e of h.events) if (e.kind === "take" || e.kind === "dispute") expect(held.cells.has(e.cell)).toBe(false);
     }
   });
 });

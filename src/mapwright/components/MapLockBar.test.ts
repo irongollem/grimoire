@@ -31,4 +31,12 @@ describe("MapLockBar", () => {
     expect(w.text()).not.toContain(LAND_LOCK_STILL);
     expect(bar("nothing", { ...LAND_LOCK_COPY, aside: LAND_LOCK_STILL }).text()).toContain(LAND_LOCK_STILL);
   });
+
+  it("says a kept ring holds nothing once the border has left it (bug: a hold that silently does nothing)", () => {
+    const locks = { pending: ref(false), refused: ref(null), canUndo: computed(() => false), selectedId: computed(() => null), draft: ref(null) } as unknown as MapLocks;
+    const text = (idle: number) => mount(MapLockBar, { props: { locks, copy: LAND_LOCK_COPY, idle } }).text();
+    expect(text(0)).not.toContain("holds nothing");
+    expect(text(1)).toContain("One held ring touches no border now, so it holds nothing.");
+    expect(text(2)).toContain("2 held rings touch no border now, so they hold nothing.");
+  });
 });

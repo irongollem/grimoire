@@ -34,7 +34,7 @@
 
       <MapToolBar v-model="tool" :tools="LAND_TOOLS" :disabled="locked">
         <MapBrushBar v-if="tool === 'paint'" :brush="brush" :units="preview.units.value" :disabled="locked" />
-        <MapLockBar v-else-if="tool === 'lock'" :locks="locks" :copy="lockCopy" :disabled="locked" />
+        <MapLockBar v-else-if="tool === 'lock'" :locks="locks" :copy="lockCopy" :idle="idleHolds" :disabled="locked" />
         <MapPlacesBar v-else-if="tool === 'places'" :pins="pins" :places="pins.places.value" :kinds="LAND_PIN_CHOICES" :tap-makes="false" :disabled="locked" />
       </MapToolBar>
 
@@ -143,6 +143,9 @@ const locks = useMapLocks<LandHold>({
 const lockCopy = computed(() =>
   preview.recipe.value?.land.contested ? LAND_LOCK_COPY : { ...LAND_LOCK_COPY, aside: LAND_LOCK_STILL },
 );
+
+/** The kept rings the drawn land's border has moved out from under. */
+const idleHolds = computed(() => (preview.result.value?.held ?? []).filter((hold) => hold.lines.length === 0).length);
 
 /** Null when there is nothing to look back on: no calendar year, or a land founded this year. */
 const founded = computed(() => {
