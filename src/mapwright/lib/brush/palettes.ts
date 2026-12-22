@@ -92,7 +92,7 @@ export const TOWN_BRUSH = palette<TownStrokeKind>({
 
 /** A quarter burned or flooded is a mark on the drawing, not ground: both are one size of brush. */
 const SCAR_SIZE: BrushSize = { min: 10, max: 300, step: 10, start: 40 };
-const SCAR_NOTE = "Ink only: the town does not move.";
+const SCAR_NOTE = "Ink only: the town does not move. A past year from before any decline hides it.";
 
 /** Everything the brush offers on a town: its ground, then the harms (`scars.ts`). */
 export const TOWN_PAINT = palette<TownStrokeKind | ScarKind>({
