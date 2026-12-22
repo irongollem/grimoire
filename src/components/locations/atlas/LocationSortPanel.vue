@@ -1,6 +1,6 @@
 <template>
   <section v-if="children.length" class="flex flex-col gap-3">
-    <div class="flex items-center justify-between">
+    <div v-if="!bare" class="flex items-center justify-between">
       <h2 class="text-heading-sm font-bold text-foreground">
         Sort Into {{ spaceHeadingText }}
         <span v-if="rows.length" class="font-fell font-normal text-muted-foreground">({{ rows.length }})</span>
@@ -76,7 +76,7 @@
  *
  * Mirrors `SiteRoomsPanel` / `LocationPlacements`'s shape: self-contained,
  * keyed off a `locationId` prop rather than a route param, doing its own
- * queries, so `AtlasPlacePane` can reuse one mounted instance across
+ * queries, so the Atlas details card can reuse one mounted instance across
  * selections the same way those do.
  */
 import { computed } from "vue";
@@ -90,8 +90,10 @@ import { useNpcsByLocations, useUpdateNpc } from "@/composables/npcs/useNpcs";
 import { useEncountersByLocations, useUpdateEncounter } from "@/composables/encounters/useEncounters";
 import { childSpaceType, spaceHeading, spaceNoun } from "@/lib/locations/tiers";
 
-const { locationId } = defineProps<{
+const { locationId, bare = false } = defineProps<{
   locationId: string;
+  /** Leave the heading out, for a host that titles the section itself. */
+  bare?: boolean;
 }>();
 
 const toast = useToast();
@@ -141,7 +143,7 @@ const targets = computed<{ id: string; name: string }[]>(() => {
 const targetIds = computed(() => [locationId, ...children.value.map((c) => c.id)]);
 
 // The same subtree read "People in the Area" and "Encounters Here" make
-// (`LocationDetailSections`), so the three panels cost one request per table,
+// (`place/tabs/`), so the three panels cost one request per table,
 // narrowed to this place and its direct children here (#972). Held back until
 // there are children: a panel that renders nothing has no business reading.
 const subtreeIds = useLocationSubtreeIds(computed(() => locationId));

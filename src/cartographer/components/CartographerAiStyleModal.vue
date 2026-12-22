@@ -221,7 +221,7 @@ const {
   error: string | null;
   resultUrl: string | null;
   locationOptions: LocationOption[];
-  /** Set from Atlas Build (`AtlasSiteMapMode.vue`): the site's own name,
+  /** Set from the site editor (`SiteMapEditor.vue`): the site's own name,
    *  replacing the `EntityCombobox` with a fixed save target and changing
    *  the pre-generate confirm to name what saving will do to the site's
    *  Drawing. Absent on the standalone Cartographer page. */

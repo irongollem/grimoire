@@ -5,6 +5,7 @@
  * inland); every other bowl is breached (breach.ts cuts its way out into the heights). A bowl too big to be one body
  * of water with an outlet is held as a terminal lake that carries nothing on.
  */
+import { NEUTRAL_DIALS, type Dials } from "@/mapwright/lib/land/params";
 import { lakeName } from "@/mapwright/lib/land/names";
 import { flood } from "@/mapwright/lib/flood";
 import { contourLines, smoothLine } from "@/mapwright/lib/land/coast";
@@ -90,7 +91,7 @@ function xy(grid: LandGrid, i: number): Point {
  * lake; of the other bowls deep and broad enough, the deepest are, while the lakes' share of the land lasts. `skip`
  * nodes are the sinks of a terminal lake already.
  */
-export function basinsOf(grid: LandGrid, sea: Uint8Array, cost: Float64Array, down: Int32Array, skip: ReadonlySet<number> = new Set()): Basins {
+export function basinsOf(grid: LandGrid, sea: Uint8Array, cost: Float64Array, down: Int32Array, skip: ReadonlySet<number> = new Set(), dials: Dials = NEUTRAL_DIALS): Basins {
   const { cols, rows, height, step } = grid;
   const size = cols * rows;
   const of = new Int32Array(size).fill(-1);
@@ -128,7 +129,7 @@ export function basinsOf(grid: LandGrid, sea: Uint8Array, cost: Float64Array, do
   of.fill(-1);
   let land = 0;
   for (let i = 0; i < size; i++) if (!sea[i]) land++;
-  let room = LAKE_SHARE * land - skip.size;
+  let room = LAKE_SHARE * dials.lakes * land - skip.size;
   bowls.sort((a, b) => Number(b.water) - Number(a.water) || b.deepest - a.deepest || a.cells[0] - b.cells[0]);
   for (const bowl of bowls) {
     const takes = bowl.cells.length <= hugeOf(grid) ? bowl.cells.length : capOf(grid, floorOf(grid, bowl.cells));
@@ -263,7 +264,7 @@ function ringOf(grid: LandGrid, basin: Basin, basins: Basins, index: number): Pi
 }
 
 /** The lakes of a land, keyed by where their first node lies on the lattice. */
-export function lakesOf(grid: LandGrid, basins: Basins, seed: Seed): LandLake[] {
+export function lakesOf(grid: LandGrid, basins: Basins, seed: Seed, _dials: Dials = NEUTRAL_DIALS): LandLake[] {
   const taken = new Set<string>();
   return basins.list.map((basin, index) => {
     const lake: LandLake = {

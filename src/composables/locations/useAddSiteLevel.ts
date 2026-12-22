@@ -14,7 +14,7 @@ import type { Location } from "@/types/location.types";
  * `20260928195128`, `levelsOf`) — so this creates a new place of the site's
  * own type, filed under it, with that flag already set, in the site's
  * campaign rather than whichever one is active (a global site's `null`
- * survives). Shared by the Map tab rail's "Draw level N" and the editor's
+ * survives). Shared by the Atlas levels rail's "Draw level N" and the editor's
  * level picker, which is the only way to add the FIRST level: the
  * rail only appears once a site has one.
  */

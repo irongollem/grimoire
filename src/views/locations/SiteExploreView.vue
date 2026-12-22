@@ -97,12 +97,10 @@
           :stack="mapStack"
           :pins="site.map_pins"
           :children="pinnableChildren"
-          mode="view"
           :show-hidden-pins="true"
           show-regions
           :regions="regions"
           :spaces="siteSpaces"
-          run-mode
           :party-room-id="currentRoomId"
           :reachable-room-ids="reachable"
           show-fog
@@ -193,7 +191,6 @@ import { compareSiblings } from "@/lib/locations/tree";
 import { questLink } from "@/lib/quests/navigation";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
-import { useLocationsUiStore } from "@/stores/ui/locations";
 import type { TableShows } from "@/types/bookNook.types";
 import type { Location } from "@/types/location.types";
 
@@ -201,7 +198,6 @@ const route = useRoute();
 const router = useRouter();
 const campaign = useCampaignStore();
 const auth = useAuthStore();
-const locationsUi = useLocationsUiStore();
 
 const siteId = computed(() => route.params.id as string);
 const { data: site } = useLocation(siteId);
@@ -460,9 +456,8 @@ async function startFight() {
   if (where) setupFightId.value = await startFightAt(where.id, `${where.name} fight`);
 }
 
-/** Back to the site's Map tab, where the way into exploring started. */
+/** Back to the site in the Atlas, where the way into exploring started. */
 function backToAtlas() {
-  locationsUi.locationsPaneMode = "map";
   void router.push(placeRoute(siteId.value));
 }
 </script>

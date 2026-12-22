@@ -16,7 +16,10 @@ CREATE FUNCTION private.place_is_live(p_location_id uuid) RETURNS boolean
      where l.id = p_location_id
        and e.location_id is not null
        and (e.location_id = l.id
-            or exists (select 1 from public.locations r where r.id = e.location_id and r.parent_id = l.id))
+            -- A room's fight is drawn on its site.
+            or exists (select 1 from public.locations r
+                        where r.id = e.location_id and r.parent_id = l.id
+                          and private.location_is_interior(r.location_type)))
   ), false)
 $$;
 

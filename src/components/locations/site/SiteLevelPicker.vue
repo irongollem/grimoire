@@ -44,7 +44,7 @@
  * Which level of a site the full-screen map editor is showing, in its bar,
  * and the way to add the next one.
  *
- * The Map tab lists a site's levels in the rail beside its map
+ * The Atlas lists a site's levels in the rail beside its map
  * (`SiteLevelsColumn`), but the editor has no such column, so a DM drawing
  * one floor would have no way to see the others or move to them. This is the
  * same list (`levelsOf`, numbered the same way). It is also the only place a

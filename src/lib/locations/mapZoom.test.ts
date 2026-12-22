@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   ZOOM_CHILD_SCALE,
   ZOOM_PARENT_SCALE,
@@ -7,6 +7,8 @@ import {
   pinOrigin,
   planAscent,
   planDescent,
+  preloadStack,
+  regionCentroid,
   regionOrigin,
 } from "./mapZoom";
 import { buildMapStack } from "./mapStack";
@@ -133,6 +135,7 @@ describe("planDescent / planAscent", () => {
       from: buildMapStack(parent),
       to: buildMapStack(child),
       origin: "25% 75%",
+      anchor: { x: 0.25, y: 0.75 },
       targetId: "child",
     });
   });
@@ -162,8 +165,35 @@ describe("planDescent / planAscent", () => {
     expect(planAscent(child, null)).toBeNull();
   });
 
+  it("carries the anchor as fractions of the image, from a pin, an override or neither, held inside it", () => {
+    // The filled table places the zoom from these numbers: an ascent without them, or a
+    // region centroid off the image, would fly from somewhere that is not on the map.
+    expect(planAscent(child, parent)?.anchor).toEqual({ x: 0.25, y: 0.75 });
+    expect(planDescent(parent, child, "10% 20%")?.anchor).toEqual({ x: 0.1, y: 0.2 });
+    expect(planDescent(parent, child, "-40% 250%")?.anchor).toEqual({ x: 0, y: 1 });
+    expect(planDescent(place({ id: "parent", map_pins: [] }), child)?.anchor).toEqual({ x: 0.5, y: 0.5 });
+  });
+
   it("accepts an origin override, for descending into a traced region", () => {
     expect(planDescent(parent, child, "10% 20%")?.origin).toBe("10% 20%");
+  });
+});
+
+describe("preloadStack", () => {
+  it("measures the layer the frame sizes itself to, not the picture under it", async () => {
+    vi.stubGlobal("Image", class {
+      complete = false;
+      naturalWidth = 0;
+      naturalHeight = 0;
+      onload: (() => void) | null = null;
+      set src(url: string) {
+        [this.naturalWidth, this.naturalHeight] = url === "/drawing.webp" ? [800, 600] : [300, 200];
+        queueMicrotask(() => this.onload?.());
+      }
+    });
+    const stack = buildMapStack(place({ map_url: "/picture.webp", map_layer_url: "/drawing.webp" }));
+    expect(await preloadStack(stack)).toEqual({ width: 800, height: 600 });
+    vi.unstubAllGlobals();
   });
 });
 
@@ -210,5 +240,20 @@ describe("timing constants", () => {
     // it made the departing map *grow*, so rising visibly began by zooming in.
     expect(ZOOM_CHILD_SCALE).toBe(1 / ZOOM_PARENT_SCALE);
     expect(ZOOM_CHILD_SCALE).toBeLessThan(1);
+  });
+});
+
+describe("regionCentroid", () => {
+  const calibration: GridCalibration = { cells_per_image_width: 10, origin_x_pct: 0, origin_y_pct: 0 };
+
+  // Bug: aiming at a room's bounding-box middle, which for an L-shaped room is in the empty corner.
+  it("is the cell average as a fraction of the image, so a room's aim stays inside it", () => {
+    const at = regionCentroid(["0,0", "1,0", "0,1"], calibration, 1000, 1000);
+    expect(at?.x).toBeCloseTo((0.05 + 0.15 + 0.05) / 3, 9);
+    expect(at?.y).toBeCloseTo((0.05 + 0.05 + 0.15) / 3, 9);
+  });
+
+  it("has no centre for a region with no cells, so the map is left where it is", () => {
+    expect(regionCentroid([], calibration, 1000, 1000)).toBeNull();
   });
 });

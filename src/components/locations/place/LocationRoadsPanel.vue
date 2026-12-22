@@ -100,6 +100,7 @@ import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import ListSkeleton from "@/components/common/feedback/ListSkeleton.vue";
 import { useAllLocations, useLocation } from "@/composables/locations/useLocations";
 import { useMapPictureSize } from "@/composables/locations/useMapPictureSize";
+import { usePlaceMap } from "@/mapwright/public/usePlaceMap";
 import { useRollTables } from "@/composables/dungeon-features/useRollTables";
 import { withoutCultures } from "@/lib/dungeon-features/cultureEditor";
 import { useAddLocationRoad, useDeleteLocationRoad, useLocationRoads } from "@/composables/locations/useLocationRoads";
@@ -196,7 +197,9 @@ function cancel(): void {
 // The two places' shared map (the nearest place both lie inside) is read only once the far end is chosen.
 const parentOf = (id: string): string | null => (locations.value ?? []).find((l) => l.id === id)?.parent_id ?? null;
 const shared = computed(() => (otherId.value === "" || !locations.value ? null : sharedMapOf(locationId, otherId.value, parentOf)));
-const { data: mapPlace } = useLocation(() => (shared.value ? shared.value.mapId : null));
+const { data: sharedPlace } = useLocation(() => (shared.value ? shared.value.mapId : null));
+// The shared map as it is shown: a window's picture, pins and scale are drawn from the map it looks at.
+const { shown: mapPlace } = usePlaceMap(sharedPlace);
 const pictureSize = useMapPictureSize(() => (mapPlace.value ? (mapPlace.value.map_url ?? mapPlace.value.map_layer_url) : null));
 const measured = computed(() => {
   const place = mapPlace.value;

@@ -221,6 +221,15 @@ describe("a land recipe", () => {
   });
 });
 
+describe("a land recipe's edits", () => {
+  it("are written by Keep and read back when the place is opened again (bug: a rename or removal lost on reopen)", () => {
+    const edits = [{ of: "s-3-4", gone: true }, { of: "p-1--2", name: "The Gap", at: [10, 20] }, { of: "s-5-5", name: "Harrow", tier: 2 }];
+    const kept = storedRecipe(parseMapRecipe({ maker: "land", land: { seed: 7, edits } })!);
+    const back = parseMapRecipe(JSON.parse(JSON.stringify(kept)))!;
+    expect(back.maker === "land" && back.land.edits).toEqual(edits);
+  });
+});
+
 describe("offersGeneratedMap", () => {
   const bare = { location_type: "town", is_battle_map: false, map_layer_url: null, source_map_id: null, plan_size: null } as const;
 
@@ -390,5 +399,14 @@ describe("parsePlaceRecipe's declineCause", () => {
     for (const rest of [{}, { declineCause: "plague" }, { declineCause: 3 }, { declineCause: null }]) {
       expect(Object.keys(read(rest))).not.toContain("declineCause");
     }
+  });
+});
+
+describe("a town's record of what its picture letters", () => {
+  it("is read back, and stays absent where there is none", () => {
+    // Bug: the record lost on reload, so the DM is never told the hidden place is named.
+    const town = { maker: "town", town: { seed: 1 } };
+    expect(parsePlaceRecipe({ ...town, printed: ["Market Hall"] })!.printed).toEqual(["Market Hall"]);
+    expect(parsePlaceRecipe(town)!.printed).toBeUndefined();
   });
 });

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { GridPoint } from "@/types/locationMapRegion.types";
 import type { GridCalibration } from "@/types/location.types";
-import { gridPointToCanvas, canvasToGridPoint, useRegionPen, useTemplateShape } from "./useRegionPen";
+import { gridPointToCanvas, useRegionPen, useTemplateShape } from "./useRegionPen";
 
 const TRIANGLE: GridPoint[] = [
   [0, 0],
@@ -17,37 +17,20 @@ const CALIBRATION: GridCalibration = {
   origin_cell_y: 0,
 };
 
-describe("gridPointToCanvas / canvasToGridPoint", () => {
-  it("round-trips a point through the canvas conversion", () => {
-    const canvasPoint = gridPointToCanvas([3, 4], CALIBRATION, 1000, 1000, 500, 500);
-    const back = canvasToGridPoint(canvasPoint.x, canvasPoint.y, CALIBRATION, 1000, 1000, 500, 500);
-    expect(back[0]).toBeCloseTo(3);
-    expect(back[1]).toBeCloseTo(4);
-  });
-
+describe("gridPointToCanvas", () => {
   // 10 cells across a 1000x500 image: a cell is 0.1 of the width and 0.2 of the height.
   // Point (3,4) with the grid anchored at cell (2,1) = image fraction (0.1, 0.05):
   // x = 0.1 + (3-2)*0.1 = 0.2 of a 500px canvas, y = 0.05 + (4-1)*0.2 = 0.65 of a 300px one.
-  it("places a point from an offset origin on a canvas that is not square, and reads it back", () => {
+  it("places a point from an offset origin on a canvas that is not square", () => {
     const offset: GridCalibration = { ...CALIBRATION, origin_x_pct: 0.1, origin_y_pct: 0.05, origin_cell_x: 2, origin_cell_y: 1 };
     const canvasPoint = gridPointToCanvas([3, 4], offset, 1000, 500, 500, 300);
     expect(canvasPoint.x).toBeCloseTo(100);
     expect(canvasPoint.y).toBeCloseTo(195);
-    const back = canvasToGridPoint(100, 195, offset, 1000, 500, 500, 300);
-    expect(back[0]).toBeCloseTo(3);
-    expect(back[1]).toBeCloseTo(4);
   });
 
-  it("answers the origin cell for a canvas with no size", () => {
-    const offset: GridCalibration = { ...CALIBRATION, origin_cell_x: 2, origin_cell_y: 1 };
-    expect(canvasToGridPoint(100, 100, offset, 1000, 500, 0, 300)).toEqual([2, 1]);
-    expect(canvasToGridPoint(100, 100, offset, 1000, 500, 500, 0)).toEqual([2, 1]);
-  });
-
-  it("falls back to the origin cell on a degenerate calibration", () => {
+  it("answers the canvas origin on a degenerate calibration", () => {
     const degenerate: GridCalibration = { ...CALIBRATION, cells_per_image_width: 0 };
     expect(gridPointToCanvas([3, 4], degenerate, 1000, 1000, 500, 500)).toEqual({ x: 0, y: 0 });
-    expect(canvasToGridPoint(100, 100, degenerate, 1000, 1000, 500, 500)).toEqual([0, 0]);
   });
 });
 

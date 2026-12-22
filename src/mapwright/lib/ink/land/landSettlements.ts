@@ -5,9 +5,11 @@
  * quill and the monk draw them standing up, in a few houses and towers, as the canvas did. Passes and ruins the model
  * names are marked here too. Nothing here ever vanishes at the whole land: the smallest mark is three units wide.
  */
+import { causeOf, falls } from "@/mapwright/lib/ink/decline";
+import { driftDiscs, frostOf } from "@/mapwright/lib/ink/declineFrost";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import { canvasScale, tierAt } from "@/mapwright/lib/ink/land/landStampKit";
-import { drawHamlets, hamletBoxes } from "@/mapwright/lib/ink/land/landRegion";
+import { drawHamlets, fallenHamlets, hamletBoxes } from "@/mapwright/lib/ink/land/landRegion";
 import { house, roofOf, tower, type Plot } from "@/mapwright/lib/ink/land/landSymbols";
 import type { LandDraw } from "@/mapwright/lib/ink/land/landTypes";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
@@ -36,6 +38,19 @@ export interface Placed {
   y: number;
   r: number;
   detailed: boolean;
+  /** Fallen in the land's decline: drawn as a ruin and lettered in italic, never moved into the model's ruins. */
+  fallen: boolean;
+}
+
+/** How well a settlement holds out against the fall: a capital and a realm's seat never fall, a city mostly holds. */
+const HOLDS = { seat: 1, city: 0.6, other: 0 } as const;
+
+/** Whether the settlement has fallen at this decline: one answer by its id, so it only ever grows with the step. */
+export function settlementFalls(draw: LandDraw, s: LandSettlement): boolean {
+  const { decline } = draw.options;
+  if (decline === "none") return false;
+  const seat = s.tier === 3 || draw.model.realms.some((r) => r.seat === s.id);
+  return falls(decline, s.id, seat ? HOLDS.seat : s.tier === 2 ? HOLDS.city : HOLDS.other);
 }
 
 const placed = new WeakMap<LandDraw, Placed[]>();
@@ -52,7 +67,8 @@ export function placeSettlements(draw: LandDraw): Placed[] {
     const tier = tierAt(s, draw.growth);
     if (tier < 0) continue;
     const r = RADIUS[tier] * zoom;
-    out.push({ s, tier, x: sheet.x(s.x), y: sheet.y(s.y), r, detailed: hand.id !== "surveyor" && r >= DETAILED_FROM });
+    const fallen = settlementFalls(draw, s);
+    out.push({ s, tier, x: sheet.x(s.x), y: sheet.y(s.y), r, detailed: !fallen && hand.id !== "surveyor" && r >= DETAILED_FROM, fallen });
   }
   out.sort((a, b) => a.y - b.y);
   placed.set(draw, out);
@@ -63,6 +79,10 @@ const markRadius = (draw: LandDraw, tier: number): number => MARK[tier] * (1 + Z
 
 /** The box a place takes on the sheet, for the lettering to keep clear of. */
 export function boxOf(draw: LandDraw, p: Placed): Box {
+  if (p.fallen) {
+    const rr = RUIN_REACH * ruinZoom(draw) * (1 + 0.25 * p.tier);
+    return { x0: p.x - rr, y0: p.y - rr, x1: p.x + rr, y1: p.y + rr * 0.8 };
+  }
   if (p.detailed) return { x0: p.x - p.r * 1.3, y0: p.y - p.r * (p.tier >= 2 ? 1.5 : 1), x1: p.x + p.r * 1.3, y1: p.y + p.r * 0.6 };
   const rr = markRadius(draw, p.tier) + 2;
   return { x0: p.x - rr, y0: p.y - rr, x1: p.x + rr, y1: p.y + rr };
@@ -188,6 +208,37 @@ function drawMarks(draw: LandDraw, sink: OpSink, marks: readonly Placed[]): void
   }
 }
 
+/** Sheet units a ruin's glyph reaches from its middle, at the whole land and at a ruin's own scale of 1. */
+const RUIN_REACH = 4.2;
+const ruinZoom = (draw: LandDraw): number => 1 + ZOOM_GAIN * smoothstep(1.5, 5, canvasScale(draw));
+
+/** A ruin's glyph: a tower broken at the top and two columns left standing. `x`, `y` are sheet units, `z` the glyph's scale. */
+function ruinGlyph(draw: LandDraw, sink: OpSink, mx: number, my: number, x: number, y: number, z: number): void {
+  const { pen } = draw;
+  const broken = [x - z * 1.5, y + z * 1.2, x - z * 1.5, y - z * 1.6, x - z * 0.7, y - z * 0.9, x - z * 0.1, y - z * 1.9, x + z * 0.6, y - z * 1.0, x + z * 1.2, y - z * 1.5, x + z * 1.2, y + z * 1.2];
+  sink.push("ink", { t: "fill", shape: shapeOf([[...broken]], true), rgb: draw.hand.paperRgb, alpha: 1, erase: true });
+  pen.line(broken, false, { id: "ruin", weight: 1, key: keyAt(mx, my, 28) });
+  pen.line([x - z * 1.7, y + z * 1.3, x + z * 1.5, y + z * 1.3], false, { id: "ruin:base", weight: 0, key: keyAt(mx, my, 29) });
+  for (const side of [0, 1]) {
+    const cx = x + z * (2.5 + side * 1.3);
+    pen.line([cx, y + z * 1.3, cx, y - z * (0.3 + 0.3 * side)], false, { id: "ruin:column", weight: 1, key: keyAt(mx, my, 40 + side) });
+  }
+  pen.flush(sink, "ink");
+}
+
+/** Fallen settlements: the ruin glyph at the size of the place it was, and under frost the snow drifted over its foot. */
+function drawFallen(draw: LandDraw, sink: OpSink, fallen: readonly Placed[]): void {
+  const zoom = ruinZoom(draw);
+  for (const p of fallen) ruinGlyph(draw, sink, p.s.x, p.s.y, p.x, p.y, 1.6 * zoom * (1 + 0.25 * p.tier));
+  const lost = fallenHamlets(draw).map((h) => ({ mx: h.x, my: h.y, x: draw.sheet.x(h.x), y: draw.sheet.y(h.y) }));
+  for (const h of lost) ruinGlyph(draw, sink, h.mx, h.my, h.x, h.y, 1.6 * zoom);
+  if (!frostOf({ cause: causeOf(draw.options.decline, draw.options.cause) })) return;
+  const drifts = [...fallen.map((p) => ({ x: p.x, y: p.y, z: 1.6 * zoom * (1 + 0.25 * p.tier) })), ...lost.map((h) => ({ x: h.x, y: h.y, z: 1.6 * zoom }))].flatMap(({ x, y, z }) => [
+    x - z * 1.2, y + z * 1.5, z * 1.1, x + z * 1.6, y + z * 1.6, z * 0.8,
+  ]);
+  driftDiscs(draw, sink, drifts);
+}
+
 /** A pass: a notch between two hills. A ruin: a tower broken at the top and two columns left standing. */
 function drawMarksOnTheLand(draw: LandDraw, sink: OpSink): void {
   const { pen, sheet } = draw;
@@ -203,18 +254,7 @@ function drawMarksOnTheLand(draw: LandDraw, sink: OpSink): void {
   }
   for (const m of draw.model.ruins) {
     if (!sheet.visible(m.x, m.y, 20 / sheet.k)) continue;
-    const x = sheet.x(m.x);
-    const y = sheet.y(m.y);
-    const z = 1.6 * zoom;
-    const broken = [x - z * 1.5, y + z * 1.2, x - z * 1.5, y - z * 1.6, x - z * 0.7, y - z * 0.9, x - z * 0.1, y - z * 1.9, x + z * 0.6, y - z * 1.0, x + z * 1.2, y - z * 1.5, x + z * 1.2, y + z * 1.2];
-    sink.push("ink", { t: "fill", shape: shapeOf([[...broken]], true), rgb: draw.hand.paperRgb, alpha: 1, erase: true });
-    pen.line(broken, false, { id: "ruin", weight: 1, key: keyAt(m.x, m.y, 28) });
-    pen.line([x - z * 1.7, y + z * 1.3, x + z * 1.5, y + z * 1.3], false, { id: "ruin:base", weight: 0, key: keyAt(m.x, m.y, 29) });
-    for (const side of [0, 1]) {
-      const cx = x + z * (2.5 + side * 1.3);
-      pen.line([cx, y + z * 1.3, cx, y - z * (0.3 + 0.3 * side)], false, { id: "ruin:column", weight: 1, key: keyAt(m.x, m.y, 40 + side) });
-    }
-    pen.flush(sink, "ink");
+    ruinGlyph(draw, sink, m.x, m.y, sheet.x(m.x), sheet.y(m.y), 1.6 * zoom);
   }
   pen.flush(sink, "ink");
 }
@@ -222,8 +262,9 @@ function drawMarksOnTheLand(draw: LandDraw, sink: OpSink): void {
 /** The settlements that exist at the year, far to near, then the passes and ruins the land has. */
 export function drawSettlements(draw: LandDraw, sink: OpSink): void {
   const all = placeSettlements(draw);
-  drawMarks(draw, sink, all.filter((p) => !p.detailed));
+  drawMarks(draw, sink, all.filter((p) => !p.detailed && !p.fallen));
   for (const p of all) if (p.detailed) drawDetailed(draw, sink, p);
+  drawFallen(draw, sink, all.filter((p) => p.fallen));
   drawMarksOnTheLand(draw, sink);
   drawHamlets(draw, sink);
 }

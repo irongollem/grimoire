@@ -325,7 +325,7 @@ function planWays(input: PublishInputs, spaceIdFor: Map<string, string>): WayCha
     // on the Atlas plan, the same column and the same rule `location_map_regions`
     // already uses. The older field-level proxy stays alongside it rather
     // than being replaced: editing a flag (secret, locked, label, lock note)
-    // through `LocationDoors.vue`/`SiteWaysOutPanel.vue` doesn't itself touch
+    // through `SiteWaysOutPanel.vue` doesn't itself touch
     // `derived_from`, so a 'publish'-provenance door the DM has since
     // customised still needs catching by what it carries, not just by who
     // positioned it.

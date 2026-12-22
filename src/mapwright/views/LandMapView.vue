@@ -55,7 +55,7 @@
  * Roll a land (#1456, design 12 frames 07 to 10): the town screen's sibling on the same frame and session. The
  * recipe is tried on screen and only "Keep this map" writes anything.
  */
-import { computed, useTemplateRef } from "vue";
+import { computed, useTemplateRef, watch } from "vue";
 import LandMapPanel from "@/mapwright/components/LandMapPanel.vue";
 import LandYearControl from "@/mapwright/components/LandYearControl.vue";
 import MakerSwitch from "@/mapwright/components/MakerSwitch.vue";
@@ -96,7 +96,9 @@ const { today, climateOf } = usePlaceCalendar(() => place.value);
 
 const shell = useTemplateRef("shell");
 const canvas = computed(() => shell.value?.canvas ?? null);
-const preview = useLandPreview(() => canvas.value);
+/** The map letters no child place: the picture is the players' (#1460). */
+const unlettered = () => roll.unlettered.value;
+const preview = useLandPreview(() => canvas.value, unlettered);
 const brush = useMapBrush({
   palette: LAND_BRUSH,
   strokes: () => preview.recipe.value?.land.strokes ?? [],
@@ -112,6 +114,10 @@ const pins = usePlacePins({
   commit: (next) => preview.change({ pins: next }, "final"),
   newId: () => crypto.randomUUID(),
   maxCoord: LAND_BRUSH.maxCoord,
+  // The places the land grew are edited here, as `LandEdit`s in the recipe, never as pins.
+  marks: () => preview.result.value?.marks ?? [],
+  edits: () => preview.recipe.value?.land.edits ?? [],
+  commitEdits: (edits) => preview.change({ edits }, "final"),
 });
 
 /** Null when there is nothing to look back on: no calendar year, or a land founded this year. */
@@ -153,6 +159,12 @@ function prepare(of: Location) {
   };
   return { key: keyOf(recipe, units), open };
 }
+
+// The child places can arrive after the first drawing.
+watch(
+  () => roll.unlettered.value.join("\n"),
+  () => preview.recipe.value && void preview.draw(),
+);
 
 const { frame, locked, keep, switchMaker, mayDrop } = roll.start({
   prepare,

@@ -52,7 +52,7 @@
 <script setup lang="ts">
 /**
  * Bulk selection toolbar (#875) — docked above the grid it governs (`sticky`,
- * never `fixed`, matching `DockBar`'s docking idiom). Offers exactly the two
+ * never `fixed`, so it never sits over the deck). Offers exactly the two
  * scopes `CampaignScopeField` offers a single row: the active campaign, or
  * "every campaign" (`campaign_id: null`) — never a third option, so there is
  * no campaign picker here either.

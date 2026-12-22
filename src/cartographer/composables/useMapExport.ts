@@ -17,9 +17,9 @@
 // name — all handed in as getters so this stays decoupled from the view's
 // internal refs.
 //
-// ── Atlas Build's second entry point (site map workbench) ──────────────────
+// ── The site editor's second entry point (site map workbench) ──────────────────
 //
-// `AtlasSiteMapMode.vue` passes `site`: with it, the AI input is a composite
+// `SiteMapEditor.vue` passes `site`: with it, the AI input is a composite
 // of this site's Picture (underneath) and its Drawing's live bake (on top,
 // transparent) — `bakeAiStyleInput`, matching what `MapStackImage.vue`
 // already shows the DM — instead of the plain Drawing-only bake the

@@ -101,6 +101,19 @@
       stroke-width="2"
       vector-effect="non-scaling-stroke"
     />
+    <!-- The places the land grew: a hollow ring, where a child's pin is a filled dot. Only the Places tool shows them. -->
+    <circle
+      v-for="mark in grown"
+      :key="mark.id"
+      :data-invented="mark.id"
+      :cx="mark.at[0]"
+      :cy="mark.at[1]"
+      :r="unit * mark.px"
+      fill="none"
+      class="stroke-primary"
+      :stroke-width="mark.chosen ? 4 : 2.5"
+      vector-effect="non-scaling-stroke"
+    />
   </svg>
 </template>
 
@@ -176,6 +189,14 @@ const marks = computed(() => {
     });
   const labels = layoutPinLabels(dots, size.value, view);
   return dots.map((dot) => ({ ...dot, label: labels.get(dot.id)! }));
+});
+/** The invented places as rings, the chosen one the larger. */
+const grown = computed(() => {
+  if (!pins.on.value) return [];
+  return pins.invented.value.map((mark) => {
+    const chosen = mark.id === pins.chosen.value;
+    return { id: mark.id, at: mark.at, chosen, px: chosen ? PIN_RADIUS.chosen : PIN_RADIUS.plain };
+  });
 });
 const draft = computed(() => {
   const drawn = locks?.draft.value;

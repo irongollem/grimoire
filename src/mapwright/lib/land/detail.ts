@@ -26,7 +26,7 @@ import { hamletName } from "@/mapwright/lib/land/detailNames";
 import { lockToBase } from "@/mapwright/lib/land/detailCoast";
 import { regionModel } from "@/mapwright/lib/land/regionShape";
 import { nodeOf, onRiver, riverFlowOf } from "@/mapwright/lib/land/nodes";
-import { BASE_LOD, SHEET_H, SHEET_W } from "@/mapwright/lib/land/params";
+import { BASE_LOD, dialsOf, NEUTRAL_DIALS, SHEET_H, SHEET_W, type Dials } from "@/mapwright/lib/land/params";
 import { tracksOf } from "@/mapwright/lib/land/detailTracks";
 import { hamletQuality } from "@/mapwright/lib/land/detailHamlets";
 import { LAND_SHEET, type LandDetail, type LandModel, type LandRecipe, type LandSettlement } from "@/mapwright/public/land";
@@ -63,10 +63,10 @@ export function landDetail(model: LandModel, recipe: LandRecipe, view: View): La
   // What the close view adds stands on the land as the close view draws it: its rivers, lakes, roads and coast.
   const drawn = regionModel(model);
   const riverFlow = riverFlowOf(model.grid, drawn.rivers);
-  const hamlets = hamletsOf(drawn, ground, riverFlow, recipe.seed, view.width, rect);
+  const hamlets = hamletsOf(drawn, ground, riverFlow, recipe.seed, view.width, rect, dialsOf(recipe));
   const tracks = tracksOf(drawn, ground, riverFlow, hamlets);
   const fields = fieldsOf(drawn, ground, hamlets, view.width, rect, recipe.seed);
-  const brooks = brooksOf(model, drawn, recipe.seed, view.width, rect);
+  const brooks = brooksOf(model, drawn, recipe.seed, view.width, rect, dialsOf(recipe));
   return { lod, grid, hamlets, tracks, fields, brooks };
 }
 
@@ -77,8 +77,10 @@ function hamletsOf(
   seed: number,
   width: number,
   rect: Rect,
+  dials: Dials = NEUTRAL_DIALS,
 ): LandSettlement[] {
-  const density = densityAt(width, DETAIL_WIDTH, HAMLET_FULL) * HAMLET_SHARE;
+  // Settled thins or crowds the hamlets as it does the towns; the draw below never passes more than every spot.
+  const density = Math.min(1, densityAt(width, DETAIL_WIDTH, HAMLET_FULL) * HAMLET_SHARE * dials.people);
   if (density <= 0) return [];
   const taken = new Set(model.settlements.map((s) => s.name));
   const out: LandSettlement[] = [];

@@ -2,7 +2,7 @@
 // frame 15) — "the Quest Board already renders `has-gaps` on a beat missing
 // its people or its handouts. A site that cannot be walked is the same class
 // of gap." `useSiteStructure` already answers this for ONE site at a time
-// (`AtlasPlacePane`'s readiness meter); a quest's story flow can have several
+// (`AtlasPlaceHead`'s readiness line); a quest's story flow can have several
 // beats staged at several different sites at once, and mounting one
 // `useSiteStructure` per site would open a query per site every time the
 // canvas re-renders. This batches all of it into one regions query and one

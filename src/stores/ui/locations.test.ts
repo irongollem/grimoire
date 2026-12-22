@@ -1,37 +1,12 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
-import { nextTick } from "vue";
 import {
   EXPANDED_CAP,
   RECENT_CAMPAIGNS_CAP,
   RECENT_PLACES_CAP,
   useLocationsUiStore,
 } from "./locations";
-
-describe("Atlas explorer layout", () => {
-  beforeEach(() => {
-    localStorage.clear();
-    setActivePinia(createPinia());
-  });
-
-  it("opens on the tree expanded, and remembers a fold across navigation and reload", async () => {
-    const first = useLocationsUiStore();
-    expect(first.locationsTreeCollapsed).toBe(false);
-
-    first.locationsTreeCollapsed = true;
-    await nextTick();
-
-    // Same navigation-survives-in-memory guarantee `locationsExpandedIds` gets.
-    expect(useLocationsUiStore().locationsTreeCollapsed).toBe(true);
-
-    // And unlike the ephemeral filters above, this is a layout preference —
-    // a fresh session (reload, new tab) should still open with the fold kept,
-    // the same idiom `questsIsKanban` uses.
-    setActivePinia(createPinia());
-    expect(useLocationsUiStore().locationsTreeCollapsed).toBe(true);
-  });
-});
 
 describe("Atlas filters", () => {
   beforeEach(() => {
@@ -154,15 +129,24 @@ describe("Atlas recent places", () => {
     expect(store.locationsRecent.c0.ids).toEqual(["q", "p"]);
     expect(store.locationsRecent.c1).toBeUndefined();
   });
+});
 
-  it("keeps the list when the DM goes back to All places, until a place is opened", () => {
+describe("showPlaceDrawers", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    setActivePinia(createPinia());
+  });
+
+  // Bug: coming back to the Atlas on the same place losing the drawer and filter the DM had set, or another place inheriting them.
+  it("keeps the drawers of the same place and clears them for another", () => {
     const store = useLocationsUiStore();
-    store.rememberPlace("c", "p");
-    store.stopRestoringPlace("c");
-    expect(store.locationsRecent.c).toEqual({ ids: ["p"], restore: false });
-
-    store.rememberPlace("c", "q");
-    expect(store.locationsRecent.c.restore).toBe(true);
+    store.showPlaceDrawers("inn");
+    store.placeDrawerOpen = { here: "loot" };
+    store.placeDrawerFilter = { people: "ale" };
+    store.showPlaceDrawers("inn");
+    expect([store.placeDrawerOpen, store.placeDrawerFilter]).toEqual([{ here: "loot" }, { people: "ale" }]);
+    store.showPlaceDrawers("mill");
+    expect([store.placeDrawerOpen, store.placeDrawerFilter]).toEqual([{}, {}]);
   });
 });
 
@@ -235,5 +219,56 @@ describe("revealPopulatedSiteMapLayers (#880, resurfaced after #884)", () => {
     store.revealPopulatedSiteMapLayers(emptyCounts);
 
     expect(store.siteMapLayers.grid).toBe(true);
+  });
+});
+
+describe("Atlas cards and drawers (design 13)", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    setActivePinia(createPinia());
+  });
+
+  // Bug: a narrow screen left with both cards open and no map between them, or a wide one folding a card for nothing.
+  it("opening a card folds the other only where both do not fit", () => {
+    const store = useLocationsUiStore();
+    store.openAtlasCard("places", true);
+    expect([store.atlasPlacesOpen, store.atlasDetailsOpen]).toEqual([true, true]);
+    store.openAtlasCard("places", false);
+    expect([store.atlasPlacesOpen, store.atlasDetailsOpen]).toEqual([true, false]);
+    store.openAtlasCard("details", false);
+    expect([store.atlasPlacesOpen, store.atlasDetailsOpen]).toEqual([false, true]);
+  });
+
+  // Bug: a filter, a shut drawer or "Show all" carried from the last place, so the next one looks empty.
+  it("forgets drawers, filters and Show all when the card turns to another place", () => {
+    const store = useLocationsUiStore();
+    store.placeDrawerOpen = { here: null };
+    store.placeDrawerFilter = { inside: "inn" };
+    store.placeDrawerShowAll = ["inside"];
+    store.placeTab = "lore";
+    expect(store.placeDrawerHasActiveFilters).toBe(true);
+    store.resetPlaceDrawers();
+    expect([store.placeDrawerOpen, store.placeDrawerFilter, store.placeDrawerShowAll]).toEqual([{}, {}, []]);
+    expect(store.placeDrawerHasActiveFilters).toBe(false);
+    // The tab is where the DM is reading, not part of the place.
+    expect(store.placeTab).toBe("lore");
+  });
+
+  // Bug: a dragged or stale stored width swallowing the map or crushing the tree.
+  it("keeps the places card between 240 and 720 wide", () => {
+    localStorage.setItem("grimoire:atlas:placesCardWidth", "4000");
+    const store = useLocationsUiStore();
+    expect(store.atlasPlacesWidth).toBe(720);
+    store.atlasPlacesWidth = 10;
+    expect(store.atlasPlacesWidth).toBe(240);
+  });
+
+  // Bug: the phone sheet forgetting where the DM left it on reload, or a junk stored value leaving it heightless.
+  it("remembers the phone sheet's height and reads an unknown stored one as rest", () => {
+    localStorage.setItem("grimoire:atlas:sheetHeight", "raised");
+    expect(useLocationsUiStore().atlasSheetHeight).toBe("raised");
+    setActivePinia(createPinia());
+    localStorage.setItem("grimoire:atlas:sheetHeight", "huge");
+    expect(useLocationsUiStore().atlasSheetHeight).toBe("rest");
   });
 });

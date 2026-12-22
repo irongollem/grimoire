@@ -65,14 +65,14 @@ import type { Encounter } from "@/types/encounter.types";
 const props = defineProps<{ encounter: Encounter }>();
 const emit = defineEmits<{ done: [] }>();
 
-const { form, conflictLabels, reset, autosave, save, showPaywall } = useEncounterEditor(() => props.encounter);
+const { form, conflictLabels, fillDefault, reset, autosave, save, showPaywall } = useEncounterEditor(() => props.encounter);
 
 // An encounter made a moment ago by "Start a fight" holds nobody; one the DM set up keeps who it has.
 const blank = !props.encounter.combatants.length && !props.encounter.party_member_ids.length && !props.encounter.companion_ids.length;
 const {
   party, partyLoading, rosterReady, fieldableCompanions, npcs, pickableMonsters, monsters, excludedMonsterIds,
   toggleHideMonster, togglePartyMember, toggleCompanion, setMemberFaction, difficulty,
-} = useEncounterRoster(form, { fillParty: blank });
+} = useEncounterRoster(form, { fillParty: blank, fill: fillDefault });
 
 defineExpose({
   /** No creatures; the party is filled in by itself, so it does not count. */

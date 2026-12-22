@@ -51,7 +51,7 @@ The full set of tabs. A tab is hidden entirely if you've switched off its option
 | Hall of the Fallen | The memorial wall for characters who have died or retired. It stays reachable even with no active campaign |
 | Workshop | DM-shared crafting recipes, hidden unless the **Crafting** rule is on |
 | Interlude | Downtime draws, hidden unless **The Interlude** rule is on |
-| Atlas | Locations you've shared |
+| Atlas | A map of the places you've been shown: see [The Atlas](#player-portal-the-atlas) |
 | Bestiary | Discovered monsters, Wild Forms |
 | Reliquary | Reference, Compendium, Codex, House Rules, Licenses |
 | Factions | Shared factions |

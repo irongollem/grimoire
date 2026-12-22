@@ -263,7 +263,7 @@ describe("SiteMapEditor", () => {
     expect(mocks.push).not.toHaveBeenCalled();
   });
 
-  it("deletes the drawing after confirming: unlinks it and takes its published layer off the site first, deletes the map, then returns to the Map tab", async () => {
+  it("deletes the drawing after confirming: unlinks it and takes its published layer off the site first, deletes the map, then returns to the Atlas", async () => {
     mocks.confirm.mockResolvedValue(true);
     const w = mountEditor(place({ id: "ash", source_map_id: "m1" }));
     w.findComponent(WorkbenchStub).vm.$emit("menu-action", "delete");
@@ -300,7 +300,7 @@ describe("SiteMapEditor", () => {
     expect(mocks.flush.mock.invocationCallOrder[0]).toBeLessThan(mocks.push.mock.invocationCallOrder[0]!);
   });
 
-  it("links the bar's back button to the Map tab, named for the place", () => {
+  it("links the bar's back button to the place in the Atlas, named for the place", () => {
     const w = mountEditor(place({ id: "ash", name: "Ashmouth" }));
     const back = w.findAllComponents({ name: "AppButton" }).find((b) => b.props("to"))!;
     expect(back.props("to")).toBe("/locations?at=ash");

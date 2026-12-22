@@ -1,7 +1,9 @@
 import { mount, RouterLinkStub } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
 import { ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import SiteWaysOutPanel from "./SiteWaysOutPanel.vue";
+import { useLocationsUiStore } from "@/stores/ui/locations";
 import type { SiteDoorWithSpaces } from "@/composables/locations/useSiteDoors";
 
 function door(overrides: Partial<SiteDoorWithSpaces> = {}): SiteDoorWithSpaces {
@@ -62,10 +64,16 @@ const SPACES = [
 ];
 
 function mountPanel(props: Partial<InstanceType<typeof SiteWaysOutPanel>["$props"]> = {}) {
+  const pinia = createPinia();
+  setActivePinia(pinia);
   return mount(SiteWaysOutPanel, {
     props: { siteId: "site-1", spaces: SPACES, ...props },
-    global: { stubs: { RouterLink: RouterLinkStub } },
+    global: { plugins: [pinia], stubs: { RouterLink: RouterLinkStub } },
   });
+}
+
+async function openForm(wrapper: ReturnType<typeof mountPanel>) {
+  await findButton(wrapper, "Add a way").trigger("click");
 }
 
 function findButton(wrapper: ReturnType<typeof mountPanel>, label: string) {
@@ -80,6 +88,17 @@ describe("SiteWaysOutPanel", () => {
     mocks.update.mockReset();
     mocks.remove.mockReset();
     doorsRef.value = [];
+  });
+
+  it("lights the way of the row picked, and offers nothing on a way not drawn on the plan (#1460, frame 27)", async () => {
+    // Bug: the button lighting the first way whatever row it sits in, or offered where the bar has no edge to draw.
+    doorsRef.value = [door({ id: "d1" }), door({ id: "d2", from_location_id: "cell", to_location_id: "nave" }), door({ id: "d3", edge_key: null })];
+    const wrapper = mountPanel();
+    const buttons = wrapper.findAllComponents({ name: "AppButton" }).filter((b) => b.props("tooltip") === "Show on the plan");
+    expect(buttons).toHaveLength(2);
+    // Rows list in title order: "Abbot's Cell → Nave" (d2) comes before "Nave → Abbot's Cell" (d1).
+    await buttons[0].trigger("click");
+    expect(useLocationsUiStore().atlasLitWayId).toBe("d2");
   });
 
   it("titles a horizontal door with the right-arrow join of its two spaces", () => {
@@ -158,6 +177,7 @@ describe("SiteWaysOutPanel", () => {
   describe("inline add", () => {
     it("creates a door from the picked spaces, kind, and flags", async () => {
       const wrapper = mountPanel({ editable: true });
+      await openForm(wrapper);
 
       const comboboxes = wrapper.findAllComponents({ name: "EntityCombobox" });
       expect(comboboxes).toHaveLength(2); // from, to — no row is expanded to add a third
@@ -186,6 +206,7 @@ describe("SiteWaysOutPanel", () => {
 
     it("does not create a door when from and to are the same space", async () => {
       const wrapper = mountPanel({ editable: true });
+      await openForm(wrapper);
       const comboboxes = wrapper.findAllComponents({ name: "EntityCombobox" });
       await comboboxes[0]!.vm.$emit("update:modelValue", "nave");
       await comboboxes[1]!.vm.$emit("update:modelValue", "nave");
@@ -206,8 +227,12 @@ describe("SiteWaysOutPanel", () => {
       expect(wrapper.text()).toContain("locked");
     });
 
-    it("shows the add form on the editable surface", () => {
+    // Frame 27: the form is folded behind "+ Add a way", so an open form never pushes the journey off a phone.
+    it("keeps the add form folded until Add a way is pressed, then offers it with the footer note", async () => {
       const wrapper = mountPanel({ editable: true });
+      expect(wrapper.findAllComponents({ name: "EntityCombobox" })).toHaveLength(0);
+      expect(wrapper.text()).toContain("Kind, one way, locked with a key note, secret, label and remove open on a row.");
+      await openForm(wrapper);
       expect(wrapper.findAllComponents({ name: "EntityCombobox" })).toHaveLength(2);
     });
   });
@@ -250,6 +275,7 @@ describe("SiteWaysOutPanel — editable surface", () => {
   const byTooltip = (w: ReturnType<typeof mountPanel>, tooltip: string) =>
     w.findAllComponents({ name: "AppButton" }).find((b) => b.props("tooltip") === tooltip)!;
   const fill = async (w: ReturnType<typeof mountPanel>, from = "nave", to = "cell") => {
+    await openForm(w);
     const boxes = w.findAllComponents({ name: "EntityCombobox" });
     await boxes[0]!.vm.$emit("update:modelValue", from);
     await boxes[1]!.vm.$emit("update:modelValue", to);
@@ -324,6 +350,9 @@ describe("SiteWaysOutPanel — editable surface", () => {
       { from_location_id: "nave", to_location_id: "cell", label: "iron grille", is_one_way: true, starts_locked: true, lock_note: "the brass key", is_secret: false, door_kind: "door" },
       expect.anything(),
     );
+    // Stored, the form folds and the next open starts empty.
+    expect(w.findAllComponents({ name: "EntityCombobox" })).toHaveLength(0);
+    await openForm(w);
     const boxes = w.findAllComponents({ name: "EntityCombobox" });
     expect(boxes[0]!.props("modelValue")).toBe("");
     expect(boxes[1]!.props("modelValue")).toBe("");
@@ -351,8 +380,57 @@ describe("SiteWaysOutPanel — editable surface", () => {
 
   it("cannot pick the from space as the to space", async () => {
     const w = mountPanel({ editable: true });
+    await openForm(w);
     await w.findAllComponents({ name: "EntityCombobox" })[0]!.vm.$emit("update:modelValue", "nave");
     const toOptions = w.findAllComponents({ name: "EntityCombobox" })[1]!.props("options") as { id: string }[];
     expect(toOptions.map((o) => o.id)).not.toContain("nave");
+  });
+});
+
+describe("SiteWaysOutPanel — one room's view (#1460, frame 27)", () => {
+  beforeEach(() => {
+    mocks.create.mockReset();
+    doorsRef.value = [];
+  });
+  const titles = (w: ReturnType<typeof mountPanel>) => w.findAll(".font-semibold.truncate").map((t) => t.text().replace(/\s+/g, " "));
+
+  // Bug: a way stored the other way round named the room itself on both ends (or the wrong room), so the DM saw "Door" and no destination.
+  it("names the room on the other end for a way stored in either direction", () => {
+    doorsRef.value = [
+      door({ id: "out", from_location_id: "nave", to_location_id: "cell" }),
+      door({
+        id: "in",
+        from_location_id: "level2",
+        to_location_id: "nave",
+        from_location: { id: "level2", name: "Level 2", location_type: "dungeon" },
+        to_location: { id: "nave", name: "Nave", location_type: "room" },
+      }),
+    ];
+    const w = mountPanel({ roomId: "nave" });
+    expect(titles(w)).toEqual(["Nave → Abbot's Cell", "Nave → Level 2"]);
+    // The other room's name links to that place, as the old room list did.
+    expect(w.findAllComponents(RouterLinkStub).map((l) => l.props("to"))).toEqual(["/locations?at=cell", "/locations?at=level2"]);
+  });
+
+  // Bug: the site's whole graph listed on every room, twenty rows that are not this room's.
+  it("lists no way that does not touch the room, nor a one-way way into it", () => {
+    doorsRef.value = [
+      door({ id: "mine" }),
+      door({ id: "other", from_location_id: "cell", to_location_id: "level2", from_location: { id: "cell", name: "Abbot's Cell", location_type: "room" }, to_location: { id: "level2", name: "Level 2", location_type: "dungeon" } }),
+      door({ id: "oneway-in", from_location_id: "cell", to_location_id: "nave", is_one_way: true, from_location: { id: "cell", name: "Abbot's Cell", location_type: "room" }, to_location: { id: "nave", name: "Nave", location_type: "room" } }),
+    ];
+    expect(titles(mountPanel({ roomId: "nave" }))).toEqual(["Nave → Abbot's Cell"]);
+  });
+
+  // Bug: a way added from a room stored with From picked blank or from another room, so it never showed on the room.
+  it("adds from the room and never asks for From", async () => {
+    const w = mountPanel({ roomId: "nave", editable: true });
+    await openForm(w);
+    const boxes = w.findAllComponents({ name: "EntityCombobox" });
+    expect(boxes).toHaveLength(1);
+    expect((boxes[0]!.props("options") as { id: string }[]).map((o) => o.id)).toEqual(["cell", "level2"]);
+    await boxes[0]!.vm.$emit("update:modelValue", "cell");
+    await findButton(w, "Add").trigger("click");
+    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ from_location_id: "nave", to_location_id: "cell" }), expect.anything());
   });
 });

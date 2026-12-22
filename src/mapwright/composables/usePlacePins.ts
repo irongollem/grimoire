@@ -3,10 +3,17 @@
  * chosen puts it there, a pin is dragged to move it, Remove takes it off and Undo goes back. With none chosen, a
  * tap on the map asks what stands there, to make it a place (`lib/place/madePlace.ts`); the places so made are
  * drafts here until Keep writes them. The rules of what is shown and kept are `lib/place/pins.ts`.
+ *
+ * A land can also hand it the places the generator invented (`marks`, `lib/land/edits.ts`) and the DM's edits to
+ * them (`edits`, `commitEdits`): such a place is chosen, dragged, renamed and taken off by the same gestures, and the
+ * same Undo goes back over both. It is never a pin (a pin stands for a child place); its edit is a `LandEdit`. A town
+ * hands in none of these and behaves as it always did.
  */
 import { computed, ref, shallowRef } from "vue";
+import type { InventedMark } from "@/mapwright/lib/land/edits";
 import { madePin, type MadePlace, type PlaceTarget } from "@/mapwright/lib/place/madePlace";
 import { PIN_RADIUS, placeOn, placedAt, shownPins, withoutPlace, type ChildPlace, type ShownPin } from "@/mapwright/lib/place/pins";
+import type { LandEdit } from "@/mapwright/public/land";
 import type { Pin, Point, View } from "@/mapwright/public/types";
 import type { MapPin } from "@/types/location.types";
 
@@ -25,12 +32,21 @@ export interface PlacePinsInputs<K extends string> {
   maxCoord: number;
   /** A tap on the map with no place chosen; `slop` is how far a finger may miss, in metres. */
   tapped?: (at: Point, slop: number) => void;
+  /** The places the land invented, by the id an edit names them by; a town has none. */
+  marks?: () => readonly InventedMark[];
+  /** The DM's edits to those places, as recorded in the recipe. */
+  edits?: () => readonly LandEdit[];
+  commitEdits?: (next: LandEdit[]) => void;
 }
+
+/** The longest name an edit may carry (`parseLandEdits`). */
+export const MARK_NAME_MAX = 80;
 
 interface Step<K extends string> {
   pins: Pin<K>[];
   removed: ReadonlySet<string>;
   made: readonly MadePlace[];
+  edits: readonly LandEdit[];
 }
 
 export function usePlacePins<K extends string>(inputs: PlacePinsInputs<K | "place">) {
@@ -54,6 +70,23 @@ export function usePlacePins<K extends string>(inputs: PlacePinsInputs<K | "plac
     ...inputs.places(),
     ...made.value.map(({ id, name, location_type }) => ({ id, name, location_type, image_url: null })),
   ]);
+
+  /**
+   * The invented places as the DM's edits leave them: a removed one is not here, a renamed or moved one is where and
+   * as they left it even before the land is drawn again (the picture catches up with the same answer), and the one
+   * being dragged follows the pointer.
+   */
+  const invented = computed<InventedMark[]>(() => {
+    const edits = inputs.edits?.() ?? [];
+    const moving = drag.value;
+    return (inputs.marks?.() ?? []).flatMap((mark) => {
+      const edit = edits.find((e) => e.of === mark.id);
+      if (edit?.gone) return [];
+      const at = moving?.placeId === mark.id ? moving.at : (edit?.at ?? mark.at);
+      return [{ ...mark, name: edit?.name ?? mark.name, at }];
+    });
+  });
+  const isInvented = (id: string) => invented.value.some((mark) => mark.id === id);
 
   const shown = computed<ShownPin[]>(() => {
     const view = inputs.view();
@@ -102,7 +135,14 @@ export function usePlacePins<K extends string>(inputs: PlacePinsInputs<K | "plac
       .map((pin) => ({ pin, away: distance(pin.at, point) }))
       .filter((hit) => hit.away <= radius(hit.pin.placeId) * options.metresPerPixel)
       .sort((a, b) => a.away - b.away)[0];
-    held = near?.pin.placeId ?? null;
+    // A child's pin wins over an invented place under it; the same radius rule for both.
+    const nearMark = near
+      ? undefined
+      : invented.value
+          .map((mark) => ({ mark, away: distance(mark.at, point) }))
+          .filter((hit) => hit.away <= radius(hit.mark.id) * options.metresPerPixel)
+          .sort((a, b) => a.away - b.away)[0];
+    held = near?.pin.placeId ?? nearMark?.mark.id ?? null;
     if (held) chosen.value = held;
   }
 
@@ -112,12 +152,40 @@ export function usePlacePins<K extends string>(inputs: PlacePinsInputs<K | "plac
     if (dragged && held && !isFixed(held)) drag.value = { placeId: held, at: point };
   }
 
-  const step = (): Step<K | "place"> => ({ pins: [...inputs.recipePins()], removed: removed.value, made: made.value });
+  const step = (): Step<K | "place"> => ({ pins: [...inputs.recipePins()], removed: removed.value, made: made.value, edits: [...(inputs.edits?.() ?? [])] });
 
   function put(placeId: string, at: Point): void {
     history.value = [...history.value, step()];
     removed.value = new Set([...removed.value].filter((id) => id !== placeId));
     inputs.commit(placedAt(inputs.recipePins(), placeId, at, inputs.newId(), inputs.maxCoord));
+  }
+
+  /** `edit` laid over the edits there are: one entry per `of`, the newest. */
+  function edit(next: LandEdit): void {
+    const held = inputs.edits?.() ?? [];
+    history.value = [...history.value, step()];
+    inputs.commitEdits?.(held.some((e) => e.of === next.of) ? held.map((e) => (e.of === next.of ? next : e)) : [...held, next]);
+  }
+
+  /** What an edit of `mark` carries besides what it does: its name now and, for a settlement, its tier. */
+  const describe = (mark: InventedMark): Pick<LandEdit, "name" | "tier"> =>
+    mark.kind === "settlement" ? { name: mark.name, tier: mark.tier as LandEdit["tier"] } : { name: mark.name };
+
+  function putMark(id: string, to: Point): void {
+    const mark = invented.value.find((m) => m.id === id);
+    const clamp = (v: number) => Math.max(-inputs.maxCoord, Math.min(inputs.maxCoord, v));
+    if (mark) edit({ of: id, ...describe(mark), at: [clamp(to[0]), clamp(to[1])] });
+  }
+
+  /** Gives the chosen invented place another name; an empty one keeps the name it has, and writes nothing. */
+  function rename(name: string): void {
+    const id = chosen.value;
+    const mark = id ? invented.value.find((m) => m.id === id) : undefined;
+    const next = name.trim().slice(0, MARK_NAME_MAX);
+    if (!mark || next === "" || next === mark.name) return;
+    cancel();
+    const at = inputs.edits?.().find((e) => e.of === mark.id)?.at;
+    edit({ of: mark.id, ...describe({ ...mark, name: next }), ...(at && { at }) });
   }
 
   function end(): void {
@@ -126,9 +194,14 @@ export function usePlacePins<K extends string>(inputs: PlacePinsInputs<K | "plac
     const pin = held;
     const moved = drag.value;
     cancel();
-    if (moved) put(moved.placeId, moved.at);
+    if (moved && isInvented(moved.placeId)) {
+      // Back where it began is no move.
+      if (distance(moved.at, from) >= slop) putMark(moved.placeId, moved.at);
+    } else if (moved) put(moved.placeId, moved.at);
     else if (!pin && !dragged) {
-      if (!chosen.value) inputs.tapped?.(from, slop);
+      // An invented place is not set down by tapping: a tap elsewhere lets go of it.
+      if (chosen.value && isInvented(chosen.value)) chosen.value = null;
+      else if (!chosen.value) inputs.tapped?.(from, slop);
       else if (!isFixed(chosen.value)) put(chosen.value, from);
       else chosen.value = null;
     }
@@ -179,6 +252,12 @@ export function usePlacePins<K extends string>(inputs: PlacePinsInputs<K | "plac
 
   function remove(): void {
     const id = chosen.value;
+    if (id && isInvented(id)) {
+      cancel();
+      edit({ of: id, gone: true });
+      chosen.value = null;
+      return;
+    }
     if (!id || !shown.value.some((pin) => pin.placeId === id)) return;
     cancel();
     history.value = [...history.value, step()];
@@ -198,7 +277,8 @@ export function usePlacePins<K extends string>(inputs: PlacePinsInputs<K | "plac
     history.value = history.value.slice(0, -1);
     removed.value = previous.removed;
     made.value = previous.made;
-    if (chosen.value && !places.value.some((place) => place.id === chosen.value)) chosen.value = null;
+    if (chosen.value && !places.value.some((place) => place.id === chosen.value) && !isInvented(chosen.value)) chosen.value = null;
+    if (inputs.commitEdits && JSON.stringify(previous.edits) !== JSON.stringify(inputs.edits?.() ?? [])) inputs.commitEdits([...previous.edits]);
     // Taking off a pin only the Atlas holds changes no recipe pin, and a redraw of the same town would only flicker.
     if (JSON.stringify(previous.pins) !== JSON.stringify(inputs.recipePins())) inputs.commit(previous.pins);
   }
@@ -215,6 +295,9 @@ export function usePlacePins<K extends string>(inputs: PlacePinsInputs<K | "plac
     on,
     chosen,
     shown,
+    invented,
+    isInvented,
+    rename,
     removed,
     made,
     places,

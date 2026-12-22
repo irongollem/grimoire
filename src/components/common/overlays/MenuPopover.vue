@@ -35,14 +35,14 @@ import { useAnchoredPopover } from "@/composables/useAnchoredPopover";
 import { useHotkeys } from "@/composables/useHotkeys";
 
 defineOptions({ inheritAttrs: false });
-defineProps<{ label: string }>();
+const props = defineProps<{ label: string; align?: "end" | "center" }>();
 const emit = defineEmits<{ open: [] }>();
 
 const open = ref(false);
 const triggerRef = ref<HTMLElement | null>(null);
 const { floatingRef, floatingStyle } = useAnchoredPopover(triggerRef, open, () => {
   open.value = false;
-});
+}, () => props.align);
 
 function items(): HTMLButtonElement[] {
   return floatingRef.value ? [...floatingRef.value.querySelectorAll<HTMLButtonElement>("button:not([disabled])")] : [];

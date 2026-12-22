@@ -30,7 +30,7 @@ export interface PinnedPlaces {
 const TIER_OF = { capital: 3, city: 2, place: 1 } as const;
 
 /** The nearest land node to (x, y) within NUDGE nodes, ties to the lower index; -1 when there is none. */
-function nearestLand(grid: LandGrid, x: number, y: number): number {
+export function nearestLand(grid: LandGrid, x: number, y: number): number {
   const at = nodeOf(grid, x, y);
   const c0 = colOf(grid, at);
   const r0 = rowOf(grid, at);

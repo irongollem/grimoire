@@ -66,7 +66,7 @@
  * it into a new one without navigating to that room first.
  *
  * Self-contained and keyed off scalar props exactly like `LocationPlacements`
- * / `LocationDoors` — `kind` is fixed per call site (a trap sheet always
+ * — `kind` is fixed per call site (a trap sheet always
  * passes `"trap"`), `entityId` is the entity's own id.
  *
  * The insert policy on `location_placements` requires the entity to be the

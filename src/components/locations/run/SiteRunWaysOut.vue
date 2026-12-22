@@ -40,7 +40,7 @@
  * Frame 08's "Ways out of the <room>" panel — read-only reference plus the
  * two play-state writes a DM makes from the table: Unlock and Reveal. Both
  * go to the append-only `location_state_events` log as door facts, exactly
- * as `LocationDoors.vue`'s own `starts_locked`/`is_secret` toggles do NOT —
+ * as `SiteWaysOutPanel.vue`'s own `starts_locked`/`is_secret` toggles do NOT —
  * those stay authored prep. `starts_locked` and `is_secret` never change
  * here; only whether the party has since unlocked or found the door does.
  *

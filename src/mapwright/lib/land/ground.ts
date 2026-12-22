@@ -10,6 +10,7 @@ import { biomeOf, BIOME_INDEX, coverClassOf, woodiness } from "@/mapwright/lib/l
 import { warmthOf, weather, wetnessOf } from "@/mapwright/lib/land/climate";
 import {
   clamp,
+  dialsOf,
   GROUND_METRES,
   MOUNTAIN_METRES,
   SHEET_H,
@@ -107,6 +108,7 @@ interface Stash {
 export function landGround(recipe: LandRecipe): LandGround {
   const { seed } = recipe;
   const shape = shapeOf(recipe);
+  const dials = dialsOf(recipe);
   const [dirX, dirY] = direction(rand01(seed, TILT, 1, 1) * 2 * Math.PI);
   const stash: Stash = { ridge: 0, warmBase: 0, wetBase: 0 };
 
@@ -152,7 +154,7 @@ export function landGround(recipe: LandRecipe): LandGround {
     const power = s4 * Math.sqrt(spine);
     const strength = 0.45 + clamp(0.5 + 0.7 * fbm(seed, MASS, x, y, MASS_SPEC, lod), 0, 1);
     const inland = smoothstep(0.02, 0.13, ground);
-    const mountain = power * inland * strength;
+    const mountain = power * inland * strength * dials.ridge;
 
     const climate = weather(seed, recipe.climate, x, y, lod);
     const finished = ground * GROUND_METRES + mountain * MOUNTAIN_METRES;
@@ -162,7 +164,7 @@ export function landGround(recipe: LandRecipe): LandGround {
     point.height = finished;
     const warmth = warmthOf(climate.warmth, finished, stash.ridge);
     const wetness = wetnessOf(climate.wetness, finished);
-    point.cover = woodiness(warmth, wetness, stash.ridge, finished);
+    point.cover = woodiness(warmth, wetness, stash.ridge, finished, dials);
   };
 
   const terrain = compileTerrain(

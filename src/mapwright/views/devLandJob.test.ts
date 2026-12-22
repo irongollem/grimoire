@@ -38,4 +38,12 @@ describe("the land job of the bench's address", () => {
     expect(landJobOf(DEFAULT_STATE, 2, "bitmap", "draft").pixelRatio).toBe(1);
     expect(landJobOf(DEFAULT_STATE, 2, "png", "final").pixelRatio).toBe(2);
   });
+
+  it("carries the dials, the realm count and the decline to the renderer", () => {
+    // Bug: a bench control that writes the address but whose value the job replaces with the default.
+    const state = parseDevQuery({ maker: "land", settled: "0.2", rugged: "0.9", wet: "0.1", wooded: "0.7", realms: "5", decline: "ruined", cause: "frost" });
+    const job = landJobOf(state, 2, "bitmap", "final");
+    expect(job.recipe).toMatchObject({ settled: 0.2, rugged: 0.9, wet: 0.1, wooded: 0.7, realms: 5 });
+    expect(job.options).toMatchObject({ decline: "ruined", cause: "frost" });
+  });
 });

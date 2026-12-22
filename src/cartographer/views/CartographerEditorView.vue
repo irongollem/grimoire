@@ -169,7 +169,7 @@ const seed = useSeededMap({
  *  them: its computeds read their getters from setup on, which is before the
  *  workbench mounts whenever the map is already cached, so its getters below
  *  degrade to "nothing to publish" instead (DUNGEON-GRIMOIRE-Q/R/S/T), the way
- *  AtlasSiteMapMode's do. */
+ *  SiteMapEditor's do. */
 function requireWorkbench(): NonNullable<typeof workbenchRef.value> {
   const wb = workbenchRef.value;
   if (!wb) throw new Error("MapWorkbench is not mounted");

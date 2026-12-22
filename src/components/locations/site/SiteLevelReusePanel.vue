@@ -35,7 +35,7 @@
  * "Reuse" panel (#868, frame 06) — the two ways a new level starts from
  * something other than a blank page. Self-contained: it fetches the level
  * it might clone itself (rooms, regions, doors), the same convention
- * `LocationDetailSections` documents for why a caller-owned pane composes
+ * `PlaceHereTab` documents for why a caller-owned pane composes
  * several of these rather than threading their data through props.
  *
  * "Draw level N" does not pre-mark the stair cell the frame's caption

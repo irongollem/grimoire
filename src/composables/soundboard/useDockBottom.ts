@@ -3,7 +3,7 @@ import { onBeforeUnmount, watchEffect, type Ref } from "vue";
 /**
  * Publishes how much of the viewport's bottom edge the deck takes as
  * `--dock-bottom` on <html>, so the fixed layers that hug that edge (the AI
- * badge, the phone's scratchpad and chat panels, DockBar) sit above it instead
+ * badge, the phone's scratchpad and chat panels) sit above it instead
  * of under it. Pass `null` for a deck that covers rather than pushes. See
  * base.css for the contract.
  */

@@ -29,7 +29,7 @@
       <main
         ref="mainEl"
         class="flex flex-1 min-h-0 flex-col overflow-y-auto sidenav:pb-0"
-        :class="fullscreenMobile || editorFocus ? '' : 'pb-[calc(4.5rem+env(safe-area-inset-bottom)+var(--dock-bottom,0px))]'"
+        :class="fullscreenMobile || editorFocus ? '' : 'pb-[calc(var(--bar-nav-room)+var(--dock-bottom,0px))]'"
       >
         <div v-if="returnTo" class="border-b border-border bg-card px-3 py-2">
           <AppButton :to="returnTo" label="Back to quest beat" size="sm" variant="subtle" />

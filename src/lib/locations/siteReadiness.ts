@@ -1,6 +1,6 @@
 // ── Site readiness: the DM's pre-session gap check (#868, frame 02) ──────────
 //
-// "Floor plan" callout beside the scale rail: five short pills that say what
+// Five short chips beside a site's type that say what
 // a site is missing before a session, not during one — the site analogue of
 // the Quest Board's gap chips. Everything here is pure derivation over data
 // `useSiteStructure` already gathers; nothing here writes anything.

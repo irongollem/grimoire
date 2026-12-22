@@ -1,5 +1,6 @@
 <template>
-  <section v-if="places.length" class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+  <!-- Heads the places card (#1460, design 13 frame 03): name, then what it is and where. -->
+  <section v-if="places.length" class="flex flex-col gap-1">
     <h2 class="text-label font-bold text-muted-foreground">Recently opened</h2>
     <ul class="flex flex-col gap-0.5">
       <li v-for="{ loc, parentName } in places" :key="loc.id">
@@ -17,25 +18,13 @@
           <span class="min-w-0 truncate text-left text-label-lg text-foreground/90">
             {{ loc.name || "Unnamed Location" }}
           </span>
-          <span class="shrink-0 text-caption text-muted-foreground">
-            {{ LOCATION_TYPE_LABELS[loc.location_type] }}
-          </span>
-          <span
-            v-if="parentName"
-            class="min-w-0 truncate text-caption-sm text-muted-foreground/70 italic"
-          >
-            in {{ parentName }}
+          <span class="ml-auto max-w-1/2 shrink-0 truncate text-caption-sm text-muted-foreground">
+            {{ LOCATION_TYPE_LABELS[loc.location_type].toLowerCase() }}{{ parentName ? ` in ${parentName}` : "" }}
           </span>
         </AppButton>
       </li>
     </ul>
   </section>
-
-  <div v-else class="flex flex-1 items-center justify-center p-8">
-    <p class="max-w-xs text-center text-body text-muted-foreground italic">
-      Pick a place to see what is inside it.
-    </p>
-  </div>
 </template>
 
 <script setup lang="ts">

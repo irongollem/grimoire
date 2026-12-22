@@ -493,3 +493,12 @@ describe("a realm's name over its border", () => {
     expect(erased("river")).toHaveLength(0);
   });
 });
+
+describe("names left off a land", () => {
+  it("letters none of them (bug: a child place's name printed on the players' land map)", () => {
+    const names = (options = {}) => lettered({ ...landFor(SEEDS[0], WHOLE), options: landOptions(options) }).placed.map((label) => label.text.toLowerCase());
+    const all = names();
+    const gone = all[0];
+    expect(names({ unlettered: [` ${gone.toUpperCase()} `] })).not.toContain(gone);
+  });
+});

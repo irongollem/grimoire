@@ -8,6 +8,7 @@ import { useAppUiStore } from "@/stores/ui/app";
 const env = vi.hoisted(() => ({
   route: null as unknown as { params: { id: string } },
   place: null as unknown as { value: Record<string, unknown> },
+  places: null as unknown as { value: unknown[] | undefined },
   replace: vi.fn(),
   leave: [] as ((to: unknown) => Promise<boolean>)[],
   refetch: vi.fn(async () => {}),
@@ -23,7 +24,7 @@ vi.mock("vue-router", () => ({
 vi.mock("@/composables/locations/useLocations", () => ({
   getPinnableDescendants: (id: string) => (id === "p" ? env.children.map((name) => ({ id: name, name })) : []),
   useLocation: () => ({ data: env.place, isPending: ref(false), refetch: env.refetch }),
-  useAllLocations: () => ({ data: ref([]), isPending: ref(false) }),
+  useAllLocations: () => ({ data: env.places, isPending: ref(false) }),
 }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: env.confirm }) }));
 
@@ -33,10 +34,12 @@ function host({ offers = true } = {}) {
   const screen = { key: "a" as string | null, pending: false, blocked: false, opened: 0 };
   const maker = { forget: vi.fn(), leavePlace: vi.fn() };
   let started!: ReturnType<ReturnType<typeof useRollSession>["start"]>;
+  let roll!: ReturnType<typeof useRollSession>;
   const wrapper = mount(
     defineComponent({
       setup() {
-        started = useRollSession({ keeper, offers: () => offers }).start({
+        roll = useRollSession({ keeper, offers: () => offers });
+        started = roll.start({
           prepare: () => ({ key: "a", open: () => void (screen.opened += 1) }),
           key: () => screen.key,
           pending: () => screen.pending,
@@ -48,7 +51,7 @@ function host({ offers = true } = {}) {
       },
     }),
   );
-  return { wrapper, keeper, preview, screen, maker, session: started };
+  return { wrapper, keeper, preview, screen, maker, session: started, roll };
 }
 /** Whether leaving asked first: the DM in these tests always says stay. */
 const asks = async (keeper: { discard: unknown }) => {
@@ -61,6 +64,7 @@ const asks = async (keeper: { discard: unknown }) => {
 beforeEach(() => {
   setActivePinia(createPinia());
   env.route = reactive({ params: { id: "p" } });
+  env.places = ref<unknown[] | undefined>([]);
   env.place = ref({ id: "p" });
   env.leave.length = 0;
   env.replace.mockClear();
@@ -83,6 +87,16 @@ describe("useRollSession", () => {
       }),
     );
     expect(children.map((c) => c.name)).toEqual(["Ærin", "dun", "Éast", "Fen", "Østby", "Zell"]);
+  });
+
+  // Bug (A4 review): only the pinnable places were left off the picture, so the 61st child and a region holding
+  // places of its own were lettered on what players see.
+  it("leaves every place beneath this one unlettered, past the pin list's cap and through containers", () => {
+    const at = (id: string, parent_id: string | null) => ({ id, name: id, parent_id, location_type: "region", sort_order: null });
+    env.places.value = [at("marches", "p"), at("hold", "marches"), ...Array.from({ length: 70 }, (_, n) => at(`farm${n}`, "p")), at("elsewhere", null)];
+    const names = host().roll.unlettered.value;
+    expect(names).toHaveLength(72);
+    expect(names).toEqual(expect.arrayContaining(["marches", "hold", "farm69"]));
   });
 
   it("opens a place once, however often the row is refetched (bug: a background refetch undoing what the DM is trying)", async () => {
@@ -169,6 +183,15 @@ describe("useRollSession", () => {
     screen.blocked = true;
     preview.result.value = {};
     expect(session.canKeep.value).toBe(false);
+  });
+
+  it("keeps nothing without the list of places (bug: the kept picture letters a hidden place it could not see)", () => {
+    env.places.value = undefined;
+    const { preview, session } = host();
+    preview.result.value = {};
+    expect(session.canKeep.value).toBe(false);
+    env.places.value = [];
+    expect(session.canKeep.value).toBe(true);
   });
 
   it("leaves the controls on after a drawing that failed (bug: no way out of a recipe that cannot be drawn)", () => {

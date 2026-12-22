@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-col gap-3">
-    <!-- No internal heading: `LocationDetailSections` already titles this
+    <!-- No internal heading: `PlaceHereTab` already titles this
          section — "Rooms" for most sites, "Grounds" for a `wilds` site
          (#886) — and repeating the word a line apart is noise.
          `StoreInventory` avoids the same collision by calling its own list
@@ -164,7 +164,7 @@ import type { Location, LocationInsert, LocationType } from "@/types/location.ty
  * child's own Details form afterward; this panel only picks the default.
  *
  * Mirrors `StoreInventory`'s shape: a self-contained view-mode component keyed
- * off a `locationId` prop rather than a route param, because `AtlasPlacePane`
+ * off a `locationId` prop rather than a route param, because the Atlas details card
  * reuses one mounted instance across every selected location instead of
  * remounting per id.
  *

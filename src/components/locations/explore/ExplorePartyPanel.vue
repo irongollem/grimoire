@@ -28,7 +28,7 @@
     </ul>
 
     <h2 class="px-3 pt-2 text-eyebrow uppercase text-muted-foreground">Rooms</h2>
-    <p v-if="!rooms.length" class="px-3 py-2 text-caption italic text-muted-foreground">No rooms yet. Add some on the site's Overview.</p>
+    <p v-if="!rooms.length" class="px-3 py-2 text-caption italic text-muted-foreground">No rooms yet. Add some under Here, on the site in the Atlas.</p>
     <ul class="flex flex-col gap-0.5 p-2" aria-label="Rooms">
       <li v-for="room in rooms" :key="room.id">
         <AppButton variant="ghost" size="well" block :aria-current="room.state === 'entering' ? 'true' : undefined" @click="emit('go', room.id)">

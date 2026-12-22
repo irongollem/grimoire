@@ -428,7 +428,12 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   // player root exists to add.
   // Sharing a place can share its linked NPCs, so the People projection
   // (PLAYER_NPCS_KEY) re-reads too; that is deliberate, not a stray key.
-  ["locations_player", ["locations", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, REVEALS_KEY]],
+  // A place revealed (or hidden) also changes what a player's other place reads hold, each filtered by the server on
+  // the places they know (#1460): the roads, the ties, a place's notice boards, its site plan and its wares.
+  [
+    "locations_player",
+    ["locations", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, REVEALS_KEY, LOCATION_ROADS_KEY, CONNECTIONS_KEY, PLAYER_NOTICE_BOARDS_KEY, "player-visible-site-state", "store-items"],
+  ],
   ["quests_player", ["quests", LEVEL_MILESTONES_KEY, REVEALS_KEY]],
   // REVEALS_KEY: a beat hidden again takes its quest off the unread set.
   ["quest_beats_player", [BEATS_KEY, REVEALS_KEY]],

@@ -30,6 +30,7 @@ import { coreOf } from "@/mapwright/lib/ink/declineCore";
 import type { InkOptions } from "@/mapwright/public/ink";
 import type { TownModel } from "@/mapwright/public/town";
 import type { Seed, View } from "@/mapwright/public/types";
+import { nameKey, nameKeys } from "@/mapwright/public/nameKey";
 
 /** Metres beyond the sheet that a plan drawing still reads, for shadows, crowns and canopy that reach in. */
 const CULL_MARGIN = 300;
@@ -136,7 +137,8 @@ export function buildScene(input: SceneInput): InkScene {
 
   // Districts are a town's way of speaking; a village is one place.
   const districts = bandOf(populationAt(model, t)) === "town" || bandOf(populationAt(model, t)) === "city";
-  const named = () => labelCandidates(town, t, sheet, fonts).filter((c) => districts || c.kind !== "district");
+  const unlettered = nameKeys(options.unlettered);
+  const named = () => labelCandidates(town, t, sheet, fonts).filter((c) => (districts || c.kind !== "district") && !unlettered.has(nameKey(c.text)));
   const lettering = options.labels
     ? placeLabels(named(), obstacles, sheet, measure, hand, labelAvoid(town, t, sheet), mood.tones)
     : { placed: [], dropped: [] };
@@ -157,6 +159,7 @@ export function buildScene(input: SceneInput): InkScene {
     },
     placed: lettering.placed,
     dropped: lettering.dropped,
+    printed: lettering.placed.map((label) => label.text),
     counts: {
       buildings: model.buildings.reduce((count, building) => count + (building.born <= t ? 1 : 0), 0),
       standing,

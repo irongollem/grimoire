@@ -37,8 +37,8 @@ import type { GridPoint } from "@/types/locationMapRegion.types";
 import type { GridCalibration } from "@/types/location.types";
 import { cellFractionSize } from "@/lib/locations/gridCalibration";
 
-// ── Grid-point <-> canvas-pixel conversion ───────────────────────────────────
-// The inverse pair `gridCalibration.ts` doesn't have: that module converts
+// ── Grid-point to canvas-pixel conversion ────────────────────────────────────
+// What `gridCalibration.ts` doesn't have: that module converts
 // *cells* to image-fraction *rects* (`cellRectInImageFractions`); the pen
 // draws *points* (a ring's vertices, a template's centre and rubber-band),
 // which sit at cell corners and halves rather than inside a cell. Both
@@ -63,30 +63,6 @@ export function gridPointToCanvas(
   const fx = calibration.origin_x_pct + (point[0] - origin.x) * size.cellWFrac;
   const fy = calibration.origin_y_pct + (point[1] - origin.y) * size.cellHFrac;
   return { x: fx * canvasWidth, y: fy * canvasHeight };
-}
-
-/** The exact inverse of `gridPointToCanvas` — a canvas pixel (a pointer
- *  event, already through the frame's `toImageFraction`) back to a grid
- *  point, unsnapped. The caller runs it through `snapPoint` afterward.
- *  Degenerate inputs fall back to the origin cell, mirroring
- *  `cellAtImageFraction`. */
-export function canvasToGridPoint(
-  canvasX: number,
-  canvasY: number,
-  calibration: GridCalibration,
-  imageNaturalWidth: number,
-  imageNaturalHeight: number,
-  canvasWidth: number,
-  canvasHeight: number,
-): GridPoint {
-  const size = cellFractionSize(calibration, imageNaturalWidth, imageNaturalHeight);
-  const origin = { x: calibration.origin_cell_x ?? 0, y: calibration.origin_cell_y ?? 0 };
-  if (!size || canvasWidth <= 0 || canvasHeight <= 0) return [origin.x, origin.y];
-  const fx = canvasX / canvasWidth;
-  const fy = canvasY / canvasHeight;
-  const gx = (fx - calibration.origin_x_pct) / size.cellWFrac + origin.x;
-  const gy = (fy - calibration.origin_y_pct) / size.cellHFrac + origin.y;
-  return [gx, gy];
 }
 
 // ── The reactive wrapper `MapRegionsLayer.vue` holds ─────────────────────────

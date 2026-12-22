@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import MapPlacesBar from "@/mapwright/components/MapPlacesBar.vue";
 import { usePlacePins } from "@/mapwright/composables/usePlacePins";
 import { LAND_PIN_CHOICES } from "@/mapwright/lib/place/landPins";
+import type { LandEdit } from "@/mapwright/public/land";
 import type { Pin } from "@/mapwright/public/types";
 
 const inn = { id: "inn", name: "The Gull", location_type: "inn" as const, image_url: null };
@@ -76,5 +77,56 @@ describe("MapPlacesBar", () => {
     const land = mount(MapPlacesBar, { props: { pins, places, tapMakes: false } });
     expect(land.text()).not.toContain(advice);
     land.unmount();
+  });
+});
+
+describe("MapPlacesBar and an invented place", () => {
+  function chosenLand(choose: string | null) {
+    let edits: LandEdit[] = [];
+    const pins = usePlacePins({
+      recipePins: () => [],
+      rowPins: () => [],
+      places: () => [],
+      storedView: () => null,
+      view: () => ({ cx: 0, cy: 0, width: 1000 }),
+      commit: () => {},
+      newId: () => "n",
+      maxCoord: 20_000,
+      marks: () => [{ id: "s-1-1", kind: "settlement", at: [0, 0], name: "Harrow", tier: 1 }],
+      edits: () => edits,
+      commitEdits: (next) => {
+        edits = next;
+      },
+    });
+    pins.chosen.value = choose;
+    return { pins, edits: () => edits };
+  }
+
+  it("shows a name box and its caption for an invented place only, and no kind picker", () => {
+    // Bug: the name box shown for a child place (renaming what the Atlas owns) or never shown for the land's own.
+    const some = chosenLand("s-1-1");
+    const bar = mount(MapPlacesBar, { props: { pins: some.pins, places: [], kinds: LAND_PIN_CHOICES } });
+    expect((bar.find("input").element as HTMLInputElement).value).toBe("Harrow");
+    expect(bar.text()).toContain("A place the land grew. Drag it, rename it or take it off.");
+    expect(bar.text()).not.toContain("Marked as");
+    bar.unmount();
+    const none = mount(MapPlacesBar, { props: { pins: chosenLand(null).pins, places: [], kinds: LAND_PIN_CHOICES } });
+    expect(none.find("input").exists()).toBe(false);
+    none.unmount();
+  });
+
+  it("renames when the box is let go of, keeps the name when it is emptied, and Take off removes the place", async () => {
+    // Bug: a rename on every key, an emptied box wiping the name, or Take off dead for an invented place.
+    const { pins, edits } = chosenLand("s-1-1");
+    const bar = mount(MapPlacesBar, { props: { pins, places: [] } });
+    await bar.find("input").setValue("");
+    await bar.find("input").trigger("change");
+    expect(edits()).toEqual([]);
+    await bar.find("input").setValue("Harrowgate");
+    await bar.find("input").trigger("change");
+    expect(edits()).toEqual([{ of: "s-1-1", name: "Harrowgate", tier: 1 }]);
+    await bar.findAll("button").find((b) => b.text() === "Take off")!.trigger("click");
+    expect(edits()).toEqual([{ of: "s-1-1", gone: true }]);
+    bar.unmount();
   });
 });

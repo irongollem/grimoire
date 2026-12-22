@@ -1,8 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
-  drawDoorToolHoverPass,
   drawFogPass,
   drawGridPass,
+  drawLitSpacePass,
+  drawLitWayPass,
   drawPenOverlay,
   drawSpacesPass,
   drawTemplatePreview,
@@ -37,7 +38,7 @@ function createRecordingCtx(): { ctx: CanvasRenderingContext2D; calls: string[] 
     });
   }
 
-  for (const method of ["fillRect", "strokeRect", "beginPath", "moveTo", "lineTo", "closePath", "stroke", "fill", "setLineDash", "fillText", "save", "restore", "clip"] as const) {
+  for (const method of ["fillRect", "strokeRect", "beginPath", "arc", "moveTo", "lineTo", "closePath", "stroke", "fill", "setLineDash", "fillText", "save", "restore", "clip"] as const) {
     (ctx as unknown as Record<string, (...args: unknown[]) => void>)[method] = (...args: unknown[]) => {
       calls.push(`${method}(${args.map(round).join(",")})`);
     };
@@ -183,6 +184,37 @@ describe("drawSpacesPass", () => {
     expect(calls.filter((c) => c.startsWith("strokeRect"))).toHaveLength(2);
   });
 
+  // #1460, frames 06 and 27: the room the Atlas lights is gold on the plan, whichever room it is.
+  const GOLD = "strokeStyle=rgba(234, 179, 8, 1)";
+  it("lights only the region bound to the lit space (bug: every room lit, or the lit id matched against the region's own id)", () => {
+    const lit = createRecordingCtx();
+    const here = makeRegion({ id: "r-here", space_location_id: "here", cells: ["0,0"] });
+    const away = makeRegion({ id: "r-away", space_location_id: "away", cells: ["1,0", "2,0"] });
+    drawSpacesPass(lit.ctx, GEOMETRY, [here, away], { ...opts, litSpaceId: "here" }, identityPointToCanvas);
+    expect(lit.calls).toContain(GOLD);
+    // Two rooms but one lit: one gold box (the lit region's one cell), not three.
+    expect(lit.calls.filter((c) => c.startsWith("strokeRect"))).toHaveLength(1);
+  });
+
+  // Bug: with the Spaces layer off, "the room this place is" vanishing from the plan along with every room's fill.
+  it("lights the lit room alone, and only that one, when the rooms' own fills are not drawn", () => {
+    const lit = createRecordingCtx();
+    const here = makeRegion({ id: "r-here", space_location_id: "here", cells: ["0,0"] });
+    const away = makeRegion({ id: "r-away", space_location_id: "away", cells: ["1,0", "2,0"] });
+    drawLitSpacePass(lit.ctx, GEOMETRY, [here, away], "here", identityPointToCanvas);
+    expect(lit.calls).toContain(GOLD);
+    expect(lit.calls.filter((c) => c.startsWith("fillRect"))).toHaveLength(1);
+    const none = createRecordingCtx();
+    drawLitSpacePass(none.ctx, GEOMETRY, [away], "stranger", identityPointToCanvas);
+    expect(none.calls).toEqual([]);
+  });
+
+  it("lights nothing when no space is lit", () => {
+    const { ctx, calls } = createRecordingCtx();
+    drawSpacesPass(ctx, GEOMETRY, [makeRegion({ space_location_id: "here", cells: ["0,0"] })], opts, identityPointToCanvas);
+    expect(calls).not.toContain(GOLD);
+  });
+
   it("draws the pen-traced polygon outline over a region with vertices", () => {
     const { ctx, calls } = createRecordingCtx();
     const region = makeRegion({
@@ -280,6 +312,22 @@ describe("drawZonesPass", () => {
     );
     // Each zone's own dashed box (2) plus one highlight box on z1 (1).
     expect(calls.filter((c) => c.startsWith("strokeRect"))).toHaveLength(3);
+  });
+});
+
+describe("drawLitWayPass", () => {
+  it("draws a heavier gold bar over the way, and nothing for a way with no edge on the plan", () => {
+    const placed = createRecordingCtx();
+    const way = { edge_key: "0,0:N", segment: null, door_kind: "door" as const, starts_locked: false, is_secret: false, to_location_id: "room-b" };
+    drawLitWayPass(placed.ctx, GEOMETRY, way, identityPointToCanvas);
+    expect(placed.calls).toContain("strokeStyle=rgba(234, 179, 8, 1)");
+    expect(placed.calls).toContain("stroke()");
+    // A door is a few pixels on a zoomed-out plan, so a ring around it is what the eye finds.
+    expect(placed.calls.filter((c) => c.startsWith("arc("))).toHaveLength(1);
+    const unplaced = createRecordingCtx();
+    drawLitWayPass(unplaced.ctx, GEOMETRY, { ...way, edge_key: null }, identityPointToCanvas);
+    expect(unplaced.calls).not.toContain("stroke()");
+    expect(unplaced.calls.some((c) => c.startsWith("arc("))).toBe(false);
   });
 });
 
@@ -417,16 +465,6 @@ describe("drawFogPass", () => {
     const { ctx, calls } = createRecordingCtx();
     drawFogPass(ctx, GEOMETRY, [], POINT);
     expect(calls).toHaveLength(0);
-  });
-});
-
-describe("drawDoorToolHoverPass", () => {
-  it("draws a highlighted bar across the hovered edge", () => {
-    const { ctx, calls } = createRecordingCtx();
-    drawDoorToolHoverPass(ctx, GEOMETRY, "0,0:N", identityPointToCanvas);
-    expect(calls).toContain("strokeStyle=rgba(96, 165, 250, 0.9)");
-    expect(calls.filter((c) => c.startsWith("moveTo"))).toHaveLength(1);
-    expect(calls).toContain("stroke()");
   });
 });
 

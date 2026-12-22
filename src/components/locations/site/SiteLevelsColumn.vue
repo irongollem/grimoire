@@ -29,11 +29,7 @@
  * The Atlas's "levels" sidebar (#868, frame 06) — the rail, the vertical
  * ways-out panel, a one-line note on what a level is, and the reuse panel, as one
  * column rather than three pieces scattered across a map's layout.
- * `AtlasSiteMapMode` mounts it beside the map, which it keeps (with the trail
- * line above it). It was extracted for a second host, the full-page location
- * sheet, and built its own place index because that page had none; the page
- * is gone (25 Sep 2026), so the index now comes from the Atlas like
- * everywhere else.
+ * `AtlasTable` mounts it over the map and hands it the Atlas's place index.
  */
 import { computed } from "vue";
 import ManualHelpLink from "@/components/common/ManualHelpLink.vue";
@@ -61,7 +57,7 @@ const { location, index, children } = defineProps<{
 defineEmits<{ select: [id: string] }>();
 
 
-// Shared with `AtlasSiteMapMode` and `AtlasPlacePane` so all three surfaces
+// Shared with the other surfaces that show levels so they
 // number levels the same way regardless of which level's page is open — see
 // the doc comment on `levelsOf` (#868 fix: numbering used to disagree
 // depending on whether the rail was reached from the container or from one

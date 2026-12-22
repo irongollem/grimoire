@@ -90,6 +90,11 @@ export interface InkOptions {
   furniture: boolean;
   pins: InkPin[];
   title: { name?: string; dateLine?: string; sentence?: string };
+  /**
+   * Names not to letter (#1460): those of the map's child places. The kept picture is what players see, and a place
+   * they have not been shown must not be named on it; its pin carries the name instead.
+   */
+  unlettered?: readonly string[];
 }
 
 /** The sheet in sheet units; a device pixel is a unit times the pixel ratio. */
@@ -98,7 +103,8 @@ export const SHEET_HEIGHT = 1131;
 
 /**
  * What a caller chooses about the drawing of a land (#1456, story 10): the town's choices that mean something on a
- * land, and the realm zoning. A decline is a town's way of speaking and has no part here.
+ * land, the realm zoning, and how far the land has fallen (M2b): ink only, so a settlement that falls is drawn as a
+ * ruin and the model never changes.
  */
 export interface LandInkOptions {
   hand: Hand;
@@ -106,9 +112,17 @@ export interface LandInkOptions {
   mood: Mood;
   culture: Culture;
   zoning: Zoning;
+  decline: Decline;
+  /** Why it fell; ignored while the decline is none. Absent is the plain decline. */
+  cause?: DeclineCause;
   units: MapUnits;
   labels: boolean;
   furniture: boolean;
   pins: InkPin[];
   title: { name?: string; dateLine?: string; sentence?: string };
+  /**
+   * Names not to letter (#1460): those of the map's child places. The kept picture is what players see, and a place
+   * they have not been shown must not be named on it; its pin carries the name instead.
+   */
+  unlettered?: readonly string[];
 }

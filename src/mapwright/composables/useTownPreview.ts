@@ -31,7 +31,8 @@ export interface PreviewOpening {
 /** Sheet units a side of a close-up. */
 const CLOSE_UP_SIDE = 800;
 
-export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
+/** `unlettered`: the names of the map's child places, which no drawing letters (`InkOptions.unlettered`). */
+export function useTownPreview(canvas: () => HTMLCanvasElement | null, unlettered: () => readonly string[] = () => []) {
   let name = "";
   let lens: Lens | null = null;
   /** The last look was a draft, so the same moment is drawn again when the slider is let go. */
@@ -63,7 +64,7 @@ export function useTownPreview(canvas: () => HTMLCanvasElement | null) {
     const lettered = through?.name ?? name;
     return {
       recipe: { ...of.town, ...(then && { population: then.population }), site: { ...of.town.site, name: lettered } },
-      options: townOptions(of, { units: units.value, name: lettered, sentence: through?.sentence, past: then }),
+      options: { ...townOptions(of, { units: units.value, name: lettered, sentence: through?.sentence, past: then }), unlettered: unlettered() },
       size: { width: SHEET_WIDTH, height: SHEET_HEIGHT },
       pixelRatio: inkPixelRatio(output, quality),
       // A past town is framed on itself, as it was smaller.

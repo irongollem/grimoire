@@ -17,16 +17,12 @@ describe("AtlasRecentPlaces", () => {
     const rows = wrapper.findAll("li");
     const cells = rows.map((row) => row.findAll("span").map((span) => span.text()).filter(Boolean));
     expect(cells).toEqual([
-      ["Teaford", "Town", "in Sothery"],
-      ["Sothery", "Town"],
+      ["Teaford", "town in Sothery"],
+      ["Sothery", "town"],
     ]);
 
     await rows[1].find("button").trigger("click");
     expect(wrapper.emitted("select")).toEqual([["r"]]);
   });
 
-  it("asks the DM to pick a place when nothing recent still exists", () => {
-    const wrapper = mount(AtlasRecentPlaces, { props: { index, ids: ["deleted"] } });
-    expect(wrapper.text()).toBe("Pick a place to see what is inside it.");
-  });
 });

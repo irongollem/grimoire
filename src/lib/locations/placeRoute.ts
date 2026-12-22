@@ -27,7 +27,7 @@ export function generateMapRoute(id: string): string {
 }
 
 /** The tabs the full-screen map editor can open on, as the address spells them (`?layer=`). The editor is the
- *  Cartographer workbench, for a site or a battle map; an ordinary place edits on its Atlas Map tab instead. */
+ *  Cartographer workbench, for a site or a battle map; an ordinary place edits on its map in the Atlas instead. */
 export type MapEditorLayer = "base" | "drawing" | "zoning";
 
 export function placeRoute(id: string, mode?: PlaceMode): string {

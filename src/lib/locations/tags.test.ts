@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { tagRestatesType, visibleTags } from "./tags";
+import { visibleTags } from "./tags";
 import type { LocationType } from "@/types/location.types";
 
 function at(location_type: LocationType, tags: string[]) {
@@ -39,13 +39,5 @@ describe("visibleTags", () => {
   it("does not collapse duplicates that are not the type", () => {
     // Deduplication is a different concern and not this function's job.
     expect(visibleTags(at("city", ["port", "port"]))).toEqual(["port", "port"]);
-  });
-});
-
-describe("tagRestatesType", () => {
-  it("is true only for the matching type", () => {
-    expect(tagRestatesType("tavern", "tavern")).toBe(true);
-    expect(tagRestatesType("tavern", "building")).toBe(false);
-    expect(tagRestatesType("inn", "tavern")).toBe(false);
   });
 });

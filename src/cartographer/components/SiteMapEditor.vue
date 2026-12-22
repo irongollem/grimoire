@@ -173,7 +173,7 @@ const NO_LOCATION_OPTIONS: { id: string; name: string }[] = [];
 const { location, index, backTo, startLayer } = defineProps<{
   location: Location;
   index: AtlasIndex;
-  /** Where the back link goes: the place's Map tab. */
+  /** Where the back link goes: the place in the Atlas. */
   backTo: string;
   startLayer: MapEditorLayer;
 }>();

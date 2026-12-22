@@ -138,10 +138,7 @@ export function childrenOf(index: AtlasIndex, id: string): LocationSummary[] {
   return (index.childIds.get(id) ?? []).map((childId) => index.byId.get(childId)!);
 }
 
-/**
- * Every place beneath a node at any depth. Feeds the scale rail, which needs to
- * know which rungs the whole subtree occupies rather than just the next one.
- */
+/** Every place beneath a node at any depth. */
 export function descendantsOf(index: AtlasIndex, id: string): LocationSummary[] {
   const out: LocationSummary[] = [];
   const queue = [...(index.childIds.get(id) ?? [])];
@@ -156,6 +153,32 @@ export function descendantsOf(index: AtlasIndex, id: string): LocationSummary[] 
     queue.push(...(index.childIds.get(next) ?? []));
   }
   return out;
+}
+
+/**
+ * The names of every place beneath `rootId`, at any depth and of any kind. It follows `parent_id` alone, so the root
+ * need not be among the rows.
+ */
+export function namesBeneath(places: readonly Pick<LocationSummary, "id" | "parent_id" | "name">[], rootId: string): string[] {
+  const byParent = new Map<string, typeof places[number][]>();
+  for (const place of places) {
+    if (!place.parent_id) continue;
+    const siblings = byParent.get(place.parent_id);
+    if (siblings) siblings.push(place);
+    else byParent.set(place.parent_id, [place]);
+  }
+  const names: string[] = [];
+  const seen = new Set([rootId]);
+  const queue = [rootId];
+  for (let next = 0; next < queue.length; next++) {
+    for (const child of byParent.get(queue[next]) ?? []) {
+      if (seen.has(child.id)) continue;
+      seen.add(child.id);
+      queue.push(child.id);
+      names.push(child.name);
+    }
+  }
+  return names;
 }
 
 /** Ancestor ids excluding the node itself — what needs opening to reveal it. */

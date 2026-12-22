@@ -19,14 +19,23 @@ const given = vi.hoisted(() => ({
   offRoad: false,
   /** Ways beyond the books' presets: a crewed ship that sails through the night. */
   extraWays: [] as WayOfTravel[],
+  /** Below lg: the journey is frame 29's phone layout. */
+  phone: false,
+}));
+vi.mock("@/composables/useBreakpoint", async (original) => ({
+  ...(await original<typeof import("@/composables/useBreakpoint")>()),
+  useBelow: () => ref(given.phone),
 }));
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => ({ id: "dm" }) }));
 // The places, the party and the picture's size are their own composables' to read; here they are simply given.
 vi.mock("@/composables/locations/useLocations", () => ({
-  useAllLocations: () => ({ data: ref(given.places) }),
+  useAllLocations: () => ({ data: ref(given.places), isPending: ref(false) }),
+  LOCATIONS_QUERY_KEY: "locations",
+  useUpdateLocation: () => ({ mutateAsync: vi.fn() }),
   useLocation: (id: () => string | null) => ({ data: computed(() => (id() === null ? undefined : given.map)) }),
 }));
 vi.mock("@/composables/locations/useMapPictureSize", () => ({ useMapPictureSize: () => ref({ width: 1000, height: 500 }) }));
+vi.mock("@/mapwright/public/windowPicture", () => ({ drawWindow: async () => "blob:quay" }));
 // The campaign's terrains and ways are their own composable's to read; here the books' presets are given, with open
 // land as plain going so a line on a map is timed like a road unless a test says otherwise.
 vi.mock("@/composables/locations/useTravel", () => ({
@@ -40,6 +49,7 @@ vi.mock("@/composables/rules/useOptionalRules", () => ({
 }));
 
 import { useCampaignStore } from "@/stores/campaign";
+import { quayWindow, windowTown } from "@/test/sharedWindowMap";
 import type { Campaign } from "@/types/campaign.types";
 import LocationJourney from "./LocationJourney.vue";
 import SetOutDialog from "./SetOutDialog.vue";
@@ -68,6 +78,7 @@ beforeEach(() => {
   given.countsFood = false;
   given.offRoad = false;
   given.extraWays = [];
+  given.phone = false;
   given.places = [
     { id: "region", name: "The Coast", parent_id: null },
     { id: "brightwater", name: "Brightwater", parent_id: "region" },
@@ -93,6 +104,8 @@ describe("LocationJourney", () => {
     const said = wrapper.get("[data-testid=location-journey]").text();
     expect(said).toContain("55 mi");
     expect(said).not.toContain("straight line");
+    // Frame 24: the journey is headed "From the party", so the Travel tab reads as three named blocks.
+    expect(wrapper.get("[data-testid=location-journey] h3").text()).toBe("From the party");
     // 55 miles at 24 a day: nights after 24 and 48 miles, and no place between the two towns.
     expect(wrapper.get("[data-testid=location-journey-stops]").text()).toBe("On the way: Night 1, then night 2.");
   });
@@ -317,5 +330,71 @@ describe("LocationJourney", () => {
     const wrapper = await mountAt("saltmarsh");
     expect(wrapper.get("[data-testid=location-journey-blocked]").text()).toContain("Only a spelljamming ship crosses wildspace");
     expect(wrapper.find("[data-testid=location-journey-set-out]").exists()).toBe(false);
+  });
+
+  // #1460: both ends pinned on a window of the town's map. Bug caught: the window's own columns read raw (no pins,
+  // no scale), so a shared map that is on screen in the Atlas measures nothing.
+  it("measures on a shared map that is a window on the map above it", async () => {
+    fake.seed("locations", [windowTown]);
+    given.places = [
+      { id: "town", name: "Harmere", parent_id: null },
+      { id: "quay", name: "Quay", parent_id: "town" },
+      { id: "brightwater", name: "Brightwater", parent_id: "quay" },
+      { id: "saltmarsh", name: "Saltmarsh", parent_id: "quay" },
+    ];
+    given.map = { ...quayWindow };
+    const wrapper = await mountAt("saltmarsh");
+    await vi.waitFor(() => expect(wrapper.get("[data-testid=location-journey]").text()).toContain("2.5 mi"));
+  });
+});
+
+// Frame 29 (phone): "From the party" with where they stand at the right, the result once and big, Pace and By side
+// by side, one row of buttons.
+describe("LocationJourney on a phone (frame 29)", () => {
+  beforeEach(() => {
+    given.phone = true;
+  });
+
+  // Bug: the heading without where the party is, so a DM cannot tell what "from" means.
+  it("says where the party is beside the heading and the distance and time as one figure", async () => {
+    const wrapper = await mountAt("saltmarsh");
+    expect(wrapper.get("[data-testid=location-journey-from]").text()).toBe("they are in Brightwater");
+    expect(wrapper.get("[data-testid=location-journey-figure]").text()).toMatch(/^40 mi · .*\d/);
+    // The sentence of the desk layout is not said a second time.
+    expect(wrapper.get("[data-testid=location-journey]").text()).not.toContain("where the party is");
+  });
+
+  // Bug: dropping how the distance was found (the frame omits it; omission is not removal).
+  it("keeps how the distance was found under the figure", async () => {
+    const wrapper = await mountAt("saltmarsh");
+    expect(wrapper.get("[data-testid=location-journey-how]").text()).toBe("in a straight line on the map of The Coast");
+  });
+
+  // Bug: a Pace picker that is drawn but not wired, so the figure never moves.
+  it("times the journey at the pace picked in the Pace select", async () => {
+    const wrapper = await mountAt("saltmarsh");
+    const before = wrapper.get("[data-testid=location-journey-figure]").text();
+    await wrapper.get("[data-testid=location-journey-pace]").setValue("fast");
+    expect(wrapper.get("[data-testid=location-journey-figure]").text()).not.toBe(before);
+  });
+
+  it("opens Set out and Add to calendar from the phone's one row of buttons", async () => {
+    const wrapper = await mountAt("saltmarsh");
+    // Bug: Set out drawn as the outline Add to calendar is; frame 29 makes it the one gold button of the row.
+    expect(wrapper.get("[data-testid=location-journey-set-out]").attributes("data-variant")).toBe("primary");
+    expect(wrapper.get("[data-testid=location-journey-plan]").attributes("data-variant")).toBe("outline");
+    await wrapper.get("[data-testid=location-journey-set-out]").trigger("click");
+    expect(wrapper.findComponent(SetOutDialog).exists()).toBe(true);
+  });
+
+  // Bug: the road's roll button lost when the tables section is folded into the buttons row.
+  it("offers a roll on the road's table in the same row as Set out", async () => {
+    useCampaignStore().activeCampaign = { id: "c1", user_id: "dm", current_location_id: "brightwater" } as Campaign;
+    fake.seed("roll_tables", [{ id: "t1", user_id: "dm", campaign_id: "c1", name: "River road", dice: "1d4", tags: [], entries: [{ id: "e1", min: 1, max: 4, label: "A toll" }] }]);
+    fake.seed("location_roads", [{ id: "r1", campaign_id: "c1", user_id: "dm", from_location_id: "brightwater", to_location_id: "saltmarsh", distance: 55, hours: null, unit: "mi", name: "", going: "road", terrain: "road", roll_table_id: "t1" }]);
+    const wrapper = await mountAt("saltmarsh");
+    const roll = wrapper.findAll("button").find((b) => b.text().includes("Roll on River road"));
+    expect(roll).toBeDefined();
+    expect(roll!.element.parentElement).toBe(wrapper.get("[data-testid=location-journey-set-out]").element.parentElement);
   });
 });

@@ -1,4 +1,3 @@
-import { LOCATION_TYPE_COLORS } from "../../types/location.types.ts";
 import type { LocationSummary, LocationType } from "../../types/location.types.ts";
 
 /**
@@ -55,19 +54,6 @@ export const TIER_LABELS: Record<LocationTier, string> = {
 };
 
 /**
- * Singular tier names for the scale rail, where each rung is a scale rather
- * than a bucket of places.
- */
-export const TIER_RUNG_LABELS: Record<LocationTier, string> = {
-  cosmic: "Cosmic",
-  land: "Land",
-  settlement: "Settlement",
-  district: "District",
-  site: "Site",
-  interior: "Interior",
-};
-
-/**
  * `other` is deliberately absent: it is the escape hatch type, and forcing it
  * onto a rung of the ladder would claim a map kind the DM never stated. It
  * groups under "Unplaced" instead, which is honest and surfaces places worth
@@ -94,24 +80,6 @@ export const LOCATION_TYPE_TIER: Record<LocationType, LocationTier | null> = {
   grounds: "interior",
   other: null,
 };
-
-/**
- * The type whose colour stands for the whole tier on the scale rail. Colours
- * are *derived* from the ramp rather than restated, so a tier swatch can never
- * drift from the places it represents.
- */
-export const TIER_REPRESENTATIVE_TYPE: Record<LocationTier, LocationType> = {
-  cosmic: "world",
-  land: "region",
-  settlement: "town",
-  district: "district",
-  site: "building",
-  interior: "room",
-};
-
-export const TIER_COLORS: Record<LocationTier, string> = Object.fromEntries(
-  LOCATION_TIERS.map((tier) => [tier, LOCATION_TYPE_COLORS[TIER_REPRESENTATIVE_TYPE[tier]]]),
-) as Record<LocationTier, string>;
 
 /**
  * Whether an arbitrary value is one of the 19 location types. `LOCATION_TYPE_TIER`
@@ -198,7 +166,7 @@ export function spaceHeading(siteType: LocationType | null | undefined): string 
   return childSpaceType(siteType) === "grounds" ? "Grounds" : "Rooms";
 }
 
-/** Ladder position, for the scale rail. `null` tier sorts last. */
+/** Ladder position, for sorting places by tier. `null` tier sorts last. */
 export function tierIndex(type: LocationType): number {
   const tier = LOCATION_TYPE_TIER[type];
   return tier === null ? LOCATION_TIERS.length : LOCATION_TIERS.indexOf(tier);
@@ -234,20 +202,6 @@ export function groupByTier(locations: readonly LocationSummary[]): TierGroup[] 
   if (unplaced) groups.push({ tier: null, label: "Unplaced", locations: unplaced });
 
   return groups;
-}
-
-/**
- * The tiers actually present beneath (and including) a location, used to dim
- * rungs the DM has not authored. A region with towns but no buildings shows
- * the gap rather than pretending the ladder stops there.
- */
-export function occupiedTiers(locations: readonly LocationSummary[]): Set<LocationTier> {
-  const present = new Set<LocationTier>();
-  for (const loc of locations) {
-    const tier = tierOf(loc.location_type);
-    if (tier) present.add(tier);
-  }
-  return present;
 }
 
 /**

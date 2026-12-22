@@ -4,32 +4,13 @@
       <p class="truncate text-caption text-muted-foreground italic">
         {{ countLabel }}
       </p>
-      <div class="flex items-center gap-2">
-        <AppButton
-          v-if="!isFiltered && expanded.size > 0"
-          variant="link"
-          size="inline-xs"
-          label="Collapse all"
-          @click="$emit('collapse-all')"
-        />
-        <!--
-          Folds the whole tree column away, desktop only — the tree/pane swap
-          below `lg` already gives the tree the full screen, so there is
-          nothing to fold there. Icon-only on purpose: "Collapse" is already
-          spoken for by "Collapse all" (which closes expanded branches, not
-          the sidebar itself), so this reaches for a chevron rather than a
-          second control that would read as the same word meaning two things.
-        -->
-        <AppButton
-          class="hidden lg:inline-flex"
-          variant="ghost"
-          size="icon-xs"
-          :icon="IconChevronLeft"
-          tooltip="Collapse location tree"
-          aria-label="Collapse location tree"
-          @click="$emit('collapse-tree')"
-        />
-      </div>
+      <AppButton
+        v-if="!isFiltered && expanded.size > 0"
+        variant="link"
+        size="inline-xs"
+        label="Collapse all"
+        @click="$emit('collapse-all')"
+      />
     </div>
 
     <div class="min-h-0 flex-1 overflow-y-auto pr-1">
@@ -37,7 +18,7 @@
         v-if="isFiltered && !matches.length"
         class="py-8 text-center text-body text-muted-foreground italic"
       >
-        No locations match your filters.
+        No places match your filters.
       </p>
 
       <!--
@@ -51,7 +32,12 @@
           <AtlasTreeRow
             :row="flatRow(loc)"
             :expanded="false"
+            :window-ids="windowIds"
+            :party-place-id="partyPlaceId"
+            :drill="drill"
+            :show-expander="!drill"
             :selected="loc.id === selectedId"
+            :is-new="newIds.has(loc.id)"
             :out-of-era="isLocationOutOfEra(loc, todayYear)"
             @select="$emit('select', $event)"
             @toggle="$emit('toggle', $event)"
@@ -70,7 +56,10 @@
           <AtlasTreeRow
             :row="row"
             :expanded="expanded.has(row.loc.id)"
+            :window-ids="windowIds"
+            :party-place-id="partyPlaceId"
             :selected="row.loc.id === selectedId"
+            :is-new="newIds.has(row.loc.id)"
             :out-of-era="isLocationOutOfEra(row.loc, todayYear)"
             @select="$emit('select', $event)"
             @toggle="$emit('toggle', $event)"
@@ -85,11 +74,11 @@
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AtlasTreeRow from "@/components/locations/atlas/AtlasTreeRow.vue";
+import { useAtlasSource } from "@/composables/locations/atlasSource";
 import { isLocationOutOfEra } from "@/lib/locations/era";
 import { visibleRows } from "@/lib/locations/tree";
 import type { AtlasIndex, AtlasRow } from "@/lib/locations/tree";
 import type { LocationSummary } from "@/types/location.types";
-import { IconChevronLeft } from "@/lib/icons";
 
 const {
   index,
@@ -100,6 +89,9 @@ const {
   isFiltered,
   totalCount,
   todayYear,
+  partyPlaceId = null,
+  drill = false,
+  newIds = new Set<string>(),
 } = defineProps<{
   index: AtlasIndex;
   expanded: ReadonlySet<string>;
@@ -111,21 +103,28 @@ const {
   isFiltered: boolean;
   totalCount: number;
   todayYear: number;
+  /** The place the party is in; its row carries the "party" chip (frame 03). */
+  partyPlaceId?: string | null;
+  /** The phone list's search results: rows are thumb sized (a result has no places to drill into, flattened). */
+  drill?: boolean;
+  /** Places revealed to this reader and not yet read; their rows carry the new dot. */
+  newIds?: ReadonlySet<string>;
 }>();
 
 defineEmits<{
   select: [id: string];
   toggle: [id: string];
   "collapse-all": [];
-  "collapse-tree": [];
 }>();
+
+const windowIds = useAtlasSource().useWindowPlaceIds();
 
 const rows = computed(() => visibleRows(index, expanded));
 
 const countLabel = computed(() =>
   isFiltered
-    ? `${matches.length} of ${totalCount} locations`
-    : `${totalCount} location${totalCount === 1 ? "" : "s"}`,
+    ? `${matches.length} of ${totalCount} places`
+    : `${totalCount} place${totalCount === 1 ? "" : "s"}`,
 );
 
 /** Matches render without nesting, so depth and expansion are flattened away. */

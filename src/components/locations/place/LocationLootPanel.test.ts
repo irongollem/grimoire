@@ -74,6 +74,12 @@ describe("LocationLootPanel", () => {
     lootTablesRef.value = [lootTable()];
   });
 
+  // Bug: the Here tab's "Loot" drawer opened onto a second "Loot" heading.
+  it("names itself, unless a drawer around it already does", () => {
+    expect(mountPanel().findAll("h3").map((h) => h.text())).toEqual(["Loot"]);
+    expect(mountPanel({ bare: true }).findAll("h3")).toHaveLength(0);
+  });
+
   it("prepares a currency entry homed on the room, with no beat and no quest", async () => {
     mocks.create.mockResolvedValue({});
     const wrapper = mountPanel();

@@ -39,9 +39,31 @@ describe("SiteRoomCard", () => {
   it("chips only the facts the party has asserted true", () => {
     mocks.facts = { cleared: true, looted: false };
     const text = mountCard().text();
-    expect(text).toContain("Cleared");
-    expect(text).not.toContain("Looted");
-    expect(text).not.toContain("Explored");
+    expect(text).toContain("cleared");
+    expect(text).not.toContain("looted");
+    expect(text).not.toContain("explored");
+  });
+
+  // Frame 06: an explored room that is not cleared says so; one nobody has looked at says nothing.
+  it("chips 'not cleared' beside 'explored', and nothing for an unexplored room", () => {
+    mocks.facts = { explored: true };
+    expect(mountCard().findAll("li").map((li) => li.text())).toEqual(["explored", "not cleared"]);
+    mocks.facts = { explored: false, cleared: false };
+    expect(mountCard().find("ul").exists()).toBe(false);
+  });
+
+  it("does not call a cleared room 'not cleared'", () => {
+    mocks.facts = { explored: true, cleared: true };
+    expect(mountCard().text()).not.toContain("not cleared");
+  });
+
+  // Frame 06: with a fight staged it is the one live button; without one, Open the room stays primary.
+  it("makes Fight here live and Open the room outline only when a fight is staged", () => {
+    expect(button(mountCard(), "Open the room")!.props("variant")).toBe("primary");
+    mocks.encounters = [{ id: "e1", name: "Drowned guards", is_finished: false }];
+    const w = mountCard();
+    expect(button(w, "Fight here")!.props("variant")).toBe("live");
+    expect(button(w, "Open the room")!.props("variant")).toBe("outline");
   });
 
   it("Fight here sets up the staged encounter that has not been fought, without leaving the map", async () => {

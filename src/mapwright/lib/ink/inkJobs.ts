@@ -15,6 +15,7 @@ import { hitTown } from "@/mapwright/lib/ink/townHit";
 import { unnamedPlaces } from "@/mapwright/lib/ink/unnamedPlaces";
 import type { PlaceTarget } from "@/mapwright/lib/place/madePlace";
 import type { GrowthWatcher, TownSnapshot } from "@/mapwright/lib/town/growth";
+import { namedLandmarks, type NamedLandmark } from "@/mapwright/lib/town/landmarkNames";
 import { lockRing } from "@/mapwright/lib/town/locks";
 import type { InkScene, Quality, TextMeasurer } from "@/mapwright/lib/ink/types";
 import { cliffEdges } from "@/mapwright/lib/strokes";
@@ -44,11 +45,11 @@ export interface TownRenderJob {
   /** Null frames the town at the recipe's population. */
   view: View | null;
   /**
-   * "lock", "hit" and "cut" draw nothing: they take `lock`, what stands at `hit`, or the square `cut`, from the town
-   * the job's recipe makes. "closeup" is a picture of `view` that supersedes no drawing and is superseded by none,
+   * "lock", "hit", "cut", "landmarks" and "names" draw nothing: they take `lock`, what stands at `hit`, the square `cut`,
+   * the named landmarks standing, or the names the picture would letter, from the town the job's recipe makes. "closeup" is a picture of `view` that supersedes no drawing and is superseded by none,
    * drawn on layers of its own.
    */
-  output: "bitmap" | "png" | "closeup" | "lock" | "hit" | "cut";
+  output: "bitmap" | "png" | "closeup" | "lock" | "hit" | "cut" | "landmarks" | "names";
   lock?: { id: string; ring: Point[] };
   hit?: { point: Point; slopMetres: number };
   cut?: CutFrame;
@@ -83,11 +84,15 @@ export interface RenderResult {
   hit?: PlaceTarget | null;
   /** A "cut" job's answer. */
   cutting?: CutAnswer;
+  /** A "landmarks" job's answer: the named landmarks standing at the recipe's population. */
+  landmarks?: NamedLandmark[];
   view: View;
   t: number;
   souls: number;
   band: TownBand;
   dropped: string[];
+  /** The names lettered on the picture (`InkScene.printed`); empty for a job that draws none. */
+  printed: string[];
   counts: InkScene["counts"];
   notes: TownNote[];
   /** The water on the sheet, one set of closed rings a body, so the screen can tell where a bridge may stand. */
@@ -226,9 +231,12 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
                 pins: recipe.pins,
                 decline: options.decline,
                 cause: options.cause,
+                unlettered: options.unlettered,
               }),
             }
-          : null;
+          : job.output === "landmarks"
+            ? { landmarks: namedLandmarks(model, t) }
+            : null;
     if (asked) {
       const souls = populationAt(model, t);
       return {
@@ -238,7 +246,37 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
         souls,
         band: bandOf(souls),
         dropped: [],
+        printed: [],
         counts: { buildings: model.buildings.length, standing: 0, ops: 0 },
+        notes: model.notes,
+        water: model.water.map((body) => body.area),
+        fontsMissing,
+      };
+    }
+    const scene = (parts: { base: boolean; ink: boolean }) =>
+      buildScene({
+        model: unnamedPlaces(model, recipe.pins),
+        t,
+        view,
+        size,
+        seed: recipe.seed,
+        options,
+        measure: env.measure,
+        quality: job.quality,
+        cliffs: [...cliffEdges(recipe.strokes), ...model.crags],
+        parts,
+      });
+    if (job.output === "names") {
+      const souls = populationAt(model, t);
+      const laid = scene({ base: false, ink: false });
+      return {
+        view,
+        t,
+        souls,
+        band: bandOf(souls),
+        dropped: laid.dropped,
+        printed: laid.printed,
+        counts: laid.counts,
         notes: model.notes,
         water: model.water.map((body) => body.area),
         fontsMissing,
@@ -251,7 +289,7 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
     const drawn = [modelKey, t, view, size, ratio, job.quality ?? "final", options.hand, options.mood, options.culture, options.decline, fontsMissing];
     const next = {
       base: JSON.stringify([drawn, options.paint]),
-      ink: JSON.stringify([drawn, options.labels, options.furniture, options.units, options.pins, options.title]),
+      ink: JSON.stringify([drawn, options.labels, options.furniture, options.units, options.pins, options.title, options.unlettered]),
     };
     // A close-up is drawn beside the sheet's kept layers, which are still the sheet's afterwards.
     const closeUp = job.output === "closeup";
@@ -260,20 +298,9 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
     if (!closeUp && next.ink !== keys.ink) cache.ink = null;
 
     try {
-      const scene = buildScene({
-        model: unnamedPlaces(model, recipe.pins),
-        t,
-        view,
-        size,
-        seed: recipe.seed,
-        options,
-        measure: env.measure,
-        quality: job.quality,
-        cliffs: [...cliffEdges(recipe.strokes), ...model.crags],
-        parts: { base: !layers.base, ink: !layers.ink },
-      });
+      const drawnScene = scene({ base: !layers.base, ink: !layers.ink });
       onPhase?.("scene");
-      const picture = renderScene(scene, layers, env.makeCanvas, ratio, onPhase);
+      const picture = renderScene(drawnScene, layers, env.makeCanvas, ratio, onPhase);
       if (!closeUp) keys = next;
       const souls = populationAt(model, t);
       const made = job.output === "png" ? { png: await env.toPng(picture) } : { bitmap: await env.toBitmap(picture) };
@@ -288,8 +315,9 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
         t,
         souls,
         band: bandOf(souls),
-        dropped: scene.dropped,
-        counts: scene.counts,
+        dropped: drawnScene.dropped,
+        printed: drawnScene.printed,
+        counts: drawnScene.counts,
         notes: model.notes,
         water: model.water.map((body) => body.area),
         fontsMissing,

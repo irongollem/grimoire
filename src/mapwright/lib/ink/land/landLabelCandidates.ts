@@ -6,7 +6,7 @@
  * the placer takes it: the greater first, the older before the younger, then by id.
  */
 import { boxOf, placeSettlements } from "@/mapwright/lib/ink/land/landSettlements";
-import { hamletBoxes, hamletsIn } from "@/mapwright/lib/ink/land/landRegion";
+import { hamletBoxes, hamletFalls, hamletsIn } from "@/mapwright/lib/ink/land/landRegion";
 import {
   featureFont,
   featureRgb,
@@ -93,8 +93,9 @@ function places(draw: LandDraw, near: number, out: LandCandidate[]): void {
       weight: PLACE_WEIGHT[p.tier],
       born: p.s.born,
       text: p.s.name,
-      font: placeFont(fonts, p.tier, size),
-      rgb: p.tier === 3 ? mood.tones.rubric : hand.ink,
+      // A fallen place is lettered like the ruins: small and italic.
+      font: p.fallen ? featureFont(fonts, "mark", featureSize("mark", near)) : placeFont(fonts, p.tier, size),
+      rgb: p.fallen ? featureRgb(draw, "mark") : p.tier === 3 ? mood.tones.rubric : hand.ink,
       alpha: 0.96,
       anchor: [p.s.x, p.s.y],
       owner: `place:${p.s.id}`,
@@ -119,8 +120,9 @@ function hamlets(draw: LandDraw, near: number, out: LandCandidate[]): void {
       weight: WEIGHT.hamlet,
       born: h.born,
       text: h.name,
-      font: hamletFont(fonts, hamletSize(near)),
-      rgb: hand.ink,
+      // A fallen hamlet is lettered like the ruins: small and italic.
+      font: hamletFalls(draw, h) ? featureFont(fonts, "mark", featureSize("mark", near)) : hamletFont(fonts, hamletSize(near)),
+      rgb: hamletFalls(draw, h) ? featureRgb(draw, "mark") : hand.ink,
       alpha: 0.9,
       anchor: [h.x, h.y],
       owner: `place:${h.id}`,

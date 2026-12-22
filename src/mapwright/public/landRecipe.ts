@@ -6,6 +6,9 @@
 import { clamp } from "@/mapwright/lib/town/params";
 import {
   CULTURES,
+  DECLINES,
+  DECLINE_CAUSES,
+  DEFAULT_DECLINE,
   DEFAULT_CULTURE,
   DEFAULT_MOOD,
   DEFAULT_HAND,
@@ -15,6 +18,8 @@ import {
   SEASONS,
   WATER_KINDS,
   type Culture,
+  type Decline,
+  type DeclineCause,
   type PickedHand,
   type Mood,
   type Paint,
@@ -24,14 +29,23 @@ import {
   DEFAULT_GROWTH,
   DEFAULT_LAND_CLIMATE,
   DEFAULT_LANDMASS,
+  DEFAULT_REALMS,
+  DEFAULT_RUGGED,
+  DEFAULT_SETTLED,
+  DEFAULT_WET,
+  DEFAULT_WOODED,
   DEFAULT_ZONING,
   LAND_PIN_KINDS,
   LAND_SHEET,
+  MAX_REALMS,
+  MIN_REALMS,
   ZONINGS,
+  type LandEdit,
   type LandRecipe,
   type Zoning,
 } from "@/mapwright/public/land";
 import { isNumber, isText } from "@/mapwright/public/lockShape";
+import { parsePrinted } from "@/mapwright/public/nameKey";
 import {
   MAX_PATHS,
   MAX_PATH_POINTS,
@@ -49,13 +63,23 @@ export interface LandMapRecipe {
   culture: Culture;
   /** How realms are drawn: a way to draw, never part of the model. */
   zoning: Zoning;
+  /** How far gone the places are: a finish, never part of the model. */
+  decline: Decline;
+  /** Why it fell (`DECLINE_CAUSES`): absent is the plain decline. Kept with decline none, where it draws nothing. */
+  declineCause?: DeclineCause;
   land: LandRecipe;
+  /** A snapshot: the names lettered on the kept picture, as on a town. */
+  printed?: string[];
   /** A snapshot: the view the kept picture was drawn with, as on a town. */
   keptView?: View;
 }
 
 const MAX_SEED = 4_294_967_295;
 const MAX_PINS = 500;
+const MAX_EDITS = 500;
+const MAX_EDIT_NAME = 80;
+/** A generated id: s (settlement), p (pass) or r (ruin), then its lattice node. */
+const EDIT_ID = /^([spr])-(-?\d{1,4})-(-?\d{1,4})$/;
 /** Metres: a little beyond the sheet, so a stroke may run off its edge and a stray point cannot size a grid. */
 const MAX_LAND_COORD = 1.25 * LAND_SHEET.x1;
 /** Metres: a brush the width of a continent. */
@@ -118,6 +142,39 @@ function parsePin(v: unknown): LandPin | null {
   return { id: v.id, kind: v.kind, x: v.x, y: v.y, ...(isText(v.locationId) && { locationId: v.locationId }) };
 }
 
+/**
+ * The DM's edits, one per generated id (the first wins). Gone carries nothing else; otherwise a name is required, a
+ * settlement's tier is too, and a move must land on the sheet. Anything else drops the entry, never the recipe.
+ */
+function parseEdits(raw: unknown): LandEdit[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const edits: LandEdit[] = [];
+  for (const entry of raw) {
+    if (edits.length >= MAX_EDITS) break;
+    if (!isObject(entry) || !isText(entry.of)) continue;
+    const kind = EDIT_ID.exec(entry.of)?.[1];
+    if (!kind || seen.has(entry.of)) continue;
+    if (entry.gone === true) {
+      seen.add(entry.of);
+      edits.push({ of: entry.of, gone: true });
+      continue;
+    }
+    const name = isText(entry.name) ? entry.name.trim() : "";
+    if (name.length < 1 || name.length > MAX_EDIT_NAME) continue;
+    const tier = entry.tier;
+    if (kind === "s" && !(tier === 0 || tier === 1 || tier === 2 || tier === 3)) continue;
+    seen.add(entry.of);
+    edits.push({
+      of: entry.of,
+      name,
+      ...(kind === "s" && (tier === 0 || tier === 1 || tier === 2 || tier === 3) && { tier }),
+      ...(isLandPoint(entry.at) && { at: [entry.at[0], entry.at[1]] as Point }),
+    });
+  }
+  return edits;
+}
+
 function parseMood(raw: unknown): Mood {
   const m = isObject(raw) ? raw : {};
   return {
@@ -141,14 +198,18 @@ export function parseLandMapRecipe(raw: unknown): LandMapRecipe | null {
   const unit = (v: unknown, fallback: number) => (isNumber(v) ? clamp(v, 0, 1) : fallback);
   const climate = isObject(land.climate) ? land.climate : {};
   const keptView = parseView(raw.keptView);
+  const printed = parsePrinted(raw.printed);
   return {
     maker: "land",
+    ...(printed && { printed }),
     ...(keptView && { keptView }),
     hand: isOneOf(raw.hand, PICKED_HANDS) ? raw.hand : DEFAULT_HAND,
     paint: isOneOf(raw.paint, PAINTS) ? raw.paint : "watercolour",
     mood: parseMood(raw.mood),
     culture: isOneOf(raw.culture, CULTURES) ? raw.culture : DEFAULT_CULTURE,
     zoning: isOneOf(raw.zoning, ZONINGS) ? raw.zoning : DEFAULT_ZONING,
+    decline: isOneOf(raw.decline, DECLINES) ? raw.decline : DEFAULT_DECLINE,
+    ...(isOneOf(raw.declineCause, DECLINE_CAUSES) && { declineCause: raw.declineCause }),
     land: {
       seed: clamp(Math.trunc(land.seed), 0, MAX_SEED),
       strokes: parseStrokes(land.strokes),
@@ -160,6 +221,12 @@ export function parseLandMapRecipe(raw: unknown): LandMapRecipe | null {
         south: unit(climate.south, DEFAULT_LAND_CLIMATE.south),
       },
       growth: unit(land.growth, DEFAULT_GROWTH),
+      settled: unit(land.settled, DEFAULT_SETTLED),
+      rugged: unit(land.rugged, DEFAULT_RUGGED),
+      wet: unit(land.wet, DEFAULT_WET),
+      wooded: unit(land.wooded, DEFAULT_WOODED),
+      realms: isNumber(land.realms) ? clamp(Math.round(land.realms), MIN_REALMS, MAX_REALMS) : DEFAULT_REALMS,
+      edits: parseEdits(land.edits),
     },
   };
 }

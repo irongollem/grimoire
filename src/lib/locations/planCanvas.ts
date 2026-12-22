@@ -13,12 +13,11 @@
 import { cellFractionSize, cellRectInImageFractions, gridExtent } from "@/lib/locations/gridCalibration";
 import { waySegment } from "@/lib/locations/planSvg";
 import { doorSegment } from "@/lib/locations/doors";
-import { gridEdgeSegment } from "@/lib/map/edges";
 import { drawnRing, enclosingRing, tracePath, usableRing } from "@/lib/map/regionShape";
 import { ZONE_KIND_FILL } from "@/lib/locations/zones";
 import { isNearFirstNode } from "@/lib/map/gestures/pen";
 import { cellKey, type CellKey } from "@/types/dungeonMap.types";
-import type { DoorKind, DoorSegment, SourceEdgeKey } from "@/types/locationDoor.types";
+import type { DoorKind, DoorSegment } from "@/types/locationDoor.types";
 import type { GridCalibration } from "@/types/location.types";
 import { ZONE_KIND_LABELS, type GridPoint, type LocationMapRegion } from "@/types/locationMapRegion.types";
 
@@ -87,6 +86,8 @@ export interface SpacePaletteOptions {
    *  absent, or no entry for this space, falls back to the plain bound green
    *  a site with nothing asserted yet has always shown. */
   roomState?: ReadonlyMap<string, RoomFacts>;
+  /** The space the Atlas has lit (#1460, frames 06 and 27): a gold outline and tint over its fill, in either mode. */
+  litSpaceId?: string | null;
 }
 
 /** The three durable facts a room can carry (`location_state`'s own
@@ -204,12 +205,58 @@ export function drawSpacesPass(
       }
     }
 
+    if (opts.litSpaceId && region.space_location_id === opts.litSpaceId) drawLit(ctx, geometry, ring, cells, pointToCanvas);
+
     if (ring) {
       // A region with an outline (pen-traced, or found from the walls) always shows it, not the stepped cell
       // boundary, otherwise a diagonal or curved wall reads as a staircase of cell corners.
       drawPersistedRingOutline(ctx, pointToCanvas, ring);
     }
   }
+}
+
+const LIT_FILL = "rgba(250, 204, 21, 0.5)";
+const LIT_STROKE = "rgba(234, 179, 8, 1)";
+
+/** The lit room: gold tint and a heavier gold outline, along the drawn ring or around the cells (frame 06). */
+function drawLit(
+  ctx: CanvasRenderingContext2D,
+  geometry: RenderGeometry,
+  ring: ReadonlyArray<GridPoint> | null,
+  cells: readonly CellKey[],
+  pointToCanvas: PointToCanvas,
+): void {
+  const { calibration: cal, imageWidth: w, imageHeight: h, canvasWidth, canvasHeight } = geometry;
+  ctx.fillStyle = LIT_FILL;
+  ctx.strokeStyle = LIT_STROKE;
+  ctx.lineWidth = 4;
+  if (ring) {
+    ctx.beginPath();
+    tracePath(ctx, ring.map(pointToCanvas));
+    ctx.fill();
+    ctx.stroke();
+    return;
+  }
+  for (const key of cells) {
+    const rect = cellRectInImageFractions(key, cal, w, h);
+    ctx.fillRect(rect.x * canvasWidth, rect.y * canvasHeight, rect.w * canvasWidth, rect.h * canvasHeight);
+    ctx.strokeRect(rect.x * canvasWidth + 1, rect.y * canvasHeight + 1, rect.w * canvasWidth - 2, rect.h * canvasHeight - 2);
+  }
+}
+
+/**
+ * The lit room alone, for a plan whose Spaces layer is off: "the room this place is" must stay readable on a bare
+ * picture (#1460, frame 27), so the gold is drawn whether or not the rooms' own fills are.
+ */
+export function drawLitSpacePass(
+  ctx: CanvasRenderingContext2D,
+  geometry: RenderGeometry,
+  regions: readonly LocationMapRegion[],
+  litSpaceId: string,
+  pointToCanvas: PointToCanvas,
+): void {
+  const region = regions.find((r) => r.region_role === "space" && r.space_location_id === litSpaceId);
+  if (region) drawLit(ctx, geometry, drawnRing(region, undefined), region.cells, pointToCanvas);
 }
 
 // ── Ways pass (doors, arches, stairs) ───────────────────────────────────
@@ -276,36 +323,33 @@ export function drawWaysPass(
   }
 }
 
-/**
- * The door tool's own hover highlight (#884) — the edge a click would place
- * or cycle a door on, shown before the click lands so "forced onto the edge
- * of a room" is something the DM can see happening rather than a rule they
- * have to trust. Drawn after the ways pass, so it reads on top of a door
- * already sitting there (about to cycle) exactly as it does over bare wall
- * (about to place a new one).
- */
-export function drawDoorToolHoverPass(
+/** The way the Atlas has lit (Travel tab, frame 27): a heavier gold bar over its own, drawn even where the Ways layer is off. */
+export function drawLitWayPass(
   ctx: CanvasRenderingContext2D,
   geometry: RenderGeometry,
-  edgeKey: SourceEdgeKey,
+  way: WayLike,
   pointToCanvas: PointToCanvas,
 ): void {
   const { calibration: cal, imageWidth: w, imageHeight: h, canvasWidth } = geometry;
+  const line = doorSegment(way);
   const size = cellFractionSize(cal, w, h);
   const cellPxWidth = size ? size.cellWFrac * canvasWidth : 0;
-  if (cellPxWidth <= 0) return;
-
-  const lineWidth = Math.max(2, 0.12 * cellPxWidth);
-  const seg = waySegment(gridEdgeSegment(edgeKey), 0.02);
+  if (!line || cellPxWidth <= 0) return;
+  const seg = waySegment(line, 0.05);
   const p1 = pointToCanvas([seg.x1, seg.y1]);
   const p2 = pointToCanvas([seg.x2, seg.y2]);
-
-  ctx.strokeStyle = "rgba(96, 165, 250, 0.9)";
-  ctx.lineWidth = lineWidth;
+  ctx.strokeStyle = LIT_STROKE;
+  ctx.lineWidth = Math.max(3, 0.16 * cellPxWidth);
   ctx.lineCap = "round";
   ctx.beginPath();
   ctx.moveTo(p1.x, p1.y);
   ctx.lineTo(p2.x, p2.y);
+  ctx.stroke();
+  ctx.lineCap = "butt";
+  // A door is a few pixels across on a zoomed-out plan: a ring round it is what the eye finds.
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc((p1.x + p2.x) / 2, (p1.y + p2.y) / 2, Math.max(10, cellPxWidth * 0.9), 0, Math.PI * 2);
   ctx.stroke();
 }
 

@@ -309,3 +309,24 @@ describe("useTownPreview's look back", () => {
     expect(job().options).toMatchObject({ cause: "frost" });
   });
 });
+
+describe("useTownPreview and the child places", () => {
+  it("leaves their names off every drawing, the kept one included (bug: a hidden place named on the players' picture)", () => {
+    let preview!: ReturnType<typeof useTownPreview>;
+    mount(
+      defineComponent({
+        setup() {
+          preview = useTownPreview(() => null, () => ["Market Hall"]);
+          return () => h("div");
+        },
+      }),
+    );
+    preview.open(recipe, { name: "Ashby", units: "feet" });
+    void preview.png();
+    const asked = ink.calls.map((call) => (call.job as unknown as { output: string; options: { unlettered: string[] } }));
+    expect(asked.map((job) => [job.output, job.options.unlettered])).toEqual([
+      ["bitmap", ["Market Hall"]],
+      ["png", ["Market Hall"]],
+    ]);
+  });
+});

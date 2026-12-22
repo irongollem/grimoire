@@ -41,11 +41,46 @@ export interface LandRecipe extends RecipeCore<LandStrokeKind, LandPinKind> {
    * It never reaches the terrain. Default 1 (fully grown).
    */
   growth: number;
+  /** 0..1: how many people live on it, from empty to crowded. Default 0.5. */
+  settled: number;
+  /** 0..1: how mountainous the ground is, from rolling to mountainous. Default 0.5. */
+  rugged: number;
+  /** 0..1: how much water falls on it, from dry to rivers and lakes. Default 0.5. */
+  wet: number;
+  /** 0..1: how much of it is wood, from open to forest. Default 0.5. */
+  wooded: number;
+  /** How many realms at most hold it, an integer from MIN_REALMS to MAX_REALMS. Default DEFAULT_REALMS. */
+  realms: number;
+  /** What the DM changed on the generated places, kept by id (the recipe is stored, never the picture). Default none. */
+  edits: LandEdit[];
+}
+
+/**
+ * A change the DM made to something the generator placed: a settlement, a pass or a ruin. `of` is the generated id
+ * (`s-<ix>-<iy>` settlement, `p-<ix>-<iy>` pass, `r-<ix>-<iy>` ruin, by lattice node).
+ */
+export interface LandEdit {
+  of: string;
+  /** Removed; an entry that is gone carries nothing else. */
+  gone?: true;
+  /** The name at the moment of the edit, or the new one; present unless gone. */
+  name?: string;
+  /** Settlements only; present unless gone. */
+  tier?: 0 | 1 | 2 | 3;
+  /** Only when moved. */
+  at?: Point;
 }
 
 export const DEFAULT_LANDMASS = 0.5;
 export const DEFAULT_BROKEN = 0.5;
 export const DEFAULT_GROWTH = 1;
+export const DEFAULT_SETTLED = 0.5;
+export const DEFAULT_RUGGED = 0.5;
+export const DEFAULT_WET = 0.5;
+export const DEFAULT_WOODED = 0.5;
+export const DEFAULT_REALMS = 3;
+export const MIN_REALMS = 1;
+export const MAX_REALMS = 5;
 
 /** Biomes the ground colour and the stamps come from (frame 10). Indexed by LandGrid.biome. */
 export const BIOMES = ["ice", "tundra", "taiga", "grass", "steppe", "sand", "savanna", "jungle"] as const;
@@ -201,6 +236,8 @@ export interface LandPass {
   y: number;
   pin?: string;
   name?: string;
+  /** The id a DM's edit names it by, carried only by an edited one (`p-<ix>-<iy>` / `r-<ix>-<iy>`): an unedited one derives it from where it stands. */
+  of?: string;
 }
 
 /** A ruin: a settlement the pin says has fallen. Drawn as a ruin at every year. */
@@ -209,6 +246,8 @@ export interface LandRuin {
   y: number;
   pin?: string;
   name?: string;
+  /** The id a DM's edit names it by, carried only by an edited one (`p-<ix>-<iy>` / `r-<ix>-<iy>`): an unedited one derives it from where it stands. */
+  of?: string;
 }
 
 /**

@@ -78,7 +78,7 @@ export function driftAt(pen: Pen, brush: Brush, seed: number, mood: MoodSpec, cx
 }
 
 /** Drifts as discs in the ink layer: the hummocks of scrub's place, tufts along a drifted road. Each triple is x, y, r. */
-export function driftDiscs(input: DrawInput, sink: OpSink, xyr: readonly number[], alpha = 0.95): void {
+export function driftDiscs(input: Pick<DrawInput, "sheet" | "mood">, sink: OpSink, xyr: readonly number[], alpha = 0.95): void {
   const { sheet, mood } = input;
   if (!xyr.length) return;
   const out = [...xyr];

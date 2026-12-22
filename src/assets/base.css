@@ -165,6 +165,14 @@ input[type="number"] {
   right: var(--dock-right);
 }
 
+/* What the fixed DM bottom bar takes from the bottom of the screen: its measured
+   height, safe area included (DmBottomNav publishes `--bar-nav-height`), with a
+   generous guess until it has been measured. Everything that clears the bar
+   reads this, so nothing restates the bar's size. */
+:root {
+  --bar-nav-room: var(--bar-nav-height, calc(4.5rem + env(safe-area-inset-bottom)));
+}
+
 /* ─────────────────────────────────────────────────────────────────────────────
    The sound deck reserves its bottom edge (#1136)
    The docked deck (SoundDeck.vue) publishes how tall it is as `--dock-bottom`
@@ -172,8 +180,7 @@ input[type="number"] {
    builder). On a desktop it sits in the page's flow under <main>, so only the
    fixed layers that hug the viewport's bottom edge need it: they add it to
    their own offset (`bottom-[calc(1.25rem+var(--dock-bottom,0px))]`), the phone
-   layers on top of the bottom bar (about 4.5rem; the folded phone deck sits on
-   its measured `--bar-nav-height`). The page itself needs nothing but the
+   layers on top of the bottom bar (`--bar-nav-room`). The page itself needs nothing but the
    phone, where <main> adds it to its bar padding. A new fixed bottom-anchored
    layer does the same, so the deck is never covered.
 ───────────────────────────────────────────────────────────────────────────── */

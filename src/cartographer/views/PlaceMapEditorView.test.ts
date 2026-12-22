@@ -4,7 +4,6 @@ import { ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import PlaceMapEditorView from "./PlaceMapEditorView.vue";
 import { useAppUiStore } from "@/stores/ui/app";
-import { useLocationsUiStore } from "@/stores/ui/locations";
 import type { Location } from "@/types/location.types";
 
 const mocks = vi.hoisted(() => ({
@@ -45,12 +44,11 @@ beforeEach(() => {
   mocks.replace.mockReset();
 });
 
-// #1125 decision 4: the editor is full screen, comes back to the place's Map tab, and `?layer=` picks the start.
+// #1125 decision 4: the editor is full screen, comes back to the place in the Atlas, and `?layer=` picks the start.
 describe("PlaceMapEditorView", () => {
-  it("sends the back link to the place in the Atlas, and the Atlas to its Map tab", () => {
+  it("sends the back link to the place in the Atlas", () => {
     const w = mountView();
     expect(w.findComponent({ name: "SiteMapEditor" }).props("backTo")).toBe("/locations?at=ash");
-    expect(useLocationsUiStore().locationsPaneMode).toBe("map");
   });
 
   // Bug: a site opened from outside the active campaign listed no spaces.
@@ -87,14 +85,13 @@ describe("PlaceMapEditorView", () => {
     expect(mocks.replace).not.toHaveBeenCalled();
   });
 
-  // The Atlas Map tab has the tools now; an old link must land there, not on an editor with nothing under it.
-  it("sends a place that is neither a site nor a battle map to its Map tab, replacing the entry", () => {
+  // The Atlas map has the tools now; an old link must land there, not on an editor with nothing under it.
+  it("sends a place that is neither a site nor a battle map to the Atlas, replacing the entry", () => {
     mocks.location = place({ location_type: "city", is_battle_map: false });
     mocks.query = { layer: "pins" };
     const w = mountView();
     expect(w.findComponent({ name: "SiteMapEditor" }).exists()).toBe(false);
     expect(mocks.replace).toHaveBeenCalledWith("/locations?at=ash");
-    expect(useLocationsUiStore().locationsPaneMode).toBe("map");
   });
 
   it("shows no editor while the place is still loading, nor for a place that is gone", async () => {

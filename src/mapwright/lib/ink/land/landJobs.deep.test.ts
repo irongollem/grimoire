@@ -223,3 +223,13 @@ describe("the queue with lands", () => {
     send.dispose();
   });
 });
+
+describe("the land runner and the names to leave off", () => {
+  it("redraws the ink when they change (bug: Keep composes the lettering already drawn)", async () => {
+    const { run, latest } = harness();
+    await run(job());
+    const before = latest().ink;
+    await run(job({ options: { ...landOptions(), unlettered: ["Ashford"] } }));
+    expect(latest().ink).not.toBe(before);
+  });
+});

@@ -13,6 +13,7 @@ const scene: InkScene = {
   images: { fade: picture, grain: picture },
   placed: [],
   dropped: [],
+  printed: [],
   counts: { buildings: 0, standing: 0, ops: 0 },
 };
 

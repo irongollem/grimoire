@@ -73,7 +73,7 @@ The grid it sets automatically is a first guess: the AI can shrink or grow it a 
 
 ### Styling a site's own Drawing
 
-A site's map editor (**Edit map** on its Map tab; see [Sites: Maps, Rooms & Running a Dungeon](#sites-maps-rooms-running-a-dungeon)) has its own **Style it with AI** entry in its Map menu. It works the same way, with two differences:
+A site's map editor (**Edit map** in the Atlas; see [Sites: Maps, Rooms & Running a Dungeon](#sites-maps-rooms-running-a-dungeon)) has its own **Style it with AI** entry in its Map menu. It works the same way, with two differences:
 
 - There's no location picker: the target is always the site you're already in, so the result button reads **Use as the base image**.
 - Saving asks first, plainly: the styled render replaces the site's base image, and its Drawing (the Cartographer map you were just editing) is set aside rather than deleted. It stays in your Cartographer, ready to reopen, so you can draw fixes on top of the new base image and style again, as many times as you like.

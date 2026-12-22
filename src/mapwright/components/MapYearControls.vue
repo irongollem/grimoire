@@ -11,8 +11,7 @@
     </div>
 
     <ChoiceRow :row="growthRow" :disabled="disabled" />
-    <ChoiceRow :row="declineRow" :disabled="disabled" />
-    <ChoiceRow v-if="recipe.decline !== 'none'" :row="causeRow" :disabled="disabled" />
+    <DeclineRows :decline="recipe.decline" :cause="recipe.declineCause" :disabled="disabled" @decline="(decline) => emit('restyle', { decline })" @cause="(declineCause) => emit('restyle', { declineCause })" />
     <template v-if="recipe.decline !== 'none'">
       <p v-if="year !== null && year < timeline.since" class="text-caption text-muted-foreground">
         Not yet {{ recipe.decline }} in {{ year }} (from {{ timeline.since }}).
@@ -29,11 +28,11 @@
 /** The year on the map (#1456, decision 5): look back along the town's growth, and say when it began to fall. */
 import { computed, ref, watch } from "vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
-import ChoiceRow, { choiceOptions, type Choice } from "@/mapwright/components/ChoiceRow.vue";
+import ChoiceRow, { type Choice } from "@/mapwright/components/ChoiceRow.vue";
+import DeclineRows from "@/mapwright/components/DeclineRows.vue";
 import YearSlider from "@/mapwright/components/YearSlider.vue";
 import type { RecipeFinish } from "@/mapwright/composables/useTownPreview";
 import { GROWTHS, MAX_YEAR, soulsSaid, type Growth, type Timeline } from "@/mapwright/lib/townYears";
-import { DECLINE_CAUSES, DECLINES, type Decline, type DeclineCause } from "@/mapwright/public/ink";
 import type { PlaceRecipe } from "@/mapwright/public/placeRecipe";
 
 const { recipe, timeline, year, souls, disabled = false } = defineProps<{
@@ -112,24 +111,4 @@ const growthRow = computed<Choice>(() => ({
   options: GROWTHS.map((value) => ({ value, label: GROWTH_LABELS[value] })),
   pick: (value: string) => emit("restyle", { growth: value as Growth }),
 }));
-
-const declineRow = computed<Choice>(() => ({
-  label: "Decline",
-  square: true,
-  value: recipe.decline,
-  options: DECLINES.map((value) => ({ value, label: value.charAt(0).toUpperCase() + value.slice(1) })),
-  pick: (value: string) => emit("restyle", { decline: value as Decline }),
-}));
-
-/** Why it fell, which only a place in decline has; "None" leaves the field out of the recipe. */
-const causeRow = computed<Choice>(() => {
-  const options = choiceOptions(["none", ...DECLINE_CAUSES]);
-  return {
-    label: "Cause",
-    square: options.length > 3,
-    value: recipe.declineCause ?? "none",
-    options,
-    pick: (value: string) => emit("restyle", { declineCause: value === "none" ? undefined : (value as DeclineCause) }),
-  };
-});
 </script>

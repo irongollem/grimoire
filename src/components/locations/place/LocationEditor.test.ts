@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { flushPromises, shallowMount } from "@vue/test-utils";
 import { reactive, ref } from "vue";
 import LocationEditor from "./LocationEditor.vue";
-import type { Location } from "@/types/location.types";
+import type { Location, LocationType } from "@/types/location.types";
 
 /**
  * #596: a brand-new location used to be forced into the active campaign at
@@ -26,7 +26,7 @@ const allLocationsRef = ref<Partial<Location>[]>([]);
 // store through Pinia's storeToRefs, which only picks up properties that are
 // themselves refs/reactive — a plain getter is invisible to it.
 vi.mock("@/stores/campaign", () => ({
-  useCampaignStore: () => reactive({ activeCampaignId }),
+  useCampaignStore: () => reactive({ activeCampaignId, activeCampaign: ref(null) }),
 }));
 vi.mock("vue-router", () => ({
   useRoute: () => ({ query: mocks.query.value }),
@@ -43,6 +43,20 @@ vi.mock("@/composables/notes/useEntityMentionItems", () => ({
   useEntityMentionItems: () => ({ mentionItems: ref([]) }),
 }));
 
+const ui = vi.hoisted(() => ({ wide: true }));
+vi.mock("@/stores/ui/locations", async () => {
+  const { reactive } = await import("vue");
+  const store = reactive({ atlasWritingWide: ui.wide });
+  return { useLocationsUiStore: () => store };
+});
+// The picture controller has its own tests; what matters here is where a picture it delivers ends up.
+vi.mock("@/composables/locations/usePlaceArt", () => ({
+  usePlaceArt: (source: { save: (id: string | null, url: string | null) => void }) => {
+    mocks.art.save = source.save;
+    return {};
+  },
+}));
+
 const canCreate = ref(true);
 vi.mock("@/composables/billing/useQuota", () => ({ useQuota: () => ({ canCreate }) }));
 
@@ -52,6 +66,7 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn().mockResolvedValue({ id: "existing-location" }),
   del: vi.fn().mockResolvedValue(undefined),
   confirm: vi.fn().mockResolvedValue(true),
+  art: { save: (_id: string | null, _url: string | null) => {} },
   query: { value: { edit: "true", tab: "details" } as Record<string, string> },
 }));
 vi.mock("@/composables/locations/useLocations", () => ({
@@ -63,8 +78,12 @@ vi.mock("@/composables/locations/useLocations", () => ({
 }));
 
 const stubs = {
-  EntityEditorActionBar: true,
-  EntityImageBlock: true,
+  AtlasPictureSquare: true,
+  AtlasPictureActions: true,
+  LocationEditorFacts: false,
+  AutosaveStatus: true,
+  TabBar: true,
+  DmNoteBox: true,
   RichTextEditor: true,
   TagInput: true,
   EntityCombobox: true,
@@ -79,9 +98,15 @@ const stubs = {
   PaywallModal: true,
 };
 
-function mountEditor(location: Location | null = null) {
-  return shallowMount(LocationEditor, { props: { location }, global: { stubs } });
+function mountEditor(location: Location | null = null, inCard = false, initialType?: LocationType, fullScreen = false) {
+  return shallowMount(LocationEditor, { props: { location, inCard, initialType, fullScreen }, global: { stubs } });
 }
+
+/** The editor's own buttons, by what they say. */
+function button(wrapper: ReturnType<typeof mountEditor>, label: string) {
+  return wrapper.findAllComponents({ name: "AppButton" }).find((b) => b.props("label") === label);
+}
+const press = (wrapper: ReturnType<typeof mountEditor>, label: string) => button(wrapper, label)!.vm.$emit("click");
 
 describe("LocationEditor scope default", () => {
   beforeEach(() => {
@@ -127,6 +152,31 @@ describe("LocationEditor scope default", () => {
 // Nadia, 23 Sep 2026: a free DM at the 10-location cap reached this editor from
 // a path that never checked the quota, filled in a place, and got a bare
 // `quota_exceeded` on save — which read as a bug. The cap must say what it is.
+describe("LocationEditor preset type", () => {
+  type Vm = { name: string; draft: { locationType: string }; save: () => Promise<void> };
+  beforeEach(() => {
+    canCreate.value = true;
+    mocks.create.mockReset().mockResolvedValue({ id: "new-location" });
+  });
+
+  // Bug: the Atlas's chosen type dropped, so a store arrived as "other".
+  it("starts a new place on the type it was opened with", async () => {
+    const vm = mountEditor(null, false, "store").vm as unknown as Vm;
+    vm.name = "The Rusty Nail";
+    await vm.save();
+    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ location_type: "store" }));
+  });
+
+  // Bug: the preset re-applied over a type the DM changed afterwards.
+  it("keeps the type the DM picks afterwards", async () => {
+    const wrapper = mountEditor(null, false, "store");
+    const vm = wrapper.vm as unknown as Vm;
+    vm.draft.locationType = "tavern";
+    await wrapper.setProps({ initialType: "store" as LocationType });
+    expect(vm.draft.locationType).toBe("tavern");
+  });
+});
+
 describe("LocationEditor at the free-tier cap", () => {
   beforeEach(() => {
     activeCampaignId.value = "campaign-1";
@@ -181,7 +231,7 @@ describe("LocationEditor autosave", () => {
     map_pins: [{ child_location_id: "x" }],
   } as unknown as Location;
 
-  type Vm = { name: string; description: string; tags: string[] };
+  type Vm = { name: string; description: string; draft: { tags: string[] } };
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -197,13 +247,10 @@ describe("LocationEditor autosave", () => {
     await flushPromises();
   }
 
-  function barProp(wrapper: ReturnType<typeof mountEditor>, key: string) {
-    return wrapper.findComponent({ name: "EntityEditorActionBar" }).props(key as never);
-  }
 
   it("saves after the debounce with only record fields and does not navigate", async () => {
     const wrapper = mountEditor(existing);
-    await edit(wrapper, (vm) => { vm.tags = ["ruin"]; });
+    await edit(wrapper, (vm) => { vm.draft.tags = ["ruin"]; });
     expect(mocks.update).toHaveBeenCalledOnce();
     const sent = mocks.update.mock.calls[0]![0].update as Record<string, unknown>;
     expect(sent.tags).toEqual(["ruin"]);
@@ -217,7 +264,7 @@ describe("LocationEditor autosave", () => {
 
   it("sends only the columns that changed, not untouched fields", async () => {
     const wrapper = mountEditor(existing);
-    await edit(wrapper, (vm) => { vm.tags = ["ruin"]; });
+    await edit(wrapper, (vm) => { vm.draft.tags = ["ruin"]; });
     expect(mocks.update.mock.calls[0]![0].update).toEqual({ tags: ["ruin"] });
   });
 
@@ -225,12 +272,12 @@ describe("LocationEditor autosave", () => {
     const wrapper = mountEditor(existing);
     await edit(wrapper, (vm) => { vm.name = "  "; });
     expect(mocks.update).not.toHaveBeenCalled();
-    expect(barProp(wrapper, "autosave")).toMatchObject({ status: "paused" });
+    expect(wrapper.findComponent({ name: "AutosaveStatus" }).props("status")).toBe("paused");
   });
 
   it("marks provenance edited only when the content changed", async () => {
     const wrapper = mountEditor(existing);
-    await edit(wrapper, (vm) => { vm.tags = ["ruin"]; });
+    await edit(wrapper, (vm) => { vm.draft.tags = ["ruin"]; });
     expect(mocks.update.mock.calls[0]![0].update).not.toHaveProperty("ai_provenance");
 
     await edit(wrapper, (vm) => { vm.description = "New walls"; });
@@ -261,7 +308,7 @@ describe("LocationEditor autosave", () => {
 
   it("Done leaves edit mode and stays on the place", async () => {
     const wrapper = mountEditor(existing);
-    wrapper.findComponent({ name: "EntityEditorActionBar" }).vm.$emit("cancel");
+    press(wrapper, "Done");
     await flushPromises();
     expect(mocks.push).toHaveBeenCalledWith({ query: { tab: "details" } });
   });
@@ -271,7 +318,7 @@ describe("LocationEditor autosave", () => {
 // cancelled new place goes back to where it was opened from, and a delete goes
 // to the parent (or the bare Atlas).
 describe("LocationEditor create, cancel and delete", () => {
-  type Vm = { name: string; audioTheme: string | null; npcOwnerId: string; playerSummary: string; save: () => Promise<void> };
+  type Vm = { name: string; draft: { audioTheme: string | null; npcOwnerId: string; playerSummary: string }; save: () => Promise<void> };
   beforeEach(() => {
     canCreate.value = true;
     activeCampaignId.value = "campaign-1";
@@ -292,9 +339,9 @@ describe("LocationEditor create, cancel and delete", () => {
   it("trims the name, turns blanks into nulls, and lands on the new place", async () => {
     const vm = mountEditor(null).vm as unknown as Vm;
     vm.name = "  Tower of the Moon  ";
-    vm.audioTheme = "   ";
-    vm.npcOwnerId = "";
-    vm.playerSummary = "";
+    vm.draft.audioTheme = "   ";
+    vm.draft.npcOwnerId = "";
+    vm.draft.playerSummary = "";
     await vm.save();
     expect(mocks.create).toHaveBeenCalledWith(
       expect.objectContaining({ name: "Tower of the Moon", audio_theme: null, npc_owner_id: null, player_summary: null }),
@@ -305,7 +352,7 @@ describe("LocationEditor create, cancel and delete", () => {
   it("keeps the ambient theme a DM typed, trimmed", async () => {
     const vm = mountEditor(null).vm as unknown as Vm;
     vm.name = "Tower";
-    vm.audioTheme = "  windswept ";
+    vm.draft.audioTheme = "  windswept ";
     await vm.save();
     expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ audio_theme: "windswept" }));
   });
@@ -323,13 +370,13 @@ describe("LocationEditor create, cancel and delete", () => {
   it("Cancel on a new place returns to the parent it was opened from, or the bare Atlas", async () => {
     mocks.query.value = { parent: "site-9" };
     const withParent = mountEditor(null);
-    withParent.findComponent({ name: "EntityEditorActionBar" }).vm.$emit("cancel");
+    press(withParent, "Cancel");
     await flushPromises();
     expect(mocks.push).toHaveBeenLastCalledWith("/locations?at=site-9");
 
     mocks.query.value = {};
     const bare = mountEditor(null);
-    bare.findComponent({ name: "EntityEditorActionBar" }).vm.$emit("cancel");
+    press(bare, "Cancel");
     await flushPromises();
     expect(mocks.push).toHaveBeenLastCalledWith("/locations");
   });
@@ -337,7 +384,7 @@ describe("LocationEditor create, cancel and delete", () => {
   it("does not delete when the DM declines the confirmation", async () => {
     mocks.confirm.mockResolvedValue(false);
     const existing = { id: "loc1", campaign_id: "campaign-1", name: "Keep", parent_id: "p1" } as Location;
-    mountEditor(existing).findComponent({ name: "EntityEditorActionBar" }).vm.$emit("delete");
+    press(mountEditor(existing), "Delete place");
     await flushPromises();
     expect(mocks.del).not.toHaveBeenCalled();
     expect(mocks.push).not.toHaveBeenCalled();
@@ -345,13 +392,13 @@ describe("LocationEditor create, cancel and delete", () => {
 
   it("deletes, then goes to the parent place, or to the Atlas for a top-level one", async () => {
     const child = { id: "loc1", campaign_id: "campaign-1", name: "Keep", parent_id: "p1" } as Location;
-    mountEditor(child).findComponent({ name: "EntityEditorActionBar" }).vm.$emit("delete");
+    press(mountEditor(child), "Delete place");
     await flushPromises();
     expect(mocks.del).toHaveBeenCalledWith("loc1");
     expect(mocks.push).toHaveBeenLastCalledWith("/locations?at=p1");
 
     const top = { id: "loc2", campaign_id: "campaign-1", name: "World", parent_id: null } as Location;
-    mountEditor(top).findComponent({ name: "EntityEditorActionBar" }).vm.$emit("delete");
+    press(mountEditor(top), "Delete place");
     await flushPromises();
     expect(mocks.push).toHaveBeenLastCalledWith("/locations");
   });
@@ -359,7 +406,7 @@ describe("LocationEditor create, cancel and delete", () => {
   it("stays on the place when the delete fails", async () => {
     mocks.del.mockRejectedValueOnce(new Error("no"));
     const existing = { id: "loc1", campaign_id: "campaign-1", name: "Keep", parent_id: "p1" } as Location;
-    mountEditor(existing).findComponent({ name: "EntityEditorActionBar" }).vm.$emit("delete");
+    press(mountEditor(existing), "Delete place");
     await flushPromises();
     expect(mocks.push).not.toHaveBeenCalled();
   });
@@ -381,8 +428,8 @@ describe("LocationEditor Done with edits that did not save (#958)", () => {
   async function doneAfterFailedEdit() {
     mocks.update.mockRejectedValue(new Error("offline"));
     const wrapper = mountEditor(existing);
-    (wrapper.vm as unknown as { tags: string[] }).tags = ["ruin"];
-    wrapper.findComponent({ name: "EntityEditorActionBar" }).vm.$emit("cancel");
+    (wrapper.vm as unknown as { draft: { tags: string[] } }).draft.tags = ["ruin"];
+    press(wrapper, "Done");
     await vi.advanceTimersByTimeAsync(2100);
     await flushPromises();
   }
@@ -402,7 +449,7 @@ describe("LocationEditor Done with edits that did not save (#958)", () => {
 
   it("does not ask when nothing was edited", async () => {
     const wrapper = mountEditor(existing);
-    wrapper.findComponent({ name: "EntityEditorActionBar" }).vm.$emit("cancel");
+    press(wrapper, "Done");
     await flushPromises();
     expect(mocks.update).not.toHaveBeenCalled();
     expect(mocks.confirm).not.toHaveBeenCalled();
@@ -441,5 +488,134 @@ describe("LocationEditor level assignment", () => {
   it("does not offer it for a place with no parent, or a place not created yet", () => {
     expect(mountEditor(level({ parent_id: null })).findComponent({ name: "SiteLevelAssignment" }).exists()).toBe(false);
     expect(mountEditor(null).findComponent({ name: "SiteLevelAssignment" }).exists()).toBe(false);
+  });
+});
+
+describe("LocationEditor writing card (#1460, frame 04)", () => {
+  const existing = { id: "loc1", campaign_id: "campaign-1", name: "Keep", location_type: "other", tags: [] } as unknown as Location;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    canCreate.value = true;
+    mocks.update.mockClear();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  // Bug: a tab drawn with v-if unmounts the other half, losing a half-typed field, a tag box or a picker.
+  it("keeps both halves mounted when switching Writing and Facts", async () => {
+    const wrapper = mountEditor(existing);
+    const hidden = (name: string) => wrapper.get(name).attributes("style")?.includes("display: none") ?? false;
+    const facts = () => wrapper.findComponent({ name: "LocationEditorFacts" });
+    const description = () => wrapper.findComponent({ name: "RichTextEditor" });
+    const before = facts().element;
+    expect(description().exists()).toBe(true);
+    expect(hidden("[data-testid='editor-writing']")).toBe(false);
+
+    wrapper.findComponent({ name: "TabBar" }).vm.$emit("update:modelValue", "facts");
+    await wrapper.vm.$nextTick();
+    expect(hidden("[data-testid='editor-writing']")).toBe(true);
+    expect(description().exists()).toBe(true);
+    expect(facts().element).toBe(before);
+  });
+
+  // Bug: a new place offering Done (and no Create) leaves it impossible to save.
+  it("offers Create and Cancel on a new place, Done on an existing one", () => {
+    const fresh = mountEditor(null);
+    expect(button(fresh, "Create")).toBeDefined();
+    expect(button(fresh, "Done")).toBeUndefined();
+    expect(button(fresh, "Delete place")).toBeUndefined();
+    const old = mountEditor(existing);
+    expect(button(old, "Done")).toBeDefined();
+    expect(button(old, "Create")).toBeUndefined();
+  });
+
+  // Bug: the old Atlas mounts its own note box under the editor, so a second one here shows the note twice.
+  it("carries the DM note only as the details card", () => {
+    expect(mountEditor(existing).findComponent({ name: "DmNoteBox" }).exists()).toBe(false);
+    expect(mountEditor(existing, true).findComponent({ name: "DmNoteBox" }).exists()).toBe(true);
+    expect(mountEditor(null, true).findComponent({ name: "DmNoteBox" }).exists()).toBe(false);
+  });
+
+  it("puts a new picture of this place into the draft, so autosave writes it", async () => {
+    mountEditor(existing);
+    mocks.art.save("loc1", "https://cdn.example.invalid/new.webp");
+    await vi.advanceTimersByTimeAsync(2100);
+    await flushPromises();
+    expect(mocks.update).toHaveBeenCalledOnce();
+    expect(mocks.update.mock.calls[0]![0]).toEqual({ id: "loc1", update: { image_url: "https://cdn.example.invalid/new.webp" } });
+  });
+
+  // Bug: a generation started on one place and finished after the DM left it lands on whatever is open now.
+  it("writes a late picture to the place it was made for, never to the one open now", async () => {
+    const wrapper = mountEditor(existing);
+    const save = mocks.art.save;
+    await wrapper.setProps({ location: { ...existing, id: "loc2", name: "Elsewhere" } as Location });
+    save("loc1", "https://cdn.example.invalid/late.webp");
+    await vi.advanceTimersByTimeAsync(2100);
+    expect(mocks.update.mock.calls.map((c) => c[0])).toEqual([{ id: "loc1", update: { image_url: "https://cdn.example.invalid/late.webp" } }]);
+  });
+
+  it("still writes a picture that arrives after the editor closed", async () => {
+    const wrapper = mountEditor(existing);
+    const save = mocks.art.save;
+    wrapper.unmount();
+    save("loc1", "https://cdn.example.invalid/late.webp");
+    expect(mocks.update).toHaveBeenCalledWith({ id: "loc1", update: { image_url: "https://cdn.example.invalid/late.webp" } });
+  });
+});
+
+// The phone's writing screen (README: "writing is a full screen editor"): Back, the name, Done.
+describe("LocationEditor as the phone's full screen", () => {
+  const existing = { id: "loc1", campaign_id: "campaign-1", name: "Keep", location_type: "other", tags: [] } as unknown as Location;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    mocks.update.mockReset();
+    mocks.push.mockClear();
+    mocks.confirm.mockReset();
+    mocks.query.value = { edit: "true", tab: "details" };
+  });
+  afterEach(() => vi.useRealTimers());
+
+  // Bug: a Back that only pops the route, dropping edits still waiting for the autosave.
+  it.each(["Back", "Done"])("%s saves what is waiting, then leaves edit mode", async (label) => {
+    mocks.update.mockResolvedValue({ id: "loc1" });
+    // The refetch that clears "unsaved" never comes in a unit test, so the leave is the confirmed one.
+    mocks.confirm.mockResolvedValue(true);
+    const wrapper = mountEditor(existing, true, undefined, true);
+    (wrapper.vm as unknown as { draft: { tags: string[] } }).draft.tags = ["ruin"];
+    await wrapper.vm.$nextTick();
+    press(wrapper, label);
+    await vi.advanceTimersByTimeAsync(2100);
+    await flushPromises();
+    expect(mocks.update).toHaveBeenCalled();
+    expect(mocks.push).toHaveBeenCalledWith({ query: { tab: "details" } });
+  });
+
+  // Bug: both rows drawn, so the desk's Done sits under the screen's own Done.
+  it("has its own top row and not the card's breadcrumb or action row", () => {
+    const screen = mountEditor(existing, true, undefined, true);
+    expect(screen.find("[data-testid=writing-bar]").exists()).toBe(true);
+    expect(button(screen, "Back")).toBeDefined();
+    expect(button(screen, "Wider")).toBeUndefined();
+    const card = mountEditor(existing, true);
+    expect(card.find("[data-testid=writing-bar]").exists()).toBe(false);
+    expect(button(card, "Back")).toBeUndefined();
+  });
+
+  // Bug: the breadcrumb under the top row, so a phone gets two ways to say where it is and loses the height.
+  it("leaves the ancestor breadcrumb to the card", () => {
+    allLocationsRef.value = [{ id: "p1", name: "Brightwater", parent_id: null }];
+    const child = { ...existing, parent_id: "p1" } as Location;
+    expect(mountEditor(child, true).text()).toContain("Brightwater");
+    expect(mountEditor(child, true, undefined, true).text()).not.toContain("Brightwater");
+    allLocationsRef.value = [];
+  });
+
+  it("names the place in the top row as it is typed", async () => {
+    const wrapper = mountEditor(existing, true, undefined, true);
+    (wrapper.vm as unknown as { name: string }).name = "The Keep";
+    await wrapper.vm.$nextTick();
+    expect(wrapper.get("[data-testid=writing-bar]").text()).toContain("The Keep");
   });
 });

@@ -10,6 +10,7 @@
  * The courses are found on the base land and drawn through the same warp as every other line (regionShape.ts), so a
  * brook meets the river, the shore and the coast where they are drawn.
  */
+import { NEUTRAL_DIALS, type Dials } from "@/mapwright/lib/land/params";
 import { BROOKS_FLOOR, BROOKS_FULL, BROOKS_WIDTH, densityAt } from "@/mapwright/lib/land/detailParams";
 import { drawnGrid } from "@/mapwright/lib/land/drawnGrid";
 import { heightAt } from "@/mapwright/lib/land/grid";
@@ -79,10 +80,10 @@ function waterOf(grid: LandGrid, rivers: readonly LandRiver[]): Int32Array {
   return water;
 }
 
-function basinOf(grid: LandGrid, rivers: readonly LandRiver[], seed: Seed): Basin {
+function basinOf(grid: LandGrid, rivers: readonly LandRiver[], seed: Seed, dials: Dials = NEUTRAL_DIALS): Basin {
   let basin = basins.get(grid);
   if (!basin) {
-    const drainage = drain(grid, seed);
+    const drainage = drain(grid, seed, dials);
     basin = { drainage, water: waterOf(grid, rivers), byFlow: new Map(), spills: spillsOf(drainage) };
     basins.set(grid, basin);
   }
@@ -183,12 +184,12 @@ function landward(grid: LandGrid, points: Point[], own: readonly Point[]): Point
 }
 
 /** The brooks that cross `rect`, at a view `width` metres across. `drawn` is the same land with its lines shaped. */
-export function brooksOf(model: LandModel, drawn: LandModel, seed: Seed, width: number, rect: Rect): LandRiver[] {
+export function brooksOf(model: LandModel, drawn: LandModel, seed: Seed, width: number, rect: Rect, dials: Dials = NEUTRAL_DIALS): LandRiver[] {
   const { grid } = model;
   // In steps of half a unit of flow, so a drag through the widths reuses the streams it has already found.
   const least = Math.round(2 * (BROOK_FLOW - (BROOK_FLOW - BROOKS_FLOOR) * densityAt(width, BROOKS_WIDTH, BROOKS_FULL))) / 2;
   if (least >= BROOK_FLOW) return [];
-  const basin = basinOf(grid, model.rivers, seed);
+  const basin = basinOf(grid, model.rivers, seed, dials);
   const shape = regionShape(model);
   const ground = drawnGrid(model);
   const shaped = ([x, y]: Point): Point => shape.warp(x, y);

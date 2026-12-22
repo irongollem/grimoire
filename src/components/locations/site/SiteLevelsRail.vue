@@ -44,7 +44,7 @@
 /**
  * The levels rail (#868, frame 06): "not a new table — it lists this site's
  * children that are themselves sites, ordered by `sort_order`." Purely
- * presentational; `AtlasPlacePane` decides WHICH site's children to show
+ * presentational; `SiteLevelsColumn` decides WHICH site's children to show
  * (this site's own, when it has any; otherwise its parent's, marking this
  * one active) because that decision needs the Atlas index, which this
  * component has no business holding.

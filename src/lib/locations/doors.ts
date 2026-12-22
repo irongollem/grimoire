@@ -1,7 +1,7 @@
 // ── Pure derivations for a site's door graph (#868, epic #780) ──────────────
 //
 // "Ways out" used to be read one room at a time — `useLocationDoors.ts`'s
-// `doorsFromRoomPerspective`, mirrored on `LocationDoors.vue`. #868 lifts the
+// `doorsFromRoomPerspective`, once mirrored on a room-only panel. #868 lifts the
 // same list to the site: a DM wants to see all eight of a dungeon's doors at
 // a glance, not walk into each room in turn to find them. This module holds
 // every pure derivation both scales read from, so the room panel and the
@@ -13,16 +13,13 @@ import { isGridEdgeKey } from "@/types/locationDoor.types";
 import type { DoorKind, DoorSegment, SourceEdgeKey } from "@/types/locationDoor.types";
 import { IconArch, IconDoor, IconPortal, IconShaft, IconStairs } from "@/lib/icons";
 import type { AppIcon } from "@/lib/icons";
-import { canonicaliseEdge, gridEdgeSegment } from "@/lib/map/edges";
-import { detectHoveredEdge } from "@/lib/map/edgeHover";
-import { cellAtImageFraction, cellRectInImageFractions } from "@/lib/locations/gridCalibration";
-import { cellKey, parseCellKey, type CellKey } from "@/types/dungeonMap.types";
-import type { GridCalibration } from "@/types/location.types";
+import { gridEdgeSegment } from "@/lib/map/edges";
+import { cellKey, type CellKey } from "@/types/dungeonMap.types";
 import type { LocationMapRegion } from "@/types/locationMapRegion.types";
 
 /**
  * One glyph per `DOOR_KIND` (#868), shared by the room-level panel
- * (`LocationDoors.vue`) and the site-wide one (`SiteWaysOutPanel.vue`) so a
+ * (now one `SiteWaysOutPanel.vue` with a `roomId`) so a
  * stair reads as a stair wherever it's listed. Lucide ships no
  * stair/shaft/portal icon — see the comment on each export in `lib/icons.ts`
  * for what each one borrows.
@@ -185,7 +182,7 @@ export function doorSubtitle(door: DoorSubtitleRow): string {
   return parts.join(" · ");
 }
 
-/** The phrase `SiteWaysOutPanel`/`LocationDoors` show in place of a room name
+/** The phrase `SiteWaysOutPanel` shows in place of a room name
  *  for a one-sided door's far end (#884) — never "???", the marker this
  *  codebase reserves for a genuinely unknown lookup miss. A one-sided door's
  *  far side isn't unknown; it's a known, nameable state — there is no room
@@ -375,42 +372,7 @@ function keepAuthoredDirection(derived: EdgeEndpoints | null, currentFrom: strin
   return derived;
 }
 
-// ── The door tool's own edge targeting (#884) ────────────────────────────────
-//
-// "Forced on the edge of a room" — hovering the plan snaps to the nearest
-// cell edge, the same outer-25%-of-a-cell band the Cartographer's own wall
-// and door tools use (`useMapCanvasEditor.ts`'s `EDGE_HOVER_THRESHOLD`,
-// `detectHoveredEdge` in `lib/map/edgeHover.ts`) — reused rather than
-// reinvented so the two editors agree on how close is close enough.
-
-/** Fraction of a cell's own size within which a point snaps to that cell's
- *  nearest edge, mirroring the Cartographer's own tools. */
+/** Fraction of a cell's own size within which a pointer snaps to that cell's
+ *  nearest edge: the plan editor's door tool uses the Cartographer's band, so
+ *  the two editors agree on how close is close enough (#884). */
 export const DOOR_EDGE_SNAP_THRESHOLD = 0.25;
-
-/**
- * The plan edge a pointer at image-fraction `(fx, fy)` is close enough to
- * target, or null when it's past the snap threshold (nearer the cell's
- * middle than any edge). Canonicalised to NW ownership, so the result is
- * directly usable as `LocationDoor.edge_key`.
- */
-export function edgeAtImageFraction(
-  fx: number,
-  fy: number,
-  calibration: GridCalibration,
-  imageNaturalWidth: number,
-  imageNaturalHeight: number,
-  threshold = DOOR_EDGE_SNAP_THRESHOLD,
-): SourceEdgeKey | null {
-  const cell = cellAtImageFraction(fx, fy, calibration, imageNaturalWidth, imageNaturalHeight);
-  const rect = cellRectInImageFractions(cell, calibration, imageNaturalWidth, imageNaturalHeight);
-  if (rect.w <= 0 || rect.h <= 0) return null;
-
-  const dxFrac = (fx - rect.x) / rect.w;
-  const dyFrac = (fy - rect.y) / rect.h;
-  const hovered = detectHoveredEdge(dxFrac, dyFrac, 1, threshold);
-  if (!hovered) return null;
-
-  const [x, y] = parseCellKey(cell);
-  const canonical = canonicaliseEdge(x, y, hovered.side);
-  return `${canonical.x},${canonical.y}:${canonical.side}` as SourceEdgeKey;
-}

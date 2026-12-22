@@ -4,6 +4,7 @@
  * surface, and the sea is never touched. A cut can lower a lake's rim and leave less of a lake, so the drainage is
  * worked again until nothing is left to cut.
  */
+import { NEUTRAL_DIALS, type Dials } from "@/mapwright/lib/land/params";
 import { drain, type Drainage } from "@/mapwright/lib/land/rivers";
 import type { LandGrid } from "@/mapwright/public/land";
 import type { Seed } from "@/mapwright/public/types";
@@ -41,8 +42,8 @@ function cut(grid: LandGrid, drainage: Drainage): boolean {
 }
 
 /** Breaches `grid` in place and returns the drainage of what is left. */
-export function breach(grid: LandGrid, seed: Seed): Drainage {
-  let drainage = drain(grid, seed);
-  for (let pass = 0; pass < PASSES && cut(grid, drainage); pass++) drainage = drain(grid, seed);
+export function breach(grid: LandGrid, seed: Seed, dials: Dials = NEUTRAL_DIALS): Drainage {
+  let drainage = drain(grid, seed, dials);
+  for (let pass = 0; pass < PASSES && cut(grid, drainage); pass++) drainage = drain(grid, seed, dials);
   return drainage;
 }

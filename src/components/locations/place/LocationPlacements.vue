@@ -1,8 +1,8 @@
 <template>
   <div class="flex flex-col gap-3">
     <!-- Placed entries -->
-    <div v-if="placements?.length" class="flex flex-col gap-1.5">
-      <PlacementRow v-for="p in placements" :key="p.id" :to="hrefOf(p)" :name="nameOf(p)">
+    <div v-if="shown.length" class="flex flex-col gap-1.5">
+      <PlacementRow v-for="p in shown" :key="p.id" :to="hrefOf(p)" :name="nameOf(p)">
         <template #badge>
           <span
             class="inline-flex shrink-0 items-center gap-1 rounded bg-muted/40 px-1.5 py-0.5 text-eyebrow font-bold text-muted-foreground"
@@ -52,12 +52,12 @@
       </PlacementRow>
     </div>
     <p v-else class="text-caption text-muted-foreground italic">
-      Nothing prepared here yet.
+      {{ boards === "only" ? "No notice board hangs here." : "Nothing prepared here yet." }}
     </p>
 
     <!-- Inline add, its own component so the four pick lists it reads (traps,
          features, roll tables, loot tables) load only where it mounts (#972). -->
-    <LocationPlacementAdd :location-id="locationId" :placements="placements ?? []" />
+    <LocationPlacementAdd v-if="boards !== 'only'" :location-id="locationId" :placements="placements ?? []" />
   </div>
 </template>
 
@@ -67,11 +67,11 @@
  * tables, loot tables) anchored to this location via `location_placements`
  * (#788, epic #780). Unlike Store/Rooms there is no location-type gate: a
  * trap in a tavern's back room is exactly as valid as one in a dungeon
- * corridor, so `LocationDetailSections` mounts this for every location.
+ * corridor, so the place's tabs mount this for every location.
  *
  * Mirrors `StoreInventory` / `SiteRoomsPanel`'s shape — self-contained,
  * always-editable, keyed off a `locationId` prop rather than a route param
- * so `AtlasPlacePane` can reuse one mounted instance across selections.
+ * so the Atlas details card can reuse one mounted instance across selections.
  *
  * The kind (trap / dungeon_feature / roll_table / loot_table) is never
  * stored — it's derived from which of the four exclusive-arc FK columns is
@@ -94,12 +94,21 @@ import type { LocationPlacementWithEntity } from "@/composables/locations/useLoc
 import { LOCATION_PLACEMENT_KIND_LABELS, placementKind } from "@/types/locationPlacement.types";
 import type { LocationPlacementKind } from "@/types/locationPlacement.types";
 
-const { locationId } = defineProps<{
+const { locationId, boards } = defineProps<{
   locationId: string;
+  /** For a surface that lists notice boards in a section of their own (design 13, frame 03):
+   *  "without" leaves them out of this list, "only" lists them alone, with their note and
+   *  remove controls and no add row. Absent lists everything. */
+  boards?: "without" | "only";
 }>();
 
 const locationIdRef = computed(() => locationId);
 const { data: placements } = useLocationPlacements(locationIdRef);
+const shown = computed(() =>
+  (placements.value ?? []).filter(
+    (p) => !boards || (placementKind(p) === "notice_board") === (boards === "only"),
+  ),
+);
 
 const toast = useToast();
 

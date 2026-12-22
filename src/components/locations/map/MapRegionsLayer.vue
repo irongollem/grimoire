@@ -17,11 +17,9 @@
  * `regions`/`calibration` arrive as props from the composite
  * (`LocationMap.vue`), keeping this a pure renderer + interaction layer.
  *
- * Read-only + click-to-navigate/descend (browse) and click-to-move-party
- * (run) ONLY, as of #884 S11 — tracing (paint/pen/template) and the door
- * tool both moved to `MapWorkbench`'s embedded Plan palette, which is the
- * ONLY place Build mode mounts now (`AtlasSiteMapMode.vue` no longer renders this component with editing affordances at all — Browse
- * and Run are the only two modes left here). This surface uses
+ * Read-only, click-to-navigate and click-to-move-party. Tracing
+ * (paint/pen/template) and the door tool live in `MapWorkbench`'s embedded
+ * Plan palette, not here. This surface uses
  * `useRegionNavPointer`, the read/navigate half of what `useRegionPointer`
  * used to be alone — that composable still exists for the Cartographer's
  * Plan canvas (`usePlanCanvasTools.ts`), which still traces, but this
@@ -38,6 +36,8 @@ import { placeRoute } from "@/lib/locations/placeRoute";
 import {
   drawFogPass,
   drawGridPass,
+  drawLitSpacePass,
+  drawLitWayPass,
   drawSpacesPass,
   drawWaysPass,
   drawZonesPass,
@@ -68,6 +68,8 @@ const {
   nestedSiteIds = new Set<string>(),
   showFog = false,
   fogGlimpsed = [],
+  litRoomId = null,
+  litWayId = null,
 } = defineProps<{
   regions: LocationMapRegion[];
   calibration: GridCalibration | null;
@@ -125,6 +127,10 @@ const {
    *  only the explore screen turns it on. */
   showFog?: boolean;
   fogGlimpsed?: readonly PlayerSitePlanGlimpse[];
+  /** The room lit gold on the plan: the place on the Atlas table is this room, or it was picked there (#1460, frames 06 and 27). */
+  litRoomId?: string | null;
+  /** The way (door) lit gold on the plan: picked in a Travel tab's Ways out. Drawn whether or not the Ways layer is on. */
+  litWayId?: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -226,15 +232,21 @@ function renderOverlay(): void {
       ctx,
       geometry,
       regions,
-      { mode, activeRegionId: null, partyRoomId, reachableRoomIds, roomState },
+      { mode, activeRegionId: null, partyRoomId, reachableRoomIds, roomState, litSpaceId: litRoomId },
       pointToCanvas,
       undefined,
     );
+  } else if (litRoomId) {
+    // A bare picture still shows which room the card or the place is.
+    drawLitSpacePass(ctx, geometry, regions, litRoomId, pointToCanvas);
   }
 
   // Doors on the plan (#868, frame 03) — a bar across the door's own cell
   // edge, drawn over the space fill so it reads as a gap in the wall.
   if (showWays) drawWaysPass(ctx, geometry, ways, pointToCanvas);
+
+  const litWay = litWayId ? ways.find((way) => way.id === litWayId) : undefined;
+  if (litWay) drawLitWayPass(ctx, geometry, litWay, pointToCanvas);
 
   // Zones paint above spaces — a room is a floor to stand on, a zone is an
   // overlay ON that floor (water, ash, darkness) — and always dashed, so a
@@ -261,6 +273,8 @@ watch(
     () => showGrid,
     () => ways,
     () => showWays,
+    () => litRoomId,
+    () => litWayId,
     () => showFog,
     () => fogGlimpsed,
   ],

@@ -169,7 +169,7 @@ const roomCountLabel = computed(() => {
 // Frame 15's site row ("Ashmouth Undercroft — Dungeon · 3 levels · plan
 // published rev 14") — a level is a child the DM has flagged `is_level`
 // (migration `20260928195128`, `src/lib/locations/levels.ts`), the same flag
-// `AtlasSiteMapMode`'s own `levelsOf` reads; omitted entirely for a site with
+// `levelsOf` reads; omitted entirely for a site with
 // none, same as the frame shows for a single-floor dungeon.
 const levelCount = computed(() => {
   if (!site.value) return 0;

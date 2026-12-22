@@ -1,19 +1,18 @@
 // ── One place a site's floor-plan data agrees with itself (#868, S6) ───────
 //
-// `AtlasPlacePane`'s readiness meter, its map-mode source strip, and its
-// layer bar all need the same facts about a site — its bindable spaces, its
+// The Atlas map table, the place head's readiness line and the site editor all
+// need the same facts about a site — its bindable spaces, its
 // traced regions, its door graph, and (when it has one) the Cartographer
 // drawing it was last published from. Gathering each of those in three
 // different places is how a readiness pill and a staleness strip end up
 // disagreeing about the same site; this composable is the one place instead.
 //
-// Two tiers (#972, story 11). `useSiteStructure` is the core every place pane
+// Two tiers (#972, story 11). `useSiteStructure` is the core every surface
 // needs just to say what a site is made of: children, regions, doors,
-// readiness. `useSiteMapExtras` is what only the Map tab's own chrome reads
+// readiness. `useSiteMapExtras` is what only the site editor reads
 // (publish staleness, the layer bar's tallies), and it pulls in the drawing,
 // every prepared-material catalogue and the whole campaign's encounters.
-// Selecting a place in Overview used to pay for all of it; now only a surface
-// that shows those numbers mounts the second tier.
+// Only a surface that shows those numbers mounts the second tier.
 
 import { computed } from "vue";
 import type { Ref } from "vue";
@@ -60,7 +59,7 @@ export function useSiteStructure(location: Ref<LocationSummary | null | undefine
   return { spaces, regions, doors, readiness };
 }
 
-/** What only the Map tab's chrome reads. Takes the core's result so the
+/** What only the site editor reads. Takes the core's result so the
  *  children, regions and doors are not gathered a second time. */
 export function useSiteMapExtras(
   location: Ref<LocationSummary | null | undefined>,

@@ -92,6 +92,13 @@ describe("the land's address", () => {
     climate: { north: 0.1, south: 0.8 },
     growth: 0.35,
     zoning: "filled",
+    settled: 0.2,
+    rugged: 0.8,
+    wet: 0.1,
+    wooded: 1,
+    realms: 5,
+    decline: "waning",
+    cause: "frost",
     hand: "monk",
     paint: "ink",
     culture: "elven",
@@ -117,11 +124,22 @@ describe("the land's address", () => {
   });
 
   it("writes only what differs, and none of the town's settings", () => {
-    // Bug: a land address carrying population and decline, or a default land spelled out.
+    // Bug: a land address carrying population, or a default land spelled out.
     expect(serialiseDevQuery({ ...DEFAULT_STATE, maker: "land" })).toEqual({ maker: "land" });
-    const written = serialiseDevQuery({ ...land, pop: 90, decline: "ruined", grid: "hands" });
-    for (const key of ["pop", "decline", "grid", "order"]) expect(written).not.toHaveProperty(key);
+    const written = serialiseDevQuery({ ...land, pop: 90, grid: "hands" });
+    for (const key of ["pop", "grid", "order"]) expect(written).not.toHaveProperty(key);
+    expect(written).toMatchObject({ settled: "0.2", rugged: "0.8", wet: "0.1", wooded: "1", realms: "5", decline: "waning", cause: "frost" });
+    // Bug: the town's address picking up the land's dials.
+    expect(serialiseDevQuery({ ...DEFAULT_STATE, rugged: 0.9, realms: 5 })).toEqual({});
     expect(written.climate).toBe("0.1,0.8");
+  });
+
+  it("clamps the dials and rounds the realm count, and an unreadable one is the default", () => {
+    // Bug: realms=9 or 2.6 reaching the generator, or a dial outside 0..1.
+    const read = parseDevQuery({ maker: "land", settled: "3", rugged: "-1", wet: "x", realms: "9" });
+    expect(read).toMatchObject({ settled: 1, rugged: 0, wet: 0.5, realms: 5 });
+    expect(parseDevQuery({ realms: "2.6" }).realms).toBe(3);
+    expect(parseDevQuery({ realms: "0" }).realms).toBe(1);
   });
 
   it("leaves a town's address as it was", () => {

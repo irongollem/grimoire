@@ -9,13 +9,14 @@
       <AppButton
         v-if="row.hasChildren"
         variant="ghost"
-        size="icon-xs"
-        :icon="expanded ? IconChevronDown : IconChevronRight"
-        :aria-label="`${expanded ? 'Collapse' : 'Expand'} ${row.loc.name}`"
-        :aria-expanded="expanded"
+        :size="drill ? 'icon-sm' : 'icon-xs'"
+        :class="drill && 'h-11 w-9'"
+        :icon="expanded && !drill ? IconChevronDown : IconChevronRight"
+        :aria-label="drill ? `Show places inside ${row.loc.name}` : `${expanded ? 'Collapse' : 'Expand'} ${row.loc.name}`"
+        :aria-expanded="drill ? undefined : expanded"
         @click="$emit('toggle', row.loc.id)"
       />
-      <span v-else class="w-5 shrink-0" aria-hidden="true" />
+      <span v-else class="shrink-0" :class="drill ? 'w-9' : 'w-5'" aria-hidden="true" />
     </template>
 
     <AppButton
@@ -24,6 +25,7 @@
       block
       :active="selected"
       class="min-w-0 justify-start gap-2 rounded-md px-2 hover:bg-muted"
+      :class="drill && 'min-h-11'"
       @click="$emit('select', row.loc.id)"
       @pointerenter="prefetchLocation(row.loc.id)"
       @focus="prefetchLocation(row.loc.id)"
@@ -42,29 +44,43 @@
         {{ row.loc.name || "Unnamed Location" }}
       </span>
 
+      <EntityNewDot :is-new="isNew" title="New" />
+
+      <AppButton
+        v-if="isPartyPlace"
+        as="span"
+        variant="tinted"
+        size="xs"
+        tone="caution"
+        label="party"
+        class="shrink-0"
+        data-testid="tree-party-chip"
+      />
+
+      <IconMap
+        v-if="hasMap"
+        class="h-3 w-3 shrink-0 text-muted-foreground/70"
+        :aria-label="`${row.loc.name} has a map`"
+      />
       <span
         v-if="row.descendantCount"
         class="shrink-0 tabular-nums text-caption-sm text-muted-foreground"
         :title="`${row.descendantCount} places inside`"
         >{{ row.descendantCount }}</span
       >
-      <IconMap
-        v-if="hasAnyMapLayer(row.loc) && !row.loc.is_battle_map"
-        class="h-3 w-3 shrink-0 text-muted-foreground/70"
-        :aria-label="`${row.loc.name} has a map`"
-      />
     </AppButton>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
+import EntityNewDot from "@/components/common/entity/EntityNewDot.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { IconChevronDown, IconChevronRight, IconMap } from "@/lib/icons";
 import type { AtlasRow } from "@/lib/locations/tree";
-import { hasAnyMapLayer } from "@/lib/locations/mapStack";
+import { showsMapIcon } from "@/lib/locations/mapIcon";
 import { LOCATION_TYPE_COLORS } from "@/types/location.types";
-import { usePrefetchLocation } from "@/composables/locations/useLocations";
+import { useAtlasSource } from "@/composables/locations/atlasSource";
 
 const {
   row,
@@ -72,6 +88,10 @@ const {
   selected,
   outOfEra,
   showExpander = true,
+  windowIds,
+  partyPlaceId = null,
+  drill = false,
+  isNew = false,
 } = defineProps<{
   row: AtlasRow;
   expanded: boolean;
@@ -82,12 +102,27 @@ const {
    * their expansion — a chevron there would open nothing.
    */
   showExpander?: boolean;
+  /** Places that are a window on an ancestor's map: they own a map without a picture of their own. */
+  windowIds: ReadonlySet<string>;
+  /** The place the party is in (the campaign's `current_location_id`); its row carries a "party" chip. The player's tree passes none. */
+  partyPlaceId?: string | null;
+  /**
+   * The phone's one-level list (frame 19): the chevron goes into the place rather than unfolding it in line, and
+   * both targets are thumb sized.
+   */
+  drill?: boolean;
+  /** Revealed to this player and not yet read. */
+  isNew?: boolean;
 }>();
 
 defineEmits<{ toggle: [id: string]; select: [id: string] }>();
 
 // The pane reads the selected place in full; start that read on intent.
-const prefetchLocation = usePrefetchLocation();
+const prefetchLocation = useAtlasSource().usePrefetchPlace();
+
+const isPartyPlace = computed(() => partyPlaceId !== null && row.loc.id === partyPlaceId);
+
+const hasMap = computed(() => showsMapIcon(row.loc, windowIds));
 
 /** 1rem per level — deep enough to read as nesting, shallow enough for depth 6. */
 const indent = computed(() => `${row.depth}rem`);

@@ -216,7 +216,11 @@ describe("live sync registries", () => {
     // Players' places, quests, beats and objectives live under the same roots
     // as the DM's reads, so the one root serves both. Places also refresh the
     // People projection: sharing a place can share its linked NPCs.
-    expect(SIGNAL_KEYS.get("locations_player")).toEqual(["locations", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, REVEALS_KEY]);
+    expect(SIGNAL_KEYS.get("locations_player")).toEqual([
+      "locations", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, REVEALS_KEY,
+      // Reads a player's Atlas filters by the places they know (#1460): a reveal changes each of them.
+      "location-roads", "connections", PLAYER_NOTICE_BOARDS_KEY, "player-visible-site-state", "store-items",
+    ]);
     // A level milestone shows each quest and objective it waits on as done or not (#1021 row 27).
     expect(SIGNAL_KEYS.get("quests_player")).toEqual(["quests", LEVEL_MILESTONES_KEY, REVEALS_KEY]);
     expect(SIGNAL_KEYS.get("quest_beats_player")).toEqual([BEATS_KEY, REVEALS_KEY, NEWCOMER_GAPS_KEY]);

@@ -4,10 +4,15 @@
  */
 import { tierOf } from "@/lib/locations/tiers";
 import { hash32, stage } from "@/mapwright/lib/hash";
-import { DEFAULT_CULTURE, DEFAULT_MOOD } from "@/mapwright/public/ink";
+import { DEFAULT_CULTURE, DEFAULT_DECLINE, DEFAULT_MOOD } from "@/mapwright/public/ink";
 import {
   DEFAULT_BROKEN,
   DEFAULT_GROWTH,
+  DEFAULT_REALMS,
+  DEFAULT_RUGGED,
+  DEFAULT_SETTLED,
+  DEFAULT_WET,
+  DEFAULT_WOODED,
   DEFAULT_LAND_CLIMATE,
   DEFAULT_LANDMASS,
   DEFAULT_ZONING,
@@ -43,6 +48,7 @@ export function startingLandRecipe(place: { id: string; locationType: LocationTy
     mood: { ...DEFAULT_MOOD },
     culture: DEFAULT_CULTURE,
     zoning: DEFAULT_ZONING,
+    decline: DEFAULT_DECLINE,
     land: {
       seed: hash32(stage(id), PLACE_SEED, 0, 0),
       strokes: [],
@@ -51,6 +57,12 @@ export function startingLandRecipe(place: { id: string; locationType: LocationTy
       broken: DEFAULT_BROKEN,
       climate: { ...chosen },
       growth: DEFAULT_GROWTH,
+      settled: DEFAULT_SETTLED,
+      rugged: DEFAULT_RUGGED,
+      wet: DEFAULT_WET,
+      wooded: DEFAULT_WOODED,
+      realms: DEFAULT_REALMS,
+      edits: [],
     },
   };
 }

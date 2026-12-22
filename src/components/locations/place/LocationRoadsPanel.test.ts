@@ -18,7 +18,9 @@ vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: mocks
 vi.mock("@/composables/locations/useLocations", async () => {
   const { computed } = await import("vue");
   return {
-    useAllLocations: () => ({ data: placesRef }),
+    useAllLocations: () => ({ data: computed(() => placesRef.value), isPending: computed(() => false) }),
+    LOCATIONS_QUERY_KEY: "locations",
+    useUpdateLocation: () => ({ mutateAsync: vi.fn() }),
     // The shared map's place, read by id; recorded so a test can see which map was asked for.
     useLocation: (id: () => string | null) => ({ data: computed(() => { askedMap.ids.push(id()); return id() === null ? undefined : mapPlaceRef.value; }) }),
   };
@@ -28,6 +30,7 @@ vi.mock("@/composables/locations/useTravel", async () => {
   const { computed } = await import("vue");
   return { useTravel: () => ({ terrains: computed(() => TERRAIN_PRESETS.map((t) => (t.key === "snow" ? { ...t, name: "Deep drift" } : t))), ways: computed(() => WAY_PRESETS), companionSpeed: () => null, openLand: computed(() => "open") }) };
 });
+vi.mock("@/mapwright/public/windowPicture", () => ({ drawWindow: async () => "blob:quay" }));
 // A 1000 x 1000 picture: a pin's fraction times 1000 is its pixel.
 vi.mock("@/composables/locations/useMapPictureSize", async () => {
   const { computed } = await import("vue");
@@ -37,6 +40,7 @@ vi.mock("@/composables/locations/useMapPictureSize", async () => {
 import { TERRAIN_PRESETS, WAY_PRESETS } from "@/rules/travelSpeed";
 import { useCampaignStore } from "@/stores/campaign";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
+import { quayWindow, windowTown } from "@/test/sharedWindowMap";
 import LocationRoadsPanel from "./LocationRoadsPanel.vue";
 
 const place = (id: string, name: string, type = "city") => ({ id, campaign_id: "c1", user_id: "dm", name, location_type: type, parent_id: null });
@@ -279,5 +283,22 @@ describe("LocationRoadsPanel", () => {
     fake.seed("location_roads", [road("g", "harbour", "brightwater", null as never, { going: "portal", hours: 0, distance: null })]);
     const wrapper = await mountPanel();
     expect(wrapper.get('[data-testid="location-road"]').text()).toContain("a portal, crossed at once");
+  });
+
+  // #1460: both ends pinned on a window of the town's map. Bug caught: the window's own columns read raw (no pins,
+  // no scale), so no measure is offered for two places the Atlas shows side by side.
+  it("offers the measure of a shared map that is a window on the map above it", async () => {
+    fake.seed("locations", [windowTown]);
+    placesRef.value = [
+      place("town", "Harmere"),
+      { ...place("quay", "Quay"), parent_id: "town" },
+      { ...place("brightwater", "Brightwater"), parent_id: "quay" },
+      { ...place("saltmarsh", "Saltmarsh"), parent_id: "quay" },
+    ];
+    mapPlaceRef.value = quayWindow;
+    const wrapper = await mountPanel("brightwater");
+    await wrapper.get('[data-testid="location-road-add"]').trigger("click");
+    form(wrapper).findAllComponents(EntityCombobox)[0].vm.$emit("update:modelValue", "saltmarsh");
+    await vi.waitFor(() => expect(wrapper.get('[data-testid="location-road-measured"]').text()).toContain("2.5 mi"));
   });
 });
