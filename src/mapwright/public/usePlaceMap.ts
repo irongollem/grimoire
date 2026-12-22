@@ -12,16 +12,17 @@ import { fractionOfPoint } from "@/mapwright/lib/place/pins";
 import { parseMapRecipe } from "@/mapwright/public/placeRecipe";
 import { scaleUnit, screenUnits } from "@/mapwright/lib/place/units";
 import { hostPins, parseWindow, windowHost, windowPins, windowScale, windowSentence, type WindowHost } from "@/mapwright/public/window";
-import { drawWindow } from "@/mapwright/public/windowPicture";
+import { drawWindow, type WindowDrawing } from "@/mapwright/public/windowPicture";
 import type { MapUnits } from "@/mapwright/public/ink";
 import type { View } from "@/mapwright/public/types";
+import { wantedPublication } from "@/mapwright/public/windowShare";
 import type { Location, LocationSummary, MapPin } from "@/types/location.types";
 
-const HOST_COLUMNS = "id, parent_id, location_type, name, map_url, map_recipe, map_pins, map_scale";
+export const HOST_COLUMNS = "id, parent_id, location_type, name, map_url, map_recipe, map_pins, map_scale";
 export type HostRow = Pick<Location, "id" | "parent_id" | "location_type" | "name" | "map_url" | "map_recipe" | "map_pins" | "map_scale">;
 
 /** The ids above a place, nearest first. */
-function chainAbove(place: Pick<Location, "parent_id">, byId: ReadonlyMap<string, LocationSummary>): string[] {
+export function chainAbove(place: Pick<Location, "parent_id">, byId: ReadonlyMap<string, Pick<LocationSummary, "parent_id">>): string[] {
   const chain: string[] = [];
   let next = place.parent_id;
   while (next !== null && !chain.includes(next)) {
@@ -31,7 +32,7 @@ function chainAbove(place: Pick<Location, "parent_id">, byId: ReadonlyMap<string
   return chain;
 }
 
-async function readRows(ids: readonly string[]): Promise<HostRow[]> {
+export async function readRows(ids: readonly string[]): Promise<HostRow[]> {
   const { data, error } = await supabase
     .from("locations")
     .select(HOST_COLUMNS)
@@ -72,7 +73,8 @@ export function useWindowHost(place: MaybeRefOrGetter<Location | null | undefine
   return { host, pending, error };
 }
 
-export function usePlaceMap(place: MaybeRefOrGetter<Location | null | undefined>) {
+/** `audience: "players"` draws a window as players may see it, for a screen they look at. */
+export function usePlaceMap(place: MaybeRefOrGetter<Location | null | undefined>, options: { audience?: "players" } = {}) {
   const window = computed<View | null>(() => parseWindow(toValue(place)?.map_recipe));
   // Only a window needs what is above it.
   const { host, pending, error } = useWindowHost(() => (window.value ? toValue(place) : null));
@@ -85,11 +87,32 @@ export function usePlaceMap(place: MaybeRefOrGetter<Location | null | undefined>
   const drawing = ref(false);
   const failure = ref<string | null>(null);
   const picture = shallowRef<string | null>(null);
-  const request = computed(() => {
+  // The players' drawing leaves names off by the list of places, so it needs that list itself.
+  const places =
+    options.audience === "players"
+      ? useAllLocations(
+          () => !!window.value,
+          () => toValue(place)?.campaign_id ?? null,
+        )
+      : null;
+  /** The last players' drawing made from a settled list: what stays up while the list is read again. */
+  let held: { id: string; drawing: WindowDrawing } | null = null;
+  function playerDrawing(of: Location, on: WindowHost<HostRow>): WindowDrawing | null {
+    const list = places?.data.value;
+    const settled = !places?.isFetching.value && !places?.isError.value;
+    // A list without the window itself is not the whole list.
+    if (settled && list?.some((p) => p.id === of.id)) {
+      const wanted = wantedPublication(of, on, list);
+      held = wanted && { id: of.id, drawing: wanted.drawing };
+    }
+    return held?.id === of.id ? held.drawing : null;
+  }
+  const request = computed<WindowDrawing | null>(() => {
     const of = toValue(place);
     const at = window.value;
     const on = host.value;
     if (!of || !at || !on) return null;
+    if (places) return playerDrawing(of, on);
     const units: MapUnits = unit.value === "km" ? "metres" : "feet";
     return { recipe: on.recipe, window: at, name: of.name, sentence: windowSentence(of.location_type, on.place.name), units };
   });

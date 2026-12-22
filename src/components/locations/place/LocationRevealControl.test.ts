@@ -28,8 +28,10 @@ const ControlStub = defineComponent({
   },
 });
 
-function mountControl(over: Partial<Location> = {}) {
-  const location = {
+const WhatStub = defineComponent({ setup: (_, { slots }) => () => h("ul", slots.what?.()) });
+const OptionStub = defineComponent({ props: { label: String }, setup: (props) => () => h("li", props.label) });
+
+const base = {
     id: "loc-1",
     name: "Keep",
     location_type: "other",
@@ -39,8 +41,10 @@ function mountControl(over: Partial<Location> = {}) {
     is_npcs_shared: false,
     is_inventory_shared: false,
     is_map_shared: false,
-    ...over,
   } as unknown as Location;
+
+function mountControl(over: Partial<Location> = {}) {
+  const location = { ...base, ...over };
   return mount(LocationRevealControl, { props: { location }, global: { stubs: { RevealControl: ControlStub } } });
 }
 
@@ -66,6 +70,17 @@ describe("LocationRevealControl", () => {
     const w = mountControl({ audience: "party" });
     await w.get('[data-test="unshare"]').trigger("click");
     expect(mocks.update).toHaveBeenCalledWith({ id: "loc-1", update: { audience: "nobody", audience_members: [] } });
+  });
+
+  // Bug caught: a window has no map layer of its own, so the DM had no way to share it at all.
+  it("offers Map for a window on an ancestor's map", () => {
+    const options = (over: Partial<Location>) =>
+      mount(LocationRevealControl, {
+        props: { location: { ...base, ...over } },
+        global: { stubs: { RevealControl: WhatStub, RevealOption: OptionStub } },
+      }).findAll("li").map((li) => li.text());
+    expect(options({ map_recipe: { maker: "window", window: { cx: 0, cy: 0, width: 200 } } })).toContain("Map");
+    expect(options({})).not.toContain("Map");
   });
 
   it("reads a party place as seen by every character though audience_members is empty", () => {

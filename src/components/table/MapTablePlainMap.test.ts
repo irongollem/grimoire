@@ -2,10 +2,31 @@
 import { describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 import { ref } from "vue";
+import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
+import { quayWindow, windowTown } from "@/test/sharedWindowMap";
 
-const h = vi.hoisted(() => ({ place: null as unknown }));
+const h = vi.hoisted(() => ({ place: null as unknown, draw: vi.fn() }));
+const { fake } = await vi.hoisted(async () => {
+  const { createSupabaseFake } = await import("@/test/supabaseFake");
+  return { fake: createSupabaseFake() };
+});
 
-vi.mock("@/composables/locations/useLocations", () => ({ useLocation: () => ({ data: ref(h.place) }) }));
+vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => ({ id: "u1" }) }));
+vi.mock("@/composables/locations/useLocations", () => ({
+  LOCATIONS_QUERY_KEY: "locations",
+  useLocation: () => ({ data: ref(h.place) }),
+  useAllLocations: () => ({
+    data: ref([
+      { id: "town", parent_id: null, name: "Harmere" },
+      { id: "quay", parent_id: "town", name: "Quay" },
+    ]),
+    isPending: ref(false),
+    isFetching: ref(false),
+    isError: ref(false),
+  }),
+  useUpdateLocation: () => ({ mutateAsync: vi.fn() }),
+}));
+vi.mock("@/mapwright/public/windowPicture", () => ({ drawWindow: h.draw }));
 
 import MapTablePlainMap from "./MapTablePlainMap.vue";
 
@@ -32,7 +53,11 @@ function mountMap() {
     plan_size: null,
     map_pins: [pin("a", "The Harbour", true), pin("b", "Secret Lair", false)],
   };
-  return mount(MapTablePlainMap, { props: { placeId: "s1" } });
+  return mountPlace();
+}
+
+function mountPlace() {
+  return mount(MapTablePlainMap, { props: { placeId: "s1" }, global: { plugins: [[VueQueryPlugin, { queryClient: new QueryClient() }]] } });
 }
 
 describe("MapTablePlainMap", () => {
@@ -54,6 +79,18 @@ describe("MapTablePlainMap", () => {
     const pinEl = frame.get("[data-testid='plain-map-pin']");
     expect(pinEl.attributes("style")).toContain("left: 25%");
     expect(pinEl.attributes("style")).toContain("top: 50%");
+  });
+
+  // Bug: a window has no columns of its own, so the TV stays black; or it shows the DM's drawing, hidden names and all.
+  it("shows a window with the players' drawing and only their pins", async () => {
+    fake.seed("locations", [{ ...windowTown, map_pins: [...windowTown.map_pins, { ...windowTown.map_pins[0], child_location_id: "den", child_name: "den", visible_to_players: false }] }]);
+    h.place = quayWindow;
+    h.draw.mockResolvedValue("blob:quay");
+    const w = mountPlace();
+    await vi.waitFor(() => expect(w.find("img").attributes("src")).toBe("blob:quay"));
+    expect(h.draw).toHaveBeenCalledTimes(1);
+    expect(h.draw).toHaveBeenCalledWith(expect.objectContaining({ sentence: "District", unlettered: ["Harmere", "Quay"] }));
+    expect(w.findAll("[data-testid='plain-map-pin']").map((p) => p.text())).toEqual(["brightwater", "saltmarsh"]);
   });
 
   it("names the place as the party arrives", () => {

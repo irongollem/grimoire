@@ -22,23 +22,26 @@
  * A map with no grid, on the Table screen: a town or region picture the party reads rather than plays on. A still, no
  * fog and no tokens, plus the pins the DM has shared. The frame is sized to the image's own aspect ratio so a pin's
  * 0..1 position lands on the image and not on the letterbox around it. Before the image reports its size the frame
- * is the whole screen; pins sit on that guess for a moment at most.
+ * is the whole screen; pins sit on that guess for a moment at most. A window on an ancestor's map is drawn as the
+ * players may see it, never as the DM does.
  */
 import { computed, ref } from "vue";
 import PlaceArrivalTitle from "@/components/table/PlaceArrivalTitle.vue";
 import { useLocation } from "@/composables/locations/useLocations";
 import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { buildMapStack } from "@/lib/locations/mapStack";
+import { usePlaceMap } from "@/mapwright/public/usePlaceMap";
 
 const props = defineProps<{ placeId: string }>();
 
 const placeId = computed(() => props.placeId);
 const { data: place } = useLocation(placeId);
-const layer = computed(() => buildMapStack(place.value).primary);
+const { shown } = usePlaceMap(place, { audience: "players" });
+const layer = computed(() => buildMapStack(shown.value).primary);
 // Hide AI art (#1178): an AI-made picture is left off and the pins sit on the bare table, like a place with no picture.
 const { shownArt } = useHideAiArt();
 const shownUrl = computed(() => shownArt(layer.value?.url));
-const pins = computed(() => (place.value?.map_pins ?? []).filter((p) => p.visible_to_players));
+const pins = computed(() => (shown.value?.map_pins ?? []).filter((p) => p.visible_to_players));
 
 const ratio = ref<number | null>(null);
 function onLoad(e: Event) {

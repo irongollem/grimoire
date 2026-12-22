@@ -15,6 +15,9 @@ const h = await vi.hoisted(async () => {
     shows: vueRef<string | null>("map"),
     settled: vueRef(true),
     mapUrl: vueRef<string | null>(null),
+    recipe: vueRef<unknown>(null),
+    host: vueRef<{ place: { map_url: string | null } } | null>(null),
+    hostPending: vueRef(false),
   };
 });
 
@@ -31,7 +34,10 @@ vi.mock("@/composables/encounters/useEncounterRoom", async () => {
   };
 });
 
-vi.mock("@/composables/locations/useLocations", () => ({ useLocation: () => ({ data: ref({ id: "s1", book_nook_id: h.nook.value, map_url: h.mapUrl.value }) }) }));
+vi.mock("@/composables/locations/useLocations", () => ({
+  useLocation: () => ({ data: ref({ id: "s1", book_nook_id: h.nook.value, map_url: h.mapUrl.value, map_recipe: h.recipe.value }) }),
+}));
+vi.mock("@/mapwright/public/usePlaceMap", () => ({ useWindowHost: () => ({ host: h.host, pending: h.hostPending }) }));
 vi.mock("@/composables/bookNook/useTableShows", () => ({ useTableShows: () => ({ tableShows: h.shows }) }));
 // The place's nook as the nook query answers it; `null` for a place whose nook has no pictures to check.
 const held = vi.hoisted(() => ({ layerSrc: null as string | null }));
@@ -73,6 +79,9 @@ describe("MapTableView", () => {
     h.shows.value = "map";
     h.settled.value = true;
     h.mapUrl.value = null;
+    h.recipe.value = null;
+    h.host.value = null;
+    h.hostPending.value = false;
     held.layerSrc = null;
     forgetAiArtAnswers();
     useHideAiArt().setHideAiArt(false);
@@ -183,6 +192,35 @@ describe("MapTableView", () => {
       const w = mountView();
       expect(w.find("[data-testid='picture']").exists()).toBe(true);
       expect(w.find("[data-testid='plain']").exists()).toBe(false);
+    });
+  });
+
+  describe("a window on an ancestor's map (#1456)", () => {
+    const window = { maker: "window", window: { cx: 0, cy: 0, width: 200 } };
+    const at = () => {
+      h.thisMap.value = null;
+      h.recipe.value = window;
+      h.nook.value = "n1";
+    };
+
+    // Bug: the TV flashes the Book Nook painting while the ancestor is still being read, or never shows the window.
+    it("counts as a map while its ancestor is read and once it has one", async () => {
+      at();
+      h.hostPending.value = true;
+      const w = mountView();
+      expect(w.find("[data-testid='plain']").exists()).toBe(true);
+      expect(w.find("[data-testid='picture']").exists()).toBe(false);
+      h.host.value = { place: { map_url: "https://cdn/h.webp" } };
+      h.hostPending.value = false;
+      await nextTick();
+      expect(w.find("[data-testid='plain']").exists()).toBe(true);
+    });
+
+    // Bug: a black screen instead of the painting for a window whose ancestor has no map any more.
+    it("is no map once the ancestor has none", () => {
+      at();
+      const w = mountView();
+      expect(w.find("[data-testid='picture']").exists()).toBe(true);
     });
   });
 

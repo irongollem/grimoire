@@ -18,11 +18,24 @@ Outside the screens of one maker, read it with `parseMapRecipe` and `recipePins`
 A child of a land (a region) or a district of a town can store only where it looks:
 `map_recipe = { maker: "window", window: { cx, cy, width } }`, in the ancestor's metres. The ancestor is the nearest
 one with a rolled and kept map that the same maker draws (`public/window.ts`, `windowHost`); nothing else is stored,
-and the database clears a window when its place is moved. A window has no picture: each DM's device draws it
+and the database clears a window when its place is moved. A window has no picture of its own: each DM's device draws it
 (`public/windowPicture.ts`, cached by what it is drawn from). Its plate says what it is ("District of Ashby"), not
 what its ancestor is. A first drawing grows the whole ancestor town (about 2 s for any population), so the picture is
 also kept on the device (`lib/place/pictureStore.ts`): a reload reads it back; a new build draws afresh, and
 signing out drops them all (`public/forgetPictures.ts`, called by `src/forgetAccount.ts`).
+
+**What players see of a window** (story 13). Players never get a recipe, so a shared window is **published**: a DM
+device draws it again for players (`public/windowShare.ts`: the plate says only its kind, and no place beneath the
+ancestor is lettered, nor the ancestor's own name), uploads it, and writes `shared: { url, host, window, name,
+sentence, scale, printed }` into the window's own recipe. `private.shared_window` hands it to players as `map_url`,
+with the ancestor's pins inside the frame (`private.window_pins`, the SQL twin of `windowPins`), only while `host` is
+still the file name of the ancestor's picture and `window` the frame. So a kept ancestor, a moved window and an end to
+sharing take it away at that commit, with no DM device open; the released book is a snapshot, as for every map.
+`public/useWindowSharing.ts`, mounted by the DM's Atlas, draws whatever is missing or no longer current
+(`isCurrent`), one window at a time and once per session for each state. Until a DM device has the Atlas open, players
+see the nearest shared map above, or none. A renamed window, a changed unit, or a new place whose name the picture
+letters leaves the old picture up until then. A window shared before this existed is published the same way.
+The Table screen draws the players' variant itself (`usePlaceMap(place, { audience: "players" })`).
 
 **`public/usePlaceMap.ts` is how a surface reads a place's map.** `usePlaceMap(place)` gives `{ picture, pins, scale }`
 and `shown` (the place with `map_url`, `map_pins` and `map_scale` as they are shown) for any place, window or not, and
@@ -169,7 +182,7 @@ or not, to every drawing (`InkOptions.unlettered`, matched by `public/nameKey.ts
 cut, and a land's names too. Keep records what the picture did letter (`printed` on the recipe), so the Atlas can tell
 the DM that a place the party has not been shown is named on a picture kept earlier (`public/printedNames.ts`,
 `components/locations/map/MapPinNote.vue`). A town kept before the record is laid out again in the worker (output
-`"names"`); a land kept before it cannot be checked. A window is drawn on the DM's device only and letters everything.
+`"names"`); a land kept before it cannot be checked. A window as the DM sees it letters everything; the players' picture of it letters no place beneath the ancestor ("What players see of a window").
 
 **Cut a battle map** (#1456 story 17). `composables/useMapCut.ts` holds the frame's gestures, `components/MapCutLayer.vue`
 draws it and `components/MapCutBar.vue` is its card. `composables/useCutSession.ts` is the screen's side: the parent
