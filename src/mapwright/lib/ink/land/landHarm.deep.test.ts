@@ -7,7 +7,7 @@ import { drawFields } from "@/mapwright/lib/ink/land/landRegion";
 import { buildLandScene } from "@/mapwright/lib/ink/land/landScene";
 import { landInput, landOptions, sceneDigest, testLand, withRealms } from "@/mapwright/lib/ink/land/landSceneKit";
 import { drawSettlements } from "@/mapwright/lib/ink/land/landSettlements";
-import { drawTreeRow, placeTrees } from "@/mapwright/lib/ink/land/landTrees";
+import { drawSunkWoods, drawTreeRow, placeTrees } from "@/mapwright/lib/ink/land/landTrees";
 import { drawnGrid } from "@/mapwright/lib/land/drawnGrid";
 import { nodeOf } from "@/mapwright/lib/land/nodes";
 import { regionModel } from "@/mapwright/lib/land/regionShape";
@@ -80,7 +80,7 @@ describe("a land under fire or flood", () => {
     expect(drowned.length).toBeGreaterThan(5);
     const heights = [...grid.height].filter((h) => h > 0).sort((a, b) => a - b);
     const low = heights[Math.floor(0.6 * (heights.length - 1))];
-    const ceiling = low + 0.03 * heights[Math.floor(0.9 * (heights.length - 1))];
+    const ceiling = low + 0.06 * heights[Math.floor(0.9 * (heights.length - 1))];
     for (const s of drowned) expect(heightAt(s.x, s.y)).toBeLessThanOrEqual(ceiling);
     let wet = 0;
     for (let i = 0; i < grid.height.length; i += 7) {
@@ -120,12 +120,49 @@ describe("a land under fire or flood", () => {
     expect(countOf(near.pen, "furrow")).toBe(0);
   });
 
-  it("stands no tree in flood water", () => {
-    // Bug: woods drawn over the flood, so a flooded valley reads as dry forest.
+  it("stands woods in the shallow flood, draws them over the water, and leaves none standing in the deep", () => {
+    // Bug: woods drawn over the flood as dry forest, or every wood wiped so a flooded valley reads as bare river.
+    const d = spy("flood", "abandoned");
     const harm = harmAt("abandoned", "flood");
-    const trees = placeTrees(spy("flood", "abandoned").draw).flatMap((r) => r.trees);
-    expect(trees.length).toBeGreaterThan(500);
-    expect(trees.filter((t) => harm.depth(t.mx, t.my) > 0)).toHaveLength(0);
+    const rows = placeTrees(d.draw);
+    const wet = rows.flatMap((r) => r.trees).filter((t) => harm.depth(t.mx, t.my) > 0);
+    expect(wet.length).toBeGreaterThan(100);
+    for (const t of wet) expect(t.sunk).toBe(true);
+    for (const t of wet) expect(harm.depth(t.mx, t.my)).toBeLessThan(0.75 * harm.level);
+    laid((sink) => rows.forEach((row) => drawTreeRow(d.draw, sink, row)));
+    const dry = rows.flatMap((r) => r.trees).length - wet.length;
+    expect(countOf(d.pen, "tree")).toBe(dry);
+    laid((sink) => drawSunkWoods(d.draw, sink));
+    expect(countOf(d.pen, "tree:sunk")).toBe(wet.length);
+  });
+
+  it("floods broadly, over the coast too, and far more at each step", () => {
+    // Bug: a "ruined" land that looks like one with a few extra rivers, and three steps that look alike.
+    const land: number[] = [];
+    const coast: number[] = [];
+    for (let i = 0; i < grid.height.length; i++) {
+      const h = grid.height[i];
+      if (h <= 0) continue;
+      land.push(i);
+      const sea = [i - 1, i + 1, i - grid.cols, i + grid.cols].some((to) => grid.height[to] <= 0);
+      // Plains well above the level itself: only a surge off the sea reaches them.
+      if (sea && h > 45 && h < 85) coast.push(i);
+    }
+    const share = (nodes: number[], harm: LandHarm) =>
+      nodes.filter((i) => harm.depth((grid.ix0 + (i % grid.cols)) * grid.step, (grid.iy0 + Math.floor(i / grid.cols)) * grid.step) > 0).length / nodes.length;
+    const [waning, ruined, abandoned] = STEPS.map((decline) => share(land, harmAt(decline, "flood")));
+    expect(ruined).toBeGreaterThan(0.25);
+    expect(ruined).toBeGreaterThan(1.4 * waning);
+    expect(abandoned).toBeGreaterThan(1.3 * ruined);
+    expect(coast.length).toBeGreaterThan(20);
+    expect(share(coast, harmAt("ruined", "flood"))).toBeGreaterThan(0.6);
+  });
+
+  it("shows the drowned fields through the shallow water", () => {
+    // Bug: a flood that is one flat sheet, with nothing to say it lies over farmland.
+    const d = spy("flood", "ruined", { hand: "surveyor" });
+    laid((sink) => floodWater(d.draw, sink));
+    expect(countOf(d.pen, "flood:furrow")).toBeGreaterThan(20);
   });
 
   it("says both in the pen's own marks under the ink paint", () => {

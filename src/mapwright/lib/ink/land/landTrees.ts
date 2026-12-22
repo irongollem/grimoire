@@ -97,6 +97,8 @@ export interface Tree {
   /** Fire took it: a black stake with no crown, or a trunk lying where it fell. */
   burnt?: boolean;
   down?: boolean;
+  /** Flood water stands round it: drawn over the water (`drawSunkWoods`), not with the dry woods. */
+  sunk?: boolean;
 }
 
 export interface TreeRow {
@@ -176,11 +178,23 @@ export function placeTrees(draw: LandDraw): TreeRow[] {
 /** Of a burn long gone by, the share of its trees that have come back, small. */
 const REGROWN = 0.45;
 
-/** The trees as fire or flood left them: stakes where it burned, none where the water stands. */
+/** Water deeper than this share of the flood's level leaves no crown above it. */
+const DROWNED_DEEP = 0.75;
+
+/**
+ * The trees as fire or flood left them: stakes where it burned; in flood water the shallow woods stand in it, fewer
+ * of them, and none where it is deep.
+ */
 function harmed(draw: LandDraw, trees: Tree[]): Tree[] {
   const { harm } = draw;
   if (!harm) return trees;
-  if (harm.cause === "flood") return trees.filter((t) => harm.depth(t.mx, t.my) <= 0);
+  if (harm.cause === "flood") {
+    return trees.flatMap((t) => {
+      const depth = harm.depth(t.mx, t.my);
+      if (depth <= 0) return [t];
+      return depth < DROWNED_DEEP * harm.level && t.h2 < 0.55 ? [{ ...t, sunk: true }] : [];
+    });
+  }
   return trees.map((t) => {
     if (!harm.burned(t.mx, t.my)) return t;
     if (harm.decline === "abandoned" && t.h2 < REGROWN) return { ...t, z: t.z * 0.65 };
@@ -252,6 +266,7 @@ export function drawTreeRow(draw: LandDraw, sink: OpSink, row: TreeRow): void {
   const washes = new Map<string, { rgb: Rgb; polys: number[][] }>();
   const knock: number[][] = [];
   for (const t of row.trees) {
+    if (t.sunk) continue;
     if (t.burnt) {
       stake(draw, t);
       continue;
@@ -281,8 +296,41 @@ export function woodMass(draw: LandDraw, sink: OpSink): void {
   if (draw.paint.fills !== "colour") return;
   const rows = placeTrees(draw);
   const discs: number[] = [];
-  for (const { trees } of rows) for (const t of trees) if (!t.lone && !t.burnt) discs.push(t.x, t.y, Math.min(t.z, MOST_SIZE * 0.62) * 2.3);
+  for (const { trees } of rows) for (const t of trees) if (!t.lone && !t.burnt && !t.sunk) discs.push(t.x, t.y, Math.min(t.z, MOST_SIZE * 0.62) * 2.3);
   if (discs.length === 0) return;
   const { season, light } = draw.mood.mood;
   sink.push("wash", { t: "discs", xyr: Float32Array.from(discs), rgb: graded(light, greened(season, [108, 146, 82])), alpha: 0.22 });
+}
+
+/** The upper half of a round crown, left to right, as directions. */
+const DOME = Array.from({ length: 7 }, (_, i) => direction(Math.PI + (i / 6) * Math.PI));
+
+/** Woods standing in the flood: the top of each crown (a fir's point) over its own short water line. */
+export function drawSunkWoods(draw: LandDraw, sink: OpSink): void {
+  if (draw.harm?.cause !== "flood") return;
+  const { pen, paint, mood } = draw;
+  const washes = new Map<string, { rgb: Rgb; polys: number[][] }>();
+  const knock: number[][] = [];
+  for (const row of placeTrees(draw)) {
+    for (const t of row.trees) {
+      if (!t.sunk) continue;
+      const r = t.z * 0.95;
+      const { x, y } = t;
+      const top = t.kind === "fir" ? [x - r * 0.72, y, x, y - r * 1.5, x + r * 0.72, y] : DOME.flatMap(([c, s]) => [x + c * r, y + s * r]);
+      knock.push(top);
+      if (paint.fills === "colour") {
+        const rgb = crownRgb(draw, t);
+        const id = `${rgb[0]},${rgb[1]},${rgb[2]}`;
+        const held = washes.get(id) ?? { rgb, polys: [] };
+        held.polys.push(top);
+        washes.set(id, held);
+      }
+      const key = keyAt(t.mx, t.my, 82);
+      pen.line(top, false, { id: "tree:sunk", weight: 0, rgb: mood.greenInk, alpha: 0.9, key });
+      pen.line([x - r * 1.5, y + 0.6, x - r * 0.5, y, x + r * 0.5, y + 0.9, x + r * 1.5, y + 0.2], false, { id: "flood:foot", weight: 0, rgb: mood.waterInk, alpha: 0.85, key: key + 1 });
+    }
+  }
+  sink.push("ink", { t: "fill", shape: shapeOf(knock, true), rgb: mood.greenInk, alpha: 1, erase: true });
+  for (const { rgb, polys } of washes.values()) sink.push("wash", { t: "fill", shape: shapeOf(polys, true), rgb, alpha: 0.9 });
+  pen.flush(sink, "ink");
 }

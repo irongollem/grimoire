@@ -17,6 +17,7 @@ import { LAND_CELL, landGroundWash } from "@/mapwright/lib/ink/land/landGroundWa
 import { landLabelOps } from "@/mapwright/lib/ink/land/landLabelKit";
 import { landLabels, landRoads, landSettlements, landStamps } from "@/mapwright/lib/ink/land/landHooks";
 import { borderOps, coastOps, riverOps } from "@/mapwright/lib/ink/land/landLines";
+import { drawSunkWoods } from "@/mapwright/lib/ink/land/landTrees";
 import type { LandDraw, LandSceneInput } from "@/mapwright/lib/ink/land/landTypes";
 import { moodSpec } from "@/mapwright/lib/ink/moods";
 import { createOpList } from "@/mapwright/lib/ink/opList";
@@ -114,6 +115,7 @@ export function buildLandScene(input: LandSceneInput): InkScene {
   landRoads(draw, sink);
   if (flooded) {
     floodWater(draw, sink);
+    drawSunkWoods(draw, sink);
     riverOps(draw, sink);
   }
   landSettlements(draw, sink);

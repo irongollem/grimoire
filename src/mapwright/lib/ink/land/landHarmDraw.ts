@@ -15,6 +15,7 @@ import type { OpSink, Rgb } from "@/mapwright/lib/ink/types";
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { direction } from "@/mapwright/lib/trig";
 import { inLake } from "@/mapwright/lib/land/lakes";
+import { BIOMES } from "@/mapwright/public/land";
 import { valueNoise2 } from "@/mapwright/lib/town/valueNoise";
 import type { Point } from "@/mapwright/public/types";
 
@@ -22,7 +23,9 @@ const FIXED = 0x01a9d;
 const SOOT = stage("ink.land.harm.soot");
 const RIPPLE = stage("ink.land.harm.ripple");
 const FRAY = stage("ink.land.harm.fray");
+const DROWNED = stage("ink.land.harm.drowned");
 const MOTTLE = stage("ink.land.harm.mottle");
+const SAND = BIOMES.indexOf("sand");
 /** Eleven points round a unit circle, as x then y. */
 const BLOT = Array.from({ length: 11 }, (_, i) => direction((i / 11) * 2 * Math.PI)).flat();
 
@@ -148,10 +151,35 @@ export function ashGround(draw: LandDraw, sink: OpSink): void {
 }
 
 /** How much of the linework under standing water is taken away, so roads and old shores ghost through it. */
-const VEIL = 0.62;
+const VEIL = 0.72;
 /** How opaque the water lies on the wash, and the silt over it. */
-const WATER_ALPHA = 0.8;
-const SILT_ALPHA = 0.14;
+const WATER_ALPHA = 0.92;
+/** How far the flood's blue leans to the water's own ink, so it stands apart from the pale sea. */
+const FLOOD_DEPTH = 0.3;
+const SILT_ALPHA = 0.08;
+
+const FIELD_RULE: LevelRule = { cell: 15 * CANVAS_UNIT, levels: 4, minU: 13, fullU: 18, outU: 52, deadU: 80 };
+
+/** Farmland under shallow water: a few crooked furrows and a broken hedge showing through, each plot lying its own way. */
+function drownedFields(draw: LandDraw, harm: LandHarm): void {
+  const { pen, sheet, hand } = draw;
+  const land = fieldOf(draw);
+  for (const spot of spotsOf(draw, FIELD_RULE, DROWNED, 0)) {
+    const depth = harm.depth(spot.x, spot.y);
+    if (depth <= 0 || depth > 0.6 * harm.level || spot.h2 > 0.7) continue;
+    if (!land.landAround(spot.x, spot.y, 2_000) || land.cover() !== 0 || land.biome() === SAND || inLake(draw.model.lakes, spot.x, spot.y)) continue;
+    const x = sheet.x(spot.x);
+    const y = sheet.y(spot.y);
+    const size = (4 + 2.5 * spot.h1) * spot.grow;
+    const [c, s] = direction((spot.h2 / 0.7 - 0.5) * 2.2);
+    const at = (u: number, v: number): [number, number] => [x + (u * c - v * s) * size, y + (u * s + v * c) * size * 0.7];
+    for (let row = -1; row <= 1; row++) {
+      const short = 0.25 * rand01(FIXED, DROWNED, Math.round(spot.x / 64), Math.round(spot.y / 64), row + 1);
+      pen.line([...at(-1 + short, row * 0.55), ...at(0, row * 0.55 + 0.08), ...at(1 - short, row * 0.55)], false, { id: "flood:furrow", weight: 0, rgb: hand.ink, alpha: 0.5, key: keyAt(spot.x, spot.y, 90 + row) });
+    }
+    pen.line([...at(-1.25, -1), ...at(-1.3, 0), ...at(-1.2, 1)], false, { id: "flood:hedge", weight: 1, rgb: draw.mood.greenInk, alpha: 0.75, dash: "dots", key: keyAt(spot.x, spot.y, 93) });
+  }
+}
 
 const RIPPLE_RULE: LevelRule = { cell: 6.5 * CANVAS_UNIT, levels: 5, minU: 6.5, fullU: 9, outU: 26, deadU: 44 };
 
@@ -180,16 +208,16 @@ export function floodWater(draw: LandDraw, sink: OpSink): void {
   const paths = all.map((s) => s.path);
   const { water, season } = mood.mood;
   if (paint.fills === "colour") {
-    sink.push("wash", { t: "fill", shape: shapeOf(paths, true), rgb: mood.pigment("water"), alpha: WATER_ALPHA });
+    sink.push("wash", { t: "fill", shape: shapeOf(paths, true), rgb: mix(mood.pigment("water"), mood.waterInk, water === "water" ? FLOOD_DEPTH : 0), alpha: WATER_ALPHA });
     if (water === "water") sink.push("wash", { t: "fill", shape: shapeOf(paths, true), rgb: mood.pigment("earth"), alpha: SILT_ALPHA });
   }
   sink.push("ink", { t: "fill", shape: shapeOf(paths, true), rgb: hand.paperRgb, alpha: VEIL, erase: true });
   // With no wash under them, the water's own lines must carry it alone.
   const bare = paint.fills === "knockout";
   const lines = [
-    { rings: all.map((s) => s.ring), id: "flood:edge", weight: bare ? (2 as const) : (1 as const), alpha: 0.85 },
+    { rings: all.map((s) => s.ring), id: "flood:edge", weight: 2 as const, alpha: 0.9 },
     // A second line a way in, as the sea's soundings are drawn.
-    { rings: shapes(draw, 0.55 * harm.level).map((s) => s.ring), id: "flood:inner", weight: 0 as const, alpha: bare ? 0.8 : 0.45 },
+    { rings: shapes(draw, 0.55 * harm.level).map((s) => s.ring), id: "flood:inner", weight: 0 as const, alpha: bare ? 0.8 : 0.55 },
   ];
   for (const { rings, id, weight, alpha } of lines) {
     for (const ring of rings) {
@@ -200,13 +228,14 @@ export function floodWater(draw: LandDraw, sink: OpSink): void {
       }
     }
   }
+  drownedFields(draw, harm);
   const land = fieldOf(draw);
   const ice = water === "ice";
   const stayed = harm.decline === "abandoned";
   for (const spot of spotsOf(draw, RIPPLE_RULE, RIPPLE, 0)) {
     if (season === "winter" && spot.pick < 0.5) continue;
     const depth = harm.depth(spot.x, spot.y);
-    if ((!bare && spot.h1 > 0.75) || depth <= 0 || !land.at(spot.x, spot.y) || land.height() <= 0 || inLake(draw.model.lakes, spot.x, spot.y)) continue;
+    if ( depth <= 0 || !land.at(spot.x, spot.y) || land.height() <= 0 || inLake(draw.model.lakes, spot.x, spot.y)) continue;
     const x = sheet.x(spot.x);
     const y = sheet.y(spot.y);
     const key = keyAt(spot.x, spot.y, 64);
@@ -224,7 +253,7 @@ export function floodWater(draw: LandDraw, sink: OpSink): void {
       id: "flood:ripple",
       weight: 0,
       rgb: mood.waterInk,
-      alpha: bare ? 0.85 : 0.6,
+      alpha: bare ? 0.85 : 0.75,
       key,
     });
   }

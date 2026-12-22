@@ -48,13 +48,15 @@ const BARE_RIDGE = 0.3;
 const CITY_MARGIN = 0.07;
 
 /** The share of the land's dry ground a flood covers at each step. */
-const FLOOD_AREA: Record<Decline, number> = { none: 0, waning: 0.04, ruined: 0.09, abandoned: 0.15 };
+const FLOOD_AREA: Record<Decline, number> = { none: 0, waning: 0.11, ruined: 0.25, abandoned: 0.4 };
 /** The highest a flood rises above its bank, as a share of the height nine tenths of the land lies under. */
-const FLOOD_CEILING = 0.03;
+const FLOOD_CEILING = 0.06;
 /** Metres the water loses for each metre it runs from where it rose. */
 const SLOPE = 0.002;
 /** Only a river or lake lower than this share of the land's heights spills over: in the hills water runs off. */
 const LOW_RIVER = 0.6;
+/** What a metre of coast counts for against the sea: a surge lies over the coastal plains, not only up the rivers. */
+const SURGE = 0.45;
 
 export interface LandHarm {
   cause: "fire" | "flood";
@@ -138,6 +140,8 @@ function floodField(model: LandModel, ground: Ground): NonNullable<Ground["flood
   const flow = riverFlowOf(grid, drawn.rivers);
   const rise = new Float64Array(size).fill(Infinity);
   const base = new Float64Array(size);
+  /** What a metre of height above the bank counts for, carried with the bank. */
+  const ease = new Float64Array(size).fill(1);
   /** Nodes that are water themselves: the flood starts at them. */
   const wet = new Uint8Array(size);
   const seeds: number[] = [];
@@ -150,6 +154,7 @@ function floodField(model: LandModel, ground: Ground): NonNullable<Ground["flood
       neighbours(lat, i, (to) => (shore ||= grid.height[to] > 0));
       if (!shore) continue;
       base[i] = 0;
+      ease[i] = SURGE;
     } else if (inLake(drawn.lakes, x, y)) {
       wet[i] = 1;
       const level = drawn.lakes.find((lake) => inLake([lake], x, y))?.level ?? grid.height[i];
@@ -166,8 +171,11 @@ function floodField(model: LandModel, ground: Ground): NonNullable<Ground["flood
     lat,
     rise,
     seeds,
-    (from, to, length) => Math.max(rise[from] + length * SLOPE, grid.height[to] - base[from]),
-    (from, to) => (base[to] = base[from]),
+    (from, to, length) => Math.max(rise[from] + length * SLOPE, (grid.height[to] - base[from]) * ease[from]),
+    (from, to) => {
+      base[to] = base[from];
+      ease[to] = ease[from];
+    },
   );
   const dry: number[] = [];
   for (let i = 0; i < size; i++) if (!wet[i] && rise[i] > 0) dry.push(rise[i]);
@@ -216,17 +224,20 @@ function floodZone(model: LandModel, ground: Ground, decline: Exclude<Decline, "
     .slice(0, Math.round(fallenShare(decline) * ordinary.length));
   const rough = new Float32Array(rise.length);
   for (let i = 0; i < rough.length; i++) {
-    if (grid.height[i] <= 0) {
-      // The sea is dry here but for the nodes on a flooded shore, so the line runs along the land's side only.
-      let shore = false;
-      neighbours(lat, i, (to) => (shore ||= grid.height[to] > 0 && rise[to] <= level));
-      rough[i] = shore ? 0.2 * level : -level;
-      continue;
-    }
+    if (grid.height[i] <= 0) continue;
     const x = (grid.ix0 + (i % grid.cols)) * grid.step;
     const y = (grid.iy0 + Math.floor(i / grid.cols)) * grid.step;
     const lap = (valueNoise2(FIXED, RAG, x / EDGE_M, y / EDGE_M) - 0.5) * 0.5 * level;
     rough[i] = Math.max(-level, level - rise[i] + (wet[i] || rise[i] === 0 ? 0 : lap));
+  }
+  // The sea takes no flood: each node of it off a flooded shore is set so the line crosses at the coast itself.
+  for (let i = 0; i < rough.length; i++) {
+    if (grid.height[i] > 0) continue;
+    let edge = -level;
+    neighbours(lat, i, (to) => {
+      if (grid.height[to] > 0 && rough[to] > 0) edge = Math.max(edge, (rough[to] * Math.min(grid.height[i], -1)) / grid.height[to]);
+    });
+    rough[i] = edge;
   }
   return {
     taken: new Set(reached.map((s) => s.id)),
