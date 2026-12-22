@@ -37,7 +37,7 @@ const spy = (cause: DeclineCause, decline: Decline, over: Parameters<typeof opti
 describe("a land under fire or flood", () => {
   it("draws frost and the plain decline exactly as before fire and flood existed", () => {
     // Bug: harm, its plate line or a changed hamlet rule leaking into a land with no cause or with frost. The
-    // numbers are the drawing as it was before #1456 M3b.
+    // numbers are the drawing as it was before #1456 M3b, but for the four under frost, whose plate now names it.
     const realmed = withRealms(model);
     const digests = (
       [
@@ -50,7 +50,7 @@ describe("a land under fire or flood", () => {
     ).flatMap(([decline, cause]) =>
       (["surveyor", "quill"] as const).map((hand) => sceneDigest(buildLandScene(landInput({ model: realmed, options: landOptions({ hand, decline, cause }) })))),
     );
-    expect(digests).toEqual([4220100960, 2603786967, 3820207899, 3071113768, 1026455935, 1382121782, 1095090200, 38711600, 1551045357, 877660798]);
+    expect(digests).toEqual([4220100960, 2603786967, 3820207899, 3071113768, 1026455935, 1382121782, 4167823700, 727648675, 2686041, 3092270801]);
   }, 120_000);
 
   it("takes about the step's share of the ordinary places, and more at each step, never giving one back", () => {

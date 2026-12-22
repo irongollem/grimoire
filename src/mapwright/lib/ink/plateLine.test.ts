@@ -17,6 +17,7 @@ describe("the plate under fire and flood", () => {
   });
 
   it.each([
+    ["frost", "Land  ·  in the grip of frost", "A land in the grip of frost"],
     ["fire", "Land  ·  scarred by fire", "A land scarred by fire"],
     ["flood", "Land  ·  its valleys in flood", "A land with its valleys in flood"],
   ] as const)("says a land under %s at every step, and not before it falls (bug: a land's plate silent, or burned while whole)", (cause, caps, written) => {

@@ -13,8 +13,9 @@ export interface PlateFacts {
   cause?: DeclineCause;
 }
 
-/** What a land's plate says of a cause. Frost has no line of its own on a land. */
-const LAND_HARM: Partial<Record<DeclineCause, { caps: string; written: string }>> = {
+/** What a land's plate says of a cause. */
+const LAND_HARM: Record<DeclineCause, { caps: string; written: string }> = {
+  frost: { caps: "Land  ·  in the grip of frost", written: "A land in the grip of frost" },
   fire: { caps: "Land  ·  scarred by fire", written: "A land scarred by fire" },
   flood: { caps: "Land  ·  its valleys in flood", written: "A land with its valleys in flood" },
 };
