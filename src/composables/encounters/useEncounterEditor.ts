@@ -2,7 +2,7 @@
  * The encounter builder's draft and how it reaches the server (#1437). An existing encounter saves itself
  * (`useAutosave`) over the merged draft of `useRecordDraft` (#946); a new one is written once, on request.
  */
-import { computed, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 import { useAutosave } from "@/composables/useAutosave";
 import { cloneDraftValue, draftValueEqual, useRecordDraft } from "@/composables/useRecordDraft";
 import { useCreateEncounter, useUpdateEncounter } from "@/composables/encounters/useEncounters";
@@ -99,6 +99,25 @@ export function useEncounterEditor(source: () => Encounter | null) {
   // While a write is out, any edit counts, including one back to the value the baseline still holds.
   let writing = false;
 
+  // Heroes filled into a fight nobody had set up. They are a default, not an edit: opening the fight must not
+  // read as unsaved. They are written with the DM's first edit, or by `save()` (Start fight).
+  let defaults: Partial<Payload> | null = null;
+
+  function fillDefault(field: "party_member_ids" | "companion_ids", ids: string[]) {
+    form[field] = ids;
+    defaults = { ...defaults, [field]: [...ids] };
+  }
+
+  /** True while the filled defaults are all that differs from the record; a real edit ends that for good. */
+  function onlyDefaultsPending(): boolean {
+    if (!defaults) return false;
+    const pending = defaults;
+    const only = Object.entries(record.changes(buildPayload))
+      .every(([column, value]) => draftValueEqual(value, pending[column as keyof Payload]));
+    if (!only) defaults = null;
+    return only;
+  }
+
   async function persist(snapshot: EncounterDraft) {
     const server = source();
     if (!server) return;
@@ -138,7 +157,7 @@ export function useEncounterEditor(source: () => Encounter | null) {
         draft: form as EncounterDraft,
         initial: () => cloneDraftValue(form as EncounterDraft),
         // "Saved" is the merged record's answer, not a second baseline: a server row merging in is not an edit.
-        equal: () => !writing && unconfirmed.size === 0 && !record.dirty.value,
+        equal: () => !writing && unconfirmed.size === 0 && (!record.dirty.value || onlyDefaultsPending()),
         save: persist,
         canSave: () => !!form.name.trim(),
         errorMessage: "Failed to save",
@@ -166,6 +185,12 @@ export function useEncounterEditor(source: () => Encounter | null) {
     if (!autosave) return (creating ??= createOnce());
     const id = source()?.id;
     if (!id) return null;
+    if (defaults) {
+      // Now they count: a fresh array wakes the autosave's watcher, which sees the difference.
+      defaults = null;
+      form.party_member_ids = [...form.party_member_ids];
+      await nextTick();
+    }
     // A save that lands while the DM is still typing leaves a remainder; a failed or paused one is not retried.
     for (let attempt = 0; attempt < 3 && autosave.dirty.value; attempt++) {
       await autosave.saveNow();
@@ -176,5 +201,5 @@ export function useEncounterEditor(source: () => Encounter | null) {
 
   const isCreating = computed(() => createMutation.isPending.value);
 
-  return { form, conflictLabels, reset: record.reset, autosave, save, isCreating, showPaywall, updateMutation };
+  return { form, conflictLabels, fillDefault, reset: record.reset, autosave, save, isCreating, showPaywall, updateMutation };
 }

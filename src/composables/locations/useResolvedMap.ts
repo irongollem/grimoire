@@ -4,16 +4,16 @@
  * writes the place's pin.
  */
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
-import { useAllLocations, useLocation } from "@/composables/locations/useLocations";
+import { useAtlasSource } from "@/composables/locations/atlasSource";
 import { buildMapStack, type MapStack } from "@/lib/locations/mapStack";
 import { litOn, resolveMap, type Lit, type ResolvedMap, type ResolveRow } from "@/lib/locations/resolveMap";
-import { standInStack } from "@/lib/locations/standIn";
-import { usePlaceMap, useRowsAbove, type PlaceMap } from "@/mapwright/public/usePlaceMap";
+import { usePlaceMap, type PlaceMap } from "@/mapwright/public/usePlaceMap";
 import type { Location, MapPin } from "@/types/location.types";
 
 export function useResolvedMap(place: MaybeRefOrGetter<Location | null>) {
-  const { rows, pending, error } = useRowsAbove(place);
-  const { data: places } = useAllLocations(
+  const source = useAtlasSource();
+  const { rows, pending, error } = source.useRowsAbove(place);
+  const { data: places } = source.usePlaces(
     () => !!toValue(place),
     () => toValue(place)?.campaign_id ?? null,
   );
@@ -49,7 +49,7 @@ export function useResolvedMap(place: MaybeRefOrGetter<Location | null>) {
     const at = resolved.value;
     return at?.kind === "borrowed" || at?.kind === "plan" ? at.hostId : null;
   });
-  const { data: hostRow } = useLocation(hostId);
+  const { data: hostRow } = source.usePlace(hostId);
 
   /** The row whose map is on screen. Null on the stand-in, and until a borrowed map's row is read. */
   const mapPlace = computed<Location | null>(() => {
@@ -59,7 +59,7 @@ export function useResolvedMap(place: MaybeRefOrGetter<Location | null>) {
 
   const map: PlaceMap = usePlaceMap(mapPlace);
 
-  const stack = computed<MapStack>(() => (resolved.value?.kind === "standin" ? standInStack() : buildMapStack(map.shown.value)));
+  const stack = computed<MapStack>(() => (resolved.value?.kind === "standin" ? source.standInStack() : buildMapStack(map.shown.value)));
 
   /** The room of the site's plan this place is, to be lit (frame 27). */
   const litRoomId = computed(() => (resolved.value?.kind === "plan" ? resolved.value.litRoomId : null));

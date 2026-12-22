@@ -543,24 +543,16 @@ Five tabs:
 
 ### Atlas (Locations)
 
-Route: `/play/atlas` (`PlayerLocationsView.vue`)
+Route: `/play/atlas` (`views/player/PlayerAtlasView.vue`, #1460, design 13, frames 15 and 20 to 22): the DM's Atlas screen, read only, with the same map, cards, bottom sheet and resolver (`AtlasShell`, `AtlasTableView`). The view provides `ATLAS_SOURCE` = `playerAtlasSource` (`composables/locations/atlasPlayerSource.ts`), the data seam: every shared part reads through it (`atlasSource.ts` holds the DM's), so the player screen reads player projections only and no DM editor is in its bundle. `?open=<id>` (chat chips, the unread list, quest links) is rewritten to `?at=<id>`.
 
-Interactive map/location browser. Shows only locations the DM has shared (`useSharedLocations()`). Features:
+- **What exists.** Only places revealed to the character: in the count, the list, search, pins, breadcrumb, Up and tab counts. `get_player_visible_locations` sends pins only with a shared map, only those the DM shows to players and only for revealed places (a pin that stands for no place stays), related places only when revealed, and `parent_id` as the nearest revealed place above, so a place under a hidden one is still reachable (migration `20261222014223`).
+- **The map** is the place's own shared map, else the nearest shared map above it with its pin lit, else the blank "Uncharted" chart (`lib/locations/uncharted.ts`), never the DM's stand-in. A kept Mapwright picture leaves off the names of the map place's child places (see `src/mapwright/README.md`, "Locks and places on the screen"); an uploaded picture shows what is printed on it. Battle maps are not shown here.
+- **A site** shows the composed plan of what the party walked (`lib/locations/playerSiteShown.ts`, `PlayerSitePlan.vue`), never the DM's drawing, with no pins and no travel zoom. A room of a site shows that plan with the room lit.
+- **Tools** are zoom and Measure (no scale can be set here; on a phone Measure is behind "…"). The party's flag shows only when the party's own place is revealed; a hidden position shows nothing, on no place above it either.
+- **The places card** (`PlayerAtlasPlaces.vue`): search (name, player summary, shared description; not tags), type filter and Clear (`usePlayerUiStore`, `playerLocations*`), a Favourites section on top (hidden while filtering; `player_favourites`, `usePlayerFavourites('location')`), out-of-era dimming and the new-place dot.
+- **The details card** (`PlayerAtlasDetails.vue`, `usePlayerPlaceSections`): picture or Book Nook, **Favourite** and **My note**, then only the tabs that have something in them. **Read**: picture, player summary, shared description, their own notes. **Here**: the revealed places inside, the walked rooms of a site, wares, people, notice boards. **Travel**: roads (only to places they can name) and connections. Showing a place's details marks it read.
 
-- Collapsible tree view preserving parent-child hierarchy; orphaned children appear as roots
-- Search and type filter (town, dungeon, tavern, etc.) flatten the tree to a match list
-- Each location row has a **Details** button toggling a detail panel showing:
-  - Sigil/location art (click-to-lightbox)
-  - Player summary text (DM-authored, curated from full description)
-  - Interactive map with DM-placed pins; compact/full-size toggle
-  - Full description (when DM enables `is_description_shared`)
-  - Store wares (when `is_inventory_shared` and location is a store/tavern/inn)
-  - People in the area (linked NPCs, when `is_npcs_shared`)
-  - Player notes widget
-- Map pins can navigate to a child location ("Go") or open a Watch panel with art + summary + notes
-- **Favourites** — star icon on every location card; starred locations appear in a pinned section above the main list (hidden when searching/filtering); persisted in `player_favourites` table (`entity_type = 'location'`); composable: `usePlayerFavourites('location')` in `src/composables/player/usePlayerFavourites.ts`
-
-**Location quick-view dialog** (`PlayerLocationDialog.vue`, mounted once in `PlayerLayout`): clicking an `@location` chip in any player-portal rich text (journal, quests, etc.) opens this dialog over the current page instead of navigating to the Atlas (issue #442). Driven by `usePlayerUiStore().playerLocationDialogId` (set by `EntityMentionChip.navigate()` for `location` chips in `/play/*`). It resolves the location from `useSharedLocations()`, reuses `PlayerLocationDetailPanel` + `PlayerPartyNpcLightbox`, marks the location read, lets map-pin clicks swap to shared child locations, and offers a "View in Atlas →" link that deep-links to `/play/atlas?open=<id>`. Other entity-chip types still navigate to their list pages.
+**Location quick-view dialog** (`PlayerLocationDialog.vue`, mounted once in `PlayerLayout`): clicking an `@location` chip in any player-portal rich text (journal, quests, etc.) opens this dialog over the current page instead of navigating to the Atlas (issue #442). Driven by `usePlayerUiStore().playerLocationDialogId` (set by `EntityMentionChip.navigate()` for `location` chips in `/play/*`). It resolves the location from `useSharedLocations()`, reuses `PlayerLocationDetailPanel` + `PlayerNpcLightbox`, marks the location read, lets map-pin clicks swap to shared child locations, and offers a "View in Atlas →" link that deep-links to `/play/atlas?open=<id>`. Other entity-chip types still navigate to their list pages.
 
 ### Bestiary
 

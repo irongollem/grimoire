@@ -35,16 +35,33 @@ begin
   if 'atlas' = any (v_book.chapters) then
     -- As get_player_visible_locations: description and map only when shared, DM notes and audio never, and
     -- only the pins players may see.
+    -- A place's parent is the nearest place above it that the book holds (#1460): one walk down from the roots.
+    with recursive
+    places as materialized (
+      select p.id, p.parent_id,
+             private.open_book_takes(p_campaign_id, 'location', p.id, p.audience = 'party', v_book.include_shared) as held
+        from public.locations p
+       where p.campaign_id = p_campaign_id
+    ),
+    tree as (
+      select p.id, p.held, null::uuid as above
+        from places p
+       where p.parent_id is null or not exists (select 1 from places q where q.id = p.parent_id)
+      union all
+      select c.id, c.held, case when t.held then t.id else t.above end
+        from tree t
+        join places c on c.parent_id = t.id
+    )
     select coalesce(jsonb_agg(jsonb_build_object(
              'id', l.id,
-             'parent_id', l.parent_id,
+             'parent_id', tree.above,
              'name', l.name,
              'location_type', l.location_type,
              'player_summary', l.player_summary,
              'description', case when l.is_description_shared then private.withhold_secret_blocks(l.description) end,
              'image_url', l.image_url,
              'tags', to_jsonb(l.tags),
-             'is_level', l.is_level,
+             'is_level', l.is_level and tree.above is not distinct from l.parent_id,
              'is_battle_map', l.is_battle_map,
              'npcs_shared', l.is_npcs_shared,
              'map', case when l.is_map_shared then jsonb_build_object(
@@ -53,13 +70,23 @@ begin
                       'layer_calibration', l.map_layer_calibration,
                       'plan_size', l.plan_size,
                       'scale', l.map_scale) end,
-             'pins', coalesce((
+             -- Only with a shared map, and no pin for a place the book does not hold (#1460).
+             'pins', case when l.is_map_shared then coalesce((
                       select jsonb_agg(pin)
                         from jsonb_array_elements(coalesce(l.map_pins, '[]'::jsonb)) pin
-                       where coalesce((pin->>'visible_to_players')::boolean, false)), '[]'::jsonb)
+                       where coalesce((pin->>'visible_to_players')::boolean, false)
+                         and (coalesce(pin->>'child_location_id', '') = ''
+                              or exists (
+                                select 1 from public.locations child
+                                 where child.id::text = pin->>'child_location_id'
+                                   and child.campaign_id = p_campaign_id
+                                   and private.open_book_takes(p_campaign_id, 'location', child.id,
+                                         child.audience = 'party', v_book.include_shared)))),
+                      '[]'::jsonb) else '[]'::jsonb end
            ) order by l.sort_order nulls last, l.name), '[]'::jsonb)
       into v_places
       from public.locations l
+      left join tree on tree.id = l.id
      where l.campaign_id = p_campaign_id
        and private.open_book_takes(p_campaign_id, 'location', l.id,
              l.audience = 'party', v_book.include_shared);

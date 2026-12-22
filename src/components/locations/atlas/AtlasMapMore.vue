@@ -35,14 +35,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, defineAsyncComponent, ref } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import MenuPopover from "@/components/common/overlays/MenuPopover.vue";
-import AtlasMapMenu from "@/components/locations/atlas/AtlasMapMenu.vue";
 import { IconChevronLeft, IconImage, IconMap, IconMore } from "@/lib/icons";
 import type { MapTool } from "@/lib/locations/mapTool";
 import type { MapToolDef } from "@/lib/locations/mapTools";
 import type { Location } from "@/types/location.types";
+
+// The image menu is the DM's editor: a player's bar never renders it, so it must not carry it either.
+const AtlasMapMenu = defineAsyncComponent(() => import("@/components/locations/atlas/AtlasMapMenu.vue"));
 
 const { tools, menuFor = null, windowOn = null, noOwnMap = false } = defineProps<{
   /** The tools of the map on screen: `mapToolsFor`, the same list the desk's bar draws. */

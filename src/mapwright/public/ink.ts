@@ -90,6 +90,11 @@ export interface InkOptions {
   furniture: boolean;
   pins: InkPin[];
   title: { name?: string; dateLine?: string; sentence?: string };
+  /**
+   * Names not to letter (#1460): those of the map's child places. The kept picture is what players see, and a place
+   * they have not been shown must not be named on it; its pin carries the name instead.
+   */
+  unlettered?: readonly string[];
 }
 
 /** The sheet in sheet units; a device pixel is a unit times the pixel ratio. */
@@ -115,4 +120,9 @@ export interface LandInkOptions {
   furniture: boolean;
   pins: InkPin[];
   title: { name?: string; dateLine?: string; sentence?: string };
+  /**
+   * Names not to letter (#1460): those of the map's child places. The kept picture is what players see, and a place
+   * they have not been shown must not be named on it; its pin carries the name instead.
+   */
+  unlettered?: readonly string[];
 }

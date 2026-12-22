@@ -20,7 +20,7 @@ Any town or land in your Atlas can have a map rolled for it. The map is made by 
 
 A place that already has a battle map, a drawing or a floor plan made in the Cartographer is not offered a rolled map, so nothing you built by hand can be overwritten.
 
-Open the place in the Atlas and its **Map** tab. With no map yet, the empty map card offers **Roll a map**; a place that has a map finds **Roll a map…** (or **Change the rolled map…** once it has one) in the map tools. The roll screen opens full screen, with the map on the left (on top on a phone) and its controls beside it. On it, **Town map** and **Land map** switch between the two kinds where both make sense.
+Open the place in the Atlas. With no map of its own yet, the note above the toolbar offers **Roll a map**; a place that has a map finds **Roll a map…** (or **Change the rolled map…** once it has one) in the **Map** menu of the toolbar. The roll screen opens full screen, with the map on the left (on top on a phone) and its controls beside it. On it, **Town map** and **Land map** switch between the two kinds where both make sense.
 
 ## A town that grows
 
@@ -121,13 +121,13 @@ The drawing is not published yet. Open the new place's map, edit it as you like 
 
 ## Keeping the map
 
-**Keep this map** saves it as the place's map. What is kept is the recipe (the settings, the seed and everything you shaped), plus the picture, which becomes the place's map image. From then on it shows wherever that place's map already shows, including to players who may see the place's map, with its pins as usual.
+**Keep this map** saves it as the place's map. What is kept is the recipe (the settings, the seed and everything you shaped), plus the picture, which becomes the place's map image. From then on it shows wherever that place's map already shows, including to players who may see the place's map. The names of the places inside it are left off the picture, and a player gets a pin only for a place you have revealed to them.
 
 Open the roll screen again later and you are back where you left off: the same town, your locks, pins and drawings, ready to change. Nothing is replaced until you keep again. If someone else changed the place while you had the roll screen open, it tells you so and offers **Load the place again** instead of overwriting their work.
 
 ## A part of a bigger map
 
-A district or region does not need a map of its own: it can be a window on its parent's map. On the child's **Map** tab, choose **Show this part of `<parent>`'s map**, frame the part you want, and **Keep this window**. The window is drawn from the parent's map at that spot, so a street in the district window is the same street as on the town map. For now only you see a window; players get no map for that place. If you later move the place to a different parent, the window is dropped, because it no longer shows its own parent. **Give `<place>` a map of its own** turns it into a full rolled map instead.
+A district or region does not need a map of its own: it can be a window on its parent's map. Open the child in the Atlas and choose **Show this part of `<parent>`'s map**, frame the part you want, and **Keep this window**. The window is drawn from the parent's map at that spot, so a street in the district window is the same street as on the town map. For now only you see a window; players get no map for that place. If you later move the place to a different parent, the window is dropped, because it no longer shows its own parent. **Give `<place>` a map of its own** turns it into a full rolled map instead.
 
 ## Tips
 

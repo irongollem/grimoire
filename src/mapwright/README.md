@@ -164,6 +164,13 @@ kept picture is what players see. A made house is a recipe pin of kind `house` c
 (`public/pinHouse.ts`, filled in by `lib/ink/townHit.ts`), so it stands through a Reroll and every slider; that pin is
 never dragged, a tap on a held house chooses its place, and `pinNote` words why the town left one out.
 
+**No child place is lettered** (#1460). The screens pass the names of the map's child places, pinned or not, revealed
+or not, to every drawing (`InkOptions.unlettered`, matched by `public/nameKey.ts`): the kept picture, a town's battle-map
+cut, and a land's names too. Keep records what the picture did letter (`printed` on the recipe), so the Atlas can tell
+the DM that a place the party has not been shown is named on a picture kept earlier (`public/printedNames.ts`,
+`components/locations/map/MapPinNote.vue`). A town kept before the record is laid out again in the worker (output
+`"names"`); a land kept before it cannot be checked. A window is drawn on the DM's device only and letters everything.
+
 **Cut a battle map** (#1456 story 17). `composables/useMapCut.ts` holds the frame's gestures, `components/MapCutLayer.vue`
 draws it and `components/MapCutBar.vue` is its card. `composables/useCutSession.ts` is the screen's side: the parent
 (by the frame's centre), the rolled name (`lib/cut/cutNames.ts`), the close-up's bitmap (it owns and closes it) and the

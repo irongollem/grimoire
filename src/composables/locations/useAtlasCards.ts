@@ -27,6 +27,8 @@ export function useAtlasCards(options: {
   hasDetails?: () => boolean;
   /** Below `lg`: how tall the details sheet stands over the map right now, in px (0 with no sheet). */
   sheetPx?: () => number;
+  /** False on a layout with no chat tab on the right edge (the player's). */
+  hasChatTab?: boolean;
 }) {
   const ui = useLocationsUiStore();
   const belowLg = useBelow("lg");
@@ -35,7 +37,7 @@ export function useAtlasCards(options: {
 
   const fits = computed(() => (options.width() > 0 ? bothCardsFit(options.width()) : null));
   /** The chat tab hides under the bottom bar, and while the dock is open. */
-  const chatTab = computed(() => !isBarNav.value && !dockOpen.value);
+  const chatTab = computed(() => (options.hasChatTab ?? true) && !isBarNav.value && !dockOpen.value);
   const detailsWidth = computed(() =>
     (options.editing() ? ui.atlasWritingWide : ui.atlasDetailsWide) ? DETAILS_CARD_WIDTH.wide : DETAILS_CARD_WIDTH.narrow,
   );

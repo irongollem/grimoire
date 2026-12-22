@@ -1,82 +1,49 @@
 <template>
-  <div
-    ref="zone"
-    class="group relative shrink-0"
-    :class="compact ? 'size-16' : 'size-23'"
-    data-testid="picture-square"
-    @dragover.prevent
-    @drop.prevent="art.drop($event.dataTransfer)"
-  >
-    <!-- Low art (#1179): nothing of the picture is fetched until this is pressed. -->
-    <AppButton
-      v-if="art.lowArt.value && (art.nook.value || art.still.value)"
-      variant="dashed"
-      size="xs"
-      :icon="IconImage"
-      label="Picture"
-      @click="open = true"
-    />
-
-    <AppButton
-      v-else-if="art.hasPicture.value"
-      variant="picture"
-      size="picture"
-      class="size-full"
-      :aria-label="art.nook.value ? `Play the Book Nook of ${art.name.value}` : `Open the picture of ${art.name.value}`"
-      @click="open = true"
+  <div ref="zone" class="shrink-0" @dragover.prevent @drop.prevent="art.drop($event.dataTransfer)">
+    <AtlasPictureFrame
+      :still="art.still.value"
+      :nook="!!art.nook.value"
+      :low-art="art.lowArt.value"
+      :name="art.name.value"
+      :has-picture="art.hasPicture.value"
+      :compact="compact"
+      @open="open = true"
     >
-      <FocalImage
-        v-if="art.still.value"
-        :src="art.still.value"
-        :alt="art.name.value"
-        format="square"
-        :render-width="200"
-        :focal-point="null"
-      />
-      <span
-        v-if="art.nook.value"
-        class="absolute bottom-1 right-1 flex size-6 items-center justify-center rounded-full bg-card/90 text-foreground"
-        data-testid="play-badge"
-        aria-hidden="true"
-      >
-        <IconPlay class="size-3" />
-      </span>
-    </AppButton>
+      <MenuPopover v-if="!art.hasPicture.value" label="Add picture">
+        <template #trigger="{ toggle }">
+          <AppButton
+            variant="dashed"
+            size="xs"
+            class="size-full flex-col"
+            :icon="IconImage"
+            label="Add picture"
+            :loading="art.isUploading.value || art.isGenerating.value"
+            @click="toggle"
+          />
+        </template>
+        <template #default="{ close }">
+          <AtlasPictureMenu :art="art" :close="close" />
+        </template>
+      </MenuPopover>
 
-    <MenuPopover v-if="!art.hasPicture.value" label="Add picture">
-      <template #trigger="{ toggle }">
-        <AppButton
-          variant="dashed"
-          size="xs"
-          class="size-full flex-col"
-          :icon="IconImage"
-          label="Add picture"
-          :loading="art.isUploading.value || art.isGenerating.value"
-          @click="toggle"
-        />
-      </template>
-      <template #default="{ close }">
-        <AtlasPictureMenu :art="art" :close="close" />
-      </template>
-    </MenuPopover>
-
-    <!-- A picture that is there is changed from the corner (or from the opened picture). -->
-    <MenuPopover v-else-if="art.replaceable.value" label="Change picture">
-      <template #trigger="{ toggle }">
-        <AppButton
-          variant="subtle"
-          size="icon-xs"
-          class="absolute right-1 top-1 bg-card/90 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-          :icon="IconEdit"
-          aria-label="Change picture"
-          :loading="art.isUploading.value || art.isGenerating.value"
-          @click="toggle"
-        />
-      </template>
-      <template #default="{ close }">
-        <AtlasPictureMenu :art="art" :close="close" />
-      </template>
-    </MenuPopover>
+      <!-- A picture that is there is changed from the corner (or from the opened picture). -->
+      <MenuPopover v-else-if="art.replaceable.value" label="Change picture">
+        <template #trigger="{ toggle }">
+          <AppButton
+            variant="subtle"
+            size="icon-xs"
+            class="absolute right-1 top-1 bg-card/90 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+            :icon="IconEdit"
+            aria-label="Change picture"
+            :loading="art.isUploading.value || art.isGenerating.value"
+            @click="toggle"
+          />
+        </template>
+        <template #default="{ close }">
+          <AtlasPictureMenu :art="art" :close="close" />
+        </template>
+      </MenuPopover>
+    </AtlasPictureFrame>
 
     <AtlasPictureDialog :art="art" :open="open" @close="open = false" />
     <input :ref="bindInput" type="file" accept="image/*" class="hidden" @change="onFile" />
@@ -119,15 +86,15 @@
 import { ref, useTemplateRef, type ComponentPublicInstance } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import RefinePictureDialog from "@/components/common/entity/RefinePictureDialog.vue";
-import FocalImage from "@/components/common/media/FocalImage.vue";
 import ArtPickerModal from "@/components/common/overlays/ArtPickerModal.vue";
 import MenuPopover from "@/components/common/overlays/MenuPopover.vue";
 import AtlasPictureDialog from "@/components/locations/atlas/AtlasPictureDialog.vue";
+import AtlasPictureFrame from "@/components/locations/atlas/AtlasPictureFrame.vue";
 import AtlasPictureMenu from "@/components/locations/atlas/AtlasPictureMenu.vue";
 import type { PlaceArt } from "@/composables/locations/usePlaceArt";
 import { isImageFile, usePasteFiles } from "@/composables/usePasteFiles";
 import PictureIlluminator from "@/illuminator/public/components/PictureIlluminator.vue";
-import { IconEdit, IconImage, IconPlay } from "@/lib/icons";
+import { IconEdit, IconImage } from "@/lib/icons";
 import { useCampaignStore } from "@/stores/campaign";
 
 const { art, compact = false } = defineProps<{

@@ -23,6 +23,7 @@ import type { CutBuilding, CutLine, CutMaterial, CutPoint, CutSurface, CutSurfac
 import { ROAD_CLASSES, ROAD_WIDTHS, TREE_KINDS, type Label, type Road, type TownModel, type TownRecipe, type Wall } from "@/mapwright/public/town";
 import type { Decline, DeclineCause } from "@/mapwright/public/ink";
 import type { Point, Seed } from "@/mapwright/public/types";
+import { nameKey, nameKeys } from "@/mapwright/public/nameKey";
 
 export interface CutOptions {
   seed: Seed;
@@ -32,6 +33,8 @@ export interface CutOptions {
   /** How far the town has fallen, and why; absent is a town that stands. */
   decline?: Decline;
   cause?: DeclineCause;
+  /** Names the battle map is not to be lettered with (`InkOptions.unlettered`). */
+  unlettered?: readonly string[];
 }
 
 export interface CutCounts {
@@ -214,7 +217,7 @@ function nearestEdge(ring: readonly Point[], to: Point | null): number {
 /** The last text in force: `townAt` has left one. */
 const textOf = (label: Label) => label.texts[label.texts.length - 1].text;
 
-export function cutTown(model: TownModel, t: number, frame: CutFrame, { seed, cornerJitter, pins, decline = "none", cause }: CutOptions): CutAnswer {
+export function cutTown(model: TownModel, t: number, frame: CutFrame, { seed, cornerJitter, pins, decline = "none", cause, unlettered }: CutOptions): CutAnswer {
   // What a place was made of goes nameless, as on the kept picture.
   const town = unnamedPlaces(townAt(model, t), pins);
   const [ox, oy] = frameOrigin(frame);
@@ -375,9 +378,10 @@ export function cutTown(model: TownModel, t: number, frame: CutFrame, { seed, co
 
   // Only landmarks are lettered on a battle map.
   const labels: SiteCut["labels"] = [];
+  const hidden = nameKeys(unlettered);
   for (const mark of town.landmarks) {
     const label = names.get(mark.id);
-    if (label && inBox(mark.at, square)) labels.push({ text: textOf(label), at: cell(mark.at) });
+    if (label && !hidden.has(nameKey(textOf(label))) && inBox(mark.at, square)) labels.push({ text: textOf(label), at: cell(mark.at) });
   }
 
   const found = [...surfaces.values()];

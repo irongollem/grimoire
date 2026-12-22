@@ -12,7 +12,6 @@ const mocks = vi.hoisted(() => ({
   places: [] as unknown[],
   failed: false,
   text: { term: null as string | null, ids: [] as string[] },
-  barCreate: vi.fn(),
   phone: false,
 }));
 
@@ -46,7 +45,6 @@ vi.mock("@/composables/useBreakpoint", async (original) => ({
   ...(await original<typeof import("@/composables/useBreakpoint")>()),
   useBelow: () => (mocks.phone ? ref(true) : ref(false)),
 }));
-vi.mock("@/composables/useBarCreate", () => ({ useBarCreate: mocks.barCreate }));
 vi.mock("@/components/common/overlays/PaywallModal.vue", () => ({ default: { render: () => null } }));
 vi.mock("@/components/locations/NoticeBoardsList.vue", () => ({ default: { render: () => null, name: "NoticeBoardsList" } }));
 vi.mock("@/components/locations/atlas/AtlasNewMenu.vue", () => ({
@@ -125,18 +123,16 @@ describe("AtlasPlacesCard tree", () => {
 });
 
 describe("AtlasPlacesCard tabs", () => {
-  it("shows the boards from ?tab=notice-boards and asks a folded card to open", () => {
+  it("shows the boards from ?tab=notice-boards", () => {
     mocks.query = { tab: "notice-boards" };
     expect(mountCard().findComponent({ name: "NoticeBoardsList" }).exists()).toBe(true);
-    expect(mountCard(false).emitted("unfold")).toHaveLength(1);
   });
 
   // Bug: a place link carrying a stale tab landing on the boards instead of the place.
   it("lets a place in the address win over the tab", () => {
     mocks.query = { tab: "notice-boards", at: "r" };
-    const w = mountCard(false);
-    expect(w.emitted("unfold")).toBeUndefined();
-    expect(w.find('[role="tablist"]').exists()).toBe(false);
+    const w = mountCard();
+    expect(w.findComponent({ name: "NoticeBoardsList" }).exists()).toBe(false);
   });
 
   // Bug: the boards tab keeping `at`, so it never shows.
@@ -150,14 +146,6 @@ describe("AtlasPlacesCard tabs", () => {
     expect(mocks.replace).toHaveBeenLastCalledWith({ query: { q: "x" } });
   });
 
-  // Bug: the bottom bar's "+" making a place while the boards are on screen.
-  it("lends the bottom bar the create of the tab on screen", () => {
-    mountCard();
-    expect(mocks.barCreate.mock.lastCall![0]().label).toBe("New Location");
-    mocks.query = { tab: "notice-boards" };
-    mountCard();
-    expect(mocks.barCreate.mock.lastCall![0]().label).toBe("New Notice Board");
-  });
 });
 
 describe("AtlasPlacesCard", () => {

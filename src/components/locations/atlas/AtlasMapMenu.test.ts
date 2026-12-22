@@ -58,7 +58,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-// The map bar's "Map" menu (#1460, frame 31), moved from AtlasMapTools.
+// The map bar's "Map" menu (#1460, frame 31).
 describe("AtlasMapMenu", () => {
   async function openMenu(over: Partial<typeof base> = {}) {
     const w = mountTools(over);

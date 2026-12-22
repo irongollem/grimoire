@@ -1,29 +1,20 @@
 <template>
-  <!-- On a phone the card is the bottom sheet's page (frames 17 and 18): the sheet is the paper and does the scrolling. -->
-  <div v-if="inSheet" class="@container">
+  <!-- The DM's details card (design 13, frames 03, 04, 17 and 18). -->
+  <AtlasDetailsPaper :in-sheet="inSheet" :wide="editing ? ui.atlasWritingWide : ui.atlasDetailsWide" :has-place="!!location">
+    <template #slip>
+      <AtlasDetailsSlip v-if="location" :index="index" :location="location" @open="emit('open')">
+        <PresentControl kind="location" :id="location.id" size="sm" start-label="Present" />
+      </AtlasDetailsSlip>
+    </template>
     <AtlasDetailsBody :location="location" :loading="loading" :failed="failed" :index="index" :today-year="todayYear" :editing="editing" @select="emit('select', $event)" />
-  </div>
-
-  <AtlasDetailsSlip v-else-if="!ui.atlasDetailsOpen && location" :index="index" :location="location" @open="emit('open')" />
-
-  <!-- The card (design 13, frames 03 and 04). The torn paper never scrolls or clips; the body inside it does. -->
-  <section
-    v-else-if="ui.atlasDetailsOpen"
-    class="relative h-full max-w-full"
-    :class="(editing ? ui.atlasWritingWide : ui.atlasDetailsWide) ? 'w-170' : 'w-95'"
-    aria-label="Details"
-  >
-    <div class="torn h-full rounded-lg border border-border bg-card">
-      <div class="@container mx-1.5 my-[0.4375rem] h-[calc(100%-0.875rem)] overflow-y-auto p-2.5">
-        <AtlasDetailsBody :location="location" :loading="loading" :failed="failed" :index="index" :today-year="todayYear" :editing="editing" @select="emit('select', $event)" />
-      </div>
-    </div>
-  </section>
+  </AtlasDetailsPaper>
 </template>
 
 <script setup lang="ts">
 import AtlasDetailsBody from "@/components/locations/atlas/AtlasDetailsBody.vue";
+import AtlasDetailsPaper from "@/components/locations/atlas/AtlasDetailsPaper.vue";
 import AtlasDetailsSlip from "@/components/locations/atlas/AtlasDetailsSlip.vue";
+import PresentControl from "@/components/moments/presented/PresentControl.vue";
 import { useLocationsUiStore } from "@/stores/ui/locations";
 import type { AtlasIndex } from "@/lib/locations/tree";
 import type { Location } from "@/types/location.types";

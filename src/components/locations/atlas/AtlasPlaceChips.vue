@@ -1,10 +1,6 @@
 <template>
   <!-- A fragment: the caller's row lays these out, so the desk head and the phone's Read tab share them. -->
-  <span
-    v-if="showType"
-    class="rounded px-1.5 py-0.5 text-label font-bold"
-    :style="{ backgroundColor: typeColor + '22', color: typeColor }"
-  >{{ LOCATION_TYPE_LABELS[location.location_type] }}</span>
+  <AtlasTypeChip v-if="showType" :type="location.location_type" />
   <!-- On a phone the five chips are a prep checklist for a desk (4 Oct 2026), so they are not shown. -->
   <SiteReadinessMeter v-if="isSite" inline class="max-sm:hidden" :readiness="readiness" />
   <span v-if="eraLabel" class="flex items-center gap-1 text-caption italic text-muted-foreground">
@@ -22,18 +18,17 @@
  */
 import { computed } from "vue";
 import TagChip from "@/components/common/TagChip.vue";
+import AtlasTypeChip from "@/components/locations/atlas/AtlasTypeChip.vue";
 import SiteReadinessMeter from "@/components/locations/site/SiteReadinessMeter.vue";
 import { useSiteStructure } from "@/composables/locations/useSiteStructure";
 import { IconClock } from "@/lib/icons";
 import { isLocationOutOfEra } from "@/lib/locations/era";
 import { visibleTags } from "@/lib/locations/tags";
 import { isSiteType } from "@/lib/locations/tiers";
-import { LOCATION_TYPE_COLORS, LOCATION_TYPE_LABELS } from "@/types/location.types";
 import type { Location } from "@/types/location.types";
 
 const { location, todayYear, showType = true } = defineProps<{ location: Location; todayYear: number; showType?: boolean }>();
 
-const typeColor = computed(() => LOCATION_TYPE_COLORS[location.location_type]);
 const shownTags = computed(() => visibleTags(location));
 
 const eraLabel = computed(() => {

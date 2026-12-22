@@ -13,11 +13,8 @@ import { isGridEdgeKey } from "@/types/locationDoor.types";
 import type { DoorKind, DoorSegment, SourceEdgeKey } from "@/types/locationDoor.types";
 import { IconArch, IconDoor, IconPortal, IconShaft, IconStairs } from "@/lib/icons";
 import type { AppIcon } from "@/lib/icons";
-import { canonicaliseEdge, gridEdgeSegment } from "@/lib/map/edges";
-import { detectHoveredEdge } from "@/lib/map/edgeHover";
-import { cellAtImageFraction, cellRectInImageFractions } from "@/lib/locations/gridCalibration";
-import { cellKey, parseCellKey, type CellKey } from "@/types/dungeonMap.types";
-import type { GridCalibration } from "@/types/location.types";
+import { gridEdgeSegment } from "@/lib/map/edges";
+import { cellKey, type CellKey } from "@/types/dungeonMap.types";
 import type { LocationMapRegion } from "@/types/locationMapRegion.types";
 
 /**
@@ -375,42 +372,7 @@ function keepAuthoredDirection(derived: EdgeEndpoints | null, currentFrom: strin
   return derived;
 }
 
-// ── The door tool's own edge targeting (#884) ────────────────────────────────
-//
-// "Forced on the edge of a room" — hovering the plan snaps to the nearest
-// cell edge, the same outer-25%-of-a-cell band the Cartographer's own wall
-// and door tools use (`useMapCanvasEditor.ts`'s `EDGE_HOVER_THRESHOLD`,
-// `detectHoveredEdge` in `lib/map/edgeHover.ts`) — reused rather than
-// reinvented so the two editors agree on how close is close enough.
-
-/** Fraction of a cell's own size within which a point snaps to that cell's
- *  nearest edge, mirroring the Cartographer's own tools. */
+/** Fraction of a cell's own size within which a pointer snaps to that cell's
+ *  nearest edge: the plan editor's door tool uses the Cartographer's band, so
+ *  the two editors agree on how close is close enough (#884). */
 export const DOOR_EDGE_SNAP_THRESHOLD = 0.25;
-
-/**
- * The plan edge a pointer at image-fraction `(fx, fy)` is close enough to
- * target, or null when it's past the snap threshold (nearer the cell's
- * middle than any edge). Canonicalised to NW ownership, so the result is
- * directly usable as `LocationDoor.edge_key`.
- */
-export function edgeAtImageFraction(
-  fx: number,
-  fy: number,
-  calibration: GridCalibration,
-  imageNaturalWidth: number,
-  imageNaturalHeight: number,
-  threshold = DOOR_EDGE_SNAP_THRESHOLD,
-): SourceEdgeKey | null {
-  const cell = cellAtImageFraction(fx, fy, calibration, imageNaturalWidth, imageNaturalHeight);
-  const rect = cellRectInImageFractions(cell, calibration, imageNaturalWidth, imageNaturalHeight);
-  if (rect.w <= 0 || rect.h <= 0) return null;
-
-  const dxFrac = (fx - rect.x) / rect.w;
-  const dyFrac = (fy - rect.y) / rect.h;
-  const hovered = detectHoveredEdge(dxFrac, dyFrac, 1, threshold);
-  if (!hovered) return null;
-
-  const [x, y] = parseCellKey(cell);
-  const canonical = canonicaliseEdge(x, y, hovered.side);
-  return `${canonical.x},${canonical.y}:${canonical.side}` as SourceEdgeKey;
-}

@@ -3,32 +3,12 @@
     <div class="px-3 py-2 border-b border-border bg-muted/20 flex items-center gap-2">
       <span class="text-label-lg font-semibold text-muted-foreground">Map</span>
       <span class="ml-auto rounded-full bg-muted px-2 py-0.5 text-label font-semibold text-muted-foreground">
-        {{ roomCountLabel }} · {{ wayCountLabel }}
+        {{ roomsLabel }} · {{ waysLabel }}
       </span>
     </div>
     <div class="p-3 flex flex-col gap-3">
-      <PlayerSitePlan v-if="planValue" :plan="planValue" />
-      <ul class="flex flex-col gap-1">
-        <li
-          v-for="room in rooms"
-          :key="room.spaceLocationId"
-          class="flex items-center gap-2 px-1 py-1"
-        >
-          <span class="min-w-0 flex-1 truncate text-body text-foreground">{{ room.name }}</span>
-          <IconShieldCheck
-            v-if="room.isCleared"
-            class="h-3.5 w-3.5 shrink-0 text-tone-success"
-            aria-label="Cleared"
-            title="Cleared"
-          />
-          <IconLoot
-            v-if="room.isLooted"
-            class="h-3.5 w-3.5 shrink-0 text-tone-caution"
-            aria-label="Looted"
-            title="Looted"
-          />
-        </li>
-      </ul>
+      <PlayerSitePlan v-if="plan" :plan="plan" />
+      <PlayerSiteRooms :rooms="rooms" />
       <p class="text-caption text-muted-foreground italic">Only what the party has walked is drawn.</p>
     </div>
   </section>
@@ -56,34 +36,13 @@
  */
 import { computed } from "vue";
 import PlayerSitePlan from "@/components/player/PlayerSitePlan.vue";
+import PlayerSiteRooms from "@/components/player/place/PlayerSiteRooms.vue";
 import { usePlayerVisibleLocation } from "@/composables/locations/useLocations";
-import { exploredRooms, usePlayerVisibleSiteState, wayCount } from "@/composables/locations/usePlayerVisibleSiteState";
-import { spaceNoun } from "@/lib/locations/tiers";
-import { pluralizeCount } from "@/lib/utils";
-import { IconLoot, IconShieldCheck } from "@/lib/icons";
+import { usePlayerSiteRooms } from "@/composables/locations/usePlayerSiteRooms";
 
 const { siteLocationId } = defineProps<{ siteLocationId: string }>();
-const siteIdRef = computed(() => siteLocationId);
 
-const { data: site } = usePlayerVisibleLocation(siteIdRef);
-const { data: plan } = usePlayerVisibleSiteState(siteIdRef);
-
-// Explicit `.value` throughout (rather than relying on the template's
-// implicit ref auto-unwrap) — `plan` is a real `Ref` from TanStack Query in
-// production, but that auto-unwrap only fires for an actual `isRef()`
-// value, which a hand-built test double need not be.
-const planValue = computed(() => plan.value);
-const rooms = computed(() => (plan.value ? exploredRooms(plan.value) : []));
-const canShow = computed(() => !!site.value?.is_map_shared && rooms.value.length > 0);
-
-// The noun follows the site's own type (#886, #887): a wilds site's walked
-// parts are grounds, not rooms — `spaceNoun` is the single reader of that.
-const roomCountLabel = computed(() => {
-  const { singular, plural } = spaceNoun(site.value?.location_type);
-  return `${pluralizeCount(rooms.value.length, singular, plural)} walked`;
-});
-const wayCountLabel = computed(() => {
-  const n = plan.value ? wayCount(plan.value) : 0;
-  return `${n} ${n === 1 ? "way" : "ways"} on`;
-});
+const { data: site } = usePlayerVisibleLocation(computed(() => siteLocationId));
+const { plan, rooms, roomsLabel, waysLabel } = usePlayerSiteRooms(() => site.value);
+const canShow = computed(() => rooms.value.length > 0);
 </script>

@@ -245,3 +245,23 @@ describe("useLandPreview", () => {
     expect(preview.recipe.value?.land.edits).toEqual(edits);
   });
 });
+
+describe("useLandPreview and the child places", () => {
+  it("leaves their names off every drawing, the kept one included (bug: a hidden place named on the players' picture)", () => {
+    let preview!: ReturnType<typeof useLandPreview>;
+    mount(
+      defineComponent({
+        setup() {
+          preview = useLandPreview(() => null, () => ["Ashford"]);
+          return () => h("div");
+        },
+      }),
+    );
+    preview.open(recipe, opening);
+    void preview.png();
+    expect(ink.calls.map((call) => [call.job.output, call.job.options.unlettered])).toEqual([
+      ["bitmap", ["Ashford"]],
+      ["png", ["Ashford"]],
+    ]);
+  });
+});

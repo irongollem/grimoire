@@ -23,6 +23,7 @@ import { letter } from "@/mapwright/lib/ink/textPath";
 import type { Lettering } from "@/mapwright/lib/ink/textPath";
 import type { Box, FontSpec, PlacedLabel } from "@/mapwright/lib/ink/types";
 import { nearestOnPolyline } from "@/mapwright/lib/polyline";
+import { nameKey, nameKeys } from "@/mapwright/public/nameKey";
 
 /** A spot whose stamps cover no more than this is taken at once; a fuller one only if nothing opener is found (a name on stamps has its halo and its bed, so it is never refused for them). */
 const OPEN_ENOUGH = 0.12;
@@ -211,6 +212,8 @@ export function placeLand(
 export const landLabels: LandLabelPart = (draw, obstacles) => {
   const symbols = symbolsOf(draw);
   const { list, tooSmall } = landCandidates(draw, new Map(symbols.map((s) => [s.owner, s.box])));
-  const { placed, dropped } = placeLand(draw, list, obstacles, symbols, stampLoad(draw), peakLoad(draw), mountainBoxes(draw));
+  const unlettered = nameKeys(draw.options.unlettered);
+  const offered = list.filter((c) => !unlettered.has(nameKey(c.text)));
+  const { placed, dropped } = placeLand(draw, offered, obstacles, symbols, stampLoad(draw), peakLoad(draw), mountainBoxes(draw));
   return { placed, dropped: [...tooSmall, ...dropped] };
 };

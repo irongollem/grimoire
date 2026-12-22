@@ -48,6 +48,8 @@ export interface LandRenderResult {
   growth: number;
   name: string;
   dropped: string[];
+  /** The names lettered on the picture (`InkScene.printed`). */
+  printed: string[];
   counts: InkScene["counts"];
   /** What the generator made, for the bench. */
   land: { settlements: number; roads: number; rivers: number; realms: number };
@@ -129,6 +131,7 @@ export function createLandHalf(env: LandEnv, stopped: () => boolean): LandHalf {
         growth: recipe.growth,
         name: model.name,
         dropped: [],
+        printed: [],
         counts: { buildings: 0, standing: 0, ops: 0 },
         land: { settlements: model.settlements.length, roads: model.roads.length, rivers: model.rivers.length, realms: model.realms.length },
         detail: null,
@@ -161,7 +164,7 @@ export function createLandHalf(env: LandEnv, stopped: () => boolean): LandHalf {
     const drawn = [modelKey, full, recipe.growth, view, size, ratio, job.quality ?? "final", options.hand, options.mood, options.culture, options.zoning, fontsMissing];
     const next = {
       base: JSON.stringify([drawn, options.paint]),
-      ink: JSON.stringify([drawn, options.labels, options.furniture, options.units, options.pins, options.title, options.decline, options.cause]),
+      ink: JSON.stringify([drawn, options.labels, options.furniture, options.units, options.pins, options.title, options.decline, options.cause, options.unlettered]),
     };
     if (next.base !== keys.base) cache.base = null;
     if (next.ink !== keys.ink) cache.ink = null;
@@ -193,6 +196,7 @@ export function createLandHalf(env: LandEnv, stopped: () => boolean): LandHalf {
         growth: recipe.growth,
         name: model.name,
         dropped: scene.dropped,
+        printed: scene.printed,
         counts: scene.counts,
         land: {
           settlements: model.settlements.length,

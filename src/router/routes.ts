@@ -311,8 +311,9 @@ export const routes: RouteRecordRaw[] = [
   {
     path: "/play/atlas",
     name: "play-atlas",
-    component: () => import("@/views/player/PlayerLocationsView.vue"),
-    meta: { requiresAuth: true, requiresPlayer: true, layout: "player", title: "Atlas" },
+    component: () => import("@/views/player/PlayerAtlasView.vue"),
+    // fillsMain: the map is the screen, edge to edge (#1460).
+    meta: { requiresAuth: true, requiresPlayer: true, layout: "player", title: "Atlas", fillsMain: true },
   },
   {
     path: "/play/bestiary",

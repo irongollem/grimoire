@@ -37,6 +37,7 @@
             :drill="drill"
             :show-expander="!drill"
             :selected="loc.id === selectedId"
+            :is-new="newIds.has(loc.id)"
             :out-of-era="isLocationOutOfEra(loc, todayYear)"
             @select="$emit('select', $event)"
             @toggle="$emit('toggle', $event)"
@@ -58,6 +59,7 @@
             :window-ids="windowIds"
             :party-place-id="partyPlaceId"
             :selected="row.loc.id === selectedId"
+            :is-new="newIds.has(row.loc.id)"
             :out-of-era="isLocationOutOfEra(row.loc, todayYear)"
             @select="$emit('select', $event)"
             @toggle="$emit('toggle', $event)"
@@ -72,7 +74,7 @@
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AtlasTreeRow from "@/components/locations/atlas/AtlasTreeRow.vue";
-import { useWindowPlaceIds } from "@/composables/locations/useWindowPlaceIds";
+import { useAtlasSource } from "@/composables/locations/atlasSource";
 import { isLocationOutOfEra } from "@/lib/locations/era";
 import { visibleRows } from "@/lib/locations/tree";
 import type { AtlasIndex, AtlasRow } from "@/lib/locations/tree";
@@ -89,6 +91,7 @@ const {
   todayYear,
   partyPlaceId = null,
   drill = false,
+  newIds = new Set<string>(),
 } = defineProps<{
   index: AtlasIndex;
   expanded: ReadonlySet<string>;
@@ -104,6 +107,8 @@ const {
   partyPlaceId?: string | null;
   /** The phone list's search results: rows are thumb sized (a result has no places to drill into, flattened). */
   drill?: boolean;
+  /** Places revealed to this reader and not yet read; their rows carry the new dot. */
+  newIds?: ReadonlySet<string>;
 }>();
 
 defineEmits<{
@@ -112,7 +117,7 @@ defineEmits<{
   "collapse-all": [];
 }>();
 
-const windowIds = useWindowPlaceIds();
+const windowIds = useAtlasSource().useWindowPlaceIds();
 
 const rows = computed(() => visibleRows(index, expanded));
 

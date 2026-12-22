@@ -17,6 +17,7 @@ const env = vi.hoisted(() => ({
   keep: vi.fn(async () => true),
   confirm: vi.fn(async () => false),
   placesPending: null as unknown as { value: boolean },
+  children: [] as { id: string; name: string; location_type: string; parent_id: string }[],
   leave: [] as ((to: unknown) => Promise<boolean>)[],
 }));
 
@@ -28,9 +29,9 @@ vi.mock("vue-router", () => ({
   RouterLink: { template: "<a><slot /></a>" },
 }));
 vi.mock("@/composables/locations/useLocations", () => ({
-  getPinnableDescendants: () => [],
+  getPinnableDescendants: (id: string) => (id === "p" ? env.children : []),
   useLocation: () => ({ data: ref(env.place), isPending: ref(false), refetch: vi.fn() }),
-  useAllLocations: () => ({ data: ref([]), isPending: env.placesPending }),
+  useAllLocations: () => ({ data: ref(env.children), isPending: env.placesPending }),
 }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaign: env.campaign }) }));
 vi.mock("@/composables/campaign/useCampaigns", () => ({ useCampaignById: () => ({ data: ref(undefined) }) }));
@@ -100,6 +101,7 @@ async function keptJob() {
 beforeEach(() => {
   setActivePinia(createPinia());
   env.placesPending = ref(false);
+  env.children = [];
   env.place = { ...realm };
   env.campaign = { id: "mine", current_year: 1500, climate: "polar" };
   env.jobs.length = 0;
@@ -127,6 +129,12 @@ describe("LandMapView", () => {
     env.placesPending.value = false;
     await flushPromises();
     expect(env.jobs).toHaveLength(1);
+  });
+
+  it("letters no child place on the land it draws (bug: a hidden place named on the players' picture)", async () => {
+    env.children = [{ id: "c", name: "Ashford", location_type: "town", parent_id: "p" }];
+    await screen();
+    expect((env.jobs.at(-1)!.options as unknown as { unlettered: string[] }).unlettered).toEqual(["Ashford"]);
   });
 
   it("never tells a land DM to tap a building, which a land has none of", async () => {

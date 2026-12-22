@@ -135,6 +135,8 @@
       :stroke-width="door.width"
     />
 
+    <path v-if="litOutline" :d="litOutline" fill="none" stroke="#c9962e" :stroke-width="EXPLORED_OUTLINE_WIDTH" stroke-linejoin="round" data-testid="lit-room" />
+
     <g v-for="space in labeledSpaces" :key="`label-${space.id}`">
       <text
         :x="space.x"
@@ -207,11 +209,13 @@ import type { CellKey } from "@/types/dungeonMap.types";
 import { ringPathD, usableRing } from "@/lib/map/regionShape";
 import type { ZoneKind } from "@/types/locationMapRegion.types";
 
-const { plan, opaque = true } = defineProps<{
+const { plan, opaque = true, litSpaceId = null } = defineProps<{
   plan: PlayerSitePlan;
   /** False renders the same fog translucently instead of solid black — the
    *  DM's own "hint, never a wall" view of what the party has explored. */
   opaque?: boolean;
+  /** The room to pick out (the Atlas, when the place on the table is one). One the party has not walked is not drawn. */
+  litSpaceId?: string | null;
 }>();
 
 const fogColor = "#0b0907";
@@ -289,6 +293,13 @@ const glimpsedLayers = computed(() =>
     rects: usableRing(g.vertices) ? [] : cellsRects(g.cells),
     outline: usableRing(g.vertices) ? ringPathD(usableRing(g.vertices)!) : outlinePath(g.cells),
   })),
+);
+
+const litOutline = computed(() =>
+  plan.spaces
+    .filter((s) => s.space_location_id === litSpaceId)
+    .map((s) => (usableRing(s.vertices) ? ringPathD(usableRing(s.vertices)!) : outlinePath(s.cells)))
+    .join(" "),
 );
 
 const zoneLayers = computed(() =>

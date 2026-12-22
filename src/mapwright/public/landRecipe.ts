@@ -45,6 +45,7 @@ import {
   type Zoning,
 } from "@/mapwright/public/land";
 import { isNumber, isText } from "@/mapwright/public/lockShape";
+import { parsePrinted } from "@/mapwright/public/nameKey";
 import {
   MAX_PATHS,
   MAX_PATH_POINTS,
@@ -67,6 +68,8 @@ export interface LandMapRecipe {
   /** Why it fell (`DECLINE_CAUSES`): absent is the plain decline. Kept with decline none, where it draws nothing. */
   declineCause?: DeclineCause;
   land: LandRecipe;
+  /** A snapshot: the names lettered on the kept picture, as on a town. */
+  printed?: string[];
   /** A snapshot: the view the kept picture was drawn with, as on a town. */
   keptView?: View;
 }
@@ -195,8 +198,10 @@ export function parseLandMapRecipe(raw: unknown): LandMapRecipe | null {
   const unit = (v: unknown, fallback: number) => (isNumber(v) ? clamp(v, 0, 1) : fallback);
   const climate = isObject(land.climate) ? land.climate : {};
   const keptView = parseView(raw.keptView);
+  const printed = parsePrinted(raw.printed);
   return {
     maker: "land",
+    ...(printed && { printed }),
     ...(keptView && { keptView }),
     hand: isOneOf(raw.hand, PICKED_HANDS) ? raw.hand : DEFAULT_HAND,
     paint: isOneOf(raw.paint, PAINTS) ? raw.paint : "watercolour",

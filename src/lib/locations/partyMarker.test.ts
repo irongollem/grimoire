@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { MapPin } from "@/types/location.types";
 import { partyMarkerPin } from "./partyMarker";
 
-const pin = (id: string, visible = true): MapPin => ({
-  child_location_id: id, child_name: id, child_type: "building", child_image_url: null, x: 0.5, y: 0.5, visible_to_players: visible,
+const pin = (id: string): MapPin => ({
+  child_location_id: id, child_name: id, child_type: "building", child_image_url: null, x: 0.5, y: 0.5, visible_to_players: true,
 });
 // town (the map) > hall (pinned) > cellar (unpinned) > vault (unpinned); alley is pinned but outside the hall.
 const parents: Record<string, string | null> = { hall: "town", cellar: "hall", vault: "cellar", alley: "town", town: null, far: "elsewhere" };
@@ -23,10 +23,6 @@ describe("partyMarkerPin", () => {
   it("is absent when the party is under nothing on this map", () => {
     expect(partyMarkerPin("far", pins, parentOf)).toBeNull();
     expect(partyMarkerPin(null, pins, parentOf)).toBeNull();
-  });
-  it("is absent, and does not climb on to a higher pin, when reveal refuses the pin the party stands on", () => {
-    const nested = [pin("hall"), pin("cellar", false)];
-    expect(partyMarkerPin("vault", nested, parentOf, (p) => p.visible_to_players)).toBeNull();
   });
   it("does not loop on a parent cycle", () => {
     expect(partyMarkerPin("a", pins, (id) => (id === "a" ? "b" : "a"))).toBeNull();

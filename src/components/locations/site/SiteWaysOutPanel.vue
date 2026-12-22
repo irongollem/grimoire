@@ -18,7 +18,7 @@
         <div class="flex min-w-0 items-center gap-2">
           <component :is="DOOR_KIND_ICONS[row.door.door_kind]" class="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span class="min-w-0 flex-1 truncate text-caption font-semibold text-foreground">
-            <!-- A room's view links the room on the other side, as its old list did (LocationDoors). -->
+            <!-- A room's view links the room on the other side. -->
             <template v-if="row.otherId">
               {{ row.lead }}
               <RouterLink :to="placeRoute(row.otherId)" class="transition-colors hover:text-primary">{{ row.otherName }}</RouterLink>
@@ -214,8 +214,8 @@
  * form — for a levels rail (S6) to mount without also offering to author a
  * new door from that context.
  *
- * With `roomId` the same panel is one room's list (it replaced `LocationDoors`, so a
- * room and its site never drift apart): one graph, one interaction model, whether you
+ * With `roomId` the same panel is one room's list, so a
+ * room and its site never drift apart: one graph, one interaction model, whether you
  * read it from a room or from the site. The three authored flags are live toggles. Editing `door_kind` after creation is likewise
  * allowed — `LocationDoorUpdate` always has — because only the *endpoints* are
  * a delete-and-recreate; everything else, including which feature governs a
@@ -270,8 +270,8 @@ const { siteId, spaces, roomId, verticalOnly = false, hideHeader = false, editab
   /** Suppresses the icon+title+count header — for a caller (the Travel tab)
    *  that already renders its own "Ways out" section heading above this. */
   hideHeader?: boolean;
-  /** Which surface this is mounted on (#1125), not a mode: the editor's Plan
-   *  drawer passes true and gets the add form, expand-to-edit and remove; the
+  /** Which surface this is mounted on (#1125), not a mode: the Travel tab and the editor's Plan
+   *  drawer pass true and get the add form, expand-to-edit and remove; the
    *  levels rail reads the same list without them. The row's
    *  own badges (secret/locked/kind) read as facts on both. */
   editable?: boolean;

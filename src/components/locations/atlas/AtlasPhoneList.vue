@@ -11,6 +11,7 @@
     :total-count="totalCount"
     :today-year="todayYear"
     :party-place-id="partyPlaceId"
+    :new-ids="newIds"
     drill
     @select="$emit('select', $event)"
   />
@@ -55,6 +56,7 @@
           :window-ids="windowIds"
           :party-place-id="partyPlaceId"
           :selected="row.loc.id === selectedId"
+          :is-new="newIds?.has(row.loc.id)"
           :out-of-era="isLocationOutOfEra(row.loc, todayYear)"
           drill
           @select="$emit('select', $event)"
@@ -86,7 +88,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AtlasTree from "@/components/locations/atlas/AtlasTree.vue";
 import AtlasTreeRow from "@/components/locations/atlas/AtlasTreeRow.vue";
 import { useAtlasPhoneList } from "@/composables/locations/useAtlasPhoneList";
-import { useWindowPlaceIds } from "@/composables/locations/useWindowPlaceIds";
+import { useAtlasSource } from "@/composables/locations/atlasSource";
 import { IconChevronLeft } from "@/lib/icons";
 import { isLocationOutOfEra } from "@/lib/locations/era";
 import type { AtlasIndex } from "@/lib/locations/tree";
@@ -101,12 +103,13 @@ const { index, selectedId, isFiltered, totalCount } = defineProps<{
   totalCount: number;
   todayYear: number;
   partyPlaceId?: string | null;
+  newIds?: ReadonlySet<string>;
 }>();
 
 defineEmits<{ select: [id: string] }>();
 
 const NO_EXPANDED: ReadonlySet<string> = new Set();
-const windowIds = useWindowPlaceIds();
+const windowIds = useAtlasSource().useWindowPlaceIds();
 const { levelPlace, parent, canGoUp, trail, rows, shown, more, showAll, drill, up } = useAtlasPhoneList(
   toRef(() => index),
   toRef(() => selectedId),

@@ -18,7 +18,7 @@ vi.mock("@/composables/locations/usePlaceSections", async () => {
 import AtlasPlaceTabs from "./AtlasPlaceTabs.vue";
 
 const location = { id: "p", name: "p", location_type: "town", tags: [] } as unknown as Location;
-const mountTabs = (compact: boolean) => shallowMount(AtlasPlaceTabs, { props: { location, todayYear: 1000, compact } });
+const mountTabs = (compact: boolean) => shallowMount(AtlasPlaceTabs, { props: { location, todayYear: 1000, compact }, global: { stubs: { AtlasTabStrip: false } } });
 
 describe("AtlasPlaceTabs", () => {
   beforeEach(() => {

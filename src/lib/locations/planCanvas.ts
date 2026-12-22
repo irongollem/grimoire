@@ -13,12 +13,11 @@
 import { cellFractionSize, cellRectInImageFractions, gridExtent } from "@/lib/locations/gridCalibration";
 import { waySegment } from "@/lib/locations/planSvg";
 import { doorSegment } from "@/lib/locations/doors";
-import { gridEdgeSegment } from "@/lib/map/edges";
 import { drawnRing, enclosingRing, tracePath, usableRing } from "@/lib/map/regionShape";
 import { ZONE_KIND_FILL } from "@/lib/locations/zones";
 import { isNearFirstNode } from "@/lib/map/gestures/pen";
 import { cellKey, type CellKey } from "@/types/dungeonMap.types";
-import type { DoorKind, DoorSegment, SourceEdgeKey } from "@/types/locationDoor.types";
+import type { DoorKind, DoorSegment } from "@/types/locationDoor.types";
 import type { GridCalibration } from "@/types/location.types";
 import { ZONE_KIND_LABELS, type GridPoint, type LocationMapRegion } from "@/types/locationMapRegion.types";
 
@@ -351,39 +350,6 @@ export function drawLitWayPass(
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.arc((p1.x + p2.x) / 2, (p1.y + p2.y) / 2, Math.max(10, cellPxWidth * 0.9), 0, Math.PI * 2);
-  ctx.stroke();
-}
-
-/**
- * The door tool's own hover highlight (#884) — the edge a click would place
- * or cycle a door on, shown before the click lands so "forced onto the edge
- * of a room" is something the DM can see happening rather than a rule they
- * have to trust. Drawn after the ways pass, so it reads on top of a door
- * already sitting there (about to cycle) exactly as it does over bare wall
- * (about to place a new one).
- */
-export function drawDoorToolHoverPass(
-  ctx: CanvasRenderingContext2D,
-  geometry: RenderGeometry,
-  edgeKey: SourceEdgeKey,
-  pointToCanvas: PointToCanvas,
-): void {
-  const { calibration: cal, imageWidth: w, imageHeight: h, canvasWidth } = geometry;
-  const size = cellFractionSize(cal, w, h);
-  const cellPxWidth = size ? size.cellWFrac * canvasWidth : 0;
-  if (cellPxWidth <= 0) return;
-
-  const lineWidth = Math.max(2, 0.12 * cellPxWidth);
-  const seg = waySegment(gridEdgeSegment(edgeKey), 0.02);
-  const p1 = pointToCanvas([seg.x1, seg.y1]);
-  const p2 = pointToCanvas([seg.x2, seg.y2]);
-
-  ctx.strokeStyle = "rgba(96, 165, 250, 0.9)";
-  ctx.lineWidth = lineWidth;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(p1.x, p1.y);
-  ctx.lineTo(p2.x, p2.y);
   ctx.stroke();
 }
 

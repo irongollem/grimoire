@@ -1,12 +1,7 @@
 <template>
   <!-- Read, Here, Travel, Lore (design 13, frame 24). The tab is kept across places. -->
   <div class="flex flex-col gap-3">
-    <TabBar
-      :tabs="tabs"
-      :model-value="ui.placeTab"
-      :wrapper-class="compact ? '[&>button]:min-h-11 [&>button]:flex-1 [&>button]:justify-center [&>button]:px-1' : '[&>button]:flex-1 [&>button]:justify-center [&>button]:px-1'"
-      @update:model-value="ui.placeTab = $event"
-    />
+    <AtlasTabStrip :tabs="tabs" :model-value="ui.placeTab" :compact="compact" @update:model-value="ui.placeTab = $event" />
     <template v-if="ui.placeTab === 'read'">
       <!-- The desk head carries these under the name; the phone's head has no room, so they open Read. -->
       <div v-if="compact" class="flex flex-wrap items-center gap-1.5 empty:hidden" data-testid="read-chips">
@@ -22,8 +17,9 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
-import TabBar, { type TabItem } from "@/components/common/controls/TabBar.vue";
+import type { TabItem } from "@/components/common/controls/TabBar.vue";
 import AtlasPlaceChips from "@/components/locations/atlas/AtlasPlaceChips.vue";
+import AtlasTabStrip from "@/components/locations/atlas/AtlasTabStrip.vue";
 import PlaceHereTab from "@/components/locations/place/tabs/PlaceHereTab.vue";
 import PlaceLoreTab from "@/components/locations/place/tabs/PlaceLoreTab.vue";
 import PlaceReadTab from "@/components/locations/place/tabs/PlaceReadTab.vue";

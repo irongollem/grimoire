@@ -148,6 +148,8 @@ export const useLocationsUiStore = defineStore("ui:locations", () => {
    * "add a store" set it, the table reads it (a click on the map, then a name slip). `type` presets the picker.
    */
   const atlasNewPlace = ref<{ parentId: string; type?: LocationType } | null>(null);
+  /** Place all's ghosts are up (frame 11): the folded details slip says so. */
+  const atlasPlacing = ref(false);
   /** The Here tab's "N not on the map" asks the table to reveal the unplaced strip of this place's map; the table answers and clears it. */
   const atlasStripFor = ref<string | null>(null);
   /** Kept across places, so a DM walking a town stays on the tab they read. */
@@ -271,6 +273,7 @@ export const useLocationsUiStore = defineStore("ui:locations", () => {
     atlasPinSelectedId,
     atlasLitWayId,
     atlasNewPlace,
+    atlasPlacing,
     atlasStripFor,
     placeTab,
     placeDrawerOpen,

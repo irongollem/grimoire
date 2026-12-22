@@ -8,7 +8,7 @@
 import { computed, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useRoute, useRouter } from "vue-router";
-import { useAllLocations, useLocation } from "@/composables/locations/useLocations";
+import { useAtlasSource } from "@/composables/locations/atlasSource";
 import { atlasTabOf } from "@/lib/locations/atlasCards";
 import { ancestorIds, buildAtlasIndex, loneBranchChain } from "@/lib/locations/tree";
 import { useCampaignStore } from "@/stores/campaign";
@@ -19,7 +19,8 @@ export function useAtlasSelection() {
   const route = useRoute();
   const router = useRouter();
   const { activeCampaignId } = storeToRefs(useCampaignStore());
-  const { data: locations, isLoading, isError } = useAllLocations();
+  const source = useAtlasSource();
+  const { data: locations, isLoading, isError } = source.usePlaces();
   const places = computed(() => locations.value ?? []);
   const index = computed(() => buildAtlasIndex(places.value));
 
@@ -28,11 +29,13 @@ export function useAtlasSelection() {
   const at = computed(() => (typeof route.query.at === "string" && route.query.at ? route.query.at : null));
   const onBoards = computed(() => atlasTabOf(route.query) === "notice-boards");
   // The notice boards drop `at`; the last place stays on the table beside them (frame 26).
-  const tableId = computed(() => at.value ?? (onBoards.value ? fallbackId() : null));
-  const detailId = computed(() => ui.atlasPinSelectedId ?? tableId.value);
+  // A reader with no places at all has nothing on the table, whatever the address still says.
+  const none = computed(() => locations.value !== undefined && locations.value.length === 0);
+  const tableId = computed(() => (none.value ? null : (at.value ?? (onBoards.value ? fallbackId() : null))));
+  const detailId = computed(() => (none.value ? null : (ui.atlasPinSelectedId ?? tableId.value)));
 
-  const table = useLocation(tableId);
-  const detail = useLocation(detailId);
+  const table = source.usePlace(tableId);
+  const detail = source.usePlace(detailId);
   const tablePlace = computed(() => (tableId.value ? (table.data.value ?? null) : null));
   const detailPlace = computed(() => (detailId.value ? (detail.data.value ?? null) : null));
   const detailFailed = computed(() => !!detailId.value && detail.isError.value);
@@ -92,8 +95,10 @@ export function useAtlasSelection() {
     { immediate: true },
   );
 
-  // The place in the address is gone: deleted, or out of this campaign's scope.
+  // The place in the address is gone: deleted, hidden, or out of this campaign's scope. So may the picked pin's be.
   watch(index, (idx, before) => {
+    const pin = ui.atlasPinSelectedId;
+    if (pin && before.byId.has(pin) && !idx.byId.has(pin)) ui.atlasPinSelectedId = null;
     const id = at.value;
     if (id && route.path === home && before.byId.has(id) && !idx.byId.has(id) && idx.byId.size > 0) openFallback();
   });

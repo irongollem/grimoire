@@ -7,7 +7,7 @@ import type { Campaign } from "@/types/campaign.types";
 import type { MapPin } from "@/types/location.types";
 import { useAtlasParty } from "./useAtlasParty";
 
-const pin = (id: string, visible = true): MapPin => ({ child_location_id: id, child_name: id, child_type: "building", child_image_url: null, x: 0.2, y: 0.3, visible_to_players: visible });
+const pin = (id: string): MapPin => ({ child_location_id: id, child_name: id, child_type: "building", child_image_url: null, x: 0.2, y: 0.3, visible_to_players: true });
 const index = { byId: new Map([["hall", { id: "hall", parent_id: "town" }], ["cellar", { id: "cellar", parent_id: "hall" }]]) } as unknown as AtlasIndex;
 
 beforeEach(() => {
@@ -25,10 +25,5 @@ describe("useAtlasParty", () => {
   it("draws no flag where the map is not one to flag", () => {
     const show = ref(false);
     expect(useAtlasParty({ pins: [pin("hall")], index, show }).pin.value).toBeNull();
-  });
-  // Bug: the player's screen showing the party on a place the player has not been shown.
-  it("hands the pin to reveal, which can refuse it", () => {
-    const party = useAtlasParty({ pins: [pin("hall", false)], index, show: true, reveal: (p) => p.visible_to_players });
-    expect(party.pin.value).toBeNull();
   });
 });

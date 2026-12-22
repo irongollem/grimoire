@@ -1,5 +1,5 @@
 import { LOCATION_TYPE_LABELS } from "@/types/location.types";
-import type { Location, LocationType } from "@/types/location.types";
+import type { Location } from "@/types/location.types";
 
 /**
  * Tags worth showing beside a location's type badge.
@@ -31,10 +31,4 @@ export function visibleTags(location: Pick<Location, "tags" | "location_type">):
 /** Case- and separator-insensitive: "Ten Towns", "ten-towns" and "ten_towns" match. */
 function normalise(value: string): string {
   return value.trim().toLowerCase().replace(/[\s_-]+/g, "");
-}
-
-/** True when the tag would be hidden beside a badge for `type`. */
-export function tagRestatesType(tag: string, type: LocationType): boolean {
-  const t = normalise(tag);
-  return t === normalise(LOCATION_TYPE_LABELS[type]) || t === normalise(type);
 }

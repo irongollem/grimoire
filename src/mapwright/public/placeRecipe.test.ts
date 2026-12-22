@@ -401,3 +401,12 @@ describe("parsePlaceRecipe's declineCause", () => {
     }
   });
 });
+
+describe("a town's record of what its picture letters", () => {
+  it("is read back, and stays absent where there is none", () => {
+    // Bug: the record lost on reload, so the DM is never told the hidden place is named.
+    const town = { maker: "town", town: { seed: 1 } };
+    expect(parsePlaceRecipe({ ...town, printed: ["Market Hall"] })!.printed).toEqual(["Market Hall"]);
+    expect(parsePlaceRecipe(town)!.printed).toBeUndefined();
+  });
+});

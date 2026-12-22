@@ -44,6 +44,8 @@
         {{ row.loc.name || "Unnamed Location" }}
       </span>
 
+      <EntityNewDot :is-new="isNew" title="New" />
+
       <AppButton
         v-if="isPartyPlace"
         as="span"
@@ -72,12 +74,13 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
+import EntityNewDot from "@/components/common/entity/EntityNewDot.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { IconChevronDown, IconChevronRight, IconMap } from "@/lib/icons";
 import type { AtlasRow } from "@/lib/locations/tree";
 import { showsMapIcon } from "@/lib/locations/mapIcon";
 import { LOCATION_TYPE_COLORS } from "@/types/location.types";
-import { usePrefetchLocation } from "@/composables/locations/useLocations";
+import { useAtlasSource } from "@/composables/locations/atlasSource";
 
 const {
   row,
@@ -88,6 +91,7 @@ const {
   windowIds,
   partyPlaceId = null,
   drill = false,
+  isNew = false,
 } = defineProps<{
   row: AtlasRow;
   expanded: boolean;
@@ -107,12 +111,14 @@ const {
    * both targets are thumb sized.
    */
   drill?: boolean;
+  /** Revealed to this player and not yet read. */
+  isNew?: boolean;
 }>();
 
 defineEmits<{ toggle: [id: string]; select: [id: string] }>();
 
 // The pane reads the selected place in full; start that read on intent.
-const prefetchLocation = usePrefetchLocation();
+const prefetchLocation = useAtlasSource().usePrefetchPlace();
 
 const isPartyPlace = computed(() => partyPlaceId !== null && row.loc.id === partyPlaceId);
 

@@ -1,12 +1,9 @@
-// Player-portal UI state: people, spell accordions, bestiary, factions, locations, spells browse, atlas open state, location quick-view, the encounter side panel.
+// Player-portal UI state: people, spell accordions, bestiary, factions, locations, spells browse, location quick-view, the encounter side panel.
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
-import { useStorage } from "@vueuse/core";
 import type { SortDir } from "@/lib/noteSort";
 import type { PlayerNpcSortField } from "@/lib/npcs/playerNpcSort";
 import type { NpcStatus, NpcRelationship } from "@/types/npc.types";
-import { safeLocalStorage } from "@/lib/safeLocalStorage";
-import { EXPANDED_CAP } from "@/stores/ui/locations";
 
 export const usePlayerUiStore = defineStore("ui:player", () => {
   // Player People (NPC) filter state
@@ -54,35 +51,6 @@ export const usePlayerUiStore = defineStore("ui:player", () => {
     const idx = playerInnateOpenSources.value.indexOf(label);
     if (idx >= 0) playerInnateOpenSources.value.splice(idx, 1);
     else playerInnateOpenSources.value.push(label);
-  }
-
-  // Player Atlas — which branches and detail panels are open.
-  //
-  // Persisted for the same reason the DM's tree is: a player who has opened
-  // Toril › Faerûn › The North › Icewind Dale › Ten Towns to reach their
-  // party's location should not have to do it again after a refresh. Kept in
-  // the same shape as `locationsExpanded` so the two atlases cannot drift.
-  // Writable computeds so every call site keeps handing Sets around exactly as
-  // before; only the storage underneath changed.
-  const atlasChildrenOpenIds = useStorage<string[]>("grimoire:play:atlas:children", [], safeLocalStorage());
-  const atlasDetailOpenIds = useStorage<string[]>("grimoire:play:atlas:detail", [], safeLocalStorage());
-
-  const atlasChildrenOpen = computed({
-    get: () => new Set(atlasChildrenOpenIds.value),
-    set: (next) => {
-      atlasChildrenOpenIds.value = [...next].slice(-EXPANDED_CAP);
-    },
-  });
-  const atlasDetailOpen = computed({
-    get: () => new Set(atlasDetailOpenIds.value),
-    set: (next) => {
-      atlasDetailOpenIds.value = [...next].slice(-EXPANDED_CAP);
-    },
-  });
-
-  function resetAtlasOpenState() {
-    atlasChildrenOpenIds.value = [];
-    atlasDetailOpenIds.value = [];
   }
 
   // Player location quick-view dialog — opened from @location chips in rich text
@@ -175,9 +143,6 @@ export const usePlayerUiStore = defineStore("ui:player", () => {
     resetPlayerSpellOpenLevels,
     playerInnateOpenSources,
     togglePlayerInnateSource,
-    atlasChildrenOpen,
-    atlasDetailOpen,
-    resetAtlasOpenState,
     playerLocationDialogId,
     openPlayerLocationDialog,
     closePlayerLocationDialog,

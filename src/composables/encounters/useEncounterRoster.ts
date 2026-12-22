@@ -25,8 +25,16 @@ interface RosterDraft {
   trapRefs: string[];
 }
 
-/** `fillParty`: a draft nobody has set up yet starts with the whole party and its companions; the DM benches from there. */
-export function useEncounterRoster(form: RosterDraft, { fillParty }: { fillParty: boolean }) {
+type RosterFill = (field: "party_member_ids" | "companion_ids", ids: string[]) => void;
+
+/**
+ * `fillParty`: a draft nobody has set up yet starts with the whole party and its companions; the DM benches from there.
+ * `fill`: how that default is written, for an editor that must tell it apart from an edit.
+ */
+export function useEncounterRoster(
+  form: RosterDraft,
+  { fillParty, fill = (field, ids) => { form[field] = ids; } }: { fillParty: boolean; fill?: RosterFill },
+) {
   const campaign = useCampaignStore();
   // Two reads per entity, deliberately not one: `monsters`/`allTraps` resolve
   // combatants and trap refs the encounter already stores, which must survive
@@ -82,7 +90,7 @@ export function useEncounterRoster(form: RosterDraft, { fillParty }: { fillParty
         if (!members || partyFilled) return;
         partyFilled = true;
         if (members.length && !form.party_member_ids.length) {
-          form.party_member_ids = members.map((m) => m.id);
+          fill("party_member_ids", members.map((m) => m.id));
         }
       },
       { immediate: true },
@@ -97,7 +105,7 @@ export function useEncounterRoster(form: RosterDraft, { fillParty }: { fillParty
         if (!comps || companionsFilled) return;
         companionsFilled = true;
         if (comps.length && !form.companion_ids.length) {
-          form.companion_ids = comps.map((c) => c.id);
+          fill("companion_ids", comps.map((c) => c.id));
         }
       },
       { immediate: true },

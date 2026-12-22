@@ -1,7 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import MapMeasurePanel from "./MapMeasurePanel.vue";
+import MapMeasureDmPanel from "./MapMeasureDmPanel.vue";
 import { summarizeRoute, type RoutePoint } from "@/lib/locations/mapRoute";
 import type { MapScale } from "@/types/location.types";
 
@@ -59,8 +59,8 @@ const EventModalStub = {
   template: "<div data-test='event-modal' />",
 };
 
-function mountPanel(props: Partial<InstanceType<typeof MapMeasurePanel>["$props"]> = {}) {
-  return mount(MapMeasurePanel, {
+function mountPanel(props: Partial<InstanceType<typeof MapMeasureDmPanel>["$props"]> = {}) {
+  return mount(MapMeasureDmPanel, {
     props: {
       locationId: "place-1",
       mapUrl: "https://cdn.test/map.webp",

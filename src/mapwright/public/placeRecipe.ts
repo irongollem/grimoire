@@ -27,6 +27,7 @@ import {
 import { parseDrawn } from "@/mapwright/public/drawnShape";
 import { parseHouse } from "@/mapwright/public/houseShape";
 import { parseLandMapRecipe, type LandMapRecipe } from "@/mapwright/public/landRecipe";
+import { parsePrinted } from "@/mapwright/public/nameKey";
 import { parseWindow, type WindowRecipe } from "@/mapwright/public/windowRecipe";
 import { MAX_COORD, MAX_TEXT, isCoord, isLock, isNumber, isPoint, isText } from "@/mapwright/public/lockShape";
 import {
@@ -69,6 +70,11 @@ export interface TownMapRecipe {
    * next "Roll a map" reads the land, and `town.site` and `town.land` are its snapshot of the last Keep.
    */
   handoff?: "loose";
+  /**
+   * A snapshot: the names lettered on the kept picture (#1460), for telling the DM a hidden place is named on it.
+   * Absent on a picture kept before it was recorded.
+   */
+  printed?: string[];
   /**
    * A snapshot: the view the kept picture was drawn with. The pins in `map_pins` are fractions of that picture,
    * and a later generator may frame the same recipe differently.
@@ -237,8 +243,10 @@ export function parsePlaceRecipe(raw: unknown): PlaceRecipe | null {
   const land = parseLand(town.land);
   const drawn = parseDrawn(town.drawn);
   const keptView = parseView(raw.keptView);
+  const printed = parsePrinted(raw.printed);
   return {
     maker: "town",
+    ...(printed && { printed }),
     ...(keptView && { keptView }),
     ...(raw.handoff === "loose" && { handoff: "loose" as const }),
     hand: isOneOf(raw.hand, PICKED_HANDS) ? raw.hand : DEFAULT_HAND,

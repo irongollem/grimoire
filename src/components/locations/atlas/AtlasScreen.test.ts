@@ -6,9 +6,13 @@ import { nextTick, ref } from "vue";
 import AtlasScreen from "./AtlasScreen.vue";
 import { useLocationsUiStore } from "@/stores/ui/locations";
 
-const m = vi.hoisted(() => ({ edit: undefined as string | undefined, belowLg: false, select: vi.fn(), travelTo: vi.fn(), detail: null as { id: string } | null, tableId: "town" as string | null }));
+const m = vi.hoisted(() => ({ tab: undefined as string | undefined, openPlaces: vi.fn(), barCreate: vi.fn(), edit: undefined as string | undefined, belowLg: false, select: vi.fn(), travelTo: vi.fn(), detail: null as { id: string } | null, tableId: "town" as string | null }));
 
-vi.mock("vue-router", () => ({ useRoute: () => ({ query: { at: "town", edit: m.edit } }) }));
+vi.mock("vue-router", () => ({
+  useRoute: () => ({ query: m.tab ? { tab: m.tab } : { at: "town", edit: m.edit } }),
+  useRouter: () => ({ push: vi.fn() }),
+}));
+vi.mock("@/composables/useBarCreate", () => ({ useBarCreate: m.barCreate }));
 vi.mock("@/stores/campaign", async () => {
   const { defineStore } = await import("pinia");
   const { ref: r } = await import("vue");
@@ -28,12 +32,13 @@ vi.mock("@/composables/locations/useAtlasCards", async () => {
   return {
     useAtlasCards: () => ({
       belowLg: r(m.belowLg), chatTab: r(false), free: r({ top: 0, right: 0, bottom: 0, left: 0 }),
-      openPlaces: vi.fn(), openDetails: vi.fn(),
+      openPlaces: m.openPlaces, openDetails: vi.fn(),
     }),
   };
 });
 
 const stubs = {
+  AtlasShell: false,
   AtlasTable: { name: "AtlasTable", template: "<div />", methods: { travelTo: m.travelTo } },
   AtlasPlacesCard: { name: "AtlasPlacesCard", emits: ["select"], template: "<div />" },
   AtlasDetailsCard: { name: "AtlasDetailsCard", emits: ["select"], template: "<div />" },
@@ -47,11 +52,32 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.belowLg = false;
   m.edit = undefined;
+  m.tab = undefined;
   m.tableId = "town";
   m.detail = { id: "town" };
 });
 
 describe("AtlasScreen", () => {
+  // Bug: on a phone, where the folded card is not mounted, a link to the boards showing the map.
+  it("opens the folded list for ?tab=notice-boards on a phone, and leaves it folded otherwise", () => {
+    m.belowLg = true;
+    mountScreen();
+    expect(m.openPlaces).not.toHaveBeenCalled();
+    m.tab = "notice-boards";
+    mountScreen();
+    expect(m.openPlaces).toHaveBeenCalled();
+  });
+
+  // Bug: the bottom bar's "+" losing its create while the list is folded on a phone, or making a place on the boards.
+  it("lends the bottom bar the create of the tab on screen with the list folded", () => {
+    m.belowLg = true;
+    mountScreen();
+    expect(m.barCreate.mock.lastCall![0]().label).toBe("New Location");
+    m.tab = "notice-boards";
+    mountScreen();
+    expect(m.barCreate.mock.lastCall![0]().label).toBe("New Notice Board");
+  });
+
   // Bug: a place picked in the list jumping there, with no travel zoom.
   it("travels to a place picked in the list, and only selects the one already on the table", () => {
     const list = mountScreen().findComponent({ name: "AtlasPlacesCard" });

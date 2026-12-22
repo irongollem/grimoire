@@ -69,8 +69,10 @@ const all = [
   place("hall", "room", "keep"),
   place("cellar", "dungeon", "keep"),
 ];
-const mountHead = (location: Location) =>
-  shallowMount(AtlasPlaceHead, { props: { index: buildAtlasIndex(all), location, todayYear: 100 } });
+// The head's arrangement is part of the head; only what sits in it is stubbed.
+const shallowHead = (props: InstanceType<typeof AtlasPlaceHead>["$props"]) =>
+  shallowMount(AtlasPlaceHead, { props, global: { stubs: { AtlasPlaceHeadLayout: false } } });
+const mountHead = (location: Location) => shallowHead({ index: buildAtlasIndex(all), location, todayYear: 100 });
 const button = (w: ReturnType<typeof mountHead>, label: string) =>
   w.findAllComponents({ name: "AppButton" }).find((b) => b.props("label") === label)!;
 
@@ -114,7 +116,7 @@ describe("AtlasPlaceHead ambience", () => {
   });
 
   it("stays silent until asked, plays on the first press and stops on the second", async () => {
-    const w = shallowMount(AtlasPlaceHead, { props: { index: buildAtlasIndex([tavern]), location: tavern, todayYear: 100 } });
+    const w = shallowHead({ index: buildAtlasIndex([tavern]), location: tavern, todayYear: 100 });
     expect(m.play).not.toHaveBeenCalled();
     ambience(w)!.vm.$emit("click");
     await nextTick();
@@ -126,7 +128,7 @@ describe("AtlasPlaceHead ambience", () => {
 
   // #868: a themeless room plays what the party would hear there.
   it("plays the nearest themed ancestor's theme, owned by the ancestor", () => {
-    const w = shallowMount(AtlasPlaceHead, { props: { index: buildAtlasIndex([site, room]), location: room, todayYear: 100 } });
+    const w = shallowHead({ index: buildAtlasIndex([site, room]), location: room, todayYear: 100 });
     ambience(w)!.vm.$emit("click");
     expect(m.play).toHaveBeenCalledWith({ themeOwnerId: "crypt", theme: "dungeon-wet", label: "stair" });
   });
@@ -134,7 +136,7 @@ describe("AtlasPlaceHead ambience", () => {
   it("offers nothing for a silent place, nor for a theme the soundboard has no scene for", () => {
     const quiet = place("cell", "room", "crypt", { audio_theme: "silence" } as Partial<Location>);
     const mount = (l: Location) =>
-      shallowMount(AtlasPlaceHead, { props: { index: buildAtlasIndex([site, l]), location: l, todayYear: 100 } });
+      shallowHead({ index: buildAtlasIndex([site, l]), location: l, todayYear: 100 });
     expect(ambience(mount(quiet))).toBeUndefined();
     m.answered = false;
     expect(ambience(mount(site))).toBeUndefined();
@@ -143,7 +145,7 @@ describe("AtlasPlaceHead ambience", () => {
 
 describe("AtlasPlaceHead facts", () => {
   const mountOne = (location: Location, others: Location[] = []) =>
-    shallowMount(AtlasPlaceHead, { props: { index: buildAtlasIndex([location, ...others]), location, todayYear: 1000 } });
+    shallowHead({ index: buildAtlasIndex([location, ...others]), location, todayYear: 1000 });
 
   beforeEach(() => {
     m.quests = [];
@@ -168,7 +170,7 @@ describe("AtlasPlaceHead facts", () => {
 
 describe("AtlasPlaceHead on a phone (frames 17 and 18)", () => {
   const mountCompact = (location: Location) =>
-    shallowMount(AtlasPlaceHead, { props: { index: buildAtlasIndex(all), location, todayYear: 100, compact: true } });
+    shallowHead({ index: buildAtlasIndex(all), location, todayYear: 100, compact: true });
   const subtitle = (w: ReturnType<typeof mountCompact>) => w.findComponent({ name: "AtlasPlaceSubtitle" });
 
   beforeEach(() => {
@@ -193,7 +195,7 @@ describe("AtlasPlaceHead on a phone (frames 17 and 18)", () => {
     m.quests = [{ quest_id: "q1" }, { quest_id: "q2" }];
     const top = place("top", "dungeon", null);
     const low = place("low", "dungeon", "top", { is_level: true });
-    const w = shallowMount(AtlasPlaceHead, { props: { index: buildAtlasIndex([top, low]), location: top, todayYear: 100, compact: true } });
+    const w = shallowHead({ index: buildAtlasIndex([top, low]), location: top, todayYear: 100, compact: true });
     expect(subtitle(w).props("questCount")).toBe(2);
     expect(subtitle(w).props("levels")).toBe(2);
   });
@@ -202,7 +204,7 @@ describe("AtlasPlaceHead on a phone (frames 17 and 18)", () => {
   it("keeps the ambience button", () => {
     m.answered = true;
     const tavern = place("tavern", "tavern", null, { audio_theme: "tavern" } as Partial<Location>);
-    const w = shallowMount(AtlasPlaceHead, { props: { index: buildAtlasIndex([tavern]), location: tavern, todayYear: 100, compact: true } });
+    const w = shallowHead({ index: buildAtlasIndex([tavern]), location: tavern, todayYear: 100, compact: true });
     expect(w.findAllComponents({ name: "AppButton" }).some((b) => b.props("ariaLabel") === "Play ambience")).toBe(true);
   });
 

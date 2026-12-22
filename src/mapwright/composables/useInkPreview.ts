@@ -33,6 +33,7 @@ interface InkPicture {
   bitmap?: ImageBitmap;
   png?: Blob;
   view: View;
+  printed: string[];
 }
 
 type InkClient = ReturnType<typeof createInkClient>;
@@ -130,7 +131,8 @@ export function useInkPreview<Recipe extends { mood: Mood }, Result extends InkP
     const answer = await render(client, of, "png", "final", () => {});
     rendered?.();
     if (!answer.png) throw new Error("The map could not be saved as a picture.");
-    return { png: answer.png, view: answer.view, recipe: of };
+    // What the picture says is kept with it, so a place named on it can be told apart later (#1460).
+    return { png: answer.png, view: answer.view, recipe: { ...of, printed: answer.printed } };
   }
 
   onBeforeUnmount(() => {

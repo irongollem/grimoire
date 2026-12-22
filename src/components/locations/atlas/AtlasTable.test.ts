@@ -17,6 +17,8 @@ interface World {
 }
 const mocks = vi.hoisted(() => ({
   world: new Map<string, unknown>(),
+  /** Ids whose full read has failed. */
+  failed: null as unknown as { value: Set<string> },
   putPin: vi.fn(),
   peek: vi.fn(),
   push: vi.fn(),
@@ -97,9 +99,10 @@ vi.mock("@/composables/locations/useSiteStructure", async () => {
   return { useSiteStructure: () => ({ doors: ref([]) }) };
 });
 vi.mock("@/composables/locations/useLocations", async () => {
-  const { ref } = await import("vue");
+  const { computed, ref, shallowRef, toValue } = await import("vue");
+  mocks.failed = shallowRef(new Set<string>());
   return {
-    useLocation: () => ({ data: ref(null) }),
+    useLocation: (id: unknown) => ({ data: ref(null), isError: computed(() => mocks.failed.value.has(toValue(id as never))) }),
     useUpdateLocation: () => ({ mutateAsync: vi.fn() }),
     useCreateLocation: () => ({ mutateAsync: mocks.create, isPending: ref(false) }),
   };
@@ -205,7 +208,7 @@ function mountTable(at: Location, over: { free?: typeof NO_INSETS; attach?: bool
     global: {
       stubs: {
         MapFrame: MapFrameStub, MapPinsLayer: PinsStub, MapRegionsLayer: true, MapPreparedLayer: true,
-        MapRoadsLayer: true, MapMeasureLayer: true, MapMeasurePanel: true, AtlasGridLineUp: true,
+        MapRoadsLayer: true, MapMeasureLayer: true, MapMeasureDmPanel: true, AtlasGridLineUp: true,
         AtlasMapZoom: true, AtlasMapMenu: true, PaywallModal: true, SiteRoomCard: true, SiteLevelsColumn: true,
       },
     },
@@ -229,6 +232,7 @@ beforeEach(() => {
   localStorage.clear();
   setActivePinia(createPinia());
   mocks.world.clear();
+  mocks.failed.value = new Set();
   mocks.world.set("town", own(town));
   mocks.world.set("mill", own(mill));
   mocks.world.set("crypt", own(site));
@@ -289,6 +293,18 @@ describe("the map bar by the map on screen", () => {
     const w = mountTable(site);
     bar(w).vm.$emit("editMap");
     expect(mocks.push).toHaveBeenCalledWith("/locations/crypt/map?layer=base");
+  });
+});
+
+describe("Show on a site's plan", () => {
+  // Bug: a site with a picture but nothing traced having no way to toggle its layers or grid.
+  it("is offered on a site with a map and nothing traced, with the grid drawn, and not on a town", () => {
+    const w = mountTable(site);
+    expect(bar(w).props("show")).toBe(true);
+    expect(w.findComponent({ name: "MapRegionsLayer" }).exists()).toBe(true);
+    const flat = mountTable(town);
+    expect(bar(flat).props("show")).toBe(false);
+    expect(flat.findComponent({ name: "MapRegionsLayer" }).exists()).toBe(false);
   });
 });
 
@@ -381,6 +397,20 @@ describe("travel", () => {
     expect(w.emitted("select")).toEqual([["mill"]]);
   });
 
+  // Bug: Up into a parent the reader does not have (a player and an unrevealed place) strands them on nothing.
+  it("does not go up to a place that is not among the reader's", async () => {
+    const lost = place({ id: "lost", location_type: "tavern", parent_id: "ghost", map_url: PIC });
+    mocks.world.set("lost", own(lost));
+    const up = async (at: Location) => {
+      const w = mountTable(at);
+      w.findComponent({ name: "AtlasCrumbSlip" }).vm.$emit("up");
+      await flushPromises();
+      return w.emitted("select");
+    };
+    expect(await up(lost)).toBeUndefined();
+    expect(await up(mill)).toEqual([["town"]]);
+  });
+
   it("drops a zoom when the DM goes elsewhere mid-flight (bug: the overlay stuck over another place)", async () => {
     const w = mountTable(town);
     w.findComponent(PinsStub).vm.$emit("pin-go", "mill");
@@ -411,9 +441,9 @@ describe("travel", () => {
   it("drops the measure tool when the place changes (bug: a route carried to another map)", async () => {
     const w = mountTable(town);
     await chooseTool(w, "measure");
-    expect(w.findComponent({ name: "MapMeasurePanel" }).exists()).toBe(true);
+    expect(w.findComponent({ name: "MapMeasureDmPanel" }).exists()).toBe(true);
     await w.setProps({ place: mill });
-    expect(w.findComponent({ name: "MapMeasurePanel" }).exists()).toBe(false);
+    expect(w.findComponent({ name: "MapMeasureDmPanel" }).exists()).toBe(false);
     expect(bar(w).props("tool")).toBeNull();
   });
 
@@ -468,7 +498,7 @@ describe("measuring", () => {
     const w = mountTable(town);
     await chooseTool(w, "measure");
     await chooseTool(w, "pins");
-    expect(w.findComponent({ name: "MapMeasurePanel" }).exists()).toBe(false);
+    expect(w.findComponent({ name: "MapMeasureDmPanel" }).exists()).toBe(false);
   });
 });
 
@@ -659,6 +689,19 @@ it("keeps the last map up while the next place is being read (bug: an empty tabl
   expect(w.findComponent(MapFrameStub).exists()).toBe(true);
 });
 
+// Bug (A4 review): a place this reader could no longer have stayed up. A refetch that fails on the place still
+// selected keeps its data, and must not empty the table under the reader.
+it("drops the held map when its read fails after the selection moved on, and not while it is still selected", async () => {
+  const w = mountTable(town);
+  mocks.failed.value = new Set(["town"]);
+  await flushPromises();
+  expect(w.findComponent(PinsStub).exists()).toBe(true);
+  await w.setProps({ place: null });
+  await flushPromises();
+  expect(w.findComponent(PinsStub).exists()).toBe(false);
+  expect(w.find('[data-testid="empty-slot"]').exists()).toBe(true);
+});
+
 describe("Place all (frame 11)", () => {
   const press = async (w: Table, label: string) => {
     await w.findAll("button").find((b) => b.text() === label)!.trigger("click");
@@ -682,6 +725,52 @@ describe("Place all (frame 11)", () => {
       expect(framing()).toBe(before);
       w.unmount();
     }
+  });
+
+  // Bug (frame 11): the tray, the map bar and the open card staying over the ghosts on the desk, or not coming back as
+  // the DM had them: a folded card opening, or an open one staying folded.
+  it.each([
+    ["open", true],
+    ["folded", false],
+  ])("takes the tray and the bar off the desk while placing, and leaves an %s card as it was", async (_name, open) => {
+    mocks.candidates = [inn1];
+    const ui = useLocationsUiStore();
+    ui.atlasDetailsOpen = open;
+    const w = mountTable(town);
+    await press(w, "Place all");
+    expect(w.find('[data-testid="unplaced-strip"]').exists()).toBe(false);
+    expect(bar(w).exists()).toBe(false);
+    expect(ui.atlasDetailsOpen).toBe(false);
+    await press(w, "Cancel");
+    expect(w.find('[data-testid="unplaced-strip"]').exists()).toBe(true);
+    expect(bar(w).exists()).toBe(true);
+    expect(ui.atlasDetailsOpen).toBe(open);
+  });
+
+  // Bug (frame 11): the places card left open over the ghosts, or not coming back as the DM had it.
+  it.each([
+    ["open", true],
+    ["folded", false],
+  ])("folds the places card while placing on the desk, and leaves an %s one as it was", async (_name, open) => {
+    mocks.candidates = [inn1];
+    const ui = useLocationsUiStore();
+    ui.atlasPlacesOpen = open;
+    const w = mountTable(town);
+    await press(w, "Place all");
+    expect([ui.atlasPlacesOpen, ui.atlasPlacing]).toEqual([false, true]);
+    await press(w, "Cancel");
+    expect([ui.atlasPlacesOpen, ui.atlasPlacing]).toEqual([open, false]);
+  });
+
+  // Bug: Measure in hand taking the slot of the placing slip, so with the bar gone there is no way to Accept.
+  it("puts Measure down while placing, and picks it up again after", async () => {
+    mocks.candidates = [inn1];
+    const w = mountTable(town);
+    await chooseTool(w, "measure");
+    await press(w, "Place all");
+    expect(w.text()).toContain("Placing 1 of 1.");
+    await press(w, "Cancel");
+    expect(bar(w).props("tool")).toBe("measure");
   });
 
   // Bug: ghosts written on the press (nothing may be written before Accept), or Accept not writing them.
@@ -737,6 +826,7 @@ describe("Place all (frame 11)", () => {
 
   // Bug: Place all needing the Pins tool, or the tool being switched on and off under the ghosts (which dropped them).
   it("works with the Pins tool off, and keeps its ghosts when the tool is turned on", async () => {
+    mocks.phone = true;
     mocks.candidates = [inn1];
     const w = mountTable(town);
     await press(w, "Place all");
@@ -776,6 +866,37 @@ describe("a new place inside the one on the table (frame 25)", () => {
     expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ name: "Tanner's yard", parent_id: "town" }));
     expect(mocks.pinsRef!.value).toEqual([expect.objectContaining({ child_location_id: "yard", x: 0.3, y: 0.7 })]);
     expect(w.emitted("select")).toEqual([["yard"]]);
+  });
+
+  // Bug: the slip naming the table's place while the new one goes inside the picked pin's, whose card was pressed.
+  it("names the place it creates inside when that is not the one on the table", async () => {
+    mocks.create.mockResolvedValue({ id: "cellar", name: "Cellar", location_type: "store", image_url: null });
+    const w = mountTable(town);
+    useLocationsUiStore().atlasNewPlace = { parentId: "inn", type: "store" };
+    await flushPromises();
+    expect(w.text()).toContain("New place inside The Inn");
+    await w.get("input").setValue("Cellar");
+    await w.get("form").trigger("submit");
+    await flushPromises();
+    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ parent_id: "inn" }));
+  });
+
+  // Bug: on a phone with the sheet raised, "add a store" doing nothing visible, the slips having no room.
+  it.each([
+    ["before the map mounts", true],
+    ["with the map up", false],
+  ])("lowers a raised sheet for a new place asked %s, and raises it again", async (_name, early) => {
+    mocks.phone = true;
+    const ui = useLocationsUiStore();
+    ui.atlasSheetHeight = "raised";
+    if (early) ui.atlasNewPlace = { parentId: "town", type: "store" };
+    mountTable(town);
+    if (!early) ui.atlasNewPlace = { parentId: "town", type: "store" };
+    await flushPromises();
+    expect(ui.atlasSheetHeight).toBe("handle");
+    ui.atlasNewPlace = null;
+    await flushPromises();
+    expect(ui.atlasSheetHeight).toBe("raised");
   });
 
   // Bug: a borrowed map asking for a click there is nothing to click on.
@@ -834,13 +955,11 @@ describe("the strip of places not on the map (frame 03, \"Always, as drawn\")", 
     expect(w.findComponent(PinsStub).props("mode")).toBe("view");
   });
 
-  // Bug: the strip hidden under an exclusive slip (measure panel, Place all) instead of coexisting under the bar.
-  it("sits under the map bar and coexists with the Place all slip", async () => {
+  // Bug: the strip hidden under an exclusive slip (the measure panel) instead of coexisting under the bar.
+  it("sits under the map bar, beside the measure panel", async () => {
     mocks.candidates = [inn1];
     const w = mountTable(town);
-    await w.findAll("button").find((b) => b.text() === "Place all")!.trigger("click");
-    await flushPromises();
-    expect(w.text()).toContain("Placing 1 of 1.");
+    await chooseTool(w, "measure");
     expect(strip(w).exists()).toBe(true);
     const html = w.html();
     expect(html.indexOf('data-testid="unplaced-strip"')).toBeGreaterThan(html.indexOf('aria-label="Map tools"'));

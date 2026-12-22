@@ -26,6 +26,20 @@ describe("MapPartyMarker", () => {
     expect(wrapper.emitted("select")).toHaveLength(1);
     expect(outer.clicked).toBe(false);
   });
+  // Bug (A4 walk): while pins were edited the flag sat over the party's pin, which could then not be hovered or dragged.
+  it("lets the pointer through to its pin only while passive", () => {
+    const flag = (passive: boolean) => mount(MapPartyMarker, { props: { pin: { x: 0.5, y: 0.5 }, scale: 1, name: "Hall", passive } }).find("button");
+    expect(flag(true).classes()).toContain("pointer-events-none");
+    expect(flag(false).classes()).not.toContain("pointer-events-none");
+  });
+  // Bug (A4 keyboard walk, phone): with the sheet raised, Tab landed on a flag panned off the screen.
+  it("is a keyboard stop only while its pin is in the free part of the frame", () => {
+    const keep = { x: 0, y: 100, width: 400, height: 400 };
+    const tab = (x: number, y: number) =>
+      mount(MapPartyMarker, { props: { pin: { x: 0.5, y: 0.5 }, scale: 1, name: "Hall", toFrame: () => ({ x, y }), keep } }).find("button").attributes("tabindex");
+    expect(tab(200, 300)).toBeUndefined();
+    for (const [x, y] of [[-10, 300], [410, 300], [200, -40], [200, 600]]) expect(tab(x, y)).toBe("-1");
+  });
   it("stands at the pin's fractions and counter-scales to the frame's zoom", () => {
     const style = make(2).find("button").attributes("style") ?? "";
     expect(style).toContain("left: 25%");

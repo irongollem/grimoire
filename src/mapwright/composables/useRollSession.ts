@@ -9,6 +9,7 @@ import { getPinnableDescendants, useAllLocations, useLocation } from "@/composab
 import { useConfirm } from "@/composables/useConfirm";
 import { useUnsavedGuard } from "@/composables/useUnsavedGuard";
 import { placeRoute } from "@/lib/locations/placeRoute";
+import { namesBeneath } from "@/lib/locations/tree";
 import type { ChildPlace } from "@/mapwright/lib/place/pins";
 import type { generatorFor } from "@/mapwright/public/placeRecipe";
 import { useAppUiStore } from "@/stores/ui/app";
@@ -108,6 +109,10 @@ export function useRollSession({ keeper, offers, through }: { keeper: RollKeeper
       .map(({ child }) => child);
   });
 
+  // What no drawing letters: every place beneath this one, however deep and however many. `children` is what can be
+  // pinned here, capped and walking through regions, so it is not the list of names to leave off.
+  const unlettered = computed(() => namesBeneath(places.value ?? [], placeId.value));
+
   /** The place as it was when the screen opened; keeping is refused if it holds something else by then. */
   let opened: { row: Location; key: string } | null = null;
   const openedRow = shallowRef<Location | null>(null);
@@ -185,7 +190,8 @@ export function useRollSession({ keeper, offers, through }: { keeper: RollKeeper
     const locked = computed(() => keeper.keeping.value || (!ready.value && !preview.failure.value));
     /** Keep saves what is on screen, so not while a newer drawing is on its way or the last one failed. */
     const canKeep = computed(
-      () => ready.value && !preview.busy.value && !preview.failure.value && !keeper.changed.value && !maker.blocked?.(),
+      // Without the list of places, the kept picture would letter the ones it must leave off.
+      () => places.value !== undefined && ready.value && !preview.busy.value && !preview.failure.value && !keeper.changed.value && !maker.blocked?.(),
     );
 
     /** Writes the map over the place as opened, then goes back to the place. */
@@ -221,5 +227,5 @@ export function useRollSession({ keeper, offers, through }: { keeper: RollKeeper
     return { frame, ready, locked, canKeep, reload, keep, dirty, mayDrop, switchMaker };
   }
 
-  return { placeId, place, places, placesPending, children, loading, offered, backTo, openedRow, start };
+  return { placeId, place, places, placesPending, children, unlettered, loading, offered, backTo, openedRow, start };
 }

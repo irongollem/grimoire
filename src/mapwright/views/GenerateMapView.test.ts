@@ -393,6 +393,8 @@ describe("GenerateMapView", () => {
     await landWithView();
     await button(wrapper, "Keep this map").trigger("click");
     expect(env.keep).toHaveBeenCalledWith(expect.objectContaining({ places: [expect.objectContaining({ id: "inn" })] }));
+    // Bug: a place the party has not been shown, named on the picture they see.
+    expect(env.jobs.at(-1)!.options.unlettered).toEqual(["The Gull"]);
   });
 
   it("asks before leaving once an Atlas pin is taken off, and keeps it off", async () => {
@@ -688,6 +690,10 @@ describe("making a tapped building a place", () => {
     expect(env.keep).toHaveBeenLastCalledWith(
       expect.objectContaining({ made: [expect.objectContaining({ location_type: "tavern", parent_id: "p", target: house })] }),
     );
+    // Bug: a new place's name left printed elsewhere on the picture, as it is not a child until Keep has written it.
+    const [asked] = env.keep.mock.calls.at(-1) as unknown as [{ made: { name: string }[]; draw: () => Promise<unknown> }];
+    void asked.draw().catch(() => {});
+    expect(env.jobs.at(-1)!.options.unlettered).toEqual([asked.made[0].name]);
   });
 
   it("asks before leaving with a place made and not kept", async () => {

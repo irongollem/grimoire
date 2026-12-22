@@ -21,11 +21,37 @@ begin
     v_play_as := private.reader_of(v_play_campaign, p_play_as_member_id);
   end if;
   return query
+  with recursive
+  -- The campaigns asked about that the caller sits in, each with who is reading.
+  mine as materialized (
+    select cm.campaign_id, coalesce(v_play_as, private.reader_of(cm.campaign_id)) as member
+    from campaign_members cm
+    where cm.user_id = (select auth.uid())
+      and (p_campaign_id is null or cm.campaign_id = p_campaign_id)
+      and (v_play_campaign is null or cm.campaign_id = v_play_campaign)
+  ),
+  places as materialized (
+    select p.id, p.parent_id, private.in_audience(p.audience, p.audience_members, m.member) as shown
+    from locations p
+    join mine m on m.campaign_id = p.campaign_id
+  ),
+  -- Down from the roots once, carrying the nearest revealed place above. A loop of parents has no root, so it is
+  -- never walked into.
+  tree as (
+    select p.id, p.shown, null::uuid as above
+    from places p
+    where p.parent_id is null or not exists (select 1 from places q where q.id = p.parent_id)
+    union all
+    select c.id, c.shown, case when t.shown then t.id else t.above end
+    from tree t
+    join places c on c.parent_id = t.id
+  ),
+  shown as materialized (select p.id from places p where p.shown)
   select
     l.id,
     l.user_id,
     l.campaign_id,
-    l.parent_id,
+    up.parent_id,
     l.name,
     l.location_type,
     case when l.is_description_shared then private.withhold_secret_blocks(l.description) else null::text end,
@@ -35,18 +61,27 @@ begin
     l.created_at,
     l.updated_at,
     case when l.is_map_shared then l.map_url else null::text end,
-    coalesce((
-      select jsonb_agg(pin)
-      from jsonb_array_elements(coalesce(l.map_pins, '[]'::jsonb)) pin
+    -- map_pins (#1460): only with a shared map, only those shown to players, and none for a place not revealed to
+    -- this reader. A pin that stands for no place stays.
+    case when l.is_map_shared then coalesce((
+      select jsonb_agg(pin order by ordinal)
+      from jsonb_array_elements(coalesce(l.map_pins, '[]'::jsonb)) with ordinality as pins(pin, ordinal)
       where coalesce((pin->>'visible_to_players')::boolean, false)
-    ), '[]'::jsonb),
+        and (coalesce(pin->>'child_location_id', '') = ''
+             or pin->>'child_location_id' in (select s.id::text from shown s))
+    ), '[]'::jsonb) else '[]'::jsonb end,
     l.is_map_shared,
     l.player_summary,
     l.is_description_shared,
     l.is_npcs_shared,
     l.is_inventory_shared,
     l.npc_owner_id,
-    l.related_location_ids,
+    array(                                                                    -- related places: revealed ones only
+      select r.id
+      from unnest(l.related_location_ids) with ordinality as r(id, ordinal)
+      where r.id in (select s.id from shown s)
+      order by r.ordinal
+    ),
     l.source_map_id,
     l.grid_calibration,
     l.is_battle_map,
@@ -61,7 +96,7 @@ begin
     case when l.is_map_shared then l.map_layer_calibration else null::jsonb end,
     case when l.is_map_shared then l.plan_size else null::jsonb end,
     null::text,                                                               -- demo_source (#912): a quota marker, nothing for players
-    l.is_level,                                                               -- which nested sites are floors: structure, like parent_id
+    l.is_level and up.parent_id is not distinct from l.parent_id,             -- a floor only of the parent it really has
     case when l.is_map_shared then l.map_scale else null::jsonb end,          -- map_scale (#932): travels with the map
     case when l.is_map_shared then l.map_live else null::jsonb end,           -- map_live (#1073): the live layer's snapshot, likewise
     case when l.is_map_shared then l.map_layer_stand_url else null::text end,      -- map_layer_stand_url (#1073): the Drawing's standing layer
@@ -75,17 +110,19 @@ begin
     null::text,                                           -- name_culture_id (#1449): a DM setting for naming people
     null::jsonb                                           -- map_recipe (#1456): the DM's pins, locks and names of places; a player gets the published picture only
   from locations l
-  where l.campaign_id is not null
-    and (p_campaign_id is null or l.campaign_id = p_campaign_id)
-    and (p_location_id is null or l.id = p_location_id)
-    and (v_play_campaign is null or l.campaign_id = v_play_campaign)
-    and exists (
-      select 1 from campaign_members cm
-      where cm.user_id = (select auth.uid())
-        and cm.campaign_id = l.campaign_id
-    )
+  join mine on mine.campaign_id = l.campaign_id
+  left join tree on tree.id = l.id
+  -- parent_id (#1460): the nearest revealed place above. The exception is a read by id while a fight is on the parent
+  -- (a room's battle map is on its site), which needs the real one.
+  cross join lateral (
+    select case
+      when p_location_id is not null and l.parent_id is not null and private.place_is_live(l.parent_id) then l.parent_id
+      else tree.above
+    end as parent_id
+  ) up
+  where (p_location_id is null or l.id = p_location_id)
     and (
-      private.in_audience(l.audience, l.audience_members, coalesce(v_play_as, private.reader_of(l.campaign_id)))
+      private.in_audience(l.audience, l.audience_members, mine.member)
       -- A battle map the audience does not list is readable by id only while a fight (or the party exploring it on the
       -- Table screen) is on that place, never on the map flag alone.
       or (p_location_id is not null and l.is_map_shared = true and private.place_is_live(l.id))

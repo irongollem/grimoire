@@ -51,6 +51,13 @@
             @pointerup.stop
           />
         </div>
+        <!-- Only where hidden pins are shown, which is the DM's map: a player's never asks. -->
+        <MapPinNote
+          v-if="showHiddenPins && pin.child_location_id === selectedId"
+          :child-id="pin.child_location_id"
+          :map-id="mapKey"
+          class="mx-auto"
+        />
       </div>
     </div>
   </template>
@@ -169,16 +176,28 @@
         />
       </template>
     </div>
+
+    <MapPinNote
+      v-if="showHiddenPins && mode === 'edit' && isHovered(pin.child_location_id)"
+      :child-id="pin.child_location_id"
+      :map-id="mapKey"
+      :eye="pin.visible_to_players"
+      class="absolute top-full"
+      :class="pin.x > 0.5 ? 'right-0' : 'left-0'"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onUnmounted, watch } from "vue";
+import { ref, computed, onUnmounted, watch, defineAsyncComponent } from "vue";
 import { IconClose, IconHide, IconNavigate, IconReveal, IconScan } from '@/lib/icons';
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { useHideAiArt } from "@/composables/ai/useHideAiArt";
 import { LOCATION_TYPE_COLORS } from "@/types/location.types";
 import type { MapPin as MapPinType, LocationType } from "@/types/location.types";
+
+// The DM's note reads rows players may not, and draws maps: its code is fetched only where it is shown.
+const MapPinNote = defineAsyncComponent(() => import("@/components/locations/map/MapPinNote.vue"));
 
 const pins = defineModel<MapPinType[]>("pins", { required: true });
 /** The child currently being placed (edit mode), or null. Lifted to a model

@@ -13,10 +13,10 @@
       </p>
     </div>
 
-    <!-- A site with a plan gets the composed plan (#868): the projection
-         withholds its picture, and get_player_visible_site_state hands back
-         only the rooms the party has walked. PlayerSiteMap renders nothing
-         until there is something earned to draw. -->
+    <!-- A site with a plan gets the composed plan (#868): get_player_visible_site_state
+         hands back only the rooms the party has walked. A shared site's own
+         picture is still sent whole, and shown below when the DM shared it.
+         PlayerSiteMap renders nothing until there is something earned to draw. -->
     <PlayerSiteMap v-if="isSiteType(loc.location_type) && loc.is_map_shared" :site-location-id="loc.id" />
 
     <!-- Map (suppressed for battle maps and when the DM hasn't shared it) -->
@@ -61,45 +61,20 @@
     <!-- Boards hung here (#1064): the projection lists revealed boards only. -->
     <div v-if="boardsHere.length" class="border-t border-border pt-3" data-place-boards>
       <p class="text-label text-muted-foreground mb-2">Notice board</p>
-      <div class="flex flex-col gap-2">
-        <PlayerNoticeBoardPreview v-for="b in boardsHere" :key="b.id" :board="b" :is-new="isNoticeBoardNew(b.id)" />
-      </div>
+      <PlayerPlaceBoards :boards="boardsHere" />
     </div>
 
     <!-- Linked NPCs (when shared) -->
     <div v-if="loc.is_npcs_shared" class="border-t border-border pt-3">
       <p class="text-label text-muted-foreground mb-2">People in the Area</p>
-      <div v-if="npcs.length" class="flex flex-col gap-1.5">
-        <AppButton
-          v-for="npc in npcs"
-          :key="npc.id"
-          variant="menu"
-          surface="muted"
-          size="md"
-          block
-          class="border border-border"
-          @click="$emit('open-npc', npc)"
-        >
-          <div class="flex-1 min-w-0">
-            <p class="text-caption font-semibold text-foreground truncate">{{ getNpcDisplayName(npc) ?? "???" }}</p>
-            <p v-if="npc.occupation || npc.race" class="text-caption text-muted-foreground italic truncate">
-              {{ [npc.race, npc.occupation].filter(Boolean).join(" · ") }}
-            </p>
-          </div>
-        </AppButton>
-      </div>
+      <PlayerPlacePeople v-if="npcs.length" :npcs="npcs" @open="$emit('open-npc', $event)" />
       <p v-else class="text-caption text-muted-foreground italic">No one here yet.</p>
     </div>
 
     <!-- Roads from here (#1222): only those whose far end the player can name. -->
     <div v-if="roadsHere.length" class="border-t border-border pt-3" data-place-roads>
       <p class="text-label text-muted-foreground mb-2">Roads from here</p>
-      <ul class="flex flex-col gap-1">
-        <li v-for="r in roadsHere" :key="r.road.id" class="text-caption text-foreground">
-          <span class="font-semibold">{{ r.name }}</span>
-          <span class="text-muted-foreground"> · {{ roadText(r.road) }}</span>
-        </li>
-      </ul>
+      <PlayerPlaceRoads :roads="roadsHere" />
     </div>
 
     <PlayerConnectionsList kind="location" :id="loc.id" />
@@ -118,19 +93,17 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import PlaceNookPicture from "@/components/bookNook/PlaceNookPicture.vue";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import PlayerStoreWares from "@/components/locations/place/PlayerStoreWares.vue";
-import PlayerNoticeBoardPreview from "@/components/player/noticeBoard/PlayerNoticeBoardPreview.vue";
+import PlayerPlaceBoards from "@/components/player/place/PlayerPlaceBoards.vue";
+import PlayerPlacePeople from "@/components/player/place/PlayerPlacePeople.vue";
+import PlayerPlaceRoads from "@/components/player/place/PlayerPlaceRoads.vue";
 import { usePlayerNoticeBoards } from "@/composables/noticeBoards/usePlayerNoticeBoards";
-import { useIsUnread } from "@/composables/player/useMyUnread";
 import PlayerNotesWidget from "@/components/player/PlayerNotesWidget.vue";
 import PlayerConnectionsList from "@/components/player/people/PlayerConnectionsList.vue";
 import LocationMap from "@/components/locations/map/LocationMap.vue";
 import PlayerSiteMap from "@/components/player/PlayerSiteMap.vue";
-import { useSharedLocations } from "@/composables/locations/useLocations";
-import { usePlayerLocationRoads } from "@/composables/locations/usePlayerLocationRoads";
-import { roadsFrom, roadText } from "@/lib/travel/roads";
+import { usePlayerKnownRoads } from "@/composables/locations/usePlayerKnownRoads";
 import { buildMapStack, hasAnyMapLayer } from "@/lib/locations/mapStack";
 import { isSiteType } from "@/lib/locations/tiers";
-import { getNpcDisplayName } from "@/lib/npcDisplay";
 import { STORE_LOCATION_TYPES } from "@/types/location.types";
 import type { Location } from "@/types/location.types";
 import type { PlayerNpc } from "@/types/npc.types";
@@ -157,18 +130,8 @@ defineEmits<{
 }>();
 
 const { data: noticeBoards } = usePlayerNoticeBoards();
-const isNoticeBoardNew = useIsUnread("notice_board");
 const boardsHere = computed(() => (noticeBoards.value ?? []).filter((b) => b.location_ids.includes(loc.id)));
-const { data: roads } = usePlayerLocationRoads();
-const { data: knownPlaces } = useSharedLocations();
-const roadsHere = computed(() => {
-  if (!roads.value || !knownPlaces.value) return [];
-  const names = new Map(knownPlaces.value.map((p) => [p.id, p.name]));
-  return roadsFrom(loc.id, roads.value).flatMap(({ road, otherId }) => {
-    const name = names.get(otherId);
-    return name === undefined ? [] : [{ road, name }];
-  });
-});
+const roadsHere = usePlayerKnownRoads(() => loc.id);
 const isStoreType = computed(() => STORE_LOCATION_TYPES.has(loc.location_type));
 const mapStack = computed(() => buildMapStack(loc));
 const playerPins = computed(() =>

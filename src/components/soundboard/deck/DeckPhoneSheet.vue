@@ -9,7 +9,7 @@
       ? 'bottom-0 flex flex-col rounded-t-2xl border-t pb-[env(safe-area-inset-bottom)] shadow-2xl'
       : (deckDuringFight !== null
         ? 'bottom-0 border-t pb-[env(safe-area-inset-bottom)]'
-        : 'bottom-[var(--bar-nav-height,calc(4.5rem+env(safe-area-inset-bottom)))] border-t')"
+        : 'bottom-(--bar-nav-room) border-t')"
     :style="open ? { height: shown === 'full' ? '100dvh' : '70dvh' } : undefined"
   >
     <!-- The grabber: tap to open, drag to resize. -->
@@ -211,7 +211,7 @@ import { createTapOrHold } from "./tapOrHold";
  * bar (only while a session runs or something plays, otherwise a slim handle);
  * open it is a bottom sheet with four lanes at a time. Its folded height is
  * published as `--dock-bottom`; an open sheet covers the page and publishes none.
- * It sits on the bar's measured height (`--bar-nav-height`, DmBottomNav) and at
+ * It sits on the bar's measured height (`--bar-nav-room`, base.css) and at
  * z-45: above the bar (z-40), below sheets, modals and toasts (z-50), so the
  * More sheet covers it rather than the other way round.
  */

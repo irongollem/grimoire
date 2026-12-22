@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
 import {
-  drawDoorToolHoverPass,
   drawFogPass,
   drawGridPass,
   drawLitSpacePass,
@@ -466,16 +465,6 @@ describe("drawFogPass", () => {
     const { ctx, calls } = createRecordingCtx();
     drawFogPass(ctx, GEOMETRY, [], POINT);
     expect(calls).toHaveLength(0);
-  });
-});
-
-describe("drawDoorToolHoverPass", () => {
-  it("draws a highlighted bar across the hovered edge", () => {
-    const { ctx, calls } = createRecordingCtx();
-    drawDoorToolHoverPass(ctx, GEOMETRY, "0,0:N", identityPointToCanvas);
-    expect(calls).toContain("strokeStyle=rgba(96, 165, 250, 0.9)");
-    expect(calls.filter((c) => c.startsWith("moveTo"))).toHaveLength(1);
-    expect(calls).toContain("stroke()");
   });
 });
 

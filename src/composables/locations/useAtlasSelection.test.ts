@@ -211,3 +211,27 @@ describe("useAtlasSelection: lone branches", () => {
     expect(expanded()).toEqual([]);
   });
 });
+
+describe("useAtlasSelection: places that go away", () => {
+  // Bug (A4 review): the DM hid the only revealed place and its card stayed, failed, under an address still naming it.
+  it("has no place on the table or the card once the reader has none left", async () => {
+    await visit("/locations?at=moon");
+    expect(selection.tablePlace.value?.id).toBe("moon");
+    data.rows.value = [];
+    await flushPromises();
+    expect(selection.tableId.value).toBeNull();
+    expect([selection.tablePlace.value, selection.detailPlace.value]).toEqual([null, null]);
+    expect([selection.detailFailed.value, selection.detailLoading.value]).toEqual([false, false]);
+  });
+
+  // Bug: the card left reading the picked pin's place after that place was hidden.
+  it("drops the picked pin when its place goes", async () => {
+    await visit("/locations?at=north");
+    useLocationsUiStore().atlasPinSelectedId = "inn";
+    await nextTick();
+    data.rows.value = WORLD.filter((row) => row.id !== "inn");
+    await flushPromises();
+    expect(useLocationsUiStore().atlasPinSelectedId).toBeNull();
+    expect(selection.detailPlace.value?.id).toBe("north");
+  });
+});

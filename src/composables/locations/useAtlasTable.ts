@@ -1,50 +1,50 @@
 /**
- * What happens on the Atlas table (#1460, frames 01, 02, 05, 07, 08, 09 and 10): which map is up, the tools on it,
- * the offer on a borrowed map, the room card, the levels, and travelling between maps. `AtlasTable` only draws it.
+ * What happens on the Atlas table for anyone who reads it (#1460, frames 01, 02, 05, 07, 15 and 21): which map is up,
+ * the pin picked on it, measuring, and travelling between maps. `AtlasTableView` only draws it. What only a DM does
+ * on it (writing pins, a site's plan and levels, the offer on a borrowed map) is `useAtlasDmTable`, and the player's
+ * own difference (a site is the composed plan of what was walked) comes in through `options`.
  */
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch, type Ref } from "vue";
-import { useRouter } from "vue-router";
+import { computed, onBeforeUnmount, ref, shallowRef, watch, type Ref } from "vue";
 import type MapFrame from "@/components/locations/map/MapFrame.vue";
 import type MapPinsLayer from "@/components/locations/map/MapPinsLayer.vue";
-import { useLocationMapRegions } from "@/composables/locations/useLocationMapRegions";
-import { useLocationRoads } from "@/composables/locations/useLocationRoads";
-import { useLocation } from "@/composables/locations/useLocations";
+import { useAtlasSource } from "@/composables/locations/atlasSource";
 import { useMapMeasure } from "@/composables/locations/useMapMeasure";
-import { usePlaceMapPins } from "@/composables/locations/usePlaceMapPins";
 import { useResolvedMap } from "@/composables/locations/useResolvedMap";
-import { useSiteMapLayers } from "@/composables/locations/useSiteMapLayers";
-import { useSiteStructure } from "@/composables/locations/useSiteStructure";
+import type { PlayerSitePlan } from "@/composables/locations/usePlayerVisibleSiteState";
 import { useHotkeys } from "@/composables/useHotkeys";
 import { useToast } from "@/composables/useToast";
-import { verticalWays } from "@/lib/locations/doors";
-import { levelOrdinal, levelsOf } from "@/lib/locations/levels";
 import { boxOf, freeRect, restPose, type Insets, type MapRest, type Point, type Rect, type Size } from "@/lib/locations/mapPose";
 import type { ResolvedMap } from "@/lib/locations/resolveMap";
 import { parseMapScale } from "@/lib/locations/mapScale";
 import type { MapStack } from "@/lib/locations/mapStack";
 import type { MapTool } from "@/lib/locations/mapTool";
-import { pinOrigin, planAscent, planDescent, regionCentroid, regionOrigin, type ZoomPlan } from "@/lib/locations/mapZoom";
-import { exploreRoute, mapEditorRoute, type MapEditorLayer } from "@/lib/locations/placeRoute";
-import { bindableSpaces, isSiteType } from "@/lib/locations/tiers";
-import { childrenOf, type AtlasIndex } from "@/lib/locations/tree";
+import { pinOrigin, planAscent, planDescent, type ZoomPlan } from "@/lib/locations/mapZoom";
+import { isSiteType } from "@/lib/locations/tiers";
+import type { AtlasIndex } from "@/lib/locations/tree";
 import { mapRoadLines } from "@/lib/travel/mapRoads";
-import { peekWindow, shownView, windowZoom } from "@/mapwright/public/usePlaceMap";
+import { peekWindow, shownView, windowZoom, type PlaceMap } from "@/mapwright/public/usePlaceMap";
 import { parseWindow } from "@/mapwright/public/window";
 import { useLocationsUiStore } from "@/stores/ui/locations";
-import type { Location } from "@/types/location.types";
+import type { Location, MapPin } from "@/types/location.types";
 
 /** How long a picked pin waits before the map centres on it: the second tap of a double tap must still find it. */
 const AIM_AFTER_PICK_MS = 420;
 /** How long the zoom overlay stays to fade once the destination is mounted under it. */
 const SETTLE_MS = 220;
 
+/** What goes on the frame in place of the resolved map's own stack. */
+export interface ShownMap {
+  stack: MapStack;
+  /** A player's site: the composed plan drawn over `stack`'s blank ground. Null for a picture. */
+  plan: PlayerSitePlan | null;
+}
+
 /** The map on screen. Kept until the next one is ready, so travelling never flashes an empty table. */
-interface OnTable {
+export interface OnTable extends ShownMap {
   placeId: string;
   resolved: ResolvedMap;
   /** The row whose map is shown (a window's drawn map filled in); null on the stand-in. */
   row: Location | null;
-  stack: MapStack;
   /** The ancestor the shown row is a window on. */
   windowOn: { name: string } | null;
   litPinId: string | null;
@@ -53,7 +53,7 @@ interface OnTable {
   litRoomId: string | null;
 }
 
-export function useAtlasTable(options: {
+export interface AtlasTableOptions {
   place: () => Location | null;
   index: () => AtlasIndex;
   free: () => Insets;
@@ -65,15 +65,28 @@ export function useAtlasTable(options: {
   pinsLayer: Ref<InstanceType<typeof MapPinsLayer> | null>;
   /** Go to another place: the screen changes `at`. */
   select: (id: string) => void;
-  /** Make sure the details card is showing. */
-  openDetails: () => void;
-  /** A new place waiting for a click on the map (frame 25): the next tap on the map is its spot. */
-  aim?: { active: () => boolean; pick: (at: Point, px: Point) => void };
-}) {
+  /** The pins on the shown map. */
+  usePins: (row: Ref<Location | null>, map: PlaceMap, mapPlace: Ref<Location | null>) => Ref<MapPin[]>;
+  /**
+   * Replaces the stack the resolver chose. Called once; the returned ref is null while it is not known yet, and the
+   * last map stays up until it is.
+   */
+  useShown?: (mapPlace: Ref<Location | null>, stack: Ref<MapStack>) => Ref<ShownMap | null>;
+  /** Whether travelling between these two maps may zoom through their pictures. */
+  canZoom?: (from: Location, to: Pick<Location, "location_type"> | undefined) => boolean;
+  /** A clean tap that hit no pin, control or waypoint. True when it was used. */
+  tapMap?: (clientX: number, clientY: number) => boolean;
+  /** Something of the caller's own that Escape puts away before the picked pin. */
+  dismiss?: { active: () => boolean; run: () => void };
+  /** Escape also leaves these tools (Measure has its own). */
+  toolTakesEscape?: (tool: MapTool) => boolean;
+}
+
+export function useAtlasTable(options: AtlasTableOptions) {
   const { frame, pinsLayer } = options;
   const ui = useLocationsUiStore();
   const toast = useToast();
-  const router = useRouter();
+  const source = useAtlasSource();
 
   // The screen reads the next place's row while the old one is still up.
   const place = shallowRef<Location | null>(options.place());
@@ -83,16 +96,20 @@ export function useAtlasTable(options: {
 
   const { resolved, mapPlace, map, stack, lit, litRoomId: placeRoomId, putPin, error } = useResolvedMap(place);
 
+  const shownMap = options.useShown?.(mapPlace, stack) ?? computed<ShownMap>(() => ({ stack: stack.value, plan: null }));
+
   const live = computed<OnTable | null>(() => {
     const of = place.value;
     const at = resolved.value;
-    if (!of || !at || (at.kind !== "standin" && !mapPlace.value)) return null;
+    const drawn = shownMap.value;
+    if (!of || !at || !drawn || (at.kind !== "standin" && !mapPlace.value)) return null;
     const mark = lit.value;
     return {
       placeId: of.id,
       resolved: at,
       row: at.kind === "standin" ? null : map.shown.value,
-      stack: stack.value,
+      stack: drawn.stack,
+      plan: drawn.plan,
       windowOn: map.isWindow.value ? (map.host.value?.place ?? null) : null,
       litPinId: mark?.kind === "pin" ? mark.pin.child_location_id : null,
       litExact: mark?.kind === "pin" && mark.exact,
@@ -108,17 +125,6 @@ export function useAtlasTable(options: {
   const kind = computed(() => view.value?.resolved.kind ?? null);
   /** The shown map is a site's plan. */
   const isPlan = computed(() => !!row.value && isSiteType(row.value.location_type));
-  /**
-   * The site the bar speaks for: the place itself when it is one (its plan, own or borrowed), or the site a room
-   * belongs to, whose plan is on the table with the room lit (frame 27: the room carries the site's tools).
-   */
-  const site = computed<Location | null>(() => {
-    if (place.value && isSiteType(place.value.location_type)) return place.value;
-    return view.value?.resolved.kind === "plan" ? row.value : null;
-  });
-  /** The map on the table is a site's plan that its tools (Edit map) work on: its own, or the room's site's. */
-  const editsPlan = computed(() => (kind.value === "own" || kind.value === "plan") && isPlan.value);
-  const isSitePlace = computed(() => !!site.value);
   const mapName = computed(() => row.value?.name ?? null);
 
   function restFor(of: { location_type: Location["location_type"] } | null | undefined, on: MapStack): MapRest {
@@ -126,15 +132,7 @@ export function useAtlasTable(options: {
   }
   const rest = computed<MapRest>(() => (view.value ? restFor(row.value, view.value.stack) : "cover"));
 
-  // ── Pins, written live while the Pins tool is on (#958). ─────────────────
-  const { pins, candidates } = usePlaceMapPins(
-    () => row.value ?? { id: "", map_pins: [] },
-    () => [...options.index().byId.values()],
-    async (next) => {
-      // Nothing is written on the stand-in, nor on a map that is on its way out.
-      if (row.value && mapPlace.value?.id === row.value.id) await map.writePins(next);
-    },
-  );
+  const pins = options.usePins(row, map, mapPlace);
 
   // ── The map's tools: one on at a time, none by default. ──────────────────
   const tool = ref<MapTool | null>(null);
@@ -155,115 +153,14 @@ export function useAtlasTable(options: {
   watch(measure.measuring, (on) => {
     if (!on && tool.value === "measure") tool.value = null;
   });
-  const editingPins = computed(() => tool.value === "pins");
-  // Grid line-up works on a picture: if it goes, the tool has nothing to work on.
-  watch(() => place.value?.map_url, (url) => {
-    if (!url && tool.value === "grid") tool.value = null;
-  });
 
   // ── Roads the map knows (#1222). A site has rooms, not towns, so none there. ──
-  const { data: allRoads } = useLocationRoads();
+  const { data: allRoads } = source.useRoads();
   const roadLines = computed(() =>
     !row.value || isPlan.value || !allRoads.value
       ? []
       : mapRoadLines({ pins: pins.value, roads: allRoads.value, parentOf: (id) => options.index().byId.get(id)?.parent_id ?? null }),
   );
-
-  // ── A site's plan: regions, rooms, prepared marks (#807, #868). ──────────
-  const regionsQuery = useLocationMapRegions(computed(() => (row.value && isPlan.value ? row.value.id : "")));
-  const regions = computed(() => regionsQuery.data.value ?? []);
-  const spaces = computed(() =>
-    row.value && isPlan.value ? bindableSpaces(childrenOf(options.index(), row.value.id)) : [],
-  );
-  const layers = useSiteMapLayers(spaces, regions);
-  const hasRegionContent = computed(() => isPlan.value && (spaces.value.length > 0 || regions.value.length > 0));
-
-  const openRoomId = ref<string | null>(null);
-  const openRoom = computed(() => spaces.value.find((s) => s.id === openRoomId.value) ?? null);
-
-  /**
-   * The room lit on the plan: the one whose card is open, else the one this place is, else the one picked on it (a
-   * Prepared mark, frame 06).
-   */
-  const litRoomId = computed(() => {
-    if (openRoom.value) return openRoom.value.id;
-    if (view.value?.litRoomId) return view.value.litRoomId;
-    const picked = ui.atlasPinSelectedId;
-    return isPlan.value && picked && spaces.value.some((s) => s.id === picked) ? picked : null;
-  });
-
-  /** A click on a room of the plan: the first opens its card and lights it, a second on the same room goes in. */
-  function pickRoom(spaceId: string): void {
-    if (openRoomId.value === spaceId) openSpace(spaceId);
-    else openRoomId.value = spaceId;
-  }
-
-  /** A Prepared mark selects its room and opens Here at what is prepared there. */
-  async function showPrepared(spaceId: string): Promise<void> {
-    openRoomId.value = null;
-    ui.atlasPinSelectedId = spaceId;
-    options.openDetails();
-    // The details card shuts its drawers when its place changes; this opens one after that.
-    await nextTick();
-    ui.placeTab = "here";
-    ui.placeDrawerOpen = { ...ui.placeDrawerOpen, here: "prepared" };
-  }
-
-  // ── Levels (#868, frame 06): a site's floors, in its own map bar. ────────
-  const levels = computed(() => (site.value ? levelsOf(options.index(), site.value) : null));
-  /** Which of the site's levels this is, 1-based; "Levels" (null) where this one is not among them. */
-  const levelAt = computed(() => {
-    const info = levels.value;
-    if (!info?.levels.length || !site.value) return undefined;
-    return levelOrdinal(info.levels, site.value.id);
-  });
-  const levelLabel = computed(() => {
-    if (levelAt.value === undefined) return null;
-    return levelAt.value === null ? "Levels" : `Level ${levelAt.value} of ${levels.value?.levels.length}`;
-  });
-  /** The phone's bar has no room for "of 2" (frame 28: "Level 1"). */
-  const levelShort = computed(() => (levelAt.value === undefined ? null : levelAt.value === null ? "Levels" : `Level ${levelAt.value}`));
-  const levelsOpen = ref(false);
-  const { doors } = useSiteStructure(site);
-  const stairs = computed(() => verticalWays(doors.value).length);
-
-  // ── The offer on a map that is not this place's own (frames 07 to 10). ───
-  /** The places whose offer was closed, by "Skip" or the ✕: not now, for that place only. */
-  const closed = ref(new Set<string>());
-  const movingPin = ref(false);
-  const offerHidden = computed(
-    () => kind.value === "borrowed" && closed.value.has(view.value?.placeId ?? ""),
-  );
-  const offer = computed<"unpinned" | "pinned" | "standin" | null>(() => {
-    const on = view.value;
-    if (!on) return null;
-    if (on.resolved.kind === "standin") return "standin";
-    if (on.resolved.kind !== "borrowed" || offerHidden.value) return null;
-    return on.resolved.canPin && !on.litExact ? "unpinned" : "pinned";
-  });
-  /** The next tap on the map puts this place's pin there. */
-  const placing = computed(() => !tool.value && (movingPin.value || offer.value === "unpinned"));
-
-  function closeOffer(): void {
-    movingPin.value = false;
-    if (view.value) closed.value = new Set(closed.value).add(view.value.placeId);
-  }
-  function reopenOffer(): void {
-    const next = new Set(closed.value);
-    next.delete(view.value?.placeId ?? "");
-    closed.value = next;
-  }
-
-  async function placePin(at: Point): Promise<void> {
-    // The map still up may be the last place's; its pin must not be written.
-    if (!placing.value || view.value?.placeId !== place.value?.id) return;
-    movingPin.value = false;
-    try {
-      await putPin(at);
-    } catch (e) {
-      toast.error(toast.fromError(e));
-    }
-  }
 
   // ── Where the map is aimed (frame 05): the picked pin, else the lit one. ─
   const aimedPick = ref<string | null>(ui.atlasPinSelectedId);
@@ -272,16 +169,6 @@ export function useAtlasTable(options: {
     clearTimeout(aimTimer);
     if (id === null) aimedPick.value = null;
     else aimTimer = setTimeout(() => { aimedPick.value = id; }, AIM_AFTER_PICK_MS);
-  });
-  /** The lit room's centre, for the map to bring into sight (frame 06): a plan that fits is not moved for it. */
-  const roomReveal = computed<Point | null>(() => {
-    const id = litRoomId.value;
-    const calibration = view.value?.stack.frameCalibration;
-    const width = frame.value?.imageNaturalWidth ?? 0;
-    const height = frame.value?.imageNaturalHeight ?? 0;
-    if (!id || !calibration || !width || !height) return null;
-    const region = regions.value.find((r) => r.space_location_id === id && r.cells.length > 0);
-    return region ? regionCentroid(region.cells, calibration, width, height) : null;
   });
   const focus = computed<Point | null>(() => {
     const find = (id: string | null | undefined) => (id ? pins.value.find((p) => p.child_location_id === id) : undefined);
@@ -294,6 +181,7 @@ export function useAtlasTable(options: {
   const zoomSettling = ref(false);
   const zoomFill = shallowRef<{ fromBox: Rect; toBoxFor: (natural: Size) => Rect }>();
   let settleTimer: ReturnType<typeof setTimeout> | undefined;
+  const canZoom = options.canZoom ?? (() => true);
 
   function start(plan: ZoomPlan | null, fallbackId: string): void {
     clearTimeout(aimTimer);
@@ -322,6 +210,16 @@ export function useAtlasTable(options: {
     zoomSettling.value = false;
   }
 
+  // The hold above is for a place that is still loading. One this reader can no longer have (hidden from them, deleted,
+  // another campaign's) leaves the table with its picture, pins and name.
+  const held = source.usePlace(() => place.value?.id ?? null);
+  watch(() => held.isError.value && options.place()?.id !== place.value?.id, (gone) => {
+    if (!gone) return;
+    clearZoom();
+    place.value = null;
+    view.value = null;
+  }, { immediate: true });
+
   // Navigated somewhere else mid-flight (tree, breadcrumb, Back): drop the zoom.
   watch(() => options.place()?.id, (id) => {
     if (zoomPlan.value && id && id !== zoomPlan.value.targetId) clearZoom();
@@ -334,12 +232,12 @@ export function useAtlasTable(options: {
   });
 
   /** The parent's full row: the ascent anchors on its pin, and `map_pins` is not on the slim list (#972). */
-  const { data: parentRow } = useLocation(() => place.value?.parent_id ?? null);
+  const { data: parentRow } = source.usePlace(() => place.value?.parent_id ?? null);
 
   /** Rising out of a window retraces the zoom into it: its own ground, at its own ratio. */
   function rise(parent: Location): ZoomPlan | null {
     const on = row.value;
-    if (!on) return null;
+    if (!on || !canZoom(on, parent)) return null;
     const window = parseWindow(on.map_recipe);
     const outer = window ? shownView(parent) : null;
     if (!window || !outer) return planAscent(on, parent);
@@ -349,7 +247,8 @@ export function useAtlasTable(options: {
 
   function up(): void {
     const id = place.value?.parent_id;
-    if (!id) return;
+    // A parent that is not among the places this reader has is not somewhere they can go.
+    if (!id || !options.index().byId.has(id)) return;
     const parent = parentRow.value;
     // Only a map of the place's own rises into its parent's; a borrowed one is already the parent's, and pans.
     start(parent && kind.value === "own" ? rise(parent) : null, id);
@@ -359,7 +258,7 @@ export function useAtlasTable(options: {
   async function travelTo(childId: string): Promise<void> {
     const on = row.value;
     const child = options.index().byId.get(childId);
-    if (!on || !child) {
+    if (!on || !child || !canZoom(on, child)) {
       start(null, childId);
       return;
     }
@@ -380,41 +279,14 @@ export function useAtlasTable(options: {
     }
   }
 
-  /** "Open the room": the same zoom a pin gives, anchored on the region's own centroid (#868, frame 06). */
-  function openSpace(spaceId: string): void {
-    openRoomId.value = null;
-    const on = row.value;
-    const region = regions.value.find((r) => r.space_location_id === spaceId && r.cells.length > 0);
-    const calibration = view.value?.stack.frameCalibration;
-    if (on && region && calibration) {
-      const width = frame.value?.imageNaturalWidth ?? 0;
-      const height = frame.value?.imageNaturalHeight ?? 0;
-      const origin = regionOrigin(region.cells, calibration, width, height);
-      start(planDescent(on, options.index().byId.get(spaceId), origin), spaceId);
-      return;
-    }
-    void travelTo(spaceId);
-  }
-
-  function selectLevel(id: string): void {
-    levelsOpen.value = false;
-    if (id === site.value?.id) return;
-    // Our own levels zoom like a pin; a sibling level is a plain move between maps that do not nest.
-    if (levels.value?.container.id === site.value?.id) void travelTo(id);
-    else options.select(id);
-  }
-
   // ── Leaving a place drops what was scratch on it. ────────────────────────
   watch(() => place.value?.id, () => {
     ui.atlasLitWayId = null;
     tool.value = null;
     measure.stop();
-    openRoomId.value = null;
-    levelsOpen.value = false;
-    movingPin.value = false;
   });
 
-  /** A tap the frame recognised: a waypoint, a pin, this place's new pin, or nothing (which drops the pick). */
+  /** A tap the frame recognised: a waypoint, a pin, the caller's own, or nothing (which drops the pick). */
   function onTap(target: EventTarget | null, clientX: number, clientY: number): void {
     const el = target as HTMLElement | null;
     if (measure.measuring.value) {
@@ -434,45 +306,11 @@ export function useAtlasTable(options: {
       return;
     }
     if (el?.closest?.("button")) return;
-    if (options.aim?.active()) {
-      const at = frame.value?.toImageFraction(clientX, clientY);
-      if (!at || !onMap(clientX, clientY)) return;
-      frame.value?.swallowClick();
-      const origin = options.frameOrigin();
-      options.aim.pick(at, { x: clientX - (origin?.left ?? 0), y: clientY - (origin?.top ?? 0) });
-      return;
-    }
-    if (placing.value) {
-      const at = frame.value?.toImageFraction(clientX, clientY);
-      if (!at || !onMap(clientX, clientY)) return;
-      frame.value?.swallowClick();
-      void placePin(at);
-      return;
-    }
+    if (options.tapMap?.(clientX, clientY)) return;
     ui.atlasPinSelectedId = null;
   }
 
-  /** `toImageFraction` clamps to the picture, so a tap beside it has to be told apart here. */
-  function onMap(clientX: number, clientY: number): boolean {
-    const box = frame.value?.contentBox();
-    const origin = options.frameOrigin();
-    if (!box || !origin) return false;
-    const x = clientX - origin.left;
-    const y = clientY - origin.top;
-    return x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height;
-  }
-
-  const editorLayer = computed<MapEditorLayer>(() => {
-    if (view.value?.stack.drawing) return "drawing";
-    return view.value?.stack.picture ? "base" : "zoning";
-  });
-  function editMap(): void {
-    if (row.value) void router.push(mapEditorRoute(row.value.id, editorLayer.value));
-  }
-  function explore(): void {
-    if (site.value) void router.push(exploreRoute(site.value.id));
-  }
-
+  const takesEscape = options.toolTakesEscape ?? (() => false);
   useHotkeys(
     [{
       combo: "escape",
@@ -480,17 +318,15 @@ export function useAtlasTable(options: {
       hidden: true,
       handler: () => {
         if (tool.value) tool.value = null;
-        else if (movingPin.value || levelsOpen.value) {
-          movingPin.value = false;
-          levelsOpen.value = false;
-        } else ui.atlasPinSelectedId = null;
+        else if (options.dismiss?.active()) options.dismiss.run();
+        else ui.atlasPinSelectedId = null;
       },
     }],
     {
       layer: "overlay",
       // Measure has its own Escape.
       enabled: () =>
-        tool.value === "pins" || tool.value === "grid" || (!tool.value && (movingPin.value || levelsOpen.value || !!ui.atlasPinSelectedId)),
+        tool.value ? takesEscape(tool.value) : !!options.dismiss?.active() || !!ui.atlasPinSelectedId,
     },
   );
 
@@ -500,12 +336,9 @@ export function useAtlasTable(options: {
   });
 
   return {
-    place, view, row, kind, isPlan, isSitePlace, site, editsPlan, litRoomId, mapName, rest, focus, error, map,
-    pins, candidates, editingPins, tool, measure, measureScale, roadLines, roomReveal,
-    regions, spaces, layers, hasRegionContent, openRoomId, openRoom, pickRoom, showPrepared,
-    levels, levelLabel, levelShort, levelsOpen, stairs, selectLevel,
-    offer, offerHidden, movingPin, placing, closeOffer, reopenOffer,
-    zoomPlan, zoomSettling, zoomFill, finishZoom, travelTo, up, openSpace,
-    onTap, editMap, explore,
+    place, view, row, kind, isPlan, mapName, mapPlace, rest, focus, error, map, putPin, pins, tool, measure,
+    measureScale, roadLines, zoomPlan, zoomSettling, zoomFill, start, finishZoom, travelTo, up, onTap,
   };
 }
+
+export type AtlasTableState = ReturnType<typeof useAtlasTable>;

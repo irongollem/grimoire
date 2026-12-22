@@ -1,21 +1,26 @@
-import { createPinia, setActivePinia } from "pinia";
+import { createPinia, setActivePinia, storeToRefs } from "pinia";
 import { effectScope, nextTick, ref } from "vue";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useLocationsUiStore } from "@/stores/ui/locations";
-import { useSheetWhile } from "./useSheetWhile";
+import { useHeldWhile } from "./useHeldWhile";
+
+function sheetWhile(busy: () => boolean, enabled: () => boolean): void {
+  const { atlasSheetHeight } = storeToRefs(useLocationsUiStore());
+  useHeldWhile(busy, enabled, atlasSheetHeight, () => "handle");
+}
 
 beforeEach(() => {
   localStorage.clear();
   setActivePinia(createPinia());
 });
 
-describe("useSheetWhile", () => {
+describe("useHeldWhile", () => {
   // Bug: the sheet staying over the ghosts, so half the map cannot be dragged on.
   it("drops the sheet to its handle while the job runs, and puts it back after", async () => {
     const ui = useLocationsUiStore();
     ui.atlasSheetHeight = "raised";
     const busy = ref(false);
-    useSheetWhile(() => busy.value, () => true);
+    sheetWhile(() => busy.value, () => true);
     busy.value = true;
     await nextTick();
     expect(ui.atlasSheetHeight).toBe("handle");
@@ -29,7 +34,7 @@ describe("useSheetWhile", () => {
     const ui = useLocationsUiStore();
     ui.atlasSheetHeight = "rest";
     const busy = ref(false);
-    useSheetWhile(() => busy.value, () => false);
+    sheetWhile(() => busy.value, () => false);
     busy.value = true;
     await nextTick();
     expect(ui.atlasSheetHeight).toBe("rest");
@@ -42,7 +47,7 @@ describe("useSheetWhile", () => {
     ui.atlasSheetHeight = "rest";
     const busy = ref(false);
     const scope = effectScope();
-    scope.run(() => useSheetWhile(() => busy.value, () => true));
+    scope.run(() => sheetWhile(() => busy.value, () => true));
     busy.value = true;
     await nextTick();
     expect(ui.atlasSheetHeight).toBe("handle");

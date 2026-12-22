@@ -191,7 +191,9 @@ const { placeId, place, places, placesPending, children, openedRow } = roll;
 
 const shell = useTemplateRef("shell");
 const canvas = computed(() => shell.value?.canvas ?? null);
-const preview = useTownPreview(() => canvas.value);
+/** The map letters no child place, made or about to be: the picture is the players' (#1460). */
+const unlettered = () => [...roll.unlettered.value, ...pins.made.value.map((place) => place.name)];
+const preview = useTownPreview(() => canvas.value, unlettered);
 const brush = useMapBrush({
   palette: TOWN_BRUSH,
   strokes: () => preview.recipe.value?.town.strokes ?? [],
@@ -391,6 +393,12 @@ function prepare(of: Location) {
   };
   return { key: keyOf(recipe, units), open };
 }
+
+// The child places can arrive after the first drawing.
+watch(
+  () => roll.unlettered.value.join("\n"),
+  () => preview.recipe.value && void preview.draw(),
+);
 
 const { frame, locked, keep, switchMaker, mayDrop } = roll.start({
   prepare,

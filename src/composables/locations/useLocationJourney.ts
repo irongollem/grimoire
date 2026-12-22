@@ -1,8 +1,6 @@
 import { computed, type MaybeRefOrGetter, type Ref, ref, toValue } from "vue";
-import { useAllLocations, useLocation } from "@/composables/locations/useLocations";
-import { useLocationRoads } from "@/composables/locations/useLocationRoads";
+import { useAtlasSource } from "@/composables/locations/atlasSource";
 import { useMapPictureSize } from "@/composables/locations/useMapPictureSize";
-import { useTravel } from "@/composables/locations/useTravel";
 import { resolveRuleConfig, useIsRuleEnabled, useOptionalRules } from "@/composables/rules/useOptionalRules";
 import { journeyBlockedBySpace, journeyByRoad } from "@/lib/travel/journey";
 import { journeyByMap } from "@/lib/travel/mapLine";
@@ -23,15 +21,16 @@ export function useLocationJourney(options: {
   paceId?: Ref<TravelPaceId>;
   wayKey?: Ref<string>;
 }) {
-  const roads = useLocationRoads();
-  const { data: locations } = useAllLocations();
+  const atlas = useAtlasSource();
+  const roads = atlas.useRoads();
+  const { data: locations } = atlas.usePlaces();
 
   const paceId = options.paceId ?? ref<TravelPaceId>(DEFAULT_TRAVEL_PACE);
   const paceLabel = computed(() => getTravelPace(paceId.value).label.toLowerCase());
 
   // How the party travels (decision 9: one formula, the campaign's terrains and ways). A way that has gone from the
   // campaign (its puller dismissed) falls back to walking rather than leaving the picker on nothing.
-  const { terrains, ways, companionSpeed, openLand } = useTravel();
+  const { terrains, ways, companionSpeed, openLand } = atlas.useTravel();
   const wayKey = options.wayKey ?? ref(ON_FOOT_KEY);
   const way = computed<WayOfTravel>(() => ways.value.find((w) => w.key === wayKey.value) ?? ways.value.find((w) => w.key === ON_FOOT_KEY) ?? WAY_PRESETS[0]);
   const travel = computed<TravelContext>(() => ({ paceId: paceId.value, way: way.value, terrains: terrains.value, companionSpeed }));
@@ -67,7 +66,7 @@ export function useLocationJourney(options: {
     if (!from || !to || roads.data.value === undefined || ((byRoad.value !== null || spaceBetween.value) && !flies.value) || byId.value.size === 0) return null;
     return sharedMapOf(from, to, parentOf);
   });
-  const { data: sharedPlace } = useLocation(() => (shared.value ? shared.value.mapId : null));
+  const { data: sharedPlace } = atlas.usePlace(() => (shared.value ? shared.value.mapId : null));
   // The shared map as it is shown: a window's picture, pins and scale are drawn from the map it looks at.
   const { shown: mapPlace } = usePlaceMap(sharedPlace);
   const pictureSize = useMapPictureSize(() => (mapPlace.value ? (mapPlace.value.map_url ?? mapPlace.value.map_layer_url) : null));

@@ -265,5 +265,7 @@ export interface InkScene {
   images: { ground?: RasterImage; fade: RasterImage; grain: RasterImage; granulation?: RasterImage };
   placed: PlacedLabel[];
   dropped: string[];
+  /** The names that found room, as lettered: what the picture says (#1460). */
+  printed: string[];
   counts: { buildings: number; standing: number; ops: number };
 }

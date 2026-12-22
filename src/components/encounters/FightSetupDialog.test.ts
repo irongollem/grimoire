@@ -4,6 +4,8 @@ import { ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import FightSetupDialog from "./FightSetupDialog.vue";
 import StartFightButton from "./StartFightButton.vue";
+import EncounterPartyLine from "./EncounterPartyLine.vue";
+import AutosaveStatus from "@/components/common/feedback/AutosaveStatus.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { useCampaignStore } from "@/stores/campaign";
 import type { Encounter } from "@/types/encounter.types";
@@ -57,7 +59,8 @@ async function open(patch: Partial<Encounter> = {}, madeForThis = false) {
     global: {
       stubs: {
         AppModal: { props: ["open"], template: "<div v-if='open'><slot /></div>" },
-        EncounterCombatants: true,
+        EncounterCombatants: { template: "<div><slot name='party' /></div>" },
+        EncounterPartyRoster: true,
         PaywallModal: true,
         StartFightSheet: true,
       },
@@ -112,6 +115,31 @@ describe("FightSetupDialog", () => {
     expect(h.update).toHaveBeenCalledWith({ id: "e1", update: expect.objectContaining({ party_member_ids: ["m1", "m2"] }) });
     expect(h.push).toHaveBeenCalledTimes(1);
     expect(h.update.mock.invocationCallOrder[0]).toBeLessThan(h.push.mock.invocationCallOrder[0]!);
+  });
+
+  // Bug caught: the heroes the dialog filled in counting as the DM's edit, so a fresh open reads "Unsaved changes".
+  it("treats the filled-in heroes as no edit on a fresh open", async () => {
+    await open();
+    expect(wrapper.findComponent(AutosaveStatus).props("status")).toBe("saved");
+    wrapper.unmount();
+    await flushPromises();
+    expect(h.update).not.toHaveBeenCalled();
+  });
+
+  // Bug caught: the default exemption outliving an edit, so the bench is never written, or benching back is not.
+  it("writes the heroes once the DM changes them, and again when changed back", async () => {
+    vi.useFakeTimers();
+    await open();
+    const line = wrapper.findComponent(EncounterPartyLine);
+    line.vm.$emit("toggle-party-member", "m2");
+    await vi.advanceTimersByTimeAsync(2000);
+    // Counted, not only matched: the recorded payload holds the draft's own array, which the next toggle changes.
+    expect(h.update).toHaveBeenCalledTimes(1);
+    line.vm.$emit("toggle-party-member", "m2");
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(h.update).toHaveBeenCalledTimes(2);
+    expect(h.update).toHaveBeenLastCalledWith({ id: "e1", update: expect.objectContaining({ party_member_ids: ["m1", "m2"] }) });
+    vi.useRealTimers();
   });
 
   it("leaves a fight the DM had set up with who it holds", async () => {

@@ -6,7 +6,6 @@ import {
   doorTitle,
   doorSubtitle,
   doorSegment,
-  edgeAtImageFraction,
   indexSpacesByCell,
   resolveDoorEndpoints,
   resolveEdgeEndpoints,
@@ -15,7 +14,6 @@ import {
 } from "./doors";
 import type { CellKey } from "@/types/dungeonMap.types";
 import type { LocationMapRegion } from "@/types/locationMapRegion.types";
-import type { GridCalibration } from "@/types/location.types";
 
 function row(overrides: Partial<DoorPerspectiveRow> = {}): DoorPerspectiveRow {
   return {
@@ -558,36 +556,5 @@ describe("resolveDoorEndpoints on a wall-uuid door", () => {
 
   it("skips a wall uuid that has no line", () => {
     expect(resolveDoorEndpoints([{ id: "d", edge_key: WALL_ID, segment: null }], regions)).toEqual([]);
-  });
-});
-
-describe("edgeAtImageFraction", () => {
-  const calibration: GridCalibration = { cells_per_image_width: 10, origin_x_pct: 0, origin_y_pct: 0 };
-
-  it("snaps to the nearest edge within the threshold band", () => {
-    // Cell (0,0) spans image fractions [0, 0.1) — near its top (N) edge.
-    const key = edgeAtImageFraction(0.05, 0.005, calibration, 1000, 1000);
-    expect(key).toBe("0,0:N");
-  });
-
-  it("snaps a west-edge hover to that cell's W edge", () => {
-    // Cell (1,0) spans x [0.1, 0.2); 0.105 is hard against its left side.
-    expect(edgeAtImageFraction(0.105, 0.05, calibration, 1000, 1000)).toBe("1,0:W");
-  });
-
-  it("canonicalises an east-edge hover to the neighbour's west edge", () => {
-    // Hard against the right of cell (0,0) is the left of cell (1,0).
-    expect(edgeAtImageFraction(0.095, 0.05, calibration, 1000, 1000)).toBe("1,0:W");
-  });
-
-  it("returns null in the dead middle of a cell", () => {
-    const key = edgeAtImageFraction(0.05, 0.05, calibration, 1000, 1000);
-    expect(key).toBeNull();
-  });
-
-  it("canonicalises a south-edge hover to the neighbour's north edge", () => {
-    // Near the bottom of cell (0,0) is the same physical edge as the top of (0,1).
-    const key = edgeAtImageFraction(0.05, 0.095, calibration, 1000, 1000);
-    expect(key).toBe("0,1:N");
   });
 });

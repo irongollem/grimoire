@@ -23,7 +23,8 @@ export interface LandOpening {
   lens?: Lens | null;
 }
 
-export function useLandPreview(canvas: () => HTMLCanvasElement | null) {
+/** `unlettered`: the names of the map's child places, which no drawing letters (`InkOptions.unlettered`). */
+export function useLandPreview(canvas: () => HTMLCanvasElement | null, unlettered: () => readonly string[] = () => []) {
   let name: string | null = null;
   let lens: Lens | null = null;
   /** The window on the sheet; null shows the whole land. */
@@ -44,7 +45,7 @@ export function useLandPreview(canvas: () => HTMLCanvasElement | null) {
     const through = output === "png" ? null : lens;
     return {
       recipe: then === null ? of.land : { ...of.land, growth: then },
-      options: landOptions(of, { units: units.value, name: through?.name ?? name, sentence: through?.sentence }),
+      options: { ...landOptions(of, { units: units.value, name: through?.name ?? name, sentence: through?.sentence }), unlettered: unlettered() },
       size: { width: SHEET_WIDTH, height: SHEET_HEIGHT },
       pixelRatio: inkPixelRatio(output, quality),
       view: through?.view ?? framed,

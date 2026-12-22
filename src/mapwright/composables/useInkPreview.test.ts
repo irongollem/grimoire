@@ -18,11 +18,11 @@ const reply = (width: number) => ({ bitmap: { width, height: 2, close: vi.fn() }
 
 function host() {
   const canvas = document.createElement("canvas");
-  let preview!: ReturnType<typeof useInkPreview<Recipe, { bitmap?: ImageBitmap; png?: Blob; view: { cx: number; cy: number; width: number } }>>;
+  let preview!: ReturnType<typeof useInkPreview<Recipe, { bitmap?: ImageBitmap; png?: Blob; view: { cx: number; cy: number; width: number }; printed: string[] }>>;
   const wrapper = mount(
     defineComponent({
       setup() {
-        preview = useInkPreview<Recipe, { bitmap?: ImageBitmap; png?: Blob; view: { cx: number; cy: number; width: number } }>(
+        preview = useInkPreview<Recipe, { bitmap?: ImageBitmap; png?: Blob; view: { cx: number; cy: number; width: number }; printed: string[] }>(
           () => canvas,
           (_client, of, output) => new Promise((resolve, reject) => calls.push({ of, output, resolve: resolve as (r: unknown) => void, reject })),
         );
@@ -86,6 +86,13 @@ describe("useInkPreview", () => {
     const kept = preview.png();
     calls[1].resolve({ view: {} });
     await expect(kept).rejects.toThrow("The map could not be saved as a picture.");
+  });
+
+  it("records on the recipe it keeps what the picture lettered (bug: no warning that a hidden place is named on it)", async () => {
+    const { preview } = open();
+    const kept = preview.png();
+    calls[1].resolve({ png: new Blob(), view: {}, printed: ["Market Hall"] });
+    expect((await kept).recipe).toEqual({ mood, hand: "a", printed: ["Market Hall"] });
   });
 
   it("disposes the renderer and ignores late replies on unmount (bug: a worker left running per visit)", async () => {

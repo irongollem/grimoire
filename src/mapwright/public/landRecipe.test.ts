@@ -202,3 +202,12 @@ describe("the M2b land fields", () => {
     expect(editsOf({ of: "s-1-1", name: "A", tier: 1 })).toEqual([]);
   });
 });
+
+describe("a land recipe's record of what its picture letters", () => {
+  it("is read back, texts only and bounded, and stays absent where there is none", () => {
+    // Bug: the record lost on reload, so no warning; or an absent record read as "nothing is named".
+    expect(parseLandMapRecipe({ ...stored, printed: ["Ashford", 4, " ", "x".repeat(5_000)] })!.printed).toEqual(["Ashford", expect.stringMatching(/^x{1,1000}$/)]);
+    expect(parseLandMapRecipe({ ...stored, printed: Array.from({ length: 3_000 }, () => "a") })!.printed).toHaveLength(2_000);
+    expect(parseLandMapRecipe(stored)!.printed).toBeUndefined();
+  });
+});
