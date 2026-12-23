@@ -65,6 +65,12 @@
           into light glass that same scrim is a black pill on a pale bar.
         -->
         <slot name="bar-actions" :scrolled="barSolid" />
+        <ChatButton
+          size="icon-xs"
+          shape="pill"
+          press="muted"
+          :class="[ICON_TOUCH_TARGET, 'backdrop-blur-sm', barButtonClass]"
+        />
         <AppButton
           v-if="$slots.menu"
           variant="ghost"
@@ -191,6 +197,7 @@
 </template>
 
 <script setup lang="ts">
+import ChatButton from "@/components/layout/ChatButton.vue";
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useScroll } from "@vueuse/core";

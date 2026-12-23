@@ -1,6 +1,9 @@
+import { createPinia, setActivePinia } from "pinia";
 import { mount } from "@vue/test-utils";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import RollShell from "@/mapwright/components/RollShell.vue";
+
+beforeEach(() => setActivePinia(createPinia()));
 
 vi.mock("vue-router", () => ({ RouterLink: { template: "<a><slot /></a>" } }));
 

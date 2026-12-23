@@ -230,9 +230,15 @@ describe("ScriptoriumReader", () => {
     expect(wrapper.find("header").text()).not.toContain("Adventure");
   });
 
-  it("falls back to backTo, and renders the actions slot in the header", async () => {
-    const wrapper = mountReader({ backTo: "/play/journal" }, { actions: '<button data-test="give">Give to players</button>' });
-    expect(wrapper.find("header [data-test='give']").exists()).toBe(true);
+  // Bug caught (#1459): the actions back beside the title, where on a phone they squeeze it to nothing.
+  it("falls back to backTo, keeps the actions on their own row and the bar slot in the header", async () => {
+    const wrapper = mountReader(
+      { backTo: "/play/journal" },
+      { actions: '<button data-test="give">Give to players</button>', bar: '<button data-test="chat">Chat</button>' },
+    );
+    expect(wrapper.find("[data-test='give']").exists()).toBe(true);
+    expect(wrapper.find("header [data-test='give']").exists()).toBe(false);
+    expect(wrapper.find("header [data-test='chat']").exists()).toBe(true);
     Object.defineProperty(window.history, "length", { value: 1, configurable: true });
     await wrapper.get('button[aria-label="Back to Scriptorium"]').trigger("click");
     expect(mocks.push).toHaveBeenCalledWith("/play/journal");

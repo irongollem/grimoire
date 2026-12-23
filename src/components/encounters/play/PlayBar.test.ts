@@ -55,7 +55,7 @@ describe("PlayBar grouping", () => {
   it("leads with the turn controls and keeps abandoning out of the header", () => {
     const w = mountBar();
     expect(w.findAll("button").map(nameOf)).toEqual([
-      "Previous turn", "Next turn", "Look up", "Table screen", "Players see rolls", "Tools", "More combat actions", "End fight",
+      "Previous turn", "Next turn", "Look up", "Table screen", "Players see rolls", "Chat", "Tools", "More combat actions", "End fight",
     ]);
     // The word "Fighting" was dropped from the chip: the bar says only what changes.
     expect(w.get("[data-testid='play-round-chip']").text()).toBe("Round 2");

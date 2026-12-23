@@ -83,18 +83,18 @@ describe("DefaultLayout and the sidebar (#1437)", () => {
   });
 });
 
-describe("DefaultLayout and the edge chat tab (#1437 p2)", () => {
-  // Bug caught: two Chat entries on a phone (top bar button plus the edge tab), or the tab vanishing where it is
-  // the only way to chat: desktop, a full-screen phone page (no top bar) and a chromeless editor.
+describe("DefaultLayout and the edge chat tab (#1437 p2, #1459)", () => {
+  // Bug caught: the tab covering controls on a full screen or doubling a bar's Chat button, or vanishing on a desktop
+  // page, where it is the only way to chat.
   it.each([
-    { where: "a phone with the top bar", barNav: true, mobile: true, fullscreen: false, focus: false, hidden: true },
-    { where: "a desktop", barNav: false, mobile: false, fullscreen: false, focus: false, hidden: false },
-    { where: "a full-screen phone page", barNav: true, mobile: true, fullscreen: true, focus: false, hidden: false },
-    { where: "a chromeless editor on a bar device", barNav: true, mobile: false, fullscreen: false, focus: true, hidden: false },
-  ])("on $where the edge tab is hidden: $hidden", ({ barNav, mobile, fullscreen, focus, hidden }) => {
+    { where: "a phone, top bar or full-screen page", barNav: true, mobile: true, focus: false, hidden: true },
+    { where: "a desktop page", barNav: false, mobile: false, focus: false, hidden: false },
+    { where: "a full screen on a desktop", barNav: false, mobile: false, focus: true, hidden: true },
+    { where: "a full screen on a bar device", barNav: true, mobile: false, focus: true, hidden: true },
+  ])("on $where the edge tab is hidden: $hidden", ({ barNav, mobile, focus, hidden }) => {
     env.barNav = barNav;
     env.mobile = mobile;
-    env.fullscreenMobile = fullscreen;
+    env.fullscreenMobile = false;
     const w = shell(focus, "none");
     expect(w.findComponent(CampaignChat).props("hideTab")).toBe(hidden);
     w.unmount();

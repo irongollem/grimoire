@@ -8,6 +8,7 @@
       <div class="ml-auto flex items-center gap-2">
         <AppButton variant="ghost" fill="muted" size="sm" label="Cancel" @click="cancel" />
         <AppButton variant="primary" size="sm" label="Add map" :loading="adding" :disabled="!canAdd" @click="add" />
+        <ChatButton />
       </div>
     </header>
 
@@ -123,6 +124,7 @@
 </template>
 
 <script setup lang="ts">
+import ChatButton from "@/components/layout/ChatButton.vue";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";

@@ -6,18 +6,18 @@
 
     <template #actions>
       <ListActionButton
-        v-if="canGenerate"
-        :icon="IconGenerate"
-        label="Generate"
-        @click="generate"
-      />
-      <ListActionButton
-        v-else
         :icon="IconDiceRoll"
         label="Roll"
         tooltip="Roll a wilderness encounter from tables"
         data-testid="wilderness-roll"
         @click="rollWilderness"
+      />
+      <ListActionButton
+        v-if="canGenerate"
+        :icon="IconGenerate"
+        label="Generate"
+        data-testid="encounter-generate"
+        @click="generate"
       />
       <ListCreateButton
         label="New Encounter"
@@ -103,7 +103,7 @@ function generate() {
   openGenerator("encounter", place === null ? {} : { inputs: { location_id: place } });
 }
 
-/** Below Everything: the wilderness roll, from the same place the party is. */
+/** The free wilderness roll, at every AI setting, from the same place the party is. */
 function rollWilderness() {
   const place = campaignStore.activeCampaign?.current_location_id ?? null;
   openGenerator("wilderness", place === null ? {} : { inputs: { location_id: place } });

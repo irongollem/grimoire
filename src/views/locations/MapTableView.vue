@@ -9,6 +9,10 @@
     <!-- What the DM presents to the table (#1299), over the map or the picture; a fight is decided above and wins. -->
     <MapTablePresented />
   </div>
+  <!-- The Table screen has no bar of its own, so Chat sits in the corner the map leaves empty. -->
+  <div class="fixed top-3 right-3 z-20 rounded-md bg-black/60 text-white">
+    <ChatButton class="text-white" />
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -18,6 +22,7 @@
  * exploring: the switch is the campaign's running encounter appearing on, or leaving, this map. A presentation the DM
  * sends to this screen (#1299) lies over the map or the picture, never over a fight. It never writes.
  */
+import ChatButton from "@/components/layout/ChatButton.vue";
 import { computed, onBeforeUnmount, onMounted } from "vue";
 import { useRoute } from "vue-router";
 import MapTableExplore from "@/components/table/MapTableExplore.vue";

@@ -64,6 +64,7 @@
       />
       <PlayViewMenu v-if="hasMap && !compact" v-model="view" @reset-view="emit('reset-view')" />
       <RunnerRollVisibilityChip />
+      <ChatButton />
       <!-- A toggle: pressing it while the sheet is open closes it (the parent flips on each emit). -->
       <span class="relative inline-flex">
         <AppButton
@@ -100,6 +101,7 @@
 </template>
 
 <script setup lang="ts">
+import ChatButton from "@/components/layout/ChatButton.vue";
 import { computed } from "vue";
 import { useRouter } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";

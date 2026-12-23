@@ -1,9 +1,12 @@
 // The bar and its Map menu (#1125, canvas frame 07). The menu is teleported to the body,
 // so it is read from there.
-import { afterEach, describe, expect, it } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
+import { beforeEach, afterEach, describe, expect, it } from "vitest";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import CartographerBar from "./CartographerBar.vue";
 import type { MapMenuAction } from "@/cartographer/lib/tools";
+
+beforeEach(() => setActivePinia(createPinia()));
 
 enableAutoUnmount(afterEach);
 

@@ -23,8 +23,13 @@
           {{ kindLabel }} · {{ scopeLabel }}
         </p>
       </div>
-      <slot name="actions" />
+      <slot name="bar" />
     </header>
+
+    <!-- Their own row: beside the title they left it no width at all on a phone (#1459). -->
+    <div v-if="$slots.actions" class="border-b border-border bg-card px-3 py-2">
+      <slot name="actions" />
+    </div>
 
     <!-- A book opens on its chapters (frame 07). A single chapter, a handout's
          own page, opens directly: a one-line list would be a step for nothing. -->

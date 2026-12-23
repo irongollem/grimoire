@@ -40,7 +40,7 @@
           :model-value="mapName"
           tone="underline"
           size="body"
-          class="w-24 shrink-0 sm:w-48"
+          class="w-24 min-w-24 shrink sm:w-48"
           aria-label="Map name"
           :placeholder="location.name"
           @update:model-value="setName"

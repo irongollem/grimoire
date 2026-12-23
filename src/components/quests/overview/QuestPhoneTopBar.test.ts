@@ -1,6 +1,9 @@
+import { createPinia, setActivePinia } from "pinia";
 import { mount } from "@vue/test-utils";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import QuestPhoneTopBar from "./QuestPhoneTopBar.vue";
+
+beforeEach(() => setActivePinia(createPinia()));
 
 const mocks = vi.hoisted(() => ({ back: vi.fn(), push: vi.fn() }));
 vi.mock("vue-router", async (importOriginal) => ({

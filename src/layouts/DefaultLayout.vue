@@ -59,7 +59,9 @@
     <!-- Look up: the dock's third tab, or a sheet on a phone. -->
     <LookupPanel v-if="lookupWanted" />
 
-    <CampaignChat :hide-tab="isBarNav && !fullscreenMobile && !editorFocus" />
+    <!-- The edge tab is the desktop's way in. With a bar, or on a full screen, a `ChatButton` is (#1459); a phone's
+         full-screen page is a bar device too. -->
+    <CampaignChat :hide-tab="isBarNav || editorFocus" />
 
     <!-- Quick create (#1437): mounted the first time a DM asks for it, then kept, so a save outlives the sheet. -->
     <QuickCreateSheet v-if="isDm && quickCreateWanted" />

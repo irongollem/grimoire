@@ -35,12 +35,12 @@
     </div>
   </Teleport>
 
-  <!-- ── Right-edge tab (always visible when panel is closed, unless hideTab) ── -->
+  <!-- ── Right-edge tab, while the panel is shut. Hidden where a bar carries `ChatButton` (#1459). ── -->
   <Transition name="tab-fade">
     <button
       v-if="!appUi.chatOpen && !hideTab"
       type="button"
-      class="chat-no-print fixed right-[env(safe-area-inset-right)] z-40 flex flex-col items-center gap-1.5 px-2 py-3 rounded-l-xl border border-r-0 border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors shadow-lg select-none"
+      class="chat-edge-tab chat-no-print fixed right-[env(safe-area-inset-right)] z-40 flex flex-col items-center gap-1.5 px-2 py-3 rounded-l-xl border border-r-0 border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors shadow-lg select-none"
       :class="dockOpen ? 'md:hidden' : ''"
       :style="{ top: tabTop + 'px', touchAction: 'none' }"
       title="Open chat"
@@ -135,7 +135,7 @@ import { itemRefColumns } from "@/lib/itemRef";
 import { offerItemRef } from "@/lib/chat/offerItemRef";
 import type { Item } from "@/types/item.types";
 
-// Every page carries the chat's tab; its messages and their cards load when it is first opened.
+// Mounted on every page; its messages and their cards load when it is first opened.
 const ChatPanelContent = defineAsyncComponent(() => import("./ChatPanelContent.vue"));
 
 const { hideTab = false } = defineProps<{ hideTab?: boolean }>();
@@ -626,11 +626,11 @@ async function handleDelete(id: string) {
   opacity: 0;
 }
 
-/* Chat tab drag */
-button[title="Open chat"] {
+/* Chat tab drag. By class: the app's tooltip layer rewrites `title`. */
+.chat-edge-tab {
   cursor: grab;
 }
-button[title="Open chat"]:active {
+.chat-edge-tab:active {
   cursor: grabbing;
 }
 </style>

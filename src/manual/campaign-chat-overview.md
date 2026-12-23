@@ -7,7 +7,7 @@ summary: The always-available side panel for messages, dice rolls, and item/curr
 keywords: chat, campaign chat, message, talk, drop, claim, grab, loot, need greed, dice, roll, whisper, private message, hidden roll, secret roll, vendor offer, shop, player offer, loot chest, persona, speak as npc, mention, clear chat, delete messages
 ---
 
-Use Campaign Chat for table talk, rolling dice where everyone can see, whispering to one player, and handing out loot. It is a floating panel available from anywhere in the app (a tab on the right edge on desktop, a slide-up sheet on mobile) for in-session messages and mechanical drops, not just talk. It has no page of its own; open it with the chat tab on the right edge (desktop, and full-screen phone pages such as readers and map editors) or the **Chat** button in the top bar (phones and tablets with a bottom bar, and in the Player Portal; icon-only on the narrowest phones). On a phone the floating edge tab is gone.
+Use Campaign Chat for table talk, rolling dice where everyone can see, whispering to one player, and handing out loot. It is a floating panel available from anywhere in the app (a tab on the right edge on desktop, a slide-up sheet on mobile) for in-session messages and mechanical drops, not just talk. It has no page of its own. On a desktop, open it with the chat tab on the right edge. On phones and tablets with a bottom bar, and in the Player Portal, use the **Chat** button in the top bar (icon-only on the narrowest phones). On full screens (Explore, a fight, the map editors, Roll a map, the Scriptorium editor, the Book Nook studio, and on a phone the sheets and editors of an NPC, monster, spell or quest) the tab is not shown: the screen's own bar has a chat button.
 
 ## Key ideas
 
@@ -59,7 +59,7 @@ Players get the same panel, minus your DM-only controls (the persona picker, the
 
 > Whispering a roll to yourself is the standard way to run a hidden check (a player rolling Perception against something they might not notice) without a separate mechanism.
 
-- An unread-message dot appears on the closed chat tab or the top bar's Chat button when a message arrives while the panel is shut; it clears the moment you open it.
+- An unread-message dot appears on the closed chat tab or the Chat button when a message arrives while the panel is shut; it clears the moment you open it.
 - A stacked item drop's **Grab 1** vs **Grab All** only appears when the drop has more than one of the item: a single item just shows **Grab**.
 
 ## Related

@@ -1,7 +1,10 @@
+import { createPinia, setActivePinia } from "pinia";
 import { mount, RouterLinkStub } from "@vue/test-utils";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { ref } from "vue";
 import ScriptoriumEditorView from "./ScriptoriumEditorView.vue";
+
+beforeEach(() => setActivePinia(createPinia()));
 
 /*
  * The view itself only decides WHICH surface to show — the reader, the

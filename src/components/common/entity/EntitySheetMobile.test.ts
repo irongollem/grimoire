@@ -1,7 +1,10 @@
+import { createPinia, setActivePinia } from "pinia";
 import { mount } from "@vue/test-utils";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { useLowArt } from "@/composables/useLowArt";
 import EntitySheetMobile from "./EntitySheetMobile.vue";
+
+beforeEach(() => setActivePinia(createPinia()));
 
 vi.mock("vue-router", () => ({ useRouter: () => ({ back: vi.fn(), push: vi.fn() }) }));
 

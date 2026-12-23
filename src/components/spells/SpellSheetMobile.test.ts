@@ -1,7 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 import SpellSheetMobile from "./SpellSheetMobile.vue";
 import type { Spell } from "@/types/spell.types";
+
+beforeEach(() => setActivePinia(createPinia()));
 
 const push = vi.fn();
 vi.mock("@/composables/library/useSourceTitles", () => ({

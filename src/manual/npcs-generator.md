@@ -7,12 +7,12 @@ summary: Create NPCs by hand, by rolling on tables, or with AI: quick fields, fa
 keywords: npc, npcs, generator, generate, ai, familiar, roll, free, alter ego, portrait, concept, credits, associate, family, relative, parent, child, sibling, stat block template, background, tie it to
 ---
 
-The NPC Generator makes NPCs faster than the full editor. You fill in a handful of fields yourself, roll the rest from tables, or describe a concept and let AI write it. Click the NPC Tracker's **Generate** button, or **Add relative** on a Family block. The Familiar opens on the right with an NPC card. Every setting of the AI slider shows the card with **Roll**; the concept box, **Portrait**, **Alter ego** and the AI button appear only at **Everything**. The Family dialog then also offers **Draft a child with AI** (or parent, spouse, sibling), which opens the same card with the family tie already filled in.
+The NPC Generator makes NPCs faster than the full editor. You fill in a handful of fields yourself, roll the rest from tables, or describe a concept and let AI write it. Click the NPC Tracker's **Roll** button (at **Everything**, **Generate** stands after it and opens the same card), or **Add relative** on a Family block. The Familiar opens on the right with an NPC card. Every setting of the AI slider shows the card with **Roll**; the concept box, **Portrait**, **Alter ego** and the AI button appear only at **Everything**. The Family dialog then also offers **Draft a child with AI** (or parent, spouse, sibling), which opens the same card with the family tie already filled in.
 
 ## Key ideas
 
 - **Roll** uses no AI and no credits, at every setting of the AI slider.
-- **Generate** needs the campaign set to **Everything** and enough credits to cover the cost. It works the same on every plan. Below Everything the NPC Tracker shows **Roll** in its place, which opens the same card with its free Roll route.
+- **Generate** needs the campaign set to **Everything** and enough credits to cover the cost. It works the same on every plan. The NPC Tracker shows **Roll** at every setting, and **Generate** after it at **Everything**.
 - Everything you fill in on the card is a constraint the AI is told to respect, not just a starting point it might ignore.
 
 ## The card

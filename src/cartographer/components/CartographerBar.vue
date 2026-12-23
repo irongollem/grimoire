@@ -68,10 +68,13 @@
     <AppButton v-if="showReady" variant="primary" size="sm" class="shrink-0" label="Ready to play" @click="emit('ready')" />
 
     <slot name="end" />
+    <!-- Pinned: this bar scrolls sideways when it is full, and Chat with its unread mark must stay in sight. -->
+    <ChatButton class="sticky! right-0 bg-card" />
   </header>
 </template>
 
 <script setup lang="ts">
+import ChatButton from "@/components/layout/ChatButton.vue";
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import CartographerMapMenu from "@/cartographer/components/CartographerMapMenu.vue";

@@ -164,7 +164,7 @@ describe("MapFrame fill", () => {
     await wrapper.vm.$nextTick();
     await wrapper.setProps({ reveal: { x: 0, y: 0.5 } });
     const after = at();
-    expect(after.x + 0 * 2000 * after.scale).toBeCloseTo(600);
+    expect(after.x).toBeCloseTo(600);
   });
 
   it("moves a hand-panned map with the free rect when no pin is picked", async () => {

@@ -21,7 +21,7 @@ Use the Encounter Builder to prepare a fight before you run it: who's in it, wha
 
 ## Creating an encounter
 
-Click **New Encounter** on the Encounters list, or **Generate** for an AI-drafted one (see below). A new encounter opens straight into the editor; an existing one opens on its read-only sheet: click **Edit** to change it. The sheet's other buttons are **Start fight** (see [Encounter Runner](#encounter-runner); a fight under way (started and not yet ended) shows **Resume**, **Restart** and **Stop** instead), **Mark Done** (it becomes **Reopen** once finished) and **Delete**; **All Encounters** goes back to the list. On the list, each encounter shows who is in it on one line, with **Start fight** (**Resume** while the fight is under way) and **Edit**.
+Click **New Encounter** on the Encounters list, **Roll** for a free one from tables, or **Generate** for an AI-drafted one (see below). A new encounter opens straight into the editor; an existing one opens on its read-only sheet: click **Edit** to change it. The sheet's other buttons are **Start fight** (see [Encounter Runner](#encounter-runner); a fight under way (started and not yet ended) shows **Resume**, **Restart** and **Stop** instead), **Mark Done** (it becomes **Reopen** once finished) and **Delete**; **All Encounters** goes back to the list. On the list, each encounter shows who is in it on one line, with **Start fight** (**Resume** while the fight is under way) and **Edit**.
 
 ### Saving
 
@@ -122,7 +122,7 @@ Labels: **Trivial / Easy / Medium / Hard / Deadly / Legendary**, with a threshol
 
 ## Generating an encounter with AI
 
-Click **Generate** on the Encounters list (not inside the builder itself) to open the Familiar on the right with an encounter card. The button appears when your campaign is set to **Everything** in **Campaign Settings → AI**, and each generation needs enough credits to cover the cost. Below Everything the list shows **Roll** instead: it opens a Wilderness encounter card that rolls a situation from the habitat of the place the party is in (or one you pick on the card), free. When the roll names a creature from your Bestiary, **Start this as an encounter** makes the encounter with that creature and a How many you can change; otherwise **Copy** keeps the text.
+The Encounters list has **Roll** at every AI setting. It opens a Wilderness encounter card in the Familiar that rolls a situation from the habitat of the place the party is in (or one you pick on the card), free. With the campaign set to **Everything** in **Campaign Settings → AI**, **Generate** stands after it: it opens the Familiar with an encounter card, and each generation needs enough credits to cover the cost. When the roll names a creature from your Bestiary, **Start this as an encounter** makes the encounter with that creature and a How many you can change; otherwise **Copy** keeps the text.
 
 1. Describe the fight in **What to make**: e.g. "Goblin ambush on the forest road, levels 3–5, a betrayal mid-fight".
 2. Pick a **Difficulty**: **Auto**, **Easy**, **Medium**, **Hard**, or **Deadly**.
