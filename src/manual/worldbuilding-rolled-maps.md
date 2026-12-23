@@ -3,8 +3,8 @@ title: "Rolled Maps: Towns and Lands"
 section: World Building
 section_order: 2
 order: 10
-summary: Roll a map of a town or a whole land for any place, free, shape it by hand, and keep it as the place's map. In beta.
-keywords: burned, flooded, fire, flood, roll a map, battle map, cut a battle map, start from, watch a town grow, cliffs, crags, hills, mountains, relief, region, lake, cut loose, rolled map, generate map, town map, city map, village, hamlet, land map, world map, continent, region, realm, realms, border, borders, contested, quiet borders, fought over, history, disputed, hatch, hatched, fort, border fort, hold a border, unlock, river, coast, mountains, paint, lock, pin, places, draw, road, wall, bridge, district, population, year, founded, decline, ruins, abandoned, frost, harbour, port, quay, lake, start from, hill fort, mountain pass, years ago, culture, dwarven, elven, halfling, night, winter, season, lava, ice, settled, rugged, wet, wooded, window, district window, reroll, keep, mapwright
+summary: Roll a map of a town or a whole land for any place, free, shape it by hand, and keep it as the place's map. Painting it with AI is optional and costs credits. In beta.
+keywords: paint this map, painted map, painting, back to the drawn map, older than the plan, burned, flooded, fire, flood, roll a map, battle map, cut a battle map, start from, watch a town grow, cliffs, crags, hills, mountains, relief, region, lake, cut loose, rolled map, generate map, town map, city map, village, hamlet, land map, world map, continent, region, realm, realms, border, borders, contested, quiet borders, fought over, history, disputed, hatch, hatched, fort, border fort, hold a border, unlock, river, coast, mountains, paint, lock, pin, places, draw, road, wall, bridge, district, population, year, founded, decline, ruins, abandoned, frost, harbour, port, quay, lake, start from, hill fort, mountain pass, years ago, culture, dwarven, elven, halfling, night, winter, season, lava, ice, settled, rugged, wet, wooded, window, district window, reroll, keep, mapwright
 ---
 
 Any town or land in your Atlas can have a map rolled for it. The map is made by Grimoire itself, on your device, so it is **free** and never costs credits. You can roll again as often as you like, shape what comes out by hand, and keep the one you want as the place's map.
@@ -146,6 +146,20 @@ The drawing is not published yet. Open the new place's map, edit it as you like 
 **Keep this map** saves it as the place's map. What is kept is the recipe (the settings, the seed and everything you shaped), plus the picture, which becomes the place's map image. From then on it shows wherever that place's map already shows, including to players who may see the place's map. The names of the places inside it are left off the picture, and a player gets a pin only for a place you have revealed to them.
 
 Open the roll screen again later and you are back where you left off: the same town, your locks, pins and drawings, ready to change. Nothing is replaced until you keep again. If someone else changed the place while you had the roll screen open, it tells you so and offers **Load the place again** instead of overwriting their work.
+
+## Painting a kept map
+
+A rolled map is complete as it is drawn. If you want, an image model can also paint a map you have kept. This is the only part of rolled maps that costs credits, and the price is shown before you press anything. It is not offered when your campaign's AI setting is off.
+
+1. Keep the map, then open the roll screen again. **Paint this map** is at the foot of the panel.
+2. Pick a look (**Painted**, **Watercolour** or **Old chart**), add a few words if you like, and press **Paint**. It takes about a minute.
+3. Check the result with your pins over it. **Painted** and **Drawn** switch between the two, and **Full size** lets you look closely. **Use this painting** puts it on the place, **Try again** pays for another, and **Leave it** throws it away after asking.
+
+Coasts, streets and buildings stay where the plan has them. The names, title, scale bar and compass are written back on by Grimoire, so they are never misspelled. Your players see the painting like any map.
+
+- If you change the map after painting and keep it, you choose between keeping the painting and using the new drawn map. A kept painting is then marked "The painting is older than the map's plan". If the frame of the map has moved, only the drawn map can be kept, because your pins could not sit on the old painting.
+- **Back to the drawn map** is free and always there. The painting is gone after that.
+- Windows on a painted map still show the drawn map.
 
 ## A part of a bigger map
 

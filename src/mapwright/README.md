@@ -57,6 +57,16 @@ snapshot at the last Keep) or honours `handoff: "loose"`, and `composables/useTo
 map" only. Nothing that draws a kept town looks at the land.
 A river the land names keeps that name in the town, and where one joins another `lib/ink/confluence.ts` keeps each out of the other's water.
 
+## The paint finish (M3d)
+
+The one thing here that costs credits: an image model paints a kept map through the Cartographer's styler (`style-map`, `subject: "town" | "land"`). Only the picture changes; the recipe, pins and scale stay the plan's.
+
+- `lib/ink` draws two extra PNG plates (`plate: "bare" | "lettering"` on a render job) on layers of their own, so the screen's cached layers are untouched and a drawn map is byte-identical.
+- `lib/paint/` fits the bare plate to the provider (`cartographer/public/lib/styleFit`), cuts the answer back to the sheet, lays the lettering over it and keeps the generated-by-AI mark (the canvas drops XMP, so it is written again with `edited: true`).
+- `composables/usePaintMap.ts` holds a paid painting until it is accepted or discarded; a failed accept or retry never loses it.
+- `public/painting.ts`: `planKey` decides whether a painting still shows its plan. Every recipe field is listed there as part of the plan or not, so a new field fails the typecheck until someone says which.
+- `useKeepMap` never drops a painting without asking (`KeepRequest.painted`).
+
 ## Watching a town grow
 
 On a first open and a reroll the screen sketches the town while the worker makes it: the land, the great roads, the
