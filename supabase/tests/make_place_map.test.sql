@@ -94,8 +94,10 @@ select is((select space_location_id from public.location_map_regions where cell_
   '11241700-0000-4000-8000-0000000000a1'::uuid, 'the room the DM had named gets the region, not a second Ossuary');
 select is((select cells::text from public.location_map_regions where space_location_id = '11241700-0000-4000-8000-0000000000a1'),
   '["3,0", "4,0", "5,0"]', 'its old region is replaced by the new map''s, not refused (#1271 review)');
-select is((select count(*)::int from public.location_doors where edge_key = '1,0:N' and to_location_id is null), 1,
-  'a door to the outside leads nowhere in the campaign');
+select results_eq(
+  $$select edge_key, leads_out from public.location_doors where edge_key in ('1,0:N', '3,1:W') order by edge_key$$,
+  $$values ('1,0:N', true), ('3,1:W', false)$$,
+  'the outside door leads out; the door between the two rooms does not');
 
 -- The same request again: nothing new.
 select lives_ok($$ select pg_temp.make('11241700-0000-4000-8000-0000000000d1', '11241700-0000-4000-8000-0000000000f1') $$,

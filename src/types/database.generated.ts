@@ -8221,6 +8221,7 @@ export type Database = {
           is_one_way: boolean
           is_secret: boolean
           label: string
+          leads_out: boolean
           library_dungeon_feature_id: string | null
           lock_note: string | null
           segment: Json | null
@@ -8241,6 +8242,7 @@ export type Database = {
           is_one_way?: boolean
           is_secret?: boolean
           label?: string
+          leads_out?: boolean
           library_dungeon_feature_id?: string | null
           lock_note?: string | null
           segment?: Json | null
@@ -8261,6 +8263,7 @@ export type Database = {
           is_one_way?: boolean
           is_secret?: boolean
           label?: string
+          leads_out?: boolean
           library_dungeon_feature_id?: string | null
           lock_note?: string | null
           segment?: Json | null

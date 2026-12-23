@@ -114,11 +114,13 @@ begin
     end loop;
 
     for v_door in select * from jsonb_array_elements(p_doors) loop
-      insert into public.location_doors (user_id, from_location_id, to_location_id, door_kind, edge_key, derived_from)
+      insert into public.location_doors (user_id, from_location_id, to_location_id, leads_out, door_kind, edge_key, derived_from)
       values (
         v_uid,
         (v_rooms ->> (v_door ->> 'from'))::uuid,
         case when v_door ->> 'to' is null then null else (v_rooms ->> (v_door ->> 'to'))::uuid end,
+        -- The plan's only null far end is its "outside" door (`mapPlan.ts`).
+        v_door ->> 'to' is null,
         'door',
         v_door ->> 'edgeKey',
         'publish'
