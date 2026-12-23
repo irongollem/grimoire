@@ -110,5 +110,5 @@ export function digest(value: unknown): number {
   return h >>> 0;
 }
 
-/** Everything a scene lists: ops, images, labels, counts. */
-export const sceneDigest = (scene: InkScene): number => digest(scene);
+/** Everything a scene draws: ops, images, labels, counts. Its two inks are only told to the lettering plate, not drawn. */
+export const sceneDigest = ({ paper: _paper, water: _water, ...drawn }: InkScene): number => digest(drawn);
