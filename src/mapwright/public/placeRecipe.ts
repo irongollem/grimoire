@@ -28,6 +28,7 @@ import { parseDrawn } from "@/mapwright/public/drawnShape";
 import { parseHouse } from "@/mapwright/public/houseShape";
 import { parseLandMapRecipe, type LandMapRecipe } from "@/mapwright/public/landRecipe";
 import { parsePrinted } from "@/mapwright/public/nameKey";
+import { parsePainted, type Painted } from "@/mapwright/public/paintedShape";
 import { parseWindow, type WindowRecipe } from "@/mapwright/public/windowRecipe";
 import { MAX_COORD, MAX_TEXT, isCoord, isLock, isNumber, isPoint, isText } from "@/mapwright/public/lockShape";
 import {
@@ -80,6 +81,8 @@ export interface TownMapRecipe {
    * and a later generator may frame the same recipe differently.
    */
   keptView?: View;
+  /** A snapshot: the AI painting on the kept picture (`Painted`). Absent when the picture is the drawn map. */
+  painted?: Painted;
   /**
    * Quarters the DM painted burned or flooded (M3b): ink only, so they sit beside `town` and never in its strokes,
    * and growing the town cannot see them. Absent when nothing is painted.
@@ -249,12 +252,14 @@ export function parsePlaceRecipe(raw: unknown): PlaceRecipe | null {
   const drawn = parseDrawn(town.drawn);
   const keptView = parseView(raw.keptView);
   const printed = parsePrinted(raw.printed);
+  const painted = parsePainted(raw.painted);
   // Copied for the same reason as the town.
   const scars = Array.isArray(raw.scars) ? parseStrokes(JSON.parse(JSON.stringify(raw.scars)), TOWN_SCARS) : [];
   return {
     maker: "town",
     ...(printed && { printed }),
     ...(keptView && { keptView }),
+    ...(painted && { painted }),
     ...(raw.handoff === "loose" && { handoff: "loose" as const }),
     hand: isOneOf(raw.hand, PICKED_HANDS) ? raw.hand : DEFAULT_HAND,
     paint: isOneOf(raw.paint, PAINTS) ? raw.paint : DEFAULT_PAINT,

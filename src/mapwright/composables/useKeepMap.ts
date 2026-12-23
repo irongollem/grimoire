@@ -18,12 +18,12 @@ import { reportHandledError } from "@/lib/observability/sentry";
 import { releaseStoredUrl } from "@/lib/storage";
 import { supabase } from "@/lib/supabase";
 import type { CutFrame } from "@/mapwright/lib/cut/frame";
+import { PlaceChanged, readRow, whatChanged, type GuardedRow } from "@/mapwright/lib/place/guardedRow";
 import { keepUpdate, replacesForeignPicture } from "@/mapwright/lib/place/keepUpdate";
 import { placesToMake, type MadePlace } from "@/mapwright/lib/place/madePlace";
 import type { ChildPlace } from "@/mapwright/lib/place/pins";
 import {
   fitsStorage,
-  offersGeneratedMap,
   parseMapRecipe,
   recipePins,
   stampRecipe,
@@ -31,25 +31,6 @@ import {
 } from "@/mapwright/public/placeRecipe";
 import type { View } from "@/mapwright/public/types";
 import type { Location, MapScale } from "@/types/location.types";
-
-/** What Keep overwrites, and what decides whether a place takes a rolled map at all. */
-const GUARDED = [
-  "map_url",
-  "map_recipe",
-  "map_scale",
-  "map_pins",
-  "map_motion",
-  "grid_calibration",
-  "is_battle_map",
-  "map_layer_url",
-  "map_layer_stand_url",
-  "source_map_id",
-  "plan_size",
-  "location_type",
-] as const;
-
-type GuardedRow = Pick<Location, (typeof GUARDED)[number]>;
-type FreshRow = GuardedRow & Pick<Location, "id" | "updated_at">;
 
 export interface KeepRequest {
   /** The place as it was when the screen opened. */
@@ -65,28 +46,6 @@ export interface KeepRequest {
   draw: () => Promise<{ png: Blob; view: View; recipe: MapRecipe }>;
   /** The ground of a square, for the made places a battle map was cut for; a land has none. */
   cut?: (frame: CutFrame) => Promise<SiteCut>;
-}
-
-/** The place is not what the DM was looking at any more; the screen offers to load it again. */
-class PlaceChanged extends Error {}
-
-function whatChanged(opened: GuardedRow, now: GuardedRow): string | null {
-  if (now.map_url !== opened.map_url) return "This place's picture was changed elsewhere.";
-  const recipeOf = (row: GuardedRow) => JSON.stringify(parseMapRecipe(row.map_recipe));
-  if (recipeOf(now) !== recipeOf(opened)) return "Someone else kept a different map for this place.";
-  const moved = GUARDED.some((key) => key !== "map_recipe" && JSON.stringify(now[key]) !== JSON.stringify(opened[key]));
-  return moved || !offersGeneratedMap(now) ? "This place was changed elsewhere." : null;
-}
-
-async function readRow(id: string): Promise<FreshRow> {
-  const { data, error } = await supabase
-    .from("locations")
-    .select(["id", "updated_at", ...GUARDED].join(", "))
-    .eq("id", id)
-    .single()
-    .overrideTypes<FreshRow, { merge: false }>();
-  if (error) throw error;
-  return data;
 }
 
 /**

@@ -50,6 +50,7 @@ import {
 } from "@/mapwright/public/land";
 import { isNumber, isText } from "@/mapwright/public/lockShape";
 import { parsePrinted } from "@/mapwright/public/nameKey";
+import { parsePainted, type Painted } from "@/mapwright/public/paintedShape";
 import {
   MAX_PATHS,
   MAX_PATH_POINTS,
@@ -76,6 +77,8 @@ export interface LandMapRecipe {
   printed?: string[];
   /** A snapshot: the view the kept picture was drawn with, as on a town. */
   keptView?: View;
+  /** A snapshot: the AI painting on the kept picture, as on a town. */
+  painted?: Painted;
 }
 
 const MAX_SEED = 4_294_967_295;
@@ -232,10 +235,12 @@ export function parseLandMapRecipe(raw: unknown): LandMapRecipe | null {
   const climate = isObject(land.climate) ? land.climate : {};
   const keptView = parseView(raw.keptView);
   const printed = parsePrinted(raw.printed);
+  const painted = parsePainted(raw.painted);
   return {
     maker: "land",
     ...(printed && { printed }),
     ...(keptView && { keptView }),
+    ...(painted && { painted }),
     hand: isOneOf(raw.hand, PICKED_HANDS) ? raw.hand : DEFAULT_HAND,
     paint: isOneOf(raw.paint, PAINTS) ? raw.paint : "watercolour",
     mood: parseMood(raw.mood),

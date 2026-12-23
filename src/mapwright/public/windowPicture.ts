@@ -34,9 +34,9 @@ let client: InkClient | null = null;
 let busy = 0;
 let idle: ReturnType<typeof setTimeout> | undefined;
 
-/** A kept picture's name and view say nothing about what a window of the recipe looks like. */
+/** What is kept about the host's picture (its name, view, lettered names, painting) is not on a window of the recipe. */
 function keyOf({ recipe, window, name, sentence, units, unlettered }: WindowDrawing): string {
-  const { keptView: _view, keptAs: _as, ...drawn } = storedRecipe(recipe) as MapRecipe & { keptAs?: string };
+  const { keptView: _view, keptAs: _as, printed: _printed, painted: _painted, ...drawn } = storedRecipe(recipe) as MapRecipe & { keptAs?: string };
   return JSON.stringify([drawn, window, name, sentence, units, ...(unlettered ? [unlettered] : [])]);
 }
 

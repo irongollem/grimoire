@@ -42,3 +42,16 @@ describe("the players' picture of a window", () => {
     expect(mocks.render).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("a window of a painted map", () => {
+  it("is not drawn again for the host's painting or lettering (bug: painting a land redraws every cached window)", async () => {
+    mocks.kept.mockResolvedValue(null);
+    mocks.render.mockResolvedValue({ png: new Blob(["png"]), printed: [] });
+    mocks.render.mockClear();
+    URL.createObjectURL = () => "blob:window";
+    const drawing = of("town", "Mill");
+    await drawWindow(drawing);
+    await drawWindow({ ...drawing, recipe: { ...drawing.recipe, painted: { plan: "0", look: "chart" }, printed: ["Mill"] } });
+    expect(mocks.render).toHaveBeenCalledTimes(1);
+  });
+});
