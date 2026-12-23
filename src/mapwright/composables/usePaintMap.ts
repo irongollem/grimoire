@@ -6,7 +6,7 @@
  * A painting is paid for when it arrives, so it is held until the DM accepts or discards it: a failed accept, or a
  * failed new try, leaves it in `checking`.
  */
-import { computed, onScopeDispose, ref, toValue, type MaybeRefOrGetter } from "vue";
+import { computed, onScopeDispose, ref, shallowRef, toValue, type MaybeRefOrGetter } from "vue";
 import { useQueryClient } from "@tanstack/vue-query";
 import { startAiQuotes, stopAiQuotes } from "@/ai/aiGenerationState";
 import { useAiCredits } from "@/composables/ai/useAiCredits";
@@ -15,6 +15,7 @@ import { useImageGenerationLog } from "@/composables/ai/useImageGenerationLog";
 import { LOCATIONS_QUERY_KEY } from "@/composables/locations/useLocations";
 import { useImageUpload } from "@/composables/useImageUpload";
 import { blobToBase64 } from "@/lib/blobToBase64";
+import { downloadBlob } from "@/lib/downloadBlob";
 import { deleteLocalMap } from "@/lib/mapImport/localMedia";
 import { MAP_STILL_MAX_PX } from "@/lib/mapImport/mapStill";
 import { reportHandledError } from "@/lib/observability/sentry";
@@ -24,10 +25,10 @@ import { inkPixelRatio } from "@/mapwright/composables/useInkPreview";
 import { fitPaintInput, layBack } from "@/mapwright/lib/paint/fit";
 import { encodeMarked, readPainting } from "@/mapwright/lib/paint/mark";
 import { renderDrawn, renderPlates, type PlateInputs } from "@/mapwright/lib/paint/plates";
-import { PlaceChanged, readRow, whatChanged, type GuardedRow } from "@/mapwright/lib/place/guardedRow";
+import { PlaceChanged, readRow, whatChanged, type FreshRow, type GuardedRow } from "@/mapwright/lib/place/guardedRow";
 import { screenUnits } from "@/mapwright/lib/place/units";
-import { planKey } from "@/mapwright/public/painting";
-import { parseMapRecipe, stampRecipe, type MapRecipe } from "@/mapwright/public/placeRecipe";
+import { letteringOf, planKey, sameView } from "@/mapwright/public/painting";
+import { offersGeneratedMap, parseMapRecipe, stampRecipe, type MapRecipe } from "@/mapwright/public/placeRecipe";
 import type { View } from "@/mapwright/public/types";
 import { useCampaignStore } from "@/stores/campaign";
 import type { Json } from "@/types/database.generated";
@@ -41,11 +42,33 @@ export type PaintPhase = "idle" | "painting" | "checking" | "saving";
 export type PaintPlace = GuardedRow & Pick<Location, "id" | "name" | "campaign_id">;
 
 interface Painting {
+  url: string;
+  /** The painting came back in a different shape from the one sent. */
+  drifted: boolean;
+  /** It is on the DM's device as a file. */
+  saved: boolean;
   /** The place as it was when painting began: accept writes only over this. */
   place: PaintPlace;
   look: MapPaintLookId;
   picture: Blob;
   printed: string[];
+  /** What it was painted from: it may go over a later row that still draws this sheet in this frame. */
+  plan: string;
+  view: View;
+}
+
+/** How the row differs from the place as opened, or null. Pins are not written here, so they do not count. */
+function changedSince(opened: PaintPlace, row: FreshRow): string | null {
+  const difference = whatChanged(opened, { ...row, map_pins: opened.map_pins });
+  return difference ?? (row.name === opened.name ? null : "This place was renamed elsewhere.");
+}
+
+/** Why a finished painting cannot go on this row, or null: the sheet and the frame are still the ones painted. */
+function whyNotOn(held: Painting, row: FreshRow): string | null {
+  const recipe = parseMapRecipe(row.map_recipe);
+  const same =
+    offersGeneratedMap(row) && !!recipe?.keptView && sameView(recipe.keptView, held.view) && planKey(recipe, letteringOf(row)) === held.plan;
+  return same ? null : (changedSince(held.place, row) ?? "This place was changed elsewhere.");
 }
 
 /** What a stored place says it was drawn from, or why it cannot be drawn again. */
@@ -69,24 +92,39 @@ export function usePaintMap(options: {
   const { upload, uploadError } = useImageUpload("location-images", { maxPx: MAP_STILL_MAX_PX });
 
   const phase = ref<PaintPhase>("idle");
-  const resultUrl = ref<string | null>(null);
-  /** The painting came back in a different shape from the one sent. */
-  const drifted = ref(false);
+  /** Every painting paid for and not yet accepted or left, oldest first; a new try adds one. */
+  const takes = shallowRef<Painting[]>([]);
+  const chosen = ref(0);
+  const held = computed(() => takes.value[chosen.value] ?? null);
+  const takeCount = computed(() => takes.value.length);
+  const resultUrl = computed(() => held.value?.url ?? null);
+  const drifted = computed(() => held.value?.drifted ?? false);
+  /** The kept map drawn afresh, to compare against: the place's own picture may be an earlier painting. */
+  const drawnUrl = ref<string | null>(null);
+  /** The place changed so that the held painting cannot go on it; only saving it as a file is left. */
+  const stranded = ref(false);
+  /** Every held painting is on the DM's device, so leaving loses nothing. */
+  const saved = computed(() => takes.value.length > 0 && takes.value.every((take) => take.saved));
   const error = ref<string | null>(null);
   /** Null while the provider is unknown. */
   const cost = computed(() => imageCredits(costOf("map_style_generation", { size: STYLE_CHARGE_SIZE })));
   /** Something would be lost, or is on its way: the leave guard asks. */
   const pending = computed(() => phase.value !== "idle");
 
-  let painting: Painting | null = null;
   let asked: { look: MapPaintLookId; suffix: string } | null = null;
   let disposed = false;
 
+  function showDrawn(picture: Blob | null) {
+    if (drawnUrl.value) URL.revokeObjectURL(drawnUrl.value);
+    drawnUrl.value = picture ? URL.createObjectURL(picture) : null;
+  }
+
   function drop() {
-    painting = null;
-    if (resultUrl.value) URL.revokeObjectURL(resultUrl.value);
-    resultUrl.value = null;
-    drifted.value = false;
+    for (const take of takes.value) URL.revokeObjectURL(take.url);
+    takes.value = [];
+    chosen.value = 0;
+    stranded.value = false;
+    showDrawn(null);
   }
 
   onScopeDispose(() => {
@@ -126,9 +164,14 @@ export function usePaintMap(options: {
       if (!provider || cost.value === null) throw new Error("AI images aren't available right now. Try again in a moment.");
 
       const plates = await renderPlates(plateInputs(place, recipe, view));
+      // Drawn before anything is paid for, so a drawing that fails costs nothing.
+      const drawn = await renderDrawn(plateInputs(place, recipe, view));
       const input = await fitPaintInput(plates.bare, provider);
       const image_b64 = await blobToBase64(input.png);
       // A DM who left while the plates were drawn is not charged for a picture nobody will see.
+      // Read the row last, right before the credits go: a painting that could not be saved is not made.
+      const changed = changedSince(place, await readRow(place.id));
+      if (changed) throw new PlaceChanged(`${changed} Open the map again before painting. Nothing was charged.`);
       if (disposed) return;
       const { data, error: failed } = await supabase.functions.invoke<{ image_b64?: string; error?: string }>("style-map", {
         body: {
@@ -147,15 +190,25 @@ export function usePaintMap(options: {
       const laid = await layBack(raw.picture, plates.lettering, input.crop, input.sent);
       const picture = await encodeMarked(laid.canvas, raw.mark);
       if (disposed) return;
-      drop();
-      painting = { place, look, picture, printed: plates.printed };
-      resultUrl.value = URL.createObjectURL(picture);
-      drifted.value = laid.drifted;
+      const take = {
+        url: URL.createObjectURL(picture),
+        drifted: laid.drifted,
+        saved: false,
+        place,
+        look,
+        picture,
+        printed: plates.printed,
+        plan: planKey(recipe, letteringOf(place)),
+        view,
+      };
+      showDrawn(drawn.png);
+      takes.value = [...takes.value, take];
+      chosen.value = takes.value.length - 1;
     } catch (e) {
       error.value = message(e);
     } finally {
       stopAiQuotes();
-      phase.value = painting ? "checking" : "idle";
+      phase.value = takes.value.length ? "checking" : "idle";
     }
   }
 
@@ -180,18 +233,22 @@ export function usePaintMap(options: {
    * Writes a new picture and its recipe over the row the DM was looking at, as Keep does. The upload is released when
    * it was not written; the server refuses that if the write landed after all.
    */
-  async function replacePicture(opened: PaintPlace, url: string, recipeFor: (held: MapRecipe, view: View) => MapRecipe) {
+  async function replacePicture(
+    id: string,
+    url: string,
+    blocker: (row: FreshRow) => string | null,
+    recipeFor: (held: MapRecipe, view: View) => MapRecipe,
+  ) {
     let written = false;
     try {
       for (let attempt = 0; attempt < 2 && !written; attempt++) {
-        const row = await readRow(opened.id);
+        const row = await readRow(id);
         // An earlier try whose reply was lost: the same bytes have the same address, so it is already in place.
         if (row.map_url === url) {
           written = true;
           break;
         }
-        // Pins are not written here, so one added in another tab must not strand a paid painting.
-        const difference = whatChanged(opened, { ...row, map_pins: opened.map_pins });
+        const difference = blocker(row);
         if (difference) throw new PlaceChanged(difference);
         const { recipe, view } = keptMap(row);
         const { data, error: failed } = await supabase
@@ -211,40 +268,42 @@ export function usePaintMap(options: {
       }
     }
     // The map is on the place from here: nothing below may report it as unsaved.
-    await deleteLocalMap(opened.id).catch((err: unknown) => reportHandledError(err, "mapwright:forget-local-map"));
+    await deleteLocalMap(id).catch((err: unknown) => reportHandledError(err, "mapwright:forget-local-map"));
     void queryClient.invalidateQueries({ queryKey: [LOCATIONS_QUERY_KEY] });
   }
 
   /** True once the painting is on the place. False leaves it here to be accepted again. */
   async function accept(): Promise<boolean> {
-    const held = painting;
-    if (phase.value !== "checking" || !held) return false;
+    const take = held.value;
+    if (phase.value !== "checking" || !take) return false;
     phase.value = "saving";
     error.value = null;
     try {
       const user = getCurrentUser();
       if (!user) throw new Error("Not authenticated");
       // Not through `useImageUpload`: it encodes again, and the painting is already the file to keep.
-      const url = await uploadWithVariants({ bucket: "locationImages", userId: user.id, blob: held.picture });
+      const url = await uploadWithVariants({ bucket: "locationImages", userId: user.id, blob: take.picture });
       if (!url) throw new Error("The painting could not be uploaded.");
-      await replacePicture(held.place, url, (recipe) => ({
-        ...recipe,
-        printed: held.printed,
-        painted: { plan: planKey(recipe), look: held.look },
-      }));
+      await replacePicture(
+        take.place.id,
+        url,
+        (row) => whyNotOn(take, row),
+        (recipe) => ({ ...recipe, printed: take.printed, painted: { plan: take.plan, look: take.look } }),
+      );
       void logImageGeneration({
         kind: "map",
         imageUrl: url,
-        prompt: `${held.place.name}, ${held.look} painting`,
-        targetId: held.place.id,
+        prompt: `${take.place.name}, ${take.look} painting`,
+        targetId: take.place.id,
         targetColumn: "map_url",
-        campaignId: held.place.campaign_id ?? undefined,
+        campaignId: take.place.campaign_id ?? undefined,
       });
       drop();
       phase.value = "idle";
       return true;
     } catch (e) {
-      error.value = message(e);
+      stranded.value = e instanceof PlaceChanged;
+      error.value = stranded.value ? `${message(e)} The painting cannot go on the map now. Save it as a file to keep it.` : message(e);
       phase.value = "checking";
       return false;
     }
@@ -261,7 +320,12 @@ export function usePaintMap(options: {
       const drawn = await renderDrawn(plateInputs(place, recipe, view));
       const url = await upload(new File([drawn.png], "map.png", { type: "image/png" }));
       if (!url) throw new Error(uploadError.value ?? "The map could not be uploaded.");
-      await replacePicture(place, url, ({ painted: _painted, ...unpainted }) => ({ ...unpainted, printed: drawn.printed }));
+      await replacePicture(
+        place.id,
+        url,
+        (row) => changedSince(place, row),
+        ({ painted: _painted, ...unpainted }) => ({ ...unpainted, printed: drawn.printed }),
+      );
       return true;
     } catch (e) {
       error.value = message(e);
@@ -271,5 +335,13 @@ export function usePaintMap(options: {
     }
   }
 
-  return { phase, pending, resultUrl, drifted, cost, error, start, retry, accept, discard, backToDrawn };
+  /** The painting on show to the DM's device, with its AI mark. */
+  function saveFile() {
+    const take = held.value;
+    if (!take) return;
+    downloadBlob(take.picture, `${take.place.name} painting.webp`);
+    takes.value = takes.value.map((other) => (other === take ? { ...other, saved: true } : other));
+  }
+
+  return { phase, pending, takeCount, chosen, resultUrl, drawnUrl, drifted, stranded, saved, cost, error, start, retry, accept, discard, backToDrawn, saveFile };
 }

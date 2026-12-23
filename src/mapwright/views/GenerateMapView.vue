@@ -439,6 +439,7 @@ const { frame, locked, keep, switchMaker, mayDrop, unkept, leaveForPlace } = rol
   waiting: () => handoffPending.value,
   blocked: () => locks.pending.value || !!finish.value?.restoring,
   leaveQuestion: () => finish.value?.leaveQuestion() ?? null,
+  holding: () => !!finish.value?.holding,
 });
 const screenUnkept = computed(() => unkept());
 

@@ -28,6 +28,8 @@ const env = vi.hoisted(() => ({
   log: vi.fn(),
   campaign: "c",
   revoked: [] as string[],
+  eqs: [] as [string, unknown][],
+  download: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase", () => ({
@@ -38,7 +40,7 @@ vi.mock("@/lib/supabase", () => ({
       select: () => ({ eq: () => ({ single: () => ({ overrideTypes: async () => ({ data: env.row, error: null }) }) }) }),
       update: (values: Record<string, unknown>) => {
         env.writes.push(values);
-        const chain = { eq: () => chain, select: async () => env.updates.shift() };
+        const chain = { eq: (column: string, value: unknown) => (env.eqs.push([column, value]), chain), select: async () => env.updates.shift() };
         return chain;
       },
     }),
@@ -49,6 +51,7 @@ vi.mock("@/lib/storage", async () => ({
   uploadWithVariants: env.uploadPainting,
   releaseStoredUrl: env.release,
 }));
+vi.mock("@/lib/downloadBlob", () => ({ downloadBlob: env.download }));
 vi.mock("@/lib/webpEncode", () => ({ encodeWebp: async () => new Blob([bytes(WEBP)], { type: "image/webp" }) }));
 vi.mock("@/mapwright/lib/paint/plates", () => ({ renderPlates: env.plates, renderDrawn: env.drawn }));
 vi.mock("@/mapwright/lib/paint/fit", () => ({
@@ -113,6 +116,8 @@ beforeEach(() => {
   env.updates = [{ data: [{ id: "p" }], error: null }];
   env.campaign = "c";
   env.revoked = [];
+  env.eqs = [];
+  env.download.mockClear();
   env.invoke.mockReset().mockResolvedValue({ data: { image_b64: marked() }, error: null });
   env.plates.mockReset().mockResolvedValue({ bare: new Blob(), lettering: new Blob(), printed: ["Ashby"] });
   env.drawn.mockReset().mockResolvedValue({ png: new Blob(["png"]), printed: ["Ashby"] });
@@ -189,10 +194,15 @@ describe("usePaintMap painting", () => {
 
   it("frees the old address for a new painting, and on discard", async () => {
     const { paint } = await painted();
+    const first = paint.resultUrl.value;
     await paint.retry();
-    expect(env.revoked).toEqual(["blob:1"]);
+    // The earlier painting stays; only the drawn sheet it was compared with is replaced.
+    expect(env.revoked).not.toContain(first);
+    expect(env.revoked).toHaveLength(1);
+    const second = paint.resultUrl.value;
+    const drawn = paint.drawnUrl.value;
     paint.discard();
-    expect(env.revoked).toEqual(["blob:1", "blob:2"]);
+    expect(env.revoked).toEqual(expect.arrayContaining([first, second, drawn]));
     expect(paint.phase.value).toBe("idle");
   });
 });
@@ -203,22 +213,25 @@ describe("usePaintMap accept", () => {
     expect(await paint.accept()).toBe(true);
     expect(env.writes[0]).toMatchObject({
       map_url: "https://x/new.webp",
-      map_recipe: { keptAs: "new.webp", keptView: recipe.keptView, printed: ["Ashby"], painted: { plan: planKey(parseMapRecipe(recipe)!), look: "chart" } },
+      map_recipe: { keptAs: "new.webp", keptView: recipe.keptView, printed: ["Ashby"], painted: { plan: planKey(parseMapRecipe(recipe)!, { units: "feet", title: "Ashby" }), look: "chart" } },
     });
     expect(env.log).toHaveBeenCalledWith(expect.objectContaining({ kind: "map", targetColumn: "map_url", imageUrl: "https://x/new.webp" }));
     expect(env.release).not.toHaveBeenCalled();
     expect(paint.phase.value).toBe("idle");
-    expect(env.revoked).toEqual(["blob:1"]);
+    expect(env.revoked).toHaveLength(2);
+    // Bug: a write over a row another tab changed between the read and the write.
+    expect(env.eqs).toContainEqual(["updated_at", "t1"]);
   });
 
   it("refuses a row that changed, releases its upload and keeps the painting", async () => {
     const { paint } = await painted();
-    env.row = { ...env.row, map_url: "theirs" };
+    // What the database leaves behind a picture uploaded over a rolled map.
+    env.row = { ...env.row, map_url: "theirs", map_recipe: null };
     expect(await paint.accept()).toBe(false);
     expect(env.writes).toHaveLength(0);
     expect(env.release).toHaveBeenCalledWith("https://x/new.webp");
     expect(paint.phase.value).toBe("checking");
-    expect(paint.error.value).toBe("This place's picture was changed elsewhere.");
+    expect(paint.error.value).toContain("Save it as a file");
   });
 
   it("accepts over a pin added elsewhere (bug: the paid painting can never be saved)", async () => {
@@ -269,5 +282,87 @@ describe("usePaintMap backToDrawn", () => {
     expect(env.release).toHaveBeenCalledWith("https://x/drawn.webp");
     expect(paint.error.value).toBe("denied");
     expect(paint.phase.value).toBe("idle");
+  });
+});
+
+describe("usePaintMap never charges for what cannot be saved", () => {
+  it.each([{ map_url: "theirs" }, { name: "Oakford" }, { is_battle_map: true }])(
+    "asks for no painting when the row already differs by %j (bug: paid, and then unsavable)",
+    async (change) => {
+      env.row = { ...env.row, ...change };
+      const { paint } = await painted();
+      expect(env.invoke).not.toHaveBeenCalled();
+      expect(paint.phase.value).toBe("idle");
+      expect(paint.error.value).toContain("Nothing was charged.");
+    },
+  );
+
+  it("charges no second time after the place changed under a held painting", async () => {
+    const { paint } = await painted();
+    env.row = { ...env.row, name: "Oakford" };
+    await paint.retry();
+    expect(env.invoke).toHaveBeenCalledTimes(1);
+    expect(paint.takeCount.value).toBe(1);
+    expect(paint.phase.value).toBe("checking");
+  });
+
+  it("accepts over a later row that still draws the same sheet in the same frame (bug: a paid painting refused for nothing)", async () => {
+    const { paint } = await painted();
+    env.row = { ...env.row, map_url: "https://x/kept-again.webp", map_motion: { kind: "video" }, updated_at: "t2" };
+    expect(await paint.accept()).toBe(true);
+    expect(env.eqs).toContainEqual(["updated_at", "t2"]);
+  });
+
+  it("strands a painting whose sheet is gone, and saves it as a file (bug: a dead end with a paid picture)", async () => {
+    const { paint } = await painted();
+    env.row = { ...env.row, map_url: "theirs", map_recipe: null };
+    expect(await paint.accept()).toBe(false);
+    expect(paint.stranded.value).toBe(true);
+    expect(paint.saved.value).toBe(false);
+    paint.saveFile();
+    expect(env.download).toHaveBeenCalledWith(expect.any(Blob), "Ashby painting.webp");
+    expect(paint.saved.value).toBe(true);
+  });
+});
+
+describe("usePaintMap keeps every try", () => {
+  it("holds the earlier painting beside the new one and accepts the one on show (bug: a paid painting vanishes on Try again)", async () => {
+    const { paint } = await painted();
+    env.uploadPainting.mockClear();
+    await paint.retry();
+    expect(paint.takeCount.value).toBe(2);
+    expect(paint.chosen.value).toBe(1);
+    paint.chosen.value = 0;
+    const first = paint.resultUrl.value;
+    expect(env.revoked).not.toContain(first);
+    await paint.accept();
+    expect(paint.phase.value).toBe("idle");
+  });
+
+  it("compares against the map drawn afresh, not the place's picture (bug: Drawn shows the old painting)", async () => {
+    const { paint } = await painted();
+    expect(env.drawn).toHaveBeenCalled();
+    expect(paint.drawnUrl.value).toMatch(/^blob:/);
+  });
+
+  it("does nothing on accept, retry or discard at the wrong moment (bug: a second charge, or a paid painting dropped)", async () => {
+    const { paint } = host();
+    expect(await paint.accept()).toBe(false);
+    await paint.retry();
+    expect(env.invoke).not.toHaveBeenCalled();
+
+    let answer!: (value: unknown) => void;
+    await paint.start("chart", "");
+    env.invoke.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    const trying = paint.retry();
+    await vi.waitFor(() => expect(env.invoke).toHaveBeenCalledTimes(2));
+    await paint.retry();
+    paint.discard();
+    expect(await paint.accept()).toBe(false);
+    expect(env.invoke).toHaveBeenCalledTimes(2);
+    expect(paint.takeCount.value).toBe(1);
+    answer({ data: { image_b64: marked() }, error: null });
+    await trying;
+    expect(paint.takeCount.value).toBe(2);
   });
 });

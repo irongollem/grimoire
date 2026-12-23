@@ -49,6 +49,8 @@ export interface RollMaker {
   pending: () => boolean;
   /** What leaving would lose besides unkept work (a painting), in the words to ask with; null when nothing. */
   leaveQuestion?: () => string | null;
+  /** A painting is open: the screen stays even if the place stops taking a rolled map, so it can be saved. */
+  holding?: () => boolean;
   /** Histories and selections belong to the place as loaded. */
   forget: () => void;
   /** Puts the tools away when the screen turns to another place. */
@@ -226,7 +228,7 @@ export function useRollSession({ keeper, offers, through }: { keeper: RollKeeper
     const frame = computed(() => ({
       loading: loading.value,
       placeName: through?.placeName ?? place.value?.name ?? null,
-      offered: offered.value,
+      offered: offered.value || !!maker.holding?.(),
       refusal: ROLL_REFUSAL,
       backTo: backTo.value,
       ready: ready.value,

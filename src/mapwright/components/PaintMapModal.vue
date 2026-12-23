@@ -6,7 +6,7 @@
     :panel-class="step === 'check' ? 'h-full' : undefined"
     labelled-by="paint-map-title"
     :backdrop-dismiss="false"
-    :dismissable="step !== 'painting' && !saving"
+    :dismissable="step !== 'painting' && !saving && !busy"
     @close="step === 'check' ? $emit('leave') : $emit('close')"
   >
     <template v-if="step === 'choose'">
@@ -46,6 +46,7 @@
       <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
         <h2 id="paint-map-title" class="text-heading-sm font-bold text-foreground">Check the painting</h2>
         <div class="flex flex-wrap gap-2">
+          <SegmentedControl v-if="takes > 1" v-model="chosen" :options="takeOptions" wrap aria-label="Painting" />
           <SegmentedControl v-model="showing" :options="PICTURES" aria-label="Picture" />
           <SegmentedControl v-model="zoom" :options="ZOOMS" aria-label="Size" />
         </div>
@@ -85,16 +86,20 @@
       <div class="shrink-0 border-t border-border px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
         <p v-if="error" role="alert" class="mb-2 text-body text-destructive">{{ error }}</p>
         <div class="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
-          <AppButton variant="ghost" size="md" class="sm:mr-auto" label="Leave it" :disabled="saving" @click="$emit('leave')" />
+          <AppButton variant="ghost" size="md" class="sm:mr-auto" label="Leave it" :disabled="saving || busy" @click="$emit('leave')" />
+          <!-- A painting the place can no longer take is kept as a file: accepting or paying again would only fail. -->
+          <AppButton v-if="stranded" variant="primary" size="md" label="Save the painting as a file" :disabled="busy" @click="$emit('save')" />
           <AppButton
+            v-if="!stranded"
             variant="outline"
             size="md"
             :icon="IconGenerate"
             :label="cost === null ? 'Try again' : `Try again · ${creditsText(cost)}`"
             :disabled="saving"
+            :loading="busy"
             @click="$emit('retry')"
           />
-          <AppButton variant="primary" size="md" label="Use this painting" :loading="saving" @click="$emit('accept')" />
+          <AppButton v-if="!stranded" variant="primary" size="md" label="Use this painting" :loading="saving" :disabled="busy" @click="$emit('accept')" />
         </div>
       </div>
     </template>
@@ -131,7 +136,7 @@ const ZOOMS = [
 /** The label asks only whether there is a record. */
 const PAINTED_BY_AI = {};
 
-const { open, step, resultUrl, drawnUrl } = defineProps<{
+const { open, step, resultUrl, drawnUrl, takes } = defineProps<{
   open: boolean;
   step: "choose" | "painting" | "check";
   cost: number | null;
@@ -140,13 +145,21 @@ const { open, step, resultUrl, drawnUrl } = defineProps<{
   drawnUrl: string | null;
   pins: readonly MapPin[];
   drifted: boolean;
+  stranded: boolean;
+  /** How many paintings are held. */
+  takes: number;
+  /** A new try is being painted beside the ones held. */
+  busy: boolean;
   saving: boolean;
 }>();
 
-defineEmits<{ paint: []; retry: []; accept: []; leave: []; close: [] }>();
+defineEmits<{ paint: []; retry: []; accept: []; save: []; leave: []; close: [] }>();
 
 const look = defineModel<MapPaintLookId>("look", { required: true });
 const direction = defineModel<string>("direction", { required: true });
+const chosen = defineModel<number>("chosen", { required: true });
+const ORDINALS = ["First", "Second", "Third", "Fourth", "Fifth"];
+const takeOptions = computed(() => Array.from({ length: takes }, (_, i) => ({ value: i, label: ORDINALS[i] ?? `Number ${i + 1}` })));
 
 const showing = ref<"painted" | "drawn">("painted");
 const zoom = ref<"fit" | "full">("fit");

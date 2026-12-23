@@ -67,7 +67,11 @@ async function pictureToKeep(
 ): Promise<"painting" | "drawn" | null> {
   if (!held?.painted || held.maker !== drawn.recipe.maker || !request.place.map_url) return "drawn";
   const framed = !!held.keptView && sameView(held.keptView, drawn.view);
-  if (framed && planKey(drawn.recipe) === held.painted.plan) return "painting";
+  // What this Keep letters: the title it draws with, and the units it writes.
+  const lettering = { units: request.unit === "km" ? ("metres" as const) : ("feet" as const), title: request.place.name };
+  // The same plan can still letter other names: a place beneath made or renamed since is left off, or back on.
+  const names = (of: MapRecipe) => JSON.stringify([...(of.printed ?? [])].sort());
+  if (framed && planKey(drawn.recipe, lettering) === held.painted.plan && names(held) === names(drawn.recipe)) return "painting";
   const answer = (await request.painted?.(framed ? "changed" : "moved")) ?? null;
   return answer === "painting" && !framed ? null : answer;
 }

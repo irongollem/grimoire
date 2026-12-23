@@ -3,10 +3,13 @@
  * drawn sheet, and nothing else.
  */
 import { stableJson } from "@/mapwright/lib/stableJson";
+import { nameKey, nameKeys } from "@/mapwright/public/nameKey";
 import type { LandRecipe } from "@/mapwright/public/land";
 import { parseMapRecipe, storedRecipe, type LandMapRecipe, type MapRecipe, type TownMapRecipe } from "@/mapwright/public/placeRecipe";
 import type { TownRecipe } from "@/mapwright/public/town";
 import type { Pin, View } from "@/mapwright/public/types";
+import { screenUnits, type ScreenUnits } from "@/mapwright/lib/place/units";
+import type { Location } from "@/types/location.types";
 
 export type { Painted } from "@/mapwright/public/paintedShape";
 
@@ -99,8 +102,17 @@ function fnv(text: string, start: number): string {
   return (h >>> 0).toString(16).padStart(8, "0");
 }
 
-/** 16 hex characters that are equal for two recipes drawing the same sheet. */
-export function planKey(recipe: MapRecipe): string {
+/** What the sheet letters that the recipe does not hold: the scale bar's unit and the title plate's name. */
+export interface Lettering {
+  units: ScreenUnits;
+  title: string;
+}
+
+/** A place's lettering as its row holds it. */
+export const letteringOf = (place: Pick<Location, "name" | "map_scale">): Lettering => ({ units: screenUnits(place.map_scale), title: place.name });
+
+/** 16 hex characters that are equal for two recipes, lettered alike, drawing the same sheet. */
+export function planKey(recipe: MapRecipe, { units, title }: Lettering): string {
   // Through the parser, so a recipe on the screen and the same one read back from its row cannot differ.
   const read = storedRecipe(parseMapRecipe(recipe) ?? recipe);
   const plan =
@@ -111,7 +123,7 @@ export function planKey(recipe: MapRecipe): string {
           town: { ...planned(read.town, TOWN_MODEL), pins: read.town.pins.filter((pin) => pin.kind !== "cut").map(unnamed) },
         }
       : { ...planned(read, LAND), land: { ...planned(read.land, LAND_MODEL), pins: read.land.pins.map(unnamed) } };
-  const text = stableJson(plan);
+  const text = stableJson({ ...plan, units, title });
   return fnv(text, 0x811c9dc5) + fnv(text, 0x01000193);
 }
 
@@ -120,9 +132,15 @@ export function sameView(a: View, b: View): boolean {
   return a.cx === b.cx && a.cy === b.cy && a.width === b.width;
 }
 
-/** What a `locations.map_recipe` value says of its painting. */
-export function paintingState(rawRecipe: unknown): "none" | "current" | "stale" {
-  const recipe = parseMapRecipe(rawRecipe);
+/** What a place's row says of its painting. */
+export function paintingState(
+  place: Pick<Location, "name" | "map_scale" | "map_recipe">,
+  beneath: readonly string[] = [],
+): "none" | "current" | "stale" {
+  const recipe = parseMapRecipe(place.map_recipe);
   if (!recipe?.painted) return "none";
-  return recipe.painted.plan === planKey(recipe) ? "current" : "stale";
+  // A place beneath now called by a name on the picture would be left off a redraw (`namesBeneath`, unlettered).
+  const hidden = nameKeys(beneath);
+  const lettersOne = !!recipe.printed?.some((name) => hidden.has(nameKey(name)));
+  return !lettersOne && recipe.painted.plan === planKey(recipe, letteringOf(place)) ? "current" : "stale";
 }

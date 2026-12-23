@@ -221,6 +221,7 @@ const { frame, locked, keep, switchMaker, mayDrop, unkept, leaveForPlace } = rol
   pending: () => pins.removed.value.size > 0,
   blocked: () => locks.pending.value || !!finish.value?.restoring,
   leaveQuestion: () => finish.value?.leaveQuestion() ?? null,
+  holding: () => !!finish.value?.holding,
   forget,
   leavePlace: () => (tool.value = null),
   preview,

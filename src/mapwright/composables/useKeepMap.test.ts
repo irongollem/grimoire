@@ -744,7 +744,8 @@ describe("keeping over the other maker's map", () => {
 });
 
 describe("useKeepMap on a painted place", () => {
-  const painted = { plan: planKey(recipe), look: "painted" };
+  const lettered = { units: "feet" as const, title: "Ashby" };
+  const painted = { plan: planKey(recipe, lettered), look: "painted" };
   const linked = { id: "a", kind: "place" as const, x: 0, y: 0, locationId: "inn" };
   const stored = { ...recipe, keptView: view, painted, printed: ["Old Name"], keptAs: "paint.webp" };
   const onPlace = { map_url: "u/paint.webp", map_recipe: stored };
@@ -755,7 +756,7 @@ describe("useKeepMap on a painted place", () => {
       place: place(onPlace),
       oldView: view,
       // As `useInkPreview.png` answers: the recipe as opened, `painted` and all, with the drawing's own names.
-      draw: async () => ({ png: new Blob(["x"]), view: drawnView, recipe: { ...stored, ...drawnRecipe, printed: ["New Name"] } }),
+      draw: async () => ({ png: new Blob(["x"]), view: drawnView, recipe: { ...stored, printed: ["Old Name"], ...drawnRecipe } }),
       ...over,
     });
   }
@@ -788,13 +789,22 @@ describe("useKeepMap on a painted place", () => {
   it("does not ask when only a pin's linked place or a year looked at differs", async () => {
     // Bug: the key counting what the painting does not show.
     const was = { ...recipe, town: { ...recipe.town, pins: [linked] } };
-    const onLinked = { ...onPlace, map_recipe: { ...stored, ...was, painted: { ...painted, plan: planKey(was) } } };
+    const onLinked = { ...onPlace, map_recipe: { ...stored, ...was, painted: { ...painted, plan: planKey(was, { units: "feet", title: "Ashby" }) } } };
     env.rows = [row("t1", onLinked)];
     const now = { ...was, founded: 900, town: { ...was.town, pins: [{ ...linked, locationId: "mill" }] } };
     const ask = vi.fn();
     expect(await useKeepMap().keep(keepRequest(now, { place: place(onLinked), painted: ask }))).toBe(true);
     expect(ask).not.toHaveBeenCalled();
     expect(env.upload).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the units changed", { unit: "km" as const }, recipe],
+    ["another name would be lettered", {}, { ...recipe, printed: ["Old Name", "The Mill"] }],
+  ])("asks when %s (bug: a wrong scale bar or name kept without a word)", async (_what, over, drawn) => {
+    const ask = vi.fn(async () => "painting" as const);
+    await useKeepMap().keep(keepRequest(drawn, { ...over, painted: ask }));
+    expect(ask).toHaveBeenCalledWith("changed");
   });
 
   it("asks about a changed sheet, and keeps the painting when told to", async () => {
@@ -807,7 +817,7 @@ describe("useKeepMap on a painted place", () => {
 
   it("drops `painted` with the painting when the drawn map is chosen", async () => {
     // Bug: the screen's recipe, `painted` and all, written over a drawn picture.
-    expect(await useKeepMap().keep(keepRequest(redrawn, { painted: async () => "drawn" }))).toBe(true);
+    expect(await useKeepMap().keep(keepRequest({ ...redrawn, printed: ["New Name"] }, { painted: async () => "drawn" }))).toBe(true);
     expect(written().map_url).toBe("new-url");
     expect(written().map_recipe).not.toHaveProperty("painted");
     expect(written().map_recipe.printed).toEqual(["New Name"]);

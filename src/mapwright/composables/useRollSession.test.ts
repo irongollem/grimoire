@@ -31,7 +31,7 @@ vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: env.c
 function host({ offers = true } = {}) {
   const keeper = { keeping: ref(false), changed: ref<string | null>(null), discard: vi.fn(async (_ask: () => Promise<boolean>) => false) };
   const preview = { result: ref<unknown>(null), busy: ref(false), failure: ref<string | null>(null), draw: vi.fn(), close: vi.fn() };
-  const screen = { key: "a" as string | null, pending: false, blocked: false, opened: 0, paid: null as string | null };
+  const screen = { key: "a" as string | null, pending: false, blocked: false, opened: 0, paid: null as string | null, holding: ref(false) };
   const maker = { forget: vi.fn(), leavePlace: vi.fn() };
   let started!: ReturnType<ReturnType<typeof useRollSession>["start"]>;
   let roll!: ReturnType<typeof useRollSession>;
@@ -45,6 +45,7 @@ function host({ offers = true } = {}) {
           pending: () => screen.pending,
           blocked: () => screen.blocked,
           leaveQuestion: () => screen.paid,
+          holding: () => screen.holding.value,
           preview,
           ...maker,
         });
@@ -75,6 +76,14 @@ beforeEach(() => {
 });
 
 describe("useRollSession", () => {
+  // Bug: a place that stopped taking a rolled map unmounted the screen with a paid painting on it.
+  it("keeps the screen while a painting is open", () => {
+    const { screen, session } = host({ offers: false });
+    expect(session.frame.value.offered).toBe(false);
+    screen.holding.value = true;
+    expect(session.frame.value.offered).toBe(true);
+  });
+
   // Bug: a painting waiting to be accepted was left without a question, or asked as a free unkept change.
   it("asks before leaving a painting, in the painting's own words", async () => {
     const { keeper, screen, session } = host();

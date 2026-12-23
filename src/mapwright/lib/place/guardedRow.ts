@@ -23,7 +23,7 @@ export const GUARDED = [
 ] as const;
 
 export type GuardedRow = Pick<Location, (typeof GUARDED)[number]>;
-export type FreshRow = GuardedRow & Pick<Location, "id" | "updated_at">;
+export type FreshRow = GuardedRow & Pick<Location, "id" | "name" | "updated_at">;
 
 /** The place is not what the DM was looking at any more; the screen offers to load it again. */
 export class PlaceChanged extends Error {}
@@ -40,7 +40,7 @@ export function whatChanged(opened: GuardedRow, now: GuardedRow): string | null 
 export async function readRow(id: string): Promise<FreshRow> {
   const { data, error } = await supabase
     .from("locations")
-    .select(["id", "updated_at", ...GUARDED].join(", "))
+    .select(["id", "name", "updated_at", ...GUARDED].join(", "))
     .eq("id", id)
     .single()
     .overrideTypes<FreshRow, { merge: false }>();

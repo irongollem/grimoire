@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { paintingState, planKey, sameView } from "@/mapwright/public/painting";
+import { paintingState, planKey, sameView, type Lettering } from "@/mapwright/public/painting";
 import { importableRecipe, parseMapRecipe, stampRecipe, type MapRecipe } from "@/mapwright/public/placeRecipe";
 
 const pin = { id: "p", kind: "temple", x: 1, y: 2, locationId: "loc-a" };
@@ -9,7 +9,9 @@ const town = (model: object = {}, rest: object = {}) =>
   parseMapRecipe({ maker: "town", town: { seed: 7, pins: [pin], site: { name: "Oakford", roads: [] }, ...model }, ...rest })!;
 const land = (model: object = {}, rest: object = {}) => parseMapRecipe({ maker: "land", land: { seed: 7, pins: [], ...model }, ...rest })!;
 const view = { cx: 0, cy: 0, width: 900 };
-const painted = (recipe: MapRecipe) => ({ ...recipe, painted: { plan: planKey(recipe), look: "painted" } });
+const lettering: Lettering = { units: "feet", title: "Ashby" };
+const row = (map_recipe: unknown, name = "Ashby", map_scale: unknown = null) => ({ name, map_recipe, map_scale }) as never;
+const painted = (recipe: MapRecipe) => ({ ...recipe, painted: { plan: planKey(recipe, lettering), look: "painted" } });
 
 describe("planKey", () => {
   it.each([
@@ -24,7 +26,7 @@ describe("planKey", () => {
     ["cut loose from the land", town({}, { handoff: "loose" })],
     ["an empty list of harms", { ...town(), scars: [] } as MapRecipe],
   ])("is the same whatever %s is (bug: a current painting is called older than its plan)", (_what, other) => {
-    expect(planKey(other)).toBe(planKey(town()));
+    expect(planKey(other, lettering)).toBe(planKey(town(), lettering));
   });
 
   it.each([
@@ -40,15 +42,16 @@ describe("planKey", () => {
     ["a harm", town({}, { scars: [{ ...stroke, kind: "burned" }] })],
     ["a pin unlinked from its place", town({ pins: [{ id: "p", kind: "temple", x: 1, y: 2 }] })],
   ])("changes with %s (bug: an old painting is kept over a different map)", (_what, other) => {
-    expect(planKey(other)).not.toBe(planKey(town()));
+    expect(planKey(other, lettering)).not.toBe(planKey(town(), lettering));
   });
 
   it("reads a land alike: not the year or a pin's place, but the zoning and a held border (bug: a land's painting judged as a town's)", () => {
     const linked = { id: "p", kind: "city", x: 1, y: 2, locationId: "loc-a" };
     const base = land({ pins: [linked] });
-    expect(planKey(land({ pins: [{ ...linked, locationId: "loc-b" }], growth: 0.2 }, { printed: ["Vale"] }))).toBe(planKey(base));
-    expect(planKey(land({ pins: [linked] }, { zoning: "lines" }))).not.toBe(planKey(base));
-    expect(planKey(land({ pins: [linked], holds: [{ id: "h", ring: [[0, 0], [9, 0], [9, 9]] }] }))).not.toBe(planKey(base));
+    const of = (recipe: MapRecipe) => planKey(recipe, lettering);
+    expect(planKey(land({ pins: [{ ...linked, locationId: "loc-b" }], growth: 0.2 }, { printed: ["Vale"] }), lettering)).toBe(of(base));
+    expect(of(land({ pins: [linked] }, { zoning: "lines" }))).not.toBe(of(base));
+    expect(of(land({ pins: [linked], holds: [{ id: "h", ring: [[0, 0], [9, 0], [9, 9]] }] }))).not.toBe(of(base));
   });
 
   it("does not depend on the order a row gives its keys in (bug: every reopened painting reads as older)", () => {
@@ -56,8 +59,8 @@ describe("planKey", () => {
     const shuffled = JSON.parse(JSON.stringify(recipe, (_k, v: unknown) =>
       v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).reverse()) : v,
     )) as MapRecipe;
-    expect(planKey(shuffled)).toBe(planKey(recipe));
-    expect(planKey(recipe)).toMatch(/^[0-9a-f]{16}$/);
+    expect(planKey(shuffled, lettering)).toBe(planKey(recipe, lettering));
+    expect(planKey(recipe, lettering)).toMatch(/^[0-9a-f]{16}$/);
   });
 });
 
@@ -80,12 +83,26 @@ describe("a painted recipe", () => {
 });
 
 describe("paintingState", () => {
+  const made = painted(town());
+  const stored = stampRecipe({ ...made, printed: ["Fish Street", "The Well"] }, "https://x/a.webp", view);
+
   it("says none, current or older than the plan (bug: the out-of-date line shows on the wrong maps)", () => {
-    const made = painted(town());
-    expect(paintingState(null)).toBe("none");
-    expect(paintingState(town())).toBe("none");
-    expect(paintingState(stampRecipe(made, "https://x/a.webp", view))).toBe("current");
-    expect(paintingState({ ...made, culture: "elven" })).toBe("stale");
+    expect(paintingState(row(null))).toBe("none");
+    expect(paintingState(row(town()))).toBe("none");
+    expect(paintingState(row(stored))).toBe("current");
+    expect(paintingState(row({ ...made, culture: "elven" }))).toBe("stale");
+  });
+
+  it.each([
+    ["the place was renamed", row(stored, "Oakford")],
+    ["the units changed", row(stored, "Ashby", { unit: "km", distance: 1, a: { x: 0, y: 0 }, b: { x: 1, y: 0 } })],
+  ])("is older when %s (bug: a wrong title or scale bar on a painting called current)", (_what, of) => {
+    expect(paintingState(of)).toBe("stale");
+  });
+
+  it("is older when a place beneath is now called by a name on the picture (bug: a hidden place stays lettered, unsaid)", () => {
+    expect(paintingState(row(stored), ["Some Inn"])).toBe("current");
+    expect(paintingState(row(stored), [" the well "])).toBe("stale");
   });
 });
 

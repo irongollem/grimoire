@@ -8,13 +8,14 @@ const env = vi.hoisted(() => ({
   state: "none" as "none" | "current" | "stale",
   query: {} as Record<string, string>,
   confirm: vi.fn(async (_message: string) => false),
+  credits: true,
   paint: null as unknown as Record<string, unknown>,
 }));
 vi.mock("vue-router", () => ({ useRoute: () => ({ query: env.query }) }));
 vi.mock("@/ai/ask/screens/useAskPrefill", () => ({ useAskPrefill: vi.fn() }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ canGenerate: env.canGenerate }) }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: env.confirm }) }));
-vi.mock("@/composables/ai/useOutOfCredits", () => ({ useOutOfCredits: () => ({ requireCredits: async () => true }) }));
+vi.mock("@/composables/ai/useOutOfCredits", () => ({ useOutOfCredits: () => ({ requireCredits: async () => env.credits }) }));
 vi.mock("@/mapwright/public/painting", () => ({ paintingState: () => env.state }));
 vi.mock("@/mapwright/public/placeRecipe", () => ({ parseMapRecipe: (raw: unknown) => raw }));
 vi.mock("@/mapwright/composables/usePaintMap", () => ({ usePaintMap: () => env.paint }));
@@ -42,10 +43,17 @@ beforeEach(() => {
   env.state = "none";
   env.query = {};
   env.confirm.mockClear();
+  env.credits = true;
   env.paint = {
     phase: ref("idle"),
     resultUrl: ref<string | null>(null),
     drifted: ref(false),
+    stranded: ref(false),
+    saved: ref(false),
+    takeCount: ref(1),
+    chosen: ref(0),
+    drawnUrl: ref("blob:drawn"),
+    saveFile: vi.fn(),
     cost: ref(12),
     error: ref<string | null>(null),
     start: vi.fn(),
@@ -114,5 +122,62 @@ describe("PaintFinish", () => {
     await mounted();
     expect(button("Paint")).toBeDefined();
     expect(env.paint.start).not.toHaveBeenCalled();
+  });
+
+  // Bug: saying no to the question still threw the paid painting away.
+  it("keeps the painting when the way back is declined", async () => {
+    env.state = "current";
+    await mounted();
+    button("Back to the drawn map")!.click();
+    await flushPromises();
+    expect(env.paint.backToDrawn).not.toHaveBeenCalled();
+  });
+
+  // Bug: the screen was left mid render without a word, losing a painting that may be charged.
+  it("asks before leaving while a painting is being made", async () => {
+    const w = await mounted();
+    (env.paint.phase as Ref<string>).value = "painting";
+    expect((w.vm as unknown as { leaveQuestion: () => string | null }).leaveQuestion()).toContain("still being made");
+  });
+
+  // Bug: a render was asked for with no credits to pay for it.
+  it("asks for no painting without the credits", async () => {
+    env.credits = false;
+    env.query = { paint: "1" };
+    await mounted();
+    button("Paint")!.click();
+    await flushPromises();
+    expect(env.paint.start).not.toHaveBeenCalled();
+  });
+
+  // Bug: the painting was left, or paid for again, halfway through being saved or tried again.
+  it.each(["saving", "painting"])("holds Leave it while %s", async (phase) => {
+    await mounted();
+    checking();
+    (env.paint.phase as Ref<string>).value = phase;
+    await flushPromises();
+    expect(button("Leave it")?.disabled).toBe(true);
+  });
+
+  // Bug: a place that stopped taking a painting took the check screen, and the paid picture, with it.
+  it("keeps the check screen with AI turned off, and offers only the file once stranded", async () => {
+    env.canGenerate = false;
+    await mounted();
+    checking();
+    (env.paint.stranded as Ref<boolean>).value = true;
+    await flushPromises();
+    expect(button("Use this painting")).toBeUndefined();
+    button("Save the painting as a file")!.click();
+    expect(env.paint.saveFile).toHaveBeenCalled();
+  });
+
+  // Bug: "Drawn" showed the place's own picture, which on a painted place is the old painting.
+  it("shows the freshly drawn sheet behind Drawn", async () => {
+    await mounted();
+    checking();
+    await flushPromises();
+    button("Drawn")!.click();
+    await flushPromises();
+    expect(document.body.querySelector('img[alt="The drawn map"]')!.getAttribute("src")).toBe("blob:drawn");
   });
 });

@@ -153,10 +153,12 @@ A rolled map is complete as it is drawn. If you want, an image model can also pa
 
 1. Keep the map, then open the roll screen again. **Paint this map** is at the foot of the panel.
 2. Pick a look (**Painted**, **Watercolour** or **Old chart**), add a few words if you like, and press **Paint**. It takes about a minute.
-3. Check the result with your pins over it. **Painted** and **Drawn** switch between the two, and **Full size** lets you look closely. **Use this painting** puts it on the place, **Try again** pays for another, and **Leave it** throws it away after asking.
+3. Check the result with your pins over it. **Painted** and **Drawn** switch between the two, and **Full size** lets you look closely. **Use this painting** puts it on the place, **Try again** pays for another and keeps the earlier one to switch back to (**First**, **Second**), and **Leave it** throws them away after asking. If the place was changed elsewhere meanwhile and can no longer take the painting, **Save the painting as a file** keeps it.
 
 Coasts, streets and buildings stay where the plan has them. The names, title, scale bar and compass are written back on by Grimoire, so they are never misspelled. Your players see the painting like any map.
 
+- Anything lettered on the picture counts as part of the map: renaming the place or switching between feet and metres also makes a painting older than the plan.
+- **Replace image** and **Remove image** in the Atlas take the painting with them, and say so first.
 - If you change the map after painting and keep it, you choose between keeping the painting and using the new drawn map. A kept painting is then marked "The painting is older than the map's plan". If the frame of the map has moved, only the drawn map can be kept, because your pins could not sit on the old painting.
 - **Back to the drawn map** is free and always there. The painting is gone after that.
 - Windows on a painted map still show the drawn map.

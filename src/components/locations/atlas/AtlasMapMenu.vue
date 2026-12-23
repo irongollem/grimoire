@@ -106,6 +106,8 @@ import { useToast } from "@/composables/useToast";
 import { IconDelete, IconDice, IconMap, IconUpload } from "@/lib/icons";
 import { generateMapRoute } from "@/lib/locations/placeRoute";
 import { PICTURE_ACCEPT } from "@/lib/mapImport/bringFile";
+import { useAllLocations } from "@/composables/locations/useLocations";
+import { namesBeneath } from "@/lib/locations/tree";
 import { paintingState } from "@/mapwright/public/painting";
 import { offersGeneratedMap, parseMapRecipe } from "@/mapwright/public/placeRecipe";
 import type { Location } from "@/types/location.types";
@@ -115,7 +117,7 @@ const [DefineItems, ReuseItems] = createReusableTemplate<{ close: (refocus: bool
 const { location, windowOn = null, inline = false } = defineProps<{
   location: Pick<
     Location,
-    "id" | "location_type" | "map_url" | "map_motion" | "is_battle_map" | "map_layer_url" | "source_map_id" | "plan_size" | "map_recipe"
+    "id" | "name" | "map_scale" | "location_type" | "map_url" | "map_motion" | "is_battle_map" | "map_layer_url" | "source_map_id" | "plan_size" | "map_recipe"
   >;
   /** The ancestor whose map this place is a window on. */
   windowOn?: { name: string } | null;
@@ -134,7 +136,9 @@ const generateLabel = computed(() => {
   return parseMapRecipe(location.map_recipe) ? "Change the rolled map…" : "Roll a map…";
 });
 
-const paintingStale = computed(() => !!location.map_url && paintingState(location.map_recipe) === "stale");
+const painted = () => !!location.map_url && !!parseMapRecipe(location.map_recipe)?.painted;
+const { data: places } = useAllLocations(painted);
+const paintingStale = computed(() => painted() && paintingState(location, namesBeneath(places.value ?? [], location.id)) === "stale");
 
 function generate(close: (refocus: boolean) => void): void {
   close(false);

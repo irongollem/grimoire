@@ -19,26 +19,31 @@
       {{ canGenerate && state !== "current" ? "Keep the map first. The painting is made from the kept map." : "Keep the map first." }}
     </p>
     <p v-if="restoreError" role="alert" class="text-body text-destructive">{{ restoreError }}</p>
-
-    <PaintMapModal
-      v-model:look="look"
-      v-model:direction="direction"
-      :open="modalOpen"
-      :step="step"
-      :cost="cost"
-      :error="error"
-      :result-url="resultUrl"
-      :drawn-url="place.map_url"
-      :pins="place.map_pins"
-      :drifted="drifted"
-      :saving="phase === 'saving'"
-      @paint="paint"
-      @retry="again"
-      @accept="use"
-      @leave="leaveIt"
-      @close="choosing = false"
-    />
   </section>
+  <!-- Outside the section: a painting stays on screen whatever the place or the settings become. -->
+  <PaintMapModal
+    v-model:look="look"
+    v-model:direction="direction"
+    :open="modalOpen"
+    :step="step"
+    v-model:chosen="chosen"
+    :takes="takeCount"
+    :busy="phase === 'painting' && !!resultUrl"
+    :cost="cost"
+    :error="error"
+    :result-url="resultUrl"
+    :drawn-url="drawnUrl"
+    :pins="place.map_pins"
+    :drifted="drifted"
+    :stranded="stranded"
+    @save="saveFile"
+    :saving="phase === 'saving'"
+    @paint="paint"
+    @retry="again"
+    @accept="use"
+    @leave="leaveIt"
+    @close="choosing = false"
+  />
 </template>
 
 <script setup lang="ts">
@@ -81,7 +86,7 @@ const route = useRoute();
 const campaigns = useCampaignStore();
 const { confirm } = useConfirm();
 const { requireCredits } = useOutOfCredits();
-const { phase, resultUrl, drifted, cost, error, start, retry, accept, discard, backToDrawn } = usePaintMap({
+const { phase, takeCount, chosen, resultUrl, drawnUrl, drifted, stranded, saved, cost, error, start, retry, accept, discard, backToDrawn, saveFile } = usePaintMap({
   place: () => place,
   unlettered: () => unlettered,
 });
@@ -91,7 +96,7 @@ const kept = computed(() => {
   const recipe = parseMapRecipe(place.map_recipe);
   return !!recipe?.keptView && recipe.maker === maker && !!place.map_url;
 });
-const state = computed(() => paintingState(place.map_recipe));
+const state = computed(() => paintingState(place, unlettered));
 const canGenerate = computed(() => campaigns.canGenerate);
 
 const choosing = ref(false);
@@ -103,7 +108,8 @@ const direction = ref("");
 /** No button here starts work while the screen differs from the kept map, or work is under way. */
 const held = computed(() => unkept || !ready || phase.value !== "idle");
 
-const step = computed(() => (phase.value === "painting" ? "painting" : resultUrl.value ? "check" : "choose"));
+// A new try keeps the check screen, with the earlier painting on it.
+const step = computed(() => (resultUrl.value ? "check" : phase.value === "painting" ? "painting" : "choose"));
 const modalOpen = computed(() => !restoring.value && (choosing.value || phase.value !== "idle"));
 
 // Ask Grimoire opens this screen with `?paint=1` and the DM's words. It opens the choice and never paints.
@@ -141,7 +147,7 @@ const price = () => (cost.value === null ? "credits" : creditsText(cost.value));
 const paidQuestion = () => `Leave this painting? It is already paid for, and painting again costs ${price()}.`;
 
 async function leaveIt() {
-  if (await confirm(paidQuestion(), { title: "Leave the painting", confirmLabel: "Leave it" })) discard();
+  if (saved.value || (await confirm(paidQuestion(), { title: "Leave the painting", confirmLabel: "Leave it" }))) discard();
 }
 
 async function restore() {
@@ -162,7 +168,7 @@ async function restore() {
 
 /** What leaving the screen would lose; null when nothing. Restoring the drawn map finishes on its own. */
 function leaveQuestion(): string | null {
-  if (restoring.value || phase.value === "idle") return null;
+  if (restoring.value || phase.value === "idle" || saved.value) return null;
   return resultUrl.value ? paidQuestion() : "The painting is still being made. If you leave now it is lost, and it may still be charged.";
 }
 
@@ -170,5 +176,8 @@ useEventListener(window, "beforeunload", (event) => {
   if (leaveQuestion()) event.preventDefault();
 });
 
-defineExpose({ leaveQuestion, restoring });
+/** A painting is being made or waits to be decided on: the screen must not be taken away under it. */
+const holding = computed(() => phase.value !== "idle");
+
+defineExpose({ leaveQuestion, restoring, holding });
 </script>
