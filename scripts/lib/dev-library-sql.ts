@@ -62,7 +62,32 @@ export const LIBRARY_TABLES = [
     filter: "user_id=is.null",
     identity: { columns: ["source_document_key", "source_record_key", "ruleset"], nullColumns: ["user_id"] },
   },
-] as const satisfies readonly { table: string; key: string; prune: boolean; filter?: string; identity?: MirrorIdentity }[];
+  // Cartographer art (#1466): doors and floors are drawn from these, so a stack on an older version draws
+  // placeholders. A local seed holds its packs under its own ids, hence the second key; its older published
+  // versions are archived, or the picker would list one pack twice. Their files are copied by `dev-library.ts`.
+  {
+    table: "library_tile_packs",
+    key: "id",
+    prune: false,
+    filter: "status=eq.published",
+    identity: { columns: ["pack_id", "pack_version"], nullColumns: [] },
+    retire: { column: "status", from: "published", to: "archived" },
+  },
+] as const satisfies readonly {
+  table: string;
+  key: string;
+  prune: boolean;
+  filter?: string;
+  identity?: MirrorIdentity;
+  retire?: MirrorRetire;
+}[];
+
+/** Local rows production does not have keep existing, but leave the state that shows them. */
+export interface MirrorRetire {
+  column: string;
+  from: string;
+  to: string;
+}
 
 export interface MirrorIdentity {
   columns: readonly string[];
@@ -77,6 +102,8 @@ export interface MirrorTable {
   prune: boolean;
   /** A second unique key a local twin under another id may hold. See {@link LIBRARY_TABLES}. */
   identity?: MirrorIdentity;
+  /** What happens to local rows production lacks, short of deleting them. */
+  retire?: MirrorRetire;
   rows: Record<string, unknown>[];
   /** The local table's insertable columns: everything but dropped and generated ones. */
   columns: string[];
@@ -143,6 +170,13 @@ export function buildMirrorSql(tables: MirrorTable[], tag: string): string {
           `from jsonb_array_elements(${dollar(JSON.stringify(batch), tag)}::jsonb) e ` +
           `cross join lateral jsonb_populate_record(null::public.${name}, e) x ` +
           `on conflict (${key}) do ${updates.length ? `update set ${updates.join(", ")}` : "nothing"};`,
+      );
+    }
+    if (t.retire) {
+      const column = ident(t.retire.column);
+      lines.push(
+        `update public.${name} set ${column} = '${ident(t.retire.to)}' where ${column} = '${ident(t.retire.from)}' and ` +
+          `${key}::text <> all (select jsonb_array_elements_text(${dollar(JSON.stringify(t.rows.map((r) => String(r[t.key]))), tag)}::jsonb));`,
       );
     }
     if (t.prune) {

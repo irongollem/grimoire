@@ -23,14 +23,16 @@
  *
  * ## What it may touch
  *
- * Production is read, never written: the only request this file sends it is a
- * paged GET (`remoteRows`). Every write goes to the local stack, through the
- * loopback guard in `lib/dev-stack.ts`, by way of one temporary SQL file that is
- * deleted whether or not the import succeeds.
+ * Production is read, never written: rows come by paged GET (`remoteRows`) and
+ * tile pack files by GET from the public asset CDN. Every write goes to the
+ * local stack, through the loopback guard in `lib/dev-stack.ts`: the rows by way
+ * of one temporary SQL file that is deleted whether or not the import succeeds,
+ * the files into the local storage bucket (`npm run dev:buckets` makes it).
+ * A published local tile pack version production does not publish is archived.
  *
  * Usage:
  *   npm run dev:library             # mirror production's library locally
- *   npm run dev:library -- --check  # compare row counts, change nothing
+ *   npm run dev:library -- --check  # compare row counts and tile pack versions, change nothing
  */
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -39,8 +41,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { localPsql, psqlInvocation, quote, sql } from "./lib/dev-db.ts";
+import { packFiles, packVersionDiff, type PackRow } from "./lib/dev-library-packs.ts";
 import { buildMirrorSql, LIBRARY_TABLES, type MirrorTable } from "./lib/dev-library-sql.ts";
-import { assertRemoteUrl, readLocalStack, remoteRows } from "./lib/dev-stack.ts";
+import { assertRemoteUrl, readLocalStack, remoteRows, resolveServiceTarget, serviceHeaders } from "./lib/dev-stack.ts";
+import { pooled } from "./lib/pool.ts";
+
+const PACK_BUCKET = "library-tile-packs";
 
 /** Each table's insertable columns in the local schema: everything but dropped and generated ones. */
 function readLocalColumns(dbUrl: string): Map<string, string[]> {
@@ -60,12 +66,48 @@ function readLocalColumns(dbUrl: string): Map<string, string[]> {
   }));
 }
 
-/** The shared part of a table: all of it, or the rows a PostgREST `col=is.null` filter selects. */
+/** The SQL form of the two PostgREST filters `LIBRARY_TABLES` uses. */
+function whereClause(table: string, filter: string): string {
+  if (!filter) return "";
+  const match = /^([a-z_]+)=(?:is\.null|eq\.([a-z_]+))$/.exec(filter);
+  if (!match) throw new Error(`Cannot count ${table} locally under the filter ${filter}.`);
+  const [, column, value] = match;
+  return value === undefined ? ` where ${column} is null` : ` where ${column} = ${quote(value)}`;
+}
+
+/** The shared part of a table: all of it, or the rows its filter selects. */
 function localCount(dbUrl: string, table: string, filter: string): number {
-  const nullColumn = /^([a-z_]+)=is\.null$/.exec(filter)?.[1];
-  if (filter && !nullColumn) throw new Error(`Cannot count ${table} locally under the filter ${filter}.`);
-  const where = nullColumn ? ` where ${nullColumn} is null` : "";
-  return Number(sql(dbUrl, `select count(*) from public.${table}${where}`));
+  return Number(sql(dbUrl, `select count(*) from public.${table}${whereClause(table, filter)}`));
+}
+
+function localPacks(dbUrl: string): PackRow[] {
+  const out = sql(
+    dbUrl,
+    "select coalesce(jsonb_agg(jsonb_build_object('id', id, 'pack_id', pack_id, 'pack_version', pack_version, 'manifest', manifest)), '[]') " +
+      "from public.library_tile_packs where status = 'published'",
+  );
+  return JSON.parse(out) as PackRow[];
+}
+
+/** Copies every file the published packs name, from the asset CDN into the local bucket. */
+async function copyPackFiles(packs: PackRow[]): Promise<number> {
+  const cdn = assertRemoteUrl(process.env.ASSET_CDN_URL);
+  const local = resolveServiceTarget(false);
+  const files = packs.flatMap(packFiles);
+  await pooled(files, 8, async (path) => {
+    const encoded = path.split("/").map(encodeURIComponent).join("/");
+    const source = await fetch(`${cdn.origin}/${PACK_BUCKET}/${encoded}`, { method: "GET" });
+    if (!source.ok) throw new Error(`Could not read ${path} from the asset CDN (${source.status}).`);
+    const upload = await fetch(`${local.origin}/storage/v1/object/${PACK_BUCKET}/${encoded}`, {
+      method: "POST",
+      headers: serviceHeaders(local, { "Content-Type": "image/webp", "x-upsert": "true" }),
+      body: await source.arrayBuffer(),
+    });
+    if (!upload.ok) {
+      throw new Error(`Could not store ${path} locally (${upload.status}): ${await upload.text()}. Run \`npm run dev:buckets\`.`);
+    }
+  });
+  return files.length;
 }
 
 async function remoteCount(remote: URL, key: string, table: string, filter: string): Promise<number> {
@@ -95,6 +137,9 @@ async function main(): Promise<void> {
       console.log(`${t.table.padEnd(32)} local ${String(local).padStart(6)}   production ${String(prod).padStart(6)}`);
     }
     const legacy = sql(stack.DB_URL, "select count(*) from public.campaign_enabled_sources where source_slug = 'wotc-srd'");
+    const published = (await remoteRows(remote, key, "library_tile_packs", "status=eq.published", "id")) as unknown as PackRow[];
+    const differences = packVersionDiff(localPacks(stack.DB_URL), published);
+    console.log(differences.length ? `\ntile packs that differ from production:\n  ${differences.join("\n  ")}` : "\ntile packs match production");
     console.log(`\ncampaigns still enabling the retired wotc-srd slug: ${legacy}`);
     console.log("Run without --check to bring the local library in line.");
     return;
@@ -106,7 +151,7 @@ async function main(): Promise<void> {
     const local = columns.get(t.table);
     if (!local) throw new Error(`The local stack has no ${t.table}. Is it migrated? Try \`npm run db:reset\`.`);
     const rows = await remoteRows(remote, key, t.table, "filter" in t ? t.filter : "", t.key);
-    tables.push({ table: t.table, key: t.key, prune: t.prune, identity: "identity" in t ? t.identity : undefined, rows, columns: local });
+    tables.push({ table: t.table, key: t.key, prune: t.prune, identity: "identity" in t ? t.identity : undefined, retire: "retire" in t ? t.retire : undefined, rows, columns: local });
     console.log(`Read ${rows.length} ${t.table} rows from production.`);
   }
 
@@ -124,6 +169,10 @@ async function main(): Promise<void> {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+
+  const packs = tables.find((t) => t.table === "library_tile_packs")?.rows as unknown as PackRow[] | undefined;
+  if (!packs) throw new Error("library_tile_packs is missing from LIBRARY_TABLES.");
+  console.log(`Copied ${await copyPackFiles(packs)} tile pack files into the local bucket.`);
 
   for (const [i, t] of tables.entries()) {
     const source = LIBRARY_TABLES[i];
