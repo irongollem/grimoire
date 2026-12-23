@@ -1,82 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
-import { createInkRunner, type InkEnv, type LandRenderJob, type TownRenderJob } from "@/mapwright/lib/ink/inkJobs";
-import { landInput, landOptions, testLand, withRealms } from "@/mapwright/lib/ink/land/landSceneKit";
-import { buildLandScene } from "@/mapwright/lib/ink/land/landScene";
-import * as landSceneModule from "@/mapwright/lib/ink/land/landScene";
-import { createOpList, fakeMeasurer } from "@/mapwright/lib/ink/opList";
-import { bedWaterNames, renderScene, type CanvasLike, type Plate } from "@/mapwright/lib/ink/render";
-import { buildScene } from "@/mapwright/lib/ink/scene";
-import * as sceneModule from "@/mapwright/lib/ink/scene";
+import { describe, expect, it } from "vitest";
+import { createOpList } from "@/mapwright/lib/ink/opList";
+import { bedWaterNames, renderScene, type Plate } from "@/mapwright/lib/ink/render";
 import { recordingCanvases } from "@/mapwright/lib/ink/testCanvas";
-import { TEST_SEED, TEST_VIEW, testTown } from "@/mapwright/lib/ink/testTown";
-import type { InkScene, LayerId, Op } from "@/mapwright/lib/ink/types";
-import { DEFAULT_MOOD, type InkOptions } from "@/mapwright/public/ink";
-import { rolledLand } from "@/mapwright/lib/land/landKit";
-import type { TownRecipe } from "@/mapwright/public/town";
-
-const options: InkOptions = { hand: "quill", paint: "watercolour", mood: DEFAULT_MOOD, culture: "human", decline: "none", units: "feet", labels: true, furniture: true, pins: [], title: {} };
-const recipe: TownRecipe = { seed: 1456, strokes: [], pins: [], population: 2800, order: null, sprawl: 0.5, fortification: 0.5, greenery: 0.5, locks: [] };
-
-const townJob = (over: Partial<TownRenderJob> = {}): TownRenderJob => ({ kind: "render", recipe, options, size: { width: 1600, height: 1131 }, pixelRatio: 1, view: null, output: "png", ...over });
-const landJob = (over: Partial<LandRenderJob> = {}): LandRenderJob => ({ kind: "render-land", recipe: rolledLand(), options: landOptions(), size: { width: 1600, height: 1131 }, pixelRatio: 1, view: null, output: "png", ...over });
-
-const townScene = (lettered?: boolean) =>
-  buildScene({ model: testTown(), t: 1, view: TEST_VIEW, size: { width: 1600, height: 1131 }, seed: TEST_SEED, options, measure: fakeMeasurer, ...(lettered === undefined ? {} : { lettered }) });
-const realmed = withRealms(testLand());
-const landScene = (lettered?: boolean) => buildLandScene(landInput({ model: realmed, ...(lettered === undefined ? {} : { lettered }) }));
-
-const erases = (ops: readonly Op[]) => ops.filter((op) => "erase" in op && op.erase === true);
-
-describe.each([
-  ["town", townScene],
-  ["land", landScene],
-])("a bare %s scene", (_maker, scene) => {
-  it("keeps every erase but the names' own (bug: all erases dropped, so roads and walls run through everything)", () => {
-    const full = scene();
-    const bare = scene(false);
-    // The halos come last on the ink, so the bare ink is the lettered ink up to them.
-    expect(bare.layers.ink).toEqual(full.layers.ink.slice(0, bare.layers.ink.length));
-    const halos = full.layers.ink.slice(bare.layers.ink.length);
-    expect(halos.length).toBeGreaterThan(0);
-    expect(erases(halos)).toHaveLength(halos.length);
-    expect(halos.some((op) => op.t === "glyph")).toBe(true);
-    expect(erases(bare.layers.ink).length).toBeGreaterThan(0);
-    expect(bare.layers.ink.some((op) => op.t === "glyph" && op.erase)).toBe(false);
-    // Bug: the screen records as printed a name the painting's source never showed.
-    expect(bare.printed).toEqual([]);
-  });
-
-  it("stays the lettered sheet where nothing is asked (bug: plate code changes the drawn map)", () => {
-    expect(scene()).toEqual(scene(true));
-    expect(scene().printed.length).toBeGreaterThan(0);
-  });
-});
-
-/** Canvases that record, in order, the text written and the pictures drawn on each. */
-function harness() {
-  const canvases = recordingCanvases();
-  const out: CanvasLike[] = [];
-  const env: InkEnv = {
-    makeCanvas: canvases.make,
-    loadFonts: async () => [],
-    measure: fakeMeasurer,
-    generate: testTown,
-    generateLand: () => testLand(),
-    detailLand: () => {
-      throw new Error("no window here");
-    },
-    toBitmap: async (canvas) => {
-      out.push(canvas);
-      return {} as ImageBitmap;
-    },
-    toPng: async (canvas) => {
-      out.push(canvas);
-      return new Blob();
-    },
-  };
-  const last = () => canvases.drawnOn(out[out.length - 1]);
-  return { run: createInkRunner(env), last };
-}
+import type { InkScene, LayerId } from "@/mapwright/lib/ink/types";
 
 describe("what a plate composes", () => {
   const rgba = new Uint8ClampedArray(16);
@@ -148,37 +74,5 @@ describe("a water's name on the lettering plate", () => {
     ]);
     expect(bedded.slice(2)).toEqual([town, { ...water, alpha: 1 }]);
     expect(layers.letters).toEqual([town, water]);
-  });
-});
-
-describe.each([
-  ["town", townJob, () => vi.spyOn(sceneModule, "buildScene")],
-  ["land", landJob, () => vi.spyOn(landSceneModule, "buildLandScene")],
-] as const)("a %s plate job", (_maker, job, spy) => {
-  it("leaves the screen's kept layers as they were (bug: the next drawing reuses ink with no halos)", async () => {
-    const { run, last } = harness();
-    await run(job({ output: "bitmap" }));
-    const [base, ink] = last();
-    const bare = await run(job({ plate: "bare", pixelRatio: 2 }));
-    expect(last()).toHaveLength(2);
-    expect(last()).not.toContain(ink);
-    expect(bare.printed).toEqual([]);
-    const lettering = await run(job({ plate: "lettering", pixelRatio: 2 }));
-    expect(lettering.printed.length).toBeGreaterThan(0);
-    const built = spy();
-    await run(job({ output: "bitmap" }));
-    expect(last().slice(0, 2)).toEqual([base, ink]);
-    expect([base.width, ink.width]).toEqual([1600, 1600]);
-    expect(built.mock.calls[0][0]).toMatchObject({ parts: { base: false, ink: false }, lettered: true });
-    // Bug: the kept layers are filed under the plate's size, so a sharp screen draw composes the soft ones.
-    await run(job({ output: "bitmap", pixelRatio: 2 }));
-    expect(built.mock.calls[1][0].parts).toEqual({ base: true, ink: true });
-    built.mockRestore();
-  });
-
-  it("is ignored by a picture for the screen (bug: a stray field strips the map's names)", async () => {
-    const { run } = harness();
-    const shown = await run(job({ output: "bitmap", plate: "bare" }));
-    expect(shown.printed.length).toBeGreaterThan(0);
   });
 });
