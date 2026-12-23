@@ -15,17 +15,7 @@
         <p class="text-body text-muted-foreground">
           Coasts, streets and buildings stay where they are, and the names go back on top. You see it before it replaces the drawn map.
         </p>
-        <SegmentedControl v-model="look" :options="LOOKS" wrap aria-label="Look" />
-        <label class="flex flex-col gap-1">
-          <span class="text-label text-muted-foreground">Anything to add (optional)</span>
-          <textarea
-            v-model="direction"
-            rows="2"
-            maxlength="300"
-            placeholder="e.g. late autumn, first frost on the fields"
-            class="w-full resize-none rounded-md border border-border bg-muted/40 px-2 py-1.5 text-body text-foreground placeholder:text-muted-foreground/50 focus:ring-1 focus:ring-ring focus:outline-none"
-          />
-        </label>
+        <PaintChoices v-model:look="look" v-model:direction="direction" />
         <p v-if="error" role="alert" class="text-body text-destructive">{{ error }}</p>
       </div>
       <div class="flex shrink-0 flex-wrap items-center justify-end gap-2 px-5 pt-2 pb-5">
@@ -46,7 +36,7 @@
       <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
         <h2 id="paint-map-title" class="text-heading-sm font-bold text-foreground">Check the painting</h2>
         <div class="flex flex-wrap gap-2">
-          <SegmentedControl v-if="takes > 1" v-model="chosen" :options="takeOptions" wrap aria-label="Painting" />
+          <SegmentedControl v-if="takes.length > 1" v-model="chosen" :options="takeOptions" wrap aria-label="Painting" />
           <SegmentedControl v-model="showing" :options="PICTURES" aria-label="Picture" />
           <SegmentedControl v-model="zoom" :options="ZOOMS" aria-label="Size" />
         </div>
@@ -85,7 +75,24 @@
 
       <div class="shrink-0 border-t border-border px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
         <p v-if="error" role="alert" class="mb-2 text-body text-destructive">{{ error }}</p>
-        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+        <!-- Under the painting, so what is wrong with it is in sight while the DM says what to change. -->
+        <div v-if="changing" ref="choices" tabindex="-1" role="group" aria-label="Try again" class="flex flex-col gap-3 outline-none">
+          <PaintChoices v-model:look="look" v-model:direction="direction" />
+          <div class="flex flex-wrap items-center justify-end gap-2">
+            <p class="w-full text-caption text-muted-foreground sm:mr-auto sm:w-auto">The {{ takes.length > 1 ? "paintings" : "painting" }} you have {{ takes.length > 1 ? "stay" : "stays" }}, to compare.</p>
+            <AppButton variant="ghost" size="md" label="Cancel" @click="changing = false" />
+            <AppButton
+              variant="tinted"
+              tone="caution"
+              emphasis="solid"
+              size="md"
+              :icon="IconGenerate"
+              :label="cost === null ? 'Paint' : `Paint · ${creditsText(cost)}`"
+              @click="$emit('paint')"
+            />
+          </div>
+        </div>
+        <div v-else class="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
           <AppButton variant="ghost" size="md" class="sm:mr-auto" label="Leave it" :disabled="saving || busy" @click="$emit('leave')" />
           <!-- A painting the place can no longer take is kept as a file: accepting or paying again would only fail. -->
           <AppButton v-if="stranded" variant="primary" size="md" label="Save the painting as a file" :disabled="busy" @click="$emit('save')" />
@@ -97,7 +104,7 @@
             :label="cost === null ? 'Try again' : `Try again · ${creditsText(cost)}`"
             :disabled="saving"
             :loading="busy"
-            @click="$emit('retry')"
+            @click="change"
           />
           <AppButton v-if="!stranded" variant="primary" size="md" label="Use this painting" :loading="saving" :disabled="busy" @click="$emit('accept')" />
         </div>
@@ -111,7 +118,7 @@
  * The paint finish's one dialog (#1456, M3d): choose a look, wait, check. It only shows what it is told;
  * `PaintFinish` asks the questions and does the work.
  */
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
 import { currentLoadingQuote } from "@/ai/aiGenerationState";
 import BannerLoader from "@/components/brand/BannerLoader.vue";
 import AiGeneratedBadge from "@/components/common/ai/AiGeneratedBadge.vue";
@@ -121,10 +128,10 @@ import SegmentedControl from "@/components/common/controls/SegmentedControl.vue"
 import AppModal from "@/components/common/overlays/AppModal.vue";
 import { creditsText } from "@/lib/ask/askCredits";
 import { IconGenerate } from "@/lib/icons";
+import PaintChoices from "@/mapwright/components/PaintChoices.vue";
 import type { MapPin } from "@/types/location.types";
 import { MAP_PAINT_LOOKS, type MapPaintLookId } from "@edge-shared/mapStylePrompt.ts";
 
-const LOOKS = MAP_PAINT_LOOKS.map((l) => ({ value: l.id, label: l.label }));
 const PICTURES = [
   { value: "painted", label: "Painted" },
   { value: "drawn", label: "Drawn" },
@@ -136,7 +143,7 @@ const ZOOMS = [
 /** The label asks only whether there is a record. */
 const PAINTED_BY_AI = {};
 
-const { open, step, resultUrl, drawnUrl, takes } = defineProps<{
+const { open, step, resultUrl, drawnUrl, takes, busy } = defineProps<{
   open: boolean;
   step: "choose" | "painting" | "check";
   cost: number | null;
@@ -146,20 +153,38 @@ const { open, step, resultUrl, drawnUrl, takes } = defineProps<{
   pins: readonly MapPin[];
   drifted: boolean;
   stranded: boolean;
-  /** How many paintings are held. */
-  takes: number;
+  /** The look of each painting held, oldest first. */
+  takes: readonly MapPaintLookId[];
   /** A new try is being painted beside the ones held. */
   busy: boolean;
   saving: boolean;
 }>();
 
-defineEmits<{ paint: []; retry: []; accept: []; save: []; leave: []; close: [] }>();
+defineEmits<{ paint: []; accept: []; save: []; leave: []; close: [] }>();
 
 const look = defineModel<MapPaintLookId>("look", { required: true });
 const direction = defineModel<string>("direction", { required: true });
 const chosen = defineModel<number>("chosen", { required: true });
 const ORDINALS = ["First", "Second", "Third", "Fourth", "Fifth"];
-const takeOptions = computed(() => Array.from({ length: takes }, (_, i) => ({ value: i, label: ORDINALS[i] ?? `Number ${i + 1}` })));
+/** The look is named only where it tells the paintings apart. */
+const takeOptions = computed(() => {
+  const mixed = new Set(takes).size > 1;
+  return takes.map((id, i) => {
+    const ordinal = ORDINALS[i] ?? `Number ${i + 1}`;
+    return { value: i, label: mixed ? `${ordinal} · ${MAP_PAINT_LOOKS.find((l) => l.id === id)?.label ?? id}` : ordinal };
+  });
+});
+
+/** The DM is saying what the next try should be. */
+const changing = ref(false);
+const choices = useTemplateRef<HTMLElement>("choices");
+async function change() {
+  changing.value = true;
+  await nextTick();
+  choices.value?.focus();
+}
+// Shut once the new try is under way, not on the press: without the credits it stays open.
+watch([() => busy, () => step], () => (changing.value = false));
 
 const showing = ref<"painted" | "drawn">("painted");
 const zoom = ref<"fit" | "full">("fit");

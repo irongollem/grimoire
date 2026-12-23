@@ -9,6 +9,8 @@ import { DEFAULT_MOOD } from "@/mapwright/public/ink";
 import { LAND_SHEET } from "@/mapwright/public/land";
 
 const whole = () => spied().draw;
+// The land is grown once, here: inside the first test it took 4.6 of the 5 seconds a test gets on CI (23 Dec 2026).
+whole();
 const stamps = (over: Parameters<typeof spied>[0] = {}) => placeMountains(spied(over).draw);
 
 describe("the mountains of a land", () => {

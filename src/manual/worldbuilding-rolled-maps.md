@@ -153,7 +153,7 @@ A rolled map is complete as it is drawn. If you want, an image model can also pa
 
 1. Keep the map, then open the roll screen again. **Paint this map** is at the foot of the panel.
 2. Pick a look (**Painted**, **Watercolour** or **Old chart**), add a few words if you like, and press **Paint**. It takes about a minute.
-3. Check the result with your pins over it. **Painted** and **Drawn** switch between the two, and **Full size** lets you look closely. **Use this painting** puts it on the place, **Try again** pays for another and keeps the earlier one to switch back to (**First**, **Second**), and **Leave it** throws them away after asking. If the place was changed elsewhere meanwhile and can no longer take the painting, **Save the painting as a file** keeps it.
+3. Check the result with your pins over it. **Painted** and **Drawn** switch between the two, and **Full size** lets you look closely. **Use this painting** puts it on the place. **Try again** lets you change the look and the words, shows the price, and paints another. The earlier painting stays, so you can switch between them (**First**, **Second**) and use the one you like best. **Leave it** throws all of them away after asking. If the place was changed elsewhere meanwhile and can no longer take the painting, **Save the painting as a file** keeps it.
 
 Coasts, streets and buildings stay where the plan has them. The names, title, scale bar and compass are written back on by Grimoire, so they are never misspelled. Your players see the painting like any map.
 
