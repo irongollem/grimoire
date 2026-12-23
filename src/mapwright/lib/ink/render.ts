@@ -6,7 +6,8 @@
 import { playLayer, type Ctx2D, type ImageSource } from "@/mapwright/lib/ink/raster";
 import type { ImageName, InkScene, LayerId, RasterImage } from "@/mapwright/lib/ink/types";
 
-export type RenderCtx = Ctx2D & Pick<CanvasRenderingContext2D, "createImageData" | "putImageData" | "createPattern">;
+export type RenderCtx = Ctx2D &
+  Pick<CanvasRenderingContext2D, "createImageData" | "putImageData" | "createPattern" | "shadowColor" | "shadowBlur">;
 
 export interface CanvasLike {
   width: number;
@@ -30,6 +31,9 @@ export type DrawnPhase = "base" | "ink" | "letters";
  * transparent canvas. Neither has the grain or the pins.
  */
 export type Plate = "bare" | "lettering";
+
+/** How far a name's light reaches on the lettering plate, in sheet units. */
+const NAME_GLOW = 4;
 
 function context(canvas: CanvasLike): RenderCtx {
   const ctx = canvas.getContext("2d");
@@ -85,7 +89,18 @@ export function renderScene(
   };
 
   if (plate === "lettering") {
-    const lettering = kept(["fade", "letters", "furniture"]);
+    const lettering = kept(["fade"]);
+    // A painting has no pale paper under a name, so each gets a soft light of the paper's colour. Twice, which
+    // also firms up the names the drawn sheet letters thinly (seas, realms).
+    const names = kept(["letters"]);
+    const under = context(lettering);
+    under.setTransform(1, 0, 0, 1, 0, 0);
+    under.shadowColor = `rgb(${scene.paper.join(" ")})`;
+    under.shadowBlur = NAME_GLOW * ratio;
+    for (let pass = 0; pass < 2; pass++) under.drawImage(names as unknown as CanvasImageSource, 0, 0);
+    under.shadowBlur = 0;
+    under.shadowColor = "transparent";
+    paint(lettering, ["furniture"]);
     onDrawn?.("letters");
     return lettering;
   }

@@ -266,6 +266,8 @@ export interface InkScene {
   layers: Record<LayerId, Op[]>;
   images: { ground?: RasterImage; fade: RasterImage; grain: RasterImage; granulation?: RasterImage };
   placed: PlacedLabel[];
+  /** The colour of the sheet's paper in this mood: the lettering plate lights its names with it. */
+  paper: Rgb;
   dropped: string[];
   /** The names that found room, as lettered: what the picture says (#1460). */
   printed: string[];

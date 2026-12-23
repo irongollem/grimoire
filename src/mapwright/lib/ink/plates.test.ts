@@ -95,6 +95,7 @@ describe("what a plate composes", () => {
     layers,
     images: { fade: picture, ground: { ...picture, cols: 3, rgba: new Uint8ClampedArray(24) }, granulation: { ...picture, cols: 4, rgba: new Uint8ClampedArray(32) }, grain: { ...picture, cols: 5, rgba: new Uint8ClampedArray(40) } },
     placed: [],
+    paper: [240, 230, 210],
     dropped: [],
     printed: [],
     counts: { buildings: 0, standing: 0, ops: 0 },
@@ -108,7 +109,8 @@ describe("what a plate composes", () => {
 
   it("is the edge, the names and the furniture for lettering (bug: grain or pins on top of the painting)", () => {
     const { drawn, cache } = played("lettering");
-    expect(drawn).toEqual([2, 3, 4]);
+    // The edge, then the names' own canvas twice (their light builds up), then the furniture.
+    expect(drawn).toEqual([2, 100, 100, 4]);
     expect(cache).toEqual({ base: null, ink: null });
   });
 

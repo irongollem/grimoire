@@ -171,6 +171,7 @@ export function buildScene(input: SceneInput): InkScene {
       granulation: parts.base && paint.granulation ? granulationTile(seed, mood) : undefined,
     },
     placed: lettering.placed,
+    paper: hand.paperRgb,
     dropped: lettering.dropped,
     printed: lettered ? lettering.placed.map((label) => label.text) : [],
     counts: {
