@@ -54,12 +54,53 @@ export const PRESET_PROMPTS: Record<string, string> = {
     "woodcut print on aged paper, bold black ink lines, cross-hatching for shadows and depth, stark limited ink palette, 15th century cartographic broadside style",
 };
 
+/** A rolled Mapwright map, painted over its bare sheet. Absent means a Cartographer site map. */
+export type MapPaintSubject = "town" | "land";
+
+/**
+ * Said first. A rolled map's pins sit on the drawn geography, so it has to stay
+ * where it was. A town or land has no rooms or furniture, so none of the site rules apply.
+ */
+const KEEP_GROUND =
+  "Repaint this top-down map without changing its layout: every coast, river, lake, road, street, wall, bridge and building stays exactly where the input image draws it, at the same size and position. Add none and remove none. Keep a straight-down view, never isometric or in perspective, and paint all the way to every edge.";
+
+// The app draws the names and the sheet's furniture back on afterwards. No
+// signature line either: decision 2 of the Mapwright paint finish.
+const NO_LETTERS =
+  "Do not put any text, letters, numbers, labels, title, banner, compass, scale bar, border, frame, signature or logo anywhere in the picture.";
+
+/** For every look, the DM's own words included: maps are hand drawn, never a diagram. */
+const HAND_PAINTED =
+  "Keep it hand painted and true to nature, with irregular organic shapes and textures, never a schematic, diagram or flat vector graphic.";
+
+// Style words only, as for PRESET_PROMPTS below. The client reads the ids and labels through @edge-shared.
+export const MAP_PAINT_LOOKS = [
+  { id: "painted", label: "Painted", style: "hand-painted gouache map, natural colours, true to nature" },
+  { id: "watercolour", label: "Watercolour", style: "hand-painted watercolour map, soft washes on textured paper" },
+  { id: "chart", label: "Old chart", style: "aged antique chart, hand-drawn ink line with muted washes on old paper" },
+] as const;
+
+export type MapPaintLookId = (typeof MAP_PAINT_LOOKS)[number]["id"];
+
+function buildPaintPrompt(lookId: string, mapName: string, suffix: string | null | undefined): string {
+  const look = MAP_PAINT_LOOKS.find((l) => l.id === lookId) ?? MAP_PAINT_LOOKS[0];
+  const parts = [KEEP_GROUND, NO_LETTERS, HAND_PAINTED];
+  if (mapName.trim()) parts.push(`The place: ${mapName.trim()}.`);
+  parts.push(`Style: ${look.style}.`);
+  if (suffix?.trim()) parts.push(suffix.trim());
+  parts.push(NO_GRID);
+  return parts.join(" ");
+}
+
 export function buildMapStylePrompt(
   presetId: string,
   mapName: string,
   mapDescription: string | null | undefined,
   suffix: string | null | undefined,
+  subject?: MapPaintSubject,
 ): string {
+  // A town or land takes a MAP_PAINT_LOOKS id as its preset, and no description.
+  if (subject) return buildPaintPrompt(presetId, mapName, suffix);
   const preset = PRESET_PROMPTS[presetId] ? presetId : "playable";
   const parts: string[] = [];
   if (preset !== "isometric") parts.push(KEEP_LAYOUT, INTERPRET_PROPS);
