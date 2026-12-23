@@ -10,12 +10,17 @@ import { fontsFor } from "@/mapwright/lib/ink/fonts";
 import { proceduralFurniture } from "@/mapwright/lib/ink/furniture";
 import { fadeMask, grainTile, granulationTile, paperOps } from "@/mapwright/lib/ink/groundWash";
 import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
+import { fortOps, hatchOps } from "@/mapwright/lib/ink/land/landHistory";
+import { landHarmOf } from "@/mapwright/lib/ink/land/landHarm";
+import { ashGround, floodWater } from "@/mapwright/lib/ink/land/landHarmDraw";
 import { dryDraw, lakeOps, lakesAsLand, outOfLakes } from "@/mapwright/lib/ink/land/landLakes";
 import { LAND_CELL, landGroundWash } from "@/mapwright/lib/ink/land/landGroundWash";
 import { landLabelOps } from "@/mapwright/lib/ink/land/landLabelKit";
 import { landLabels, landRoads, landSettlements, landStamps } from "@/mapwright/lib/ink/land/landHooks";
+import { placeForts, settlementBoxes } from "@/mapwright/lib/ink/land/landSettlements";
 import { borderOps, coastOps, riverOps } from "@/mapwright/lib/ink/land/landLines";
-import type { LandDraw, LandSceneInput } from "@/mapwright/lib/ink/land/landTypes";
+import { drawSunkWoods } from "@/mapwright/lib/ink/land/landTrees";
+import { looksBack, type LandDraw, type LandSceneInput } from "@/mapwright/lib/ink/land/landTypes";
 import { moodSpec } from "@/mapwright/lib/ink/moods";
 import { createOpList } from "@/mapwright/lib/ink/opList";
 import { PAINT_SPECS } from "@/mapwright/lib/ink/paints";
@@ -26,6 +31,7 @@ import type { Box, InkScene, OpSink } from "@/mapwright/lib/ink/types";
 import { penModel } from "@/mapwright/lib/ink/land/penSpacing";
 import { contourLines, smoothLine } from "@/mapwright/lib/land/coast";
 import { drawnGrid } from "@/mapwright/lib/land/drawnGrid";
+import { realmEra } from "@/mapwright/lib/land/eras";
 import { regionModel } from "@/mapwright/lib/land/regionShape";
 import type { LandGrid } from "@/mapwright/public/land";
 import type { View } from "@/mapwright/public/types";
@@ -65,6 +71,7 @@ export function landDrawOf(input: LandSceneInput): LandDraw {
     coast: outOfLakes(coast, drawn.lakes),
     shoals: drawn.shoals.map((lines) => outOfLakes(lines, drawn.lakes)),
     growth,
+    era: realmEra(input.model, growth),
     detail: input.detail,
     view,
     sheet,
@@ -72,6 +79,7 @@ export function landDrawOf(input: LandSceneInput): LandDraw {
     mood,
     paint: PAINT_SPECS[options.paint],
     options,
+    harm: landHarmOf(input.model, options.decline, options.cause),
     fonts: fontsFor(options.hand, options.culture),
     measure,
     pen: parts.ink ? createPen(hand, sheet) : nullPen,
@@ -81,7 +89,7 @@ export function landDrawOf(input: LandSceneInput): LandDraw {
 }
 
 export function buildLandScene(input: LandSceneInput): InkScene {
-  const { growth, size, seed, options, measure } = input;
+  const { size, seed, options, measure } = input;
   const parts = input.parts ?? { base: true, ink: true };
   const draw = landDrawOf(input);
   const { model, sheet, mood, hand, paint, fonts, grid } = draw;
@@ -95,6 +103,21 @@ export function buildLandScene(input: LandSceneInput): InkScene {
     },
   };
 
+  // The lettering is laid first, though it is drawn last: the hatch keeps off the letters, and the forts give way to them.
+  const obstacles: Box[] = [];
+  let plan: unknown = null;
+  if (options.furniture) {
+    const name = options.title.name ?? model.name;
+    const laid = proceduralFurniture.layout(sheet, { name, band: "land", souls: 0, decline: options.decline, cause: options.cause, dateLine: options.title.dateLine, sentence: options.title.sentence }, options.units, fonts, measure);
+    obstacles.push(...laid.boxes);
+    plan = laid.plan;
+  }
+  // Pins follow the furniture's layout, so a name plate can keep clear of the title, the scale bar and the compass.
+  const placed = options.pins.map((pin) => ({ pin, x: sheet.x(pin.x), y: sheet.y(pin.y) }));
+  const pinned: Parameters<OpSink["push"]>[] = [];
+  obstacles.unshift(...proceduralFurniture.pins({ push: (layer, op) => pinned.push([layer, op]) }, placed, obstacles, size, fonts, measure, mood.tones));
+  const lettering = options.labels ? landLabels(draw, obstacles) : { placed: [], dropped: [], forts: placeForts(draw, [...obstacles, ...settlementBoxes(draw)]) };
+
   paperOps(sink, sheet, mood);
   if (parts.base && paint.ground) {
     sink.push("ground", { t: "image", image: "ground", tile: false, alpha: 1 });
@@ -102,30 +125,32 @@ export function buildLandScene(input: LandSceneInput): InkScene {
   }
   lakeOps(draw, sink);
   coastOps(draw, sink);
+  ashGround(draw, sink);
   landStamps(dryDraw(draw), sink);
-  riverOps(draw, sink);
+  // A flood lies over the roads and borders, which ghost through it, and the rivers that feed it run on top.
+  const flooded = draw.harm?.cause === "flood";
+  if (!flooded) riverOps(draw, sink);
+  // The hatch lies under the border's own line, and under a flood with it. It and the forts hold to the zoning themselves.
+  hatchOps(draw, sink, lettering.placed.flatMap((label) => label.boxes));
   if (options.zoning !== "off") borderOps(draw, sink);
   landRoads(draw, sink);
-  landSettlements(draw, sink);
-
-  const obstacles: Box[] = [];
-  let plan: unknown = null;
-  if (options.furniture) {
-    const name = options.title.name ?? model.name;
-    const laid = proceduralFurniture.layout(sheet, { name, band: "land", souls: 0, dateLine: options.title.dateLine, sentence: options.title.sentence }, options.units, fonts, measure);
-    obstacles.push(...laid.boxes);
-    plan = laid.plan;
+  if (flooded) {
+    floodWater(draw, sink);
+    drawSunkWoods(draw, sink);
+    riverOps(draw, sink);
   }
-  // Pins follow the furniture's layout, so a name plate can keep clear of the title, the scale bar and the compass.
-  const placed = options.pins.map((pin) => ({ pin, x: sheet.x(pin.x), y: sheet.y(pin.y) }));
-  obstacles.unshift(...proceduralFurniture.pins(sink, placed, obstacles, size, fonts, measure, mood.tones));
-  const lettering = options.labels ? landLabels(draw, obstacles) : { placed: [], dropped: [] };
+  landSettlements(draw, sink);
+  fortOps(draw, sink, lettering.forts);
+
+  for (const [layer, op] of pinned) sink.push(layer, op);
   // The halos cut the linework, so this follows everything else on the ink layer.
-  landLabelOps(lettering.placed, sink, hand.paperRgb);
+  const lettered = input.lettered !== false;
+  if (lettered) landLabelOps(lettering.placed, sink, hand.paperRgb);
   if (options.furniture) proceduralFurniture.draw(sink, plan, hand, draw.pen, mood.tones.rubric, paint.ground ? mood.pigment("green") : null);
 
-  const realms = new Set(model.realms.filter((realm) => realm.born <= growth).map((realm) => realm.id));
-  const ground = parts.base ? landGroundWash({ cell: input.quality === "draft" ? LAND_CELL * 2 : LAND_CELL, grid: lakesAsLand(grid, model.lakes), base: model.grid, realms, zoning: options.zoning, sheet, paint, mood }) : null;
+  const { era } = draw;
+  const realms = new Set(era.realms.map((realm) => realm.id));
+  const ground = parts.base ? landGroundWash({ cell: input.quality === "draft" ? LAND_CELL * 2 : LAND_CELL, grid: lakesAsLand(grid, model.lakes), base: model.grid, realm: era.realm, edge: era.edge, tone: era.tone, past: looksBack(draw), realms, zoning: options.zoning, sheet, paint, mood }) : null;
   return {
     width: size.width,
     height: size.height,
@@ -137,8 +162,10 @@ export function buildLandScene(input: LandSceneInput): InkScene {
       granulation: parts.base && paint.granulation ? granulationTile(seed, mood) : undefined,
     },
     placed: lettering.placed,
+    paper: hand.paperRgb,
+    water: mood.tones.water,
     dropped: lettering.dropped,
-    printed: lettering.placed.map((label) => label.text),
+    printed: lettered ? lettering.placed.map((label) => label.text) : [],
     counts: { buildings: 0, standing: 0, ops: LAYERS.reduce((count, layer) => count + list.layers[layer].length, 0) },
   };
 }

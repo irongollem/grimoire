@@ -70,7 +70,9 @@ export function useImageUpload(
   const key = resolveBucketKey(bucket);
 
   async function upload(file: File): Promise<string | null> {
-    if (!auth.user) {
+    // Read before the conversion: an account switch during it must not file this under the next account.
+    const userId = auth.user?.id;
+    if (!userId) {
       uploadError.value = "Not signed in";
       return null;
     }
@@ -81,10 +83,10 @@ export function useImageUpload(
       const cfg = BUCKETS[key];
       const folderPrefix = toValue(options.folderPrefix);
       const url = cfg.generateVariants
-        ? await uploadWithVariants({ bucket: key, userId: auth.user.id, blob: webpFile, folderPrefix })
+        ? await uploadWithVariants({ bucket: key, userId, blob: webpFile, folderPrefix })
         : await uploadToBucket({
             bucket: key,
-            userId: auth.user.id,
+            userId,
             blob: webpFile,
             contentType: webpFile.type,
             path: folderPrefix ? `${folderPrefix}/${crypto.randomUUID()}.webp` : undefined,

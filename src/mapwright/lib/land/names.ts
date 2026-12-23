@@ -43,6 +43,7 @@ const ST = {
   place: stage("land.name.place"),
   realm: stage("land.name.realm"),
   lake: stage("land.name.lake"),
+  fort: stage("land.name.fort"),
 };
 
 function pick<T>(list: readonly T[], seed: Seed, st: StageKey, x: number, y: number, extra: number): T {
@@ -169,5 +170,17 @@ export function realmName(seed: Seed, index: number, taken: Set<string>): string
       return `${title}${pick(STEMS, seed, ST.realm, index, 2, draw)}${ending}`;
     },
     "The Realm",
+  );
+}
+
+/** A border fort: "Fort Ashford", "Harwick Watch", "Fenholt Keep". */
+export function fortName(seed: Seed, x: number, y: number, taken: Set<string>): string {
+  return freshName(
+    taken,
+    (draw) => {
+      const whole = pick(STEMS, seed, ST.fort, x, y, draw) + pick(ENDINGS, seed, ST.fort, x, y, 100 + draw);
+      return [`Fort ${whole}`, `${whole} Watch`, `${whole} Keep`][randInt(seed, ST.fort, x, y, 3, 200 + draw)];
+    },
+    "The Old Fort",
   );
 }

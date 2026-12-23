@@ -41,9 +41,11 @@ export function usePlacePicture(place: MaybeRefOrGetter<PictureHost>) {
     return run(async () => {
       const current = toValue(place);
       // The database drops a rolled map's recipe with its picture, so say so before it goes.
-      if (parseMapRecipe(current.map_recipe)) {
+      const rolled = parseMapRecipe(current.map_recipe);
+      if (rolled) {
+        const paid = rolled.painted ? " The painting goes too, and it was paid for." : "";
         const ok = await confirm(
-          "Replace this picture? The rolled map's settings go with it, so the map can no longer be changed.",
+          `Replace this picture? The rolled map's settings go with it, so the map can no longer be changed.${paid}`,
           { confirmLabel: "Replace", danger: true },
         );
         if (!ok) return;
@@ -67,7 +69,9 @@ export function usePlacePicture(place: MaybeRefOrGetter<PictureHost>) {
   function removePicture(): Promise<void> {
     return run(async () => {
       const current = toValue(place);
-      const settings = parseMapRecipe(current.map_recipe) ? " So do the rolled map's settings." : "";
+      const rolled = parseMapRecipe(current.map_recipe);
+      const paid = rolled?.painted ? " The painting was paid for." : "";
+      const settings = rolled ? ` So do the rolled map's settings.${paid}` : "";
       const ok = await confirm(`Remove this picture? Its grid goes with it.${settings}`, { confirmLabel: "Remove", danger: true });
       if (!ok) return;
       await update.mutateAsync({ id: current.id, update: { map_url: null, grid_calibration: null, map_motion: null } });

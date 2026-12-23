@@ -8,6 +8,7 @@
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
+import { charOf } from "@/mapwright/lib/ink/land/landHarmDraw";
 import { clearedByRegion } from "@/mapwright/lib/ink/land/landFarmland";
 import { CANVAS_UNIT, clearingOf, fieldOf, spotsOf, tierAt, type LevelRule, type Spot } from "@/mapwright/lib/ink/land/landStampKit";
 import type { LandDraw } from "@/mapwright/lib/ink/land/landTypes";
@@ -93,6 +94,11 @@ export interface Tree {
   h2: number;
   mx: number;
   my: number;
+  /** Fire took it: a black stake with no crown, or a trunk lying where it fell. */
+  burnt?: boolean;
+  down?: boolean;
+  /** Flood water stands round it: drawn over the water (`drawSunkWoods`), not with the dry woods. */
+  sunk?: boolean;
 }
 
 export interface TreeRow {
@@ -156,9 +162,10 @@ export function placeTrees(draw: LandDraw): TreeRow[] {
     if (field.warmth() < 0.2 || field.biome() === 5 || field.ridge() > 0.18 || cleared(spot.x, spot.y)) continue;
     trees.push(tree(draw, spot, (1.5 + spot.h2 * 0.9) * spot.grow, "broad", field.warmth() > 0.68, true));
   }
-  trees.sort((a, b) => a.y - b.y);
+  const stood = harmed(draw, trees);
+  stood.sort((a, b) => a.y - b.y);
   const rows: TreeRow[] = [];
-  for (const t of trees) {
+  for (const t of stood) {
     const row = Math.floor(t.y / ROW);
     const last = rows[rows.length - 1];
     if (last && last.row === row) last.trees.push(t);
@@ -166,6 +173,51 @@ export function placeTrees(draw: LandDraw): TreeRow[] {
   }
   placed.set(draw, rows);
   return rows;
+}
+
+/** Of a burn long gone by, the share of its trees that have come back, small. */
+const REGROWN = 0.45;
+
+/** Water deeper than this share of the flood's level leaves no crown above it. */
+const DROWNED_DEEP = 0.75;
+
+/**
+ * The trees as fire or flood left them: stakes where it burned; in flood water the shallow woods stand in it, fewer
+ * of them, and none where it is deep.
+ */
+function harmed(draw: LandDraw, trees: Tree[]): Tree[] {
+  const { harm } = draw;
+  if (!harm) return trees;
+  if (harm.cause === "flood") {
+    return trees.flatMap((t) => {
+      const depth = harm.depth(t.mx, t.my);
+      if (depth <= 0) return [t];
+      return depth < DROWNED_DEEP * harm.level && t.h2 < 0.55 ? [{ ...t, sunk: true }] : [];
+    });
+  }
+  return trees.map((t) => {
+    if (!harm.burned(t.mx, t.my)) return t;
+    if (harm.decline === "abandoned" && t.h2 < REGROWN) return { ...t, z: t.z * 0.65 };
+    // Some have fallen since: the ash shows between those that stand.
+    return { ...t, burnt: true, down: harm.decline !== "waning" && t.h1 > 0.7 };
+  });
+}
+
+/** A burned trunk with two bare limbs, leaning a little its own way. */
+function stake(draw: LandDraw, t: Tree): void {
+  const { x, y, z } = t;
+  const lean = (t.h1 - 0.5) * z * 0.7;
+  const top = y - z * (1.5 + 0.8 * t.h2);
+  const key = keyAt(t.mx, t.my, 80);
+  const rgb = charOf(draw);
+  if (t.down) {
+    draw.pen.line([x - z * 0.7, y + lean, x + z * 0.8, y + z * 0.3], false, { id: "stake:fallen", weight: 0, rgb, alpha: 0.75, key });
+    return;
+  }
+  draw.pen.line([x, y + z * 0.4, x + lean, top], false, { id: "stake", weight: t.h1 < 0.3 ? 1 : 0, rgb, alpha: 0.9, key });
+  const fork = y - z * 0.6;
+  draw.pen.line([x + lean * 0.5, fork, x + lean * 0.5 - z * 0.55, fork - z * 0.6], false, { id: "stake:limb", weight: 0, rgb, alpha: 0.85, key: key + 1 });
+  if (t.h2 < 0.6) draw.pen.line([x + lean * 0.8, fork - z * 0.35, x + lean * 0.8 + z * 0.5, fork - z * 0.85], false, { id: "stake:limb", weight: 0, rgb, alpha: 0.85, key: key + 2 });
 }
 
 function tree(draw: LandDraw, spot: Spot, z: number, kind: Kind, hot: boolean, lone: boolean): Tree {
@@ -214,6 +266,11 @@ export function drawTreeRow(draw: LandDraw, sink: OpSink, row: TreeRow): void {
   const washes = new Map<string, { rgb: Rgb; polys: number[][] }>();
   const knock: number[][] = [];
   for (const t of row.trees) {
+    if (t.sunk) continue;
+    if (t.burnt) {
+      stake(draw, t);
+      continue;
+    }
     const shape = crownShape(draw, t);
     knock.push(shape.fill);
     if (paint.fills === "colour") {
@@ -239,8 +296,41 @@ export function woodMass(draw: LandDraw, sink: OpSink): void {
   if (draw.paint.fills !== "colour") return;
   const rows = placeTrees(draw);
   const discs: number[] = [];
-  for (const { trees } of rows) for (const t of trees) if (!t.lone) discs.push(t.x, t.y, Math.min(t.z, MOST_SIZE * 0.62) * 2.3);
+  for (const { trees } of rows) for (const t of trees) if (!t.lone && !t.burnt && !t.sunk) discs.push(t.x, t.y, Math.min(t.z, MOST_SIZE * 0.62) * 2.3);
   if (discs.length === 0) return;
   const { season, light } = draw.mood.mood;
   sink.push("wash", { t: "discs", xyr: Float32Array.from(discs), rgb: graded(light, greened(season, [108, 146, 82])), alpha: 0.22 });
+}
+
+/** The upper half of a round crown, left to right, as directions. */
+const DOME = Array.from({ length: 7 }, (_, i) => direction(Math.PI + (i / 6) * Math.PI));
+
+/** Woods standing in the flood: the top of each crown (a fir's point) over its own short water line. */
+export function drawSunkWoods(draw: LandDraw, sink: OpSink): void {
+  if (draw.harm?.cause !== "flood") return;
+  const { pen, paint, mood } = draw;
+  const washes = new Map<string, { rgb: Rgb; polys: number[][] }>();
+  const knock: number[][] = [];
+  for (const row of placeTrees(draw)) {
+    for (const t of row.trees) {
+      if (!t.sunk) continue;
+      const r = t.z * 0.95;
+      const { x, y } = t;
+      const top = t.kind === "fir" ? [x - r * 0.72, y, x, y - r * 1.5, x + r * 0.72, y] : DOME.flatMap(([c, s]) => [x + c * r, y + s * r]);
+      knock.push(top);
+      if (paint.fills === "colour") {
+        const rgb = crownRgb(draw, t);
+        const id = `${rgb[0]},${rgb[1]},${rgb[2]}`;
+        const held = washes.get(id) ?? { rgb, polys: [] };
+        held.polys.push(top);
+        washes.set(id, held);
+      }
+      const key = keyAt(t.mx, t.my, 82);
+      pen.line(top, false, { id: "tree:sunk", weight: 0, rgb: mood.greenInk, alpha: 0.9, key });
+      pen.line([x - r * 1.5, y + 0.6, x - r * 0.5, y, x + r * 0.5, y + 0.9, x + r * 1.5, y + 0.2], false, { id: "flood:foot", weight: 0, rgb: mood.waterInk, alpha: 0.85, key: key + 1 });
+    }
+  }
+  sink.push("ink", { t: "fill", shape: shapeOf(knock, true), rgb: mood.greenInk, alpha: 1, erase: true });
+  for (const { rgb, polys } of washes.values()) sink.push("wash", { t: "fill", shape: shapeOf(polys, true), rgb, alpha: 0.9 });
+  pen.flush(sink, "ink");
 }

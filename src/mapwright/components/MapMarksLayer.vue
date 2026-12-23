@@ -48,6 +48,21 @@
         stroke-linejoin="round"
         vector-effect="non-scaling-stroke"
       />
+      <template v-if="locks?.on.value">
+        <g v-for="hold in held" :key="hold.id" :data-held="hold.id">
+          <polyline
+            v-for="(line, index) in hold.lines"
+            :key="index"
+            :points="pointList(line)"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            vector-effect="non-scaling-stroke"
+          />
+        </g>
+      </template>
       <polyline
         v-if="draft"
         data-testid="lock-draft"
@@ -119,33 +134,35 @@
 
 <script setup lang="ts">
 /**
- * The DM's locks (on a town) and child-place pins over the rolled map (#1456), on their own glass pane. They are drawn here
+ * The DM's locks and child-place pins over the rolled map (#1456), on their own glass pane. They are drawn here
  * only: the kept picture carries neither, and the Atlas lays its own pins over it. The pane takes the pointer
  * while the lock or places tool is out.
  */
 import { computed, useTemplateRef, watch } from "vue";
-import type { MapLocks } from "@/mapwright/composables/useMapLocks";
+import type { MapLocks, RingLock } from "@/mapwright/composables/useMapLocks";
 import type { PlacePins } from "@/mapwright/composables/usePlacePins";
 import { useSheetPointer } from "@/mapwright/composables/useSheetPointer";
 import { sheetViewBox } from "@/mapwright/lib/brush/sheetPoint";
 import { labelSize, layoutPinLabels } from "@/mapwright/lib/place/pinLabels";
 import { PIN_RADIUS } from "@/mapwright/lib/place/pins";
-import type { TownLock } from "@/mapwright/public/town";
 import type { Point, View } from "@/mapwright/public/types";
 
 const {
   locks,
   pins,
   lockList = [],
+  held = [],
   canvas,
   view,
   disabled = false,
   outline = [],
 } = defineProps<{
-  /** A map with no locks (a land) leaves both out. */
+  /** A map with no locks leaves both out. */
   locks?: MapLocks;
   pins: PlacePins;
-  lockList?: readonly TownLock[];
+  lockList?: readonly RingLock[];
+  /** A land's held stretches of border, shown while the Lock is in hand: the whole of what each ring holds. */
+  held?: readonly { id: string; lines: Point[][] }[];
   canvas: HTMLCanvasElement | null;
   view: View;
   disabled?: boolean;

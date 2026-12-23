@@ -26,6 +26,7 @@ import {
 } from "@/mapwright/public/ink";
 import {
   DEFAULT_BROKEN,
+  DEFAULT_CONTESTED,
   DEFAULT_GROWTH,
   DEFAULT_LAND_CLIMATE,
   DEFAULT_LANDMASS,
@@ -37,15 +38,19 @@ import {
   DEFAULT_ZONING,
   LAND_PIN_KINDS,
   LAND_SHEET,
+  MAX_HOLD_CORNERS,
+  MAX_HOLDS,
   MAX_REALMS,
   MIN_REALMS,
   ZONINGS,
   type LandEdit,
+  type LandHold,
   type LandRecipe,
   type Zoning,
 } from "@/mapwright/public/land";
 import { isNumber, isText } from "@/mapwright/public/lockShape";
 import { parsePrinted } from "@/mapwright/public/nameKey";
+import { parsePainted, type Painted } from "@/mapwright/public/paintedShape";
 import {
   MAX_PATHS,
   MAX_PATH_POINTS,
@@ -72,6 +77,8 @@ export interface LandMapRecipe {
   printed?: string[];
   /** A snapshot: the view the kept picture was drawn with, as on a town. */
   keptView?: View;
+  /** A snapshot: the AI painting on the kept picture, as on a town. */
+  painted?: Painted;
 }
 
 const MAX_SEED = 4_294_967_295;
@@ -175,6 +182,35 @@ function parseEdits(raw: unknown): LandEdit[] {
   return edits;
 }
 
+/** How many entries of `holds` are looked at: past this a list is noise, not a DM's work. */
+const MAX_HOLDS_READ = 200;
+
+/** A held stretch worth keeping: a text id and a ring of 3 to `MAX_HOLD_CORNERS` points on or near the sheet. */
+export function isLandHold(v: unknown): v is LandHold {
+  return (
+    isObject(v) &&
+    isText(v.id) &&
+    Array.isArray(v.ring) &&
+    v.ring.length >= 3 &&
+    v.ring.length <= MAX_HOLD_CORNERS &&
+    v.ring.every(isLandPoint)
+  );
+}
+
+/** The first of each id, at most `MAX_HOLDS`, copied field by field. Anything else drops the entry, never the recipe. */
+function parseHolds(raw: unknown): LandHold[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const holds: LandHold[] = [];
+  for (const entry of raw.slice(0, MAX_HOLDS_READ)) {
+    if (holds.length >= MAX_HOLDS) break;
+    if (!isLandHold(entry) || seen.has(entry.id)) continue;
+    seen.add(entry.id);
+    holds.push({ id: entry.id, ring: entry.ring.map(([x, y]): Point => [x, y]) });
+  }
+  return holds;
+}
+
 function parseMood(raw: unknown): Mood {
   const m = isObject(raw) ? raw : {};
   return {
@@ -199,10 +235,12 @@ export function parseLandMapRecipe(raw: unknown): LandMapRecipe | null {
   const climate = isObject(land.climate) ? land.climate : {};
   const keptView = parseView(raw.keptView);
   const printed = parsePrinted(raw.printed);
+  const painted = parsePainted(raw.painted);
   return {
     maker: "land",
     ...(printed && { printed }),
     ...(keptView && { keptView }),
+    ...(painted && { painted }),
     hand: isOneOf(raw.hand, PICKED_HANDS) ? raw.hand : DEFAULT_HAND,
     paint: isOneOf(raw.paint, PAINTS) ? raw.paint : "watercolour",
     mood: parseMood(raw.mood),
@@ -226,6 +264,8 @@ export function parseLandMapRecipe(raw: unknown): LandMapRecipe | null {
       wet: unit(land.wet, DEFAULT_WET),
       wooded: unit(land.wooded, DEFAULT_WOODED),
       realms: isNumber(land.realms) ? clamp(Math.round(land.realms), MIN_REALMS, MAX_REALMS) : DEFAULT_REALMS,
+      contested: unit(land.contested, DEFAULT_CONTESTED),
+      holds: parseHolds(land.holds),
       edits: parseEdits(land.edits),
     },
   };

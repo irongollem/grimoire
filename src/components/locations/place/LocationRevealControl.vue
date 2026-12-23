@@ -40,6 +40,7 @@ import { useUpdateLocation } from "@/composables/locations/useLocations";
 import { audienceRevealAdapter } from "@/lib/reveal";
 import type { RevealForm } from "@/lib/reveal";
 import { hasAnyMapLayer } from "@/lib/locations/mapStack";
+import { parseWindow } from "@/mapwright/public/window";
 import { STORE_LOCATION_TYPES } from "@/types/location.types";
 import type { AudienceValue } from "@/types/audience.types";
 import type { Location } from "@/types/location.types";
@@ -96,7 +97,8 @@ const shareOptions = computed(() => {
     { key: "is_description_shared", label: "Full description" },
     { key: "is_npcs_shared", label: "People here" },
   ];
-  if (hasAnyMapLayer(location) && !location.is_battle_map) {
+  // A window on an ancestor's map has no layer of its own.
+  if ((hasAnyMapLayer(location) || parseWindow(location.map_recipe)) && !location.is_battle_map) {
     options.push({ key: "is_map_shared", label: "Map" });
   }
   if (STORE_LOCATION_TYPES.has(location.location_type)) {

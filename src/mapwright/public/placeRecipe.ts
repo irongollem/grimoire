@@ -28,6 +28,7 @@ import { parseDrawn } from "@/mapwright/public/drawnShape";
 import { parseHouse } from "@/mapwright/public/houseShape";
 import { parseLandMapRecipe, type LandMapRecipe } from "@/mapwright/public/landRecipe";
 import { parsePrinted } from "@/mapwright/public/nameKey";
+import { parsePainted, type Painted } from "@/mapwright/public/paintedShape";
 import { parseWindow, type WindowRecipe } from "@/mapwright/public/windowRecipe";
 import { MAX_COORD, MAX_TEXT, isCoord, isLock, isNumber, isPoint, isText } from "@/mapwright/public/lockShape";
 import {
@@ -39,7 +40,7 @@ import {
   MAX_STROKES,
 } from "@/mapwright/public/strokeLimits";
 import { TOWN_PIN_KINDS, type TownLand, type TownRecipe, type TownSite } from "@/mapwright/public/town";
-import { TOWN_STROKES, type Pin, type Stroke, type View } from "@/mapwright/public/types";
+import { TOWN_SCARS, TOWN_STROKES, type PaintKind, type Pin, type Scar, type Stroke, type View } from "@/mapwright/public/types";
 import type { Location, LocationType } from "@/types/location.types";
 
 export interface TownMapRecipe {
@@ -80,6 +81,13 @@ export interface TownMapRecipe {
    * and a later generator may frame the same recipe differently.
    */
   keptView?: View;
+  /** A snapshot: the AI painting on the kept picture (`Painted`). Absent when the picture is the drawn map. */
+  painted?: Painted;
+  /**
+   * Quarters the DM painted burned or flooded (M3b): ink only, so they sit beside `town` and never in its strokes,
+   * and growing the town cannot see them. Absent when nothing is painted.
+   */
+  scars?: Scar[];
 }
 export type PlaceRecipe = TownMapRecipe;
 
@@ -123,11 +131,11 @@ function listOf<T>(v: unknown, is: (item: unknown) => item is T, max: number): T
 
 const isRadius = (v: unknown, max: number): v is number => isNumber(v) && v > 0 && v <= max;
 
-function isStroke(v: unknown): v is Stroke<TownRecipe["strokes"][number]["kind"]> {
+function isStroke<K extends PaintKind>(v: unknown, kinds: readonly K[]): v is Stroke<K> {
   return (
     isObject(v) &&
     isText(v.id) &&
-    isOneOf(v.kind, TOWN_STROKES) &&
+    isOneOf(v.kind, kinds) &&
     isRadius(v.radius, MAX_STROKE_RADIUS) &&
     Array.isArray(v.paths) &&
     v.paths.length <= MAX_PATHS &&
@@ -137,9 +145,9 @@ function isStroke(v: unknown): v is Stroke<TownRecipe["strokes"][number]["kind"]
 }
 
 /** Strokes in order until their points together reach the budget. */
-function parseStrokes(raw: unknown) {
+function parseStrokes<K extends PaintKind>(raw: unknown, kinds: readonly K[]): Stroke<K>[] {
   let left = MAX_RECIPE_STROKE_POINTS;
-  return listOf(raw, isStroke, MAX_STROKES).filter((stroke) => {
+  return listOf(raw, (v): v is Stroke<K> => isStroke(v, kinds), MAX_STROKES).filter((stroke) => {
     left -= stroke.paths.reduce((sum, path) => sum + path.length, 0);
     return left >= 0;
   });
@@ -244,10 +252,14 @@ export function parsePlaceRecipe(raw: unknown): PlaceRecipe | null {
   const drawn = parseDrawn(town.drawn);
   const keptView = parseView(raw.keptView);
   const printed = parsePrinted(raw.printed);
+  const painted = parsePainted(raw.painted);
+  // Copied for the same reason as the town.
+  const scars = Array.isArray(raw.scars) ? parseStrokes(JSON.parse(JSON.stringify(raw.scars)), TOWN_SCARS) : [];
   return {
     maker: "town",
     ...(printed && { printed }),
     ...(keptView && { keptView }),
+    ...(painted && { painted }),
     ...(raw.handoff === "loose" && { handoff: "loose" as const }),
     hand: isOneOf(raw.hand, PICKED_HANDS) ? raw.hand : DEFAULT_HAND,
     paint: isOneOf(raw.paint, PAINTS) ? raw.paint : DEFAULT_PAINT,
@@ -258,9 +270,10 @@ export function parsePlaceRecipe(raw: unknown): PlaceRecipe | null {
     ...(isYear(raw.founded) && { founded: raw.founded }),
     ...(isOneOf(raw.growth, GROWTHS) && { growth: raw.growth }),
     ...(isYear(raw.declineSince) && { declineSince: raw.declineSince }),
+    ...(scars.length > 0 && { scars }),
     town: {
       seed: clamp(Math.trunc(town.seed), 0, MAX_SEED),
-      strokes: parseStrokes(town.strokes),
+      strokes: parseStrokes(town.strokes, TOWN_STROKES),
       pins: parsePins(town.pins),
       population: isNumber(town.population) && town.population > 0 ? clamp(town.population, MIN_SOULS, MAX_SOULS) : DEFAULT_POPULATION,
       order: isNumber(town.order) ? clamp(town.order, 0, 1) : null,
@@ -294,13 +307,16 @@ export function storedRecipe<R extends MapRecipe>(recipe: R): R {
   return { ...recipe, town: Object.keys(rest).length > 0 ? { ...town, site: rest } : town };
 }
 
+/** A picture's file name, by which a stamp tells which picture it was made of. */
+export const pictureName = (url: string) => url.slice(url.lastIndexOf("/") + 1);
+
 /**
  * The recipe as a write of a new picture sends it. The database drops a recipe that does not change while `map_url`
  * does (`locations_drop_stale_map_recipe`), so whatever keeps it (Keep, a later AI finish, a move of the file to
  * another address) stamps it with the new picture's file name. A new render also passes the view it was drawn with.
  */
 export function stampRecipe<R extends MapRecipe>(recipe: R, pictureUrl: string, view?: View): R & { keptAs: string } {
-  return { ...storedRecipe(recipe), ...(view && { keptView: view }), keptAs: pictureUrl.slice(pictureUrl.lastIndexOf("/") + 1) };
+  return { ...storedRecipe(recipe), ...(view && { keptView: view }), keptAs: pictureName(pictureUrl) };
 }
 
 /** jsonb text is longer than JSON's by a space after each separator; this stays under the column's 1 MB check. */

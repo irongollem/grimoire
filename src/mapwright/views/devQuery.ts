@@ -27,6 +27,7 @@ import {
 } from "@/mapwright/public/ink";
 import {
   DEFAULT_BROKEN,
+  DEFAULT_CONTESTED,
   DEFAULT_GROWTH,
   DEFAULT_LAND_CLIMATE,
   DEFAULT_LANDMASS,
@@ -45,7 +46,8 @@ import {
   type Zoning,
 } from "@/mapwright/public/land";
 import { parseLandMapRecipe } from "@/mapwright/public/landRecipe";
-import type { LandStrokeKind, Pin, Stroke, View } from "@/mapwright/public/types";
+import { parsePlaceRecipe } from "@/mapwright/public/placeRecipe";
+import type { LandStrokeKind, Pin, Scar, Stroke, View } from "@/mapwright/public/types";
 
 export const GRIDS = ["hands", "sizes"] as const;
 export type Grid = (typeof GRIDS)[number];
@@ -98,13 +100,17 @@ export interface DevState {
   wooded: number;
   /** How many realms at most, MIN_REALMS..MAX_REALMS. */
   realms: number;
+  /** How fought over the borders were, 0..1; 0 (the default here) is no history. */
+  contested: number;
   strokes: Stroke<LandStrokeKind>[];
   pins: Pin<LandPinKind>[];
+  /** The town's painted burns and floods. */
+  scars: Scar[];
 }
 
 /** What only the town reads: left out of a land's address, as the land's settings are left out of a town's. */
-const TOWN_ONLY: readonly (keyof DevState)[] = ["pop", "order", "sprawl", "fort", "green", "grid"];
-const LAND_ONLY: readonly (keyof DevState)[] = ["landmass", "broken", "climate", "growth", "zoning", "settled", "rugged", "wet", "wooded", "realms", "strokes", "pins"];
+const TOWN_ONLY: readonly (keyof DevState)[] = ["pop", "order", "sprawl", "fort", "green", "grid", "scars"];
+const LAND_ONLY: readonly (keyof DevState)[] = ["landmass", "broken", "climate", "growth", "zoning", "settled", "rugged", "wet", "wooded", "realms", "contested", "strokes", "pins"];
 
 export const DEFAULT_STATE: DevState = {
   maker: "town",
@@ -138,8 +144,10 @@ export const DEFAULT_STATE: DevState = {
   wet: DEFAULT_WET,
   wooded: DEFAULT_WOODED,
   realms: DEFAULT_REALMS,
+  contested: DEFAULT_CONTESTED,
   strokes: [],
   pins: [],
+  scars: [],
 };
 
 export const POPULATION_PRESETS: readonly number[] = [90, 600, 2800, 7200, 20000, MAX_SOULS].filter(
@@ -213,6 +221,11 @@ function landPartsOf(strokes: unknown, pins: unknown) {
   return { strokes: kept?.strokes ?? [], pins: kept?.pins ?? [] };
 }
 
+/** The town recipe's own reader checks every shape and limit, as the land's does for its strokes. */
+function scarsOf(strokes: unknown[]): Scar[] {
+  return parsePlaceRecipe({ maker: "town", town: { seed: 0 }, scars: strokes })?.scars ?? [];
+}
+
 /** A JSON list of { kind, radius, paths }. */
 function strokesOf(value: QueryValue): unknown[] {
   try {
@@ -250,8 +263,10 @@ export function parseDevQuery(query: Record<string, QueryValue>): DevState {
     wet: unit(query.wet, d.wet),
     wooded: unit(query.wooded, d.wooded),
     realms: realmsOf(query.realms, d.realms),
+    contested: unit(query.contested, d.contested),
     strokes: parts.strokes,
     pins: parts.pins,
+    scars: scarsOf(strokesOf(query.scars)),
     seed: seed !== null && Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff ? seed : d.seed,
     pop: pop === null ? d.pop : Math.round(clamp(pop, MIN_SOULS, MAX_SOULS)),
     order: order === null ? null : clamp(order, 0, 1),
@@ -283,18 +298,20 @@ export function serialiseDevQuery(state: DevState): Record<string, string> {
   for (const key of Object.keys(DEFAULT_STATE) as (keyof DevState)[]) {
     const value = state[key];
     if (value === null || value === DEFAULT_STATE[key] || skipped.includes(key)) continue;
-    if (key === "climate" || key === "strokes" || key === "pins") continue;
+    if (key === "climate" || key === "strokes" || key === "pins" || key === "scars") continue;
     if (key === "view") {
       if (state.view) out.view = [state.view.cx, state.view.cy, state.view.width].join(",");
     } else out[key] = typeof value === "boolean" ? (value ? "1" : "0") : String(value);
   }
   // `cause` is absent from the defaults, so the walk above never meets it.
   if (state.cause) out.cause = state.cause;
+  const painted = (list: Stroke<LandStrokeKind>[] | Scar[]) => JSON.stringify(list.map(({ kind, radius, paths }) => ({ kind, radius, paths })));
+  if (state.maker === "town" && state.scars.length) out.scars = painted(state.scars);
   if (state.maker === "land") {
     const climate = climateText(state.climate);
     if (climate) out.climate = climate;
     if (state.strokes.length) {
-      out.strokes = JSON.stringify(state.strokes.map(({ kind, radius, paths }) => ({ kind, radius, paths })));
+      out.strokes = painted(state.strokes);
     }
     if (state.pins.length) out.pins = state.pins.map((pin) => `${pin.kind}:${pin.x}:${pin.y}`).join(";");
   }

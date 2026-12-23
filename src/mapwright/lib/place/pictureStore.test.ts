@@ -45,7 +45,9 @@ describe("window pictures kept on the device", () => {
 
   it("does not keep a picture whose drawing began before a sign-out", async () => {
     // Bug: a map still drawing when the DM signs out is written back after the clear, for the next account to see.
-    vi.stubGlobal("caches", { open: async () => cache, delete: async () => true });
+    // The grown towns' own entries are townStore.test.ts's.
+    const other = { match: async () => undefined, put: async () => {} };
+    vi.stubGlobal("caches", { open: async (name: string) => (name === "grimoire-mapwright-windows" ? cache : other), delete: async () => true });
     const ticket = pictureTicket();
     await forgetKeptPictures();
     await keepWith("window-a", picture(), ticket);

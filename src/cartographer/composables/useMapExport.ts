@@ -35,7 +35,7 @@
 // `useCampaignProviders().imageProvider` resolves the campaign's
 // `image_provider` to the shape its render actually needs: flexible OpenAI (any 1:3..3:1 aspect within a
 // 2560×1440 pixel budget) or Gemini (one of ten fixed aspect ratios).
-// `bake.ts`'s `fitStyleInputCanvas` does the actual fitting per shape; see its
+// `styleFit.ts`'s `fitStyleInputCanvas` does the actual fitting per shape; see its
 // doc for the full breakdown. Plain "openai" is always treated as flexible
 // here, since the client can't see which model the admin has actually
 // configured — `style-map/index.ts` re-validates against the resolved
@@ -163,7 +163,7 @@ export function useMapExport(opts: {
   /**
    * `resolvedImageProvider` is the provider style-map will actually run on (the
    * campaign's pick resolved against the admin's switches),
-   * used for the AI input's sizing (`bake.ts`'s `StyleImageProvider`) and for
+   * used for the AI input's sizing (`styleFit.ts`'s `StyleImageProvider`) and for
    * pricing below. It is null until provider_config loads, and the input
    * is never baked for a guessed shape: a Gemini render sent an OpenAI-sized
    * input is refused by style-map with a 400.

@@ -5,6 +5,8 @@ import { landOptions } from "@/mapwright/lib/ink/land/landSceneKit";
 import { fakeMeasurer } from "@/mapwright/lib/ink/opList";
 import type { CanvasLike } from "@/mapwright/lib/ink/render";
 import { recordingCanvases } from "@/mapwright/lib/ink/testCanvas";
+import { nearestOnPolyline } from "@/mapwright/lib/polyline";
+import { regionModel } from "@/mapwright/lib/land/regionShape";
 import { DETAIL_WIDTH } from "@/mapwright/lib/land/detailParams";
 import { landOf, rolledLand } from "@/mapwright/lib/land/landKit";
 import { DEFAULT_MOOD } from "@/mapwright/public/ink";
@@ -67,6 +69,21 @@ describe("the land half of the ink runner", () => {
     await run(job({ options: landOptions({ zoning: "filled" }) }));
     await run(job({ options: landOptions({ culture: "dwarven" }) }));
     expect(generateLand).toHaveBeenCalledTimes(1);
+  }, 30_000);
+
+  it("redraws the ground when the cause becomes fire or flood, and not for frost", async () => {
+    // Bug: Fire picked after the plain Ruined keeps the cached green ground and woods wash under black stakes.
+    const { run, latest } = harness();
+    const ruined = (cause?: "frost" | "fire" | "flood") => job({ options: landOptions({ decline: "ruined", cause }) });
+    await run(ruined());
+    const plain = latest().base;
+    await run(ruined("frost"));
+    expect(latest().base).toBe(plain);
+    await run(ruined("fire"));
+    const burned = latest().base;
+    expect(burned).not.toBe(plain);
+    await run(ruined("flood"));
+    expect(latest().base).not.toBe(burned);
   });
 
   it("makes the land again for a new seed, landmass, brokenness, climate, stroke or pin", async () => {
@@ -203,6 +220,82 @@ describe("the land half of the ink runner", () => {
     expect(kept.base.width).toBe(0);
     await expect(run(job())).rejects.toThrow("stopped");
     expect(generateLand).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the land runner and held stretches", () => {
+  /** A square of 12 km round the middle of a border of today. */
+  function ringOnBorder(recipe: LandRecipe) {
+    const model = landOf(recipe);
+    const line = model.borders[0].points;
+    const [x, y] = line[Math.floor(line.length / 2)];
+    const ring: [number, number][] = [
+      [x - 6000, y - 6000],
+      [x + 6000, y - 6000],
+      [x + 6000, y + 6000],
+      [x - 6000, y + 6000],
+    ];
+    return { model, ring };
+  }
+  const contested = () => rolledLand({ seed: 7, contested: 0.5 });
+
+  it("answers a hold job without drawing, found only where a border runs", async () => {
+    // Bug: the hold drawn like a picture (a second per ring), or a ring in open sea accepted as a held stretch.
+    const { run, generateLand, env } = harness();
+    generateLand.mockImplementation((recipe: LandRecipe) => landOf(recipe));
+    const drawn = vi.spyOn(env, "toBitmap");
+    const recipe = contested();
+    const { ring } = ringOnBorder(recipe);
+    const ask = (of: [number, number][]) => run({ ...job({ output: "hold", hold: { id: "h", ring: of } }), recipe });
+    const found = await ask(ring);
+    expect(found).toMatchObject({ hold: { found: true } });
+    const sea = await ask([
+      [-319_000, -225_000],
+      [-309_000, -225_000],
+      [-309_000, -215_000],
+    ]);
+    expect(sea).toMatchObject({ hold: { found: false } });
+    expect(drawn).not.toHaveBeenCalled();
+    expect(found.bitmap).toBeUndefined();
+  });
+
+  it("makes the land again for a changed contested or hold, and not for a year on a land with a history", async () => {
+    // Bug: a hold or the dial left out of the model's key, so the border still moves; or the year regenerating.
+    const { run, generateLand } = harness();
+    await run(job({}, { contested: 0.5 }));
+    await run(job({}, { contested: 0.5, growth: 0.3 }));
+    expect(generateLand).toHaveBeenCalledTimes(1);
+    await run(job({}, { contested: 0.6 }));
+    expect(generateLand).toHaveBeenCalledTimes(2);
+    await run(job({}, { contested: 0.6, holds: [{ id: "h", ring: [[0, 0], [9000, 0], [9000, 9000]] }] }));
+    expect(generateLand).toHaveBeenCalledTimes(3);
+  });
+
+  it("answers the stretches each hold holds, lying on the borders as drawn", async () => {
+    // Bug: the highlight laid on the lattice's line and not the warped one, kilometres off the border on screen.
+    const { run, generateLand } = harness();
+    generateLand.mockImplementation((recipe: LandRecipe) => landOf(recipe));
+    const recipe = contested();
+    const { ring } = ringOnBorder(recipe);
+    const held = { ...recipe, holds: [{ id: "h", ring }] };
+    const answer = await run({ ...job(), recipe: held });
+    expect(answer.held.map((h) => h.id)).toEqual(["h"]);
+    const points = answer.held[0].lines.flat();
+    expect(points.length).toBeGreaterThan(0);
+    const drawn = regionModel(landOf(held)).borders;
+    const off = points.map(([x, y]) => Math.min(...drawn.map((b) => nearestOnPolyline(b.points, x, y).distance)));
+    const mean = off.reduce((a, b) => a + b, 0) / off.length;
+    expect(mean).toBeLessThan(600);
+    expect((await run({ ...job({ quality: "draft" }), recipe: held })).held).toEqual([]);
+  });
+
+  it("answers nothing held for a land with no history", async () => {
+    // Bug: a hold on a quiet land throwing on a history that is not there.
+    const { run, generateLand } = harness();
+    generateLand.mockImplementation((recipe: LandRecipe) => landOf(recipe));
+    const recipe = rolledLand({ seed: 7 });
+    const { ring } = ringOnBorder(recipe);
+    expect((await run({ ...job(), recipe: { ...recipe, holds: [{ id: "h", ring }] } })).held).toEqual([]);
   });
 });
 

@@ -3,6 +3,8 @@
  * The woods are `inkWoods.ts`.
  */
 import { crownScale } from "@/mapwright/lib/ink/cultureBuildings";
+import { charInk, charredAt, charTree } from "@/mapwright/lib/ink/declineFire";
+import { wetAt } from "@/mapwright/lib/ink/declineFlood";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import type { Roofing } from "@/mapwright/lib/ink/inkRoofs";
 import { TREE_STRIDE } from "@/mapwright/lib/ink/townIndex";
@@ -29,6 +31,14 @@ export function inkTrees(roofing: Roofing, town: TownModel, sink: OpSink): void 
     // An orchard is kept: small round crowns, where a wild tree takes the hand's own shape.
     const orchard = kind === "orchard";
     const sr = r * k * (orchard ? ORCHARD_CROWN : 1) * crownScale(culture, sheet.seed, x, y);
+    if (roofing.input.harm) {
+      // An abandoned town's water has drowned its trees.
+      if (roofing.input.decline === "abandoned" && wetAt(roofing.input, x, y)) continue;
+      if (charredAt(roofing.input, x, y)) {
+        charTree(pen, sheet.x(x), sheet.y(y), Math.max(1.4, sr), hand.tree, keyAt(x, y, 7), charInk(mood));
+        continue;
+      }
+    }
     if (sr >= TINY_CROWN) {
       furniture.tree(pen, roofing.brush, sheet.x(x), sheet.y(y), sr, orchard ? "disc" : hand.tree, keyAt(x, y, 7), mood);
     } else {

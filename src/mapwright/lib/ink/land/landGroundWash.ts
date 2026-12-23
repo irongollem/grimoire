@@ -51,6 +51,8 @@ export const ZONE_TONES: readonly Rgb[] = [
   [140, 108, 150],
   // The fifth realm: a lichen green, as muted as the four before it.
   [118, 140, 88],
+  // A realm that is gone, in the years it lived: a slate blue, unlike any of today's five.
+  [92, 112, 156],
 ];
 /** How far in from a border or shore (base cells) a realm's colour reaches. */
 const ZONE_REACH = 7.5;
@@ -69,8 +71,15 @@ export interface LandWashInput {
   cell?: number;
   /** The fields the picture is made from: the base grid, or a finer window over the view. */
   grid: LandGrid;
-  /** The base grid: the realms and their edge live there only. */
+  /** The base grid: the lattice `realm` and `edge` are read on. */
   base: LandGrid;
+  /** Who holds each base node that year, and the cells to the nearest shore or border of it (`lib/land/eras.ts`). */
+  realm: Int8Array;
+  edge: Float32Array;
+  /** The zone tone of a realm, by id. */
+  tone: (id: number) => number;
+  /** The year drawn has other holders than today's (`looksBack`). */
+  past?: boolean;
   /** Realm ids that exist at the year being drawn. */
   realms: ReadonlySet<number>;
   zoning: Zoning;
@@ -127,6 +136,8 @@ export function landGroundWash(input: LandWashInput): RasterImage | null {
   const sea = seaTone(mood);
   const rim = paint.rim !== null ? mood.ground.bloomEdge : null;
   const zoned = zoning === "edges" || zoning === "filled" ? zoning : null;
+  // In another year the colour is laid a little stronger, so who held what reads at a glance.
+  const strength = input.past ? 1.5 : 1;
   const paperRgb = mood.hand.paperRgb;
   const bloomEdge = mood.ground.bloomEdge;
   const { nodes, at: need } = tonesOf(grid, mood);
@@ -134,6 +145,8 @@ export function landGroundWash(input: LandWashInput): RasterImage | null {
   const baseStep = 1 << BASE_LOD;
   const gridCells = grid.step / baseStep;
   const zoneRgb = ZONE_TONES.map((tone) => graded(mood.mood.light, tone));
+  // Asked once a realm, not once a pixel.
+  const toneOf = new Map([...realms].map((id) => [id, zoneRgb[input.tone(id) % zoneRgb.length]]));
 
   const lastC = grid.cols - 2;
   const lastR = grid.rows - 2;
@@ -224,14 +237,14 @@ export function landGroundWash(input: LandWashInput): RasterImage | null {
           let zb = 0;
           for (let k = 0; k < 4; k++) {
             const node = (br + (k >> 1)) * base.cols + bc + (k & 1);
-            const realm = base.realm[node];
+            const realm = input.realm[node];
             if (base.height[node] <= 0) continue;
             const weight = (k & 1 ? bu : 1 - bu) * (k >> 1 ? bv : 1 - bv);
             share += weight;
-            if (realm < 0 || !realms.has(realm)) continue;
-            const near = zoneFall[Math.round(clamp01(1 - base.edge[node] / ZONE_REACH) * TABLE)];
-            const a = (zoned === "filled" ? 0.12 + near * 0.26 : near * 0.3) * weight;
-            const tone = zoneRgb[realm % zoneRgb.length];
+            const tone = toneOf.get(realm);
+            if (!tone) continue;
+            const near = zoneFall[Math.round(clamp01(1 - input.edge[node] / ZONE_REACH) * TABLE)];
+            const a = (zoned === "filled" ? 0.12 + near * 0.26 : near * 0.3) * strength * weight;
             alpha += a;
             zr += tone[0] * a;
             zg += tone[1] * a;

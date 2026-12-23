@@ -24,7 +24,7 @@
     <template v-if="screen">
       <p class="text-body">This one works in its own screen.</p>
       <AiOffNotice v-if="aiOff" />
-      <AppButton v-else variant="primary" size="sm" class="self-start" :label="generator.action" @click="router.push(screen.route(item.proposal))" />
+      <AppButton v-else variant="primary" size="sm" class="self-start" :label="generator.action" @click="openScreen(screen)" />
     </template>
 
     <!-- Its adapter file is still arriving (it loads when the card first needs it): the card waits, it does not say no. -->
@@ -141,7 +141,8 @@ import { computed, ref, watch } from "vue";
 import { useIsMobile } from "@/composables/useBreakpoint";
 import { useRouter } from "vue-router";
 import { creditsText } from "@/lib/ask/askCredits";
-import { isRollOnlyAdapter } from "@/lib/ask/askAdapter";
+import { isRollOnlyAdapter, type AskScreenAdapter } from "@/lib/ask/askAdapter";
+import { useToast } from "@/composables/useToast";
 import { askGenerator, type AskGenerator } from "@edge-shared/agent/askContract";
 import type { AskAdapters } from "@/ai/ask/useAskAdapters";
 import { askGeneratorPage } from "@/composables/ask/askRecordRoute";
@@ -173,6 +174,14 @@ const emit = defineEmits<{
 }>();
 
 const router = useRouter();
+const toast = useToast();
+async function openScreen(to: AskScreenAdapter) {
+  try {
+    await router.push(await to.route(item.proposal));
+  } catch (error) {
+    toast.error(toast.fromError(error));
+  }
+}
 const adjusting = ref(false);
 const isMobile = useIsMobile();
 

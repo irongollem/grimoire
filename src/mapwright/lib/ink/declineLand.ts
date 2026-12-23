@@ -5,7 +5,9 @@
  * `falls(...)` in `decline.ts` by the thing's id, never a roll of this file's own.
  */
 import { rand01, stage } from "@/mapwright/lib/hash";
-import { fallsAt, isIntact, RESISTANCE, towerFalls } from "@/mapwright/lib/ink/decline";
+import { fallenShare, falls, fallsAt, isIntact, RESISTANCE, towerFalls } from "@/mapwright/lib/ink/decline";
+import { burntAt, charInk, charredAt, charTree } from "@/mapwright/lib/ink/declineFire";
+import { wetAt } from "@/mapwright/lib/ink/declineFlood";
 import { driftDiscs, frostOf, frostRubbleOps, frostTree } from "@/mapwright/lib/ink/declineFrost";
 import { gridAt, insideRings } from "@/mapwright/lib/ink/inkGeometry";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
@@ -20,6 +22,8 @@ const RUBBLE = stage("ink.decline.rubble");
 const SCRUB = stage("ink.decline.scrub");
 const TUFT = stage("ink.decline.tuft");
 
+/** The share of the bridges in a flood that it has taken. */
+const BRIDGE_IN_FLOOD = { none: 0, waning: 0.5, ruined: 0.9, abandoned: 1 } as const;
 /** Metres of wall that stand or fall as one piece. */
 export const WALL_PIECE = 24;
 /** A wall in waning loses at most this many pieces. */
@@ -62,7 +66,14 @@ export function cutRun(run: readonly Point[], step: number): Point[][] {
 }
 
 /** What deciding a fall needs of a draw. */
-type FallInput = Pick<DrawInput, "decline" | "cause" | "core">;
+type FallInput = Pick<DrawInput, "decline" | "cause" | "core" | "harm">;
+
+/**
+ * Whether green has come to a thing: under fire or flood by the plain share, because what they did not reach is
+ * overgrown (or not) as any fallen town is, whatever share of its houses is left to fall.
+ */
+const overgrown = (input: FallInput, id: string, resistance: number, x: number, y: number): boolean =>
+  input.harm?.cause ? falls(input.decline, id, resistance) : fallsAt(input.decline, input, id, resistance, x, y);
 
 export interface BrokenWall {
   /** What still stands, consecutive pieces carried on as one run. */
@@ -70,6 +81,9 @@ export interface BrokenWall {
   /** Where a piece fell and a piece (or the end of a run) is left standing beside it: rubble lies here. */
   rubble: Point[];
 }
+
+/** Whether no piece of this wall can have gone: stone stands in a painted fire, so only a palisade burns in a town that has not declined. */
+export const wallStands = (input: Pick<DrawInput, "decline" | "harm">, wall: Wall): boolean => isIntact(input.decline) && !(input.harm?.fire && wall.kind === "palisade");
 
 /** A wall with the pieces that fell taken out; `falls` by piece id, and the pieces by a gate stand. */
 export function breakWall(input: FallInput, wall: Wall): BrokenWall {
@@ -82,7 +96,10 @@ export function breakWall(input: FallInput, wall: Wall): BrokenWall {
     const gone = pieces.map((piece, i) => {
       const [mx, my] = piece[Math.floor(piece.length / 2)];
       const gate = wall.gates.some(({ at }) => (at[0] - mx) * (at[0] - mx) + (at[1] - my) * (at[1] - my) < (GATE_KEEP * WALL_PIECE) * (GATE_KEEP * WALL_PIECE));
-      if (gate || !fallsAt(decline, input, `wall:${wall.ring}:${ri}:${i}`, RESISTANCE.wall, mx, my)) return false;
+      if (gate) return false;
+      // Fire takes the stakes it reaches; stone stands in it.
+      const burnt = wall.kind === "palisade" && burntAt(input, mx, my);
+      if (!burnt && !fallsAt(decline, input, `wall:${wall.ring}:${ri}:${i}`, RESISTANCE.wall, mx, my)) return false;
       if (decline === "waning" && gaps >= WANING_GAPS) return false;
       gaps++;
       return true;
@@ -107,7 +124,8 @@ export function breakWall(input: FallInput, wall: Wall): BrokenWall {
 
 /** Whether a stone tower of this wall is a stump. */
 export function towerFell(input: DrawInput, [x, y]: Point): boolean {
-  return towerFalls(input.decline, x, y);
+  // Under the fire cause nothing but the fire takes a thing down, and stone towers stand in it.
+  return input.harm?.cause !== "fire" && towerFalls(input.decline, x, y);
 }
 
 /** A few stones lying where a wall broke or a tower fell. */
@@ -137,6 +155,8 @@ export function rubbleOps(input: DrawInput, sink: OpSink, at: readonly Point[], 
 
 /** Whether this bridge is broken: a span missing in the middle, a stump at each bank. */
 export function bridgeBroken(input: FallInput, id: string, at: Point): boolean {
+  // A bridge the flood is over goes by the flood's own share.
+  if (wetAt(input, at[0], at[1])) return falls(input.decline, `bridge:${id}`, 1 - BRIDGE_IN_FLOOD[input.decline] / (fallenShare(input.decline) || 1));
   return fallsAt(input.decline, input, `bridge:${id}`, RESISTANCE.bridge, at[0], at[1]);
 }
 
@@ -154,7 +174,12 @@ export function tuftOps(input: DrawInput, sink: OpSink, run: Float32Array, id: s
       const x = ax + ((bx - ax) * s) / (span || 1);
       const y = ay + ((by - ay) * s) / (span || 1);
       const [qx, qy] = [Math.round(x), Math.round(y)];
-      if (!fallsAt(decline, input, `${id}:tuft:${qx}_${qy}`, RESISTANCE.tuft, x, y)) continue;
+      if (!overgrown(input, `${id}:tuft:${qx}_${qy}`, RESISTANCE.tuft, x, y)) continue;
+      if (input.harm) {
+        const [mx, my] = [(x - sheet.width / 2) / sheet.k + sheet.view.cx, (y - sheet.height / 2) / sheet.k + sheet.view.cy];
+        // No grass in the water, nor on a fresh burn.
+        if (wetAt(input, mx, my) || (decline !== "abandoned" && burntAt(input, mx, my))) continue;
+      }
       const across = (rand01(sheet.seed, TUFT, qx, qy) - 0.5) * 3.2 * fade;
       const nx = -(by - ay) / (span || 1);
       const ny = (bx - ax) / (span || 1);
@@ -170,7 +195,7 @@ export function tuftOps(input: DrawInput, sink: OpSink, run: Float32Array, id: s
 
 /** A garden or a field gone to scrub (under frost, to snow): by the id of the lot or the field, at the place it lies. */
 export function scrubbed(input: DrawInput, id: string, at: Point): boolean {
-  return fallsAt(input.decline, input, id, 0, at[0], at[1]);
+  return overgrown(input, id, 0, at[0], at[1]);
 }
 
 /** Whether a lot's garden has gone wild: its house's own state, so the garden agrees with the roof (under frost, at the house's centroid); a lot with no house by the lot's id. */
@@ -205,7 +230,7 @@ interface Boxed {
 }
 
 /** Even-odd over the water's rings, with their edges filed by band of y so a point reads only the edges that cross its row. */
-function waterTest(rings: readonly (readonly Point[])[]): (x: number, y: number) => boolean {
+export function waterTest(rings: readonly (readonly Point[])[]): (x: number, y: number) => boolean {
   const bands = new Map<number, number[]>();
   for (const ring of rings) {
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -301,9 +326,10 @@ export function inkOvergrowth(input: DrawInput, sink: OpSink): void {
     for (let cx = rangeX[0]; cx <= rangeX[1]; cx++) {
       const x = (cx + 0.15 + 0.7 * rand01(sheet.seed, SCRUB, cx, cy, 0)) * size;
       const y = (cy + 0.15 + 0.7 * rand01(sheet.seed, SCRUB, cx, cy, 1)) * size;
-      const grows = fallsAt(decline, input, `scrub:${cx}_${cy}`, RESISTANCE.scrub, x, y);
-      const tree = fallsAt(decline, input, `tree:${cx}_${cy}`, RESISTANCE.tree, x, y);
+      const grows = overgrown(input, `scrub:${cx}_${cy}`, RESISTANCE.scrub, x, y);
+      const tree = overgrown(input, `tree:${cx}_${cy}`, RESISTANCE.tree, x, y);
       if (!grows && !tree) continue;
+      if (input.harm && (wetAt(input, x, y) || (decline !== "abandoned" && burntAt(input, x, y)))) continue;
       if (!sheet.visible(x, y, 6)) continue;
       free ??= freeGround(input);
       const roll = rand01(sheet.seed, SCRUB, cx, cy, 2);
@@ -324,7 +350,8 @@ export function inkOvergrowth(input: DrawInput, sink: OpSink): void {
   trees.sort((a, b) => a.y - b.y || a.x - b.x);
   for (const tree of trees) {
     const [px, py] = [sheet.x(tree.x), sheet.y(tree.y)];
-    if (frostOf(input)) frostTree(pen, brush, px, py, Math.max(tree.r, 2.4), hand.tree, tree.key, mood);
+    if (decline !== "abandoned" && charredAt(input, tree.x, tree.y)) charTree(pen, px, py, Math.max(tree.r, 2.4), hand.tree, tree.key, charInk(mood));
+    else if (frostOf(input)) frostTree(pen, brush, px, py, Math.max(tree.r, 2.4), hand.tree, tree.key, mood);
     else input.furniture.tree(pen, brush, px, py, Math.max(tree.r, 2.4), hand.tree, tree.key, mood);
   }
   pen.flush(sink, "ink");

@@ -31,6 +31,10 @@ describe("startingLandRecipe", () => {
     expect(start(null, "plane").land.climate).toEqual(LAND_CLIMATES.wholeWorld);
   });
 
+  it("starts a new land halfway to fought over, with nothing held (bug: a new land has no history at all)", () => {
+    expect(start(null).land).toMatchObject({ contested: 0.5, holds: [] });
+  });
+
   it("is a recipe the parser gives back unchanged (bug: an unkept land differs once reopened)", () => {
     const recipe = start("cold");
     expect(parseLandMapRecipe(recipe)).toEqual(recipe);

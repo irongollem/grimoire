@@ -2,6 +2,8 @@ import { DEFAULT_MOOD } from "@/mapwright/public/ink";
 import { moodSpec } from "@/mapwright/lib/ink/moods";
 import { describe, expect, it } from "vitest";
 import { createBrush } from "@/mapwright/lib/ink/brush";
+import { harmed } from "@/mapwright/lib/ink/declineHarmKit";
+import type { Harm } from "@/mapwright/lib/ink/harm";
 import { proceduralFurniture } from "@/mapwright/lib/ink/furniture";
 import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
 import { inkWoods, LEAST_CROWN } from "@/mapwright/lib/ink/inkWoods";
@@ -23,12 +25,13 @@ function block(side: number, kind = 0): number[] {
   return trees;
 }
 
-function drawn(trees: number[], width: number, paint: Paint = "watercolour") {
+function drawn(trees: number[], width: number, paint: Paint = "watercolour", harm?: Harm) {
   const town = testTown();
   const hand = HAND_SPECS.surveyor;
   const sheet = makeSheet({ cx: 20, cy: 20, width }, SIZE, TEST_SEED);
   const brush = createBrush(PAINT_SPECS[paint], moodSpec(DEFAULT_MOOD, hand), sheet);
   const list = createOpList();
+  const pen = spyPen();
   inkWoods(
     {
       town: { ...town, outskirts: { ...town.outskirts, trees } },
@@ -36,7 +39,8 @@ function drawn(trees: number[], width: number, paint: Paint = "watercolour") {
       sheet,
       hand,
       mood: moodSpec(DEFAULT_MOOD, hand), culture: "human", decline: "none",
-      pen: spyPen(),
+      harm,
+      pen,
       brush,
       furniture: proceduralFurniture,
     },
@@ -44,7 +48,7 @@ function drawn(trees: number[], width: number, paint: Paint = "watercolour") {
   );
   brush.flush(list);
   const outlines = list.layers.ink.flatMap((op) => (op.t === "stroke" ? subpathsOf(op.shape) : []));
-  return { sheet, list, outlines };
+  return { sheet, list, outlines, pen };
 }
 
 /** Points of the outlines lying inside the circle. */
@@ -97,6 +101,14 @@ describe("inkWoods", () => {
     const { outlines, list } = drawn(block(5), 600, "ink");
     expect(outlines.length).toBeGreaterThan(0);
     expect(list.layers.wash).toEqual([]);
+  });
+
+  it("lays no green crown over a painted burn, only black stakes", () => {
+    // Bug: the massed woods not asking what burned, so a burned wood stays green.
+    const burnt = drawn(block(6), 600, "watercolour", harmed({ burn: () => 1 }));
+    expect(burnt.list.layers.wash).toEqual([]);
+    expect(burnt.outlines).toEqual([]);
+    expect(burnt.pen.calls.filter((c) => c.stroke.id === "burnt-tree").length).toBeGreaterThan(0);
   });
 
   it("leaves lone and orchard trees to be drawn as themselves", () => {

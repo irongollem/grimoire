@@ -68,6 +68,15 @@ describe("carryPins", () => {
     expect(second).not.toEqual(first);
   });
 
+  it("takes the grid and the moving picture only with the picture they were laid on", () => {
+    // Bug: a painting kept in place losing the grid and motion the DM gave it, or a new picture inheriting them.
+    const dropped = { grid_calibration: null, map_motion: null };
+    expect(keepUpdate(input()).update).toMatchObject(dropped);
+    const same = keepUpdate(input({ newUrl: "old" })).update;
+    expect(same).not.toHaveProperty("grid_calibration");
+    expect(same).not.toHaveProperty("map_motion");
+  });
+
   it.each([
     ["left", { cx: 1000, cy: 0 }],
     ["right", { cx: -1000, cy: 0 }],

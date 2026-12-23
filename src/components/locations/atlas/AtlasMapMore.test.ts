@@ -6,7 +6,10 @@ import { mapToolsFor } from "@/lib/locations/mapTools";
 
 const mocks = vi.hoisted(() => ({ setPicture: vi.fn() }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock("@/composables/locations/useLocations", () => ({ useUpdateLocation: () => ({ mutateAsync: vi.fn() }) }));
+vi.mock("@/composables/locations/useLocations", () => ({
+  useUpdateLocation: () => ({ mutateAsync: vi.fn() }),
+  useAllLocations: () => ({ data: ref([]) }),
+}));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: vi.fn(), fromError: String }) }));
 vi.mock("@/composables/locations/usePlacePicture", () => ({
   usePlacePicture: () => ({ busy: ref(false), setPicture: mocks.setPicture, removePicture: vi.fn(), setBattleMap: vi.fn() }),

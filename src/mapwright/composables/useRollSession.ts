@@ -47,6 +47,10 @@ export interface RollMaker {
   key: () => string | null;
   /** Unkept work the recipe's key does not show. */
   pending: () => boolean;
+  /** What leaving would lose besides unkept work (a painting), in the words to ask with; null when nothing. */
+  leaveQuestion?: () => string | null;
+  /** A painting is open: the screen stays even if the place stops taking a rolled map, so it can be saved. */
+  holding?: () => boolean;
   /** Histories and selections belong to the place as loaded. */
   forget: () => void;
   /** Puts the tools away when the screen turns to another place. */
@@ -160,14 +164,24 @@ export function useRollSession({ keeper, offers, through }: { keeper: RollKeeper
     });
 
     /** Unkept work on screen. A Keep in flight counts, changed or not: leaving then decides whether it is saved. */
-    function dirty() {
+    function unkept() {
       const key = maker.key();
       return keeper.keeping.value || (!!opened && key !== null && key !== opened.key) || maker.pending();
     }
 
+    const dirty = () => unkept() || !!maker.leaveQuestion?.();
+
+    /** A painting has its own words: it was paid for, which "not kept" does not say. */
+    function ask(unkeptQuestion: string) {
+      const paid = maker.leaveQuestion?.();
+      return paid
+        ? confirm(paid, { title: "Leave the painting", confirmLabel: "Leave it" })
+        : confirm(unkeptQuestion, { title: "Discard changes", confirmLabel: "Discard" });
+    }
+
     /** Whether what is on screen may be dropped for the other maker's: asked only when something is unkept. */
     async function mayDrop() {
-      return !dirty() || confirm("This map has not been kept. Switch anyway?", { title: "Discard changes", confirmLabel: "Discard" });
+      return !dirty() || ask("This map has not been kept. Switch anyway?");
     }
 
     /** The DM's tap on the other maker, or on the one already up. */
@@ -178,9 +192,7 @@ export function useRollSession({ keeper, offers, through }: { keeper: RollKeeper
     const guard = useUnsavedGuard({
       isDirty: dirty,
       ask: async () => {
-        const leave = await keeper.discard(() =>
-          confirm("This map has not been kept. Leave anyway?", { title: "Discard changes", confirmLabel: "Discard" }),
-        );
+        const leave = await keeper.discard(() => ask("This map has not been kept. Leave anyway?"));
         if (leave) leaving = true;
         return leave;
       },
@@ -199,17 +211,24 @@ export function useRollSession({ keeper, offers, through }: { keeper: RollKeeper
       if (!opened) return;
       const { row } = opened;
       const kept = await write(row);
-      // A DM already on their way elsewhere is not pulled back to the place.
-      if (!kept || leaving) return;
-      guard.allowLeave();
-      await router.replace(placeRoute(through?.placeId ?? row.id));
+      if (kept) await leaveFor(row.id);
     }
+
+    /** Back to the place once its row has been written; the opened row is stale after that. */
+    async function leaveFor(id: string) {
+      // A DM already on their way elsewhere is not pulled back to the place.
+      if (leaving) return;
+      guard.allowLeave();
+      await router.replace(placeRoute(through?.placeId ?? id));
+    }
+
+    const leaveForPlace = () => (opened ? leaveFor(opened.row.id) : Promise.resolve());
 
     /** What `RollShell` is told, the same for either maker. */
     const frame = computed(() => ({
       loading: loading.value,
       placeName: through?.placeName ?? place.value?.name ?? null,
-      offered: offered.value,
+      offered: offered.value || !!maker.holding?.(),
       refusal: ROLL_REFUSAL,
       backTo: backTo.value,
       ready: ready.value,
@@ -224,7 +243,7 @@ export function useRollSession({ keeper, offers, through }: { keeper: RollKeeper
       onRetry: () => void preview.draw(),
     }));
 
-    return { frame, ready, locked, canKeep, reload, keep, dirty, mayDrop, switchMaker };
+    return { frame, ready, locked, canKeep, reload, keep, dirty, unkept, leaveForPlace, mayDrop, switchMaker };
   }
 
   return { placeId, place, places, placesPending, children, unlettered, loading, offered, backTo, openedRow, start };

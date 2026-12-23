@@ -3,6 +3,7 @@
  * and never the map; none reaches the generator.
  */
 import type { Zoning } from "@/mapwright/public/land";
+import type { Scar } from "@/mapwright/public/types";
 
 /**
  * Every hand the renderer can draw. Surveyor, the ruled plan, is never offered and never stored: a map looks hand
@@ -57,11 +58,10 @@ export const DECLINES = ["none", "waning", "ruined", "abandoned"] as const;
 export type Decline = (typeof DECLINES)[number];
 
 /**
- * WHY the place fell (#1456 story 16: "the population is dying from frost"). A cause is an open choice: frost first,
- * fire and flood later. Only waning, ruined and abandoned take one; `none` ignores it. Absent means no cause: the
+ * WHY the place fell (#1456 story 16: "the population is dying from frost"). A cause is an open choice. Only waning, ruined and abandoned take one; `none` ignores it. Absent means no cause: the
  * plain, even decline.
  */
-export const DECLINE_CAUSES = ["frost"] as const;
+export const DECLINE_CAUSES = ["frost", "fire", "flood"] as const;
 export type DeclineCause = (typeof DECLINE_CAUSES)[number];
 
 /** What a recipe without a decline draws: the drawing before decline existed. */
@@ -85,6 +85,8 @@ export interface InkOptions {
   decline: Decline;
   /** Why it fell; ignored while the decline is none. Absent is the plain decline. */
   cause?: DeclineCause;
+  /** Quarters the DM painted burned or flooded; drawn whatever the decline is. A land takes none. */
+  scars?: readonly Scar[];
   units: MapUnits;
   labels: boolean;
   furniture: boolean;

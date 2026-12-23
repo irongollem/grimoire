@@ -1,5 +1,5 @@
 /*
- * What the DM's brush does to a recipe's strokes (#1456). Pure: every function returns a new list and leaves its
+ * What the DM's brush does to a recipe's painted strokes, a town's scars among them (#1456). Pure: every function returns a new list and leaves its
  * input alone. Nothing here makes a stroke the parser (`public/placeRecipe.ts`) would drop: an edit over a limit
  * is refused with null instead.
  */
@@ -12,7 +12,7 @@ import {
   MAX_STROKE_POINTS,
   MAX_STROKES,
 } from "@/mapwright/public/strokeLimits";
-import type { Point, Stroke, StrokeKind } from "@/mapwright/public/types";
+import type { Point, Stroke, PaintKind } from "@/mapwright/public/types";
 
 /** To 10 cm, inside the coordinates the parser accepts, with no point repeated. */
 function stored(points: readonly Point[], max: number): Point[] {
@@ -27,7 +27,7 @@ function stored(points: readonly Point[], max: number): Point[] {
 }
 
 /** The path a drawn line becomes, or null when it is not enough for this kind. One point is a dab. */
-export function fitPath<K extends StrokeKind>(
+export function fitPath<K extends PaintKind>(
   palette: BrushPalette<K>,
   raw: readonly Point[],
   kind: K,
@@ -49,14 +49,14 @@ export function fitPath<K extends StrokeKind>(
   return path;
 }
 
-const pointsIn = (stroke: Stroke) => stroke.paths.reduce((sum, path) => sum + path.length, 0);
+const pointsIn = (stroke: Stroke<PaintKind>) => stroke.paths.reduce((sum, path) => sum + path.length, 0);
 
 /** Whether `extra` more points still fit in the recipe's budget. */
-function hasRoom(strokes: readonly Stroke[], extra: number): boolean {
+function hasRoom(strokes: readonly Stroke<PaintKind>[], extra: number): boolean {
   return strokes.reduce((sum, stroke) => sum + pointsIn(stroke), extra) <= MAX_RECIPE_STROKE_POINTS;
 }
 
-export function addStroke<K extends StrokeKind>(
+export function addStroke<K extends PaintKind>(
   strokes: readonly Stroke<K>[],
   next: { id: string; kind: K; radius: number; path: Point[] },
 ): Stroke<K>[] | null {
@@ -66,7 +66,7 @@ export function addStroke<K extends StrokeKind>(
 }
 
 /** One more path on a stroke already there, in its own kind and radius. */
-export function extendStroke<K extends StrokeKind>(
+export function extendStroke<K extends PaintKind>(
   strokes: readonly Stroke<K>[],
   id: string,
   path: Point[],
@@ -84,7 +84,7 @@ export function extendStroke<K extends StrokeKind>(
   return strokes.map((stroke) => (stroke === target ? { ...stroke, paths: [...stroke.paths, path] } : stroke));
 }
 
-export function removeStroke<K extends StrokeKind>(strokes: readonly Stroke<K>[], id: string): Stroke<K>[] {
+export function removeStroke<K extends PaintKind>(strokes: readonly Stroke<K>[], id: string): Stroke<K>[] {
   return strokes.filter((stroke) => stroke.id !== id);
 }
 
@@ -92,7 +92,7 @@ export function removeStroke<K extends StrokeKind>(strokes: readonly Stroke<K>[]
  * The stroke under a point, the latest painted first, since it is the one on top. `slop` metres of grace. A kind
  * with a face (a cliff) is hit near its crest, not across the high ground its radius runs back over.
  */
-export function strokeAt<K extends StrokeKind>(
+export function strokeAt<K extends PaintKind>(
   palette: BrushPalette<K>,
   strokes: readonly Stroke<K>[],
   x: number,

@@ -36,6 +36,10 @@ vi.mock("@/composables/locations/useLocations", () => ({
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaign: env.campaign }) }));
 vi.mock("@/composables/campaign/useCampaigns", () => ({ useCampaignById: () => ({ data: ref(undefined) }) }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: env.confirm }) }));
+// The paint finish has its own tests; here it only needs to answer the session.
+vi.mock("@/mapwright/components/PaintFinish.vue", () => ({
+  default: { render: () => null, methods: { leaveQuestion: () => null } },
+}));
 vi.mock("@/mapwright/composables/useKeepMap", () => ({
   useKeepMap: () => ({ keeping: ref(false), changed: ref<string | null>(null), keep: env.keep, discard: vi.fn(async () => false) }),
 }));
@@ -113,11 +117,11 @@ beforeEach(() => {
 
 describe("LandMapView", () => {
   it("opens a land of the place's climate, fully grown, with no tool it has nothing behind", async () => {
-    // Bug: a polar realm drawn temperate, or Lock and Draw offered on a land.
+    // Bug: a polar realm drawn temperate, Draw offered on a land, or the Lock left off it.
     const { has, growth } = await screen();
     expect(env.jobs[0].recipe.climate).toEqual({ north: 0.07, south: 0.47 });
     expect(growth()).toBe(1);
-    expect([has("Paint"), has("Places"), has("Lock"), has("Draw")]).toEqual([true, true, false, false]);
+    expect([has("Paint"), has("Places"), has("Lock"), has("Draw")]).toEqual([true, true, true, false]);
   });
 
   it("waits for the places before first rolling, as the climate is inherited from them", async () => {
@@ -228,11 +232,15 @@ describe("LandMapView", () => {
     expect(wrapper.findAll("label").map((l) => l.text())).not.toContain("Year");
   });
 
-  it("has no Year control in a calendar at its first year (bug: a dead slider from 1 to 1)", async () => {
-    // Bug: a slider over years that do not exist.
+  it("replays a thousand years at the calendar's first year, in years ago (bug: no Year slider for most campaigns)", async () => {
     env.campaign = { id: "mine", current_year: 1, climate: "temperate" };
-    const { wrapper } = await screen();
-    expect(wrapper.findAll("label").map((l) => l.text())).not.toContain("Year");
+    env.place = { ...realm, era_start: null };
+    const { wrapper, lookBack, growth } = await screen();
+    await lookBack(-399);
+    expect(growth()).toBe(0.6);
+    expect(wrapper.text()).toContain("400 years ago. Only what stood by then is drawn.");
+    expect(wrapper.text()).toContain("1,000 years ago, founded");
+    expect(wrapper.text()).not.toMatch(/-\d/);
   });
 
   it("draws and keeps in the unit and the realm drawing chosen", async () => {
@@ -270,6 +278,102 @@ describe("LandMapView", () => {
     env.confirm.mockResolvedValueOnce(true);
     await press("Town map");
     expect(wrapper.emitted("maker")).toHaveLength(2);
+  });
+
+  /** Rings a part of the sheet with the Lock in hand, and answers the hold job it asks. */
+  async function ring() {
+    vi.spyOn(HTMLCanvasElement.prototype, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 400, height: 283 } as DOMRect);
+    const made = await screen();
+    await made.press("Lock");
+    const svg = made.wrapper.get('[data-testid="marks-layer"]').element;
+    const draw = () => {
+      const point = (type: string, x: number, y: number) =>
+        svg.dispatchEvent(new PointerEvent(type, { pointerId: 1, button: 0, clientX: x, clientY: y, bubbles: true }));
+      point("pointerdown", 100, 50);
+      point("pointermove", 300, 50);
+      point("pointermove", 300, 200);
+      point("pointerup", 300, 200);
+    };
+    const found = async (yes: boolean) => {
+      env.replies.at(-1)?.({ hold: { found: yes } });
+      await flushPromises();
+    };
+    const holds = () => (env.jobs.at(-1)!.recipe as unknown as { holds: unknown[] }).holds;
+    draw();
+    await flushPromises();
+    return { ...made, draw, found, holds };
+  }
+
+  it("holds a ringed stretch, keeps it through a slider, undoes it, and drops it on a reroll", async () => {
+    // Bug: the ring never asked of the land, the hold lost to a slider, no way back, or carried to the next land.
+    const { found, holds, press, slider, wrapper } = await ring();
+    expect(env.jobs.at(-1)!.output).toBe("hold");
+    await found(true);
+    expect(holds()).toHaveLength(1);
+    await answer();
+    await slider("Land mass").setValue("80");
+    await answer();
+    expect(holds()).toHaveLength(1);
+    await press("Undo");
+    expect(holds()).toEqual([]);
+    expect(wrapper.text()).toContain("Draw a ring round a stretch of border.");
+  });
+
+  it("says when a kept ring no longer touches the drawn border (bug: a hold that silently holds nothing)", async () => {
+    const { found, holds, slider, wrapper } = await ring();
+    await found(true);
+    await answer();
+    await slider("Land mass").setValue("80");
+    env.replies.at(-1)?.({ bitmap: { width: 4, height: 3, close: vi.fn() }, view: { cx: 0, cy: 0, width: 640_000 }, held: [{ id: "h", lines: [] }] });
+    await flushPromises();
+    expect(wrapper.text()).toContain("so it holds nothing");
+    expect(holds()).toHaveLength(1);
+  });
+
+  it("drops a hold on a reroll", async () => {
+    // Bug: the Lock's ring carried to a land whose borders it was never drawn round.
+    const { found, holds, press, button } = await ring();
+    await found(true);
+    await answer();
+    await press("Reroll");
+    expect(holds()).toEqual([]);
+    // Undo must not bring the old land's ring back onto the new one.
+    expect(button("Undo").attributes("disabled")).toBeDefined();
+  });
+
+  it("says no border runs through an empty ring, and stores nothing", async () => {
+    // Bug: a ring in open sea kept as a held stretch, or refused with the town's words.
+    const { found, holds, wrapper } = await ring();
+    await found(false);
+    expect(wrapper.text()).toContain("No border runs through that ring.");
+    expect(holds()).toEqual([]);
+  });
+
+  it("drops a hold still being taken when the land is changed under it, and keeps Keep off until it lands", async () => {
+    // Bug: a ring judged against the old land stored on the new one, or a map kept while its hold is on its way.
+    const { holds, slider, button, wrapper } = await ring();
+    expect(button("Keep this map").attributes("disabled")).toBeDefined();
+    const taking = env.replies.at(-1)!;
+    await slider("Land mass").setValue("80");
+    await answer();
+    taking({ hold: { found: true } });
+    await flushPromises();
+    expect(holds()).toEqual([]);
+    expect(wrapper.text()).toContain("so nothing was locked");
+  });
+
+  it.each([
+    [0, true],
+    [0.5, false],
+  ])("warns that borders stand still only when Contested is at its lowest (%s)", async (contested, warned) => {
+    // Bug: a DM holding borders that never move anyway, with nothing to say so.
+    env.place = {
+      ...realm,
+      map_recipe: { maker: "land", land: { seed: 7, landmass: 0.5, broken: 0.5, growth: 1, contested, strokes: [], pins: [] } },
+    };
+    const { press, wrapper } = await screen();
+    await press("Lock");
+    expect(wrapper.text().includes("Borders only move on a land with Contested")).toBe(warned);
   });
 
   it("never says Generate or AI", async () => {

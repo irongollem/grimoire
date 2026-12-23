@@ -1,7 +1,7 @@
 /*
  * How a realm lies on the land (#1456, story 10): the direction of its long axis, gently held to a tilt a name can
  * be read along, how far it reaches that way, and how much ground it holds. Read off the base grid's realm cells
- * (every other one, which is plenty for a mean and a spread), once per grid.
+ * (every other one, which is plenty for a mean and a spread), once per state of the realm map.
  */
 import { direction } from "@/mapwright/lib/trig";
 import type { LandGrid } from "@/mapwright/public/land";
@@ -22,15 +22,16 @@ const MOST_TILT = direction((24 * Math.PI) / 180);
 const REACH_SIGMAS = 2.8;
 const STRIDE = 2;
 
-const shapes = new WeakMap<LandGrid, Map<number, RealmShape>>();
+/** By the realm array and not the grid: a year with other holders has its own array. */
+const shapes = new WeakMap<Int8Array, Map<number, RealmShape>>();
 
-export function realmShapes(grid: LandGrid): Map<number, RealmShape> {
-  const held = shapes.get(grid);
+export function realmShapes(grid: LandGrid, realm: Int8Array = grid.realm): Map<number, RealmShape> {
+  const held = shapes.get(realm);
   if (held) return held;
   const sums = new Map<number, { n: number; x: number; y: number; xx: number; xy: number; yy: number }>();
   for (let r = 0; r < grid.rows; r += STRIDE) {
     for (let c = 0; c < grid.cols; c += STRIDE) {
-      const id = grid.realm[r * grid.cols + c];
+      const id = realm[r * grid.cols + c];
       if (id < 0) continue;
       const x = (grid.ix0 + c) * grid.step;
       const y = (grid.iy0 + r) * grid.step;
@@ -63,6 +64,6 @@ export function realmShapes(grid: LandGrid): Map<number, RealmShape> {
     const along = a * cos * cos + 2 * b * cos * sin + c * sin * sin;
     out.set(id, { cos, sin, reach: REACH_SIGMAS * Math.sqrt(Math.max(along, 0)), area: s.n * STRIDE * STRIDE * grid.step * grid.step });
   }
-  shapes.set(grid, out);
+  shapes.set(realm, out);
   return out;
 }

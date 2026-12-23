@@ -14,6 +14,7 @@ import type { LandDraw } from "@/mapwright/lib/ink/land/landTypes";
 import { fontsFor } from "@/mapwright/lib/ink/fonts";
 import { fakeMeasurer } from "@/mapwright/lib/ink/opList";
 import { nullBrush } from "@/mapwright/lib/ink/brush";
+import { realmEra } from "@/mapwright/lib/land/eras";
 import { RIVER_FLOW } from "@/mapwright/lib/land/rivers";
 import { DEFAULT_MOOD } from "@/mapwright/public/ink";
 import type { LandRiver } from "@/mapwright/public/land";
@@ -33,6 +34,7 @@ function riverInk(width: number, rivers: LandRiver[] = model.rivers): number {
     coast: model.coast,
     shoals: model.shoals,
     growth: 1,
+    era: realmEra(model, 1),
     view,
     sheet,
     hand,

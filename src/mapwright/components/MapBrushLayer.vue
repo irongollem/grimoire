@@ -58,7 +58,7 @@
   </svg>
 </template>
 
-<script setup lang="ts" generic="K extends StrokeKind">
+<script setup lang="ts" generic="K extends PaintKind">
 /**
  * The brush's glass pane over the rolled map (#1456): turns pointer events into metres for `useMapBrush` and
  * draws the strokes and the one being painted. It draws nothing and takes no pointer while the brush is away, so
@@ -71,7 +71,7 @@ import { brushKind } from "@/mapwright/lib/brush/palettes";
 import { sheetViewBox } from "@/mapwright/lib/brush/sheetPoint";
 import { arcLengths } from "@/mapwright/lib/polyline";
 import { CLIFF_FACE } from "@/mapwright/lib/strokes";
-import type { Point, Stroke, StrokeKind, View } from "@/mapwright/public/types";
+import type { Point, Stroke, PaintKind, View } from "@/mapwright/public/types";
 
 const {
   brush,

@@ -40,7 +40,7 @@ export function hasOwnMap(row: ResolveRow, above: readonly ResolveRow[]): boolea
 
 /** The pins a row's map shows: its own, or for a window those of the map it looks at. */
 function shownPins(row: ResolveRow, above: readonly ResolveRow[]): MapPin[] {
-  const window = parseWindow(row.map_recipe);
+  const window = row.map_url ? null : parseWindow(row.map_recipe);
   const on = window ? windowHost(row, byIdOf(above)) : null;
   return window && on ? windowPins(on.place.map_pins, on.view, window, row.id) : row.map_pins;
 }

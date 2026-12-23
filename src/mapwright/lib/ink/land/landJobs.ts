@@ -7,20 +7,28 @@ import { buildLandScene } from "@/mapwright/lib/ink/land/landScene";
 import { MAX_PIXELS } from "@/mapwright/lib/ink/pixels";
 import { inventedMarks, type InventedMark } from "@/mapwright/lib/land/edits";
 import { landHandoff, type HandoffSpot, type TownHandoff } from "@/mapwright/lib/land/handoff";
-import { renderScene, type LayerCache } from "@/mapwright/lib/ink/render";
+import { MAX_CELLS } from "@/mapwright/lib/land/cells";
+import { catchesBorder, heldBy } from "@/mapwright/lib/land/holds";
+import { borderChains, borderLine } from "@/mapwright/lib/land/realms";
+import { regionShape } from "@/mapwright/lib/land/regionShape";
+import { renderScene, type LayerCache, type Plate } from "@/mapwright/lib/ink/render";
 import type { InkEnv, InkPhase } from "@/mapwright/lib/ink/inkJobs";
 import type { InkScene, Quality } from "@/mapwright/lib/ink/types";
 import { DETAIL_WIDTH } from "@/mapwright/lib/land/detailParams";
 import type { LandInkOptions } from "@/mapwright/public/ink";
 import { BASE_LOD } from "@/mapwright/lib/land/params";
-import { LAND_SHEET, type LandDetail, type LandModel, type LandRecipe } from "@/mapwright/public/land";
-import type { View } from "@/mapwright/public/types";
+import { LAND_SHEET, type LandDetail, type LandHold, type LandModel, type LandRecipe } from "@/mapwright/public/land";
+import type { Point, View } from "@/mapwright/public/types";
+import { resample } from "@/mapwright/lib/polyline";
 
 /** Pixels per sheet unit while a slider moves: softer, and a step is in hand sooner. */
 const DRAFT_RATIO = 0.65;
 
 /** Lands kept at most: a land is tens of thousands of nodes in several channels, and its lists. */
 export const LANDS_KEPT = 2;
+
+/** Metres between the points of a held stretch before it is warped, as the drawn borders are cut (regionShape.ts). */
+const HELD_SPACING = 200;
 
 export interface LandRenderJob {
   kind: "render-land";
@@ -31,9 +39,15 @@ export interface LandRenderJob {
   pixelRatio: number;
   /** Null frames the whole sheet. */
   view: View | null;
-  /** "handoff" draws nothing: it answers what the land knows at `spot`, for a town there. */
-  output: "bitmap" | "png" | "handoff";
+  /**
+   * "handoff" draws nothing: it answers what the land knows at `spot`, for a town there. "hold" draws nothing either:
+   * it answers whether a border of today runs through `hold`'s ring.
+   */
+  output: "bitmap" | "png" | "handoff" | "hold";
+  /** With "png" only: one half of the picture instead of the whole of it, on layers of its own. */
+  plate?: Plate;
   spot?: HandoffSpot;
+  hold?: LandHold;
   /** "draft" while a slider moves: fewer pixels, a coarser grid where the land is new, no lettering and the plainer strokes. */
   quality?: Quality;
 }
@@ -43,6 +57,10 @@ export interface LandRenderResult {
   png?: Blob;
   /** A "handoff" job's answer: null where the place is nowhere on the land. */
   handoff?: TownHandoff | null;
+  /** A "hold" job's answer: whether there is any border in the ring to hold. */
+  hold?: { found: boolean };
+  /** Per hold of the recipe, the stretches of border it holds, as drawn. Empty for a draft or a land with no history. */
+  held: { id: string; lines: Point[][] }[];
   view: View;
   /** The year the picture shows. */
   growth: number;
@@ -77,7 +95,54 @@ function namedMarks(model: LandModel): InventedMark[] {
   return inventedMarks(model).filter((mark) => mark.name !== "");
 }
 
+/**
+ * What each hold holds, for the Lock tool to show: the whole line between the two cells of every segment its ring
+ * catches, relaxed and warped as the drawn borders are. The model is keyed on the holds, so it is worked out once.
+ */
+const heldOf = new WeakMap<LandModel, LandRenderResult["held"]>();
+
+function heldLines(model: LandModel, holds: readonly LandHold[]): LandRenderResult["held"] {
+  const cell = model.history?.cell;
+  if (!cell) return [];
+  let held = heldOf.get(model);
+  if (held) return held;
+  const { grid } = model;
+  const shape = regionShape(model);
+  held = holds.map(({ id, ring }) => {
+    const lines: Point[][] = [];
+    for (const pair of heldBy(grid, cell, [ring]).pairs) {
+      const a = Math.floor(pair / MAX_CELLS);
+      const b = pair % MAX_CELLS;
+      // `borderChains` takes realm ids below 16, so the two cells stand in as realms 0 and 1.
+      const two = Int8Array.from(cell, (k) => (k === a ? 0 : k === b ? 1 : -1));
+      for (const chain of borderChains(grid, two)) {
+        lines.push(resample(borderLine(grid, chain), HELD_SPACING).map(([x, y]) => shape.warp(x, y)));
+      }
+    }
+    return { id, lines };
+  });
+  heldOf.set(model, held);
+  return held;
+}
+
 const STOPPED = "The renderer was stopped.";
+
+/** The answer of a job that draws nothing. */
+function undrawn(model: LandModel, recipe: LandRecipe): LandRenderResult {
+  return {
+    view: WHOLE_LAND,
+    growth: recipe.growth,
+    name: model.name,
+    dropped: [],
+    printed: [],
+    counts: { buildings: 0, standing: 0, ops: 0 },
+    land: { settlements: model.settlements.length, roads: model.roads.length, rivers: model.rivers.length, realms: model.realms.length },
+    detail: null,
+    marks: [],
+    held: [],
+    fontsMissing: [],
+  };
+}
 
 /** The whole sheet, at the width the sheet is. */
 const WHOLE_LAND: View = { cx: 0, cy: 0, width: LAND_SHEET.x1 - LAND_SHEET.x0 };
@@ -122,22 +187,12 @@ export function createLandHalf(env: LandEnv, stopped: () => boolean): LandHalf {
 
   async function run(job: LandRenderJob, onPhase?: (phase: InkPhase) => void): Promise<LandRenderResult> {
     const { recipe, size } = job;
-    if (job.output === "handoff") {
+    if (job.output === "handoff" || job.output === "hold") {
       if (stopped()) throw new Error(STOPPED);
       const model = landFor(JSON.stringify({ ...recipe, growth: 0 }), recipe);
-      return {
-        handoff: job.spot ? landHandoff(model, job.spot, recipe.growth) : null,
-        view: WHOLE_LAND,
-        growth: recipe.growth,
-        name: model.name,
-        dropped: [],
-        printed: [],
-        counts: { buildings: 0, standing: 0, ops: 0 },
-        land: { settlements: model.settlements.length, roads: model.roads.length, rivers: model.rivers.length, realms: model.realms.length },
-        detail: null,
-        marks: [],
-        fontsMissing: [],
-      };
+      const answer = undrawn(model, recipe);
+      if (job.output === "handoff") return { ...answer, handoff: job.spot ? landHandoff(model, job.spot, recipe.growth) : null };
+      return { ...answer, hold: { found: !!job.hold && catchesBorder(model.grid, job.hold.ring) } };
     }
     const draft = job.quality === "draft";
     const options = draft ? { ...job.options, labels: false } : job.options;
@@ -163,11 +218,15 @@ export function createLandHalf(env: LandEnv, stopped: () => boolean): LandHalf {
     // pinned or fallen cuts the ink only.
     const drawn = [modelKey, full, recipe.growth, view, size, ratio, job.quality ?? "final", options.hand, options.mood, options.culture, options.zoning, fontsMissing];
     const next = {
-      base: JSON.stringify([drawn, options.paint]),
+      // Fire and flood alone change the ground's own colours and woods; no other decline redraws them.
+      base: JSON.stringify([drawn, options.paint, ...(options.cause === "fire" || options.cause === "flood" ? [options.decline, options.cause] : [])]),
       ink: JSON.stringify([drawn, options.labels, options.furniture, options.units, options.pins, options.title, options.decline, options.cause, options.unlettered]),
     };
-    if (next.base !== keys.base) cache.base = null;
-    if (next.ink !== keys.ink) cache.ink = null;
+    // A plate is drawn beside the sheet's kept layers, which are still the sheet's afterwards.
+    const plate = job.output === "png" ? job.plate : undefined;
+    const layers: LayerCache = plate ? { base: null, ink: null } : cache;
+    if (!plate && next.base !== keys.base) cache.base = null;
+    if (!plate && next.ink !== keys.ink) cache.ink = null;
 
     try {
       const scene = buildLandScene({
@@ -180,12 +239,15 @@ export function createLandHalf(env: LandEnv, stopped: () => boolean): LandHalf {
         options,
         measure: env.measure,
         quality: job.quality,
-        parts: { base: !cache.base, ink: !cache.ink },
+        // The lettering plate composes neither kept layer, so neither is built.
+        parts: { base: plate !== "lettering" && !layers.base, ink: plate !== "lettering" && !layers.ink },
+        lettered: plate !== "bare",
       });
       onPhase?.("scene");
-      const picture = renderScene(scene, cache, env.makeCanvas, ratio, onPhase);
-      keys = next;
+      const picture = renderScene(scene, layers, env.makeCanvas, ratio, onPhase, plate);
+      if (!plate) keys = next;
       const made = job.output === "png" ? { png: await env.toPng(picture) } : { bitmap: await env.toBitmap(picture) };
+      if (plate) for (const layer of [layers.base, layers.ink]) if (layer) layer.width = layer.height = 0;
       if (stopped()) {
         made.bitmap?.close();
         throw new Error(STOPPED);
@@ -212,11 +274,12 @@ export function createLandHalf(env: LandEnv, stopped: () => boolean): LandHalf {
           brooks: detail.brooks.length,
         },
         marks: full ? namedMarks(model) : [],
+        held: full && !draft ? heldLines(model, recipe.holds) : [],
         fontsMissing,
       };
     } catch (error) {
       // A half-drawn layer must not be composed into the next picture.
-      release();
+      if (!plate) release();
       throw error;
     }
   }

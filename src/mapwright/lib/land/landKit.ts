@@ -6,6 +6,7 @@ import { generateLand } from "@/mapwright/lib/land/generate";
 export { heightAt } from "@/mapwright/lib/land/grid";
 import {
   DEFAULT_BROKEN,
+  DEFAULT_CONTESTED,
   DEFAULT_GROWTH,
   DEFAULT_REALMS,
   DEFAULT_RUGGED,
@@ -35,6 +36,8 @@ export function rolledLand(overrides: Partial<LandRecipe> = {}): LandRecipe {
     wet: DEFAULT_WET,
     wooded: DEFAULT_WOODED,
     realms: DEFAULT_REALMS,
+    contested: DEFAULT_CONTESTED,
+    holds: [],
     edits: [],
     ...overrides,
   };

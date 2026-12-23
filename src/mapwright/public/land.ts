@@ -51,8 +51,23 @@ export interface LandRecipe extends RecipeCore<LandStrokeKind, LandPinKind> {
   wooded: number;
   /** How many realms at most hold it, an integer from MIN_REALMS to MAX_REALMS. Default DEFAULT_REALMS. */
   realms: number;
+  /**
+   * 0..1: how fought over the borders were, quiet to fought over. 0 is no history at all: realms and borders appear
+   * whole at their founding, exactly as before the field existed, and a recipe without it reads 0. So unlike the
+   * other dials its neutral value is 0, not the middle. A newly rolled land starts at `NEW_LAND_CONTESTED`.
+   */
+  contested: number;
+  /** Stretches of border the DM holds: they never move and are never disputed. Default none. */
+  holds: LandHold[];
   /** What the DM changed on the generated places, kept by id (the recipe is stored, never the picture). Default none. */
   edits: LandEdit[];
+}
+
+/** A held stretch of border: every border of today inside the ring stays where it is, in every year. */
+export interface LandHold {
+  id: string;
+  /** A closed ring in the land's metres, first point not repeated. */
+  ring: Point[];
 }
 
 /**
@@ -81,6 +96,11 @@ export const DEFAULT_WOODED = 0.5;
 export const DEFAULT_REALMS = 3;
 export const MIN_REALMS = 1;
 export const MAX_REALMS = 5;
+/** What a recipe without `contested` reads as: no history. Never change it: every land kept before it depends on it. */
+export const DEFAULT_CONTESTED = 0;
+export const NEW_LAND_CONTESTED = 0.5;
+export const MAX_HOLDS = 24;
+export const MAX_HOLD_CORNERS = 64;
 
 /** Biomes the ground colour and the stamps come from (frame 10). Indexed by LandGrid.biome. */
 export const BIOMES = ["ice", "tundra", "taiga", "grass", "steppe", "sand", "savanna", "jungle"] as const;
@@ -208,8 +228,22 @@ export interface LandBorder {
   points: Point[];
   /** Borders exist once realms do. */
   born: number;
+  /** The year it stops being a border; absent for a border the land still has. Only a land with a history has one. */
+  until?: number;
   /** Realms either side; -1 for none. */
   between: [number, number];
+}
+
+/** The land round one settlement: the unit the history of borders moves. Never straddles a border of today. */
+export interface LandCell {
+  /** `c-<ix>-<iy>`: the lattice node of its settlement. */
+  id: string;
+  /** The settlement it is the land of, and that names it. */
+  of: string;
+  /** Today's realm. */
+  owner: number;
+  /** Who held it from when, oldest first; unclaimed before the first. The last `realm` is `owner`. */
+  held: { from: number; realm: number }[];
 }
 
 export interface LandRealm {
@@ -220,6 +254,72 @@ export interface LandRealm {
   born: number;
   /** Where the name is lettered: the widest part of the realm. */
   label: Point;
+}
+
+/** Every realm that ever was. Today's come first under their own ids; a gone realm follows. */
+export interface LandRealmSpan {
+  id: number;
+  name: string;
+  /** The settlement that held it. */
+  seat: string;
+  /** The first year it holds anything. For a realm of today this may be later than `LandRealm.born` (a split). */
+  from: number;
+  /** The year it fell; absent for a realm of today. */
+  until?: number;
+  /** Index into the zone tones: its own id for today's, the next free one for a gone realm. */
+  tone: number;
+}
+
+/** A cell that is hatched: fought over, or lately changed hands. */
+export interface LandStrip {
+  cell: number;
+  from: number;
+  /** Absent: still disputed today. */
+  until?: number;
+  /** Holder and rival while it is hatched. */
+  between: [number, number];
+  /** Grid nodes on the cell's side of the line it was fought across. */
+  line: number[];
+}
+
+/** A border fort. It never moves and never vanishes: it falls to ruin. */
+export interface LandFort {
+  /** `f-<ix>-<iy>`: its lattice node. */
+  id: string;
+  x: number;
+  y: number;
+  name: string;
+  born: number;
+  /** The year it falls to ruin; absent while it stands. */
+  ruined?: number;
+}
+
+/** What a stretch of border was fought over, for words and for what a DM tells. */
+export type LandAlong = "river" | "pass" | "march";
+
+export type LandEvent =
+  | { kind: "take"; at: number; cell: number; from: number; to: number; along: LandAlong; fort?: string }
+  | { kind: "dispute"; at: number; cell: number; holder: number; rival: number; along: LandAlong; fort?: string }
+  | { kind: "fall"; at: number; realm: number; to: number; cells: number[]; fort?: string }
+  | { kind: "split"; at: number; realm: number; from: number; cells: number[] };
+
+/**
+ * How the borders of today came to lie where they are, as a script over cells. Built once with the land; the year only
+ * picks a moment of it.
+ */
+export interface LandHistory {
+  /** Per base node: the cell, -1 for water and land no realm holds. */
+  cell: Int16Array;
+  cells: LandCell[];
+  realms: LandRealmSpan[];
+  /** The years the realm map changes, ascending; `moments[0]` is 0 (nobody holds anything). */
+  moments: number[];
+  /** `owners[k][c]`: who holds cell c from `moments[k]` until `moments[k + 1]`; -1 nobody. The last row is today. */
+  owners: Int8Array[];
+  strips: LandStrip[];
+  forts: LandFort[];
+  /** The story, oldest first. */
+  events: LandEvent[];
 }
 
 /** A name lettered on the land: its highest ground, its deepest wood, its widest water. */
@@ -273,6 +373,11 @@ export interface LandModel {
   features: LandFeature[];
   passes: LandPass[];
   ruins: LandRuin[];
+  /**
+   * Present only when the recipe's `contested` is above 0 and the land is not a draft. `borders` then holds today's
+   * first and after them every earlier line, each with the years it stood (`born`, `until`).
+   */
+  history?: LandHistory;
 }
 
 /** A land's zoning is a drawing setting, not part of the model: edges, filled, lines or off (no borders or realm names). */

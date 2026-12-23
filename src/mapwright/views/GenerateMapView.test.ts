@@ -49,6 +49,10 @@ vi.mock("@/composables/locations/useLocations", async (importOriginal) => ({
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaign: env.campaign }) }));
 vi.mock("@/composables/campaign/useCampaigns", () => ({ useCampaignById: () => ({ data: ref(undefined) }) }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: env.confirm }) }));
+// The paint finish has its own tests; here it only needs to answer the session.
+vi.mock("@/mapwright/components/PaintFinish.vue", () => ({
+  default: { render: () => null, methods: { leaveQuestion: () => null } },
+}));
 vi.mock("@/mapwright/composables/useKeepMap", () => ({
   useKeepMap: () => ({
     keeping: (env.keeping = ref(false)),
@@ -320,6 +324,67 @@ describe("GenerateMapView", () => {
     env.confirm.mockClear();
     expect(await env.leave[0]({})).toBe(true);
     expect(env.confirm).not.toHaveBeenCalled();
+  });
+
+  /** What the screen would keep, as the draw job's recipe and options. */
+  const lastJob = () => env.jobs.at(-1)! as unknown as { recipe: { strokes: { kind: string }[] }; options: { scars?: { kind: string }[] } };
+  const paintedKinds = () => [lastJob().recipe.strokes.map((s) => s.kind), (lastJob().options.scars ?? []).map((s) => s.kind)];
+
+  async function press(wrapper: ReturnType<typeof screen>, label: string) {
+    await button(wrapper, label).trigger("click");
+    await landWithView();
+  }
+
+  it("undoes a harm and then the lake under it, each from its own list (bug: a scar written among the strokes, or a lake lost on Undo)", async () => {
+    const wrapper = await painting();
+    await drag(wrapper);
+    await landWithView();
+    await press(wrapper, "Burned");
+    await drag(wrapper);
+    await landWithView();
+    expect(paintedKinds()).toEqual([["water"], ["burned"]]);
+    await press(wrapper, "Undo");
+    expect(paintedKinds()).toEqual([["water"], []]);
+    await press(wrapper, "Undo");
+    expect(paintedKinds()).toEqual([[], []]);
+  });
+
+  it("deletes the harm just painted (bug: Delete reaches only the ground)", async () => {
+    const wrapper = await painting();
+    await press(wrapper, "Flooded");
+    await drag(wrapper);
+    await landWithView();
+    expect(paintedKinds()).toEqual([[], ["flooded"]]);
+    await press(wrapper, "Delete");
+    expect(paintedKinds()).toEqual([[], []]);
+  });
+
+  it("has nothing unkept once a harm is painted and undone (bug: an empty list of harms read as a change)", async () => {
+    const wrapper = await painting();
+    await press(wrapper, "Burned");
+    await drag(wrapper);
+    await landWithView();
+    expect(await env.leave[0]({})).toBe(false);
+    await press(wrapper, "Undo");
+    env.confirm.mockClear();
+    expect(await env.leave[0]({})).toBe(true);
+    expect(env.confirm).not.toHaveBeenCalled();
+  });
+
+  it("has nothing unkept once a kept harm is deleted and brought back (bug: the same map read as changed because the field moved)", async () => {
+    env.place = { ...town, map_recipe: { ...saved, scars: [{ id: "s", kind: "burned", radius: 40, paths: [[[-200, 0], [200, 0]]] }] } };
+    const wrapper = await painting();
+    // A tap on the kept harm picks it.
+    wrapper.get("canvas").element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 282.75 }) as DOMRect;
+    const pane = wrapper.get('[data-testid="brush-layer"]').element;
+    for (const type of ["pointerdown", "pointerup"]) {
+      pane.dispatchEvent(new PointerEvent(type, { pointerId: 1, button: 0, clientX: 200, clientY: 141.375, bubbles: true }));
+    }
+    await flushPromises();
+    await press(wrapper, "Delete");
+    expect(await env.leave[0]({})).toBe(false);
+    await press(wrapper, "Undo");
+    expect(await env.leave[0]({})).toBe(true);
   });
 
   it("offers no undo of strokes from before the place was loaded again", async () => {

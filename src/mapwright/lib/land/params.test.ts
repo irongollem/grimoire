@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { dialsOf, NEUTRAL_DIALS } from "@/mapwright/lib/land/params";
 import { rolledLand } from "@/mapwright/lib/land/landKit";
 
-const NUMBERS = ["people", "ridge", "rain", "lakes", "woodShift", "realms"] as const;
+const NUMBERS = ["people", "ridge", "rain", "lakes", "woodShift", "realms", "contest"] as const;
 const at = (v: number) => dialsOf(rolledLand({ settled: v, rugged: v, wet: v, wooded: v }));
 
 describe("dialsOf", () => {

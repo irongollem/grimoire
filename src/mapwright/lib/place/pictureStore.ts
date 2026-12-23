@@ -4,6 +4,8 @@
  * build, so a new build draws afresh (the service worker also drops this cache on a deploy), and a development
  * build, whose generator changes under one build name, keeps nothing.
  */
+import { forgetKeptTowns } from "@/mapwright/lib/place/townStore";
+
 const CACHE = "grimoire-mapwright-windows";
 /** Pictures held; each is a few megabytes. The oldest goes first. */
 export const KEPT_PICTURES = 24;
@@ -50,7 +52,7 @@ export async function keepPicture(key: string, png: Blob, ticket: number): Promi
   }
 }
 
-/** Drops every picture on this device: a DM's unrevealed map must not wait here for the next account. */
+/** Drops every picture and grown town on this device: a DM's unrevealed map must not wait here for the next account. */
 export async function forgetKeptPictures(): Promise<void> {
   account += 1;
   try {
@@ -58,4 +60,5 @@ export async function forgetKeptPictures(): Promise<void> {
   } catch {
     // A device that refuses storage kept nothing to drop.
   }
+  await forgetKeptTowns();
 }

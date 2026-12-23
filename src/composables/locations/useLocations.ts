@@ -1,3 +1,4 @@
+import { fetchAllRows } from "@/lib/fetchAllRows";
 import { computed, isRef, ref, toValue, type MaybeRefOrGetter } from "vue";
 import type { Ref } from "vue";
 import { useQueries, useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
@@ -132,15 +133,18 @@ async function fetchAllLocations(campaignId: string, ownerId: string | null): Pr
   // every description. A place shown in full is read by id (`useLocation`).
   const user = getCurrentUser();
   if (!user) throw new Error("Locations read without a signed-in user");
-  const { data, error } = await supabase
-    .from("locations")
-    .select(LOCATION_SUMMARY_SELECT)
-    .or(campaignScopeFilter(campaignId, user.id, ownerId))
-    .order("sort_order", { ascending: true, nullsFirst: false })
-    .order("name", { ascending: true })
-    .overrideTypes<LocationSummary[], { merge: false }>();
-  if (error) throw error;
-  return data;
+  // Paged: a players' picture of a window leaves names off by this list, so a place cut off it would be lettered.
+  return fetchAllRows((from, to) =>
+    supabase
+      .from("locations")
+      .select(LOCATION_SUMMARY_SELECT)
+      .or(campaignScopeFilter(campaignId, user.id, ownerId))
+      .order("sort_order", { ascending: true, nullsFirst: false })
+      .order("name", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, to)
+      .overrideTypes<LocationSummary[], { merge: false }>(),
+  );
 }
 
 /**

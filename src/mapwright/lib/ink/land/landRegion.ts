@@ -7,6 +7,8 @@
  */
 import { falls } from "@/mapwright/lib/ink/decline";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
+import { HOLDS } from "@/mapwright/lib/ink/land/landHarm";
+import { charOf } from "@/mapwright/lib/ink/land/landHarmDraw";
 import { drawRuns, roadRuns } from "@/mapwright/lib/ink/land/landRoads";
 import { FIELD_MOST, ownersOf, readable } from "@/mapwright/lib/ink/land/landFarmland";
 import { fieldOf } from "@/mapwright/lib/ink/land/landStampKit";
@@ -56,9 +58,10 @@ export function hamletsIn(draw: LandDraw) {
   return (draw.detail?.hamlets ?? []).filter((h) => h.born <= growth && sheet.visible(h.x, h.y, 10 / sheet.k));
 }
 
-/** Whether a hamlet has fallen at the land's decline: an ordinary place by its id, the same deterministic answer as a village's. */
-export function hamletFalls(draw: LandDraw, h: { id: string }): boolean {
-  return falls(draw.options.decline, h.id, 0);
+/** Whether a hamlet has fallen at the land's decline: an ordinary place, the same deterministic answer as a village's. */
+export function hamletFalls(draw: LandDraw, h: { id: string; x: number; y: number }): boolean {
+  if (draw.harm) return draw.harm.fate(h, HOLDS.other) !== undefined;
+  return falls(draw.options.decline, h.id, HOLDS.other);
 }
 
 /** The hamlets of the view that have fallen: drawn as ruins by the settlements' pass, lettered in italic. */
@@ -125,9 +128,18 @@ export function drawFields(draw: LandDraw, sink: OpSink): void {
     if (!ring.every(([x, y]) => land.at(x, y) && land.height() > 0)) continue;
     const q = sheet.ring(ring, hand.wobble);
     const key = keyAt(field.ring[0][0], field.ring[0][1], 95);
-    brush.wash(shapeOf([q], true), { id: "field", pigment: field.kind === "tilled" ? "straw" : "green", strength: (field.kind === "tilled" ? 0.5 : 0.3) * fade, key });
-    pen.line(q, true, { id: "field", weight: 0, alpha: 0.5 * fade, key });
-    if (field.kind === "tilled") {
+    const burnt = draw.harm?.cause === "fire" && draw.harm.burned(field.ring[0][0], field.ring[0][1]);
+    if (burnt) brush.wash(shapeOf([q], true), { id: "field", pigment: "shadow", strength: 0.1 * fade, key });
+    else brush.wash(shapeOf([q], true), { id: "field", pigment: field.kind === "tilled" ? "straw" : "green", strength: (field.kind === "tilled" ? 0.5 : 0.3) * fade, key });
+    pen.line(q, true, { id: "field", weight: 0, alpha: (burnt ? 0.3 : 0.5) * fade, key, breaks: burnt });
+    if (burnt) {
+      // Black stubble in the rows that were furrows or grass.
+      const rgb = charOf(draw);
+      for (let n = 1; n < 7; n++) {
+        const g = n / 7;
+        pen.line([lerp(q[0], q[6], g), lerp(q[1], q[7], g), lerp(q[2], q[4], g), lerp(q[3], q[5], g)], false, { id: "stubble", weight: 1, rgb, alpha: 0.75 * fade, dash: [1.6, 2.2 + (n % 3)], key: key + n });
+      }
+    } else if (field.kind === "tilled") {
       for (let n = 1; n < 5; n++) {
         const g = n / 5;
         pen.line([lerp(q[0], q[6], g), lerp(q[1], q[7], g), lerp(q[2], q[4], g), lerp(q[3], q[5], g)], false, { id: "furrow", weight: 0, alpha: 0.28 * fade, key: key + n });

@@ -12,12 +12,12 @@
 // comes through here too with `picture` null, so both routes send the same
 // margin-free bake (`STYLE_INPUT_PADDING_CELLS`). Both paths fit
 // to the resolved provider's accepted aspect window and pixel budget before
-// sending (`bake.ts`'s `fitStyleInputCanvas`) — see `bakeMapForAI`'s own doc
+// sending (`fitStyleInputCanvas`) — see `bakeMapForAI`'s own doc
 // for why — and both return the fitting geometry a save uses to write
 // `grid_calibration` for the styled result.
 
-import { bakeMap, bakeMapForAI, bakePxPerCell, computeBakedDimensions, fitStyleInputCanvas } from "./bake";
-import type { AspectPadGeometry, StyleImageProvider } from "./bake";
+import { bakeMap, bakeMapForAI, bakePxPerCell, computeBakedDimensions } from "./bake";
+import { fitStyleInputCanvas, type AspectPadGeometry, type StyleImageProvider } from "../public/lib/styleFit";
 import type { PackCategory } from "../public/lib/packSchema";
 import type { TilePackRuntime } from "./packLoader";
 import { placeCalibrated } from "@/lib/locations/mapStack";

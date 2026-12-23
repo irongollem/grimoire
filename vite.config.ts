@@ -744,7 +744,8 @@ export default defineConfig(({ command, mode }) => {
                 upload: Boolean(sentryAuthToken),
                 // The maps are uploaded and then deleted from `dist/`, so they are
                 // never served — Sentry un-minifies, the public never sees source.
-                filesToDeleteAfterUpload: sentryAuthToken ? ["./dist/**/*.map"] : [],
+                // It deletes them even when the upload fails.
+                delete: Boolean(sentryAuthToken),
               },
               // Expect exactly two "could not determine a source map
               // reference" warnings in a release build, for `preload-helper` and
@@ -817,7 +818,7 @@ export default defineConfig(({ command, mode }) => {
       // "hidden" emits the maps but omits the `//# sourceMappingURL` comment, so
       // the browser never fetches them and the bundle stays effectively closed
       // to a reader — Sentry resolves them by debug id instead. Paired with
-      // `filesToDeleteAfterUpload`, the maps exist only between the end of the
+      // `sourcemaps.delete`, the maps exist only between the end of the
       // build and the end of the upload.
       sourcemap: sentryAuthToken ? ("hidden" as const) : false,
       // The model-viewer feature is intrinsically about 1.03 MB minified and is

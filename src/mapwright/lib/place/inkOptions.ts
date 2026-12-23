@@ -17,6 +17,8 @@ export interface TownLettering {
 
 export function townOptions(of: PlaceRecipe, { units, name, sentence, past }: TownLettering) {
   const cause = past ? past.cause : of.declineCause;
+  // A painted harm is today's. A year looked at shows it only once the decline has begun by then.
+  const scars = past?.decline === "none" ? undefined : of.scars;
   return {
     hand: of.hand,
     paint: of.paint,
@@ -24,6 +26,7 @@ export function townOptions(of: PlaceRecipe, { units, name, sentence, past }: To
     culture: of.culture,
     decline: past?.decline ?? of.decline,
     ...(cause && { cause }),
+    ...(scars && { scars }),
     units,
     labels: true,
     furniture: true,

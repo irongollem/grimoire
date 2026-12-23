@@ -51,8 +51,9 @@ export interface KeepInput {
 
 export interface KeepUpdate {
   map_url: string;
-  map_motion: null;
-  grid_calibration: null;
+  /** Both belong to the picture, so they go with it and stay while it does (a painting kept in place). */
+  map_motion?: null;
+  grid_calibration?: null;
   map_pins: MapPin[];
   map_scale: MapScale;
   map_recipe: Json;
@@ -78,8 +79,7 @@ export function keepUpdate(input: KeepInput): { update: KeepUpdate; clamped: num
   return {
     update: {
       map_url: newUrl,
-      map_motion: null,
-      grid_calibration: null,
+      ...(newUrl !== row.map_url && { map_motion: null, grid_calibration: null }),
       map_pins: placed.pins,
       map_scale: scaleFor(newView, unit),
       // An interface has no index signature, so it does not satisfy Json on its own.

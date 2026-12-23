@@ -21,6 +21,7 @@ import type { CharacterClass } from "@/types/multiclass.types";
 import type { Quest, QuestObjective } from "@/types/quest.types";
 import type { CampaignSession } from "@/types/session.types";
 import { downloadBlob } from "@/lib/downloadBlob";
+import { fetchStatBlockNames } from "@/lib/canon/canonCampaignReads";
 
 /** Every read is scoped to the campaign and runs as the signed-in DM, so RLS decides what leaves. */
 async function fetchCampaignRows(campaignId: string) {
@@ -69,17 +70,7 @@ async function fetchCampaignRows(campaignId: string) {
  * table, since a mentioned id can be either.
  */
 async function fetchMonsterNames(ids: string[]): Promise<Record<string, string>> {
-  const names: Record<string, string> = {};
-  if (!ids.length) return names;
-  const [userRes, libRes] = await Promise.all([
-    supabase.from("monsters").select("id, name").in("id", ids),
-    supabase.from("library_monsters").select("id, name").in("id", ids),
-  ]);
-  if (userRes.error) throw userRes.error;
-  if (libRes.error) throw libRes.error;
-  for (const row of userRes.data ?? []) names[row.id] = row.name;
-  for (const row of libRes.data ?? []) names[row.id] = row.name;
-  return names;
+  return Object.fromEntries(await fetchStatBlockNames(ids, ids));
 }
 
 async function buildVault(campaignId: string): Promise<{ campaignName: string; files: Record<string, string> }> {

@@ -5,7 +5,10 @@ import AtlasMapMenu from "./AtlasMapMenu.vue";
 
 const mocks = vi.hoisted(() => ({ update: vi.fn(), push: vi.fn(), setPicture: vi.fn(), removePicture: vi.fn(), setBattleMap: vi.fn() }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: mocks.push }) }));
-vi.mock("@/composables/locations/useLocations", () => ({ useUpdateLocation: () => ({ mutateAsync: mocks.update }) }));
+vi.mock("@/composables/locations/useLocations", () => ({
+  useUpdateLocation: () => ({ mutateAsync: mocks.update }),
+  useAllLocations: () => ({ data: ref([{ id: "inn", parent_id: "t", name: "The Well" }]) }),
+}));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: vi.fn(), fromError: String }) }));
 vi.mock("@/composables/locations/usePlacePicture", () => ({
   usePlacePicture: () => ({
@@ -14,6 +17,11 @@ vi.mock("@/composables/locations/usePlacePicture", () => ({
     removePicture: mocks.removePicture,
     setBattleMap: mocks.setBattleMap,
   }),
+}));
+
+vi.mock("@/mapwright/public/painting", () => ({
+  paintingState: (of: { map_recipe: { painting?: string; lettered?: string } }, beneath: string[]) =>
+    beneath.includes(of.map_recipe.lettered ?? "") ? "stale" : (of.map_recipe.painting ?? "none"),
 }));
 
 const base: {
@@ -66,6 +74,29 @@ describe("AtlasMapMenu", () => {
     await flushPromises();
     return w;
   }
+
+  const painted = (painting: string, lettered?: string) => ({
+    maker: "town",
+    town: { seed: 1 },
+    painted: { plan: "abc", look: "chart" },
+    painting,
+    lettered,
+  });
+
+  // Bug: the out-of-date line showed on a painting that still matches its plan, or never showed.
+  it("says a painting is older than the plan only when it is", async () => {
+    await openMenu({ map_recipe: painted("current") });
+    expect(document.body.textContent).not.toContain("older than the map's plan");
+    wrapper?.unmount();
+    await openMenu({ map_recipe: painted("stale") });
+    expect(document.body.textContent).toContain("The painting is older than the map's plan.");
+  });
+
+  // Bug: a place made in the Atlas under a name on the picture left the line off.
+  it("counts the places beneath", async () => {
+    await openMenu({ map_recipe: painted("current", "The Well") });
+    expect(document.body.textContent).toContain("The painting is older than the map's plan.");
+  });
 
   // Bug: the file input lived in the menu panel, which closing unmounts before `change` fires, so the pick was lost.
   it("replaces the picture with the file chosen after the menu has closed", async () => {

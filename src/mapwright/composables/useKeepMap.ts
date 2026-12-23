@@ -1,6 +1,9 @@
 /**
  * "Keep this map" (#1456): upload the sheet, then write it and its recipe to the place, but only over the row the
  * DM was looking at. If anything Keep overwrites changed elsewhere, nothing is written.
+ *
+ * A painted place keeps its painting while the drawn sheet under it is the same (M3d): the recipe and pins are
+ * written, the file is left alone. Otherwise the DM says which of the two the place keeps.
  */
 import { ref } from "vue";
 import { useQueryClient } from "@tanstack/vue-query";
@@ -18,12 +21,14 @@ import { reportHandledError } from "@/lib/observability/sentry";
 import { releaseStoredUrl } from "@/lib/storage";
 import { supabase } from "@/lib/supabase";
 import type { CutFrame } from "@/mapwright/lib/cut/frame";
-import { keepUpdate, replacesForeignPicture } from "@/mapwright/lib/place/keepUpdate";
+import { PlaceChanged, readRow, whatChanged, type GuardedRow } from "@/mapwright/lib/place/guardedRow";
+import { keepUpdate, replacesForeignPicture, type KeepUpdate } from "@/mapwright/lib/place/keepUpdate";
 import { placesToMake, type MadePlace } from "@/mapwright/lib/place/madePlace";
 import type { ChildPlace } from "@/mapwright/lib/place/pins";
+import { stableJson } from "@/mapwright/lib/stableJson";
+import { planKey, sameView } from "@/mapwright/public/painting";
 import {
   fitsStorage,
-  offersGeneratedMap,
   parseMapRecipe,
   recipePins,
   stampRecipe,
@@ -31,25 +36,6 @@ import {
 } from "@/mapwright/public/placeRecipe";
 import type { View } from "@/mapwright/public/types";
 import type { Location, MapScale } from "@/types/location.types";
-
-/** What Keep overwrites, and what decides whether a place takes a rolled map at all. */
-const GUARDED = [
-  "map_url",
-  "map_recipe",
-  "map_scale",
-  "map_pins",
-  "map_motion",
-  "grid_calibration",
-  "is_battle_map",
-  "map_layer_url",
-  "map_layer_stand_url",
-  "source_map_id",
-  "plan_size",
-  "location_type",
-] as const;
-
-type GuardedRow = Pick<Location, (typeof GUARDED)[number]>;
-type FreshRow = GuardedRow & Pick<Location, "id" | "updated_at">;
 
 export interface KeepRequest {
   /** The place as it was when the screen opened. */
@@ -65,28 +51,29 @@ export interface KeepRequest {
   draw: () => Promise<{ png: Blob; view: View; recipe: MapRecipe }>;
   /** The ground of a square, for the made places a battle map was cut for; a land has none. */
   cut?: (frame: CutFrame) => Promise<SiteCut>;
+  /**
+   * Asks what becomes of the place's painting when the sheet to be kept is not the one it was painted from:
+   * "changed" (same frame, so either can stay) or "moved" (the pins cannot sit on it, so only "drawn" or back out).
+   * Null, or no function at all, keeps nothing.
+   */
+  painted?: (why: "moved" | "changed") => Promise<"painting" | "drawn" | null>;
 }
 
-/** The place is not what the DM was looking at any more; the screen offers to load it again. */
-class PlaceChanged extends Error {}
-
-function whatChanged(opened: GuardedRow, now: GuardedRow): string | null {
-  if (now.map_url !== opened.map_url) return "This place's picture was changed elsewhere.";
-  const recipeOf = (row: GuardedRow) => JSON.stringify(parseMapRecipe(row.map_recipe));
-  if (recipeOf(now) !== recipeOf(opened)) return "Someone else kept a different map for this place.";
-  const moved = GUARDED.some((key) => key !== "map_recipe" && JSON.stringify(now[key]) !== JSON.stringify(opened[key]));
-  return moved || !offersGeneratedMap(now) ? "This place was changed elsewhere." : null;
-}
-
-async function readRow(id: string): Promise<FreshRow> {
-  const { data, error } = await supabase
-    .from("locations")
-    .select(["id", "updated_at", ...GUARDED].join(", "))
-    .eq("id", id)
-    .single()
-    .overrideTypes<FreshRow, { merge: false }>();
-  if (error) throw error;
-  return data;
+/** Which picture Keep leaves on a place kept with `held`; null when the DM backs out. */
+async function pictureToKeep(
+  request: KeepRequest,
+  held: MapRecipe | null,
+  drawn: { view: View; recipe: MapRecipe },
+): Promise<"painting" | "drawn" | null> {
+  if (!held?.painted || held.maker !== drawn.recipe.maker || !request.place.map_url) return "drawn";
+  const framed = !!held.keptView && sameView(held.keptView, drawn.view);
+  // What this Keep letters: the title it draws with, and the units it writes.
+  const lettering = { units: request.unit === "km" ? ("metres" as const) : ("feet" as const), title: request.place.name };
+  // The same plan can still letter other names: a place beneath made or renamed since is left off, or back on.
+  const names = (of: MapRecipe) => JSON.stringify([...(of.printed ?? [])].sort());
+  if (framed && planKey(drawn.recipe, lettering) === held.painted.plan && names(held) === names(drawn.recipe)) return "painting";
+  const answer = (await request.painted?.(framed ? "changed" : "moved")) ?? null;
+  return answer === "painting" && !framed ? null : answer;
 }
 
 /**
@@ -190,11 +177,18 @@ export function useKeepMap() {
     }
   }
 
-  /** A write can land and still report a failure (the reply was lost); unsure counts as landed. */
-  async function landed(placeId: string, url: string | null): Promise<boolean> {
-    if (url === null) return false;
+  /**
+   * A write can land and still report a failure (the reply was lost); unsure counts as landed. `uploaded` is this
+   * Keep's new file. A painting kept in place has the same `map_url` before and after, so then only the recipe in
+   * `sent`, the update that went out, tells the two apart.
+   */
+  async function landed(placeId: string, uploaded: string | null, sent: KeepUpdate | null): Promise<boolean> {
+    if (!uploaded && !sent) return false;
+    // Sorted keys: the database hands an object's keys back in its own order.
+    const recipeOf = (raw: unknown) => stableJson(parseMapRecipe(raw));
     try {
-      return (await readRow(placeId))?.map_url === url;
+      const row = await readRow(placeId);
+      return uploaded ? row?.map_url === uploaded : recipeOf(row?.map_recipe) === recipeOf(sent?.map_recipe);
     } catch {
       return true;
     }
@@ -265,6 +259,7 @@ export function useKeepMap() {
     mine: string[],
     mineMaps: string[],
     half: Set<string>,
+    sending: (update: KeepUpdate) => void,
   ) {
     const drafts = new Set(making.map((made) => made.id));
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -296,6 +291,7 @@ export function useKeepMap() {
       while (question) await question;
       if (discarded) return null;
       writing = true;
+      sending(update);
       const { data, error } = await supabase
         .from("locations")
         .update(update)
@@ -323,7 +319,10 @@ export function useKeepMap() {
     keeping.value = true;
     changed.value = null;
     discarded = false;
-    let newUrl: string | null = null;
+    /** The file this Keep put in storage, and so the only one it may release. */
+    let uploaded: string | null = null;
+    let sent: KeepUpdate | null = null;
+    let keepsPainting = false;
     let written = false;
     const mine: string[] = [];
     const mineMaps: string[] = [];
@@ -342,13 +341,23 @@ export function useKeepMap() {
       const held = parseMapRecipe(request.place.map_recipe);
       const other = held && held.maker !== drawn.recipe.maker ? held.maker : null;
       if (other) {
+        const painting = held?.painted ? " The painting goes; it was paid for." : "";
         const agreed = await confirm(
-          `Replace the ${other} map kept on ${request.place.name} with this ${drawn.recipe.maker} map? Its settings are lost.`,
+          `Replace the ${other} map kept on ${request.place.name} with this ${drawn.recipe.maker} map? Its settings are lost.${painting}`,
           { confirmLabel: "Replace", danger: true },
         );
         if (!agreed) return false;
       }
-      if (!fitsStorage(stampRecipe(drawn.recipe, UPLOAD_URL_STAND_IN, drawn.view))) {
+      const picture = await pictureToKeep(request, held, drawn);
+      if (!picture) return false;
+      keepsPainting = picture === "painting";
+      // The screen's recipe still carries the `painted` it was opened with, which a new drawing must not.
+      const { painted: _opened, ...plain } = drawn.recipe;
+      // With the painting goes what is lettered on it: the drawing's names are on no picture.
+      const recipe: MapRecipe = keepsPainting
+        ? { ...drawn.recipe, painted: held?.painted, printed: held?.printed ?? [] }
+        : plain;
+      if (!fitsStorage(stampRecipe(recipe, UPLOAD_URL_STAND_IN, drawn.view))) {
         throw new Error("This map holds too much to be saved. Unlock a part of it, then keep it again.");
       }
       making = placesToMake(request.made ?? [], recipePins(drawn.recipe));
@@ -364,13 +373,20 @@ export function useKeepMap() {
         if (gone) throw new Error(`${gone.name} no longer stands on this battle map. Cut it again.`);
         cuts.set(made.id, ground);
       }
-      newUrl = await upload(new File([drawn.png], "map.png", { type: "image/png" }));
-      if (!newUrl) throw new Error(uploadError.value ?? "The map could not be uploaded.");
-      const outcome = await write(request, newUrl, drawn, other ? null : request.oldView, making, cuts, mine, mineMaps, half);
+      let url = request.place.map_url;
+      if (!keepsPainting) {
+        uploaded = await upload(new File([drawn.png], "map.png", { type: "image/png" }));
+        url = uploaded;
+      }
+      if (!url) throw new Error(uploadError.value ?? "The map could not be uploaded.");
+      const kept = { view: drawn.view, recipe };
+      const oldView = other ? null : request.oldView;
+      const outcome = await write(request, url, kept, oldView, making, cuts, mine, mineMaps, half, (update) => (sent = update));
       if (!outcome) return false;
       written = true;
       // The old picture is released by the server once the row stops naming it (#1422).
-      await deleteLocalMap(request.place.id);
+      // A painting kept in place is still the same picture, and so is what this device holds of it.
+      if (!keepsPainting) await deleteLocalMap(request.place.id);
       void queryClient.invalidateQueries({ queryKey: [LOCATIONS_QUERY_KEY] });
       if (outcome.clamped > 0) {
         const pins = outcome.clamped === 1 ? "1 pin was" : `${outcome.clamped} pins were`;
@@ -385,14 +401,14 @@ export function useKeepMap() {
       return false;
     } finally {
       // No row names the upload, so nothing would ever release it; the server refuses if the write did land.
-      if (newUrl && !written) {
-        void releaseStoredUrl(newUrl).catch((err: unknown) => reportHandledError(err, "mapwright:release-unkept"));
+      if (uploaded && !written) {
+        void releaseStoredUrl(uploaded).catch((err: unknown) => reportHandledError(err, "mapwright:release-unkept"));
       }
       writing = false;
       // A place a kept map may pin stays: a spare place is a smaller harm than a pin naming none.
       if (!written && (mine.length > 0 || mineMaps.length > 0)) {
         // A place still short of a room is not done with, whatever became of the map: a Keep tried again finishes it.
-        if (await landed(request.place.id, newUrl)) for (const id of mine) remembered.set(id, half.has(id) ? "orphan" : "kept");
+        if (await landed(request.place.id, uploaded, keepsPainting ? sent : null)) for (const id of mine) remembered.set(id, half.has(id) ? "orphan" : "kept");
         else await unmake(making, mine, mineMaps);
       }
       keeping.value = false;

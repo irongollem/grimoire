@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import MapMarksLayer from "@/mapwright/components/MapMarksLayer.vue";
 import { useMapLocks } from "@/mapwright/composables/useMapLocks";
 import { usePlacePins } from "@/mapwright/composables/usePlacePins";
+import { TOWN_RING } from "@/mapwright/lib/lock/lockRing";
 import type { TownPinKind } from "@/mapwright/public/town";
 import type { Pin } from "@/mapwright/public/types";
 
@@ -16,7 +17,7 @@ afterEach(() => mounted.splice(0).forEach((w) => w.unmount()));
 function pane(options: { locks: boolean } = { locks: true }) {
   let pins: Pin<TownPinKind>[] = [];
   const take = vi.fn(() => new Promise<never>(() => {}));
-  const locks = useMapLocks({ locks: () => [], town: () => null, ready: () => true, take, fits: () => true, commit: () => {}, newId: () => "l" });
+  const locks = useMapLocks({ locks: () => [], town: () => null, ready: () => true, take, isWhole: () => true, ring: TOWN_RING, fits: () => true, commit: () => {}, newId: () => "l" });
   const places = usePlacePins({
     recipePins: () => pins,
     rowPins: () => [],
@@ -116,6 +117,18 @@ describe("MapMarksLayer, on a map with no locks", () => {
     point("pointerdown", 300);
     point("pointerup", 300);
     expect(pins()).toMatchObject([{ locationId: "inn" }]);
+  });
+});
+
+describe("MapMarksLayer, what is held", () => {
+  it("strokes the whole held stretch while the Lock is in hand, and not otherwise", async () => {
+    // Bug: a DM who cannot see what a ring holds, or lock-coloured lines left over the map under another tool.
+    const { wrapper, locks } = pane();
+    await wrapper.setProps({ held: [{ id: "h", lines: [[[0, 0], [10, 0]], [[0, 5], [10, 5]]] }] });
+    expect(wrapper.findAll('[data-held="h"] polyline')).toHaveLength(0);
+    locks.on.value = true;
+    await wrapper.vm.$nextTick();
+    expect(wrapper.findAll('[data-held="h"] polyline').map((p) => p.attributes("points"))).toEqual(["0,0 10,0", "0,5 10,5"]);
   });
 });
 

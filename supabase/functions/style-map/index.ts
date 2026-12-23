@@ -45,7 +45,10 @@ serve(serveUser(async ({ user, req, report }) => {
     return jsonError(400, "invalid_body", "Need { campaign_id, image_b64 }.");
   }
   const preset_id = optionalString(body.preset_id) ?? "playable";
-  const map_name = optionalString(body.map_name) ?? "dungeon";
+  // "town" or "land" paints a rolled map with its own prompt; anything else is a site map.
+  const subject = body.subject === "town" || body.subject === "land" ? body.subject : undefined;
+  // No stand-in name for a rolled map: "dungeon" would be told to the painter.
+  const map_name = optionalString(body.map_name) ?? (subject ? "" : "dungeon");
   const map_description = optionalString(body.map_description);
   const prompt_suffix = optionalString(body.prompt_suffix);
 
@@ -95,7 +98,7 @@ serve(serveUser(async ({ user, req, report }) => {
   // IHDR chunk, never a client-sent field — there is no such field, so a
   // caller cannot ask for a size the image itself doesn't carry. Re-validated
   // against the resolved provider/model's own rules (the client is expected
-  // to have already fit its render to them, `bake.ts`'s `fitStyleInputCanvas`)
+  // to have already fit its render to them, `styleFit.ts`'s `fitStyleInputCanvas`)
   // so a malformed or out-of-range upload is rejected here rather than
   // forwarded to a paid provider call. Gemini has no multiple-of-16/total-pixel
   // rule of its own, only a fixed list of aspect ratios (`geminiAspect.ts`);
@@ -138,7 +141,7 @@ serve(serveUser(async ({ user, req, report }) => {
 
   // Everything that can be computed before paying is computed before the hold, so nothing after the reserve can
   // throw outside it.
-  const prompt = buildMapStylePrompt(preset_id, map_name, map_description, prompt_suffix);
+  const prompt = buildMapStylePrompt(preset_id, map_name, map_description, prompt_suffix, subject);
   const quality = await resolveImageQuality(admin, "map_style_generation", img);
 
   // Hold the balance across the paid image call.

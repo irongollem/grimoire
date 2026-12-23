@@ -20,6 +20,8 @@ export interface WindowDrawing {
   /** What it is a part of, under the name. */
   sentence: string;
   units: MapUnits;
+  /** Names not to letter (`InkOptions.unlettered`): set for the players' picture, never for the DM's own. */
+  unlettered?: string[];
 }
 
 /** Pictures held at once; each is a few megabytes. */
@@ -32,13 +34,14 @@ let client: InkClient | null = null;
 let busy = 0;
 let idle: ReturnType<typeof setTimeout> | undefined;
 
-/** A kept picture's name and view say nothing about what a window of the recipe looks like. */
-function keyOf({ recipe, window, name, sentence, units }: WindowDrawing): string {
-  const { keptView: _view, keptAs: _as, ...drawn } = storedRecipe(recipe) as MapRecipe & { keptAs?: string };
-  return JSON.stringify([drawn, window, name, sentence, units]);
+/** What is kept about the host's picture (its name, view, lettered names, painting) is not on a window of the recipe. */
+function keyOf({ recipe, window, name, sentence, units, unlettered }: WindowDrawing): string {
+  const { keptView: _view, keptAs: _as, printed: _printed, painted: _painted, ...drawn } = storedRecipe(recipe) as MapRecipe & { keptAs?: string };
+  return JSON.stringify([drawn, window, name, sentence, units, ...(unlettered ? [unlettered] : [])]);
 }
 
-async function render({ recipe, window, name, sentence, units }: WindowDrawing): Promise<Blob> {
+/** Draws the window anew, and says which names the picture letters. */
+export async function renderWindow({ recipe, window, name, sentence, units, unlettered }: WindowDrawing): Promise<{ png: Blob; printed: string[] }> {
   clearTimeout(idle);
   busy += 1;
   client ??= createInkClient();
@@ -52,10 +55,10 @@ async function render({ recipe, window, name, sentence, units }: WindowDrawing):
     const answer =
       recipe.maker === "land"
         ? // A window always looks at today.
-          await client.renderLand({ ...sheet, recipe: { ...recipe.land, growth: 1 }, options: landOptions(recipe, { units, name, sentence }) })
-        : await client.render({ ...sheet, recipe: { ...recipe.town, site: { ...recipe.town.site, name } }, options: townOptions(recipe, { units, name, sentence }) });
+          await client.renderLand({ ...sheet, recipe: { ...recipe.land, growth: 1 }, options: { ...landOptions(recipe, { units, name, sentence }), unlettered } })
+        : await client.render({ ...sheet, recipe: { ...recipe.town, site: { ...recipe.town.site, name } }, options: { ...townOptions(recipe, { units, name, sentence }), unlettered } });
     if (!answer.png) throw new Error("The map could not be drawn.");
-    return answer.png;
+    return { png: answer.png, printed: answer.printed };
   } finally {
     busy -= 1;
     if (busy === 0) {
@@ -72,7 +75,7 @@ async function pictureOf(drawing: WindowDrawing, key: string): Promise<string> {
   const kept = await keptPicture(key);
   if (kept) return URL.createObjectURL(kept);
   const ticket = pictureTicket();
-  const png = await render(drawing);
+  const { png } = await renderWindow(drawing);
   void keepPicture(key, png, ticket);
   return URL.createObjectURL(png);
 }

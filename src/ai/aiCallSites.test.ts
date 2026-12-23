@@ -85,6 +85,7 @@ const SITES: Record<string, Site> = {
   "src/composables/simulacrum/useMinis.ts": { background: "Deletes a mini's files (`forge-mini` delete); not a generation." },
   "src/cartographer/composables/tilePackGenerator.ts": { gatedBy: ["src/cartographer/views/TilePackManagerView.vue"], why: "Generation runs from the tile pack manager; the library panels are the admin's." },
   "src/cartographer/composables/useMapExport.ts": { gatedBy: ["src/cartographer/components/CartographerAiStyleModal.vue"], why: "The style render is the modal's Render button." },
+  "src/mapwright/composables/usePaintMap.ts": { gatedBy: ["src/mapwright/components/PaintFinish.vue"], why: "Its Paint and Try again buttons are the only callers of `start` and `retry`." },
   "src/composables/campaign/useDocumentImport.ts": {
     gatedBy: ["src/components/campaign/DocumentImportTab.vue", "src/components/campaign/ArchiveAiExtract.vue", "src/components/quests/overview/QuestPasteImportPanel.vue"],
     why: "`useStartExtraction` is called by these three panels only.",

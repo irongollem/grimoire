@@ -236,6 +236,36 @@ describe("useLandPreview", () => {
     expect(preview.recipe.value?.land.seed).not.toBe(land.seed);
   });
 
+  it("drops the holds on a seed reroll and keeps them through any other change", () => {
+    // Bug: a ring round a border of the old land holding whatever the new seed grew under it, or a slider forgetting it.
+    const { preview } = host();
+    const holds = [{ id: "h", ring: [[0, 0], [1, 0], [1, 1]] as [number, number][] }];
+    preview.open({ ...recipe, land: { ...recipe.land, holds } }, opening);
+    preview.change({ landmass: 0.3 });
+    expect(preview.recipe.value?.land.holds).toEqual(holds);
+    preview.reroll();
+    expect(preview.recipe.value?.land.holds).toEqual([]);
+  });
+
+  it("takes a hold from today's land without drawing, null where no border runs", async () => {
+    // Bug: a hold asked of the year looked at, or a ring with no border in it stored as a held stretch.
+    const { preview } = host();
+    preview.open(recipe, opening);
+    preview.look(0.2);
+    const ring: [number, number][] = [[0, 0], [1, 0], [1, 1]];
+    const taken = preview.takeHold("h", ring);
+    const job = ink.calls[ink.calls.length - 1].job;
+    expect([job.output, job.recipe.growth]).toEqual(["hold", 1]);
+    ink.calls[ink.calls.length - 1].resolve({ hold: { found: true } });
+    expect(await taken).toEqual({ id: "h", ring });
+    const none = preview.takeHold("i", ring);
+    ink.calls[ink.calls.length - 1].resolve({ hold: { found: false } });
+    expect(await none).toBeNull();
+    const broken = preview.takeHold("j", ring);
+    ink.calls[ink.calls.length - 1].resolve({});
+    await expect(broken).rejects.toThrow();
+  });
+
   it("keeps the edits through any other change", () => {
     // Bug: a slider move forgetting the DM's edits.
     const { preview } = host();

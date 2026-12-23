@@ -5,24 +5,29 @@
  * town's culture. Decline is taken as far as it changes what stands: the same houses, landmarks, wall pieces,
  * towers and bridges fall as on the drawing. A fallen house or landmark is its walls with gaps, with no floor and
  * no door; the Cartographer has no "broken wall" of its own. Faded roads and overgrowth are not cut.
+ *
+ * Fire and flood are taken as far as they change the ground: a burned house is a ruin, a landmark in the burn keeps
+ * its walls and loses its floor, burned trees are gone, and flooded ground is water, with no street over it. A house
+ * that is only scorched or stands in water comes across whole. Ash, debris and smoke are not cut.
  */
 import { stage } from "@/mapwright/lib/hash";
 import { causeOf, landmarkFalls, towerFalls } from "@/mapwright/lib/ink/decline";
 import { gapSkips, houseState, houseWhere } from "@/mapwright/lib/ink/declineBuildings";
 import { coreOf } from "@/mapwright/lib/ink/declineCore";
-import { breakWall, bridgeBroken } from "@/mapwright/lib/ink/declineLand";
+import { harmOf, type Harm } from "@/mapwright/lib/ink/harm";
+import { breakWall, bridgeBroken, wallStands } from "@/mapwright/lib/ink/declineLand";
 import { frameOrigin, METRES_PER_SQUARE, type CutFrame } from "@/mapwright/lib/cut/frame";
 import { cornered } from "@/mapwright/lib/ink/inkGeometry";
 import { unnamedPlaces } from "@/mapwright/lib/ink/unnamedPlaces";
 import { chaikin, nearestOnSegment, subdivide } from "@/mapwright/lib/polyline";
-import { pointInRing } from "@/mapwright/lib/town/geom";
+import { pointInRing, ringCentroid } from "@/mapwright/lib/town/geom";
 import { valueNoise2 } from "@/mapwright/lib/town/valueNoise";
 import { roadRunsAt, townAt } from "@/mapwright/lib/town/view";
 import { direction } from "@/mapwright/lib/trig";
 import type { CutBuilding, CutLine, CutMaterial, CutPoint, CutSurface, CutSurfaceKind, SiteCut } from "@/cartographer/public/lib/siteCut.types";
 import { ROAD_CLASSES, ROAD_WIDTHS, TREE_KINDS, type Label, type Road, type TownModel, type TownRecipe, type Wall } from "@/mapwright/public/town";
 import type { Decline, DeclineCause } from "@/mapwright/public/ink";
-import type { Point, Seed } from "@/mapwright/public/types";
+import type { Point, Scar, Seed } from "@/mapwright/public/types";
 import { nameKey, nameKeys } from "@/mapwright/public/nameKey";
 
 export interface CutOptions {
@@ -33,6 +38,8 @@ export interface CutOptions {
   /** How far the town has fallen, and why; absent is a town that stands. */
   decline?: Decline;
   cause?: DeclineCause;
+  /** Quarters the DM painted burned or flooded. */
+  scars?: readonly Scar[];
   /** Names the battle map is not to be lettered with (`InkOptions.unlettered`). */
   unlettered?: readonly string[];
 }
@@ -58,6 +65,34 @@ export interface CutAnswer {
 }
 
 const WIDTH_STAGE = stage("cut.width");
+/** Water deeper than this is over the ground, as `hurtOf` has a house awash. */
+const WET = 0.1;
+/** The floodwater is laid in rows this far apart, in cells, so that dry ground inside it stays dry. */
+const FLOOD_ROW = 0.5;
+
+/**
+ * Flooded ground as rows of wet stretches. Not as rings: the Cartographer unions a surface's rings, which would fill
+ * every dry island.
+ */
+function floodRows(harm: Harm, [ox, oy]: Point, squares: number): { points: CutPoint[]; widths: number[] }[] {
+  const out: { points: CutPoint[]; widths: number[] }[] = [];
+  const last = Math.round(squares / FLOOD_ROW);
+  for (let row = 0; row <= last; row++) {
+    const y = row * FLOOD_ROW;
+    let from: number | null = null;
+    for (let col = 0; col <= last + 1; col++) {
+      const x = col * FLOOD_ROW;
+      const wet = col <= last && harm.depth(ox + x * METRES_PER_SQUARE, oy + y * METRES_PER_SQUARE) > WET;
+      if (wet) from ??= x;
+      else if (from !== null) {
+        out.push({ points: [[from, y], [x - FLOOD_ROW / 2, y]], widths: [FLOOD_ROW * 1.5, FLOOD_ROW * 1.5] });
+        from = null;
+      }
+    }
+  }
+  return out;
+}
+
 /** A street's edge is never ruled: its width wanders by this share, this many metres a swell, sampled this often. */
 const WIDTH_WANDER = 0.12;
 const WIDTH_SWELL = 6;
@@ -217,7 +252,7 @@ function nearestEdge(ring: readonly Point[], to: Point | null): number {
 /** The last text in force: `townAt` has left one. */
 const textOf = (label: Label) => label.texts[label.texts.length - 1].text;
 
-export function cutTown(model: TownModel, t: number, frame: CutFrame, { seed, cornerJitter, pins, decline = "none", cause, unlettered }: CutOptions): CutAnswer {
+export function cutTown(model: TownModel, t: number, frame: CutFrame, { seed, cornerJitter, pins, decline = "none", cause, scars, unlettered }: CutOptions): CutAnswer {
   // What a place was made of goes nameless, as on the kept picture.
   const town = unnamedPlaces(townAt(model, t), pins);
   const [ox, oy] = frameOrigin(frame);
@@ -229,7 +264,10 @@ export function cutTown(model: TownModel, t: number, frame: CutFrame, { seed, co
   const cells = (points: readonly Point[]) => points.map(cell);
   const wobbled = (ring: readonly Point[]) => cornered(ring, cornerJitter, seed);
   const why = causeOf(decline, cause);
-  const fall = { decline, cause: why, core: why && coreOf(model) };
+  // From the whole model, as on the drawing, so the frame cannot change what burned.
+  const harm = harmOf(model, t, { decline, cause: why, scars });
+  const fall = { decline, cause: why, core: why && coreOf(model), harm };
+  const flooded = ([x, y]: Point) => !!harm?.flood && harm.depth(x, y) > WET;
 
   const surfaces = new Map<string, CutSurface>();
   const surface = (kind: CutSurfaceKind, name: string): CutSurface => {
@@ -237,8 +275,18 @@ export function cutTown(model: TownModel, t: number, frame: CutFrame, { seed, co
     if (!found) surfaces.set(name, (found = { kind, name, rings: [], strokes: [] }));
     return found;
   };
+  /** The stretches of a line above the water: a flooded street is water, and a street surface would lie over it. */
+  const dry = (run: Point[]): Point[][] => {
+    const out: Point[][] = [[]];
+    for (const point of run) {
+      if (!flooded(point)) out[out.length - 1].push(point);
+      else if (out[out.length - 1].length) out.push([]);
+    }
+    return out.filter((piece) => piece.length > 1);
+  };
   const stroke = (kind: CutSurfaceKind, name: string, line: readonly Point[], width: number) => {
-    for (const run of near(subdivide(line, STEP), box)) {
+    const runs = near(subdivide(line, STEP), box);
+    for (const run of name === "Bridges" ? runs : runs.flatMap(dry)) {
       surface(kind, name).strokes.push({
         points: cells(run),
         widths: run.map(([x, y]) => {
@@ -282,7 +330,12 @@ export function cutTown(model: TownModel, t: number, frame: CutFrame, { seed, co
   for (const lot of town.lots) if (lot.garden) area("yard", "Yards", wobbled(lot.garden.ring));
   for (const place of town.squares) {
     const now = place.stages[place.stages.length - 1];
-    if (now) area(now.kind === "market" ? "street" : "yard", now.kind === "market" ? "Market square" : "Green", wobbled(now.ring));
+    if (now && !(now.kind === "market" && flooded(ringCentroid(now.ring)))) area(now.kind === "market" ? "street" : "yard", now.kind === "market" ? "Market square" : "Green", wobbled(now.ring));
+  }
+
+  if (harm?.flood) {
+    const strokes = floodRows(harm, [ox, oy], frame.squares);
+    if (strokes.length) surface("water", "Floodwater").strokes.push(...strokes);
   }
 
   const names = new Map(town.labels.filter((label) => label.kind === "landmark").map((label) => [label.ref, label]));
@@ -326,7 +379,8 @@ export function cutTown(model: TownModel, t: number, frame: CutFrame, { seed, co
   }
 
   const standingTowers = (material: CutMaterial, towers: readonly Point[]) => {
-    for (const tower of towers) if (!towerFalls(decline, tower[0], tower[1])) line(material, "wall", roundTower(tower));
+    // As `towerFell` on the drawing: under the fire cause stone towers stand.
+    for (const tower of towers) if (harm?.cause === "fire" || !towerFalls(decline, tower[0], tower[1])) line(material, "wall", roundTower(tower));
   };
   const props: SiteCut["props"] = [];
   const ways = town.roads.flatMap((road) => roadRunsAt(road, t).map((run) => run.points));
@@ -348,8 +402,10 @@ export function cutTown(model: TownModel, t: number, frame: CutFrame, { seed, co
     const label = names.get(mark.id);
     const name = label ? textOf(label) : mark.kind.charAt(0).toUpperCase() + mark.kind.slice(1);
     // 0.5: how well a fallen landmark's walls hold on the drawing.
-    if (!landmarkFalls(decline, mark.id)) building(mark.id, name, "stone", parts, () => nearestRoad(mark.at), { landmark: true });
-    else if (ruin("stone", (part) => `landmark:${mark.id}:${part}`, parts, nearestRoad(mark.at), 0.5)) {
+    // Fire guts a stone landmark: its walls stand whole, and there is no floor to walk in under.
+    const gutted = !!harm?.fire && harm.burn(mark.at[0], mark.at[1]) >= 0.5;
+    if (!landmarkFalls(decline, mark.id) && !gutted) building(mark.id, name, "stone", parts, () => nearestRoad(mark.at), { landmark: true });
+    else if (ruin("stone", (part) => `landmark:${mark.id}:${part}`, parts, nearestRoad(mark.at), landmarkFalls(decline, mark.id) ? 0.5 : 1)) {
       building(mark.id, name, "stone", parts, () => null, { landmark: true, ruined: true });
     }
     if (now.enclosure) {
@@ -362,7 +418,7 @@ export function cutTown(model: TownModel, t: number, frame: CutFrame, { seed, co
   for (const wall of town.walls) {
     const material = wall.kind === "stone" ? "stone" : "timber";
     const gates = wall.gates.map((gate) => ({ at: gate.at, width: gateWidth(model, t, gate) }));
-    for (const run of decline === "none" ? wall.runs : breakWall(fall, wall).runs) {
+    for (const run of wallStands(fall, wall) ? wall.runs : breakWall(fall, wall).runs) {
       if (run.length < 2) continue;
       for (const piece of atGates(wobbled(run), gates)) line(material, piece.type, piece.points);
     }
@@ -373,7 +429,7 @@ export function cutTown(model: TownModel, t: number, frame: CutFrame, { seed, co
   const grown = town.outskirts.trees;
   for (let i = 0; i < grown.length; i += 6) {
     const at: Point = [grown[i], grown[i + 1]];
-    if (inBox(at, square)) trees.push({ at: cell(at), radius: grown[i + 2] / METRES_PER_SQUARE, kind: TREE_KINDS[grown[i + 5]] });
+    if (inBox(at, square) && !(harm?.fire && harm.burn(at[0], at[1]) >= 0.5)) trees.push({ at: cell(at), radius: grown[i + 2] / METRES_PER_SQUARE, kind: TREE_KINDS[grown[i + 5]] });
   }
 
   // Only landmarks are lettered on a battle map.

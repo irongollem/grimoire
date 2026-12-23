@@ -124,9 +124,9 @@ describe("bakeAiStyleInput", () => {
   // The compositing branch (a calibrated Picture) draws through
   // OffscreenCanvas/fetch/createImageBitmap, which — like the rest of
   // bake.ts's canvas rendering — isn't exercised by unit tests; see
-  // bake.test.ts, which stops at the pure `computeBakedDimensions`,
-  // `padToAspect`/`padToStyleAspect` and `chooseStyleImageSize`. The branch
+  // bake.test.ts, which stops at the pure `computeBakedDimensions`, and
+  // styleFit.test.ts for `padToAspect` and `chooseStyleImageSize`. The branch
   // selection above, the geometry it feeds `placePicture` (already covered
   // by mapStack.test.ts), and the fitting step's own geometry are what's
-  // tested here and in bake.test.ts.
+  // tested here and in styleFit.test.ts.
 });

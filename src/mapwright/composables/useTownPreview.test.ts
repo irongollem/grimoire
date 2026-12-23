@@ -124,14 +124,14 @@ describe("useTownPreview", () => {
     preview.open(recipe, { name: "Ashby", units: "feet" });
     ink.calls[0].resolve(reply(100));
     await vi.waitFor(() => expect(preview.result.value).not.toBeNull());
-    preview.change({ strokes: [] });
+    preview.paint({ strokes: [], scars: [] });
     ink.calls[1].resolve(reply(200));
     await vi.waitFor(() => expect(preview.result.value?.view.width).toBe(200));
-    preview.change({ strokes: [] });
+    preview.paint({ strokes: [], scars: [] });
     expect([viewOf(1), viewOf(2)]).toEqual([reply(100).view, reply(100).view]);
     preview.release();
     expect(viewOf(3)).toBeNull();
-    preview.change({ strokes: [] });
+    preview.paint({ strokes: [], scars: [] });
     preview.change({ sprawl: 0.9 });
     expect(viewOf(5)).toBeNull();
   });
@@ -141,7 +141,7 @@ describe("useTownPreview", () => {
     preview.open(recipe, { name: "Ashby", units: "feet" });
     ink.calls[0].resolve(reply(100));
     await vi.waitFor(() => expect(preview.result.value).not.toBeNull());
-    preview.change({ strokes: [] });
+    preview.paint({ strokes: [], scars: [] });
     void preview.png();
     expect((ink.calls[2].job as unknown as { output: string; view: unknown }).output).toBe("png");
     expect((ink.calls[2].job as unknown as { view: unknown }).view).toBeNull();
@@ -181,6 +181,20 @@ describe("useTownPreview marks", () => {
     await vi.waitFor(() => expect(preview.result.value).not.toBeNull());
     preview.change({ [key]: [] });
     expect((ink.calls[1].job as { view?: unknown }).view).toEqual({ cx: 111, cy: 0, width: 111 });
+  });
+
+  it("paints a harm onto the same town, framed as it was (bug: the town regrown, or the map moving, at each scar)", async () => {
+    const { preview } = host();
+    preview.open(recipe, { name: "Ashby", units: "feet" });
+    ink.calls[0].resolve(reply(111));
+    await vi.waitFor(() => expect(preview.result.value).not.toBeNull());
+    const town = preview.recipe.value!.town;
+    const scar = { id: "s", kind: "burned" as const, radius: 40, paths: [[[0, 0] as [number, number]]] };
+    preview.paint({ strokes: [...town.strokes], scars: [scar] });
+    expect(preview.recipe.value!.town).toBe(town);
+    const job = ink.calls[1].job as unknown as { recipe: unknown; options: { scars: unknown }; view: unknown };
+    expect(job.recipe).toEqual(ink.calls[0].job.recipe);
+    expect([job.options.scars, job.view]).toEqual([[scar], reply(111).view]);
   });
 
   it("asks the worker for a lock with the recipe on screen, and draws nothing", async () => {

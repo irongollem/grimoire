@@ -1,13 +1,29 @@
 /*
- * What a window keeps (#1456, decision 7): where it looks, and nothing else. `window.ts` has what is done with it.
+ * What a window keeps (#1456, decision 7): where it looks and, once shared, the stamp of the picture players see.
+ * `window.ts` has what is done with the first, `windowShare.ts` with the second.
  */
 import { isLandCoord } from "@/mapwright/public/landRecipe";
 import { isNumber } from "@/mapwright/public/lockShape";
 import type { View } from "@/mapwright/public/types";
+import type { MapScale } from "@/types/location.types";
+
+/** The player-safe picture of a shared window: players get no recipe, so this is all their map is made of. */
+export interface PublishedWindow {
+  url: string;
+  /** The file name of the ancestor's picture it was drawn from. */
+  host: string;
+  window: View;
+  name: string;
+  sentence: string;
+  scale: MapScale;
+  /** The names the picture does letter. */
+  printed: string[];
+}
 
 export interface WindowRecipe {
   maker: "window";
   window: View;
+  shared?: PublishedWindow;
 }
 
 export function parseWindow(raw: unknown): View | null {

@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useKeepMap, type KeepRequest } from "@/mapwright/composables/useKeepMap";
 import { startingLandRecipe } from "@/mapwright/lib/place/startingLandRecipe";
 import { startingRecipe } from "@/mapwright/lib/place/startingRecipe";
+import { planKey } from "@/mapwright/public/painting";
+import type { MapRecipe } from "@/mapwright/public/placeRecipe";
 
 const env = vi.hoisted(() => ({
   rows: [] as Record<string, unknown>[],
@@ -25,6 +27,7 @@ const env = vi.hoisted(() => ({
   createMap: vi.fn(),
   removeMap: vi.fn(),
   regions: vi.fn(),
+  deleteLocal: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase", () => ({
@@ -73,7 +76,7 @@ vi.mock("@/cartographer/public/composables/useSiteCutMaps", () => ({
   useSiteCutMaps: () => ({ create: env.createMap, remove: env.removeMap }),
 }));
 vi.mock("@/lib/storage", () => ({ releaseStoredUrl: env.release }));
-vi.mock("@/lib/mapImport/localMedia", () => ({ deleteLocalMap: vi.fn() }));
+vi.mock("@/lib/mapImport/localMedia", () => ({ deleteLocalMap: env.deleteLocal }));
 vi.mock("@/lib/observability/sentry", () => ({ reportHandledError: env.report }));
 
 const recipe = startingRecipe({ id: "p", locationType: "town", settlementAncestorType: null, climate: null, terrain: null });
@@ -122,6 +125,7 @@ beforeEach(() => {
   env.create.mockReset().mockImplementation(async (row: { id: string }) => void env.log.push(`create ${row.id}`));
   env.remove.mockReset().mockImplementation(async (id: string) => void env.log.push(`delete ${id}`));
   env.report.mockClear();
+  env.deleteLocal.mockClear();
   env.createMap.mockReset().mockImplementation(async (map: { id: string }) => void env.log.push(`map ${map.id}`));
   env.removeMap.mockReset().mockImplementation(async (id: string) => void env.log.push(`unmap ${id}`));
   env.regions.mockReset().mockImplementation(async (rows: { id: string }[]) => {
@@ -736,5 +740,171 @@ describe("keeping over the other maker's map", () => {
     expect(await keeper.keep(request({ place: opened, draw: drawLand }))).toBe(false);
     expect(keeper.changed.value).toBe("Someone else kept a different map for this place.");
     expect(env.confirm).not.toHaveBeenCalled();
+  });
+});
+
+describe("useKeepMap on a painted place", () => {
+  const lettered = { units: "feet" as const, title: "Ashby" };
+  const painted = { plan: planKey(recipe, lettered), look: "painted" };
+  const linked = { id: "a", kind: "place" as const, x: 0, y: 0, locationId: "inn" };
+  const stored = { ...recipe, keptView: view, painted, printed: ["Old Name"], keptAs: "paint.webp" };
+  const onPlace = { map_url: "u/paint.webp", map_recipe: stored };
+  const redrawn = { ...recipe, decline: "ruined" as const };
+
+  function keepRequest(drawnRecipe: MapRecipe, over: Partial<KeepRequest> = {}, drawnView = view): KeepRequest {
+    return request({
+      place: place(onPlace),
+      oldView: view,
+      // As `useInkPreview.png` answers: the recipe as opened, `painted` and all, with the drawing's own names.
+      draw: async () => ({ png: new Blob(["x"]), view: drawnView, recipe: { ...stored, printed: ["Old Name"], ...drawnRecipe } }),
+      ...over,
+    });
+  }
+
+  beforeEach(() => {
+    env.rows = [row("t1", onPlace)];
+    env.updates = [{ data: [{ id: "p" }], error: null }];
+  });
+
+  const written = () => env.writes[0].values as { map_url: string; map_recipe: Record<string, unknown> };
+
+  function expectPaintingKept() {
+    expect(env.upload).not.toHaveBeenCalled();
+    expect(written().map_url).toBe("u/paint.webp");
+    expect(written().map_recipe).toMatchObject({ painted, printed: ["Old Name"], keptAs: "paint.webp" });
+    // Bug: the grid or moving picture laid over the painting since, or this device's copy, dropped with no new picture.
+    expect(env.writes[0].values).not.toHaveProperty("grid_calibration");
+    expect(env.writes[0].values).not.toHaveProperty("map_motion");
+    expect(env.deleteLocal).not.toHaveBeenCalled();
+  }
+
+  it("keeps the painting without asking when the drawn sheet and its frame are the same", async () => {
+    // Bug: every Keep uploading the drawn map over a paid painting.
+    const ask = vi.fn();
+    expect(await useKeepMap().keep(keepRequest(recipe, { painted: ask }))).toBe(true);
+    expect(ask).not.toHaveBeenCalled();
+    expectPaintingKept();
+  });
+
+  it("does not ask when only a pin's linked place or a year looked at differs", async () => {
+    // Bug: the key counting what the painting does not show.
+    const was = { ...recipe, town: { ...recipe.town, pins: [linked] } };
+    const onLinked = { ...onPlace, map_recipe: { ...stored, ...was, painted: { ...painted, plan: planKey(was, { units: "feet", title: "Ashby" }) } } };
+    env.rows = [row("t1", onLinked)];
+    const now = { ...was, founded: 900, town: { ...was.town, pins: [{ ...linked, locationId: "mill" }] } };
+    const ask = vi.fn();
+    expect(await useKeepMap().keep(keepRequest(now, { place: place(onLinked), painted: ask }))).toBe(true);
+    expect(ask).not.toHaveBeenCalled();
+    expect(env.upload).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the units changed", { unit: "km" as const }, recipe],
+    ["another name would be lettered", {}, { ...recipe, printed: ["Old Name", "The Mill"] }],
+  ])("asks when %s (bug: a wrong scale bar or name kept without a word)", async (_what, over, drawn) => {
+    const ask = vi.fn(async () => "painting" as const);
+    await useKeepMap().keep(keepRequest(drawn, { ...over, painted: ask }));
+    expect(ask).toHaveBeenCalledWith("changed");
+  });
+
+  it("asks about a changed sheet, and keeps the painting when told to", async () => {
+    const ask = vi.fn(async () => "painting" as const);
+    expect(await useKeepMap().keep(keepRequest(redrawn, { painted: ask }))).toBe(true);
+    expect(ask).toHaveBeenCalledWith("changed");
+    expectPaintingKept();
+    expect(written().map_recipe.decline).toBe("ruined");
+  });
+
+  it("drops `painted` with the painting when the drawn map is chosen", async () => {
+    // Bug: the screen's recipe, `painted` and all, written over a drawn picture.
+    expect(await useKeepMap().keep(keepRequest({ ...redrawn, printed: ["New Name"] }, { painted: async () => "drawn" }))).toBe(true);
+    expect(written().map_url).toBe("new-url");
+    expect(written().map_recipe).not.toHaveProperty("painted");
+    expect(written().map_recipe.printed).toEqual(["New Name"]);
+    expect(env.writes[0].values).toMatchObject({ grid_calibration: null, map_motion: null });
+    expect(env.deleteLocal).toHaveBeenCalledWith("p");
+  });
+
+  const elsewhere = { ...view, cx: 5 };
+
+  it.each([
+    ["moved", recipe],
+    ["moved", redrawn],
+  ])("asks about a %s frame, whatever the plan says", async (why, drawnRecipe) => {
+    const ask = vi.fn(async () => "drawn" as const);
+    await useKeepMap().keep(keepRequest(drawnRecipe, { painted: ask }, elsewhere));
+    expect(ask).toHaveBeenCalledWith(why);
+    expect(written().map_recipe).not.toHaveProperty("painted");
+  });
+
+  it("never leaves the painting under a moved frame, even if answered so", async () => {
+    // Bug: pins carried to a view the painting does not show.
+    expect(await useKeepMap().keep(keepRequest(recipe, { painted: async () => "painting" }, elsewhere))).toBe(false);
+    expect(env.writes).toHaveLength(0);
+    expect(env.upload).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["cancelled", { painted: async () => null }],
+    ["not offered a question", {}],
+  ])("writes nothing when the choice is %s", async (_how, over) => {
+    const keeper = useKeepMap();
+    expect(await keeper.keep(keepRequest(redrawn, over))).toBe(false);
+    expect(env.writes).toHaveLength(0);
+    expect(env.upload).not.toHaveBeenCalled();
+    expect(env.error).not.toHaveBeenCalled();
+  });
+
+  it("does not release the painting when the write that kept it fails", async () => {
+    // Bug: the `finally` treating the painting's address as this Keep's own unkept upload.
+    env.updates = [{ data: null, error: new Error("denied") }];
+    expect(await useKeepMap().keep(keepRequest(recipe))).toBe(false);
+    expect(env.writes).toHaveLength(1);
+    expect(env.release).not.toHaveBeenCalled();
+  });
+
+  it("writes nothing over a painting made elsewhere since the screen opened", async () => {
+    env.rows = [row("t1", { ...onPlace, map_recipe: { ...stored, painted: { ...painted, look: "chart" } } })];
+    const keeper = useKeepMap();
+    expect(await keeper.keep(keepRequest(recipe))).toBe(false);
+    expect(env.writes).toHaveLength(0);
+    expect(keeper.changed.value).toBe("Someone else kept a different map for this place.");
+  });
+
+  const inn = { id: "mill", name: "The Mill", parent_id: "p", location_type: "tavern" as const, era_start: null, target: { kind: "landmark" as const, id: "t", landmark: "mill" as const, name: null, at: [0, 0] as [number, number], rings: [] } };
+  const withMill = { ...recipe, town: { ...recipe.town, pins: [{ id: "b", kind: "place" as const, x: 0, y: 0, locationId: "mill" }] } };
+
+  it.each([
+    ["did not land", false],
+    ["landed though the reply was lost", true],
+  ])("judges a made place by the recipe, not the unchanged address, when the write %s", async (_how, lands) => {
+    // Bug: `map_url` is the same before and after, so a failed write read as kept and left the place behind.
+    env.updates = [{ data: null, error: new Error("denied") }];
+    let reads = 0;
+    env.rows = [row("t1", onPlace)];
+    const shift = env.rows.shift.bind(env.rows);
+    env.rows.shift = () => {
+      if (reads++ === 0) return shift();
+      // The row as the database hands it back: what was written, keys in another order, or what was there.
+      const sent = written().map_recipe;
+      return row("t2", { ...onPlace, map_recipe: lands ? Object.fromEntries(Object.entries(sent).reverse()) : stored });
+    };
+    const ask = async () => "painting" as const;
+    expect(await useKeepMap().keep(keepRequest(withMill, { made: [inn], painted: ask }))).toBe(false);
+    expect(env.log.includes("delete mill")).toBe(!lands);
+  });
+
+  it("says the painting goes when the other maker's map replaces it, and writes no `painted`", async () => {
+    const land = startingLandRecipe({ id: "p", locationType: "region", climate: null });
+    expect(await useKeepMap().keep(request({ place: place(onPlace), draw: async () => ({ png: new Blob(["x"]), view, recipe: land }) }))).toBe(true);
+    expect(env.confirm).toHaveBeenCalledWith(expect.stringContaining("The painting goes"), expect.anything());
+    expect(written().map_recipe).not.toHaveProperty("painted");
+  });
+
+  it("writes no `painted` onto a place that has no picture left to be painted", async () => {
+    env.rows = [row("t1", { map_recipe: stored })];
+    expect(await useKeepMap().keep(keepRequest(recipe, { place: place({ map_recipe: stored }) }))).toBe(true);
+    expect(written().map_recipe).not.toHaveProperty("painted");
+    expect(written().map_url).toBe("new-url");
   });
 });

@@ -1,13 +1,11 @@
 /*
- * The Roll a map screen's locks (#1456): the DM draws a ring round a part they like and everything in it holds
- * through later rolls, sliders and paint. Same gestures as the brush: a drag draws, a pause fits, a tap selects,
+ * The Roll a map screen's locks (#1456): the DM draws a ring round a part they like and what it holds (a town's
+ * houses, a land's border) stays through later rolls, sliders and paint. Same gestures as the brush: a drag draws, a pause fits, a tap selects,
  * Undo and Delete. Nothing is stored here: an edit goes out through `commit`.
  */
 import { computed, getCurrentScope, onScopeDispose, ref, shallowRef } from "vue";
 import { BRUSH_FIT_PAUSE_MS } from "@/lib/map/gestures/brushPath";
-import { isEmptyLock, lockAt, ringFrom, ringsOverlap } from "@/mapwright/lib/lock/lockRing";
-import { isLock } from "@/mapwright/public/lockShape";
-import type { TownLock } from "@/mapwright/public/town";
+import { lockAt, ringFrom, ringsOverlap, type RingRule } from "@/mapwright/lib/lock/lockRing";
 import type { Point } from "@/mapwright/public/types";
 
 export interface LockDraft {
@@ -19,26 +17,39 @@ export interface LockDraft {
 /** Why the last ring locked nothing. */
 export type LockRefusal = "tooSmall" | "overlap" | "notDrawn" | "dropped" | "nothing" | "tooBig" | "failed";
 
-export interface MapLocksInputs {
-  locks: () => readonly TownLock[];
-  /** Changes whenever the town does: a lock still being taken from the old one is dropped. */
+/** What every map's lock has; the rest is the maker's own. */
+export interface RingLock {
+  id: string;
+  ring: Point[];
+}
+
+export interface MapLocksInputs<T extends RingLock> {
+  locks: () => readonly T[];
+  /** Changes whenever the map does: a lock still being taken from the old one is dropped. */
   town: () => unknown;
   /** The picture on screen is the current recipe's: no drawing on its way and none failed. */
   ready: () => boolean;
-  take: (id: string, ring: Point[]) => Promise<TownLock>;
+  /** Takes the lock from the map; null when nothing stands there to hold. */
+  take: (id: string, ring: Point[]) => T | null | Promise<T | null>;
+  /** A lock that was taken and holds nothing. */
+  isEmpty?: (lock: T) => boolean;
+  /** Whether the recipe's parser would read the lock back. */
+  isWhole: (lock: T) => boolean;
+  /** How a drawn line becomes a ring. */
+  ring: RingRule;
   /** Whether the place could store these locks with the rest of the recipe. */
-  fits: (locks: TownLock[]) => boolean;
-  commit: (next: TownLock[]) => void;
+  fits: (locks: T[]) => boolean;
+  commit: (next: T[]) => void;
   newId: () => string;
 }
 
-export function useMapLocks(inputs: MapLocksInputs) {
+export function useMapLocks<T extends RingLock>(inputs: MapLocksInputs<T>) {
   const active = ref(false);
   const draft = shallowRef<LockDraft | null>(null);
   const picked = ref<string | null>(null);
   const refused = ref<LockRefusal | null>(null);
   const pending = ref(false);
-  const history = shallowRef<TownLock[][]>([]);
+  const history = shallowRef<T[][]>([]);
   const selectedId = computed(() => inputs.locks().find((lock) => lock.id === picked.value)?.id ?? null);
 
   let slop = 0;
@@ -78,11 +89,11 @@ export function useMapLocks(inputs: MapLocksInputs) {
     draft.value = next;
     clearTimeout(pause);
     pause = setTimeout(() => {
-      draft.value = { ...next, fitted: ringFrom(next.raw) };
+      draft.value = { ...next, fitted: ringFrom(next.raw, inputs.ring) };
     }, BRUSH_FIT_PAUSE_MS);
   }
 
-  function apply(next: TownLock[]): void {
+  function apply(next: T[]): void {
     history.value = [...history.value, [...inputs.locks()]];
     inputs.commit(next);
   }
@@ -99,9 +110,12 @@ export function useMapLocks(inputs: MapLocksInputs) {
         refused.value = "dropped";
         return;
       }
+      if (!taken || inputs.isEmpty?.(taken)) {
+        refused.value = "nothing";
+        return;
+      }
       const next = [...inputs.locks(), taken];
-      if (isEmptyLock(taken)) refused.value = "nothing";
-      else if (!isLock(taken) || !inputs.fits(next)) refused.value = "tooBig";
+      if (!inputs.isWhole(taken) || !inputs.fits(next)) refused.value = "tooBig";
       else {
         apply(next);
         picked.value = id;
@@ -122,7 +136,7 @@ export function useMapLocks(inputs: MapLocksInputs) {
       picked.value = lockAt(inputs.locks(), drawn.raw[0][0], drawn.raw[0][1], slop)?.id ?? null;
       return;
     }
-    const ring = ringFrom(drawn.raw);
+    const ring = ringFrom(drawn.raw, inputs.ring);
     if (!ring) refused.value = "tooSmall";
     else if (inputs.locks().some((held) => ringsOverlap(held.ring, ring))) refused.value = "overlap";
     // A lock is taken from the recipe, so never while the DM is looking at an older picture of it.
@@ -177,4 +191,5 @@ export function useMapLocks(inputs: MapLocksInputs) {
   };
 }
 
+/** The same for every maker's lock: nothing it gives out names what a lock holds. */
 export type MapLocks = ReturnType<typeof useMapLocks>;

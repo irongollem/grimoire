@@ -39,9 +39,17 @@ export const LAND_STROKES = ["sea", "land", "range", "forest", "desert", "ice"] 
 export type TownStrokeKind = (typeof TOWN_STROKES)[number];
 export type LandStrokeKind = (typeof LAND_STROKES)[number];
 export type StrokeKind = TownStrokeKind | LandStrokeKind;
+/**
+ * What the DM paints on a town that is ink only (#1456 M3b): a quarter burned or flooded. Never terrain: a scar is
+ * not in the recipe's strokes, so the generator, the grown town's key and every job's recipe cannot see one.
+ */
+export const TOWN_SCARS = ["burned", "flooded"] as const;
+export type ScarKind = (typeof TOWN_SCARS)[number];
+/** Anything the brush can paint. */
+export type PaintKind = StrokeKind | ScarKind;
 
 /** One shape painted with the brush. A later stroke outranks an earlier one. */
-export interface Stroke<K extends StrokeKind = StrokeKind> {
+export interface Stroke<K extends PaintKind = StrokeKind> {
   id: string;
   kind: K;
   /**
@@ -55,6 +63,9 @@ export interface Stroke<K extends StrokeKind = StrokeKind> {
   /** Brush radius in metres. For "river": the half-width at the mouth. For "cliff": how far the high ground runs back. */
   radius: number;
 }
+
+/** A painted harm, a shape like any stroke, kept beside the town and never in it. */
+export type Scar = Stroke<ScarKind>;
 
 /**
  * A house a pin holds in place (a "house" pin, "Make this a place", #1456): all it takes to stand the same

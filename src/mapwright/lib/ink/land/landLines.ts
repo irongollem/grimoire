@@ -7,6 +7,7 @@
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
 import type { LandDraw } from "@/mapwright/lib/ink/land/landTypes";
+import { looksBack } from "@/mapwright/lib/ink/land/landTypes";
 import { shapeOf } from "@/mapwright/lib/ink/opList";
 import type { OpSink, Sheet } from "@/mapwright/lib/ink/types";
 import { RIVER_FLOW } from "@/mapwright/lib/land/rivers";
@@ -146,21 +147,26 @@ export function riverOps(draw: LandDraw, sink: OpSink): void {
   sink.push("ink", { t: "fill", shape: shapeOf(paths, true), rgb: mood.waterInk, alpha: hand.inkAlpha });
 }
 
-/** The realm borders that exist at the year: a soft band under a dotted line. */
+/**
+ * The realm borders that stand at the year: a soft band under a dotted line. A frontier with land nobody holds is the
+ * line alone, fainter: there is no neighbour to colour.
+ */
 export function borderOps(draw: LandDraw, sink: OpSink): void {
   const { pen, sheet, hand, mood, paint, growth } = draw;
+  const past = looksBack(draw);
   for (const border of draw.model.borders) {
-    if (border.born > growth) continue;
+    if (border.born > growth || (border.until !== undefined && border.until <= growth)) continue;
+    const frontier = border.between[1] === -1;
     for (const run of visibleRuns(border.points, sheet)) {
       const ring = sheet.ring(run, hand.wobble);
-      if (paint.ground) {
-        sink.push("wash", { t: "stroke", shape: shapeOf([ring], false), rgb: BAND_RGB, alpha: BAND_ALPHA, width: BAND_WIDTH, cap: "round", join: "round" });
+      if (paint.ground && !frontier) {
+        sink.push("wash", { t: "stroke", shape: shapeOf([ring], false), rgb: BAND_RGB, alpha: past ? 2 * BAND_ALPHA : BAND_ALPHA, width: past ? BAND_WIDTH + 3 : BAND_WIDTH, cap: "round", join: "round" });
       }
       pen.line(ring, false, {
         id: `border:${border.id}`,
-        weight: 1,
+        weight: past && !frontier ? 2 : 1,
         rgb: mood.tones.rubric,
-        alpha: 0.8,
+        alpha: (frontier ? 0.5 : 0.8) + (past ? 0.2 : 0),
         dash: hand.pen === "ruled" ? [6, 5] : "dots",
         key: keyAt(run[0][0], run[0][1], 32),
       });

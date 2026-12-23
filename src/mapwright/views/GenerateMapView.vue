@@ -13,7 +13,7 @@
         :brush="brush"
         :canvas="canvas"
         :view="preview.result.value.view"
-        :strokes="preview.recipe.value.town.strokes"
+        :strokes="painted"
         :disabled="locked"
       />
       <MapDrawLayer
@@ -129,6 +129,18 @@
         />
       </template>
     </GenerateMapPanel>
+
+    <PaintFinish
+      v-if="openedRow && !through"
+      ref="finish"
+      maker="town"
+      :place="openedRow"
+      :unlettered="roll.unlettered.value"
+      :unkept="screenUnkept"
+      :ready="places !== undefined"
+      :leave="leaveForPlace"
+    />
+    <KeepPaintedChoice ref="paintedChoice" />
   </RollShell>
 </template>
 
@@ -143,6 +155,7 @@ import { terrainAt } from "@/lib/calendar/weatherHazards";
 import { tierOf } from "@/lib/locations/tiers";
 import GenerateMapPanel from "@/mapwright/components/GenerateMapPanel.vue";
 import HandoffNote from "@/mapwright/components/HandoffNote.vue";
+import KeepPaintedChoice from "@/mapwright/components/KeepPaintedChoice.vue";
 import MakerSwitch from "@/mapwright/components/MakerSwitch.vue";
 import MapBrushBar from "@/mapwright/components/MapBrushBar.vue";
 import MapBrushLayer from "@/mapwright/components/MapBrushLayer.vue";
@@ -156,6 +169,7 @@ import MapMarksLayer from "@/mapwright/components/MapMarksLayer.vue";
 import MapPlacesBar from "@/mapwright/components/MapPlacesBar.vue";
 import MapToolBar from "@/mapwright/components/MapToolBar.vue";
 import MapYearControls from "@/mapwright/components/MapYearControls.vue";
+import PaintFinish from "@/mapwright/components/PaintFinish.vue";
 import RollShell from "@/mapwright/components/RollShell.vue";
 import WindowBanner from "@/mapwright/components/WindowBanner.vue";
 import { useCutSession } from "@/mapwright/composables/useCutSession";
@@ -163,6 +177,8 @@ import { useKeepMap } from "@/mapwright/composables/useKeepMap";
 import { useMapBrush } from "@/mapwright/composables/useMapBrush";
 import { useMapDraw } from "@/mapwright/composables/useMapDraw";
 import { useMapLocks } from "@/mapwright/composables/useMapLocks";
+import { isEmptyLock, TOWN_RING } from "@/mapwright/lib/lock/lockRing";
+import { isLock } from "@/mapwright/public/lockShape";
 import { usePlaceCalendar } from "@/mapwright/composables/usePlaceCalendar";
 import { usePlacePins } from "@/mapwright/composables/usePlacePins";
 import { useRollSession, type Maker, type WindowSession } from "@/mapwright/composables/useRollSession";
@@ -170,7 +186,8 @@ import { useRollTools } from "@/mapwright/composables/useRollTools";
 import { useTownHandoff } from "@/mapwright/composables/useTownHandoff";
 import { useTownPreview } from "@/mapwright/composables/useTownPreview";
 import { parentFor, type MadePlaceType, type PlaceTarget } from "@/mapwright/lib/place/madePlace";
-import { TOWN_BRUSH } from "@/mapwright/lib/brush/palettes";
+import { TOWN_BRUSH, TOWN_PAINT } from "@/mapwright/lib/brush/palettes";
+import { paintOf, splitPaint } from "@/mapwright/lib/brush/scars";
 import { momentAt, timelineOf } from "@/mapwright/lib/townYears";
 import { cutLoose, followLand, sameGround, shapedLine } from "@/mapwright/lib/place/handoff";
 import { pinNote, pinsAsNow } from "@/mapwright/lib/place/pins";
@@ -194,10 +211,12 @@ const canvas = computed(() => shell.value?.canvas ?? null);
 /** The map letters no child place, made or about to be: the picture is the players' (#1460). */
 const unlettered = () => [...roll.unlettered.value, ...pins.made.value.map((place) => place.name)];
 const preview = useTownPreview(() => canvas.value, unlettered);
+/** Ground and harm as the one list the brush works on. */
+const painted = computed(() => (preview.recipe.value ? paintOf(preview.recipe.value) : []));
 const brush = useMapBrush({
-  palette: TOWN_BRUSH,
-  strokes: () => preview.recipe.value?.town.strokes ?? [],
-  commit: (strokes) => preview.change({ strokes }, "final"),
+  palette: TOWN_PAINT,
+  strokes: () => painted.value,
+  commit: (next) => preview.paint(splitPaint(next)),
   newId: () => crypto.randomUUID(),
 });
 const draw = useMapDraw({
@@ -246,6 +265,9 @@ const locks = useMapLocks({
   town: () => preview.recipe.value?.town,
   ready: () => !preview.busy.value && !preview.failure.value,
   take: preview.takeLock,
+  isEmpty: isEmptyLock,
+  isWhole: isLock,
+  ring: TOWN_RING,
   fits: (next) => {
     const of = preview.recipe.value;
     return !!of && fitsStorage({ ...of, town: { ...of.town, locks: next } });
@@ -336,7 +358,11 @@ function forgetMarks() {
   asking.value = null;
 }
 
-const keyOf = (recipe: PlaceRecipe, units: string) => JSON.stringify([storedRecipe(recipe), units]);
+/** `scars` apart, since a harm deleted and undone comes back as the recipe's last field. */
+function keyOf(recipe: PlaceRecipe, units: string) {
+  const { scars, ...rest } = storedRecipe(recipe);
+  return JSON.stringify([rest, scars, units]);
+}
 
 function settlementAbove(from: Location, byId: ReadonlyMap<string, LocationSummary>): LocationType | null {
   const seen = new Set<string>();
@@ -400,7 +426,10 @@ watch(
   () => preview.recipe.value && void preview.draw(),
 );
 
-const { frame, locked, keep, switchMaker, mayDrop } = roll.start({
+const finish = useTemplateRef("finish");
+const paintedChoice = useTemplateRef("paintedChoice");
+
+const { frame, locked, keep, switchMaker, mayDrop, unkept, leaveForPlace } = roll.start({
   prepare,
   key: () => (preview.recipe.value ? keyOf(preview.recipe.value, preview.units.value) : null),
   pending: () => pins.removed.value.size > 0 || pins.made.value.length > 0,
@@ -408,8 +437,11 @@ const { frame, locked, keep, switchMaker, mayDrop } = roll.start({
   leavePlace: () => (tool.value = null),
   preview,
   waiting: () => handoffPending.value,
-  blocked: () => locks.pending.value,
+  blocked: () => locks.pending.value || !!finish.value?.restoring,
+  leaveQuestion: () => finish.value?.leaveQuestion() ?? null,
+  holding: () => !!finish.value?.holding,
 });
+const screenUnkept = computed(() => unkept());
 
 function keepMap() {
   return keep((row) =>
@@ -421,6 +453,7 @@ function keepMap() {
       made: pins.made.value,
       removed: pins.removed.value,
       draw: preview.png,
+      painted: async (why) => (await paintedChoice.value?.ask(why)) ?? null,
       cut: async (frame) => {
         const answer = await preview.cutAt(frame);
         if (!answer) throw new Error("The battle map could not be cut from the town.");

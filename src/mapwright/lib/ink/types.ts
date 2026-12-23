@@ -3,7 +3,7 @@
  * units, purely; `renderScene` plays the list on a canvas. Tests read the list and never need a canvas.
  */
 import type { Label, TownBand, TownModel } from "@/mapwright/public/town";
-import type { DeclineCore } from "@/mapwright/lib/ink/decline";
+import type { DeclineCore, Harm } from "@/mapwright/lib/ink/decline";
 import type { Culture, Decline, DeclineCause, InkPin, MapUnits } from "@/mapwright/public/ink";
 import type { Point, Seed, View } from "@/mapwright/public/types";
 import type { HandSpec } from "@/mapwright/lib/ink/hands";
@@ -226,6 +226,8 @@ export interface DrawInput {
   cause?: DeclineCause;
   /** The town's heart, set together with `cause`; `fallsAt` reads it. */
   core?: DeclineCore;
+  /** Where the town burned and flooded; absent unless the cause is fire or flood or a scar was painted. */
+  harm?: Harm;
   pen: Pen;
   brush: Brush;
   furniture: Furniture;
@@ -264,6 +266,10 @@ export interface InkScene {
   layers: Record<LayerId, Op[]>;
   images: { ground?: RasterImage; fade: RasterImage; grain: RasterImage; granulation?: RasterImage };
   placed: PlacedLabel[];
+  /** The colour of the sheet's paper in this mood: the lettering plate lights its names with it. */
+  paper: Rgb;
+  /** The ink of the water's names in this mood, so the lettering plate can tell them apart. */
+  water: Rgb;
   dropped: string[];
   /** The names that found room, as lettered: what the picture says (#1460). */
   printed: string[];

@@ -49,6 +49,11 @@ export function boxCorners(box: Box, grow = 0): Point[] {
 
 /** Separating axes: apart if the two footprints' shadows miss each other along any of their sides. */
 export function boxesOverlap(a: Box, b: Box): boolean {
+  // Most pairs asked are nowhere near each other: a metre clear of both circles needs no corners.
+  const x = a.x - b.x;
+  const y = a.y - b.y;
+  const far = Math.sqrt(a.halfW * a.halfW + a.halfD * a.halfD) + Math.sqrt(b.halfW * b.halfW + b.halfD * b.halfD) + 1;
+  if (x * x + y * y > far * far) return false;
   const first = boxCorners(a, -TOUCH);
   const second = boxCorners(b, -TOUCH);
   const axes: Point[] = [

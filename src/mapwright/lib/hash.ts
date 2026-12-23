@@ -24,11 +24,17 @@ function mix(h: number): number {
 /** A uint32. x, y and extra are integers (lattice indices); never pass a coordinate in metres. */
 export function hash32(seed: Seed, st: StageKey, x: number, y: number, extra = 0): number {
   // Mixed after each input: XOR-ing unmixed coordinates makes (x, y) and (y, x) collide.
-  let h = mix((seed ^ st) | 0);
-  h = mix(h ^ Math.imul(x | 0, 0x9e3779b1));
-  h = mix(h ^ Math.imul(y | 0, 0x85ebca77));
-  h = mix(h ^ Math.imul(extra | 0, 0xc2b2ae3d));
-  return h >>> 0;
+  return hashTail(hashColumn(seed, st, x), y, extra);
+}
+
+/** The first half of `hash32`, for callers that ask many y of one x. */
+export function hashColumn(seed: Seed, st: StageKey, x: number): number {
+  return mix(mix((seed ^ st) | 0) ^ Math.imul(x | 0, 0x9e3779b1));
+}
+
+/** The rest of `hash32`, from a `hashColumn`. */
+export function hashTail(column: number, y: number, extra: number): number {
+  return mix(mix(column ^ Math.imul(y | 0, 0x85ebca77)) ^ Math.imul(extra | 0, 0xc2b2ae3d)) >>> 0;
 }
 
 /** [0, 1). */

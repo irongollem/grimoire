@@ -33,6 +33,8 @@ import { useTableShows } from "@/composables/bookNook/useTableShows";
 import { useLocation } from "@/composables/locations/useLocations";
 import { hasAnyMapLayer } from "@/lib/locations/mapStack";
 import { prefersReducedMotion } from "@/lib/motion";
+import { useWindowHost } from "@/mapwright/public/usePlaceMap";
+import { parseWindow } from "@/mapwright/public/window";
 import { useAppUiStore } from "@/stores/ui/app";
 
 const route = useRoute();
@@ -54,7 +56,11 @@ const fightId = computed(() => {
 // Nothing is chosen until the map's reads have answered: a TV must not flash the picture while a map is loading.
 const { data: place } = useLocation(placeId);
 const { tableShows } = useTableShows();
-const hasMap = computed(() => !!thisSurface.value || hasAnyMapLayer(place.value));
+// A window on an ancestor's map has no layer of its own; it counts while its ancestor is still being read.
+const isWindow = computed(() => !!parseWindow(place.value?.map_recipe));
+const { host, pending: hostPending } = useWindowHost(() => (isWindow.value ? place.value : null));
+const hasWindowMap = computed(() => isWindow.value && (hostPending.value || !!host.value?.place.map_url));
+const hasMap = computed(() => !!thisSurface.value || hasAnyMapLayer(place.value) || hasWindowMap.value);
 // A nook this viewer hides (Hide AI art, #1178) is no nook: the Table shows what a place without one shows.
 const { data: heldNook } = useBookNook(computed(() => place.value?.book_nook_id ?? null));
 const shownNook = useShownNook(heldNook);

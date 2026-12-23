@@ -3,12 +3,15 @@
  * what every part of the drawing is handed (the base layers here, the stamps, settlements, roads and lettering of
  * the next round beside them), so each part reads the same sheet, hand, mood and pen.
  */
+import type { FortSpot } from "@/mapwright/lib/ink/land/landSettlements";
 import type { FontSet } from "@/mapwright/lib/ink/fonts";
 import type { HandSpec } from "@/mapwright/lib/ink/hands";
+import type { LandHarm } from "@/mapwright/lib/ink/land/landHarm";
 import type { MoodSpec } from "@/mapwright/lib/ink/moods";
 import type { PaintSpec } from "@/mapwright/lib/ink/paints";
 import type { Box, Brush, OpSink, Pen, PlacedLabel, Quality, Sheet, TextMeasurer } from "@/mapwright/lib/ink/types";
 import type { LandInkOptions } from "@/mapwright/public/ink";
+import type { RealmEra } from "@/mapwright/lib/land/eras";
 import type { LandDetail, LandGrid, LandModel } from "@/mapwright/public/land";
 import type { Point, Seed, View } from "@/mapwright/public/types";
 
@@ -31,6 +34,11 @@ export interface LandSceneInput {
   measure: TextMeasurer;
   /** Leaves out what the caller already holds as pixels: the base (ground and wash) or the ink. */
   parts?: { base: boolean; ink: boolean };
+  /**
+   * False writes no name and cuts no halo for one. The names are still laid out, so the border forts and the
+   * hatch's gaps stand where they do on the lettered sheet.
+   */
+  lettered?: boolean;
   quality?: Quality;
 }
 
@@ -43,6 +51,8 @@ export interface LandDraw {
   coast: Point[][];
   shoals: Point[][][];
   growth: number;
+  /** Who holds what at that year: read a realm through this, never through `model.grid.realm`. */
+  era: RealmEra;
   /** The region's hamlets, tracks and fields, when the caller made them. */
   detail?: LandSceneDetail;
   view: View;
@@ -51,6 +61,8 @@ export interface LandDraw {
   mood: MoodSpec;
   paint: PaintSpec;
   options: LandInkOptions;
+  /** What fire or flood has done to the land; absent for any other cause, and every part then draws as it always did. */
+  harm?: LandHarm;
   fonts: FontSet;
   measure: TextMeasurer;
   pen: Pen;
@@ -65,4 +77,7 @@ export type LandPart = (draw: LandDraw, sink: OpSink) => void;
 export type LandLabelPart = (
   draw: LandDraw,
   obstacles: readonly Box[],
-) => { placed: PlacedLabel[]; dropped: string[] };
+) => { placed: PlacedLabel[]; dropped: string[]; forts: FortSpot[] };
+
+/** Whether the year drawn has other holders than today's: the borders and realm names are then drawn clearer, to follow the story. */
+export const looksBack = (draw: LandDraw): boolean => draw.era.realm !== draw.model.grid.realm;

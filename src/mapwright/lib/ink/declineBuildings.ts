@@ -12,7 +12,9 @@ import { shapeOf } from "@/mapwright/lib/ink/opList";
 import { cultureHouse, cultureOwns } from "@/mapwright/lib/ink/cultureStanding";
 import { frameOf, strokeOf, type HouseSpec, type Kit, type Standing } from "@/mapwright/lib/ink/standingFrame";
 import { frostCapElevation, frostCapPlan, frostOf, frostShellElevation, frostShellPlan, driftAt } from "@/mapwright/lib/ink/declineFrost";
-import { falls, fallsAt, GAP_HOLDS, type FallContext, type FallWhere, isIntact, RESISTANCE } from "@/mapwright/lib/ink/decline";
+import { falls, fallsAt, GAP_HOLDS, hurtOf, type FallContext, type FallWhere, type Hurt, isIntact, RESISTANCE } from "@/mapwright/lib/ink/decline";
+import { burntShellElevation, burntShellPlan, charInk, guttedElevation, scorchElevation } from "@/mapwright/lib/ink/declineFire";
+import { floodedShellPlan, waterAtFoot } from "@/mapwright/lib/ink/declineFloodHouses";
 import type { Roofing } from "@/mapwright/lib/ink/inkRoofs";
 import type { Pen, PenStroke, Pigment, Weight } from "@/mapwright/lib/ink/types";
 import { lerp, quantise } from "@/mapwright/lib/town/params";
@@ -36,6 +38,18 @@ export const plain = (decline: Decline | undefined): boolean => !decline || isIn
  * and a few of those (the same `falls` asked once more, by another name) are shells already.
  */
 export function houseState(decline: Decline | undefined, id: string, where?: FallWhere): HouseState {
+  // Fire and flood first: a painted scar harms a town that has not declined at all.
+  switch (where && hurtOf(where.harm, id, where.at)) {
+    case "burned":
+      return "shell";
+    case "scorched":
+      return "patched";
+    case "drowned":
+      // While the town is only waning, or has not declined, the house stands whole in the water.
+      return decline === "ruined" || decline === "abandoned" ? "shell" : "whole";
+    case "awash":
+      return "whole";
+  }
   if (!decline || isIntact(decline)) return "whole";
   const fell = (key: string) => (where ? fallsAt(decline, where, key, RESISTANCE.house, where.at[0], where.at[1]) : falls(decline, key, RESISTANCE.house));
   if (!fell(id)) return "whole";
@@ -43,10 +57,16 @@ export function houseState(decline: Decline | undefined, id: string, where?: Fal
   return fell(`${id}:gone`) ? "shell" : "patched";
 }
 
-/** A house's `where`: the draw input's cause and core at the footprint's centroid; undefined without a cause, so the plain path is untouched. */
+/** A house's `where`: the draw input's cause, core and harm at the footprint's centroid; undefined without either, so the plain path is untouched. */
 export function houseWhere(ctx: FallContext, building: Building): FallWhere | undefined {
-  if (!ctx.cause) return undefined;
-  return { cause: ctx.cause, core: ctx.core, at: ringCentroid(building.parts[0].ring) };
+  if (!ctx.cause && !ctx.harm) return undefined;
+  return { cause: ctx.cause, core: ctx.core, harm: ctx.harm, at: ringCentroid(building.parts[0].ring) };
+}
+
+/** What fire or flood has done to this house; undefined, and nothing worked out, where neither was asked. */
+export function houseHurt(ctx: FallContext, building: Building): Hurt | undefined {
+  if (!ctx.harm) return undefined;
+  return hurtOf(ctx.harm, building.id, ringCentroid(building.parts[0].ring));
 }
 
 /**
@@ -134,8 +154,9 @@ const at2 = (a: Point, b: Point, f: number): Point => [lerp(a[0], b[0], f), lerp
 const onRoof = (roof: readonly Point[], u: number, v: number): Point => at2(at2(roof[0], roof[1], v), at2(roof[3], roof[2], v), u);
 
 /** The shell of a house in elevation: the same silhouette lifted, the walls with a broken top, a hole and rubble at the foot. */
-function drawShell(kit: Kit, spec: HouseSpec, frost = false): void {
+function drawShell(kit: Kit, spec: HouseSpec, frost = false, hurt?: Hurt): void {
   const { pen, brush, seed } = kit;
+  const burned = hurt === "burned";
   const frame = frameOf(spec);
   const { key, size } = spec;
   const [a, b, c, , d] = frame.front;
@@ -148,10 +169,12 @@ function drawShell(kit: Kit, spec: HouseSpec, frost = false): void {
   const front = [a, b, c, ...frontTop.slice(1), a];
   const side = [b, s0b, s1b, ...sideTop.slice(1)];
   brush.wash(shapeOf([flatten(front.slice(0, -1)), flatten(side)], true), { id: "standing-ground", pigment: "paper", strength: 1, knockout: true, key });
-  brush.wash(shapeOf([flatten(side)], true), { id: "standing-side", pigment: stone ? "stone" : "earth", strength: spec.heavy ? 0.6 : 0.4, key });
-  brush.wash(shapeOf([flatten(front.slice(0, -1))], true), { id: "standing-face", pigment: stone ? "stone" : "earth", strength: spec.heavy ? 0.4 : 0.25, key });
-  pen.edges(flatten(front), false, strokeOf(weight, key, 1, { breaks: size >= 14 }));
-  pen.edges(flatten(side), false, strokeOf(weight, key, 2, { breaks: size >= 14 }));
+  const wallPigment: Pigment = burned ? "shadow" : stone ? "stone" : "earth";
+  brush.wash(shapeOf([flatten(side)], true), { id: "standing-side", pigment: wallPigment, strength: burned ? 0.55 : spec.heavy ? 0.6 : 0.4, key });
+  brush.wash(shapeOf([flatten(front.slice(0, -1))], true), { id: "standing-face", pigment: wallPigment, strength: burned ? 0.4 : spec.heavy ? 0.4 : 0.25, key });
+  const soot = burned ? { rgb: charInk(kit.mood) } : {};
+  pen.edges(flatten(front), false, strokeOf(weight, key, 1, { breaks: size >= 14, ...soot }));
+  pen.edges(flatten(side), false, strokeOf(weight, key, 2, { breaks: size >= 14, ...soot }));
   if (size >= 14) {
     // A hole where a window or the door was, and the courses of what is left.
     const hole = (lx: number, ly: number, w: number, h: number) => flatten([frame.at(lx - w, ly), frame.at(lx - w, ly - h), frame.at(lx + w, ly - h), frame.at(lx + w, ly)]);
@@ -163,6 +186,13 @@ function drawShell(kit: Kit, spec: HouseSpec, frost = false): void {
       pen.tick(...frame.at(-frame.fw * 0.5, -frame.wh * f), ...frame.at(frame.fw * 0.5, -frame.wh * f), strokeOf(0, key, 4, { alpha: 0.4 }));
     }
   }
+  if (burned) {
+    burntShellElevation(kit, spec);
+    // Under frost a burned house has snow on its floor and keeps its black walls.
+    if (frost) driftAt(pen, brush, seed, kit.mood, frame.at(0, 0)[0], frame.at(0, -frame.wh * 0.12)[1], size * 0.16, key);
+    return;
+  }
+  if (hurt === "drowned") return waterAtFoot(kit, spec);
   if (frost) return frostShellElevation(kit, spec, [frontTop, sideTop]);
   const foot = [a, b, s0b];
   for (let i = 0; i < (size >= 14 ? 4 : 2); i++) {
@@ -199,11 +229,15 @@ function drawBreach(kit: Kit, spec: HouseSpec): void {
 }
 
 /** A house as its decline has left it, in the monk's elevation: the same footprint and place, drawn fallen. */
-export function fallenStanding(base: Standing, spec: HouseSpec, state: Exclude<HouseState, "whole"> | "breached", frost = false): Standing {
+export function fallenStanding(base: Standing, spec: HouseSpec, state: Exclude<HouseState, "whole"> | "breached", frost = false, hurt?: Hurt): Standing {
   const draw = (kit: Kit) => {
-    if (state === "shell") return drawShell(kit, spec, frost);
+    if (state === "shell") return drawShell(kit, spec, frost, hurt);
     base.draw(kit);
-    if (state === "breached") return drawBreach(kit, spec);
+    if (state === "breached") {
+      drawBreach(kit, spec);
+      return hurt === "burned" ? guttedElevation(kit, spec) : undefined;
+    }
+    if (hurt === "scorched") return scorchElevation(kit, spec);
     return frost ? frostCapElevation(kit, spec, frameOf(spec).roof) : drawPatch(kit, spec);
   };
   // The shell lifts what the whole house did; the culture's own hull is the safe silhouette to lift.
@@ -223,12 +257,16 @@ export interface PlanShell {
   city: boolean;
   /** Footprint's long side in units: a speck has no rubble and no inner wall. */
   long: number;
+  /** What fire or flood did to it: a burned shell and a drowned one are drawn apart from a plain ruin. */
+  hurt?: Hurt;
 }
 
 /** A roofless shell in plan: its ring of wall with gaps, an inner face, and rubble on the ground it stands round. */
 export function drawPlanShell(roofing: Roofing, shell: PlanShell): void {
   const { pen, sheet, decline } = roofing.input;
   if (!decline) return;
+  // A painted burn in a town that has not declined still has its walls broken.
+  if (shell.hurt === "burned") return burntShellPlan(roofing, shell, gapSkips(roofing.input.decline === "abandoned" ? "abandoned" : "ruined", shell.id, shell.ring.length, 0.6));
   const { path, key, ring } = shell;
   const wall: Weight = shell.weight < 2 ? ((shell.weight + 1) as Weight) : shell.weight;
   const stroke: PenStroke = { id: "building", weight: wall, key, ...(roofing.hue && { rgb: roofing.hue }) };
@@ -236,6 +274,7 @@ export function drawPlanShell(roofing: Roofing, shell: PlanShell): void {
   pen.edges(path, true, stroke, skip);
   const frost = frostOf(roofing.input);
   if (frost) frostShellPlan(roofing.input, roofing.wash, path, key, shell.long, skip);
+  if (shell.hurt === "drowned") return floodedShellPlan(roofing, path, key, shell.long);
   if (frost) return;
   if (shell.city || shell.long < 5) return;
   // The wall's thickness: a second, finer line a step inside.

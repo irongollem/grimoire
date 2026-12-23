@@ -5,10 +5,14 @@
  * quill and the monk draw them standing up, in a few houses and towers, as the canvas did. Passes and ruins the model
  * names are marked here too. Nothing here ever vanishes at the whole land: the smallest mark is three units wide.
  */
+import { boxGrid } from "@/mapwright/lib/ink/collide";
 import { causeOf, falls } from "@/mapwright/lib/ink/decline";
 import { driftDiscs, frostOf } from "@/mapwright/lib/ink/declineFrost";
 import { keyAt } from "@/mapwright/lib/ink/inkNoise";
-import { canvasScale, tierAt } from "@/mapwright/lib/ink/land/landStampKit";
+import { dryDraw } from "@/mapwright/lib/ink/land/landLakes";
+import { HOLDS } from "@/mapwright/lib/ink/land/landHarm";
+import { smokeAt, sootAt, waterAt } from "@/mapwright/lib/ink/land/landHarmDraw";
+import { canvasScale, fieldOf, tierAt } from "@/mapwright/lib/ink/land/landStampKit";
 import { drawHamlets, fallenHamlets, hamletBoxes } from "@/mapwright/lib/ink/land/landRegion";
 import { house, roofOf, tower, type Plot } from "@/mapwright/lib/ink/land/landSymbols";
 import type { LandDraw } from "@/mapwright/lib/ink/land/landTypes";
@@ -18,7 +22,7 @@ import { landAt } from "@/mapwright/lib/land/eras";
 import { rand01, stage } from "@/mapwright/lib/hash";
 import { smoothstep } from "@/mapwright/lib/town/params";
 import { direction } from "@/mapwright/lib/trig";
-import type { LandSettlement } from "@/mapwright/public/land";
+import type { LandFort, LandSettlement } from "@/mapwright/public/land";
 
 const WINDOW = stage("ink.land.window");
 
@@ -40,17 +44,20 @@ export interface Placed {
   detailed: boolean;
   /** Fallen in the land's decline: drawn as a ruin and lettered in italic, never moved into the model's ruins. */
   fallen: boolean;
+  /** What took it: fire or water, or just the fall. */
+  fate?: Fate;
 }
 
-/** How well a settlement holds out against the fall: a capital and a realm's seat never fall, a city mostly holds. */
-const HOLDS = { seat: 1, city: 0.6, other: 0 } as const;
+export type Fate = "burned" | "drowned" | "fallen";
 
-/** Whether the settlement has fallen at this decline: one answer by its id, so it only ever grows with the step. */
-export function settlementFalls(draw: LandDraw, s: LandSettlement): boolean {
+/** What has become of the settlement at this decline: one answer by the place, so it only ever grows with the step. */
+export function settlementFate(draw: LandDraw, s: LandSettlement): Fate | undefined {
   const { decline } = draw.options;
-  if (decline === "none") return false;
+  if (decline === "none") return undefined;
   const seat = s.tier === 3 || draw.model.realms.some((r) => r.seat === s.id);
-  return falls(decline, s.id, seat ? HOLDS.seat : s.tier === 2 ? HOLDS.city : HOLDS.other);
+  const holds = seat ? HOLDS.seat : s.tier === 2 ? HOLDS.city : HOLDS.other;
+  if (draw.harm) return draw.harm.fate(s, holds);
+  return falls(decline, s.id, holds) ? "fallen" : undefined;
 }
 
 const placed = new WeakMap<LandDraw, Placed[]>();
@@ -67,8 +74,9 @@ export function placeSettlements(draw: LandDraw): Placed[] {
     const tier = tierAt(s, draw.growth);
     if (tier < 0) continue;
     const r = RADIUS[tier] * zoom;
-    const fallen = settlementFalls(draw, s);
-    out.push({ s, tier, x: sheet.x(s.x), y: sheet.y(s.y), r, detailed: !fallen && hand.id !== "surveyor" && r >= DETAILED_FROM, fallen });
+    const fate = settlementFate(draw, s);
+    const fallen = fate !== undefined;
+    out.push({ s, tier, x: sheet.x(s.x), y: sheet.y(s.y), r, detailed: !fallen && hand.id !== "surveyor" && r >= DETAILED_FROM, fallen, fate });
   }
   out.sort((a, b) => a.y - b.y);
   placed.set(draw, out);
@@ -88,7 +96,70 @@ export function boxOf(draw: LandDraw, p: Placed): Box {
   return { x0: p.x - rr, y0: p.y - rr, x1: p.x + rr, y1: p.y + rr };
 }
 
-/** What every place, pass, ruin and hamlet of the view takes on the sheet. */
+/** The border forts of the view that are built by the year; none where the zoning is off or the land has no history. */
+export function fortsShown(draw: LandDraw): LandFort[] {
+  const { history } = draw.model;
+  if (!history || draw.options.zoning === "off") return [];
+  return history.forts.filter((f) => f.born <= draw.growth && draw.sheet.visible(f.x, f.y, 20 / draw.sheet.k));
+}
+
+/** Units: a fort's own scale, larger on a nearer view. */
+export const fortScale = (draw: LandDraw): number => FORT_UNITS * (1 + 0.5 * smoothstep(1.5, 5, canvasScale(draw)));
+const FORT_UNITS = 4.6;
+
+/** A fort where its mark is drawn, in sheet units. */
+export interface FortSpot {
+  fort: LandFort;
+  x: number;
+  y: number;
+}
+
+export function fortBox(draw: LandDraw, { x, y }: { x: number; y: number }): Box {
+  const z = fortScale(draw);
+  return { x0: x - 3.4 * z, y0: y - 4.6 * z, x1: x + 3.4 * z, y1: y + 1.8 * z };
+}
+
+/** Where a crowded fort's mark may move to, in the fort's own units: near first, then twice as far. */
+const DIAGONAL = 0.7071;
+const SHIFTS = [
+  [0, 0],
+  ...[4, 7].flatMap((far) =>
+    [[0, -1], [1, 0], [-1, 0], [0, 1], [DIAGONAL, -DIAGONAL], [-DIAGONAL, -DIAGONAL], [DIAGONAL, DIAGONAL], [-DIAGONAL, DIAGONAL]].map(([x, y]) => [x * far, y * far]),
+  ),
+];
+
+/**
+ * Where each fort of the view is drawn, clear of `blocked` (the names, the places' marks and the furniture) and of each
+ * other: the names come first. A fort with no room near its spot on the land is left out of this view.
+ */
+export function placeForts(draw: LandDraw, blocked: readonly Box[]): FortSpot[] {
+  const forts = [...fortsShown(draw)].sort((a, b) => a.born - b.born || (a.id < b.id ? -1 : 1));
+  if (forts.length === 0) return [];
+  const { sheet } = draw;
+  const taken = boxGrid<Box>();
+  for (const box of blocked) taken.add(box, box);
+  const ground = fieldOf(dryDraw(draw));
+  const z = fortScale(draw);
+  const out: FortSpot[] = [];
+  for (const fort of forts) {
+    for (const [dx, dy] of SHIFTS) {
+      const x = sheet.x(fort.x) + dx * z;
+      const y = sheet.y(fort.y) + dy * z;
+      // A mark moved off its spot still stands on land.
+      const mx = sheet.view.cx + (x - sheet.width / 2) / sheet.k;
+      const my = sheet.view.cy + (y - sheet.height / 2) / sheet.k;
+      if ((dx !== 0 || dy !== 0) && !(ground.at(mx, my) && ground.height() > 0)) continue;
+      const box = fortBox(draw, { x, y });
+      if (taken.hits(box).length > 0) continue;
+      taken.add(box, box);
+      out.push({ fort, x, y });
+      break;
+    }
+  }
+  return out;
+}
+
+/** What every place, pass, ruin and hamlet of the view takes on the sheet. A fort takes room only after the names (`placeForts`). */
 export function settlementBoxes(draw: LandDraw): Box[] {
   const { sheet } = draw;
   const boxes = placeSettlements(draw).map((p) => boxOf(draw, p));
@@ -213,7 +284,7 @@ const RUIN_REACH = 4.2;
 const ruinZoom = (draw: LandDraw): number => 1 + ZOOM_GAIN * smoothstep(1.5, 5, canvasScale(draw));
 
 /** A ruin's glyph: a tower broken at the top and two columns left standing. `x`, `y` are sheet units, `z` the glyph's scale. */
-function ruinGlyph(draw: LandDraw, sink: OpSink, mx: number, my: number, x: number, y: number, z: number): void {
+export function ruinGlyph(draw: LandDraw, sink: OpSink, mx: number, my: number, x: number, y: number, z: number): void {
   const { pen } = draw;
   const broken = [x - z * 1.5, y + z * 1.2, x - z * 1.5, y - z * 1.6, x - z * 0.7, y - z * 0.9, x - z * 0.1, y - z * 1.9, x + z * 0.6, y - z * 1.0, x + z * 1.2, y - z * 1.5, x + z * 1.2, y + z * 1.2];
   sink.push("ink", { t: "fill", shape: shapeOf([[...broken]], true), rgb: draw.hand.paperRgb, alpha: 1, erase: true });
@@ -230,13 +301,36 @@ function ruinGlyph(draw: LandDraw, sink: OpSink, mx: number, my: number, x: numb
 function drawFallen(draw: LandDraw, sink: OpSink, fallen: readonly Placed[]): void {
   const zoom = ruinZoom(draw);
   for (const p of fallen) ruinGlyph(draw, sink, p.s.x, p.s.y, p.x, p.y, 1.6 * zoom * (1 + 0.25 * p.tier));
-  const lost = fallenHamlets(draw).map((h) => ({ mx: h.x, my: h.y, x: draw.sheet.x(h.x), y: draw.sheet.y(h.y) }));
+  const lost = fallenHamlets(draw).map((h) => ({ mx: h.x, my: h.y, x: draw.sheet.x(h.x), y: draw.sheet.y(h.y), fate: draw.harm?.fate(h, HOLDS.other) }));
   for (const h of lost) ruinGlyph(draw, sink, h.mx, h.my, h.x, h.y, 1.6 * zoom);
+  const marked = [
+    ...fallen.map((p) => ({ mx: p.s.x, my: p.s.y, x: p.x, y: p.y, z: 1.6 * zoom * (1 + 0.25 * p.tier), fate: p.fate })),
+    ...lost.map((h) => ({ ...h, z: 1.6 * zoom })),
+  ];
+  for (const m of marked) {
+    if (m.fate === "drowned") waterAt(draw, sink, m.x, m.y, m.z, m.mx, m.my);
+    if (m.fate !== "burned") continue;
+    sootAt(draw, sink, m.x, m.y, m.z, m.mx, m.my);
+    // Still smoking only while the fire is fresh, and not while a slider moves.
+    if (draw.harm?.decline === "waning" && draw.quality !== "draft") smokeAt(draw, sink, m.x, m.y, m.z, m.mx, m.my);
+  }
   if (!frostOf({ cause: causeOf(draw.options.decline, draw.options.cause) })) return;
   const drifts = [...fallen.map((p) => ({ x: p.x, y: p.y, z: 1.6 * zoom * (1 + 0.25 * p.tier) })), ...lost.map((h) => ({ x: h.x, y: h.y, z: 1.6 * zoom }))].flatMap(({ x, y, z }) => [
     x - z * 1.2, y + z * 1.5, z * 1.1, x + z * 1.6, y + z * 1.6, z * 0.8,
   ]);
   driftDiscs(draw, sink, drifts);
+}
+
+/** The places the water has reached and not taken: they stand with it round their feet. */
+function drawWet(draw: LandDraw, sink: OpSink, standing: readonly Placed[]): void {
+  const { harm } = draw;
+  if (harm?.cause !== "flood") return;
+  for (const p of standing) {
+    if (harm.depth(p.s.x, p.s.y) <= 0) continue;
+    // Under the mark, never through it.
+    const r = p.detailed ? p.r * 0.5 : markRadius(draw, p.tier);
+    waterAt(draw, sink, p.x, p.y + r * 0.7, r / 2.4, p.s.x, p.s.y);
+  }
 }
 
 /** A pass: a notch between two hills. A ruin: a tower broken at the top and two columns left standing. */
@@ -265,6 +359,7 @@ export function drawSettlements(draw: LandDraw, sink: OpSink): void {
   drawMarks(draw, sink, all.filter((p) => !p.detailed && !p.fallen));
   for (const p of all) if (p.detailed) drawDetailed(draw, sink, p);
   drawFallen(draw, sink, all.filter((p) => p.fallen));
+  drawWet(draw, sink, all.filter((p) => !p.fallen));
   drawMarksOnTheLand(draw, sink);
   drawHamlets(draw, sink);
 }

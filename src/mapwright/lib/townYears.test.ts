@@ -32,9 +32,19 @@ describe("timelineOf", () => {
     expect(timelineOf({ today: 1492, eraStart: null, peak: 90, declineSince: 1000 }).since).toBe(1452);
   });
 
-  it("proposes the calendar's first year rather than one before it (bug: a town founded in -199)", () => {
-    expect(timelineOf({ today: 1, eraStart: null, peak: 2800 })).toMatchObject({ founded: 1, source: "first" });
+  it("counts back the town's own age where the calendar is under 100 years old (bug: no history at year 1)", () => {
+    expect(timelineOf({ today: 1, eraStart: null, peak: 2800 })).toMatchObject({ founded: -199, source: "young", since: -19 });
+    expect(timelineOf({ today: 100, eraStart: null, peak: 90 })).toMatchObject({ founded: 60, source: "young" });
+  });
+
+  it("holds a proposal at year 1 from the hundredth year behind today (bug: the boundary off by one)", () => {
+    expect(timelineOf({ today: 101, eraStart: null, peak: 2800 })).toMatchObject({ founded: 1, source: "first" });
     expect(timelineOf({ today: 201, eraStart: null, peak: 2800 })).toMatchObject({ founded: 1, source: "proposed" });
+  });
+
+  it("leaves a young calendar's typed founding and start year as years (bug: a typed year recounted)", () => {
+    expect(timelineOf({ today: 5, eraStart: null, peak: 90, founded: 2 })).toMatchObject({ founded: 2, source: "chosen" });
+    expect(timelineOf({ today: 5, eraStart: 3, peak: 90 })).toMatchObject({ founded: 3, source: "atlas" });
   });
 
   it("leaves a year before 1 where the campaign is already dated before it, or somebody said it", () => {

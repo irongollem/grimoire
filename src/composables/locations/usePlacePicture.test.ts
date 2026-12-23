@@ -150,3 +150,14 @@ describe("usePlacePicture", () => {
     expect(m.confirm).toHaveBeenLastCalledWith("Remove this picture? Its grid goes with it.", expect.anything());
   });
 });
+
+describe("usePlacePicture on a painted map", () => {
+  const painted = { ...place, map_recipe: { maker: "town", town: { seed: 1 }, painted: { plan: "abc", look: "chart" } } };
+
+  it.each(["setPicture", "removePicture"] as const)("says the painting goes before %s (bug: a paid picture dropped unsaid)", async (how) => {
+    m.confirm.mockResolvedValue(false);
+    await usePlacePicture(painted as never)[how](file);
+    expect(m.confirm).toHaveBeenCalledWith(expect.stringMatching(/painting.*paid for/), expect.anything());
+    expect(m.update).not.toHaveBeenCalled();
+  });
+});

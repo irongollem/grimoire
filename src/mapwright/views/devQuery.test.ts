@@ -184,3 +184,18 @@ describe("the land's address", () => {
     expect(parseDevQuery({ strokes: '{"kind":"sea"}' }).strokes).toEqual([]);
   });
 });
+
+describe("a town's painted harm in the address", () => {
+  const scars: DevState["scars"] = [{ id: "s0", kind: "burned", radius: 60, paths: [[[0, 0], [80, 40]]] }];
+
+  it("reads back what it writes, on a town only (bug: the bench loses a burn on reload, or a land carries it)", () => {
+    const written = serialiseDevQuery({ ...DEFAULT_STATE, scars });
+    expect(parseDevQuery(written).scars).toEqual(scars);
+    expect(serialiseDevQuery({ ...DEFAULT_STATE, maker: "land", scars })).toEqual({ maker: "land" });
+  });
+
+  it("drops what the town recipe would refuse (bug: a hand-typed scar of no radius reaching the ink)", () => {
+    const bad = JSON.stringify([{ kind: "water", radius: 10, paths: [[[0, 0]]] }, { kind: "flooded", radius: -1, paths: [] }]);
+    expect(parseDevQuery({ scars: bad }).scars).toEqual([]);
+  });
+});

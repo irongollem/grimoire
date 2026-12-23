@@ -109,12 +109,14 @@ export interface Dials {
   woodShift: number;
   /** Realms: the most realms that hold the land. */
   realms: number;
+  /** Contested: how much history the borders have, 0 none. */
+  contest: number;
 }
 
 /** The dials of a default recipe: nothing in the generator moves. */
-export const NEUTRAL_DIALS: Dials = { people: 1, ridge: 1, rain: 1, lakes: 1, woodShift: 0, realms: DEFAULT_REALMS };
+export const NEUTRAL_DIALS: Dials = { people: 1, ridge: 1, rain: 1, lakes: 1, woodShift: 0, realms: DEFAULT_REALMS, contest: 0 };
 
-export function dialsOf(recipe: Pick<LandRecipe, "settled" | "rugged" | "wet" | "wooded" | "realms">): Dials {
+export function dialsOf(recipe: Pick<LandRecipe, "settled" | "rugged" | "wet" | "wooded" | "realms" | "contested">): Dials {
   const settled = clamp(recipe.settled, 0, 1);
   const rugged = clamp(recipe.rugged, 0, 1);
   const wet = clamp(recipe.wet, 0, 1);
@@ -126,5 +128,6 @@ export function dialsOf(recipe: Pick<LandRecipe, "settled" | "rugged" | "wet" | 
     lakes: 1 + (wet - 0.5) * 1.8,
     woodShift: (wooded - 0.5) * 0.24,
     realms: clamp(Math.round(recipe.realms), MIN_REALMS, MAX_REALMS),
+    contest: clamp(recipe.contested, 0, 1),
   };
 }

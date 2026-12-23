@@ -21,12 +21,15 @@ import { makeSheet } from "@/mapwright/lib/ink/sheet";
 import { indexTown, momentAt, type TownIndex } from "@/mapwright/lib/ink/townIndex";
 import { LAYERS } from "@/mapwright/lib/ink/types";
 import type { Cliff } from "@/mapwright/lib/strokes";
-import type { Box, DrawInput, InkScene, OpSink, Quality, TextMeasurer } from "@/mapwright/lib/ink/types";
+import type { Box, InkScene, OpSink, Quality, TextMeasurer } from "@/mapwright/lib/ink/types";
 import { bandOf } from "@/mapwright/lib/town/params";
 import { soulsSaid } from "@/mapwright/lib/townYears";
 import { populationAt, townAt } from "@/mapwright/lib/town/view";
 import { causeOf } from "@/mapwright/lib/ink/decline";
 import { coreOf } from "@/mapwright/lib/ink/declineCore";
+import type { FireInput } from "@/mapwright/lib/ink/declineFire";
+import { smokeOver } from "@/mapwright/lib/ink/declineSmoke";
+import { harmOf } from "@/mapwright/lib/ink/harm";
 import type { InkOptions } from "@/mapwright/public/ink";
 import type { TownModel } from "@/mapwright/public/town";
 import type { Seed, View } from "@/mapwright/public/types";
@@ -44,6 +47,11 @@ export interface SceneInput {
   options: InkOptions;
   measure: TextMeasurer;
   parts?: { base: boolean; ink: boolean };
+  /**
+   * False writes no name and cuts no halo for one. The names are still laid out, so what makes room for them
+   * stands where it does on the lettered sheet.
+   */
+  lettered?: boolean;
   quality?: Quality;
   /** The recipe's brushed cliffs; the model does not hold them. */
   cliffs?: readonly Cliff[];
@@ -85,6 +93,8 @@ export function buildScene(input: SceneInput): InkScene {
   const elevation = hand.projection === "elevation";
   const town = momentFor(input, elevation);
   const cause = causeOf(options.decline, options.cause);
+  // From the whole model, not the culled town: a pan must not move the fire.
+  const harm = harmOf(model, t, options);
 
   const list = createOpList();
   const sink: OpSink = {
@@ -94,7 +104,7 @@ export function buildScene(input: SceneInput): InkScene {
       list.push(layer, op);
     },
   };
-  const draw: DrawInput = {
+  const draw: FireInput = {
     town,
     t,
     sheet,
@@ -103,6 +113,7 @@ export function buildScene(input: SceneInput): InkScene {
     culture: options.culture,
     decline: options.decline,
     ...(cause && { cause, core: coreOf(model) }),
+    ...(harm && { harm, inkOnly: paint.fills === "knockout" }),
     pen: parts.ink ? createPen(hand, sheet) : nullPen,
     brush: parts.base ? createBrush(paint, mood, sheet) : nullBrush,
     furniture: proceduralFurniture,
@@ -116,6 +127,7 @@ export function buildScene(input: SceneInput): InkScene {
   let standing = 0;
   if (elevation) standing = inkStanding(draw, sink).standing;
   else inkRoofs(draw, sink);
+  if (parts.ink) smokeOver(draw, sink);
   if (parts.ink) inkLights(draw, sink);
 
   const obstacles: Box[] = [];
@@ -143,7 +155,8 @@ export function buildScene(input: SceneInput): InkScene {
     ? placeLabels(named(), obstacles, sheet, measure, hand, labelAvoid(town, t, sheet), mood.tones)
     : { placed: [], dropped: [] };
   // The halos cut the linework, so this follows everything else on the ink layer.
-  labelOps(lettering.placed, sink, hand.paperRgb, cityness(sheet.k));
+  const lettered = input.lettered !== false;
+  if (lettered) labelOps(lettering.placed, sink, hand.paperRgb, cityness(sheet.k));
   if (options.furniture) proceduralFurniture.draw(sink, plan, hand, draw.pen, mood.tones.rubric, paint.ground ? mood.pigment("green") : null);
 
   const ground = parts.base ? groundWash(town, t, sheet, paint, mood) : null;
@@ -158,8 +171,10 @@ export function buildScene(input: SceneInput): InkScene {
       granulation: parts.base && paint.granulation ? granulationTile(seed, mood) : undefined,
     },
     placed: lettering.placed,
+    paper: hand.paperRgb,
+    water: mood.tones.water,
     dropped: lettering.dropped,
-    printed: lettering.placed.map((label) => label.text),
+    printed: lettered ? lettering.placed.map((label) => label.text) : [],
     counts: {
       buildings: model.buildings.reduce((count, building) => count + (building.born <= t ? 1 : 0), 0),
       standing,

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { landAt } from "@/mapwright/lib/land/eras";
+import { landAt, realmEra } from "@/mapwright/lib/land/eras";
 import { generateLand } from "@/mapwright/lib/land/generate";
 import { landOf, rolledLand } from "@/mapwright/lib/land/landKit";
+import { nodeOf } from "@/mapwright/lib/land/nodes";
 
 const model = landOf(rolledLand({ seed: 7 }));
 const YEARS = Array.from({ length: 21 }, (_, i) => i / 20);
@@ -89,5 +90,63 @@ describe("when realms begin", () => {
       expect(later.realms.length).toBe(land.realms.length);
       expect(later.borders.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("who holds the ground in a year", () => {
+  const model = landOf(rolledLand({ seed: 23, contested: 1 }));
+  const history = model.history as NonNullable<typeof model.history>;
+
+  const told = (year: number) => {
+    const { borders, realms, settlements } = landAt(model, year);
+    const era = realmEra(model, year);
+    return { borders: borders.map((b) => b.id), realms, settlements: settlements.map((s) => s.realm), realm: era.realm.slice(), edge: era.edge.slice() };
+  };
+
+  it("answers by the year alone, whatever was asked before and however many states came between", () => {
+    // Bug: the cache of states answering with another year's, or one year writing over another's arrays.
+    expect(history.moments.length).toBeGreaterThan(8);
+    const years = history.moments.slice(1);
+    const fresh = new Map(years.map((year) => [year, told(year)]));
+    for (const year of [...years].reverse().concat(years[1], years[5], years[1])) expect(told(year)).toEqual(fresh.get(year));
+    // A second copy of the land has its own cache: the same answers from a cold start.
+    const cold = generateLand(rolledLand({ seed: 23, contested: 1 }));
+    expect(realmEra(cold, years[3]).realm).toEqual(fresh.get(years[3])?.realm);
+  });
+
+  it("reports the realm holding a settlement that year, and none where nobody does yet", () => {
+    // Bug: `landAt` still reading today's realm for a march that has changed hands.
+    // A take of a march that has a settlement standing in it before the year of the take, in any of three lands.
+    const found = [7, 11, 23]
+      .map((seed) => landOf(rolledLand({ seed, contested: 1 })))
+      .flatMap((land) => {
+        const past = land.history as NonNullable<typeof land.history>;
+        return past.events.flatMap((e) => {
+          if (e.kind !== "take") return [];
+          const s = land.settlements.find((x) => past.cell[nodeOf(land.grid, x.x, x.y)] === e.cell && x.born < e.at - 1 / 128);
+          return s ? [{ land, take: e, of: s.id }] : [];
+        });
+      })[0];
+    if (!found) throw new Error("No take over a standing settlement.");
+    const { land, take } = found;
+    const realmOf = (year: number) => landAt(land, year).settlements.find((s) => s.id === found.of)?.realm;
+    expect(realmOf(take.at - 1 / 128)).toBe(take.from);
+    expect(realmOf(take.at)).toBe(take.to);
+    expect(realmOf(1)).toBe(take.to);
+    const founded = (of: string) => model.settlements.find((s) => s.id === of)?.born ?? 1;
+    const unclaimed = history.cells.find((c) => c.held[0].from - 1 / 128 > Math.max(founded(c.of), 0.43));
+    if (!unclaimed) throw new Error("Every march is claimed early.");
+    const year = unclaimed.held[0].from - 1 / 128;
+    expect(landAt(model, year).settlements.find((s) => s.id === unclaimed.of)?.realm).toBe(-1);
+  });
+
+  it("drops a border at the year it ends", () => {
+    // Bug: a filter that reads only `born`, so every frontier of the past stays drawn.
+    const ended = model.borders.find((b) => b.until !== undefined);
+    if (!ended) throw new Error("No border ends.");
+    const until = ended.until as number;
+    expect(landAt(model, until - 1 / 128).borders).toContain(ended);
+    expect(landAt(model, until).borders).not.toContain(ended);
+    expect(landAt(model, 1).borders.every((b) => b.until === undefined)).toBe(true);
   });
 });

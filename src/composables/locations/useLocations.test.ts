@@ -202,6 +202,26 @@ describe("location list reads", () => {
     unmount();
   });
 
+  // Bug: past the server's row cap a place is missing from the list, and its name is lettered on the players' picture.
+  it("reads every place past the server's row cap", async () => {
+    const { supabase } = await import("@/lib/supabase");
+    const from = fake.client.from.bind(fake.client);
+    const capped = vi.spyOn(supabase, "from").mockImplementation(((table: "locations") => {
+      const builder = from(table);
+      const select = builder.select.bind(builder);
+      builder.select = ((...args: Parameters<typeof select>) => select(...args).limit(1000)) as typeof select;
+      return builder;
+    }) as unknown as typeof supabase.from);
+    fake.seed("locations", Array.from({ length: 1003 }, (_, i) => place({ id: `p${i}` })));
+    const { result, unmount } = withQueryClient(() => useAllLocations());
+    try {
+      await vi.waitFor(() => expect(result.data.value).toHaveLength(1003));
+    } finally {
+      unmount();
+      capped.mockRestore();
+    }
+  });
+
   // Bug: the read went out with owner null before the campaign row landed, then again with the owner: a duplicate request, and for a co-DM a first answer missing the owner's places.
   it.each([
     ["the flat list", () => useAllLocations()],

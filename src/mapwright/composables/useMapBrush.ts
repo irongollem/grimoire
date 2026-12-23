@@ -1,6 +1,6 @@
 /*
  * The Roll a map screen's brush (#1456): the Cartographer's gestures (New shape / Extend selected, a moving
- * footprint, fit on pause) over a town or a land recipe's strokes (its `palette` says which). It owns the pointer-level rules; the component turns
+ * footprint, fit on pause) over a town or a land recipe's painted strokes (its `palette` says which). It owns the pointer-level rules; the component turns
  * pointer events into metres (`lib/brush/sheetPoint.ts`) and draws what this returns. Nothing is stored here:
  * an edit goes out through `commit`, and undo is a history of this session only.
  */
@@ -14,11 +14,11 @@ import {
   removeStroke,
   strokeAt,
 } from "@/mapwright/lib/brush/strokeEdit";
-import type { Point, Stroke, StrokeKind } from "@/mapwright/public/types";
+import type { Point, Stroke, PaintKind } from "@/mapwright/public/types";
 import type { BrushRegionMode } from "@/types/dungeonMap.types";
 
 /** The stroke under the pointer, not yet part of the recipe. */
-export interface BrushDraft<K extends StrokeKind> {
+export interface BrushDraft<K extends PaintKind> {
   /** Every point the pointer has been at, metres: the moving footprint. */
   raw: Point[];
   /** What would be painted, once the pointer has rested; null while it moves, and for a line still too short. */
@@ -32,7 +32,7 @@ export interface BrushDraft<K extends StrokeKind> {
 /** Why the last gesture painted nothing: a line (river, cliff) too short to keep, or a limit of the recipe. */
 export type BrushRefusal = "tooShort" | "full";
 
-export interface MapBrushInputs<K extends StrokeKind> {
+export interface MapBrushInputs<K extends PaintKind> {
   /** What can be painted: `TOWN_BRUSH` or `LAND_BRUSH`. */
   palette: BrushPalette<K>;
   strokes: () => readonly Stroke<K>[];
@@ -41,7 +41,7 @@ export interface MapBrushInputs<K extends StrokeKind> {
   newId: () => string;
 }
 
-export function useMapBrush<K extends StrokeKind>(inputs: MapBrushInputs<K>) {
+export function useMapBrush<K extends PaintKind>(inputs: MapBrushInputs<K>) {
   const { palette } = inputs;
   const active = ref(false);
   const chosenKind = shallowRef<K>(palette.start);
@@ -237,4 +237,4 @@ export function useMapBrush<K extends StrokeKind>(inputs: MapBrushInputs<K>) {
   };
 }
 
-export type MapBrush<K extends StrokeKind> = ReturnType<typeof useMapBrush<K>>;
+export type MapBrush<K extends PaintKind> = ReturnType<typeof useMapBrush<K>>;

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildLandScene } from "@/mapwright/lib/ink/land/landScene";
+import { buildLandScene, landDrawOf } from "@/mapwright/lib/ink/land/landScene";
 import { LAND_SIZE, WHOLE_LAND, digest, landInput, landOptions, sceneDigest, testLand, withRealms } from "@/mapwright/lib/ink/land/landSceneKit";
+import { landCandidates } from "@/mapwright/lib/ink/land/landLabelCandidates";
+import { landOf, rolledLand } from "@/mapwright/lib/land/landKit";
 import { subpathsOf } from "@/mapwright/lib/ink/opList";
 import type { InkScene, Op } from "@/mapwright/lib/ink/types";
 import { DEFAULT_MOOD, HANDS, PAINTS } from "@/mapwright/public/ink";
@@ -189,5 +191,65 @@ describe("a land as a display list", () => {
     expect(text.join("")).toContain("miles");
     const metric = scene({ options: landOptions({ units: "metres" }) });
     expect(metric.layers.furniture.flatMap((op) => (op.t === "glyph" ? [op.text] : [])).join("")).toContain("kilometres");
+  });
+});
+
+describe("a land whose borders have a history", () => {
+  const contested = () => landOf(rolledLand({ contested: 0.5 }));
+  const drawn = (model = contested(), growth = 1, zoning: "off" | "edges" = "edges") =>
+    buildLandScene(landInput({ model, growth, options: landOptions({ hand: "quill", zoning }) }));
+  const history = () => {
+    const made = contested().history;
+    if (!made) throw new Error("a contested land has a history");
+    return made;
+  };
+  /** The same land with nothing of its history to draw: no strips, forts or earlier lines. */
+  const quiet = () => ({
+    ...contested(),
+    borders: contested().borders.filter((b) => b.until === undefined),
+    history: { ...history(), strips: [], forts: [] },
+  });
+
+  it("has what the drawing is tested on", () => {
+    // Bug: tests below passing on a land that never disputed anything.
+    expect(history().strips.length).toBeGreaterThan(0);
+    expect(history().forts.length).toBeGreaterThan(0);
+    expect(contested().borders.some((b) => b.until !== undefined)).toBe(true);
+  });
+
+  it("shows no hatch, fort or earlier line with the zoning off", () => {
+    // Bug: Off leaking a hatch, a fort or a fort's name.
+    const year = Math.max(...history().strips.map((s) => s.from));
+    expect(sceneDigest(drawn(contested(), year, "off"))).toBe(sceneDigest(drawn(quiet(), year, "off")));
+    expect(sceneDigest(drawn(contested(), year))).not.toBe(sceneDigest(drawn(quiet(), year)));
+  });
+
+  it("hatches a strip from its year and not before", () => {
+    // Bug: a hatch outside its years.
+    const from = Math.min(...history().strips.map((s) => s.from));
+    const unhatched = { ...contested(), history: { ...history(), strips: [] } };
+    expect(sceneDigest(drawn(contested(), from))).not.toBe(sceneDigest(drawn(unhatched, from)));
+    expect(sceneDigest(drawn(contested(), from - 0.001))).toBe(sceneDigest(drawn(unhatched, from - 0.001)));
+  });
+
+  it("draws today the same whatever years were drawn before it", () => {
+    // Bug: a cache keyed on the land alone, so an earlier year's realms stay on today's sheet.
+    const first = sceneDigest(drawn(contested(), 1));
+    drawn(contested(), 0.5);
+    drawn(contested(), 0.7);
+    expect(sceneDigest(drawn(contested(), 1))).toBe(first);
+    expect(sceneDigest(drawn({ ...contested() }, 1))).toBe(first);
+  });
+
+  it("names a realm that is gone, in its own years only", () => {
+    // Bug: names read from today's realms, so a fallen realm is never lettered in the years it lived.
+    const gone = history().realms.find((r) => r.until !== undefined);
+    if (!gone?.until) throw new Error("this land has a realm that fell");
+    const names = (growth: number) => {
+      const draw = landDrawOf(landInput({ model: contested(), growth }));
+      return landCandidates(draw, new Map()).list.filter((c) => c.kind === "realm").map((c) => c.text);
+    };
+    expect(names(gone.until - 0.01)).toContain(gone.name);
+    expect(names(1)).not.toContain(gone.name);
   });
 });

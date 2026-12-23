@@ -410,3 +410,40 @@ describe("a town's record of what its picture letters", () => {
     expect(parsePlaceRecipe(town)!.printed).toBeUndefined();
   });
 });
+
+describe("an imported window", () => {
+  it("loses its shared picture (bug: the copy shows players another campaign's picture address)", () => {
+    const window = { cx: 1, cy: 2, width: 300 };
+    const shared = { url: "https://cdn.example/other/quay.png", host: "a.png", window, name: "Quay", sentence: "District", printed: [] };
+    expect(importableRecipe({ maker: "window", window, shared }, () => null)).toStrictEqual({ maker: "window", window });
+  });
+});
+
+describe("a town's painted harm", () => {
+  const burn = { id: "b", kind: "burned", radius: 40, paths: [[[0, 0], [10, 5]]] };
+  const read = (scars: unknown) => parsePlaceRecipe(stored({ strokes: [stroke] }, { scars }))!;
+
+  it("is kept beside the town and never among its strokes (bug: a reopened map loses its burn, or the town regrows round it)", () => {
+    const recipe = read([burn, { ...burn, id: "f", kind: "flooded" }]);
+    expect(recipe.scars).toEqual([burn, { ...burn, id: "f", kind: "flooded" }]);
+    expect(recipe.town.strokes).toEqual([stroke]);
+    expect(parsePlaceRecipe(stored({ strokes: [burn] }))!.town.strokes).toEqual([]);
+  });
+
+  it("drops an unknown kind, and leaves the field out when nothing stays (bug: terrain or an invented harm drawn as a scar)", () => {
+    expect(read([burn, { ...burn, kind: "water" }, { ...burn, kind: "plague" }]).scars).toEqual([burn]);
+    for (const none of [[], [{ ...burn, kind: "water" }], "burned", undefined]) expect(read(none)).not.toHaveProperty("scars");
+  });
+
+  it("holds to the strokes' limits (bug: a hand-edited file hangs the drawing with a scar of any size)", () => {
+    const long = Array.from({ length: 501 }, () => [0, 0]);
+    expect(read([{ ...burn, paths: [long] }, { ...burn, radius: 2001 }, burn]).scars).toEqual([burn]);
+    const heavy = Array.from({ length: 11 }, (_, i) => ({ ...burn, id: `h${i}`, paths: Array.from({ length: 4 }, () => long.slice(0, 500)) }));
+    expect(read(heavy).scars).toHaveLength(10);
+  });
+
+  it("can be sent to the drawing worker from a reactive row (bug: a kept map with a burn never draws again)", () => {
+    const recipe = parsePlaceRecipe(reactive(stored({}, { scars: [burn] })))!;
+    expect(() => structuredClone(recipe)).not.toThrow();
+  });
+});
