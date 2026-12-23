@@ -55,8 +55,7 @@
     <aside
       class="flex min-h-0 flex-1 flex-col border-t border-border bg-card md:landscape:w-85 md:landscape:flex-none md:landscape:border-t-0 md:landscape:border-l lg:w-85 lg:flex-none lg:border-t-0 lg:border-l"
     >
-      <!-- The right padding keeps the controls clear of the chat tab, which floats on the screen's right edge. -->
-      <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 pr-11 lg:p-6 lg:pr-11">
+      <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 lg:p-6">
         <header class="flex items-start gap-2">
           <AppButton
             :to="backTo"
@@ -68,8 +67,8 @@
             aria-label="Back to the place"
             tooltip="Back to the place"
           />
-          <div class="flex min-w-0 flex-col gap-1">
-            <p class="flex items-center gap-1 text-eyebrow text-primary">Roll a map <AppButton as="span" variant="tinted" size="xs" tone="info" emphasis="outline" label="Beta" tooltip="New, and still being tested by DMs: expect rough edges" /> <ManualHelpLink page="rolled-maps-towns-and-lands" tooltip="How rolled maps work" /></p>
+          <div class="flex min-w-0 flex-1 flex-col gap-1">
+            <div class="flex items-center gap-1 text-eyebrow text-primary">Roll a map <AppButton as="span" variant="tinted" size="xs" tone="info" emphasis="outline" label="Beta" tooltip="New, and still being tested by DMs: expect rough edges" /> <ManualHelpLink page="rolled-maps-towns-and-lands" tooltip="How rolled maps work" /> <ChatButton class="-my-2 ml-auto" /></div>
             <h1 class="text-title wrap-break-word">{{ placeName }}</h1>
             <p v-if="summary" class="text-body italic">{{ summary }}</p>
           </div>
@@ -99,6 +98,7 @@
  * The frame of a "Roll a map" screen (#1456, design 12 frame 05), full screen: the picture on the left (or top),
  * the panel beside it, and Reroll and Keep under the panel. It knows nothing of towns or lands.
  */
+import ChatButton from "@/components/chat/ChatButton.vue";
 import { useTemplateRef } from "vue";
 import type { RouteLocationRaw } from "vue-router";
 import BannerLoader from "@/components/brand/BannerLoader.vue";

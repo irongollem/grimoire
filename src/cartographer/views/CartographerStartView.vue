@@ -5,6 +5,7 @@
     <header class="flex items-center gap-3 border-b border-border bg-card px-3 py-2">
       <AppButton to="/cartographer" variant="ghost" fill="muted" size="sm" :icon="IconChevronLeft" label="Maps" aria-label="Back to maps" />
       <h1 class="text-heading-sm font-bold text-foreground">New map</h1>
+      <ChatButton class="ml-auto" />
     </header>
 
     <main class="min-h-0 flex-1 overflow-y-auto px-4 py-8">
@@ -132,6 +133,7 @@
 </template>
 
 <script setup lang="ts">
+import ChatButton from "@/components/chat/ChatButton.vue";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";

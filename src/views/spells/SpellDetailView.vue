@@ -26,9 +26,7 @@
     lead-label="View"
     :lead-icon="IconDocument"
     @lead="stopEditing"
-  >
-    <span class="w-16 shrink-0" aria-hidden="true" />
-  </MobileEditBar>
+  />
 
   <!-- On a phone, reading shows the sheet once the row is here; until then (and when
        it never arrives) this block carries the loading and failed states. -->

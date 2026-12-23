@@ -164,18 +164,7 @@
       @click="ask.togglePanel()"
     />
 
-    <AppButton
-      variant="ghost"
-      size="icon-xs"
-      tooltip="Open chat"
-      class="relative"
-      @click="appUi.toggleChat()"
-    >
-      <template #icon>
-        <IconMessage class="h-4 w-4" />
-        <span v-if="appUi.chatHasUnread" class="absolute top-0.5 right-0.5 h-2 w-2 rounded-full bg-destructive" />
-      </template>
-    </AppButton>
+    <ChatButton size="icon-xs" />
 
     <!-- Hamburger menu -->
     <div class="relative">
@@ -210,11 +199,12 @@ import { historyBack } from "@/lib/historyBack";
 import BrandLogo from "@/components/brand/BrandLogo.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import DiceRoller from "@/components/common/dice/DiceRoller.vue";
+import ChatButton from "@/components/chat/ChatButton.vue";
 import CharacterSwitcher from "@/components/player/caretaking/CharacterSwitcher.vue";
 import RollWithChip from "@/components/player/RollWithChip.vue";
 import { formatSessionElapsed, usePlayerSessionState } from "@/composables/campaign/useCampaignSession";
 import { campaignDateLabel } from "@/lib/calendar/gameDate";
-import { IconAsk, IconCalendarDays, IconChevronLeft, IconChevronUp, IconMenu, IconMessage, IconSearch } from "@/lib/icons";
+import { IconAsk, IconCalendarDays, IconChevronLeft, IconChevronUp, IconMenu, IconSearch } from "@/lib/icons";
 import { prefersReducedMotion } from "@/lib/motion";
 import { sessionShortLabel } from "@/lib/sessions/sessionLabel";
 import { useSidebarFold } from "@/composables/layout/useSidebarFold";

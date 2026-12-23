@@ -7,6 +7,7 @@
         <h1 class="max-w-[16rem] truncate text-heading-sm font-bold text-foreground">{{ site.name }}</h1>
         <span class="rounded-full border border-tone-caution/40 bg-tone-caution/10 px-3 py-1 text-label-lg font-semibold text-ink-caution">Exploring</span>
         <ManualHelpLink page="sites-maps-rooms-running-a-dungeon" />
+        <ChatButton />
 
         <div class="ml-auto flex flex-wrap items-center gap-2">
           <div v-if="site.book_nook_id" class="flex items-center gap-2" data-testid="explore-table-shows">
@@ -140,6 +141,7 @@
  * (moved with `useMoveParty`, whose arrival trigger records the room explored); where each character stands on the
  * grid is `campaigns.explore_party`, which a fight started here reads to seat everyone where they were.
  */
+import ChatButton from "@/components/chat/ChatButton.vue";
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import type { RouteLocationRaw } from "vue-router";

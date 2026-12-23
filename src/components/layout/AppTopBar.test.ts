@@ -49,12 +49,12 @@ describe("AppTopBar chat", () => {
   it("carries the unread dot only while chat has unread, and toggles chat", async () => {
     const appUi = useAppUiStore();
     const w = mount(AppTopBar, { global: { stubs: { LookUpButton: true, SessionControl: true, DmScratchpadToggle: true } } });
-    expect(w.find('[data-testid="topbar-chat-unread"]').exists()).toBe(false);
+    expect(w.find('[data-testid="chat-unread"]').exists()).toBe(false);
     appUi.chatHasUnread = true;
     await w.vm.$nextTick();
-    expect(w.find('[data-testid="topbar-chat-unread"]').exists()).toBe(true);
+    expect(w.find('[data-testid="chat-unread"]').exists()).toBe(true);
     const before = appUi.chatOpen;
-    await w.find('[data-testid="topbar-chat"]').trigger("click");
+    await w.find('[data-testid="chat-button"]').trigger("click");
     expect(appUi.chatOpen).toBe(!before);
   });
 

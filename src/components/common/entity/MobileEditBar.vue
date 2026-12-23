@@ -21,10 +21,12 @@
       {{ title }}
     </h1>
     <slot />
+    <ChatButton />
   </header>
 </template>
 
 <script setup lang="ts">
+import ChatButton from "@/components/chat/ChatButton.vue";
 import type { Component } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 

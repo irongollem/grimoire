@@ -15,6 +15,7 @@
         <template #icon><IconMonitor class="h-16 w-16" /></template>
         <template #action>
           <AppButton variant="primary" size="lg" label="Back to Scriptorium" to="/scriptorium" />
+          <ChatButton />
         </template>
       </EmptyState>
     </div>
@@ -30,6 +31,9 @@
       <!-- A DM mid-session hands a handout out from their phone (#970). -->
       <template #actions>
         <HandoutShareControl :handout="doc" />
+      </template>
+      <template #bar>
+        <ChatButton />
       </template>
     </ScriptoriumReader>
 
@@ -73,6 +77,7 @@
 </template>
 
 <script setup lang="ts">
+import ChatButton from "@/components/chat/ChatButton.vue";
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useBelow } from "@/composables/useBreakpoint";

@@ -39,6 +39,7 @@
     </template>
 
     <AppButton variant="outline" size="icon-sm" :icon="IconSettings" :tooltip="kind === 'handout' ? 'Handout settings' : 'Book settings'" @click="emit('settings')" />
+    <ChatButton />
   </header>
 </template>
 
@@ -51,6 +52,7 @@
  * is. A book offers Share and Export PDF; a handout offers Print and Give to
  * players (the Give button is the handout pieces' own, mounted in `give`).
  */
+import ChatButton from "@/components/chat/ChatButton.vue";
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import ZoomControl from "@/scriptorium/components/ZoomControl.vue";

@@ -20,6 +20,7 @@
         class="shrink-0"
         :icon="IconChevronLeft"
         :label="backLabel"
+        collapse-label-on-mobile
         :aria-label="`Back to ${backLabel}`"
         @click="leave"
       />
@@ -34,6 +35,7 @@
           placeholder="Untitled nook"
         />
       </div>
+      <ChatButton />
       <SegmentedControl v-model="viewMode" :options="VIEW_OPTIONS" size="sm" />
       <div class="flex items-center gap-2">
         <span class="text-label uppercase text-muted-foreground max-sm:hidden">Show on</span>
@@ -148,6 +150,7 @@
  * the left, the stage in the middle, the selected thing on the right. It saves itself; Done returns to where
  * it was opened from.
  */
+import ChatButton from "@/components/chat/ChatButton.vue";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";

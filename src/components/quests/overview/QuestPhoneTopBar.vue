@@ -27,10 +27,12 @@
       <p v-if="subtitle" class="truncate font-fell text-caption text-muted-foreground">{{ subtitle }}</p>
     </div>
     <slot name="action" />
+    <ChatButton />
   </header>
 </template>
 
 <script setup lang="ts">
+import ChatButton from "@/components/chat/ChatButton.vue";
 import { useRouter } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { ICON_TOUCH_TARGET } from "@/components/common/controls/appButtonVariants";
