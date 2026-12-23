@@ -172,6 +172,7 @@ export function buildScene(input: SceneInput): InkScene {
     },
     placed: lettering.placed,
     paper: hand.paperRgb,
+    water: mood.tones.water,
     dropped: lettering.dropped,
     printed: lettered ? lettering.placed.map((label) => label.text) : [],
     counts: {

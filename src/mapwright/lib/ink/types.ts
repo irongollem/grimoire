@@ -268,6 +268,8 @@ export interface InkScene {
   placed: PlacedLabel[];
   /** The colour of the sheet's paper in this mood: the lettering plate lights its names with it. */
   paper: Rgb;
+  /** The ink of the water's names in this mood, so the lettering plate can tell them apart. */
+  water: Rgb;
   dropped: string[];
   /** The names that found room, as lettered: what the picture says (#1460). */
   printed: string[];

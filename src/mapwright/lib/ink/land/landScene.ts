@@ -163,6 +163,7 @@ export function buildLandScene(input: LandSceneInput): InkScene {
     },
     placed: lettering.placed,
     paper: hand.paperRgb,
+    water: mood.tones.water,
     dropped: lettering.dropped,
     printed: lettered ? lettering.placed.map((label) => label.text) : [],
     counts: { buildings: 0, standing: 0, ops: LAYERS.reduce((count, layer) => count + list.layers[layer].length, 0) },

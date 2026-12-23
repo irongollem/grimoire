@@ -12,6 +12,7 @@ const scene: InkScene = {
   layers: createOpList().layers,
   images: { fade: picture, grain: picture },
   placed: [],
+  water: [40, 70, 110],
   paper: [240, 230, 210],
   dropped: [],
   printed: [],

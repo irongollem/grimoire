@@ -4,7 +4,7 @@ import { landInput, landOptions, testLand, withRealms } from "@/mapwright/lib/in
 import { buildLandScene } from "@/mapwright/lib/ink/land/landScene";
 import * as landSceneModule from "@/mapwright/lib/ink/land/landScene";
 import { createOpList, fakeMeasurer } from "@/mapwright/lib/ink/opList";
-import { renderScene, type CanvasLike, type Plate } from "@/mapwright/lib/ink/render";
+import { bedWaterNames, renderScene, type CanvasLike, type Plate } from "@/mapwright/lib/ink/render";
 import { buildScene } from "@/mapwright/lib/ink/scene";
 import * as sceneModule from "@/mapwright/lib/ink/scene";
 import { recordingCanvases } from "@/mapwright/lib/ink/testCanvas";
@@ -95,6 +95,7 @@ describe("what a plate composes", () => {
     layers,
     images: { fade: picture, ground: { ...picture, cols: 3, rgba: new Uint8ClampedArray(24) }, granulation: { ...picture, cols: 4, rgba: new Uint8ClampedArray(32) }, grain: { ...picture, cols: 5, rgba: new Uint8ClampedArray(40) } },
     placed: [],
+    water: [40, 70, 110],
     paper: [240, 230, 210],
     dropped: [],
     printed: [],
@@ -117,6 +118,36 @@ describe("what a plate composes", () => {
   it("is the base and the ink alone when bare (bug: names or a frame sent to the painter)", () => {
     expect(played("bare").drawn).toEqual(["base", "ink"]);
     expect(played(undefined).drawn).toEqual(["base", "ink", 2, 3, 4, 5]);
+  });
+});
+
+describe("a water's name on the lettering plate", () => {
+  it("is written over its beds, and once on the drawn sheet (bug: the beds never reach the plate)", () => {
+    const font = { family: "serif", size: 12, weight: 400, style: "normal" } as never;
+    const glyph = { t: "glyph" as const, font, x: 1, y: 1, cos: 1, sin: 0, scale: 1, text: "F", rgb: [40, 70, 110] as [number, number, number], alpha: 0.6 };
+    const layers = { ...createOpList().layers, letters: [glyph] };
+    const scene = { width: 100, height: 50, layers, images: {}, water: [40, 70, 110], paper: [240, 230, 210] } as unknown as InkScene;
+    const written = (plate?: Plate) => {
+      const canvases = recordingCanvases();
+      renderScene(scene, { base: null, ink: null }, canvases.make, 1, undefined, plate);
+      return canvases.written.length;
+    };
+    expect(written("lettering")).toBe(3 * written());
+  });
+
+  const glyph = { t: "glyph" as const, font: { family: "serif", size: 12 } as never, x: 1, y: 1, cos: 1, sin: 0, scale: 1 };
+  const water = { ...glyph, text: "F", rgb: [40, 70, 110] as [number, number, number], alpha: 0.6 };
+  const town = { ...glyph, text: "T", rgb: [90, 30, 20] as [number, number, number], alpha: 0.9 };
+  const layers = { ...createOpList().layers, letters: [town, water] };
+
+  it("gets a bed of paper under every name and full ink, which the drawn sheet does not (bug: lost on dark painted water)", () => {
+    const bedded = bedWaterNames({ layers, paper: [240, 230, 210], water: [40, 70, 110] } as unknown as InkScene);
+    expect(bedded.slice(0, 2)).toMatchObject([
+      { text: "F", rgb: [240, 230, 210], halo: 11 },
+      { text: "F", rgb: [240, 230, 210], halo: 6 },
+    ]);
+    expect(bedded.slice(2)).toEqual([town, { ...water, alpha: 1 }]);
+    expect(layers.letters).toEqual([town, water]);
   });
 });
 
