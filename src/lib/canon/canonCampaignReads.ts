@@ -1,6 +1,7 @@
 import { supabase } from "@/lib/supabase";
 import { UNREADABLE_PEOPLE, type People } from "@/lib/canon/peoples";
 import { UNREADABLE_CREATURE } from "@/lib/canon/shares";
+import { chunkArray } from "@/lib/utils";
 import type { Habitat, HabitatLife } from "@/lib/canon/habitats";
 import type { Abundance, Activity, Clade, HabitatSpecies, Kingdom, LinkKind, LivesAs, Species, SpeciesForm, SpeciesLink, SpeciesSeason, SpeciesYield } from "@/lib/canon/ecologyTypes";
 import type { SeasonKind } from "@/types/calendar.types";
@@ -242,19 +243,21 @@ export async function fetchSpeciesYields(campaignId: string): Promise<SpeciesYie
   return (data as YieldRow[]).map((r) => ({ id: r.id, speciesId: r.species_id, itemId: r.item_id, libraryItemId: r.library_item_id, baseLibraryItemId: r.base_library_item_id, note: r.note, sortOrder: r.sort_order }));
 }
 
+/** The ids travel in the URL: past a few hundred the server refuses the request. */
+const NAMES_PER_READ = 100;
+
 /** The names of the stat blocks a set of forms point at; an id this reader cannot read is absent from the map (the caller reads that as null). */
 export async function fetchStatBlockNames(monsterIds: readonly string[], libraryMonsterIds: readonly string[]): Promise<Map<string, string>> {
   const names = new Map<string, string>();
-  if (monsterIds.length > 0) {
-    const { data, error } = await supabase.from("monsters").select("id, name").in("id", [...monsterIds]);
+  const read = async (table: "monsters" | "library_monsters", ids: string[]) => {
+    const { data, error } = await supabase.from(table).select("id, name").in("id", ids);
     if (error) throw error;
     for (const r of data as { id: string; name: string }[]) names.set(r.id, r.name);
-  }
-  if (libraryMonsterIds.length > 0) {
-    const { data, error } = await supabase.from("library_monsters").select("id, name").in("id", [...libraryMonsterIds]);
-    if (error) throw error;
-    for (const r of data as { id: string; name: string }[]) names.set(r.id, r.name);
-  }
+  };
+  await Promise.all([
+    ...chunkArray(monsterIds, NAMES_PER_READ).map((ids) => read("monsters", ids)),
+    ...chunkArray(libraryMonsterIds, NAMES_PER_READ).map((ids) => read("library_monsters", ids)),
+  ]);
   return names;
 }
 
