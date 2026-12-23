@@ -12,10 +12,10 @@ import { audit, BUILT_GAP, lockSouls, MOMENTS, recipe } from "@/mapwright/lib/to
 import type { TownModel } from "@/mapwright/public/town";
 import type { Point } from "@/mapwright/public/types";
 
-// Each test grows whole models, and CI runs them two to three times slower than a laptop.
-vi.setConfig({ testTimeout: 60_000 });
+// Four whole models: about 30 s alone, past 60 s beside the rest of the suite on a busy machine.
+vi.setConfig({ testTimeout: 180_000 });
 
-describe("a lock stays part of the town when a pond is painted far from it", { timeout: 60_000 }, () => {
+describe("a lock stays part of the town when a pond is painted far from it", () => {
   // Bug: the plain town the painted run is held to was grown without the lock sited into it, so the lock's great
   // road and the houses round it kept only inside the pond's reach, and a pond a kilometre away stranded the lock.
   it.each([{ seed: 5, souls: 20000 }])("seed $seed lock of $souls souls, into seed +1000", ({ seed, souls }) => {
