@@ -47,6 +47,11 @@ export interface SceneInput {
   options: InkOptions;
   measure: TextMeasurer;
   parts?: { base: boolean; ink: boolean };
+  /**
+   * False writes no name and cuts no halo for one. The names are still laid out, so what makes room for them
+   * stands where it does on the lettered sheet.
+   */
+  lettered?: boolean;
   quality?: Quality;
   /** The recipe's brushed cliffs; the model does not hold them. */
   cliffs?: readonly Cliff[];
@@ -150,7 +155,8 @@ export function buildScene(input: SceneInput): InkScene {
     ? placeLabels(named(), obstacles, sheet, measure, hand, labelAvoid(town, t, sheet), mood.tones)
     : { placed: [], dropped: [] };
   // The halos cut the linework, so this follows everything else on the ink layer.
-  labelOps(lettering.placed, sink, hand.paperRgb, cityness(sheet.k));
+  const lettered = input.lettered !== false;
+  if (lettered) labelOps(lettering.placed, sink, hand.paperRgb, cityness(sheet.k));
   if (options.furniture) proceduralFurniture.draw(sink, plan, hand, draw.pen, mood.tones.rubric, paint.ground ? mood.pigment("green") : null);
 
   const ground = parts.base ? groundWash(town, t, sheet, paint, mood) : null;
@@ -166,7 +172,7 @@ export function buildScene(input: SceneInput): InkScene {
     },
     placed: lettering.placed,
     dropped: lettering.dropped,
-    printed: lettering.placed.map((label) => label.text),
+    printed: lettered ? lettering.placed.map((label) => label.text) : [],
     counts: {
       buildings: model.buildings.reduce((count, building) => count + (building.born <= t ? 1 : 0), 0),
       standing,

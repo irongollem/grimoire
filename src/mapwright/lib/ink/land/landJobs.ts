@@ -11,7 +11,7 @@ import { MAX_CELLS } from "@/mapwright/lib/land/cells";
 import { catchesBorder, heldBy } from "@/mapwright/lib/land/holds";
 import { borderChains, borderLine } from "@/mapwright/lib/land/realms";
 import { regionShape } from "@/mapwright/lib/land/regionShape";
-import { renderScene, type LayerCache } from "@/mapwright/lib/ink/render";
+import { renderScene, type LayerCache, type Plate } from "@/mapwright/lib/ink/render";
 import type { InkEnv, InkPhase } from "@/mapwright/lib/ink/inkJobs";
 import type { InkScene, Quality } from "@/mapwright/lib/ink/types";
 import { DETAIL_WIDTH } from "@/mapwright/lib/land/detailParams";
@@ -44,6 +44,8 @@ export interface LandRenderJob {
    * it answers whether a border of today runs through `hold`'s ring.
    */
   output: "bitmap" | "png" | "handoff" | "hold";
+  /** With "png" only: one half of the picture instead of the whole of it, on layers of its own. */
+  plate?: Plate;
   spot?: HandoffSpot;
   hold?: LandHold;
   /** "draft" while a slider moves: fewer pixels, a coarser grid where the land is new, no lettering and the plainer strokes. */
@@ -220,8 +222,11 @@ export function createLandHalf(env: LandEnv, stopped: () => boolean): LandHalf {
       base: JSON.stringify([drawn, options.paint, ...(options.cause === "fire" || options.cause === "flood" ? [options.decline, options.cause] : [])]),
       ink: JSON.stringify([drawn, options.labels, options.furniture, options.units, options.pins, options.title, options.decline, options.cause, options.unlettered]),
     };
-    if (next.base !== keys.base) cache.base = null;
-    if (next.ink !== keys.ink) cache.ink = null;
+    // A plate is drawn beside the sheet's kept layers, which are still the sheet's afterwards.
+    const plate = job.output === "png" ? job.plate : undefined;
+    const layers: LayerCache = plate ? { base: null, ink: null } : cache;
+    if (!plate && next.base !== keys.base) cache.base = null;
+    if (!plate && next.ink !== keys.ink) cache.ink = null;
 
     try {
       const scene = buildLandScene({
@@ -234,12 +239,15 @@ export function createLandHalf(env: LandEnv, stopped: () => boolean): LandHalf {
         options,
         measure: env.measure,
         quality: job.quality,
-        parts: { base: !cache.base, ink: !cache.ink },
+        // The lettering plate composes neither kept layer, so neither is built.
+        parts: { base: plate !== "lettering" && !layers.base, ink: plate !== "lettering" && !layers.ink },
+        lettered: plate !== "bare",
       });
       onPhase?.("scene");
-      const picture = renderScene(scene, cache, env.makeCanvas, ratio, onPhase);
-      keys = next;
+      const picture = renderScene(scene, layers, env.makeCanvas, ratio, onPhase, plate);
+      if (!plate) keys = next;
       const made = job.output === "png" ? { png: await env.toPng(picture) } : { bitmap: await env.toBitmap(picture) };
+      if (plate) for (const layer of [layers.base, layers.ink]) if (layer) layer.width = layer.height = 0;
       if (stopped()) {
         made.bitmap?.close();
         throw new Error(STOPPED);
@@ -271,7 +279,7 @@ export function createLandHalf(env: LandEnv, stopped: () => boolean): LandHalf {
       };
     } catch (error) {
       // A half-drawn layer must not be composed into the next picture.
-      release();
+      if (!plate) release();
       throw error;
     }
   }

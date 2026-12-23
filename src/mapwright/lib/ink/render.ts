@@ -24,6 +24,13 @@ export type MakeCanvas = (width: number, height: number) => CanvasLike;
 /** `letters` is the finished picture: the two kept layers with the edge, lettering and furniture over them. */
 export type DrawnPhase = "base" | "ink" | "letters";
 
+/**
+ * One half of a picture, for painting over (M3d). "bare" is the base and the ink alone; its scene is built with
+ * `lettered: false`. "lettering" is what goes back on top: the sheet's edge, the names and the furniture, on a
+ * transparent canvas. Neither has the grain or the pins.
+ */
+export type Plate = "bare" | "lettering";
+
 function context(canvas: CanvasLike): RenderCtx {
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("This browser would not give a canvas to draw on.");
@@ -61,6 +68,7 @@ export function renderScene(
   make: MakeCanvas,
   ratio: number,
   onDrawn?: (phase: DrawnPhase) => void,
+  plate?: Plate,
 ): CanvasLike {
   const width = Math.floor(scene.width * ratio);
   const height = Math.floor(scene.height * ratio);
@@ -76,6 +84,12 @@ export function renderScene(
     return canvas;
   };
 
+  if (plate === "lettering") {
+    const lettering = kept(["fade", "letters", "furniture"]);
+    onDrawn?.("letters");
+    return lettering;
+  }
+
   cache.base ??= kept(["paper", "ground", "wash"]);
   onDrawn?.("base");
   cache.ink ??= kept(["ink"]);
@@ -86,7 +100,7 @@ export function renderScene(
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(cache.base as unknown as CanvasImageSource, 0, 0);
   ctx.drawImage(cache.ink as unknown as CanvasImageSource, 0, 0);
-  paint(out, ["fade", "letters", "furniture", "overlay"]);
+  if (plate !== "bare") paint(out, ["fade", "letters", "furniture", "overlay"]);
   onDrawn?.("letters");
   return out;
 }

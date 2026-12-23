@@ -9,7 +9,7 @@ import { cutTown, type CutAnswer } from "@/mapwright/lib/cut/cutTown";
 import type { CutFrame } from "@/mapwright/lib/cut/frame";
 import { createFontLoader } from "@/mapwright/lib/ink/fontFiles";
 import { cssFont } from "@/mapwright/lib/ink/raster";
-import { renderScene, type CanvasLike, type LayerCache, type MakeCanvas, type RenderCtx } from "@/mapwright/lib/ink/render";
+import { renderScene, type CanvasLike, type LayerCache, type MakeCanvas, type Plate, type RenderCtx } from "@/mapwright/lib/ink/render";
 import { buildScene } from "@/mapwright/lib/ink/scene";
 import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
 import { hitTown } from "@/mapwright/lib/ink/townHit";
@@ -54,6 +54,8 @@ export interface TownRenderJob {
    * drawn on layers of its own.
    */
   output: "bitmap" | "png" | "closeup" | "lock" | "hit" | "cut" | "landmarks" | "names";
+  /** With "png" only: one half of the picture instead of the whole of it, on layers of its own. */
+  plate?: Plate;
   lock?: { id: string; ring: Point[] };
   hit?: { point: Point; slopMetres: number };
   cut?: CutFrame;
@@ -286,6 +288,7 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
         fontsMissing,
       };
     }
+    const plate = job.output === "png" ? job.plate : undefined;
     const scene = (parts: { base: boolean; ink: boolean }) =>
       buildScene({
         model: unnamedPlaces(model, recipe.pins),
@@ -298,6 +301,7 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
         quality: job.quality,
         cliffs: [...cliffEdges(recipe.strokes), ...model.crags],
         parts,
+        lettered: plate !== "bare",
       });
     if (job.output === "names") {
       const souls = populationAt(model, t);
@@ -324,20 +328,22 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
       base: JSON.stringify([drawn, options.paint]),
       ink: JSON.stringify([drawn, options.labels, options.furniture, options.units, options.pins, options.title, options.unlettered]),
     };
-    // A close-up is drawn beside the sheet's kept layers, which are still the sheet's afterwards.
-    const closeUp = job.output === "closeup";
-    const layers: LayerCache = closeUp ? { base: null, ink: null } : cache;
-    if (!closeUp && next.base !== keys.base) cache.base = null;
-    if (!closeUp && next.ink !== keys.ink) cache.ink = null;
+    // A close-up or a plate is drawn beside the sheet's kept layers, which are still the sheet's afterwards.
+    const aside = job.output === "closeup" || plate !== undefined;
+    const layers: LayerCache = aside ? { base: null, ink: null } : cache;
+    if (!aside && next.base !== keys.base) cache.base = null;
+    if (!aside && next.ink !== keys.ink) cache.ink = null;
 
     try {
-      const drawnScene = scene({ base: !layers.base, ink: !layers.ink });
+      // The lettering plate composes neither kept layer, so neither is built.
+      const whole = plate !== "lettering";
+      const drawnScene = scene({ base: whole && !layers.base, ink: whole && !layers.ink });
       onPhase?.("scene");
-      const picture = renderScene(drawnScene, layers, env.makeCanvas, ratio, onPhase);
-      if (!closeUp) keys = next;
+      const picture = renderScene(drawnScene, layers, env.makeCanvas, ratio, onPhase, plate);
+      if (!aside) keys = next;
       const souls = populationAt(model, t);
       const made = job.output === "png" ? { png: await env.toPng(picture) } : { bitmap: await env.toBitmap(picture) };
-      if (closeUp) for (const layer of [layers.base, layers.ink]) if (layer) layer.width = layer.height = 0;
+      if (aside) for (const layer of [layers.base, layers.ink]) if (layer) layer.width = layer.height = 0;
       if (disposed) {
         made.bitmap?.close();
         throw new Error("The renderer was stopped.");
@@ -357,7 +363,7 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
       };
     } catch (error) {
       // A half-drawn layer must not be composed into the next picture.
-      if (!closeUp) release();
+      if (!aside) release();
       throw error;
     }
   }

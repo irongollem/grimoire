@@ -34,6 +34,11 @@ export interface LandSceneInput {
   measure: TextMeasurer;
   /** Leaves out what the caller already holds as pixels: the base (ground and wash) or the ink. */
   parts?: { base: boolean; ink: boolean };
+  /**
+   * False writes no name and cuts no halo for one. The names are still laid out, so the border forts and the
+   * hatch's gaps stand where they do on the lettered sheet.
+   */
+  lettered?: boolean;
   quality?: Quality;
 }
 
