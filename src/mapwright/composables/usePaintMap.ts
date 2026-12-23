@@ -1,7 +1,7 @@
 /**
  * The optional AI finish on a kept map (#1456, M3d): paint it, check the painting, and write it to the place only on
  * accept; or go back to the drawn map. UI-free: the screen asks its own questions and checks the credits before
- * `start` and `retry`.
+ * `start`.
  *
  * A painting is paid for when it arrives, so it is held until the DM accepts or discards it: a failed accept, or a
  * failed new try, leaves it in `checking`.
@@ -96,7 +96,8 @@ export function usePaintMap(options: {
   const takes = shallowRef<Painting[]>([]);
   const chosen = ref(0);
   const held = computed(() => takes.value[chosen.value] ?? null);
-  const takeCount = computed(() => takes.value.length);
+  /** The look of each held painting, oldest first. */
+  const takeLooks = computed(() => takes.value.map((take) => take.look));
   const resultUrl = computed(() => held.value?.url ?? null);
   const drifted = computed(() => held.value?.drifted ?? false);
   /** The kept map drawn afresh, to compare against: the place's own picture may be an earlier painting. */
@@ -111,7 +112,6 @@ export function usePaintMap(options: {
   /** Something would be lost, or is on its way: the leave guard asks. */
   const pending = computed(() => phase.value !== "idle");
 
-  let asked: { look: MapPaintLookId; suffix: string } | null = null;
   let disposed = false;
 
   function showDrawn(picture: Blob | null) {
@@ -149,7 +149,6 @@ export function usePaintMap(options: {
   async function paint(look: MapPaintLookId, suffix: string): Promise<void> {
     phase.value = "painting";
     error.value = null;
-    asked = { look, suffix };
     startAiQuotes("map");
     try {
       const place = toValue(options.place);
@@ -212,14 +211,10 @@ export function usePaintMap(options: {
     }
   }
 
+  /** The first painting, or another beside the ones held, at the same price. */
   function start(look: MapPaintLookId, suffix: string): Promise<void> {
-    return phase.value === "idle" ? paint(look, suffix) : Promise.resolve();
-  }
-
-  /** The same look and words again, at the same price. */
-  function retry(): Promise<void> {
-    if (!asked || phase.value === "painting" || phase.value === "saving") return Promise.resolve();
-    return paint(asked.look, asked.suffix);
+    if (phase.value === "painting" || phase.value === "saving") return Promise.resolve();
+    return paint(look, suffix);
   }
 
   function discard() {
@@ -343,5 +338,5 @@ export function usePaintMap(options: {
     takes.value = takes.value.map((other) => (other === take ? { ...other, saved: true } : other));
   }
 
-  return { phase, pending, takeCount, chosen, resultUrl, drawnUrl, drifted, stranded, saved, cost, error, start, retry, accept, discard, backToDrawn, saveFile };
+  return { phase, pending, takeLooks, chosen, resultUrl, drawnUrl, drifted, stranded, saved, cost, error, start, accept, discard, backToDrawn, saveFile };
 }

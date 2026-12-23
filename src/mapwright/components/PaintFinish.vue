@@ -27,7 +27,7 @@
     :open="modalOpen"
     :step="step"
     v-model:chosen="chosen"
-    :takes="takeCount"
+    :takes="takeLooks"
     :busy="phase === 'painting' && !!resultUrl"
     :cost="cost"
     :error="error"
@@ -39,7 +39,6 @@
     @save="saveFile"
     :saving="phase === 'saving'"
     @paint="paint"
-    @retry="again"
     @accept="use"
     @leave="leaveIt"
     @close="choosing = false"
@@ -86,7 +85,7 @@ const route = useRoute();
 const campaigns = useCampaignStore();
 const { confirm } = useConfirm();
 const { requireCredits } = useOutOfCredits();
-const { phase, takeCount, chosen, resultUrl, drawnUrl, drifted, stranded, saved, cost, error, start, retry, accept, discard, backToDrawn, saveFile } = usePaintMap({
+const { phase, takeLooks, chosen, resultUrl, drawnUrl, drifted, stranded, saved, cost, error, start, accept, discard, backToDrawn, saveFile } = usePaintMap({
   place: () => place,
   unlettered: () => unlettered,
 });
@@ -133,10 +132,6 @@ async function paint() {
   await start(look.value, direction.value);
   // With a painting in hand the choice is done; a failure stays on it, with the reason.
   if (resultUrl.value) choosing.value = false;
-}
-
-async function again() {
-  if (await requireCredits(cost.value)) await retry();
 }
 
 async function use() {

@@ -50,14 +50,13 @@ beforeEach(() => {
     drifted: ref(false),
     stranded: ref(false),
     saved: ref(false),
-    takeCount: ref(1),
+    takeLooks: ref(["painted"]),
     chosen: ref(0),
     drawnUrl: ref("blob:drawn"),
     saveFile: vi.fn(),
     cost: ref(12),
     error: ref<string | null>(null),
     start: vi.fn(),
-    retry: vi.fn(),
     accept: vi.fn(),
     discard: vi.fn(),
     backToDrawn: vi.fn(),
@@ -179,5 +178,38 @@ describe("PaintFinish", () => {
     button("Drawn")!.click();
     await flushPromises();
     expect(document.body.querySelector('img[alt="The drawn map"]')!.getAttribute("src")).toBe("blob:drawn");
+  });
+
+  // Bug: a new try repeated the first look and words, or the first painting was off screen while choosing.
+  it("asks for the next look and words under the painting, and paints with them", async () => {
+    await mounted();
+    checking();
+    await flushPromises();
+    button("Try again · 12 credits")!.click();
+    await flushPromises();
+    expect(env.paint.start).not.toHaveBeenCalled();
+    expect(document.body.querySelector('img[alt="The painted map"]')).not.toBeNull();
+    button("Watercolour")!.click();
+    const words = document.body.querySelector("textarea")!;
+    words.value = "first frost";
+    words.dispatchEvent(new Event("input"));
+    button("Paint · 12 credits")!.click();
+    await flushPromises();
+    expect(env.paint.start).toHaveBeenCalledWith("watercolour", "first frost");
+    (env.paint.phase as Ref<string>).value = "painting";
+    await flushPromises();
+    expect(document.body.querySelector("textarea")).toBeNull();
+  });
+
+  // Bug: two paintings in different looks were told apart only by their order.
+  it("names the looks of the paintings only when they differ", async () => {
+    await mounted();
+    checking();
+    (env.paint.takeLooks as Ref<string[]>).value = ["painted", "painted"];
+    await flushPromises();
+    expect(button("Second")).toBeDefined();
+    (env.paint.takeLooks as Ref<string[]>).value = ["painted", "chart"];
+    await flushPromises();
+    expect(button("Second · Old chart")).toBeDefined();
   });
 });
