@@ -70,24 +70,23 @@ const mountView = () => shallowMount(NpcsView, { global: { stubs } });
 const mountPhone = () => { mocks.mobile.value = true; return mountView(); };
 
 describe("NpcsView Generate / Roll", () => {
-  // Bug caught: Roll shown at Everything beside Generate, or Generate (AI) shown below it.
-  it("shows Generate at Everything and Roll below, in the toolbar", () => {
-    const on = mountView();
-    expect(on.html()).toContain('label="Generate"');
-    expect(on.find('[data-testid="npc-roll"]').exists()).toBe(false);
+  const order = (wrapper: ReturnType<typeof mountView>, ...ids: string[]) =>
+    wrapper
+      .findAll("button")
+      .map((b) => b.attributes("data-testid"))
+      .filter((id) => id !== undefined && ids.includes(id));
+
+  // Bug caught (#1461): the free Roll hidden or put after Generate with AI on, or Generate left showing below it.
+  it("shows Roll first at every AI setting, and Generate after it only with AI, in the toolbar", () => {
+    expect(order(mountView(), "npc-roll", "npc-generate")).toEqual(["npc-roll", "npc-generate"]);
     campaign.canGenerate = false;
-    const off = mountView();
-    expect(off.html()).not.toContain('label="Generate"');
-    expect(off.find('[data-testid="npc-roll"]').exists()).toBe(true);
+    expect(order(mountView(), "npc-roll", "npc-generate")).toEqual(["npc-roll"]);
   });
 
-  // Bug caught: the phone overflow menu still showing nothing (or Generate) below Everything.
-  it("shows Generate at Everything and Roll below, in the phone menu", () => {
-    expect(mountPhone().find('[data-testid="npc-roll-menu"]').exists()).toBe(false);
+  it("does the same in the phone menu", () => {
+    expect(order(mountPhone(), "npc-roll-menu", "npc-generate-menu")).toEqual(["npc-roll-menu", "npc-generate-menu"]);
     campaign.canGenerate = false;
-    const off = mountPhone();
-    expect(off.html()).not.toContain('label="Generate"');
-    expect(off.find('[data-testid="npc-roll-menu"]').exists()).toBe(true);
+    expect(order(mountPhone(), "npc-roll-menu", "npc-generate-menu")).toEqual(["npc-roll-menu"]);
   });
 
   // Bug caught: Roll wired to nothing, or to a different card than the NPC one.

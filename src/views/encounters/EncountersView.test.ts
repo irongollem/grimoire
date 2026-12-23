@@ -27,7 +27,7 @@ describe("EncountersView Generate", () => {
   // Bug caught: the card opening with Where empty, so the encounter was rolled from nowhere instead of where the party is.
   it("opens the encounter's card set where the party is", async () => {
     const w = shallowMount(EncountersView, { global: { stubs } });
-    await w.get('[data-testid="generate"]').trigger("click");
+    await w.get('[data-testid="encounter-generate"]').trigger("click");
     expect(open).toHaveBeenCalledWith("encounter", { inputs: { location_id: "place-1" } });
   });
 
@@ -35,20 +35,19 @@ describe("EncountersView Generate", () => {
   it("names no place when the party has none", async () => {
     campaign.activeCampaign = { current_location_id: null };
     const w = shallowMount(EncountersView, { global: { stubs } });
-    await w.get('[data-testid="generate"]').trigger("click");
+    await w.get('[data-testid="encounter-generate"]').trigger("click");
     expect(open).toHaveBeenCalledWith("encounter", {});
   });
 
-  // Bug caught: Roll shown beside Generate at Everything (two buttons), or Generate left showing below it.
-  it("shows exactly one of Generate and Roll, by canGenerate", () => {
-    campaign.canGenerate = true;
-    const on = shallowMount(EncountersView, { global: { stubs } });
-    expect(on.find('[data-testid="generate"]').exists()).toBe(true);
-    expect(on.find('[data-testid="wilderness-roll"]').exists()).toBe(false);
+  // Bug caught (#1461): the free Roll hidden or put after Generate with AI on, or Generate left showing below it.
+  it("shows Roll first at every AI setting, and Generate after it only with AI", () => {
+    const names = () =>
+      shallowMount(EncountersView, { global: { stubs } })
+        .findAll("button")
+        .map((b) => b.attributes("data-testid"));
+    expect(names()).toEqual(["wilderness-roll", "encounter-generate"]);
     campaign.canGenerate = false;
-    const off = shallowMount(EncountersView, { global: { stubs } });
-    expect(off.find('[data-testid="generate"]').exists()).toBe(false);
-    expect(off.find('[data-testid="wilderness-roll"]').exists()).toBe(true);
+    expect(names()).toEqual(["wilderness-roll"]);
     campaign.canGenerate = true;
   });
 

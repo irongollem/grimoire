@@ -47,7 +47,7 @@ A **Clear** button appears once any filter is active. Filters persist for the se
 - **Sets**: opens [NPC Sets](#npc-sets).
 - **Web**: opens the [World Web](#world-web).
 - **Populate Setting**: shown only for campaigns using a recognised published setting (e.g. Forgotten Realms). Bulk-inserts that setting's canonical NPCs, skipping any already added by name, and reports how many were added.
-- **Generate** (**Roll** below Everything): opens the [NPC Generator](#npc-generator).
+- **Roll** (free), and with AI set to **Everything** also **Generate** (costs credits): each opens the [NPC Generator](#npc-generator).
 - **Select**: turns on bulk-selection mode, letting you move or copy selected NPCs to another campaign.
 - **New NPC**: creates a blank NPC (blocked by a paywall if your NPC quota is used up).
 

@@ -10,9 +10,10 @@
     </template>
 
     <template #actions>
-      <ListActionButton :icon="IconLayers" label="Sets" to="/npcs/sets" />
-      <ListActionButton :icon="IconNetwork" label="Web" to="/web" />
+      <ListActionButton :collapse-below="actionCollapse" :icon="IconLayers" label="Sets" to="/npcs/sets" />
+      <ListActionButton :collapse-below="actionCollapse" :icon="IconNetwork" label="Web" to="/web" />
       <ListActionButton
+        :collapse-below="actionCollapse"
         v-if="hasSetting"
         :icon="IconPopulate"
         :loading="populateMutation.isPending.value"
@@ -21,13 +22,7 @@
         @click="handlePopulate"
       />
       <ListActionButton
-        v-if="canGenerate"
-        :icon="IconGenerate"
-        label="Generate"
-        @click="open('npc')"
-      />
-      <ListActionButton
-        v-else
+        :collapse-below="actionCollapse"
         :icon="IconDiceRoll"
         label="Roll"
         tooltip="Roll an NPC from tables"
@@ -35,6 +30,15 @@
         @click="open('npc')"
       />
       <ListActionButton
+        :collapse-below="actionCollapse"
+        v-if="canGenerate"
+        :icon="IconGenerate"
+        label="Generate"
+        data-testid="npc-generate"
+        @click="open('npc')"
+      />
+      <ListActionButton
+        :collapse-below="actionCollapse"
         :active="npcListRef?.selecting ?? false"
         :icon="IconCheck"
         label="Select"
@@ -299,22 +303,22 @@
           variant="menu"
           size="body"
           block
-          v-if="canGenerate"
-          label="Generate"
-          @click="overflowOpen = false; open('npc')"
-        >
-          <template #icon><IconGenerate class="size-5 shrink-0 text-muted-foreground" /></template>
-        </AppButton>
-        <AppButton
-          v-else
-          variant="menu"
-          size="body"
-          block
           label="Roll"
           data-testid="npc-roll-menu"
           @click="overflowOpen = false; open('npc')"
         >
           <template #icon><IconDiceRoll class="size-5 shrink-0 text-muted-foreground" /></template>
+        </AppButton>
+        <AppButton
+          v-if="canGenerate"
+          variant="menu"
+          size="body"
+          block
+          label="Generate"
+          data-testid="npc-generate-menu"
+          @click="overflowOpen = false; open('npc')"
+        >
+          <template #icon><IconGenerate class="size-5 shrink-0 text-muted-foreground" /></template>
         </AppButton>
         <AppButton
           v-if="hasSetting"
@@ -429,6 +433,8 @@ watch(
 );
 const campaign = useCampaignStore();
 const canGenerate = computed(() => campaign.canGenerate);
+// With Generate beside Roll the row is one button longer: its labels give way by the header's own width, not the phone's.
+const actionCollapse = computed(() => (canGenerate.value ? "header" : "sm"));
 const { showPaywall, handleNew, gateQuotaError } = useCreateGate("npcs", "/npcs/new");
 const isMobile = useIsMobile();
 const layout = useNpcListLayout();
