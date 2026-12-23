@@ -199,7 +199,7 @@ import { historyBack } from "@/lib/historyBack";
 import BrandLogo from "@/components/brand/BrandLogo.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import DiceRoller from "@/components/common/dice/DiceRoller.vue";
-import ChatButton from "@/components/chat/ChatButton.vue";
+import ChatButton from "@/components/layout/ChatButton.vue";
 import CharacterSwitcher from "@/components/player/caretaking/CharacterSwitcher.vue";
 import RollWithChip from "@/components/player/RollWithChip.vue";
 import { formatSessionElapsed, usePlayerSessionState } from "@/composables/campaign/useCampaignSession";

@@ -98,7 +98,7 @@
  * The frame of a "Roll a map" screen (#1456, design 12 frame 05), full screen: the picture on the left (or top),
  * the panel beside it, and Reroll and Keep under the panel. It knows nothing of towns or lands.
  */
-import ChatButton from "@/components/chat/ChatButton.vue";
+import ChatButton from "@/components/layout/ChatButton.vue";
 import { useTemplateRef } from "vue";
 import type { RouteLocationRaw } from "vue-router";
 import BannerLoader from "@/components/brand/BannerLoader.vue";

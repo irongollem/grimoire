@@ -150,7 +150,7 @@
  * the left, the stage in the middle, the selected thing on the right. It saves itself; Done returns to where
  * it was opened from.
  */
-import ChatButton from "@/components/chat/ChatButton.vue";
+import ChatButton from "@/components/layout/ChatButton.vue";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";

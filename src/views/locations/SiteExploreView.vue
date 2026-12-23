@@ -141,7 +141,7 @@
  * (moved with `useMoveParty`, whose arrival trigger records the room explored); where each character stands on the
  * grid is `campaigns.explore_party`, which a fight started here reads to seat everyone where they were.
  */
-import ChatButton from "@/components/chat/ChatButton.vue";
+import ChatButton from "@/components/layout/ChatButton.vue";
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import type { RouteLocationRaw } from "vue-router";

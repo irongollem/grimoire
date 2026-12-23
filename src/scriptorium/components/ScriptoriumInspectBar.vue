@@ -56,7 +56,7 @@
  * 193 of 542", the spread arrows and the Notes toggle. A spread is two facing
  * pages; page 1, a recto, stands alone on the right, so spread 0 is one page.
  */
-import ChatButton from "@/components/chat/ChatButton.vue";
+import ChatButton from "@/components/layout/ChatButton.vue";
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";

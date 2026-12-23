@@ -22,7 +22,7 @@
  * exploring: the switch is the campaign's running encounter appearing on, or leaving, this map. A presentation the DM
  * sends to this screen (#1299) lies over the map or the picture, never over a fight. It never writes.
  */
-import ChatButton from "@/components/chat/ChatButton.vue";
+import ChatButton from "@/components/layout/ChatButton.vue";
 import { computed, onBeforeUnmount, onMounted } from "vue";
 import { useRoute } from "vue-router";
 import MapTableExplore from "@/components/table/MapTableExplore.vue";

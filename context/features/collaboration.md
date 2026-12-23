@@ -434,7 +434,7 @@ A chat line whose `metadata.for_npc_id` names an NPC is drawn as that NPC's spee
 
 ## Where the chat opens from (#1459)
 
-`CampaignChat` is mounted once by each layout. `components/chat/ChatButton.vue` is every bar's way in (it carries the unread dot): the DM's and the player's top bars, and the own bar of each full screen (Explore, the fight, the map editors, Roll a map, the Scriptorium editor, reader and spreads view, the Book Nook studio, the Table screen's corner, and the phone sheets and editors of NPCs, monsters, spells and quests). The draggable edge tab is drawn only on a DM's desktop page that has no bar: `DefaultLayout` hides it with a bottom bar and on any `editorFocus` screen, the player layout always. A new full screen therefore needs a `ChatButton` in its bar. A player's full-screen phone pages (battle map, handout, notice board, the AI table) have no chat, as before.
+`CampaignChat` is mounted once by each layout. `components/layout/ChatButton.vue` is every bar's way in (it carries the unread dot): the DM's and the player's top bars, and the own bar of each full screen (Explore, the fight, the map editors, Roll a map, the Scriptorium editor, reader and spreads view, the Book Nook studio, the Table screen's corner, and the phone sheets and editors of NPCs, monsters, spells and quests). The draggable edge tab is drawn only on a DM's desktop page that has no bar: `DefaultLayout` hides it with a bottom bar and on any `editorFocus` screen, the player layout always. A new full screen therefore needs a `ChatButton` in its bar. A player's full-screen phone pages (battle map, handout, notice board, the AI table) have no chat, as before.
 
 ## Rolls the server makes (#1204)
 

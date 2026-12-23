@@ -197,7 +197,7 @@
 </template>
 
 <script setup lang="ts">
-import ChatButton from "@/components/chat/ChatButton.vue";
+import ChatButton from "@/components/layout/ChatButton.vue";
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import { useScroll } from "@vueuse/core";

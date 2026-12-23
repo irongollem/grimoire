@@ -35,7 +35,7 @@ import { useAuthStore } from "@/stores/auth";
 import LookUpButton from "@/components/lookup/LookUpButton.vue";
 import DmScratchpadToggle from "@/components/notes/DmScratchpadToggle.vue";
 import { topBarTitle } from "@/composables/layout/useTopBarTitle";
-import ChatButton from "@/components/chat/ChatButton.vue";
+import ChatButton from "@/components/layout/ChatButton.vue";
 import SessionControl from "./SessionControl.vue";
 
 const route = useRoute();

@@ -52,7 +52,7 @@
  * is. A book offers Share and Export PDF; a handout offers Print and Give to
  * players (the Give button is the handout pieces' own, mounted in `give`).
  */
-import ChatButton from "@/components/chat/ChatButton.vue";
+import ChatButton from "@/components/layout/ChatButton.vue";
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import ZoomControl from "@/scriptorium/components/ZoomControl.vue";

@@ -74,7 +74,7 @@
 </template>
 
 <script setup lang="ts">
-import ChatButton from "@/components/chat/ChatButton.vue";
+import ChatButton from "@/components/layout/ChatButton.vue";
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import CartographerMapMenu from "@/cartographer/components/CartographerMapMenu.vue";
