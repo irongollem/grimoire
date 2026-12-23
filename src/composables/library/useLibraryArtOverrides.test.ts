@@ -53,6 +53,14 @@ describe("reading my art overrides", () => {
     expect(await fetchArtOverrideEntry("monster", "wolf")).toEqual({ image_url: null, cutout_url: "cut.webp", portrait_focal_point: null });
   });
 
+  it("reads a long list in parts, so its ids still fit in a URL, and returns all of them", async () => {
+    // Fails on one request for the whole list: 326 stored monsters got a 400, and the DM's own pictures did not show.
+    const ids = Array.from({ length: 326 }, (_, i) => `monster_${i}`);
+    fake.seed("library_art_overrides", ids.map((id) => override("monster", id, "me", { image_url: `${id}.webp` })));
+    expect(Object.keys(await fetchArtOverrideEntries("monster", ids))).toHaveLength(326);
+    expect(fake.calls).toHaveLength(4);
+  });
+
   it("asks for nothing when no entry is named or nobody is signed in, and a failed read is an error", async () => {
     expect(await fetchArtOverrideEntries("monster", [])).toEqual({});
     session.user = null;

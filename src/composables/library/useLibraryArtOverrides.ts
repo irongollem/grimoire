@@ -1,6 +1,7 @@
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
+import { chunkArray } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth";
 import { writeCanonicalLibraryArt, MONSTER_CANONICAL_ART, SPELL_CANONICAL_ART, type CanonicalArtEdit } from "./writeCanonicalLibraryArt";
 import {
@@ -27,20 +28,27 @@ export async function fetchArtOverrideEntry(kind: LibraryArtKind, entryId: strin
   return (await fetchArtOverrideEntries(kind, [entryId]))[entryId] ?? null;
 }
 
-/** Several entries' own overrides in one round trip, for a screen that shows a handful of stored entries. */
+/** The ids travel in the URL: past a few hundred the server refuses the request. */
+const ENTRIES_PER_READ = 100;
+
+/** Several entries' own overrides, for a screen that shows stored entries: one request per hundred of them. */
 export async function fetchArtOverrideEntries(kind: LibraryArtKind, entryIds: readonly string[]): Promise<LibraryArtMap> {
   if (entryIds.length === 0) return {};
   const user = getCurrentUser();
   if (!user) return {};
-  const { data, error } = await supabase
-    .from("library_art_overrides")
-    .select(ART_OVERRIDE_COLUMNS)
-    .eq("kind", kind)
-    .eq("user_id", user.id)
-    .in("entry_id", [...entryIds])
-    .overrideTypes<LibraryArtRow[], { merge: false }>();
-  if (error) throw error;
-  return overridesByEntry(data);
+  const read = async (ids: string[]): Promise<LibraryArtRow[]> => {
+    const { data, error } = await supabase
+      .from("library_art_overrides")
+      .select(ART_OVERRIDE_COLUMNS)
+      .eq("kind", kind)
+      .eq("user_id", user.id)
+      .in("entry_id", ids)
+      .overrideTypes<LibraryArtRow[], { merge: false }>();
+    if (error) throw error;
+    return data;
+  };
+  const rows = await Promise.all(chunkArray(entryIds, ENTRIES_PER_READ).map(read));
+  return overridesByEntry(rows.flat());
 }
 
 /** Every cache that holds an entry's art or the library row it sits on. */
