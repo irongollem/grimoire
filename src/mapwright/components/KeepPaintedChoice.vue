@@ -1,7 +1,7 @@
 <template>
   <AppModal
     :open="why !== null"
-    size="sm"
+    size="md"
     role="alertdialog"
     labelled-by="keep-painted-title"
     :backdrop-dismiss="false"
@@ -18,7 +18,7 @@
       <p v-else class="text-body">
         The map's frame has moved, so its pins cannot sit on the painting. Keep the drawn map? The painting goes. It was paid for.
       </p>
-      <div class="flex flex-wrap justify-end gap-2 pt-1">
+      <div class="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
         <AppButton variant="ghost" size="md" label="Cancel" @click="answer(null)" />
         <AppButton variant="outline" size="md" label="Use the drawn map" @click="answer('drawn')" />
         <AppButton v-if="why === 'changed'" variant="primary" size="md" label="Keep the painting" @click="answer('painting')" />

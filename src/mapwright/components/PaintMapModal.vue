@@ -54,10 +54,10 @@
         </p>
       </div>
 
-      <div class="min-h-0 flex-1 overflow-auto bg-muted/40 p-2 [container-type:size]">
+      <div class="flex min-h-0 flex-1 flex-col overflow-auto bg-muted/40 p-2 [container-type:size]">
         <!-- The sheet's shape, so a pin's fractions land on it whatever its size on screen. -->
         <div
-          class="relative mx-auto aspect-[1600/1131]"
+          class="@container relative m-auto aspect-[1600/1131] shrink-0"
           :class="zoom === 'fit' ? 'w-[min(100cqw,calc(100cqh*1600/1131))]' : 'w-400'"
           data-testid="paint-sheet"
         >
@@ -74,7 +74,8 @@
             :style="{ left: `${pin.x * 100}%`, top: `${pin.y * 100}%` }"
           >
             <span class="mx-auto block size-3 rounded-full border-2 border-white bg-primary shadow" />
-            <span class="mt-0.5 block rounded bg-black/70 px-1 text-caption whitespace-nowrap text-white">{{ pin.child_name }}</span>
+            <!-- On a phone the names would cover the map they are there to check; Full size shows them. -->
+            <span class="mt-0.5 hidden rounded bg-black/70 px-1 text-caption whitespace-nowrap text-white @xl:block">{{ pin.child_name }}</span>
           </div>
           <!-- Not uploaded yet, so there is no record to look up by address. -->
           <AiGeneratedBadge v-if="showing === 'painted'" variant="chip" :provenance="PAINTED_BY_AI" />
@@ -83,8 +84,8 @@
 
       <div class="shrink-0 border-t border-border px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
         <p v-if="error" role="alert" class="mb-2 text-body text-destructive">{{ error }}</p>
-        <div class="flex flex-wrap items-center justify-end gap-2">
-          <AppButton variant="ghost" size="md" class="mr-auto" label="Leave it" :disabled="saving" @click="$emit('leave')" />
+        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+          <AppButton variant="ghost" size="md" class="sm:mr-auto" label="Leave it" :disabled="saving" @click="$emit('leave')" />
           <AppButton
             variant="outline"
             size="md"
