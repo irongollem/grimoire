@@ -248,5 +248,6 @@ export function isRollOnlyAdapter(adapter: AnyAskAdapter): adapter is AskRollAda
 /** A `screen` generator has no quote and no run: Ask opens its screen with the request filled in. */
 export interface AskScreenAdapter {
   id: string;
-  route(proposal: AskProposal): string;
+  /** Async when the way in depends on what the record holds. */
+  route(proposal: AskProposal): string | Promise<string>;
 }

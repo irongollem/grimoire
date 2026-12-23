@@ -2,7 +2,7 @@ import { askGenerator } from "@edge-shared/agent/askContract";
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
 import { computed } from "vue";
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import type { AskProposal } from "@edge-shared/agent/askContract";
 import type { AskAdapter, AskQuote } from "@/lib/ask/askAdapter";
 import type { AskAdapters } from "@/ai/ask/useAskAdapters";
@@ -133,6 +133,7 @@ describe("AskQuoteCard", () => {
     const open = w.findAll("button").find((b) => b.text() === action);
     expect(open).toBeDefined();
     await open!.trigger("click");
+    await flushPromises();
     expect(push).toHaveBeenCalledWith("/quests/design?from=ask");
   });
 

@@ -50,6 +50,18 @@
           <LandYearControl :year="year" :today="today" :founded="founded" :ago="ago" :disabled="locked" @year="lookAt" />
         </template>
       </LandMapPanel>
+
+      <PaintFinish
+        v-if="openedRow && !through"
+        ref="finish"
+        maker="land"
+        :place="openedRow"
+        :unlettered="roll.unlettered.value"
+        :unkept="screenUnkept"
+        :ready="places !== undefined"
+        :leave="leaveForPlace"
+      />
+      <KeepPaintedChoice ref="paintedChoice" />
     </template>
   </RollShell>
 </template>
@@ -60,6 +72,7 @@
  * recipe is tried on screen and only "Keep this map" writes anything.
  */
 import { computed, useTemplateRef, watch } from "vue";
+import KeepPaintedChoice from "@/mapwright/components/KeepPaintedChoice.vue";
 import LandMapPanel from "@/mapwright/components/LandMapPanel.vue";
 import LandYearControl from "@/mapwright/components/LandYearControl.vue";
 import MakerSwitch from "@/mapwright/components/MakerSwitch.vue";
@@ -69,6 +82,7 @@ import MapLockBar, { LAND_LOCK_COPY, LAND_LOCK_STILL } from "@/mapwright/compone
 import MapMarksLayer from "@/mapwright/components/MapMarksLayer.vue";
 import MapPlacesBar from "@/mapwright/components/MapPlacesBar.vue";
 import MapToolBar from "@/mapwright/components/MapToolBar.vue";
+import PaintFinish from "@/mapwright/components/PaintFinish.vue";
 import RollShell from "@/mapwright/components/RollShell.vue";
 import WindowBanner from "@/mapwright/components/WindowBanner.vue";
 import { useKeepMap } from "@/mapwright/composables/useKeepMap";
@@ -198,15 +212,20 @@ watch(
   () => preview.recipe.value && void preview.draw(),
 );
 
-const { frame, locked, keep, switchMaker, mayDrop } = roll.start({
+const finish = useTemplateRef("finish");
+const paintedChoice = useTemplateRef("paintedChoice");
+
+const { frame, locked, keep, switchMaker, mayDrop, unkept, leaveForPlace } = roll.start({
   prepare,
   key: () => (preview.recipe.value ? keyOf(preview.recipe.value, preview.units.value) : null),
   pending: () => pins.removed.value.size > 0,
-  blocked: () => locks.pending.value,
+  blocked: () => locks.pending.value || !!finish.value?.restoring,
+  leaveQuestion: () => finish.value?.leaveQuestion() ?? null,
   forget,
   leavePlace: () => (tool.value = null),
   preview,
 });
+const screenUnkept = computed(() => unkept());
 
 function keepMap() {
   return keep((row) =>
@@ -217,6 +236,7 @@ function keepMap() {
       places: children.value,
       removed: pins.removed.value,
       draw: preview.png,
+      painted: async (why) => (await paintedChoice.value?.ask(why)) ?? null,
     }),
   );
 }

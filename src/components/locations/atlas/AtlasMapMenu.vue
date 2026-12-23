@@ -47,6 +47,7 @@
     <p v-if="location.map_motion !== null" class="px-3 py-1.5 text-caption text-muted-foreground">
       A moving map: it plays on this device's screens. Players see the still.
     </p>
+    <p v-if="paintingStale" class="px-3 py-1.5 text-caption text-muted-foreground">The painting is older than the map's plan.</p>
     <!-- The flag is a fact about the map as an image, so it stays reachable with no picture at all. -->
     <div class="px-3 py-1.5">
       <AppCheckbox
@@ -105,6 +106,7 @@ import { useToast } from "@/composables/useToast";
 import { IconDelete, IconDice, IconMap, IconUpload } from "@/lib/icons";
 import { generateMapRoute } from "@/lib/locations/placeRoute";
 import { PICTURE_ACCEPT } from "@/lib/mapImport/bringFile";
+import { paintingState } from "@/mapwright/public/painting";
 import { offersGeneratedMap, parseMapRecipe } from "@/mapwright/public/placeRecipe";
 import type { Location } from "@/types/location.types";
 
@@ -131,6 +133,8 @@ const generateLabel = computed(() => {
   if (!offersGeneratedMap(location)) return null;
   return parseMapRecipe(location.map_recipe) ? "Change the rolled map…" : "Roll a map…";
 });
+
+const paintingStale = computed(() => !!location.map_url && paintingState(location.map_recipe) === "stale");
 
 function generate(close: (refocus: boolean) => void): void {
   close(false);

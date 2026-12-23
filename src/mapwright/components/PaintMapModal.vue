@@ -1,0 +1,177 @@
+<template>
+  <!-- No backdrop dismiss: it holds the DM's words, a render in flight, or a paid painting. -->
+  <AppModal
+    :open="open"
+    :size="step === 'check' ? 'full' : 'md'"
+    :panel-class="step === 'check' ? 'h-full' : undefined"
+    labelled-by="paint-map-title"
+    :backdrop-dismiss="false"
+    :dismissable="step !== 'painting' && !saving"
+    @close="step === 'check' ? $emit('leave') : $emit('close')"
+  >
+    <template v-if="step === 'choose'">
+      <div class="flex flex-col gap-3 overflow-y-auto px-5 pt-5 pb-3">
+        <h2 id="paint-map-title" class="text-heading-sm font-bold text-foreground">Paint this map</h2>
+        <p class="text-body text-muted-foreground">
+          Coasts, streets and buildings stay where they are, and the names go back on top. You see it before it replaces the drawn map.
+        </p>
+        <SegmentedControl v-model="look" :options="LOOKS" wrap aria-label="Look" />
+        <label class="flex flex-col gap-1">
+          <span class="text-label text-muted-foreground">Anything to add (optional)</span>
+          <textarea
+            v-model="direction"
+            rows="2"
+            maxlength="300"
+            placeholder="e.g. late autumn, first frost on the fields"
+            class="w-full resize-none rounded-md border border-border bg-muted/40 px-2 py-1.5 text-body text-foreground placeholder:text-muted-foreground/50 focus:ring-1 focus:ring-ring focus:outline-none"
+          />
+        </label>
+        <p v-if="error" role="alert" class="text-body text-destructive">{{ error }}</p>
+      </div>
+      <div class="flex shrink-0 flex-wrap items-center justify-end gap-2 px-5 pt-2 pb-5">
+        <GenerationCostBadge :credits="cost" class="mr-auto" />
+        <AppButton variant="ghost" size="md" label="Cancel" @click="$emit('close')" />
+        <AppButton variant="tinted" tone="caution" emphasis="solid" size="md" :icon="IconGenerate" label="Paint" @click="$emit('paint')" />
+      </div>
+    </template>
+
+    <div v-else-if="step === 'painting'" class="flex flex-col items-center gap-3 px-5 py-10 text-center" role="status" aria-live="polite">
+      <h2 id="paint-map-title" class="text-heading-sm font-bold text-foreground">Painting the map</h2>
+      <BannerLoader class="h-16" />
+      <p class="text-body italic">{{ currentLoadingQuote }}</p>
+      <p class="text-caption text-muted-foreground tabular-nums">{{ elapsedLabel }} so far, usually about a minute</p>
+    </div>
+
+    <template v-else>
+      <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
+        <h2 id="paint-map-title" class="text-heading-sm font-bold text-foreground">Check the painting</h2>
+        <div class="flex flex-wrap gap-2">
+          <SegmentedControl v-model="showing" :options="PICTURES" aria-label="Picture" />
+          <SegmentedControl v-model="zoom" :options="ZOOMS" aria-label="Size" />
+        </div>
+        <p v-if="drifted" role="alert" class="w-full text-body text-destructive">
+          The picture came back in a different shape. Check the pins before you accept.
+        </p>
+      </div>
+
+      <div class="min-h-0 flex-1 overflow-auto bg-muted/40 p-2 [container-type:size]">
+        <!-- The sheet's shape, so a pin's fractions land on it whatever its size on screen. -->
+        <div
+          class="relative mx-auto aspect-[1600/1131]"
+          :class="zoom === 'fit' ? 'w-[min(100cqw,calc(100cqh*1600/1131))]' : 'w-400'"
+          data-testid="paint-sheet"
+        >
+          <img
+            v-if="shownUrl"
+            :src="shownUrl"
+            :alt="showing === 'painted' ? 'The painted map' : 'The drawn map'"
+            class="h-full w-full"
+          />
+          <div
+            v-for="pin in pins"
+            :key="pin.child_location_id"
+            class="pointer-events-none absolute -translate-x-1/2 -translate-y-1.5"
+            :style="{ left: `${pin.x * 100}%`, top: `${pin.y * 100}%` }"
+          >
+            <span class="mx-auto block size-3 rounded-full border-2 border-white bg-primary shadow" />
+            <span class="mt-0.5 block rounded bg-black/70 px-1 text-caption whitespace-nowrap text-white">{{ pin.child_name }}</span>
+          </div>
+          <!-- Not uploaded yet, so there is no record to look up by address. -->
+          <AiGeneratedBadge v-if="showing === 'painted'" variant="chip" :provenance="PAINTED_BY_AI" />
+        </div>
+      </div>
+
+      <div class="shrink-0 border-t border-border px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        <p v-if="error" role="alert" class="mb-2 text-body text-destructive">{{ error }}</p>
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <AppButton variant="ghost" size="md" class="mr-auto" label="Leave it" :disabled="saving" @click="$emit('leave')" />
+          <AppButton
+            variant="outline"
+            size="md"
+            :icon="IconGenerate"
+            :label="cost === null ? 'Try again' : `Try again · ${creditsText(cost)}`"
+            :disabled="saving"
+            @click="$emit('retry')"
+          />
+          <AppButton variant="primary" size="md" label="Use this painting" :loading="saving" @click="$emit('accept')" />
+        </div>
+      </div>
+    </template>
+  </AppModal>
+</template>
+
+<script setup lang="ts">
+/**
+ * The paint finish's one dialog (#1456, M3d): choose a look, wait, check. It only shows what it is told;
+ * `PaintFinish` asks the questions and does the work.
+ */
+import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { currentLoadingQuote } from "@/ai/aiGenerationState";
+import BannerLoader from "@/components/brand/BannerLoader.vue";
+import AiGeneratedBadge from "@/components/common/ai/AiGeneratedBadge.vue";
+import GenerationCostBadge from "@/components/common/ai/GenerationCostBadge.vue";
+import AppButton from "@/components/common/controls/AppButton.vue";
+import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
+import AppModal from "@/components/common/overlays/AppModal.vue";
+import { creditsText } from "@/lib/ask/askCredits";
+import { IconGenerate } from "@/lib/icons";
+import type { MapPin } from "@/types/location.types";
+import { MAP_PAINT_LOOKS, type MapPaintLookId } from "@edge-shared/mapStylePrompt.ts";
+
+const LOOKS = MAP_PAINT_LOOKS.map((l) => ({ value: l.id, label: l.label }));
+const PICTURES = [
+  { value: "painted", label: "Painted" },
+  { value: "drawn", label: "Drawn" },
+] as const;
+const ZOOMS = [
+  { value: "fit", label: "Fit" },
+  { value: "full", label: "Full size" },
+] as const;
+/** The label asks only whether there is a record. */
+const PAINTED_BY_AI = {};
+
+const { open, step, resultUrl, drawnUrl } = defineProps<{
+  open: boolean;
+  step: "choose" | "painting" | "check";
+  cost: number | null;
+  error: string | null;
+  resultUrl: string | null;
+  drawnUrl: string | null;
+  pins: readonly MapPin[];
+  drifted: boolean;
+  saving: boolean;
+}>();
+
+defineEmits<{ paint: []; retry: []; accept: []; leave: []; close: [] }>();
+
+const look = defineModel<MapPaintLookId>("look", { required: true });
+const direction = defineModel<string>("direction", { required: true });
+
+const showing = ref<"painted" | "drawn">("painted");
+const zoom = ref<"fit" | "full">("fit");
+// A new painting is looked at first.
+watch(
+  () => resultUrl,
+  () => (showing.value = "painted"),
+);
+const shownUrl = computed(() => (showing.value === "painted" ? resultUrl : drawnUrl));
+
+const elapsed = ref(0);
+let timer: ReturnType<typeof setInterval> | null = null;
+function stopTimer() {
+  if (timer) clearInterval(timer);
+  timer = null;
+}
+watch(
+  () => step,
+  (now) => {
+    stopTimer();
+    if (now !== "painting") return;
+    elapsed.value = 0;
+    timer = setInterval(() => (elapsed.value += 1), 1000);
+  },
+  { immediate: true },
+);
+onBeforeUnmount(stopTimer);
+const elapsedLabel = computed(() => `${Math.floor(elapsed.value / 60)}:${String(elapsed.value % 60).padStart(2, "0")}`);
+</script>

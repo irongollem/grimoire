@@ -49,6 +49,10 @@ vi.mock("@/composables/locations/useLocations", async (importOriginal) => ({
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaign: env.campaign }) }));
 vi.mock("@/composables/campaign/useCampaigns", () => ({ useCampaignById: () => ({ data: ref(undefined) }) }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: env.confirm }) }));
+// The paint finish has its own tests; here it only needs to answer the session.
+vi.mock("@/mapwright/components/PaintFinish.vue", () => ({
+  default: { render: () => null, methods: { leaveQuestion: () => null } },
+}));
 vi.mock("@/mapwright/composables/useKeepMap", () => ({
   useKeepMap: () => ({
     keeping: (env.keeping = ref(false)),

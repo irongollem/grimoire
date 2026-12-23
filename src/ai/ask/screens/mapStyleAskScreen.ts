@@ -1,24 +1,31 @@
 /**
- * Ask Grimoire (#1253): the Cartographer's map styler, opened with the DM's wording in its style prompt.
+ * Ask Grimoire (#1253): restyle or paint a place's map, with the DM's wording filled in.
  *
- * The map is the target place's, edited full screen at `/locations/:id/map`; the styler's picker opens there with the
- * "extra direction" box filled in (`useMapExport` takes the hand-over). The render is the DM's own press on
- * "Generate", which prices it in the picker. Without a place to style, the Cartographer's list is where maps are chosen.
+ * A place with a rolled map (#1456) opens its roll screen on the paint choice; any other opens the Cartographer's
+ * styler at `/locations/:id/map` (`useMapExport` takes the hand-over). Either way the render is the DM's own press,
+ * which prices it first. Without a place, the Cartographer's list is where maps are chosen.
  */
 import type { AskProposal } from "@edge-shared/agent/askContract";
+import { useFetchLocation } from "@/composables/locations/useLocations";
 import type { AskScreenAdapter } from "@/lib/ask/askAdapter";
+import { generateMapRoute } from "@/lib/locations/placeRoute";
+import { parseMapRecipe } from "@/mapwright/public/placeRecipe";
 import { useAskPrefillStore } from "@/stores/ui/askPrefill";
 
 export function useMapStyleAskScreen(): AskScreenAdapter {
   const prefill = useAskPrefillStore();
+  const fetchLocation = useFetchLocation();
   return {
     id: "map_style",
-    route(proposal: AskProposal): string {
+    async route(proposal: AskProposal): Promise<string> {
       const target = proposal.target;
       if (!target || target.type !== "location") return "/cartographer";
+      const rolled = parseMapRecipe((await fetchLocation(target.id)).map_recipe) !== null;
       const preset = proposal.inputs.preset;
-      prefill.offer("map_style", proposal.concept.trim(), typeof preset === "string" ? { preset } : {});
-      return `/locations/${target.id}/map`;
+      // The preset names a Cartographer look, which a painting has no use for. Offered after the read, so its
+      // minute starts when the screen is about to open.
+      prefill.offer("map_style", proposal.concept.trim(), !rolled && typeof preset === "string" ? { preset } : {});
+      return rolled ? `${generateMapRoute(target.id)}?paint=1` : `/locations/${target.id}/map`;
     },
   };
 }

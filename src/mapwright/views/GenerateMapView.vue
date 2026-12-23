@@ -129,6 +129,18 @@
         />
       </template>
     </GenerateMapPanel>
+
+    <PaintFinish
+      v-if="openedRow && !through"
+      ref="finish"
+      maker="town"
+      :place="openedRow"
+      :unlettered="roll.unlettered.value"
+      :unkept="screenUnkept"
+      :ready="places !== undefined"
+      :leave="leaveForPlace"
+    />
+    <KeepPaintedChoice ref="paintedChoice" />
   </RollShell>
 </template>
 
@@ -143,6 +155,7 @@ import { terrainAt } from "@/lib/calendar/weatherHazards";
 import { tierOf } from "@/lib/locations/tiers";
 import GenerateMapPanel from "@/mapwright/components/GenerateMapPanel.vue";
 import HandoffNote from "@/mapwright/components/HandoffNote.vue";
+import KeepPaintedChoice from "@/mapwright/components/KeepPaintedChoice.vue";
 import MakerSwitch from "@/mapwright/components/MakerSwitch.vue";
 import MapBrushBar from "@/mapwright/components/MapBrushBar.vue";
 import MapBrushLayer from "@/mapwright/components/MapBrushLayer.vue";
@@ -156,6 +169,7 @@ import MapMarksLayer from "@/mapwright/components/MapMarksLayer.vue";
 import MapPlacesBar from "@/mapwright/components/MapPlacesBar.vue";
 import MapToolBar from "@/mapwright/components/MapToolBar.vue";
 import MapYearControls from "@/mapwright/components/MapYearControls.vue";
+import PaintFinish from "@/mapwright/components/PaintFinish.vue";
 import RollShell from "@/mapwright/components/RollShell.vue";
 import WindowBanner from "@/mapwright/components/WindowBanner.vue";
 import { useCutSession } from "@/mapwright/composables/useCutSession";
@@ -412,7 +426,10 @@ watch(
   () => preview.recipe.value && void preview.draw(),
 );
 
-const { frame, locked, keep, switchMaker, mayDrop } = roll.start({
+const finish = useTemplateRef("finish");
+const paintedChoice = useTemplateRef("paintedChoice");
+
+const { frame, locked, keep, switchMaker, mayDrop, unkept, leaveForPlace } = roll.start({
   prepare,
   key: () => (preview.recipe.value ? keyOf(preview.recipe.value, preview.units.value) : null),
   pending: () => pins.removed.value.size > 0 || pins.made.value.length > 0,
@@ -420,8 +437,10 @@ const { frame, locked, keep, switchMaker, mayDrop } = roll.start({
   leavePlace: () => (tool.value = null),
   preview,
   waiting: () => handoffPending.value,
-  blocked: () => locks.pending.value,
+  blocked: () => locks.pending.value || !!finish.value?.restoring,
+  leaveQuestion: () => finish.value?.leaveQuestion() ?? null,
 });
+const screenUnkept = computed(() => unkept());
 
 function keepMap() {
   return keep((row) =>
@@ -433,6 +452,7 @@ function keepMap() {
       made: pins.made.value,
       removed: pins.removed.value,
       draw: preview.png,
+      painted: async (why) => (await paintedChoice.value?.ask(why)) ?? null,
       cut: async (frame) => {
         const answer = await preview.cutAt(frame);
         if (!answer) throw new Error("The battle map could not be cut from the town.");

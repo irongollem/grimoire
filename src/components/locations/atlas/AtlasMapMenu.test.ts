@@ -16,6 +16,8 @@ vi.mock("@/composables/locations/usePlacePicture", () => ({
   }),
 }));
 
+vi.mock("@/mapwright/public/painting", () => ({ paintingState: (raw: { painting?: string } | null) => raw?.painting ?? "none" }));
+
 const base: {
   id: string;
   location_type: string;
@@ -66,6 +68,15 @@ describe("AtlasMapMenu", () => {
     await flushPromises();
     return w;
   }
+
+  // Bug: the out-of-date line showed on a painting that still matches its plan, or never showed.
+  it("says a painting is older than the plan only when it is", async () => {
+    await openMenu({ map_recipe: { painting: "current" } });
+    expect(document.body.textContent).not.toContain("older than the map's plan");
+    wrapper?.unmount();
+    await openMenu({ map_recipe: { painting: "stale" } });
+    expect(document.body.textContent).toContain("The painting is older than the map's plan.");
+  });
 
   // Bug: the file input lived in the menu panel, which closing unmounts before `change` fires, so the pick was lost.
   it("replaces the picture with the file chosen after the menu has closed", async () => {
