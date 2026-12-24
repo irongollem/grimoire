@@ -23,7 +23,8 @@ export interface FreehandWallToolOptions {
   layers: Ref<DungeonMapLayers>;
   /** What the wall is drawn as; "decal" dresses a lattice wall, so a freehand wall is a plain wall. */
   wallKind: Ref<WallKind>;
-  pack: () => { packId: string; packVersion: number };
+  /** The pack and version a new wall of this kind is recorded against (a bound has its own set). */
+  pack: (kind: PaintedWallKind) => { packId: string; packVersion: number };
   /** Creation visibility is independent from blocking: hidden walls still stop sight and movement. */
   visible?: () => boolean;
   /** The wall picked with Select or just drawn, shared with the Angled wall tool so Delete and the highlight read one. */
@@ -92,7 +93,8 @@ export function useFreehandWallTool(opts: FreehandWallToolOptions) {
     const path: CellPoint[] = points.map((p) => [p[0], p[1]]);
     if (!free) path[0] = weld(first, walls);
     let made: ReturnType<typeof runToWalls>;
-    const { packId, packVersion } = pack();
+    const type: PaintedWallKind = wallKind.value === "decal" ? "wall" : wallKind.value;
+    const { packId, packVersion } = pack(type);
     const material = { newKey: () => crypto.randomUUID(), wall: { pack_id: packId, pack_version: packVersion, variant: 0 } };
     if (closes) {
       // The last point is the first again; the outline is closed by the fit itself.
@@ -105,7 +107,6 @@ export function useFreehandWallTool(opts: FreehandWallToolOptions) {
     if (ids.length === 0) return false;
 
     const before = snapshotStr();
-    const type: PaintedWallKind = wallKind.value === "decal" ? "wall" : wallKind.value;
     for (const id of ids) {
       layers.value.walls[id] = { ...made[id], type, ...(opts.visible?.() === false ? { visible: false } : {}) };
     }

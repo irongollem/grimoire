@@ -2,7 +2,7 @@
   <section class="flex flex-col gap-2 rounded-xl border border-border bg-card p-3">
     <h3 class="text-heading-sm font-bold text-foreground">Ways out of {{ roomName }}</h3>
     <p v-if="!views.length" class="text-caption italic text-muted-foreground">No ways out from here yet.</p>
-    <PlacementRow v-for="view in views" :key="view.door.id" :to="placeRoute(view.otherRoomId)" :name="view.otherRoomName">
+    <PlacementRow v-for="view in views" :key="view.door.id" :to="placeRoute(view.otherRoomId)" :name="view.otherRoomName" wrap>
       <template #badge>
         <component :is="DOOR_KIND_ICONS[view.door.door_kind]" class="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
       </template>
@@ -28,7 +28,7 @@
           :loading="pendingDoorIds.has(view.door.id)"
           @click="unlock(view.door)"
         />
-        <AppButton v-else size="xs" :icon="IconNavigate" label="Move" :loading="isMoving" @click="move(view.otherRoomId)" />
+        <AppButton v-else size="xs" :icon="IconNavigate" label="Move" :loading="isMoving" @click="move(view.door.id, view.otherRoomId)" />
       </template>
       <p class="text-caption text-muted-foreground">{{ doorSubtitle(view.door) }}</p>
     </PlacementRow>
@@ -101,8 +101,11 @@ const campaign = useCampaignStore();
 const toast = useToast();
 
 const { mutate: setCampaignLocation, isPending: isMoving } = useSetCampaignLocation();
-function move(otherRoomId: string): void {
+/** Said before the party's place changes, so a screen with tokens can stand them at the door that was used. */
+const emit = defineEmits<{ moved: [doorId: string] }>();
+function move(doorId: string, otherRoomId: string): void {
   if (!campaign.activeCampaignId || isMoving.value) return;
+  emit("moved", doorId);
   setCampaignLocation(
     { id: campaign.activeCampaignId, locationId: otherRoomId },
     { onError: (e) => toast.error(toast.fromError(e)) },

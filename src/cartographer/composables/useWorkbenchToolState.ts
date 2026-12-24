@@ -39,6 +39,9 @@ export function useWorkbenchToolState() {
   const lightDraft = ref<TileLight>({ color: "#ffb347", bright: 20, dim: 20 });
 
 
+  // The letter size (in squares) of the next name drawn along a line (#1465).
+  const labelSize = ref(0.4);
+
   const activeTemplateShape = ref<TemplateShape>("circle");
 
   // Round brush radius in cells (fractional)
@@ -64,7 +67,7 @@ export function useWorkbenchToolState() {
 
   return {
     activeTool, selectedDressingId, placeItem, placeRotation, recentPlaced, pickPlaceItem, activeWallKind, activeWallDecal,
-    lightDraft, activeTemplateShape, brushRadius, brushRegionMode, brushCategory, brushWallMode, wallVisible, rectWalls,
+    lightDraft, labelSize, activeTemplateShape, brushRadius, brushRegionMode, brushCategory, brushWallMode, wallVisible, rectWalls,
     selectedCell, toolOptionsRef,
   };
 }

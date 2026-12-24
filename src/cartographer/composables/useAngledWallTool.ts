@@ -17,8 +17,8 @@ export interface AngledWallToolOptions {
   layers: Ref<DungeonMapLayers>;
   /** What the run is drawn as; "decal" dresses a lattice wall, so an angled wall drawn under it is a plain wall. */
   wallKind: Ref<WallKind>;
-  /** The pack and version a new wall is recorded against. */
-  pack: () => { packId: string; packVersion: number };
+  /** The pack and version a new wall of this kind is recorded against (a bound has its own set). */
+  pack: (kind: PaintedWallKind) => { packId: string; packVersion: number };
   /** Creation visibility is independent from blocking: hidden walls still stop sight and movement. */
   visible?: () => boolean;
   snapshotStr: () => string;
@@ -68,7 +68,7 @@ export function useAngledWallTool(opts: AngledWallToolOptions) {
     run.value = [];
     if (points.length < 2) return false;
     const before = snapshotStr();
-    const { packId, packVersion } = pack();
+    const { packId, packVersion } = pack(paintedKind());
     let lastId: string | null = null;
     for (let i = 0; i < points.length - 1; i++) {
       const id = crypto.randomUUID();
@@ -104,7 +104,7 @@ export function useAngledWallTool(opts: AngledWallToolOptions) {
     const id = selectedId.value;
     if (!id) return false;
     const before = snapshotStr();
-    if (!paintOps.removeWallById({ layers: layers.value, ...pack() }, id)) return false;
+    if (!paintOps.removeWallById({ layers: layers.value, ...pack("wall") }, id)) return false;
     selectedId.value = null;
     markDirty();
     pushCommand(before, snapshotStr());
@@ -118,7 +118,7 @@ export function useAngledWallTool(opts: AngledWallToolOptions) {
 
   /** Toggles the angled wall at `id` between wall and door. The caller's stroke snapshot makes it one undo step. */
   function toggleDoor(id: string, doorVariant: number): boolean {
-    return paintOps.toggleAngledDoor({ layers: layers.value, ...pack() }, id, doorVariant);
+    return paintOps.toggleAngledDoor({ layers: layers.value, ...pack("wall") }, id, doorVariant);
   }
 
   /** Walls vanish from under the selection on undo or redo: never keep a handle on something that is gone. */

@@ -15,8 +15,12 @@ export type PackRef = {
 // `doorClosed` / `doorOpen` are the drawn state of a door edge and feed publish
 // (`structure.ts DOOR_EDGE_KIND`); since schema 4 (#1065) they draw a doorway
 // plus a leaf turned on its hinge. `grate` and `sluice` are wall-band fittings
-// that cut the space flood fill like a wall and are never a way.
-export type EdgeSegType = "wall" | "doorClosed" | "doorOpen" | "grate" | "sluice";
+// that cut the space flood fill like a wall and are never a way. The bounds
+// (#1465) are lines that stand outdoors and are not walls: they never make a
+// room, and `cartographer/public/lib/edgeRules.ts` says what each one stops.
+export const BOUND_KINDS = ["fence", "hedge", "cliff", "pier"] as const;
+export type BoundKind = (typeof BOUND_KINDS)[number];
+export type EdgeSegType = "wall" | "doorClosed" | "doorOpen" | "grate" | "sluice" | BoundKind;
 
 export type EdgeSeg = PackRef & {
   type: EdgeSegType;
@@ -77,6 +81,8 @@ export type WallEdge = EdgeSeg & {
    * apart afterwards: a free door may end on a wall's end, and a door may be the whole of the wall it was cut from.
    */
   freeStanding?: true;
+  /** A cliff's drop, or a pier's water, lies on the right of a→b; `flip` puts it on the left. Bounds with a side only. */
+  flip?: true;
 };
 
 /** A light the DM placed (epic #1125 story 5), at a point in cell units. */
@@ -100,6 +106,17 @@ export type AnnotationCell = {
   text?: string;
   icon?: string;
   color?: string;
+};
+
+/** A label lettered along a line (#1465), keyed by a uuid in `layers.labels`. It never names a room. */
+export type LineLabel = {
+  text: string;
+  /** The line the letters follow, in cell units, two points or more. */
+  path: [number, number][];
+  /** Letter height in cells. */
+  size: number;
+  /** Whether the published map shows it. Anything but `true` keeps it in the editor only. */
+  players: boolean;
 };
 
 export type CellMetadata = {
@@ -144,6 +161,8 @@ export type DungeonMapLayers = {
   walls: Record<string, WallEdge>;
   /** Lights placed by hand, keyed by a uuid. */
   lights: Record<string, PlacedLight>;
+  /** Names lettered along a line, keyed by a uuid (see `LineLabel`). */
+  labels: Record<string, LineLabel>;
   /** Publishing makes no room of a found room the DM did not ask for: a battle map cut from a town (#1456). */
   roomsOnAsk?: true;
 };
@@ -186,7 +205,7 @@ export type DungeonMapInsert = Omit<
 export type DungeonMapUpdate = Partial<DungeonMapInsert>;
 
 export function emptyLayers(): DungeonMapLayers {
-  return { ground: {}, floor: {}, solidBlock: {}, terrain: {}, object: {}, annotation: {}, dressing: {}, walls: {}, lights: {} };
+  return { ground: {}, floor: {}, solidBlock: {}, terrain: {}, object: {}, annotation: {}, dressing: {}, walls: {}, lights: {}, labels: {} };
 }
 
 /**

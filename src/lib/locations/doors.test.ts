@@ -3,6 +3,8 @@ import {
   doorsFromRoomPerspective,
   doorsOfSpace,
   verticalWays,
+  doorTitle as titleOf,
+  farEndColumns,
   doorTitle,
   doorSubtitle,
   doorSegment,
@@ -18,7 +20,7 @@ import type { LocationMapRegion } from "@/types/locationMapRegion.types";
 function row(overrides: Partial<DoorPerspectiveRow> = {}): DoorPerspectiveRow {
   return {
     from_location_id: "room-a",
-    to_location_id: "room-b",
+    to_location_id: "room-b", leads_out: false,
     is_one_way: false,
     sort_order: null,
     from_location: { id: "room-a", name: "Flooded Nave" },
@@ -29,7 +31,7 @@ function row(overrides: Partial<DoorPerspectiveRow> = {}): DoorPerspectiveRow {
 
 describe("doorsFromRoomPerspective", () => {
   it("shows an outgoing door as leading to its `to` room", () => {
-    const rows = [row({ from_location_id: "room-a", to_location_id: "room-b" })];
+    const rows = [row({ from_location_id: "room-a", to_location_id: "room-b", leads_out: false })];
     expect(doorsFromRoomPerspective(rows, "room-a")).toEqual([
       { door: rows[0], otherRoomId: "room-b", otherRoomName: "Reliquary" },
     ]);
@@ -39,7 +41,7 @@ describe("doorsFromRoomPerspective", () => {
     const rows = [
       row({
         from_location_id: "room-b",
-        to_location_id: "room-a",
+        to_location_id: "room-a", leads_out: false,
         is_one_way: false,
         from_location: { id: "room-b", name: "Reliquary" },
         to_location: { id: "room-a", name: "Flooded Nave" },
@@ -51,29 +53,29 @@ describe("doorsFromRoomPerspective", () => {
   });
 
   it("drops a one-way door that leads INTO this room — not a way out of it", () => {
-    const rows = [row({ from_location_id: "room-b", to_location_id: "room-a", is_one_way: true })];
+    const rows = [row({ from_location_id: "room-b", to_location_id: "room-a", leads_out: false, is_one_way: true })];
     expect(doorsFromRoomPerspective(rows, "room-a")).toEqual([]);
   });
 
   it("keeps a one-way door that leads OUT of this room", () => {
-    const rows = [row({ from_location_id: "room-a", to_location_id: "room-b", is_one_way: true })];
+    const rows = [row({ from_location_id: "room-a", to_location_id: "room-b", leads_out: false, is_one_way: true })];
     const views = doorsFromRoomPerspective(rows, "room-a");
     expect(views).toHaveLength(1);
     expect(views[0].otherRoomId).toBe("room-b");
   });
 
   it("ignores a row that doesn't touch this room at all", () => {
-    const rows = [row({ from_location_id: "room-x", to_location_id: "room-y" })];
+    const rows = [row({ from_location_id: "room-x", to_location_id: "room-y", leads_out: false })];
     expect(doorsFromRoomPerspective(rows, "room-a")).toEqual([]);
   });
 
   it("falls back to '???' when the joined room name is missing", () => {
-    const rows = [row({ from_location_id: "room-a", to_location_id: "room-b", to_location: null })];
+    const rows = [row({ from_location_id: "room-a", to_location_id: "room-b", leads_out: false, to_location: null })];
     expect(doorsFromRoomPerspective(rows, "room-a")[0].otherRoomName).toBe("???");
   });
 
   it("labels a one-sided door 'leads nowhere yet' rather than '???' (#884)", () => {
-    const rows = [row({ from_location_id: "room-a", to_location_id: null, to_location: null })];
+    const rows = [row({ from_location_id: "room-a", to_location_id: null, leads_out: false, to_location: null })];
     const views = doorsFromRoomPerspective(rows, "room-a");
     expect(views).toHaveLength(1);
     expect(views[0].otherRoomId).toBeNull();
@@ -82,10 +84,10 @@ describe("doorsFromRoomPerspective", () => {
 
   it("sorts by sort_order (nulls last), then by the other room's name", () => {
     const rows = [
-      row({ to_location_id: "room-c", sort_order: null, to_location: { id: "room-c", name: "Charlie" } }),
-      row({ to_location_id: "room-d", sort_order: 2, to_location: { id: "room-d", name: "Delta" } }),
-      row({ to_location_id: "room-e", sort_order: null, to_location: { id: "room-e", name: "Alpha" } }),
-      row({ to_location_id: "room-f", sort_order: 1, to_location: { id: "room-f", name: "Foxtrot" } }),
+      row({ to_location_id: "room-c", leads_out: false, sort_order: null, to_location: { id: "room-c", name: "Charlie" } }),
+      row({ to_location_id: "room-d", leads_out: false, sort_order: 2, to_location: { id: "room-d", name: "Delta" } }),
+      row({ to_location_id: "room-e", leads_out: false, sort_order: null, to_location: { id: "room-e", name: "Alpha" } }),
+      row({ to_location_id: "room-f", leads_out: false, sort_order: 1, to_location: { id: "room-f", name: "Foxtrot" } }),
     ];
     const views = doorsFromRoomPerspective(rows, "room-a");
     expect(views.map((v) => v.otherRoomName)).toEqual(["Foxtrot", "Delta", "Alpha", "Charlie"]);
@@ -93,15 +95,15 @@ describe("doorsFromRoomPerspective", () => {
 
   it("merges outgoing and bidirectional-incoming doors into one list", () => {
     const rows = [
-      row({ from_location_id: "room-a", to_location_id: "room-b" }),
+      row({ from_location_id: "room-a", to_location_id: "room-b", leads_out: false }),
       row({
         from_location_id: "room-c",
-        to_location_id: "room-a",
+        to_location_id: "room-a", leads_out: false,
         is_one_way: false,
         from_location: { id: "room-c", name: "Crypt" },
         to_location: { id: "room-a", name: "Flooded Nave" },
       }),
-      row({ from_location_id: "room-d", to_location_id: "room-a", is_one_way: true }),
+      row({ from_location_id: "room-d", to_location_id: "room-a", leads_out: false, is_one_way: true }),
     ];
     const views = doorsFromRoomPerspective(rows, "room-a");
     expect(views.map((v) => v.otherRoomName).sort()).toEqual(["Crypt", "Reliquary"]);
@@ -110,7 +112,7 @@ describe("doorsFromRoomPerspective", () => {
 
 describe("doorsOfSpace", () => {
   it("is the same merge as doorsFromRoomPerspective, for a space that may be a nested site", () => {
-    const rows = [row({ from_location_id: "level-2", to_location_id: "room-b" })];
+    const rows = [row({ from_location_id: "level-2", to_location_id: "room-b", leads_out: false })];
     expect(doorsOfSpace(rows, "level-2")).toEqual(doorsFromRoomPerspective(rows, "level-2"));
   });
 });
@@ -141,25 +143,25 @@ describe("doorTitle", () => {
   ]);
 
   it("joins two spaces with a right arrow for a horizontal kind", () => {
-    expect(doorTitle({ from_location_id: "nave", to_location_id: "cell", door_kind: "door" }, names)).toBe(
+    expect(doorTitle({ from_location_id: "nave", to_location_id: "cell", leads_out: false, door_kind: "door" }, names)).toBe(
       "Nave → Abbot's Cell",
     );
   });
 
   it("joins two spaces with a down arrow for a vertical kind", () => {
-    expect(doorTitle({ from_location_id: "stair", to_location_id: "vault", door_kind: "stair" }, names)).toBe(
+    expect(doorTitle({ from_location_id: "stair", to_location_id: "vault", leads_out: false, door_kind: "stair" }, names)).toBe(
       "Drowned Stair ↓ Sunken Vault",
     );
   });
 
   it("names a one-sided door's far end 'leads nowhere yet', not '???'", () => {
-    expect(doorTitle({ from_location_id: "nave", to_location_id: null, door_kind: "door" }, names)).toBe(
+    expect(doorTitle({ from_location_id: "nave", to_location_id: null, leads_out: false, door_kind: "door" }, names)).toBe(
       "Nave → leads nowhere yet",
     );
   });
 
   it("falls back to '???' for a space id not in the map", () => {
-    expect(doorTitle({ from_location_id: "nave", to_location_id: "unknown", door_kind: "door" }, names)).toBe(
+    expect(doorTitle({ from_location_id: "nave", to_location_id: "unknown", leads_out: false, door_kind: "door" }, names)).toBe(
       "Nave → ???",
     );
   });
@@ -556,5 +558,34 @@ describe("resolveDoorEndpoints on a wall-uuid door", () => {
 
   it("skips a wall uuid that has no line", () => {
     expect(resolveDoorEndpoints([{ id: "d", edge_key: WALL_ID, segment: null }], regions)).toEqual([]);
+  });
+});
+
+describe("a way out (#1468)", () => {
+  const out = row({
+    from_location_id: "room-a",
+    to_location_id: null,
+    to_location: null,
+    leads_out: true,
+    from_location: { id: "room-a", name: "Nave", parent: { id: "town", name: "Cup Town" } },
+  });
+
+  it("has the room's own place at the other end", () => {
+    expect(doorsFromRoomPerspective([out], "room-a")).toEqual([{ door: out, otherRoomId: "town", otherRoomName: "outside, into Cup Town" }]);
+  });
+
+  it("is told as outside where the place's name is not at hand", () => {
+    const bare = { ...out, from_location: { id: "room-a", name: "Nave" } };
+    expect(doorsFromRoomPerspective([bare], "room-a")[0]).toMatchObject({ otherRoomId: null, otherRoomName: "outside" });
+  });
+
+  it("is titled by the place, not as leading nowhere", () => {
+    expect(titleOf({ ...out, door_kind: "door" }, new Map([["room-a", "Nave"]]))).toBe("Nave → outside, into Cup Town");
+  });
+
+  it("stores a picked outside as the flag with no far end, and anything else as the far end", () => {
+    expect(farEndColumns("outside")).toEqual({ to_location_id: null, leads_out: true });
+    expect(farEndColumns("room-b")).toEqual({ to_location_id: "room-b", leads_out: false });
+    expect(farEndColumns("")).toEqual({ to_location_id: null, leads_out: false });
   });
 });

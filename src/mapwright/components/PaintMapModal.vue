@@ -15,7 +15,7 @@
         <p class="text-body text-muted-foreground">
           Coasts, streets and buildings stay where they are, and the names go back on top. You see it before it replaces the drawn map.
         </p>
-        <PaintChoices v-model:look="look" v-model:direction="direction" />
+        <PaintChoices v-model:look="look" v-model:small-names="smallNames" v-model:direction="direction" :maker="maker" />
         <p v-if="error" role="alert" class="text-body text-destructive">{{ error }}</p>
       </div>
       <div class="flex shrink-0 flex-wrap items-center justify-end gap-2 px-5 pt-2 pb-5">
@@ -77,7 +77,7 @@
         <p v-if="error" role="alert" class="mb-2 text-body text-destructive">{{ error }}</p>
         <!-- Under the painting, so what is wrong with it is in sight while the DM says what to change. -->
         <div v-if="changing" ref="choices" tabindex="-1" role="group" aria-label="Try again" class="flex flex-col gap-3 outline-none">
-          <PaintChoices v-model:look="look" v-model:direction="direction" />
+          <PaintChoices v-model:look="look" v-model:small-names="smallNames" v-model:direction="direction" :maker="maker" />
           <div class="flex flex-wrap items-center justify-end gap-2">
             <p class="w-full text-caption text-muted-foreground sm:mr-auto sm:w-auto">The {{ takes.length > 1 ? "paintings" : "painting" }} you have {{ takes.length > 1 ? "stay" : "stays" }}, to compare.</p>
             <AppButton variant="ghost" size="md" label="Cancel" @click="changing = false" />
@@ -129,6 +129,7 @@ import AppModal from "@/components/common/overlays/AppModal.vue";
 import { creditsText } from "@/lib/ask/askCredits";
 import { IconGenerate } from "@/lib/icons";
 import PaintChoices from "@/mapwright/components/PaintChoices.vue";
+import type { MapRecipe } from "@/mapwright/public/placeRecipe";
 import type { MapPin } from "@/types/location.types";
 import { MAP_PAINT_LOOKS, type MapPaintLookId } from "@edge-shared/mapStylePrompt.ts";
 
@@ -145,6 +146,7 @@ const PAINTED_BY_AI = {};
 
 const { open, step, resultUrl, drawnUrl, takes, busy } = defineProps<{
   open: boolean;
+  maker: MapRecipe["maker"];
   step: "choose" | "painting" | "check";
   cost: number | null;
   error: string | null;
@@ -164,6 +166,7 @@ defineEmits<{ paint: []; accept: []; save: []; leave: []; close: [] }>();
 
 const look = defineModel<MapPaintLookId>("look", { required: true });
 const direction = defineModel<string>("direction", { required: true });
+const smallNames = defineModel<boolean>("smallNames", { required: true });
 const chosen = defineModel<number>("chosen", { required: true });
 const ORDINALS = ["First", "Second", "Third", "Fourth", "Fifth"];
 /** The look is named only where it tells the paintings apart. */

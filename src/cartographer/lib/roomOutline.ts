@@ -12,10 +12,12 @@
 // regions" in cartographer.md). A solid block is cut in squares, so its sides bound the floor it stands on; and a
 // floor square that no shape covers keeps its plain square edge.
 //
-// What cuts a room matches the flood fill this replaced: every wall of any type, doors and arches included.
+// What cuts a room matches the flood fill this replaced: every wall of any type, doors and arches included. A bound
+// (a fence, a hedge, a cliff, a pier edge, #1465) is not a wall and cuts nothing, so a fenced yard is no room.
 
 import type { CellKey, DungeonMapLayers, WallEdge } from "@/types/dungeonMap.types";
 import { cellKey } from "@/types/dungeonMap.types";
+import { isBound, roomWalls } from "../public/lib/edgeRules";
 import type { GridPoint } from "@/types/locationMapRegion.types";
 import { canonicaliseEdge, type Side } from "../../lib/map/edges";
 import { isLatticeKey, wallSegment } from "./wallGraph";
@@ -104,6 +106,8 @@ function wallSegments(layers: DungeonMapLayers): Seg[] {
   const segs: Seg[] = [];
   const geometry = cachedWallGeometry(layers.walls);
   for (const key of Object.keys(layers.walls).sort()) {
+    // Geometry is still read off every line, so a wall keeps the corner or curve it is drawn with beside a bound.
+    if (isBound(layers.walls[key].type)) continue;
     if (isLatticeKey(key)) {
       const s = wallSegment(key, layers.walls[key]);
       segs.push({ a: [s.a[0], s.a[1]], b: [s.b[0], s.b[1]], kind: "lattice" });
@@ -119,7 +123,8 @@ function wallSegments(layers: DungeonMapLayers): Seg[] {
 
 /** Every line a room can be bounded by, before the pieces are cut where they meet. */
 function collectSegments(layers: DungeonMapLayers, onShape: (x: number, y: number) => boolean): Seg[] {
-  const wallKeys = Object.keys(layers.walls).sort();
+  // A square whose edge carries only a bound is still bounded by its own edge.
+  const wallKeys = Object.keys(roomWalls(layers.walls));
   const segs = wallSegments(layers);
 
   // The outline of every painted floor shape. Which pieces are the floor's outside is settled once they are cut.

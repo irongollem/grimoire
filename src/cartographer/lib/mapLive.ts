@@ -89,7 +89,7 @@ export function buildMapLive(
     }),
   );
 
-  const { walls, doors: doorSegments, solid } = collectOcclusion(map.layers, originCellX, originCellY);
+  const { walls, barriers, doors: doorSegments, solid } = collectOcclusion(map.layers, originCellX, originCellY);
   return {
     version: MAP_LIVE_VERSION,
     darkness: map.darkness,
@@ -97,6 +97,7 @@ export function buildMapLive(
     lights,
     sprites: gatherSprites(map, runtimes, dressing, originCellX, originCellY),
     walls: walls.map(toMapLiveWall),
+    barriers: barriers.map(toMapLiveWall),
     doors: gatherDoors(map, doorSegments, runtimes, originCellX, originCellY),
     solid,
   };

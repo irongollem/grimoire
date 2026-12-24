@@ -91,10 +91,15 @@ export type MapLive = {
   /** Standing objects first (row-major), then Dressing in draw order: the order they stack in the bake. */
   sprites: MapLiveSprite[];
   /**
-   * What stops light and sight, in image cells (epic #1073 story 6): walls and sluices here as segments, solid rock in
-   * `solid` (`"x,y"`). A grate blocks nothing and is in neither.
+   * What stops light and sight, in image cells (epic #1073 story 6): walls, sluices and hedges here as segments, solid
+   * rock in `solid` (`"x,y"`). A grate blocks nothing and is in neither.
    */
   walls: MapLiveWall[];
+  /**
+   * Segments that stop a step but not sight or light: fences and cliff edges (#1465). Absent on a snapshot published
+   * before them, which has none, so no version bump and no migration.
+   */
+  barriers?: MapLiveWall[];
   /** Door segments with their drawn state; a door blocks while not open. Kept apart so play can override `open`. */
   doors: MapLiveDoor[];
   solid: string[];

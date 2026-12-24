@@ -60,6 +60,13 @@ describe("the ink runner and a cut", () => {
     expect(made).toHaveLength(0);
   });
 
+  it("hands the cut the recipe's brushed cliffs (bug: a crest on the drawing and none on the battle map)", async () => {
+    const { run } = harness();
+    const strokes = [{ id: "c", kind: "cliff" as const, radius: 30, paths: [[[-12, 30], [12, 30]] as [number, number][]] }];
+    const answer = await run(job({ output: "cut", cut: frame, recipe: { ...recipe, strokes } }));
+    expect(answer.cutting?.cut.lines.filter((l) => l.type === "cliff")).not.toEqual([]);
+  });
+
   it("neither regrows nor reframes the town for a cut's pin (bug: confirming a cut freezes the screen and shifts the map)", async () => {
     const { run, generate } = harness();
     const before = await run(job());

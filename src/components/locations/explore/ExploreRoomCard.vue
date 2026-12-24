@@ -31,7 +31,7 @@
 
       <SiteRunBeatCard v-if="beat" :beat="beat" />
 
-      <SiteRunWaysOut :site-id="siteId" :room-id="room.id" :room-name="room.name" :doors="doors" :door-state="doorState" />
+      <SiteRunWaysOut :site-id="siteId" :room-id="room.id" :room-name="room.name" :doors="doors" :door-state="doorState" @moved="(doorId) => emit('moved', doorId)" />
     </template>
     <p v-else class="text-body text-muted-foreground">The party is not in a room of this site yet. Walk them into one on the map, or pick it in the list.</p>
 
@@ -65,6 +65,7 @@ import type { LootPlacement } from "@/types/quest.types";
  * Everything in it is a piece the old site runner already had (read-aloud, state, ways out, the staged beat);
  * what is new is "Waiting here", the fights staged in the room, one click from starting.
  */
+const emit = defineEmits<{ moved: [doorId: string] }>();
 const { room } = defineProps<{
   siteId: string;
   room: Location | null;

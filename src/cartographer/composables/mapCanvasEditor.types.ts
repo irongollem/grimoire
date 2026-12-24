@@ -1,3 +1,4 @@
+import type { LabelMode } from "@/cartographer/stores/ui";
 // The inputs `useMapCanvasEditor` takes, kept apart so the composables split out of it
 // (render, pointer, touch, brush, painting) can name the slice of them they use.
 
@@ -51,6 +52,10 @@ export interface MapCanvasEditorOptions {
   activeWallKind: Ref<WallKind>;
   activeWallDecal: Ref<number>;
   wallVisible?: Ref<boolean>;
+  /** The Label tool's mode, and what the next name along a line is made with (#1465). Absent: in a square. */
+  labelMode?: Ref<LabelMode>;
+  labelSize?: Ref<number>;
+  labelPlayers?: Ref<boolean>;
   /** What the Light tool puts down next: colour, reach and flicker, edited in the slip. */
   lightDraft: Ref<TileLight>;
   activeTemplateShape: Ref<TemplateShape>;

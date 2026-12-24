@@ -629,3 +629,33 @@ describe("fillRegion", () => {
     expect(paintOps.fillRegion(ctx.layers, 0, 1, 40).has(cellKey(-1, 1))).toBe(true);
   });
 });
+
+describe("tools on a bound (#1465)", () => {
+  const stroke = () => ({ active: false, direction: null, painted: new Set<string>() });
+  const fenced = () => {
+    const ctx = makeCtx();
+    putWall(ctx.layers, 0, 0, "N", { pack_id: "pack-a", pack_version: 1, variant: 0, type: "fence" });
+    ctx.layers.walls.slant = { pack_id: "pack-a", pack_version: 1, variant: 0, type: "fence", a: [0, 0], b: [2, 2] };
+    return ctx;
+  };
+
+  // Taking a door away leaves a wall, so a door cut into a fence would turn it into masonry on the next click.
+  it.each([
+    ["the Door tool on a grid fence", (ctx: PaintContext) => paintOps.paintDoorAtEdge(ctx, { x: 0, y: 0, side: "N" }, stroke(), 0)],
+    ["its right-click", (ctx: PaintContext) => paintOps.removeDoorAtEdge(ctx, { x: 0, y: 0, side: "N" }, 0)],
+    ["the Door tool on an angled fence", (ctx: PaintContext) => paintOps.toggleAngledDoor(ctx, "slant", 0)],
+  ])("%s changes nothing", (_name, act) => {
+    const ctx = fenced();
+    const before = JSON.stringify(ctx.layers.walls);
+    expect(act(ctx)).toBe(false);
+    expect(JSON.stringify(ctx.layers.walls)).toBe(before);
+  });
+
+  it("the plain wall brush leaves a fence, and a fence replaces a wall", () => {
+    const ctx = fenced();
+    expect(paintOps.paintWallAtCellEdge(ctx, { x: 0, y: 0, side: "N" }, stroke(), 0, "wall")).toBe(false);
+    putWall(ctx.layers, 1, 0, "N", { pack_id: "pack-a", pack_version: 1, variant: 0, type: "wall" });
+    expect(paintOps.paintWallAtCellEdge(ctx, { x: 1, y: 0, side: "N" }, stroke(), 0, "fence")).toBe(true);
+    expect(ctx.layers.walls["1,0:N"].type).toBe("fence");
+  });
+});

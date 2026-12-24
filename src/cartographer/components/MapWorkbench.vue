@@ -207,8 +207,18 @@
           :light-selected="selectedLightId !== null"
           :wall-run="selectedWallRun"
           :wall-refusal="wallRefusal"
+          :label-mode="labelMode"
+          :label-size="labelSize"
+          :label-players="labelPlayers"
+          :selected-line-label="selectedLineLabel"
+          :line-label-drawing="lineLabelDrawing"
+          @update:label-mode="labelMode = $event"
+          @edit-line-label="editLineLabel"
+          @commit-line-label="commitLineLabel"
+          @delete-line-label="deleteLineLabel"
           @find-walls="wallFinder.find"
           @delete-wall-run="deleteSelectedWall"
+          @flip-wall-run="flipSelectedWalls"
           @update:light="onLightEdit"
           @delete-light="deleteSelectedLight"
           @update:active-tool="activeTool = $event"
@@ -266,6 +276,8 @@
           :door-pending="plan.pendingDoor.value !== null"
           :door-tip="doorTip"
           :rooms="plan.spaceOptions.value"
+          :site-name="site?.name"
+          :rooms-on-ask="layers.roomsOnAsk"
           @place-door="plan.placePendingDoor"
           @cancel-door="plan.cancelPendingDoor()"
           @start-new="plan.startNew()"
@@ -450,7 +462,7 @@ const {
   pictureBusy?: boolean;
   /** The host's save state, shown in the bar: "Saving…", "Unsaved changes". Absent says nothing. */
   saveState?: string;
-  site?: MapStackSource & { id: string; is_battle_map?: boolean };
+  site?: MapStackSource & { id: string; name?: string; is_battle_map?: boolean };
   /** The site's own bindable children (rooms, nested sites) — only
    *  meaningful with `site`, and only read by the Plan's Spaces panel
    *  (#884 S11) to offer a "Bind to space…" picker. The host already has
@@ -508,7 +520,7 @@ function onMouseDown(ev: MouseEvent): void {
   if (ev.button === 1) ev.preventDefault();
 }
 
-const { gridShown, gridStrength, gridAlpha, motionPlaying, motionRunning } = storeToRefs(useCartographerUiStore());
+const { gridShown, gridStrength, gridAlpha, motionPlaying, motionRunning, labelMode, labelPlayers } = storeToRefs(useCartographerUiStore());
 // The Motion button (#1125 frames 16-17): the map's own water, sway and firelight, played while it is edited.
 const groundCanvasEl = ref<HTMLCanvasElement | null>(null);
 const aidsCanvasEl = ref<HTMLCanvasElement | null>(null);
@@ -528,7 +540,7 @@ function onRailTool(id: string): void {
 
 const {
   activeTool, selectedDressingId, placeItem, placeRotation, recentPlaced, pickPlaceItem, activeWallKind, activeWallDecal,
-  lightDraft, activeTemplateShape, brushRadius, brushRegionMode, brushCategory, brushWallMode, wallVisible, rectWalls,
+  lightDraft, labelSize, activeTemplateShape, brushRadius, brushRegionMode, brushCategory, brushWallMode, wallVisible, rectWalls,
   selectedCell, toolOptionsRef,
 } = useWorkbenchToolState();
 
@@ -619,14 +631,16 @@ const {
   zoom, viewportOffset, hoverCell, altHeld, spaceHeld, isPanning, canUndo, canRedo, undoEdit, redoEdit, centerMap,
   onPointerDown, onPointerMove, onPointerUp, onPointerLeave, onDoubleClick, onWheel,
   rotateSelectedDressing, deleteSelectedDressing, selectedLightId, updateSelectedLight, deleteSelectedLight,
-  selectedWallRun, wallRefusal, deleteSelectedWall, canvasBox, gestureBusy,
+  selectedWallRun, flipSelectedWalls, wallRefusal, deleteSelectedWall, canvasBox, gestureBusy,
   selectedGroundRegion, setGroundWallMode, deleteGroundRegion,
   selectedWallVisible, setSelectedWallVisible, renameGroundRegion, doorTip, wallFinder,
+  selectedLineLabel, lineLabelDrawing, editLineLabel, commitLineLabel, deleteLineLabel,
 } = useMapCanvasEditor({
   canvasEl, layers, metadata, dirty, editRevision, currentPackId, darkness, packRuntime, selectablePacks, loadedRuntimes,
   dressing: dressingCatalog, placeItem, selectedDressingId, cellGlyphs, activeTool, tools: TOOLS,
   placeRotation, activeWallKind, activeWallDecal, lightDraft, activeTemplateShape, brushRadius, rectWalls,
   brushRegionMode, brushCategory, brushWallMode,
+  labelMode, labelSize, labelPlayers,
   wallVisible,
   selectedCell, toolOptionsRef, mapKey: computed(() => map?.id || "new"),
   getReferenceImage: buildReferenceImage,

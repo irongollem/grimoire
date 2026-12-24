@@ -1,4 +1,5 @@
 import { computed } from "vue";
+import type { DoorOrigin } from "@/lib/locations/doors";
 import type { Ref } from "vue";
 import { useQuery } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
@@ -14,7 +15,7 @@ const QUERY_KEY = "site-doors";
  * `reachableRoomIds` still reads structurally as a plain `LocationDoor`.
  */
 export interface SiteDoorWithSpaces extends LocationDoor {
-  from_location: { id: string; name: string; location_type: LocationType } | null;
+  from_location: (DoorOrigin & { location_type: LocationType }) | null;
   to_location: { id: string; name: string; location_type: LocationType } | null;
 }
 
@@ -35,14 +36,14 @@ export interface SiteDoorWithSpaces extends LocationDoor {
  * bindable spaces sharing one parent, so any row whose origin is a space of
  * this site necessarily has its destination inside the site too — a second
  * `.in()` on `to_location_id` would only re-check what the database already
- * enforces.
+ * enforces. A way out (#1468) has no far end; the origin's `parent` is where it leads.
  */
 async function fetchSiteDoors(spaceIds: readonly string[]): Promise<SiteDoorWithSpaces[]> {
   if (!spaceIds.length) return [];
   const { data, error } = await supabase
     .from("location_doors")
     .select(
-      "*, from_location:locations!from_location_id(id, name, location_type), to_location:locations!to_location_id(id, name, location_type)",
+      "*, from_location:locations!from_location_id(id, name, location_type, parent:parent_id(id, name)), to_location:locations!to_location_id(id, name, location_type)",
     )
     .in("from_location_id", spaceIds);
   if (error) throw error;

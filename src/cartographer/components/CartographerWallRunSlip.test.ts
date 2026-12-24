@@ -3,7 +3,7 @@ import { enableAutoUnmount, mount } from "@vue/test-utils";
 import CartographerWallRunSlip from "./CartographerWallRunSlip.vue";
 
 enableAutoUnmount(afterEach);
-const slip = (run: { bones: number; nodes: number; doors: number; items?: number }, refusalReason: "overlap" | null = null) =>
+const slip = (run: { bones: number; nodes: number; doors: number; items?: number; kind?: "hedge"; flippable?: true }, refusalReason: "overlap" | null = null) =>
   mount(CartographerWallRunSlip, { props: { run, refusalReason } });
 
 describe("the wall run slip", () => {
@@ -22,6 +22,17 @@ describe("the wall run slip", () => {
 
   it("leaves the doors out of a run without any", () => {
     expect(slip({ bones: 3, nodes: 3, doors: 0 }).text()).not.toContain("door");
+  });
+
+  it("names the one kind every picked segment shares (#1465)", () => {
+    expect(slip({ bones: 4, nodes: 5, doors: 0, kind: "hedge" }).text()).toContain("Hedge · 4 segments");
+  });
+
+  it("offers Flip side only for a pick with a side, and asks for it", async () => {
+    expect(slip({ bones: 1, nodes: 2, doors: 0 }).text()).not.toContain("Flip side");
+    const w = slip({ bones: 1, nodes: 2, doors: 0, flippable: true });
+    await w.findAll("button").find((b) => b.text() === "Flip side")!.trigger("click");
+    expect(w.emitted("flip")).toHaveLength(1);
   });
 
   it("says why a drag was refused instead of the usual help", () => {

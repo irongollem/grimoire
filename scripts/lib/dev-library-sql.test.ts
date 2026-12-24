@@ -19,6 +19,17 @@ describe("LIBRARY_TABLES", () => {
     expect(names.indexOf("system_classes")).toBeLessThan(names.indexOf("class_features"));
   });
 
+  it("archives a published tile pack production does not publish, or the picker lists a pack twice (#1466)", () => {
+    const entry = LIBRARY_TABLES.find((t) => t.table === "library_tile_packs");
+    if (!entry) throw new Error("library_tile_packs is not mirrored");
+    const out = buildMirrorSql(
+      [{ ...entry, rows: [{ id: "new", pack_id: "water" }], columns: ["id", "pack_id", "status"] }],
+      "t",
+    );
+    expect(out).toContain("update public.library_tile_packs set status = 'archived' where status = 'published' and id::text <> all");
+    expect(out).not.toContain("delete from public.library_tile_packs where id::text");
+  });
+
   it("never mirrors per-account art overrides", () => {
     const names = LIBRARY_TABLES.map((t) => t.table);
     // Bug: the personal override table mirrored from production into every dev stack (it belongs to accounts).

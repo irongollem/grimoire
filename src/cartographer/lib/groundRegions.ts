@@ -10,6 +10,7 @@ import { boundaryEdges } from "./floodFill";
 import { canonicaliseEdge } from "../../lib/map/edges";
 import { findFaces } from "./roomOutline";
 import { groundLoops } from "./groundLoops";
+import { roomWalls } from "../public/lib/edgeRules";
 import { edgeSegOf, latticeWall, isLatticeKey } from "./wallGraph";
 import { latticeKey } from "@/lib/battlemap/walls";
 import { FIT_TOLERANCE, outlineToWalls, type BrushOptions } from "./brushWalls";
@@ -82,7 +83,7 @@ const materialGroup = (ref: PackRef): string => JSON.stringify([ref.pack_id, ref
 export function convertCellGround(layers: DungeonMapLayers, newKey: () => string): DungeonMapLayers {
   const ground: DungeonMapLayers["ground"] = {};
   const faces = findFaces(layers, { simplify: false });
-  const physicalFaces = detectRooms(buildGraph(wallsAsPieces(layers.walls))).sort((a, b) => a.area - b.area);
+  const physicalFaces = detectRooms(buildGraph(roomWalls(wallsAsPieces(layers.walls)))).sort((a, b) => a.area - b.area);
   const physicalOwner = (key: CellKey): number => { const [x, y] = parseCellKey(key); return physicalFaces.findIndex((face) => pointInRing(x + 0.5, y + 0.5, face.polygon)); };
   const physicalCells = physicalFaces.map((_, i) => (Object.keys(layers.floor) as CellKey[]).filter((key) => physicalOwner(key) === i));
   const faceAt = (key: CellKey): number => {
@@ -125,7 +126,8 @@ export function convertCellGround(layers: DungeonMapLayers, newKey: () => string
         const onLoop = (point: P): boolean => loop.some((a, i) => projectOnSegment(point, a, loop[(i + 1) % loop.length]).dist < 1e-5);
         const geometry = cachedWallGeometry(layers.walls);
         const exact: GroundRegion["boundary"] = {};
-        for (const [id, wall] of Object.entries(layers.walls)) {
+        // Never a bound: a shape that owned a fence would rebuild it as masonry on its next edit (#1465).
+        for (const [id, wall] of Object.entries(roomWalls(layers.walls))) {
           const pieces = isLatticeKey(id) ? [wall] : geometry.lines.get(id)?.pieces ?? [];
           if (pieces.length === 0 || !pieces.every((p) => onLoop(p.a) && onLoop(p.b) && onLoop(lerp(p.a, p.b, 0.5)))) continue;
           exact[id] = { ...wall, ...material, type: "wall" }; delete exact[id].visible;

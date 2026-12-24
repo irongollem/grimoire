@@ -19,6 +19,7 @@ import type { useAngledWallTool } from "@/cartographer/composables/useAngledWall
 import type { useFreehandWallTool } from "@/cartographer/composables/useFreehandWallTool";
 import type { PictureWallFinder } from "@/cartographer/composables/usePictureWallFinder";
 import type { useLightTool } from "@/cartographer/composables/useLightTool";
+import type { useLineLabelTool } from "@/cartographer/composables/useLineLabelTool";
 import type { useCanvasNavigation } from "@/cartographer/composables/useCanvasNavigation";
 import type { usePlanCanvasTools } from "@/cartographer/composables/usePlanCanvasTools";
 import type { useGroundRegionEdit } from "./useGroundRegionEdit";
@@ -62,6 +63,9 @@ export function useEditorPointer(inputs: {
   angledTool: ReturnType<typeof useAngledWallTool>;
   freehandTool: ReturnType<typeof useFreehandWallTool>;
   lightTool: ReturnType<typeof useLightTool>;
+  lineLabelTool: ReturnType<typeof useLineLabelTool>;
+  /** The Label tool is lettering along a line. */
+  lineLabelling: () => boolean;
   wallFinder: PictureWallFinder;
   selectTool: ReturnType<typeof useSelectTool>;
   wallNodes: ReturnType<typeof useGroundRegionEdit>["controller"];
@@ -76,7 +80,7 @@ export function useEditorPointer(inputs: {
   const {
     canvasEl, layers, metadata, activeTool, selectedCell, toolOptionsRef, rectWalls, activeTemplateShape, activeLayer,
     viewportOffset, isPanning, isPainting, previewCells, hoverCell, hoverPoint, hoveredEdge, geometry, navigation, straight,
-    painting, brush, dressingTool, angledTool, freehandTool, lightTool, wallFinder, selectTool, wallNodes, planTools, isPlanLayerActive,
+    painting, brush, dressingTool, angledTool, freehandTool, lightTool, lineLabelTool, lineLabelling, wallFinder, selectTool, wallNodes, planTools, isPlanLayerActive,
     snapshotStr, pushCommand, markDirty, dropTouch,
   } = inputs;
   const { getLocalPointer, viewportToCell, fractionalCellAt, pointerToWorld, tilePixelSize, devicePixelDims } = geometry;
@@ -97,7 +101,7 @@ export function useEditorPointer(inputs: {
   const syncBusy = (): void => {
     gestureBusy.value =
       isPainting.value || dressingTool.isHolding() || lightTool.isHolding() || wallNodes.dragging.value || selectTool.isHolding()
-      || freehandTool.stroke.value.length > 0;
+      || freehandTool.stroke.value.length > 0 || lineLabelTool.isHolding();
   };
 
   /** Right button, or Alt with the left: Place takes away instead of putting down. */
@@ -202,8 +206,15 @@ export function useEditorPointer(inputs: {
       return;
     }
 
+    // Label along a line: a press adds a point, or picks a name or one of its points up. RMB falls through to pan.
+    if (lineLabelling() && ev.button === 0) {
+      lineLabelTool.onPointerDown(fractionalCellAt(ev));
+      canvasEl.value?.setPointerCapture(ev.pointerId);
+      return;
+    }
+
     // Link / annotate: LMB selects cell; RMB falls through to pan.
-    if ((activeTool.value === "link" || activeTool.value === "annotate") && ev.button !== 2) {
+    if ((activeTool.value === "link" || (activeTool.value === "annotate" && !lineLabelling())) && ev.button !== 2) {
       selectedCell.value = [cx, cy];
       if (activeTool.value === "annotate") {
         setTimeout(() => toolOptionsRef.value?.annotationInputEl?.focus(), 0);
@@ -232,7 +243,7 @@ export function useEditorPointer(inputs: {
         painting.resetStroke();
         straight.beginStroke();
         strokeSnapshot = snapshotStr();
-        paintWallRun(run, ev.altKey);
+        paintWallRun(run, ev.altKey, fractionalCellAt(ev));
         const last = run.at(-1);
         if (last) straight.noteWallEdge(last);
         return;
@@ -293,12 +304,13 @@ export function useEditorPointer(inputs: {
     if (isCellPainter(activeTool.value)) paintCellsWith(activeTool.value, straight.cellPress([cx, cy], ev.shiftKey), ev.altKey);
     else if (activeTool.value === "place" && armedObject()) { if (ev.altKey) eraseObjectAt(cx, cy); else paintObjectAt(cx, cy); }
     else if (activeTool.value === "eraser") {
-      if (hoveredEdge.value) eraseWallAtCellEdge(hoveredEdge.value);
+      if (hoveredEdge.value) eraseAtEdge(hoveredEdge.value, ev);
       else if (dressingTool.eraseTopAt(fractionalCellAt(ev))) { /* props draw above objects, so they go first */ }
       else if (layers.value.object[cellKey(cx, cy)]) eraseObjectAt(cx, cy);
       else if (layers.value.annotation[cellKey(cx, cy)]) {
         const next = { ...layers.value.annotation }; delete next[cellKey(cx, cy)]; layers.value.annotation = next; markDirty();
       }
+      else if (lineLabelTool.eraseAt(fractionalCellAt(ev))) { /* a name along a line goes like a one-square label */ }
       else if (layers.value.solidBlock[cellKey(cx, cy)]) eraseSolidAt(cx, cy);
       else if (layers.value.terrain[cellKey(cx, cy)]) eraseTerrainAt(cx, cy);
       else eraseCell(cx, cy);
@@ -307,6 +319,12 @@ export function useEditorPointer(inputs: {
     } else if (activeTool.value === "door") {
       doorPress(ev, cx, cy);
     }
+  }
+
+  /** The Eraser on a cell edge takes the wall there; with no wall, a name that runs along that grid line. */
+  function eraseAtEdge(edge: CellEdge, ev: PointerEvent): void {
+    if (!wallAt(layers.value, edge.x, edge.y, edge.side) && lineLabelTool.eraseAt(fractionalCellAt(ev))) return;
+    eraseWallAtCellEdge(edge);
   }
 
   /**
@@ -335,6 +353,7 @@ export function useEditorPointer(inputs: {
     if (activeTool.value === "angledWall") angledTool.track(fractionalCellAt(ev), ev.altKey);
     if (activeTool.value === "freehandWall") freehandTool.move(fractionalCellAt(ev));
     if (activeTool.value === "light" || lightTool.isHolding()) lightTool.onPointerMove(fractionalCellAt(ev), ev.altKey);
+    if (lineLabelling() || lineLabelTool.isHolding()) lineLabelTool.onPointerMove(fractionalCellAt(ev));
     if (activeTool.value === "select" && !isPanning.value && !isPlanLayerActive()) {
       selectTool.move(fractionalCellAt(ev), { shift: ev.shiftKey, alt: ev.altKey });
       if (wallNodes.dragging.value || selectTool.isHolding()) {
@@ -391,12 +410,13 @@ export function useEditorPointer(inputs: {
       } else if (isCellPainter(tool)) paintCellsWith(tool, straight.cellDrag([cx, cy], ev.shiftKey), ev.altKey);
       else if (tool === "place" && armedObject()) { if (ev.altKey) eraseObjectAt(cx, cy); else paintObjectAt(cx, cy); }
       else if (tool === "eraser") {
-        if (hoveredEdge.value) eraseWallAtCellEdge(hoveredEdge.value);
+        if (hoveredEdge.value) eraseAtEdge(hoveredEdge.value, ev);
         else if (dressingTool.eraseTopAt(fractionalCellAt(ev))) { /* props draw above objects, so they go first */ }
         else if (layers.value.object[cellKey(cx, cy)]) eraseObjectAt(cx, cy);
         else if (layers.value.annotation[cellKey(cx, cy)]) {
           const next = { ...layers.value.annotation }; delete next[cellKey(cx, cy)]; layers.value.annotation = next; markDirty();
         }
+        else if (lineLabelTool.eraseAt(fractionalCellAt(ev))) { /* a name along a line goes like a one-square label */ }
         else if (layers.value.solidBlock[cellKey(cx, cy)]) eraseSolidAt(cx, cy);
         else if (layers.value.terrain[cellKey(cx, cy)]) eraseTerrainAt(cx, cy);
         else eraseCell(cx, cy);
@@ -435,6 +455,10 @@ export function useEditorPointer(inputs: {
     }
     if (lightTool.isHolding()) {
       lightTool.onPointerUp();
+      canvasEl.value?.releasePointerCapture(ev.pointerId);
+    }
+    if (lineLabelTool.isHolding()) {
+      lineLabelTool.onPointerUp();
       canvasEl.value?.releasePointerCapture(ev.pointerId);
     }
     if (wallNodes.dragging.value) {
@@ -514,6 +538,7 @@ export function useEditorPointer(inputs: {
     }
     dressingTool.cancelGesture();
     lightTool.cancelGesture();
+    lineLabelTool.cancelGesture();
     selectTool.cancelGesture();
     // A freehand stroke is a drag like the brush's: the pinch's first finger must not leave a wall behind.
     freehandTool.abandon();

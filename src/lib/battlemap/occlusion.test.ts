@@ -181,3 +181,24 @@ describe("angled walls", () => {
     expect(clearLine(build({ walls: ["5,0:W"] }), 2.5, 0.5, 5, 0.5)).toBe(true);
   });
 });
+
+describe("barriers in a snapshot (#1465)", () => {
+  const snapshot = (barriers?: MapLive["barriers"]): MapLive => ({
+    version: 3, darkness: "daylight", groups: [], lights: [], sprites: [], doors: [], solid: [],
+    walls: [{ id: "w", a: [4, 0], b: [4, 2] }],
+    ...(barriers === undefined ? {} : { barriers }),
+  });
+
+  // Bug: a snapshot published before barriers existed must not lose its walls for movement, or gain any.
+  it("a snapshot without them blocks a step exactly where it blocks sight", () => {
+    const occ = occludersOf(snapshot());
+    expect(occ.blocking).toEqual(occ.segments);
+  });
+
+  // Bug: dropping `live.barriers`, so a published fence is walked through.
+  it("blocks a step at a barrier and still sees past it", () => {
+    const occ = occludersOf(snapshot([{ id: "f", a: [2, 0], b: [2, 2] }]));
+    expect(occ.blocking.map((s) => s.id)).toEqual(["w", "f"]);
+    expect(clearLine(occ, 1, 1, 3, 1)).toBe(true);
+  });
+});

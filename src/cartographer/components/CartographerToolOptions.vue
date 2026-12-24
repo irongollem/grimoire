@@ -77,10 +77,10 @@
         aria-label="New wall visibility"
         @update:model-value="emit('update:wallVisible', $event === 'visible')"
       />
-      <SegmentedControl
+      <CartographerWallKinds
         :model-value="activeWallKind"
         :options="WALL_KINDS"
-        size="xs"
+        on-grid
         @update:model-value="$emit('update:activeWallKind', $event)"
       />
       <template v-if="activeWallKind === 'decal'">
@@ -108,6 +108,7 @@
         :run="wallRun"
         :refusal-reason="wallRefusal"
         @delete="emit('deleteWallRun')"
+        @flip="emit('flipWallRun')"
       />
       <RotationControl
         v-if="wallRun.object"
@@ -133,10 +134,9 @@
         aria-label="New wall visibility"
         @update:model-value="emit('update:wallVisible', $event === 'visible')"
       />
-      <SegmentedControl
+      <CartographerWallKinds
         :model-value="activeWallKind"
         :options="ANGLED_WALL_KINDS"
-        size="xs"
         @update:model-value="$emit('update:activeWallKind', $event)"
       />
       <span class="text-caption-sm text-muted-foreground">
@@ -248,9 +248,26 @@
       />
     </template>
 
-    <!-- Label -->
+    <!-- Label: in one square, or lettered along a line. -->
     <template v-else-if="activeTool === 'annotate'">
-      <template v-if="selectedCell">
+      <SegmentedControl
+        :model-value="labelMode"
+        :options="LABEL_MODES"
+        size="xs"
+        aria-label="Label kind"
+        @update:model-value="emit('update:labelMode', $event)"
+      />
+      <CartographerLineLabelSlip
+        v-if="labelMode === 'line'"
+        :selected="selectedLineLabel"
+        :size="labelSize"
+        :players="labelPlayers"
+        :drawing="lineLabelDrawing"
+        @edit="emit('editLineLabel', $event)"
+        @commit="emit('commitLineLabel')"
+        @delete="emit('deleteLineLabel')"
+      />
+      <template v-else-if="selectedCell">
         <AppInput
           ref="annotationInputEl"
           :model-value="annotationText"
@@ -347,11 +364,16 @@ import SegmentedControl from "@/components/common/controls/SegmentedControl.vue"
 import CartographerOptionsSlip from "@/cartographer/components/CartographerOptionsSlip.vue";
 import RotationControl from "@/cartographer/components/RotationControl.vue";
 import type { AppInputHandle } from "@/components/common/controls/fieldVariants";
-import type { EdgeSegType } from "@/types/dungeonMap.types";
+import type { EdgeSegType, LineLabel } from "@/types/dungeonMap.types";
 import { MAX_LIGHT_FEET, type PackCategory, type TileLight, type TilePackManifest } from "@/cartographer/public/lib/packSchema";
 import { decalLabel, stampLabel } from "@/cartographer/lib/stampCategories";
 import BrushSizeControl from "@/cartographer/components/BrushSizeControl.vue";
-import { WALL_KINDS, type WallKind } from "@/cartographer/lib/wallKinds";
+import { EDGE_KIND_LABEL, WALL_KINDS, type WallKind } from "@/cartographer/lib/wallKinds";
+import type { PickedKind } from "@/cartographer/lib/boundEdit";
+import CartographerWallKinds from "@/cartographer/components/CartographerWallKinds.vue";
+import CartographerLineLabelSlip from "@/cartographer/components/CartographerLineLabelSlip.vue";
+import type { LineLabelPatch } from "@/cartographer/composables/useLineLabelTool";
+import type { LabelMode } from "@/cartographer/stores/ui";
 import type { PlaceItem, Tool } from "@/cartographer/lib/tools";
 import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 import type { RailTool } from "@/cartographer/components/CartographerToolRail.vue";
@@ -380,7 +402,32 @@ interface SelectedCellEdge {
   decal?: number;
 }
 
-const props = defineProps<{
+const {
+  light,
+  selectedPlaced,
+  lightSelected,
+  wallRun,
+  selectedGroundRegion,
+  selectedCellFloor,
+  selectedCellSolid,
+  selectedCellEdges,
+  selectedCellObjectCategory,
+  annotationText,
+  selectedCellLinkedNames,
+  linkedNoteId,
+  noteOptions,
+  linkedEncounterId,
+  encounterOptions,
+  linkedTrapId,
+  trapOptions,
+  linkedFeatureId,
+  featureOptions,
+  labelMode = "cell",
+  labelSize = 0.4,
+  labelPlayers = true,
+  selectedLineLabel = null,
+  lineLabelDrawing = false,
+} = defineProps<{
   /** The tool family's name ("Draw"). */
   title: string;
   /** What the family is for, or "erasing" while Alt inverts the armed tool. */
@@ -438,14 +485,21 @@ const props = defineProps<{
   /** A placed light is picked, so the edits are to it and Delete takes it away. */
   lightSelected: boolean;
   /** Select picked walls: how many segments, nodes and doors; `items` when it also holds props or lights (null when none). */
-  wallRun: { bones: number; nodes: number; doors: number; items?: number; object?: { label: string; rotation: number } } | null;
+  wallRun: (PickedKind & { bones: number; nodes: number; doors: number; items?: number; object?: { label: string; rotation: number } }) | null;
   /** Why the last wall edit was refused, if it was. */
   wallRefusal: EditRefusal | null;
+  /** The Label tool (#1465): its mode, what the next name along a line is made with, and the picked one. */
+  labelMode?: LabelMode;
+  labelSize?: number;
+  labelPlayers?: boolean;
+  selectedLineLabel?: LineLabel | null;
+  lineLabelDrawing?: boolean;
 }>();
 
 const emit = defineEmits<{
   "update:activeTool": [tool: Tool];
   deleteWallRun: [];
+  flipWallRun: [];
   "update:placeRotation": [deg: number];
   rotateSelected: [deg: number];
   deleteSelected: [];
@@ -472,12 +526,17 @@ const emit = defineEmits<{
   "update:rectWalls": [on: boolean];
   "update:light": [patch: Partial<TileLight>];
   deleteLight: [];
+  "update:labelMode": [mode: LabelMode];
+  editLineLabel: [patch: LineLabelPatch];
+  commitLineLabel: [];
+  deleteLineLabel: [];
 }>();
 
 const detailsOpen = ref(false);
 
 /** An angled wall is a stroked line, so it has no decal kind. */
 const ANGLED_WALL_KINDS = WALL_KINDS.filter((k) => k.value !== "decal");
+const LABEL_MODES: { value: LabelMode; label: string }[] = [{ value: "cell", label: "In a square" }, { value: "line", label: "Along a line" }];
 const WALL_VISIBILITY = [{ value: "visible", label: "Visible" }, { value: "hidden", label: "Hidden" }];
 /** What the choice writes: how much brighter the light gets above its steady level, per `TileLight.flicker` / `pulse`. */
 const FLICKER_AMOUNT = FIRE_FLICKER;
@@ -488,13 +547,13 @@ const LIGHT_MOTIONS = [{ value: "flicker", label: "Flicker" }, { value: "pulse",
 function setReach(field: "bright" | "dim", raw: string | number): void {
   const feet = Math.min(MAX_LIGHT_FEET, Math.max(0, Math.round(Number(raw))));
   if (!Number.isFinite(feet)) return;
-  const other = field === "bright" ? props.light.dim : props.light.bright;
+  const other = field === "bright" ? light.dim : light.bright;
   if (feet === 0 && other === 0) return;
   emit("update:light", { [field]: feet });
 }
 
 /** Select picked a prop, a light or a wall run, so the slip shows that instead of a cell. */
-const selectedPicked = computed(() => props.selectedPlaced !== null || props.lightSelected || props.wallRun !== null || props.selectedGroundRegion != null);
+const selectedPicked = computed(() => selectedPlaced !== null || lightSelected || wallRun !== null || selectedGroundRegion != null);
 
 /** Tools with nothing to set: what a click does, in a line. */
 const HINTS: Record<Tool, string> = {
@@ -520,13 +579,6 @@ const HINTS: Record<Tool, string> = {
   brush: "",
 };
 
-const EDGE_KIND_LABEL: Record<SelectedCellEdge["kind"], string> = {
-  wall: "Wall",
-  doorClosed: "Closed door",
-  doorOpen: "Open door",
-  grate: "Grate",
-  sluice: "Sluice gate",
-};
 function edgeKindLabel(kind: SelectedCellEdge["kind"], decal: number | undefined): string {
   return decal === undefined ? EDGE_KIND_LABEL[kind] : `${EDGE_KIND_LABEL[kind]} (decal)`;
 }
@@ -534,22 +586,22 @@ function edgeKindLabel(kind: SelectedCellEdge["kind"], decal: number | undefined
 /** The one-line form of what the Select summary lists below it. */
 const cellSummary = computed(() => {
   const parts: string[] = [];
-  if (props.selectedCellFloor) parts.push("floor");
-  if (props.selectedCellSolid) parts.push("rock");
-  if (props.selectedCellEdges.length) parts.push(`${props.selectedCellEdges.length} edge${props.selectedCellEdges.length === 1 ? "" : "s"}`);
-  if (props.selectedCellObjectCategory) parts.push("object");
-  if (props.annotationText) parts.push(`"${props.annotationText}"`);
-  if (props.selectedCellLinkedNames.length) parts.push(`${props.selectedCellLinkedNames.length} link${props.selectedCellLinkedNames.length === 1 ? "" : "s"}`);
+  if (selectedCellFloor) parts.push("floor");
+  if (selectedCellSolid) parts.push("rock");
+  if (selectedCellEdges.length) parts.push(`${selectedCellEdges.length} edge${selectedCellEdges.length === 1 ? "" : "s"}`);
+  if (selectedCellObjectCategory) parts.push("object");
+  if (annotationText) parts.push(`"${annotationText}"`);
+  if (selectedCellLinkedNames.length) parts.push(`${selectedCellLinkedNames.length} link${selectedCellLinkedNames.length === 1 ? "" : "s"}`);
   return parts.length ? parts.join(", ") : "empty";
 });
 
 // #804: a cell can carry a trap or feature as well as a note and an encounter, and
 // draws a glyph for each; `CellMetadata` held both fields long before anything could set them.
 const linkSlots = computed(() => [
-  { key: "note", label: "Note", value: props.linkedNoteId, options: props.noteOptions, placeholder: "Search notes…", update: (id: string) => emit("update:linkedNoteId", id) },
-  { key: "encounter", label: "Encounter", value: props.linkedEncounterId, options: props.encounterOptions, placeholder: "Search encounters…", update: (id: string) => emit("update:linkedEncounterId", id) },
-  { key: "trap", label: "Trap", value: props.linkedTrapId, options: props.trapOptions, placeholder: "Search traps…", update: (id: string) => emit("update:linkedTrapId", id) },
-  { key: "feature", label: "Feature", value: props.linkedFeatureId, options: props.featureOptions, placeholder: "Search features…", update: (id: string) => emit("update:linkedFeatureId", id) },
+  { key: "note", label: "Note", value: linkedNoteId, options: noteOptions, placeholder: "Search notes…", update: (id: string) => emit("update:linkedNoteId", id) },
+  { key: "encounter", label: "Encounter", value: linkedEncounterId, options: encounterOptions, placeholder: "Search encounters…", update: (id: string) => emit("update:linkedEncounterId", id) },
+  { key: "trap", label: "Trap", value: linkedTrapId, options: trapOptions, placeholder: "Search traps…", update: (id: string) => emit("update:linkedTrapId", id) },
+  { key: "feature", label: "Feature", value: linkedFeatureId, options: featureOptions, placeholder: "Search features…", update: (id: string) => emit("update:linkedFeatureId", id) },
 ]);
 
 const annotationInputEl = ref<AppInputHandle | null>(null);

@@ -178,6 +178,21 @@ export function buildShowcaseLayers(opts: { invisibleWall?: boolean } = {}): Dun
     layers.walls[uuid(1, i + 1)] = wall;
   }
 
+  // One of each outdoor bound (#1465): a garden's fence and hedge and a low crag in the courtyard, a pier side at the
+  // nave pool. The stone set has no bound art, so each is painted with its wall strip.
+  const bounds: [WallEdge["type"], [number, number], [number, number]][] = [
+    ["fence", [3.5, 7], [6, 7.5]],
+    ["hedge", [9, 3.5], [11.5, 5]],
+    ["cliff", [9.5, 8.5], [11.5, 7]],
+    ["pier", [18, 15], [21, 15]],
+  ];
+  bounds.forEach(([type, a, b], i) => {
+    layers.walls[uuid(6, i + 1)] = { ...STONE, type, variant: 0, a, b };
+  });
+  // Names along a line: one the players see, one only the DM does.
+  layers.labels[uuid(7, 1)] = { text: "Courtyard walk", path: [[4, 9], [11, 9]], size: 0.4, players: true };
+  layers.labels[uuid(7, 2)] = { text: "The old drain", path: [[14, 14], [22, 14]], size: 0.4, players: false };
+
   // Doors. Closed doors and arches cut the flood fill like a wall, so each pair of rooms stays two spaces
   // and publishes a way between them; a grate cuts it too and is never a way.
   setWall(layers, 7, 10, "N", "doorOpen"); // courtyard <-> hall: an arch

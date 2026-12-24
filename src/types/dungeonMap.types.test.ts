@@ -38,3 +38,10 @@ describe("withLayerDefaults and the retired area layer", () => {
     expect("area" in layers).toBe(false);
   });
 });
+
+describe("withLayerDefaults and line labels (#1465)", () => {
+  // Bug: a map saved before the layer existed reaching the Label tool with `labels` undefined.
+  it("gives an older map an empty labels layer", () => {
+    expect(withLayerDefaults({ floor: {} }).labels).toEqual({});
+  });
+});

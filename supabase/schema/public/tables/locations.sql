@@ -219,6 +219,11 @@ CREATE TRIGGER locations_signal_update AFTER UPDATE ON public.locations REFERENC
 CREATE TRIGGER locations_stamp_secret_ids BEFORE INSERT OR UPDATE OF description ON public.locations FOR EACH ROW EXECUTE FUNCTION private.stamp_secret_block_ids('description');
 
 --
+-- Name: locations locations_unhook_ways; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER locations_unhook_ways AFTER UPDATE OF parent_id ON public.locations FOR EACH ROW WHEN ((old.parent_id IS DISTINCT FROM new.parent_id)) EXECUTE FUNCTION public.unhook_ways_on_reparent();
+
+--
 -- Name: locations locations_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER locations_updated_at BEFORE UPDATE ON public.locations FOR EACH ROW WHEN (((old.parent_id IS DISTINCT FROM new.parent_id) OR (old.name IS DISTINCT FROM new.name) OR (old.location_type IS DISTINCT FROM new.location_type) OR (old.description IS DISTINCT FROM new.description) OR (old.notes IS DISTINCT FROM new.notes) OR (old.tags IS DISTINCT FROM new.tags) OR (old.image_url IS DISTINCT FROM new.image_url) OR (old.map_url IS DISTINCT FROM new.map_url) OR (old.map_pins IS DISTINCT FROM new.map_pins) OR (old.is_map_shared IS DISTINCT FROM new.is_map_shared) OR (old.player_summary IS DISTINCT FROM new.player_summary) OR (old.is_description_shared IS DISTINCT FROM new.is_description_shared) OR (old.is_npcs_shared IS DISTINCT FROM new.is_npcs_shared) OR (old.is_inventory_shared IS DISTINCT FROM new.is_inventory_shared) OR (old.npc_owner_id IS DISTINCT FROM new.npc_owner_id) OR (old.related_location_ids IS DISTINCT FROM new.related_location_ids) OR (old.source_map_id IS DISTINCT FROM new.source_map_id) OR (old.is_battle_map IS DISTINCT FROM new.is_battle_map) OR (old.grid_calibration IS DISTINCT FROM new.grid_calibration) OR (old.book_nook_id IS DISTINCT FROM new.book_nook_id))) EXECUTE FUNCTION public.update_updated_at();

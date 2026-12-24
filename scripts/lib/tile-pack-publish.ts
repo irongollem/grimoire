@@ -9,7 +9,7 @@ import { BASE_TILE_SIZE, MAX_LIGHT_FEET, OBJECT_CATEGORIES, TILE_PACK_SCHEMA, ca
  * The optional `pack.json` beside a pack's tiles: the manifest fields no tile can carry (schema 4). It is the ONLY source of
  * them, on purpose: a repaint replaces the pack, so nothing is inherited from an older published version.
  */
-export type PackSidecar = Pick<TilePackManifest, "continuous" | "labels" | "doorLeaf" | "lights" | "flush" | "motion" | "sway">;
+export type PackSidecar = Pick<TilePackManifest, "palette" | "continuous" | "labels" | "doorLeaf" | "lights" | "flush" | "motion" | "sway">;
 
 export const SIDECAR_FILE = "pack.json";
 
@@ -77,7 +77,21 @@ export function parsePackSidecar(raw: unknown): { sidecar: PackSidecar; errors: 
   const sidecar: PackSidecar = {};
   if (!isRecord(raw)) return { sidecar, errors: [`${SIDECAR_FILE}: must be a JSON object`] };
   for (const key of Object.keys(raw)) {
-    if (key !== "continuous" && key !== "labels" && key !== "doorLeaf" && key !== "lights" && key !== "flush" && key !== "motion" && key !== "sway") errors.push(`${SIDECAR_FILE}: unknown key "${key}" (expected continuous, labels, doorLeaf, lights, flush, motion, sway)`);
+    if (key !== "palette" && key !== "continuous" && key !== "labels" && key !== "doorLeaf" && key !== "lights" && key !== "flush" && key !== "motion" && key !== "sway") errors.push(`${SIDECAR_FILE}: unknown key "${key}" (expected palette, continuous, labels, doorLeaf, lights, flush, motion, sway)`);
+  }
+
+  if (raw.palette !== undefined) {
+    if (!isRecord(raw.palette)) errors.push(`${SIDECAR_FILE}: palette must be an object of category to [r, g, b]`);
+    else {
+      const palette: NonNullable<PackSidecar["palette"]> = {};
+      const channel = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 255;
+      for (const [category, rgb] of Object.entries(raw.palette)) {
+        if (!isCategory(category)) errors.push(`${SIDECAR_FILE}: palette.${category} is not a schema category`);
+        else if (!Array.isArray(rgb) || rgb.length !== 3 || !rgb.every(channel)) errors.push(`${SIDECAR_FILE}: palette.${category} must be [r, g, b], each a whole number from 0 to 255`);
+        else palette[category] = [rgb[0], rgb[1], rgb[2]];
+      }
+      sidecar.palette = palette;
+    }
   }
 
   if (raw.continuous !== undefined) {
@@ -226,7 +240,8 @@ export function slotForPath(relative: string): TileSlot | { error: string } {
 
 /**
  * A whole new manifest for the pack, built from the tiles alone: a repaint replaces every slot, so no slot of the old art
- * survives beside the new (a pack that mixed two lanes' walls would not read as one set). The palette is kept, because the
+ * survives beside the new (a pack that mixed two lanes' walls would not read as one set). The palette is kept unless the
+ * sidecar states one (a new set has no older row to take it from), because the
  * loader still draws placeholders from it for any optional slot the pack leaves empty. `rev` is stamped on every slot so a
  * DM who already loaded the pack is not served the old tile from the CDN's month-long cache. `continuous`, `labels` and
  * `doorLeaf` come from the sidecar alone (already validated by `parsePackSidecar`) and are never inherited from `base`.
@@ -254,6 +269,7 @@ export function buildManifest(
   for (const overlays of Object.values(sidecar.motion ?? {})) {
     for (const overlay of overlays) if (!motionFiles.has(overlay.url)) errors.push(`pack.json names ${overlay.url}, which is not in the folder`);
   }
+  const palette = sidecar.palette ?? base.palette;
   const manifest: TilePackManifest = {
     pack_id: base.pack_id,
     name: base.name,
@@ -262,7 +278,7 @@ export function buildManifest(
     schema_version: TILE_PACK_SCHEMA.version,
     base_tile_size: BASE_TILE_SIZE,
     assets,
-    ...(base.palette ? { palette: base.palette } : {}),
+    ...(palette ? { palette } : {}),
     ...(sidecar.continuous ? { continuous: sidecar.continuous } : {}),
     ...(sidecar.labels ? { labels: sidecar.labels } : {}),
     ...(sidecar.doorLeaf ? { doorLeaf: sidecar.doorLeaf } : {}),
@@ -272,4 +288,64 @@ export function buildManifest(
     ...(sidecar.sway ? { sway: sidecar.sway } : {}),
   };
   return { manifest, errors };
+}
+
+/** The columns of a `library_tile_packs` row the publisher reads. */
+export interface PublishRow {
+  pack_id: string;
+  pack_version: number;
+  name: string;
+  description: string | null;
+  status: string;
+  manifest: Pick<TilePackManifest, "palette">;
+  sort_order: number;
+  content_source_key: string | null;
+  license_keys: string[];
+  created_at: string;
+}
+
+/**
+ * Which row a publish writes, out of the whole library table: the named version of the pack, or its latest; a version one
+ * past the latest is a new draft beside it. A pack with no row needs `--create` with a name and a description, and drafts
+ * version 1 under the newest published set's source and licence, sorted after every set. `--create` on a pack that
+ * exists changes nothing.
+ */
+export function publishTarget<Row extends PublishRow>(input: {
+  library: readonly Row[];
+  packId: string;
+  create: boolean;
+  name: string | undefined;
+  description: string | undefined;
+  version: number | undefined;
+}): { existing: Row | null; template: PublishRow; version: number } {
+  const { library, packId } = input;
+  const rows = library.filter((row) => row.pack_id === packId).sort((a, b) => b.pack_version - a.pack_version);
+  if (rows.length > 0) {
+    const version = input.version ?? rows[0].pack_version;
+    const existing = rows.find((row) => row.pack_version === version) ?? null;
+    if (!existing && version !== rows[0].pack_version + 1) throw new Error(`Version ${version} skips ahead of ${rows[0].pack_version}; a new version must be the next one.`);
+    return { existing, template: existing ?? rows[0], version };
+  }
+  if (!input.create) throw new Error(`No library_tile_packs row for ${packId}. Pass --create with --name and --description to add the set.`);
+  if (!input.name) throw new Error("--create needs --name.");
+  if (!input.description) throw new Error("--create needs --description.");
+  if (input.version !== undefined && input.version !== 1) throw new Error("A new pack starts at version 1.");
+  const [newest] = library.filter((row) => row.status === "published").sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  if (!newest) throw new Error("No published library set to take the source and licence from.");
+  return {
+    existing: null,
+    version: 1,
+    template: {
+      pack_id: packId,
+      pack_version: 1,
+      name: input.name,
+      description: input.description,
+      status: "draft",
+      manifest: {},
+      sort_order: Math.max(...library.map((row) => row.sort_order)) + 1,
+      content_source_key: newest.content_source_key,
+      license_keys: newest.license_keys,
+      created_at: newest.created_at,
+    },
+  };
 }

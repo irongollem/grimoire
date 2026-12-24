@@ -108,3 +108,14 @@ describe("buildStyledPlay", () => {
     expect(play.mapLive.doors.map((d) => d.leaf)).toEqual([null, null]);
   });
 });
+
+// Bug (#1465): a styled painting's drawing dropping the bounds, so the painted fence stops nobody.
+describe("bounds under a styled painting", () => {
+  it("keeps what stops a step or sight, and drops the pier edge", () => {
+    const map = sourceMap();
+    for (const [i, type] of (["fence", "hedge", "cliff", "pier"] as const).entries()) map.layers.walls[type] = edge(type, [i, 0], [i, 1]);
+    const kept = Object.keys(wallsOnlyLayers(map).walls);
+    expect(kept).toEqual(expect.arrayContaining(["fence", "hedge", "cliff"]));
+    expect(kept).not.toContain("pier");
+  });
+});

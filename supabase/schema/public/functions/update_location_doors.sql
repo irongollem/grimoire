@@ -11,7 +11,7 @@ CREATE FUNCTION public.update_location_doors(p_updates jsonb) RETURNS void
   select private.update_rows_by_id('location_doors', p_updates, array[
     'from_location_id', 'to_location_id', 'label', 'is_one_way', 'starts_locked', 'lock_note',
     'is_secret', 'sort_order', 'door_kind', 'edge_key', 'segment', 'derived_from', 'dungeon_feature_id',
-    'library_dungeon_feature_id']);
+    'library_dungeon_feature_id', 'leads_out']);
 $$;
 
 --

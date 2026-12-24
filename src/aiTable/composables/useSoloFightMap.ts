@@ -33,8 +33,8 @@ function sizeNameOf(footprint: number): MonsterSize {
 }
 
 /** Nothing drawn that stops a walk: no wall, no door, no rock. */
-const unwalled = (occluders: { segments: readonly unknown[]; solid: ReadonlySet<string> } | null): boolean =>
-  occluders === null || (occluders.segments.length === 0 && occluders.solid.size === 0);
+const unwalled = (occluders: { blocking: readonly unknown[]; solid: ReadonlySet<string> } | null): boolean =>
+  occluders === null || (occluders.blocking.length === 0 && occluders.solid.size === 0);
 
 /** How far a press may travel and still be a tap (not a pan). */
 const TAP_SLOP_PX = 8;
@@ -192,7 +192,7 @@ export function useSoloFightMap(options: {
     const g = grid.value;
     const terrain: ReachInput["terrain"] = {
       difficult: new Set(terrainZones.value.flatMap((z) => z.battleCells)),
-      blocking: occ ? occ.segments : [],
+      blocking: occ ? occ.blocking : [],
       // A map with no walls drawn has only its picture to go by: what the picture shows no ground on is not walked.
       solid: unwalled(occ) && g && pictureFloor.value ? voidAround(pictureFloor.value, g) : occ ? occ.solid : new Set<string>(),
       // A picture whose height is not read yet has rows as far as anyone stands.

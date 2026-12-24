@@ -160,6 +160,13 @@ describe("usePlayMapState", () => {
     expect((h.sightGrid as { value: unknown }).value).toEqual({ cols: 30, rows: 30 });
   });
 
+  // #1465 bug: a dragged token's path reading the sight segments, so it goes through fences.
+  it("hands a move the fences as well as the walls", () => {
+    const fence = { id: "f", a: [1, 0], b: [1, 1] };
+    h.surface.value = { ...(h.surface.value as object), live: { version: 3, walls: [], barriers: [fence], doors: [], solid: [] } };
+    expect(setup().moveTerrain.value.walls).toEqual([fence]);
+  });
+
   // #1125 frame 10: "doors toggle by clicking a door in ANY tool", so the click must find the door and nothing else.
   it("opens the door under the click through the map's doors, live or not, and leaves other clicks alone", () => {
     const s = setup();

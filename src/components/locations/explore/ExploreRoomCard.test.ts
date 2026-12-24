@@ -33,6 +33,13 @@ describe("ExploreRoomCard", () => {
     staged.list = [];
   });
 
+  // Bug (#1468): the screen never hears which door a Move used, and stands the party at another one.
+  it("passes on the way out a Move used", () => {
+    const w = mountCard({ id: "room-1", name: "The Chapel" } as Location);
+    w.findComponent({ name: "SiteRunWaysOut" }).vm.$emit("moved", "back");
+    expect(w.emitted("moved")).toEqual([["back"]]);
+  });
+
   // Bug caught: Canon here mounted with no room, asking for clues at an empty id.
   it("mounts none while the party is in no room", () => {
     expect(mountCard(null).findComponent({ name: "CanonHere" }).exists()).toBe(false);

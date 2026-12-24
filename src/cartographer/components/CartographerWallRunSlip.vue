@@ -2,6 +2,15 @@
   <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
     <span class="text-caption text-foreground">{{ summary }}</span>
     <AppButton
+      v-if="run.flippable"
+      variant="ghost"
+      fill="muted"
+      size="xs"
+      label="Flip side"
+      tooltip="Puts a cliff's drop, or a pier's water, on the other side"
+      @click="emit('flip')"
+    />
+    <AppButton
       variant="destructive"
       size="xs"
       :icon="IconDelete"
@@ -19,26 +28,29 @@
 </template>
 
 <script setup lang="ts">
-// The slip Select shows over picked walls (#1125 frame 17): "Wall · 4 segments · 1 door", or "3 items" when props and
+// The slip Select shows over picked walls (#1125 frame 17): "Wall · 4 segments · 1 door" (or "Hedge · 4 segments" when
+// every segment is one kind, #1465), or "3 items" when props and
 // lights are picked with them, or what a lone pack object is ("a brazier, from the Stone set"), what Delete does, and in a line why a drag was refused when it was.
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { IconDelete } from "@/lib/icons";
+import type { PickedKind } from "@/cartographer/lib/boundEdit";
+import { EDGE_KIND_LABEL } from "@/cartographer/lib/wallKinds";
 import type { EditRefusal } from "@/cartographer/lib/wallEdit/edit";
 
 const { run, refusalReason = null } = defineProps<{
-  run: { bones: number; nodes: number; doors: number; items?: number; object?: { label: string; rotation: number } };
+  run: PickedKind & { bones: number; nodes: number; doors: number; items?: number; object?: { label: string; rotation: number } };
   /** Why the last move or delete was refused (the controller keeps the last good shape on screen). */
   refusalReason?: EditRefusal | null;
 }>();
-const emit = defineEmits<{ delete: [] }>();
+const emit = defineEmits<{ delete: []; flip: [] }>();
 
 const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? "" : "s"}`;
 const summary = computed(() => {
   if (run.object) return run.object.label;
   if (run.items !== undefined) return plural(run.items, "item");
   // Segments when whole segments are picked; bare nodes (a box that caught corners only) are counted as nodes.
-  const parts = ["Wall", run.bones > 0 ? plural(run.bones, "segment") : plural(run.nodes, "node")];
+  const parts = [EDGE_KIND_LABEL[run.kind ?? "wall"], run.bones > 0 ? plural(run.bones, "segment") : plural(run.nodes, "node")];
   if (run.doors > 0) parts.push(plural(run.doors, "door"));
   return parts.join(" · ");
 });

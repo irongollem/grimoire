@@ -51,7 +51,7 @@
         :rooms="roomRows"
         @select-party="selectParty"
         @select-one="selectOne"
-        @go="goToRoom"
+        @go="goTo"
       />
     </template>
 
@@ -106,7 +106,7 @@
           :reachable-room-ids="reachable"
           show-fog
           :fog-glimpsed="fogGlimpsed"
-          @move-party="goToRoom"
+          @move-party="goTo"
         />
         <p class="mt-3 text-caption text-muted-foreground">
           This site's map has no grid yet, so the party moves room to room. Line the grid up in Edit map and they walk it square by square.
@@ -129,6 +129,7 @@
         :loot="roomLoot"
         :campaign-id="campaign.activeCampaignId"
         :beat="currentBeat"
+        @moved="usedDoorId = $event"
       />
     </template>
   </PlayShell>
@@ -182,11 +183,12 @@ import { useLootPlacements, useQuestBeat } from "@/composables/quests/useQuestFl
 import { useHotkeys } from "@/composables/useHotkeys";
 import { IconChevronLeft, IconEncounter, IconMonitor } from "@/lib/icons";
 import { roomBeingEntered, roomCellIndex, type ExploreFrame, type RoomExploreState } from "@/lib/locations/explore";
-import { entranceBattleCells, roomBattleCells, seedPartyPositions } from "@/lib/locations/exploreSeating";
 import type { ExploreCell } from "@/rules/explore/explorePositions";
 import { buildMapStack, hasAnyMapLayer } from "@/lib/locations/mapStack";
 import { placeRoute } from "@/lib/locations/placeRoute";
 import { buildDmFogPlan } from "@/lib/locations/siteFog";
+import { entranceBattleCells, roomBattleCells, seatPartyOutside, seedPartyPositions } from "@/lib/locations/exploreSeating";
+import { doorSegment } from "@/lib/locations/doors";
 import { partyRoomInSite, siteReachability } from "@/lib/locations/siteRun";
 import { bindableSpaces, isInteriorType, isSiteType } from "@/lib/locations/tiers";
 import { compareSiblings } from "@/lib/locations/tree";
@@ -316,17 +318,55 @@ async function goTo(roomId: string, walked = false): Promise<boolean> {
   // A room the token physically walked into is where the party is: the door graph has no say, so nothing is asked.
   return moveParty({ roomId, roomName: room.name, currentRoomId: currentRoomId.value, reachable: walked ? null : reachable.value });
 }
-// The lead walking into a room is the party being there, explored or not; the arrival trigger marks it explored.
-watch(enteringRoomId, (id) => {
-  if (id) void goTo(id, true);
-});
+// ── The tokens and the party's place agree ──────────────────────────────────
+// Walking is the DM moving tokens; the party's place is the campaign's. So a move made off the map (a way out on the
+// room card, the list, the story, another screen) takes the tokens with it, and is never read as walking back.
+const roomUnderLead = computed(() => roomBeingEntered(lead.value, roomIndex.value, null));
 
-// The list moves the party to a room and stands them in it, so the map and the room agree.
-async function goToRoom(roomId: string) {
-  const moved = await goTo(roomId);
-  if (!moved || !roomCells.value || !party.value) return;
-  place(seedPartyPositions(party.value, roomCells.value, roomIds.value, roomId));
+/** The way the party last left by from the room card; other moves name none. */
+const usedDoorId = ref<string | null>(null);
+
+function followParty(at: string, leftRoomId: string | null) {
+  const cells = roomCells.value;
+  if (!cells || !party.value) return;
+  if (cells.has(at)) {
+    place(seedPartyPositions(party.value, cells, roomIds.value, at));
+    return;
+  }
+  if (at !== siteId.value || !leftRoomId || !frame.value || !surface.value || !lead.value) return;
+  // Just outside the door they left by; a move that named none takes the room's first way out, else where they stood.
+  const out = doors.value.filter((d) => d.from_location_id === leftRoomId && d.leads_out);
+  const door = out.find((d) => d.id === usedDoorId.value) ?? out[0];
+  usedDoorId.value = null;
+  const line = door ? doorSegment(door) : null;
+  const { origin_cell_x, origin_cell_y } = surface.value.calibration;
+  const near = line
+    ? { x: (line[0][0] + line[1][0]) / 2 - (origin_cell_x ?? 0), y: (line[0][1] + line[1][1]) / 2 - (origin_cell_y ?? 0) }
+    : lead.value.position;
+  place(seatPartyOutside({ members: party.value, roomCells: cells, near, frame: frame.value, sizeOf }));
 }
+
+watch(
+  () => {
+    const at = campaign.activeCampaign?.current_location_id ?? null;
+    // Outside seating needs the picture's size, which the map reports once it has drawn.
+    const ready = lead.value !== null && roomCells.value !== null && (at !== siteId.value || frame.value !== null);
+    return [at, roomUnderLead.value, ready] as const;
+  },
+  ([at, under, ready], previous) => {
+    if (!ready) return;
+    const seenBefore = previous?.[2] === true;
+    const inThisSite = at !== null && (at === siteId.value || roomIds.value.includes(at));
+    if (inThisSite && (!seenBefore || at !== previous?.[0])) {
+      // On first sight, tokens standing in the open are where the DM left them.
+      if (under !== at && (seenBefore || under !== null)) followParty(at, under);
+      return;
+    }
+    // A room the lead walked into is where the party is, explored or not; the arrival trigger marks it explored.
+    if (under !== null && under !== currentRoomId.value) void goTo(under, true);
+  },
+  { immediate: true },
+);
 
 // ── What the party sees, and what the map remembers of it (epic #1133) ───────
 // Exploring is the DM's controlling window, so it is the one that writes the memory and the doors. A door opened here

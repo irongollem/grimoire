@@ -383,3 +383,52 @@ describe("Find walls in the picture (#1197)", () => {
     expect(mountOptions({ title: "Tiles", activeTool: "floor", canFindWalls: true }).text()).not.toContain("Find walls in the picture");
   });
 });
+
+describe("outdoor bounds (#1465)", () => {
+  it.each(["wall", "angledWall", "freehandWall"])("%s offers them beside its walls and shows the held one pressed", async (activeTool) => {
+    const wrapper = mountOptions({ activeTool, activeWallKind: "hedge" });
+    expect(button(wrapper, "Hedge").attributes("aria-pressed")).toBe("true");
+    expect(button(wrapper, "Wall").attributes("aria-pressed")).toBe("false");
+    await button(wrapper, "Pier edge").trigger("click");
+    expect(wrapper.emitted("update:activeWallKind")?.[0]).toEqual(["pier"]);
+  });
+
+  it("says which way a cliff falls by how the tool lays it: from the pointer on the grid, from the drawing off it", () => {
+    expect(mountOptions({ activeTool: "wall", activeWallKind: "cliff" }).text()).toContain("far side of the line from your pointer");
+    expect(mountOptions({ activeTool: "angledWall", activeWallKind: "cliff" }).text()).toContain("to the right of the way you draw");
+  });
+
+  it("passes Flip side on from the picked walls", async () => {
+    const wrapper = mountOptions({ activeTool: "select", wallRun: { bones: 1, nodes: 2, doors: 0, kind: "cliff", flippable: true } });
+    await button(wrapper, "Flip side").trigger("click");
+    expect(wrapper.emitted("flipWallRun")).toHaveLength(1);
+  });
+});
+
+describe("the Label slip (#1465)", () => {
+  const label = { text: "Mill Lane", path: [[1, 1], [5, 1]], size: 0.4, players: true };
+
+  it("in a square, keeps the cell's field and writes it", async () => {
+    const wrapper = mountOptions({ activeTool: "annotate", selectedCell: [2, 3], annotationText: "Forge" });
+    await wrapper.get('input[aria-label="Label for cell 2, 3"]').setValue("Smithy");
+    expect(wrapper.emitted("update:annotationText")?.at(-1)).toEqual(["Smithy"]);
+    await button(wrapper, "Along a line").trigger("click");
+    expect(wrapper.emitted("update:labelMode")?.[0]).toEqual(["line"]);
+  });
+
+  it("along a line, the switch edits and files at once, the text files only when the field lets go", async () => {
+    const wrapper = mountOptions({ activeTool: "annotate", labelMode: "line", selectedLineLabel: label });
+    await wrapper.get("input[type=checkbox]").setValue(false);
+    expect(wrapper.emitted("editLineLabel")?.[0]).toEqual([{ players: false }]);
+    expect(wrapper.emitted("commitLineLabel")).toHaveLength(1);
+    const text = wrapper.get('input[aria-label="Label text"]');
+    (text.element as HTMLInputElement).value = "Tan Yard";
+    await text.trigger("input");
+    expect(wrapper.emitted("editLineLabel")?.at(-1)).toEqual([{ text: "Tan Yard" }]);
+    expect(wrapper.emitted("commitLineLabel")).toHaveLength(1);
+    await text.trigger("change");
+    expect(wrapper.emitted("commitLineLabel")).toHaveLength(2);
+    await button(wrapper, "Delete").trigger("click");
+    expect(wrapper.emitted("deleteLineLabel")).toHaveLength(1);
+  });
+});

@@ -24,6 +24,8 @@
   <PaintMapModal
     v-model:look="look"
     v-model:direction="direction"
+    v-model:small-names="smallNames"
+    :maker="maker"
     :open="modalOpen"
     :step="step"
     v-model:chosen="chosen"
@@ -104,6 +106,7 @@ const restoring = ref(false);
 const restoreError = ref<string | null>(null);
 const look = ref<MapPaintLookId>(MAP_PAINT_LOOKS[0].id);
 const direction = ref("");
+const smallNames = ref(true);
 /** No button here starts work while the screen differs from the kept map, or work is under way. */
 const held = computed(() => unkept || !ready || phase.value !== "idle");
 
@@ -129,7 +132,7 @@ watch(
 
 async function paint() {
   if (!(await requireCredits(cost.value))) return;
-  await start(look.value, direction.value);
+  await start(look.value, direction.value, smallNames.value);
   // With a painting in hand the choice is done; a failure stays on it, with the reason.
   if (resultUrl.value) choosing.value = false;
 }

@@ -3,7 +3,7 @@
 // so maps look consistent across reloads. Real WebP assets replace these once
 // the AI generation pipeline ships.
 
-import { BASE_TILE_SIZE, WALL_BAND_PX, type PackCategory } from "../public/lib/packSchema";
+import { BASE_TILE_SIZE, BOUND_BANDS, WALL_BAND_PX, isBoundCategory, type PackCategory } from "../public/lib/packSchema";
 import { drawHazardGlyph, isHazardCategory } from "./hazardPlaceholders";
 import { drawFeatureGlyph, isFeatureCategory } from "./featurePlaceholders";
 
@@ -48,6 +48,10 @@ const STONE_DEFAULTS: Record<string, [number, number, number]> = {
   edgeSluiceH:   [40, 36, 32],
   edgeSluiceV:   [40, 36, 32],
   wallDecal:     [20, 18, 16],
+  boundFence:    [120, 88, 52],
+  boundHedge:    [62, 92, 48],
+  boundCliff:    [104, 94, 80],
+  boundPier:     [98, 74, 50],
   solidBlock:    [55, 50, 45],
   stairsUp:      [95, 85, 70],
   stairsDown:    [70, 62, 52],
@@ -152,6 +156,15 @@ export function getPlaceholderTile(k: PlaceholderKey, palette?: Palette): HTMLCa
     } else {
       ctx.fillRect(offset, 0, thickness, BASE_TILE_SIZE);
     }
+    return finalise(canvas, id);
+  }
+
+  // A bound strip (#1465): a plain band, as deep either side of the line as its art may be.
+  if (isBoundCategory(k.category)) {
+    const { above, below } = BOUND_BANDS[k.category];
+    ctx.clearRect(0, 0, BASE_TILE_SIZE, BASE_TILE_SIZE);
+    ctx.fillStyle = `rgb(${base[0]}, ${base[1]}, ${base[2]})`;
+    ctx.fillRect(0, (0.5 - above) * BASE_TILE_SIZE, BASE_TILE_SIZE, (above + below) * BASE_TILE_SIZE);
     return finalise(canvas, id);
   }
 

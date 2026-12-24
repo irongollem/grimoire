@@ -47,7 +47,7 @@ Choose **Download a picture** in the **Map** menu to export the map as a full-re
 
 ## Export for another VTT
 
-Choose **Export for another VTT (.dd2vtt)** to save the map with its walls, doors and lights in the universal VTT file format that other virtual tabletops (Foundry VTT, Roll20 and similar) can import. It is the reverse of **Bring a map**, which accepts such files.
+Choose **Export for another VTT (.dd2vtt)** to save the map with its walls, doors and lights in the universal VTT file format that other virtual tabletops (Foundry VTT, Roll20 and similar) can import. It is the reverse of **Bring a map**, which accepts such files. Hedges go across as walls. Fences, cliffs and pier edges do not, because the format has no line that stops movement but not sight. Names you have hidden from players are in neither this file nor a downloaded picture.
 
 ## AI Style
 

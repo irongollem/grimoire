@@ -318,7 +318,7 @@ describe("drawZonesPass", () => {
 describe("drawLitWayPass", () => {
   it("draws a heavier gold bar over the way, and nothing for a way with no edge on the plan", () => {
     const placed = createRecordingCtx();
-    const way = { edge_key: "0,0:N", segment: null, door_kind: "door" as const, starts_locked: false, is_secret: false, to_location_id: "room-b" };
+    const way = { edge_key: "0,0:N", segment: null, door_kind: "door" as const, starts_locked: false, is_secret: false, to_location_id: "room-b", leads_out: false };
     drawLitWayPass(placed.ctx, GEOMETRY, way, identityPointToCanvas);
     expect(placed.calls).toContain("strokeStyle=rgba(234, 179, 8, 1)");
     expect(placed.calls).toContain("stroke()");
@@ -337,7 +337,7 @@ describe("drawWaysPass", () => {
     drawWaysPass(
       ctx,
       GEOMETRY,
-      [{ edge_key: "0,0:N", segment: null, door_kind: "door", starts_locked: false, is_secret: false, to_location_id: "room-b" }],
+      [{ edge_key: "0,0:N", segment: null, door_kind: "door", starts_locked: false, is_secret: false, to_location_id: "room-b", leads_out: false }],
       identityPointToCanvas,
     );
     expect(calls).toContain("strokeStyle=#e7d9bd");
@@ -351,7 +351,7 @@ describe("drawWaysPass", () => {
     drawWaysPass(
       ctx,
       GEOMETRY,
-      [{ edge_key: "0,0:N", segment: null, door_kind: "arch", starts_locked: true, is_secret: true, to_location_id: "room-b" }],
+      [{ edge_key: "0,0:N", segment: null, door_kind: "arch", starts_locked: true, is_secret: true, to_location_id: "room-b", leads_out: false }],
       identityPointToCanvas,
     );
     expect(calls).toContain("strokeStyle=#a78bfa");
@@ -363,7 +363,7 @@ describe("drawWaysPass", () => {
     drawWaysPass(
       locked.ctx,
       GEOMETRY,
-      [{ edge_key: "0,0:N", segment: null, door_kind: "door", starts_locked: true, is_secret: false, to_location_id: "room-b" }],
+      [{ edge_key: "0,0:N", segment: null, door_kind: "door", starts_locked: true, is_secret: false, to_location_id: "room-b", leads_out: false }],
       identityPointToCanvas,
     );
     expect(locked.calls).toContain("strokeStyle=#fbbf24");
@@ -371,7 +371,7 @@ describe("drawWaysPass", () => {
     drawWaysPass(
       arch.ctx,
       GEOMETRY,
-      [{ edge_key: "0,0:N", segment: null, door_kind: "arch", starts_locked: false, is_secret: false, to_location_id: "room-b" }],
+      [{ edge_key: "0,0:N", segment: null, door_kind: "arch", starts_locked: false, is_secret: false, to_location_id: "room-b", leads_out: false }],
       identityPointToCanvas,
     );
     expect(arch.calls).toContain("strokeStyle=#6b5c47");
@@ -382,7 +382,7 @@ describe("drawWaysPass", () => {
     drawWaysPass(
       ctx,
       { ...GEOMETRY, calibration: { ...CALIBRATION, cells_per_image_width: 0 } },
-      [{ edge_key: "0,0:N", segment: null, door_kind: "door", starts_locked: false, is_secret: false, to_location_id: "room-b" }],
+      [{ edge_key: "0,0:N", segment: null, door_kind: "door", starts_locked: false, is_secret: false, to_location_id: "room-b", leads_out: false }],
       identityPointToCanvas,
     );
     expect(calls).toHaveLength(0);
@@ -407,7 +407,7 @@ describe("drawWaysPass", () => {
           door_kind: "door",
           starts_locked: false,
           is_secret: false,
-          to_location_id: "room-b",
+          to_location_id: "room-b", leads_out: false,
         },
       ],
       identityPointToCanvas,
@@ -421,7 +421,7 @@ describe("drawWaysPass", () => {
     drawWaysPass(
       ctx,
       GEOMETRY,
-      [{ edge_key: "6f1c2d3e-0000-4000-8000-000000000001", segment: null, door_kind: "door", starts_locked: false, is_secret: false, to_location_id: "room-b" }],
+      [{ edge_key: "6f1c2d3e-0000-4000-8000-000000000001", segment: null, door_kind: "door", starts_locked: false, is_secret: false, to_location_id: "room-b", leads_out: false }],
       identityPointToCanvas,
     );
     expect(calls).toHaveLength(0);
@@ -432,7 +432,7 @@ describe("drawWaysPass", () => {
     drawWaysPass(
       ctx,
       GEOMETRY,
-      [{ edge_key: null, segment: null, door_kind: "door", starts_locked: false, is_secret: false, to_location_id: "room-b" }],
+      [{ edge_key: null, segment: null, door_kind: "door", starts_locked: false, is_secret: false, to_location_id: "room-b", leads_out: false }],
       identityPointToCanvas,
     );
     expect(calls).toHaveLength(0);
@@ -443,7 +443,7 @@ describe("drawWaysPass", () => {
     drawWaysPass(
       ctx,
       GEOMETRY,
-      [{ edge_key: "0,0:N", segment: null, door_kind: "door", starts_locked: false, is_secret: false, to_location_id: null }],
+      [{ edge_key: "0,0:N", segment: null, door_kind: "door", starts_locked: false, is_secret: false, to_location_id: null, leads_out: false }],
       identityPointToCanvas,
     );
     expect(calls).toContain("strokeStyle=#e7d9bd");

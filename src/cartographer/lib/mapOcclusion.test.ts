@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { emptyLayers } from "@/types/dungeonMap.types";
+import { emptyLayers, type EdgeSegType } from "@/types/dungeonMap.types";
+import { reachable } from "@/rules/fight/terrain/reach";
+import { DEFAULT_RULESET } from "@/types/ruleset.types";
 import { collectOcclusion, latticeOcclusionSegment } from "./mapOcclusion";
 import { setGroundWalls } from "./groundRegions";
 import { brushDisc } from "@/cartographer/test/brushDisc";
@@ -117,5 +119,33 @@ describe("collectOcclusion follows a curved wall (#1125, curved walls)", () => {
     layers.walls.d = { ...REF, type: "doorClosed", a: [4, 4], b: [4, 6] };
     const { doors } = collectOcclusion(layers, 0, 0);
     expect(doors).toEqual([{ id: "d", a: [4, 4], b: [4, 6], open: false }]);
+  });
+});
+
+describe("what a bound stops (#1465)", () => {
+  /** A line down the whole of a two-row strip, between (0,y) and (1,y): the only way across is through it. */
+  function across(type: EdgeSegType) {
+    const layers = emptyLayers();
+    putWall(layers, 1, 0, "W", { ...REF, type });
+    putWall(layers, 1, 1, "W", { ...REF, type });
+    const occ = occluders(collectOcclusion(layers, 0, 0));
+    const reach = reachable({
+      mover: { anchor: { x: 0, y: 0 }, footprint: 1, size: "medium" },
+      budgetFeet: 30,
+      terrain: { difficult: new Set(), blocking: occ.blocking, solid: new Set(), bounds: { minX: 0, minY: 0, maxX: 2, maxY: 1 } },
+      others: [],
+      ruleset: DEFAULT_RULESET,
+    });
+    return { walks: reach.cells.has("1,0"), sees: clearLine(occ, 0.5, 0.5, 1.5, 0.5) };
+  }
+
+  // Each row is the rule of design section 0: a fence and a cliff stop a walk and not sight, a hedge both, a pier edge neither.
+  it.each([
+    ["fence", false, true],
+    ["hedge", false, false],
+    ["cliff", false, true],
+    ["pier", true, true],
+  ] as const)("a %s: walks through %s, sees through %s", (type, walks, sees) => {
+    expect(across(type)).toEqual({ walks, sees });
   });
 });

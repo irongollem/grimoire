@@ -4,16 +4,21 @@
 // with every tile-art redraw taken out. Both are in the source Drawing's own cell space, which is the styled
 // picture's: `styledPictureCalibration` carries the Drawing's `origin_cell_x/y`, so map cells do not move.
 
+import { EDGE_RULES } from "@/cartographer/public/lib/edgeRules";
 import { buildMapLive, type MapLiveSource } from "@/cartographer/lib/mapLive";
 import type { DressingCatalog } from "@/cartographer/lib/dressing";
 import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
-import { emptyLayers, type DungeonMap, type DungeonMapInsert, type DungeonMapLayers, type WallEdge } from "@/types/dungeonMap.types";
+import { emptyLayers, type DungeonMap, type DungeonMapInsert, type DungeonMapLayers } from "@/types/dungeonMap.types";
 import type { MapLive } from "@/types/mapLive.types";
 import type { GridCalibration } from "@/types/location.types";
 import { resolveOriginCell } from "@/lib/locations/gridCalibration";
 
-/** The edges that stop sight or light (the same types `collectOcclusion` reads); a window or grate blocks nothing. */
-const OCCLUDING_EDGES: ReadonlySet<WallEdge["type"]> = new Set(["wall", "sluice", "doorClosed", "doorOpen"]);
+/** The edges that stop sight or a step (the same ones `collectOcclusion` reads), doors included; a grate is neither. */
+const OCCLUDING_EDGES: ReadonlySet<string> = new Set([
+  "doorClosed",
+  "doorOpen",
+  ...Object.entries(EDGE_RULES).filter(([, rule]) => rule.walk || rule.sight).map(([type]) => type),
+]);
 
 /**
  * The layers of the Drawing a styled site stays linked to: every wall and door of the source with `visible: false`

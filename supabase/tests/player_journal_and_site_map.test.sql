@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(24);
 
 select has_function('public', 'get_player_visible_site_state', array['uuid', 'uuid'],
   'the inside of a site reaches players through a dedicated projection');
@@ -210,6 +210,67 @@ select throws_ok(
   'a player cannot use the play-as argument to read as somebody else (#1292 2c decision 2: refused, was an empty answer)'
 );
 
+-- ── #1468: a way out tells a player nothing new ─────────────────────────────
+
 reset role;
+insert into public.location_doors (id, user_id, from_location_id, leads_out, is_secret, edge_key) values
+  ('79800000-0000-4000-8000-000000000070', '79800000-0000-4000-8000-000000000001', '79800000-0000-4000-8000-000000000051', true, false, '0,0:N'),
+  ('79800000-0000-4000-8000-000000000071', '79800000-0000-4000-8000-000000000001', '79800000-0000-4000-8000-000000000051', true, true, '0,1:N'),
+  ('79800000-0000-4000-8000-000000000072', '79800000-0000-4000-8000-000000000001', '79800000-0000-4000-8000-000000000052', true, false, '5,5:N');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"79800000-0000-4000-8000-000000000002","role":"authenticated"}', true);
+
+select results_eq(
+  $$select w->>'edge_key', w->>'to_space_id'
+      from jsonb_array_elements((public.get_player_visible_site_state('79800000-0000-4000-8000-000000000050'))->'ways') w$$,
+  $$values ('0,0:N', null::text)$$,
+  'a player gets the open way out of the explored room only: not the secret one, not the unexplored room''s'
+);
+
+select ok(
+  position('Caldron Caves' in (public.get_player_visible_site_state('79800000-0000-4000-8000-000000000050'))::text) = 0,
+  'and no word of the place it leads out into'
+);
+
+reset role;
+insert into public.location_state_events (user_id, location_id, door_id, fact, value) values
+  ('79800000-0000-4000-8000-000000000001', '79800000-0000-4000-8000-000000000050', '79800000-0000-4000-8000-000000000071', 'found', true);
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"79800000-0000-4000-8000-000000000002","role":"authenticated"}', true);
+
+select is(
+  jsonb_array_length((public.get_player_visible_site_state('79800000-0000-4000-8000-000000000050'))->'ways'),
+  2,
+  'the secret way out appears once found'
+);
+
+select is(
+  (select count(*)::integer from public.location_doors),
+  0,
+  'and the player still cannot read the ways table itself'
+);
+
+reset role;
+-- ── A moved room's door facts move with it ──────────────────────────────────
+reset role;
+insert into public.locations (id, user_id, campaign_id, name, location_type, map_url, is_map_shared, audience, audience_members) values
+  ('79800000-0000-4000-8000-000000000080', '79800000-0000-4000-8000-000000000001', '79800000-0000-4000-8000-000000000010', 'Upper Caves', 'dungeon', 'https://example.invalid/map2.webp', true, 'members', array['79800000-0000-4000-8000-000000000020']::uuid[]);
+update public.locations set parent_id = '79800000-0000-4000-8000-000000000080' where id = '79800000-0000-4000-8000-000000000051';
+update public.location_map_regions set site_location_id = '79800000-0000-4000-8000-000000000080' where id = '79800000-0000-4000-8000-000000000060';
+insert into public.location_state_events (user_id, location_id, door_id, fact, value) values
+  ('79800000-0000-4000-8000-000000000001', '79800000-0000-4000-8000-000000000080', '79800000-0000-4000-8000-000000000071', 'found', true);
+select is(
+  (select count(*)::integer from public.location_state where door_id = '79800000-0000-4000-8000-000000000071' and fact = 'found'),
+  1,
+  'a door found before and after its room moved has one state, not one per site'
+);
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"79800000-0000-4000-8000-000000000002","role":"authenticated"}', true);
+select is(
+  jsonb_array_length((public.get_player_visible_site_state('79800000-0000-4000-8000-000000000080'))->'ways'),
+  2,
+  'and the player can still read the site the room moved to'
+);
+
 select * from finish();
 rollback;

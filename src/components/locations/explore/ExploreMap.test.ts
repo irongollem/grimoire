@@ -234,6 +234,20 @@ describe("ExploreMap", () => {
     });
   });
 
+  // #1465 bug: a player's own token walking through a fence, because reach was handed the sight segments.
+  it("refuses a player a walk across a fence", () => {
+    const fence = Array.from({ length: 30 }, (_, y) => ({ id: `3,${y}:W`, a: [3, y], b: [3, y + 1] }));
+    const live = { walls: [], barriers: fence, doors: [], solid: [], lights: [], darkness: "daylight" };
+    const w = mount(ExploreMap, {
+      props: { surface: { ...surface, live } as unknown as BattleSurface, tokens: [hero("a", 2, 2)], rooms: [], enteringCells: [], asPlayer: true },
+      global: { stubs: { BattleMapStack: true, PlayMovePath: true, ExploreRoomLayer: true, BattleMapTokenLayer: TokenLayerStub } },
+    });
+    dragToken("p-a", { x: 5, y: 2 });
+    expect(w.emitted("move")).toBeUndefined();
+    dragToken("p-a", { x: 1, y: 2 });
+    expect(w.emitted("move")).toEqual([[{ a: { x: 1, y: 2 } }]]);
+  });
+
   // The Hollow Clearing bug: unplaced tokens went to the token layer, which stacks them in a strip along row 0.
   it("never hands an unplaced character to the token layer", () => {
     const w = mountMap([], "p-a", [hero("a", 2, 2), unplaced("b")]);

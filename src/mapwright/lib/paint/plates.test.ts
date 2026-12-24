@@ -17,14 +17,21 @@ const inputs: PlateInputs = {
 
 beforeEach(() => {
   ink.dispose.mockClear();
-  ink.renderLand.mockReset().mockImplementation(async (job: { plate?: string }) => ({ png: new Blob([job.plate ?? "whole"]), printed: [job.plate ?? "whole"] }));
+  ink.renderLand.mockReset().mockImplementation(async (job: { plate?: string }) => ({
+    png: new Blob([job.plate ?? "whole"]),
+    printed: [job.plate ?? "whole"],
+    ...(job.plate === "lettering" && { left: ["Ford End"], light: { passes: 4 } }),
+  }));
 });
 
 describe("the plates", () => {
   it("draws both halves of today's kept view and reports what the lettering prints", async () => {
     // Bugs: the year looked at painted; a hidden child named; the bare plate's empty list kept as `printed`.
-    const plates = await renderPlates(inputs);
+    const plates = await renderPlates(inputs, false);
     expect(plates.printed).toEqual(["lettering"]);
+    // Bug: the DM's "no village names" lost on the way to the plate, or what it left off not reported.
+    expect(plates.left).toEqual(["Ford End"]);
+    expect(ink.renderLand.mock.calls[1][0]).toMatchObject({ plate: "lettering", smallNames: false });
     expect(await plates.bare.text()).toBe("bare");
     const [job] = ink.renderLand.mock.calls[0];
     expect(job).toMatchObject({ output: "png", view: inputs.view, recipe: { growth: 1 }, options: { unlettered: ["Ford"], pins: [], labels: true } });
@@ -38,7 +45,7 @@ describe("the plates", () => {
 
   it("stops its worker when a drawing fails", async () => {
     ink.renderLand.mockRejectedValue(new Error("no"));
-    await expect(renderPlates(inputs)).rejects.toThrow("no");
+    await expect(renderPlates(inputs, true)).rejects.toThrow("no");
     expect(ink.dispose).toHaveBeenCalledTimes(1);
   });
 });

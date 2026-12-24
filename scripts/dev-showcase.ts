@@ -519,7 +519,7 @@ async function main(): Promise<void> {
   let chapelId = siteId;
   if (values["no-publish"] !== true) {
     await publishThroughApp({ dbUrl: ctx.stack.DB_URL, campaignId: ctx.campaignId, app, mapId, siteId });
-    // The local library may lack the "water" tile pack (dev:library does not pull tile packs): the map then has no flowing water.
+    // The local library may lack the "water" tile pack (run `npm run dev:library`): the map then has no flowing water.
     if (values["no-water-check"] !== true) assertSnapshotIsLive(ctx, siteId);
     const rooms = await finishPlan(ctx, siteId);
     chapelId = rooms.get(CHAPEL) ?? siteId;

@@ -91,7 +91,7 @@ export function onCliffFace(cliffs: readonly Cliff[]): (x: number, y: number) =>
 }
 
 /** Above the water level and in no river, lake or sea as drawn: the height grid alone is too coarse for a river. */
-function dryIn(town: DrawInput["town"]): (p: Point) => boolean {
+export function dryIn(town: DrawInput["town"]): (p: Point) => boolean {
   const inWater = insideAny(town.water.map((body) => body.area));
   return (p) => gridAt(town.ground.height, p[0], p[1]) >= 0 && !inWater(p);
 }

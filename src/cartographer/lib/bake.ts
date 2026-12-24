@@ -11,6 +11,7 @@
 import { canvasMeasure, fitLabel, labelFont, labelRoom, LABEL_SMALLEST } from "./annotationFit";
 import { BASE_TILE_SIZE, type PackCategory } from "../public/lib/packSchema";
 import { drawMapContent, offscreenMakeCanvas } from "./drawMap";
+import { isShownToPlayers, paintLineLabels } from "./lineLabel";
 import type { MapPass } from "../public/lib/drawFrame";
 import { fitStyleInputCanvas, type AspectPadGeometry, type StyleImageProvider } from "../public/lib/styleFit";
 import type { TilePackRuntime } from "./packLoader";
@@ -151,6 +152,11 @@ function paintedExtent(map: DungeonMap, dressing: DressingCatalog, cover: CellBo
     include(x0, y0, Math.max(Math.ceil(Math.max(w.a[0], w.b[0])) - 1, x0), Math.max(Math.ceil(Math.max(w.a[1], w.b[1])) - 1, y0));
   }
   for (const l of Object.values(layers.lights)) include(Math.floor(l.x), Math.floor(l.y));
+  // Only a label the players are shown: a hidden one must not move the picture's edge or its origin (#1465).
+  for (const label of Object.values(layers.labels)) {
+    if (!isShownToPlayers(label)) continue;
+    for (const [x, y] of label.path) include(Math.floor(x), Math.floor(y));
+  }
   if (cover) include(cover.minX, cover.minY, cover.maxX, cover.maxY);
   return { minX, minY, maxX, maxY };
 }
@@ -227,6 +233,8 @@ function renderToCanvas(
     ctx.fillStyle = "rgba(255,240,180,0.95)";
     ctx.fillText(ann.text, px + ts / 2, py + ts / 2, labelRoom(ts));
   }
+  // Every baked picture may reach a player, so this audience is not an option.
+  paintLineLabels(ctx, layers.labels, ([x, y]) => [dx(x), dy(y)], ts, "players", { x0: 0, y0: 0, x1: cols * ts, y1: rows * ts });
 
   return canvas;
 }

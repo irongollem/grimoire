@@ -195,10 +195,22 @@ describe("PaintFinish", () => {
     words.dispatchEvent(new Event("input"));
     button("Paint · 12 credits")!.click();
     await flushPromises();
-    expect(env.paint.start).toHaveBeenCalledWith("watercolour", "first frost");
+    expect(env.paint.start).toHaveBeenCalledWith("watercolour", "first frost", true);
     (env.paint.phase as Ref<string>).value = "painting";
     await flushPromises();
     expect(document.body.querySelector("textarea")).toBeNull();
+  });
+
+  // Bug: the box unticked and the painting lettered with the streets all the same.
+  it("paints without the street names once unticked", async () => {
+    env.query = { paint: "1" };
+    await mounted();
+    const box = [...document.body.querySelectorAll("label")].find((l) => l.textContent?.trim() === "Street names")!.querySelector("input")!;
+    expect(box.checked).toBe(true);
+    box.click();
+    button("Paint")!.click();
+    await flushPromises();
+    expect(env.paint.start).toHaveBeenCalledWith("painted", "", false);
   });
 
   // Bug: two paintings in different looks were told apart only by their order.

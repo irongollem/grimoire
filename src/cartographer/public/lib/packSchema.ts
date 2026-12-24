@@ -24,8 +24,14 @@ export interface OptionalCategoryDef {
 
 export type CategoryDef = RandomCategoryDef | DirectionalCategoryDef | OptionalCategoryDef;
 
+/**
+ * The manifest versions an uploaded pack may declare. 5 only added optional categories (the bounds, #1465), so a
+ * complete 4 pack is still whole. Read by the browser's check and by the server's.
+ */
+export const UPLOAD_SCHEMA_VERSIONS: readonly number[] = [4, 5];
+
 export const TILE_PACK_SCHEMA = {
-  version: 4,
+  version: 5,
   categories: {
     // Schema v4: 64 so a continuous floor can be cut 8x8 (manifest `continuous`).
     floor:          { kind: "random",      min: 8,  max: 64 },
@@ -52,6 +58,12 @@ export const TILE_PACK_SCHEMA = {
     edgeSluiceH:    { kind: "optional",    min: 0,  max: 3  },
     edgeSluiceV:    { kind: "optional",    min: 0,  max: 3  },
     wallDecal:      { kind: "optional",    min: 0,  max: 8  },
+    // Schema v5 (#1465): outdoor bounds. One strip per variant, painted horizontal and turned by the renderer to any
+    // direction, so there are no V categories. Rows each one may paint: `BOUND_BANDS`.
+    boundFence:     { kind: "optional",    min: 0,  max: 4  },
+    boundHedge:     { kind: "optional",    min: 0,  max: 4  },
+    boundCliff:     { kind: "optional",    min: 0,  max: 4  },
+    boundPier:      { kind: "optional",    min: 0,  max: 4  },
     rubble:         { kind: "optional",    min: 0,  max: 4  },
     debris:         { kind: "optional",    min: 0,  max: 4  },
     objectChest:    { kind: "optional",    min: 0,  max: 4  },
@@ -122,11 +134,28 @@ export const REQUIRED_CATEGORIES: readonly PackCategory[] = REQUIRED_CATEGORIES_
 export const BASE_TILE_SIZE = 128;
 
 /**
+ * How far each bound strip (#1465) reaches either side of its line, in cells. The line is the tile's centre row; a
+ * cliff's face and a pier's posts hang below it. One table for the painter, the placeholder and the authoring templates.
+ */
+export const BOUND_BANDS = {
+  boundFence: { above: 0.125, below: 0.125 },
+  boundHedge: { above: 0.25, below: 0.25 },
+  boundCliff: { above: 0.125, below: 0.375 },
+  boundPier: { above: 0.0625, below: 0.25 },
+} as const satisfies Partial<Record<PackCategory, { above: number; below: number }>>;
+
+export type BoundCategory = keyof typeof BOUND_BANDS;
+
+export function isBoundCategory(category: PackCategory): category is BoundCategory {
+  return Object.hasOwn(BOUND_BANDS, category);
+}
+
+/**
  * Whether a category lies on the floor rather than standing up from it.
  *
  * Flat things (heaps, nests, rubble, trap and feature glyphs) get ambient
  * occlusion only: an offset cast shadow makes a flat thing look lifted off the
- * floor (#1065 decision 3). Everything that stands (objects, walls, curbs) casts.
+ * floor (#1065 decision 3). Everything that stands (objects, walls) casts.
  */
 export function isFlatCategory(category: PackCategory): boolean {
   return (

@@ -21,6 +21,7 @@ import type { useDressingTool } from "@/cartographer/composables/useDressingTool
 import type { useAngledWallTool } from "@/cartographer/composables/useAngledWallTool";
 import type { useFreehandWallTool } from "@/cartographer/composables/useFreehandWallTool";
 import type { PictureWallFinder } from "@/cartographer/composables/usePictureWallFinder";
+import type { useLineLabelTool } from "@/cartographer/composables/useLineLabelTool";
 import type { useLightTool } from "@/cartographer/composables/useLightTool";
 import type { usePlanCanvasTools } from "@/cartographer/composables/usePlanCanvasTools";
 import type { useGroundRegionEdit } from "./useGroundRegionEdit";
@@ -50,6 +51,8 @@ export function useEditorRender(inputs: {
   angledTool: ReturnType<typeof useAngledWallTool>;
   freehandTool: ReturnType<typeof useFreehandWallTool>;
   lightTool: ReturnType<typeof useLightTool>;
+  lineLabelTool: ReturnType<typeof useLineLabelTool>;
+  lineLabelling: () => boolean;
   wallFinder: PictureWallFinder;
   selectTool: ReturnType<typeof useSelectTool>;
   wallNodes: ReturnType<typeof useGroundRegionEdit>["controller"];
@@ -58,7 +61,7 @@ export function useEditorRender(inputs: {
 }) {
   const {
     opts, zoom, viewportOffset, canvasBox, hoverCell, hoverPoint, hoveredEdge, altHeld, previewCells, shownLayers, geometry, brush,
-    dressingTool, angledTool, freehandTool, lightTool, wallFinder, selectTool, wallNodes, planTools, isPlanLayerActive,
+    dressingTool, angledTool, freehandTool, lightTool, lineLabelTool, lineLabelling, wallFinder, selectTool, wallNodes, planTools, isPlanLayerActive,
   } = inputs;
   const {
     canvasEl, layers, metadata, editRevision, currentPackId, darkness, packRuntime, loadedRuntimes, dressing, placeItem,
@@ -142,6 +145,7 @@ export function useEditorRender(inputs: {
       editorMarks: {
         brushStroke: brush.footprint() && !brush.result.value ? { path: brush.footprint()!, erase: brush.erase() } : null,
         wallRun: activeTool.value === "angledWall" ? { points: angledTool.run.value, hover: angledTool.hover.value } : null,
+        labelLine: lineLabelling() ? labelLineMarks() : null,
         freehandStroke: activeTool.value === "freehandWall" && freehandTool.stroke.value.length > 1 ? freehandTool.stroke.value : null,
         wallProposals: wallFinder.active.value ? wallFinder.proposals.value : null,
         selectedWallId: angledTool.selectedId.value,
@@ -197,6 +201,14 @@ export function useEditorRender(inputs: {
     }
   }
 
+  /** The line being drawn for a name, or else the picked name's line and its points. */
+  function labelLineMarks(): { points: [number, number][]; hover: [number, number] | null } | null {
+    if (lineLabelTool.run.value.length > 0) return { points: lineLabelTool.run.value, hover: lineLabelTool.hover.value };
+    const id = lineLabelTool.selectedId.value;
+    const label = id ? layers.value.labels[id] : undefined;
+    return label ? { points: label.path, hover: null } : null;
+  }
+
   /** The picked wall run as the canvas draws it: bones and nodes of the run, the landing point of a drag. */
   function wallNodeMarks(): WallNodeMarks {
     const { runs, nodes } = wallNodes.selection.value;
@@ -235,7 +247,7 @@ export function useEditorRender(inputs: {
     [
       zoom, viewportOffset, layers, loadedRuntimes, dressing, currentPackId, darkness, hoverCell, hoverPoint, brushRadius, altHeld, hoveredEdge, activeTool,
       previewCells, metadata, selectedCell, cellGlyphs,
-      dressingTool.hover, placeItem, placeRotation, selectedDressingId, angledTool.run, angledTool.hover, freehandTool.stroke, angledTool.selectedId, lightTool.hover, lightTool.selectedId, lightDraft, gridAlpha, wallFinder.active, wallFinder.proposals,
+      dressingTool.hover, placeItem, placeRotation, selectedDressingId, angledTool.run, angledTool.hover, lineLabelTool.run, lineLabelTool.hover, lineLabelTool.selectedId, lineLabelling, freehandTool.stroke, angledTool.selectedId, lightTool.hover, lightTool.selectedId, lightDraft, gridAlpha, wallFinder.active, wallFinder.proposals,
       shownLayers, wallNodes.selection, wallNodes.focus, wallNodes.hoverNode, wallNodes.snap, selectTool.marquee, selectTool.multiProps, selectTool.multiLights, selectTool.multiObjects, ...extraRenderDeps, ...planRenderDeps,
     ],
     () => scheduleRender(),

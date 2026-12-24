@@ -9,6 +9,7 @@ import { cutTown, type CutAnswer } from "@/mapwright/lib/cut/cutTown";
 import type { CutFrame } from "@/mapwright/lib/cut/frame";
 import { createFontLoader } from "@/mapwright/lib/ink/fontFiles";
 import { cssFont } from "@/mapwright/lib/ink/raster";
+import { nameLight, platedScene, type NameLight } from "@/mapwright/lib/ink/nameLight";
 import { renderScene, type CanvasLike, type LayerCache, type MakeCanvas, type Plate, type RenderCtx } from "@/mapwright/lib/ink/render";
 import { buildScene } from "@/mapwright/lib/ink/scene";
 import { HAND_SPECS } from "@/mapwright/lib/ink/hands";
@@ -56,6 +57,8 @@ export interface TownRenderJob {
   output: "bitmap" | "png" | "closeup" | "lock" | "hit" | "cut" | "landmarks" | "names";
   /** With "png" only: one half of the picture instead of the whole of it, on layers of its own. */
   plate?: Plate;
+  /** With the lettering plate only: false leaves the street names off it. */
+  smallNames?: boolean;
   lock?: { id: string; ring: Point[] };
   hit?: { point: Point; slopMetres: number };
   cut?: CutFrame;
@@ -99,6 +102,9 @@ export interface RenderResult {
   dropped: string[];
   /** The names lettered on the picture (`InkScene.printed`); empty for a job that draws none. */
   printed: string[];
+  /** A lettering plate's: the names `smallNames` took off it, and how to light the painting under the rest. */
+  left?: string[];
+  light?: NameLight;
   counts: InkScene["counts"];
   notes: TownNote[];
   /** The water on the sheet, one set of closed rings a body, so the screen can tell where a bridge may stand. */
@@ -267,6 +273,7 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
                 cause: options.cause,
                 scars: options.scars,
                 unlettered: options.unlettered,
+                cliffs: [...cliffEdges(recipe.strokes), ...model.crags],
               }),
             }
           : job.output === "landmarks"
@@ -337,9 +344,12 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
     try {
       // The lettering plate composes neither kept layer, so neither is built.
       const whole = plate !== "lettering";
-      const drawnScene = scene({ base: whole && !layers.base, ink: whole && !layers.ink });
+      const laid = scene({ base: whole && !layers.base, ink: whole && !layers.ink });
+      const lettered = plate === "lettering" ? platedScene(laid, job.smallNames ?? true) : null;
+      const drawnScene = lettered?.scene ?? laid;
       onPhase?.("scene");
       const picture = renderScene(drawnScene, layers, env.makeCanvas, ratio, onPhase, plate);
+      const light = lettered ? await nameLight(drawnScene, "town", ratio, env) : undefined;
       if (!aside) keys = next;
       const souls = populationAt(model, t);
       const made = job.output === "png" ? { png: await env.toPng(picture) } : { bitmap: await env.toBitmap(picture) };
@@ -356,6 +366,7 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
         band: bandOf(souls),
         dropped: drawnScene.dropped,
         printed: drawnScene.printed,
+        ...(lettered && { left: lettered.left, light }),
         counts: drawnScene.counts,
         notes: model.notes,
         water: model.water.map((body) => body.area),

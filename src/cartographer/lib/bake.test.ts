@@ -13,6 +13,8 @@ const drawn = vi.hoisted(() => ({
   pass: undefined as string | undefined,
   // The encoded size of a canvas, so a test can push one image over the upload cap.
   bytes: (_pixels: number, _quality: number, _pass?: string): number => 0,
+  /** Every string lettered on a bake, in order. */
+  letters: [] as string[],
 }));
 vi.mock("./drawMap", () => ({
   drawMapContent: (input: { origin: { x: number; y: number }; tilePx: number; pass?: string }) => {
@@ -33,7 +35,11 @@ vi.stubGlobal(
   class {
     constructor(public width: number, public height: number) {}
     getContext() {
-      return { fillRect() {}, fillText() {} };
+      return {
+        fillRect() {}, save() {}, restore() {}, translate() {}, rotate() {},
+        measureText: (text: string) => ({ width: text.length * 10 }),
+        fillText(text: string) { drawn.letters.push(text); },
+      };
     }
   },
 );
@@ -51,7 +57,7 @@ function emptyMap(): DungeonMap {
     campaign_id: null,
     name: "Test",
     description: null,
-    layers: { ground: {}, floor: {}, solidBlock: {}, terrain: {}, object: {}, annotation: {}, dressing: {}, walls: {}, lights: {} },
+    layers: { ground: {}, floor: {}, solidBlock: {}, terrain: {}, object: {}, annotation: {}, dressing: {}, walls: {}, lights: {}, labels: {} },
     metadata: {},
     default_pack_id: null,
     darkness: "daylight",
@@ -253,5 +259,35 @@ describe("computeBakedDimensions with Dressing (#1062)", () => {
     const map = emptyMap();
     map.layers.dressing.a = { prop_id: "gone", x: 2, y: 2, rotation: 0, z: 0 };
     expect(computeBakedDimensions(map, none, 0)).toEqual({ cols: 1, rows: 1, originCellX: 2, originCellY: 2 });
+  });
+});
+
+describe("a label hidden from the players (#1465)", () => {
+  const floor = { floor: { pack_id: "p", pack_version: 1, variant: 0 } };
+  function labelled(labels: DungeonMap["layers"]["labels"]): DungeonMap {
+    const map = emptyMap();
+    map.layers.floor["0,0"] = floor;
+    map.layers.labels = labels;
+    return map;
+  }
+
+  it("is lettered on no baked picture, while the shown one is", async () => {
+    const map = labelled({
+      hidden: { text: "SECRET", path: [[0, 0], [6, 0]], size: 0.4, players: false },
+      shown: { text: "Market", path: [[0, 2], [6, 2]], size: 0.4, players: true },
+    });
+    drawn.letters.length = 0;
+    drawn.bytes = () => 0;
+    await bakeMap(map, new Map(), none);
+    // Two passes of letters, the dark copy and the pale one, of the shown name only.
+    expect(drawn.letters.join("")).toBe("MarketMarket");
+  });
+
+  it("changes neither the picture's size nor its origin, and a shown one does", () => {
+    const at = (players: boolean) =>
+      computeBakedDimensions(labelled({ far: { text: "x", path: [[-4, 0], [9.5, 5]], size: 0.4, players } }), none, 0);
+    expect(at(false)).toEqual({ cols: 1, rows: 1, originCellX: 0, originCellY: 0 });
+    // x from -4 to cell floor(9.5)=9 is 14 columns, y from 0 to 5 is 6 rows.
+    expect(at(true)).toEqual({ cols: 14, rows: 6, originCellX: -4, originCellY: 0 });
   });
 });

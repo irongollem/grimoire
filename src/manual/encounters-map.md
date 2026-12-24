@@ -16,7 +16,7 @@ The map is part of the Play screen, the one screen that runs a fight. It fills t
 | **Battle surface** | Whichever map actually gets drawn: the location's own uploaded image, or (for a room with none of its own) its site's published Atlas plan, focused on that room. |
 | **Calibration** | The 5-ft grid scale a map needs before it can be used here at all. Set from the location (own map) or from the Cartographer (a site plan). |
 | **Map memory** | What the party has seen or you have revealed on this map. It belongs to the map, not the fight, so it carries from exploring into every fight there and back. Hide all clears it. |
-| **Sight** | What the party's characters can see right now: in light or within their darkvision, with a clear line (walls and closed doors stop it). Sight lifts the fog by itself. |
+| **Sight** | What the party's characters can see right now: in light or within their darkvision, with a clear line (walls, hedges and closed doors stop it; fences and cliffs do not). Sight lifts the fog by itself. |
 | **Focus room** | When the battle surface is a site plan, the one room the fight is set in. You see it outlined and labelled "Fight here"; your players never see that. |
 
 ## Getting to a usable battle map
@@ -84,7 +84,7 @@ The fog belongs to the map, so starting a fight does not wipe it: whatever the p
 
 **Doors stay as you left them.** Click a door on the map to open or shut it, with any tool, in a fight or while exploring. A door you open stays open when the fight ends and the party walks on, and players see through it on every screen.
 
-Sight uses each character's real senses: darkvision from their species and their Senses field. A character standing in complete darkness without darkvision sees nothing and reveals nothing; on a map with no lights drawn, daylight is assumed and only walls and closed doors limit sight.
+Sight uses each character's real senses: darkvision from their species and their Senses field. A character standing in complete darkness without darkvision sees nothing and reveals nothing; on a map with no lights drawn, daylight is assumed and only walls, hedges and closed doors limit sight.
 
 In **Remembered** mode (the default) squares the party has seen stay revealed, shaded a little where nobody can see them right now. In **Strict** mode only what they see now shows, plus what you reveal by hand. Both are set in Campaign Settings (see [Campaign Settings](#campaign-settings)).
 

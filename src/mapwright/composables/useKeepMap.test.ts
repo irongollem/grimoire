@@ -496,7 +496,7 @@ describe("useKeepMap", () => {
     expect(env.create).not.toHaveBeenCalled();
   });
 
-  const ground = { size: 24, surfaces: [], buildings: [], lines: [], trees: [], props: [], labels: [] };
+  const ground = { size: 24, surfaces: [], buildings: [], lines: [], trees: [], props: [], labels: [], names: [] };
   /** A Keep of one battle map cut at (100, 0), its pin in the recipe that was drawn. */
   const cutting = (over: Partial<KeepRequest> = {}) => {
     const made = {
@@ -805,6 +805,16 @@ describe("useKeepMap on a painted place", () => {
     const ask = vi.fn(async () => "painting" as const);
     await useKeepMap().keep(keepRequest(drawn, { ...over, painted: ask }));
     expect(ask).toHaveBeenCalledWith("changed");
+  });
+
+  it("keeps a painting that does without its small names, though the drawing letters them", async () => {
+    // Bug: every Keep of such a painting asking what to do with it, and "Drawn" picked losing paid work.
+    const without = { ...stored, painted: { ...painted, left: ["Mill Lane"] } };
+    env.rows = [row("t1", { ...onPlace, map_recipe: without })];
+    const ask = vi.fn(async () => null);
+    const drawn = { ...recipe, painted: without.painted, printed: ["Mill Lane", "Old Name"] };
+    expect(await useKeepMap().keep(keepRequest(drawn, { place: place({ ...onPlace, map_recipe: without }), painted: ask }))).toBe(true);
+    expect(ask).not.toHaveBeenCalled();
   });
 
   it("asks about a changed sheet, and keeps the painting when told to", async () => {

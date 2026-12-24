@@ -1,20 +1,23 @@
 /*
  * A cut square (`siteCut.types.ts`) turned into an ordinary, editable Drawing (#1456 story 17): ground regions,
- * walls and doors, props and labels. All clipping to the square happens here.
+ * walls and doors, bounds, props, labels and
+ * street names. All clipping to the square happens here.
  */
 import { fitLabel, type MeasureLabel } from "@/cartographer/lib/annotationFit";
 import { cutDoorIntoWall } from "@/cartographer/lib/doorCut";
-import { fitLoop } from "@/cartographer/lib/brushWalls";
+import { CORNER_TURN_DEG, fitLoop, fitRun } from "@/cartographer/lib/brushWalls";
+import { layoutLineLabel } from "@/cartographer/lib/lineLabel";
 import { areaLoops } from "@/cartographer/lib/groundRaster";
 import { jaccard } from "@/cartographer/lib/publish";
 import { putGroundRegions } from "@/cartographer/lib/groundRegions";
 import type { LibraryDressing } from "@/cartographer/lib/dressing.types";
-import { dist, lerp, projectOnSegment } from "@/cartographer/lib/wallEdit/geometry";
+import { dist, lerp, projectOnSegment, samePt } from "@/cartographer/lib/wallEdit/geometry";
 import { canonicalCells } from "@/lib/map/cellSignature";
 import { cellsInsideRing } from "@/lib/map/polygon";
 import {
   cellKey,
   emptyLayers,
+  type BoundKind,
   type DungeonMapLayers,
   type EdgeSegType,
   type GroundRegion,
@@ -23,7 +26,7 @@ import {
 } from "@/types/dungeonMap.types";
 import { deriveSpaces } from "./structure";
 import { CUT_SURFACE_ORDER, type CutBuilding, type CutLine, type CutPoint, type CutRoomShape, type SiteCut } from "./siteCut.types";
-import type { CutMaterials } from "./siteCutMaterials";
+import { BOUND_ROLE, type CutMaterials } from "./siteCutMaterials";
 
 export type CutProp = Pick<LibraryDressing, "id" | "footprint_w" | "footprint_h">;
 
@@ -36,9 +39,12 @@ const DOOR_WIDTH = 1;
 const DOOR_WALL_MIN = 0.6;
 /** The square a label is measured against: the size the published picture is normally lettered at. */
 const LABEL_SQUARE = 128;
+/** A street name's letter height, in cells. */
+const NAME_SIZE = 0.4;
 const EPS = 1e-6;
 
-const LINE_TYPE: Record<CutLine["type"], EdgeSegType> = { wall: "wall", door: "doorClosed", arch: "doorOpen" };
+type CutWallType = Extract<CutLine, { material: string }>["type"];
+const LINE_TYPE: Record<CutWallType, EdgeSegType> = { wall: "wall", door: "doorClosed", arch: "doorOpen" };
 
 /** Whether the stretch a-b runs along one side of the square. */
 function onBorder(a: CutPoint, b: CutPoint, size: number): boolean {
@@ -63,6 +69,55 @@ function clipSegment(a: CutPoint, b: CutPoint, size: number): [CutPoint, CutPoin
     }
   }
   return from < to ? [lerp(a, b, from), lerp(a, b, to)] : null;
+}
+
+/** The stretches of a line inside the square, each as long as it runs unbroken. */
+function insideRuns(path: readonly CutPoint[], size: number): CutPoint[][] {
+  const runs: CutPoint[][] = [];
+  for (let i = 0; i + 1 < path.length; i++) {
+    const inside = clipSegment(path[i], path[i + 1], size);
+    if (!inside) continue;
+    const run = runs[runs.length - 1];
+    if (run && samePt(run[run.length - 1], inside[0])) run.push(inside[1]);
+    else runs.push([...inside]);
+  }
+  return runs;
+}
+
+const runLength = (run: readonly CutPoint[]): number => run.slice(1).reduce((sum, p, i) => sum + dist(run[i], p), 0);
+
+/** Whether a line turns by no more than a corner's angle where `a`-`b` hands on to `b`-`c`. */
+function gentle(a: CutPoint, b: CutPoint, c: CutPoint): boolean {
+  const [ux, uy, vx, vy] = [b[0] - a[0], b[1] - a[1], c[0] - b[0], c[1] - b[1]];
+  return ux * vx + uy * vy >= Math.cos((CORNER_TURN_DEG * Math.PI) / 180) * dist(a, b) * dist(b, c);
+}
+
+/** A bound's segments, thinned to the points that hold its shape. A hedge and a crest curve; a fence has corners. */
+function addBound(
+  layers: DungeonMapLayers,
+  type: BoundKind,
+  points: readonly CutPoint[],
+  size: number,
+  material: PackRef,
+  newKey: () => string,
+): void {
+  const thinned = fitRun(points, FIT);
+  const laid: WallEdge[] = [];
+  for (let i = 0; i + 1 < thinned.length; i++) {
+    const inside = clipSegment(thinned[i], thinned[i + 1], size);
+    if (!inside || onBorder(inside[0], inside[1], size) || dist(inside[0], inside[1]) < 0.05) continue;
+    const wall: WallEdge = { type, ...material, a: inside[0], b: inside[1] };
+    laid.push(wall);
+    layers.walls[newKey()] = wall;
+  }
+  if (type !== "hedge" && type !== "cliff") return;
+  // Including the last to the first, for a line that closes on itself.
+  laid.forEach((wall, i) => {
+    const next = laid[(i + 1) % laid.length];
+    if (next === wall || !samePt(wall.b, next.a) || !gentle(wall.a, wall.b, next.b)) return;
+    wall.smoothB = true;
+    next.smoothA = true;
+  });
 }
 
 function boundaryOf(loops: readonly (readonly CutPoint[])[], material: PackRef, newKey: () => string): Record<string, WallEdge> {
@@ -225,6 +280,10 @@ export function siteCutLayers(
   for (const [id, door] of doors) cutDoor(layers, id, door, newKey);
 
   for (const line of cut.lines) {
+    if (line.material === undefined) {
+      addBound(layers, line.type, line.points, size, materials[BOUND_ROLE[line.type]], newKey);
+      continue;
+    }
     for (let i = 0; i + 1 < line.points.length; i++) {
       const inside = clipSegment(line.points[i], line.points[i + 1], size);
       if (!inside || onBorder(inside[0], inside[1], size) || dist(inside[0], inside[1]) < 0.05) continue;
@@ -233,6 +292,17 @@ export function siteCutLayers(
   }
 
   placeProps(layers, cut, props, newKey);
+
+  for (const { text, path } of cut.names) {
+    const [longest] = insideRuns(path, size).sort((a, b) => runLength(b) - runLength(a));
+    if (!longest) continue;
+    const run = fitRun(longest, FIT);
+    const inPixels = run.map(([x, y]): CutPoint => [x * LABEL_SQUARE, y * LABEL_SQUARE]);
+    // Lettered legibly and inside the square or left out, as a landmark's name is. Hidden until the DM shows it.
+    const picture = { x0: 0, y0: 0, x1: size * LABEL_SQUARE, y1: size * LABEL_SQUARE };
+    if (layoutLineLabel(measure, text, inPixels, NAME_SIZE * LABEL_SQUARE, picture) === null) continue;
+    layers.labels[newKey()] = { text, path: run, size: NAME_SIZE, players: false };
+  }
 
   for (const { text, at } of cut.labels) {
     const [x, y] = [Math.floor(at[0]), Math.floor(at[1])];

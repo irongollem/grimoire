@@ -6,6 +6,7 @@
 // Pure derivation: `siteReadiness` already knows the grid and the unbound
 // spaces, and this reuses it rather than counting them again.
 
+import { outsideLabel } from "@/lib/locations/doors";
 import { frameCalibration } from "@/lib/locations/mapStack";
 import { siteReadiness, type SiteReadinessInput } from "@/lib/locations/siteReadiness";
 import { pluralizeCount } from "@/lib/utils";
@@ -41,6 +42,7 @@ export interface ReadyDoor {
   id: string;
   edge_key: string | null;
   to_location_id: string | null;
+  leads_out: boolean;
   from_location_id: string;
   from_name: string | null;
   to_name: string | null;
@@ -64,6 +66,7 @@ const DARKNESS_WORDS: Record<DarknessLevel, string> = {
 
 function doorName(door: ReadyDoor): string {
   const from = door.from_name ?? "a room";
+  if (door.leads_out) return `${from} to ${outsideLabel()}`;
   return door.to_name ? `${from} to ${door.to_name}` : `${from} to the way out`;
 }
 

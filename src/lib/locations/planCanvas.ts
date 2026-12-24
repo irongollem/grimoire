@@ -272,6 +272,7 @@ export interface WayLike {
    *  same "not resolved yet" treatment a glimpsed footprint gets, since both
    *  are a state that resolves itself once the DM traces the other side. */
   to_location_id: string | null;
+  leads_out: boolean;
 }
 
 /**
@@ -308,7 +309,7 @@ export function drawWaysPass(
     const seg = waySegment(line, 0.05);
     const p1 = pointToCanvas([seg.x1, seg.y1]);
     const p2 = pointToCanvas([seg.x2, seg.y2]);
-    const isOneSided = way.to_location_id === null;
+    const isOneSided = way.to_location_id === null && !way.leads_out;
 
     ctx.strokeStyle = way.is_secret ? "#a78bfa" : way.starts_locked ? "#fbbf24" : isArch ? "#6b5c47" : "#e7d9bd";
     ctx.lineWidth = lineWidth;

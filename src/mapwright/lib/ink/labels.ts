@@ -17,6 +17,7 @@ import {
   letter,
   pathOf,
 } from "@/mapwright/lib/ink/textPath";
+import { MOST_PATCHES, patchNames } from "@/mapwright/lib/ink/paintedNames";
 import type { LaidGlyph, Lettering } from "@/mapwright/lib/ink/textPath";
 import type { Box, FontSpec, OpSink, PlacedLabel, Rgb, Sheet, TextMeasurer } from "@/mapwright/lib/ink/types";
 import { rand01, stage } from "@/mapwright/lib/hash";
@@ -538,6 +539,7 @@ export function placeLabels(
     if (street) streets.push({ x: middle.x, y: middle.y, text: candidate.text });
     if (ward) named.push({ x: middle.x, y: middle.y, text: candidate.text });
     placed.push({
+      ...(street && { small: true as const }),
       id: candidate.id,
       kind: candidate.kind,
       text: lettering.text,
@@ -556,6 +558,8 @@ export function placeLabels(
   const failed = order.filter((candidate) => !lay(candidate, false));
   const rescued = new Set(failed.filter((candidate) => rescuable(candidate) && lay(candidate, true)).map((c) => c.id));
   dropped.push(...failed.filter((candidate) => !rescued.has(candidate.id)).map((c) => c.id));
+  // The landmarks, never the long slanted districts; `placed` is already by priority.
+  patchNames(placed, (label) => (label.kind === "landmark" ? 0 : null), MOST_PATCHES.town);
   return { placed, dropped };
 }
 

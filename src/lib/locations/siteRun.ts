@@ -4,6 +4,8 @@
 // so both live here — pure and colocated-tested — rather than inline in the
 // component.
 
+import { OUTSIDE_WAY } from "@/lib/locations/doors";
+
 /** The shape `reachableRoomIds` needs from a `location_doors` row. Typed
  *  against the fields it actually reads, same convention as `SiblingOrder`
  *  in `lib/locations/tree.ts`, so a raw query row satisfies it structurally.
@@ -18,6 +20,8 @@ export interface DoorEdge {
    *  party cannot walk through a doorway with no room on the other side of
    *  it yet. */
   to_location_id: string | null;
+  /** Out into the place the site's rooms sit in (#1468): rooms with such ways reach each other through it. */
+  leads_out: boolean;
   is_one_way: boolean;
   starts_locked: boolean;
 }
@@ -71,10 +75,11 @@ export function reachableRoomIds(
     else adjacency.set(from, [to]);
   };
   for (const door of doors) {
-    if (door.to_location_id === null) continue; // leads to untraced space — nowhere to walk yet
+    const farEnd = door.leads_out ? OUTSIDE_WAY : door.to_location_id;
+    if (farEnd === null) continue; // leads to untraced space — nowhere to walk yet
     if (door.starts_locked && !unlockedDoorIds.has(door.id)) continue;
-    addEdge(door.from_location_id, door.to_location_id);
-    if (!door.is_one_way) addEdge(door.to_location_id, door.from_location_id);
+    addEdge(door.from_location_id, farEnd);
+    if (!door.is_one_way) addEdge(farEnd, door.from_location_id);
   }
 
   const reached = new Set<string>([fromRoomId]);
@@ -87,6 +92,7 @@ export function reachableRoomIds(
       queue.push(next);
     }
   }
+  reached.delete(OUTSIDE_WAY); // the street is walked through, never one of the rooms
   return reached;
 }
 
@@ -112,6 +118,6 @@ export function siteReachability(
   unlockedDoorIds: ReadonlySet<string> = new Set(),
 ): Set<string> | null {
   if (fromRoomId === null) return null;
-  if (!doors.some((door) => door.to_location_id !== null)) return null;
+  if (!doors.some((door) => door.to_location_id !== null || door.leads_out)) return null;
   return reachableRoomIds(fromRoomId, doors, unlockedDoorIds);
 }

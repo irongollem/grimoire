@@ -120,13 +120,13 @@ export function fitLoop(dense: readonly P[], tolerance = FIT_TOLERANCE): P[] {
 }
 
 /** A dense open run reduced the same way; both ends stay. */
-export function fitRun(dense: readonly P[]): P[] {
+export function fitRun(dense: readonly P[], tolerance = FIT_TOLERANCE): P[] {
   const pts = dedupe(dense, false);
   if (pts.length < 3) return pts;
   const keep = new Uint8Array(pts.length);
   keep[0] = 1;
   keep[pts.length - 1] = 1;
-  mark(pts, 0, pts.length - 1, keep);
+  mark(pts, 0, pts.length - 1, keep, tolerance);
   return pts.filter((_, i) => keep[i] === 1);
 }
 

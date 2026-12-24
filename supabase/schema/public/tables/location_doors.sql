@@ -23,9 +23,11 @@ CREATE TABLE public.location_doors (
     derived_from text DEFAULT 'dm'::text NOT NULL,
     library_dungeon_feature_id text,
     segment jsonb,
+    leads_out boolean DEFAULT false NOT NULL,
     CONSTRAINT location_doors_derived_from_check CHECK ((derived_from = ANY (ARRAY['dm'::text, 'publish'::text]))),
     CONSTRAINT location_doors_edge_key_shape CHECK (((edge_key IS NULL) OR (edge_key ~ '^-?[0-9]+,-?[0-9]+:[NW]$'::text) OR (edge_key ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text))),
     CONSTRAINT location_doors_kind_check CHECK ((door_kind = ANY (ARRAY['door'::text, 'arch'::text, 'stair'::text, 'shaft'::text, 'portal'::text]))),
+    CONSTRAINT location_doors_leads_out_has_no_far_end CHECK (((NOT leads_out) OR (to_location_id IS NULL))),
     CONSTRAINT location_doors_not_self CHECK ((from_location_id <> to_location_id)),
     CONSTRAINT location_doors_one_feature CHECK ((num_nonnulls(dungeon_feature_id, library_dungeon_feature_id) <= 1)),
     CONSTRAINT location_doors_segment_shape CHECK (((segment IS NULL) OR COALESCE(((jsonb_typeof(segment) = 'array'::text) AND (jsonb_array_length(segment) = 2) AND (jsonb_typeof((segment -> 0)) = 'array'::text) AND (jsonb_typeof((segment -> 1)) = 'array'::text) AND (jsonb_array_length((segment -> 0)) = 2) AND (jsonb_array_length((segment -> 1)) = 2) AND (jsonb_typeof(((segment -> 0) -> 0)) = 'number'::text) AND (jsonb_typeof(((segment -> 0) -> 1)) = 'number'::text) AND (jsonb_typeof(((segment -> 1) -> 0)) = 'number'::text) AND (jsonb_typeof(((segment -> 1) -> 1)) = 'number'::text)), false))),
@@ -183,6 +185,11 @@ COMMENT ON COLUMN public.location_doors.dungeon_feature_id IS 'The Secret Door /
 COMMENT ON COLUMN public.location_doors.edge_key IS 'Where the door sits on the site''s plan: a grid edge ("14,6:W", in the map''s own cell space) or the uuid of the angled or curved wall it is. Null for a door that has never been placed.';
 
 --
+-- Name: COLUMN location_doors.leads_out; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.location_doors.leads_out IS 'The way leads out into the place its from-space sits in (that space''s parent_id). Only with no far end.';
+
+--
 -- Name: COLUMN location_doors.library_dungeon_feature_id; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.location_doors.library_dungeon_feature_id IS 'The library dungeon feature that conceals or opens this way out (#1060). At most one of this and dungeon_feature_id.';
@@ -195,7 +202,7 @@ COMMENT ON COLUMN public.location_doors.segment IS 'The line of a door keyed by 
 --
 -- Name: COLUMN location_doors.to_location_id; Type: COMMENT; Schema: public; Owner: -
 --
-COMMENT ON COLUMN public.location_doors.to_location_id IS 'The space on the far side. Null means the door leads to untraced space -- drawn on an edge with a region on one side only. It resolves itself when the other side is traced.';
+COMMENT ON COLUMN public.location_doors.to_location_id IS 'The space on the far side. Null with leads_out false means the door leads to untraced space (drawn on an edge with a region on one side only) and resolves itself when the other side is traced; with leads_out true it leads out into the place.';
 
 --
 -- Name: TABLE location_doors; Type: COMMENT; Schema: public; Owner: -

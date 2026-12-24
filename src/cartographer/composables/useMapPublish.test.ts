@@ -363,6 +363,13 @@ describe("useMapPublish.publish", () => {
       expect(doors.map((d) => [d.edge_key, d.segment])).toEqual([["wall-uuid", LINE], ["0,0:N", null]]);
     });
 
+    it("writes a door the plan marked as leading out, so the street door is not left going nowhere (#1468)", async () => {
+      const way = { kind: "door", edgeKey: "0,0:N", segment: gridLine };
+      onlyWays([{ kind: "create", way, fromSpaceId: "room-a", toSpaceId: null, leadsOut: true }]);
+      await setup().publish();
+      expect(mocks.insertDoors.mock.calls[0]![0]).toEqual([expect.objectContaining({ to_location_id: null, leads_out: true })]);
+    });
+
     it("writes a null far end for a way with one room beside it", async () => {
       onlyWays([{ kind: "create", way: { kind: "door", edgeKey: "0,0:N", segment: gridLine }, fromSpaceId: "room-a", toSpaceId: null }]);
       await setup().publish();

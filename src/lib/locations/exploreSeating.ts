@@ -151,3 +151,34 @@ export function partyArrival(input: {
   return { reveal: [...new Set(cells)], party: { site_id: siteId, positions: { ...standing, ...seated } } };
 }
 
+
+/**
+ * The party leaves a room for the ground around the rooms (#1468: a way out leads there): the free squares nearest
+ * `near` that no room covers, so they stand just outside the door they used. `near` and `frame` are in image cells.
+ */
+export function seatPartyOutside(input: {
+  members: readonly SeatedMember[];
+  roomCells: ReadonlyMap<string, CellKey[]>;
+  near: ExploreCell;
+  frame: { across: number; down: number };
+  sizeOf?: (memberId: string) => MonsterSize | null;
+}): Record<string, ExploreCell> {
+  const { members, roomCells, near, frame, sizeOf = () => null } = input;
+  const inARoom = new Set([...roomCells.values()].flat());
+  const open: { key: CellKey; away: number }[] = [];
+  for (let y = 0; y < Math.floor(frame.down); y++) {
+    for (let x = 0; x < Math.floor(frame.across); x++) {
+      const key = cellKey(x, y);
+      if (!inARoom.has(key)) open.push({ key, away: Math.hypot(x + 0.5 - near.x, y + 0.5 - near.y) });
+    }
+  }
+  open.sort((a, b) => a.away - b.away);
+  const tokens = members.map((m) => seatingToken(m.id, sizeOf(m.id)));
+  // The smallest patch around `near` that holds everyone: `seedTokenPositions` packs what it is given row by row.
+  let seated: RunCombatant[] = [];
+  for (let size = tokens.length; size <= open.length; size++) {
+    seated = seedTokenPositions(tokens, open.slice(0, size).map((c) => c.key));
+    if (seated.every((t) => t.position)) break;
+  }
+  return positionsOf(seated);
+}

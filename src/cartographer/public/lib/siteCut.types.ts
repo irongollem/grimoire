@@ -5,13 +5,13 @@
  */
 
 /** Cells of 5 ft. The origin is the square's top-left corner, x east, y south. May lie outside 0..size. */
-import type { CellKey } from "@/types/dungeonMap.types";
+import type { BoundKind, CellKey } from "@/types/dungeonMap.types";
 import type { GridPoint } from "@/types/locationMapRegion.types";
 
 export type CutPoint = [x: number, y: number];
 
 /** Stacked over the base ground in this order. */
-export const CUT_SURFACE_ORDER = ["yard", "lane", "water", "street"] as const;
+export const CUT_SURFACE_ORDER = ["yard", "lane", "water", "street", "pier"] as const;
 export type CutSurfaceKind = (typeof CUT_SURFACE_ORDER)[number];
 
 export interface CutSurface {
@@ -40,12 +40,13 @@ export interface CutBuilding {
   ruined?: true;
 }
 
-/** A free line of wall (town walls, enclosures): `door` is a closed door, `arch` an open one. */
-export interface CutLine {
-  material: CutMaterial;
-  type: "wall" | "door" | "arch";
-  points: CutPoint[];
-}
+/**
+ * A free line: a wall (town walls, enclosures), where `door` is a closed door and `arch` an open one; or a bound
+ * (#1465). A bound's point order carries its side: a cliff's drop and a pier's water lie on the right.
+ */
+export type CutLine =
+  | { material: CutMaterial; type: "wall" | "door" | "arch"; points: CutPoint[] }
+  | { material?: never; type: BoundKind; points: CutPoint[] };
 
 export interface SiteCut {
   /** Whole cells a side, 12 to 80. */
@@ -56,6 +57,8 @@ export interface SiteCut {
   trees: { at: CutPoint; radius: number; kind: "wood" | "lone" | "orchard" }[];
   props: { kind: "well"; at: CutPoint }[];
   labels: { text: string; at: CutPoint }[];
+  /** Street names, each along its street's centreline. */
+  names: { text: string; path: CutPoint[] }[];
 }
 
 /** The ground of a picked building, as the drawing's found rooms have it: what its room's outline is written from. */

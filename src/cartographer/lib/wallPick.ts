@@ -114,16 +114,19 @@ export interface WallFoot {
 /**
  * The wall of ANY kind (a grid line or an angled one, a curve by its sampled pieces) nearest to `p` within `radius`
  * cells, with where on it `p` lands. Only the nearest counts, and it is returned whatever its type: a caller that
- * wants plain walls checks `walls[wallId].type`, so a door never lets the wall beside it be picked through it.
+ * wants plain walls checks `walls[wallId].type`, so a door never lets the wall beside it be picked through it. `ignore`
+ * leaves kinds out of the pick altogether, for what may not shadow a wall.
  */
 export function nearestWallFoot(
   walls: Readonly<Record<string, WallEdge>>,
   p: CellPoint,
   radius: number = WALL_PICK_RADIUS,
+  ignore?: (wall: WallEdge) => boolean,
 ): WallFoot | null {
   let best: WallFoot | null = null;
   const geometry = cachedWallGeometry(walls);
   for (const [id, wall] of Object.entries(walls)) {
+    if (ignore?.(wall)) continue;
     const pieces = isLatticeKey(id) ? [{ a: wall.a, b: wall.b }] : (geometry.lines.get(id)?.pieces ?? []);
     for (const [index, piece] of pieces.entries()) {
       const dx = piece.b[0] - piece.a[0];

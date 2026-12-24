@@ -47,10 +47,10 @@ describe("neighboursOf", () => {
   const b = { id: "b", name: "B" };
   it("follows outgoing doors and two-way incoming ones, not one-way incoming", () => {
     const doors: RoomFillDoorEdge[] = [
-      { ...base, from_location_id: "a", to_location_id: "b", from_location: a, to_location: b },
-      { ...base, from_location_id: "b", to_location_id: "a", from_location: b, to_location: a, is_one_way: true },
-      { ...base, from_location_id: "b", to_location_id: "a", from_location: b, to_location: a, door_kind: "stair" },
-      { ...base, from_location_id: "a", to_location_id: null, from_location: a, to_location: null },
+      { ...base, from_location_id: "a", to_location_id: "b", leads_out: false, from_location: a, to_location: b },
+      { ...base, from_location_id: "b", to_location_id: "a", leads_out: false, from_location: b, to_location: a, is_one_way: true },
+      { ...base, from_location_id: "b", to_location_id: "a", leads_out: false, from_location: b, to_location: a, door_kind: "stair" },
+      { ...base, from_location_id: "a", to_location_id: null, leads_out: false, from_location: a, to_location: null },
     ];
     expect(neighboursOf("a", doors).map((n) => [n.name, n.kind])).toEqual([["B", "door"], ["B", "stair"], ["untraced space", "door"]]);
   });
@@ -117,7 +117,7 @@ describe("roomFillConstraintsFor", () => {
 
   it("names the room's floor out of the site's floors, its exits and the other rooms on that floor", () => {
     const doors = [{
-      from_location_id: "r1", to_location_id: "r2", is_one_way: false, door_kind: "door", label: "", starts_locked: false,
+      from_location_id: "r1", to_location_id: "r2", leads_out: false, is_one_way: false, door_kind: "door", label: "", starts_locked: false,
       lock_note: null, is_secret: false, from_location: { id: "r1", name: "Armoury" }, to_location: { id: "r2", name: "Hall" },
     }] as RoomFillDoorEdge[];
     const lines = roomFillConstraintsFor({

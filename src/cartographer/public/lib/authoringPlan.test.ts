@@ -379,3 +379,24 @@ describe("upsertManifestSlot", () => {
     expect(draft.assets.stairsUp!.map((s) => `${s.side}${s.variant}:${s.byteSize}`)).toEqual(["N0:10", "N1:10", "S0:99"]);
   });
 });
+
+describe("outdoor bound slots (#1465)", () => {
+  it.each(["boundFence", "boundHedge", "boundCliff", "boundPier"] as const)(
+    "plans %s as a transparent strip that runs east to west",
+    (category) => {
+      expect(slotMechanics({ category, variant: 0 })).toMatchObject({
+        footprint: "centered-horizontal-edge",
+        alpha: "transparent-outside-footprint",
+        tileable_edges: ["E", "W"],
+      });
+    },
+  );
+
+  // The rows are the design's table for #1465: a cliff hangs below its line, so "centred narrow band" would be wrong.
+  it("tells the model which rows of the tile a cliff may paint", () => {
+    const job = createGenerationPlan({ manifest: manifest(), artBible: bible, selectedSlotIds: ["boundCliff:0"] }).jobs[0]!;
+    expect(job.prompt.constraints.join(" ")).toContain("from 38% to 88% of the canvas height");
+    expect(job.prompt.constraints.join(" ")).not.toContain("narrow band through the exact vertical centre");
+    expect(job.prompt.category_request).toMatch(/cliff/i);
+  });
+});

@@ -16,7 +16,7 @@
         @reshape="(entry) => emit('reshape', entry)"
         @removed="(id) => { if (plan.activeRegionId.value === id) plan.activeRegionId.value = null; }"
       />
-      <SiteWaysOutPanel :site-id="site.id" :spaces="spaces ?? []" :editable="true" />
+      <SiteWaysOutPanel :site-id="site.id" :site-name="site.name" :spaces="spaces ?? []" :editable="true" />
     </div>
     <CartographerPlaceCatalog
       v-else-if="drawer === 'place'"
@@ -46,7 +46,7 @@ import type { LocationType } from "@/types/location.types";
 defineProps<{
   drawer: "place" | "zoning" | null;
   title: string;
-  site?: { id: string };
+  site?: { id: string; name?: string };
   spaces?: (BindableSpace & { location_type: LocationType })[];
   plan: ReturnType<typeof usePlanPalette>;
   cellsPainted: number;

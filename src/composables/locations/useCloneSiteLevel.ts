@@ -68,11 +68,11 @@ export function useCloneSiteLevel() {
       const doorRows: LocationDoorInsert[] = [];
       for (const doorPlan of plan.doors) {
         const fromId = roomIdMap.get(doorPlan.fromSourceId);
-        const toId = roomIdMap.get(doorPlan.toSourceId);
+        const toId = doorPlan.toSourceId === null ? null : roomIdMap.get(doorPlan.toSourceId);
         // Both endpoints were plan-checked against the same room set, so this
         // only trips if the plan and the room map disagree, which it never
         // should; skipping rather than crashing keeps the rest of the clone.
-        if (!fromId || !toId) continue;
+        if (!fromId || toId === undefined) continue;
         doorRows.push({ ...doorPlan.insert, from_location_id: fromId, to_location_id: toId });
       }
       await insertLocationDoors(doorRows);

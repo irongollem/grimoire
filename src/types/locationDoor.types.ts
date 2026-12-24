@@ -100,6 +100,8 @@ export type DoorProvenance = (typeof DOOR_PROVENANCES)[number];
  * - `to_location_id`: null means this way leads to untraced space, the edge it
  *   sits on has a region on only one side. Resolves itself once the far side
  *   is traced; see `resolveDoorEndpoints`.
+ * - `leads_out`: with no far end, the way goes out into the place its
+ *   from-space sits in (#1468), wherever that space is moved to.
  * - `label`: "iron grille", "collapsed stair", free text read aloud rather
  *   than branched on.
  * - `is_one_way`: false is passable both ways; true is from -> to only (a
@@ -152,6 +154,7 @@ export type LocationDoorUpdate = Partial<
     LocationDoorInsert,
     | "from_location_id"
     | "to_location_id"
+    | "leads_out"
     | "label"
     | "is_one_way"
     | "starts_locked"

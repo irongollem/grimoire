@@ -10,6 +10,7 @@
       <SiteWaysOutPanel
         :site-id="isInterior && location.parent_id ? location.parent_id : location.id"
         :room-id="isInterior ? location.id : undefined"
+        :site-name="siteName"
         :spaces="spaces"
         hide-header
         editable
@@ -67,7 +68,7 @@ import { mapEditorRoute, placeRoute } from "@/lib/locations/placeRoute";
 import { LOCATION_TYPE_COLORS, LOCATION_TYPE_LABELS, type Location } from "@/types/location.types";
 
 const { location } = defineProps<{ location: Location }>();
-const { related, spaces, hasRoads, isSite, isInterior, wayCount, roadCount } = usePlaceSections(() => location);
+const { related, spaces, siteName, hasRoads, isSite, isInterior, wayCount, roadCount } = usePlaceSections(() => location);
 
 const matchName = (row: { name: string }, needle: string) => row.name.toLowerCase().includes(needle);
 </script>

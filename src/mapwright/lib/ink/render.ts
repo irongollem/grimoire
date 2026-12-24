@@ -3,11 +3,11 @@
  * their own, so a change of paint redraws only the base. A caller empties the slot it wants redrawn and builds
  * the scene with the matching parts; a slot that is filled is composed as it stands.
  */
+import { lightOps, paintedNameOps } from "@/mapwright/lib/ink/paintedNames";
 import { playLayer, type Ctx2D, type ImageSource } from "@/mapwright/lib/ink/raster";
-import type { Op, ImageName, InkScene, LayerId, RasterImage } from "@/mapwright/lib/ink/types";
+import type { ImageName, InkScene, LayerId, RasterImage } from "@/mapwright/lib/ink/types";
 
-export type RenderCtx = Ctx2D &
-  Pick<CanvasRenderingContext2D, "createImageData" | "putImageData" | "createPattern" | "shadowColor" | "shadowBlur">;
+export type RenderCtx = Ctx2D & Pick<CanvasRenderingContext2D, "createImageData" | "putImageData" | "createPattern">;
 
 export interface CanvasLike {
   width: number;
@@ -31,26 +31,6 @@ export type DrawnPhase = "base" | "ink" | "letters";
  * transparent canvas. Neither has the grain or the pins.
  */
 export type Plate = "bare" | "lettering";
-
-/** The soft bed a water's name gets on a painting, as a district's or a landmark's has on the drawn sheet. */
-const WATER_BED = [
-  { halo: 11, alpha: 0.55 },
-  { halo: 6, alpha: 0.85 },
-];
-
-/**
- * The water's names are thin, pale ink, which dark painted water swallows. On the lettering plate they get a bed of
- * paper under them (all beds first, so none washes over another name) and full ink.
- */
-export function bedWaterNames({ layers, paper, water }: InkScene): Op[] {
-  const isWater = (op: Op) => op.t === "glyph" && !op.halo && op.rgb.every((c, i) => c === water[i]);
-  const names = layers.letters.filter(isWater);
-  const beds = WATER_BED.flatMap(({ halo, alpha }) => names.map((op) => ({ ...op, rgb: paper, halo, alpha })));
-  return [...beds, ...layers.letters.map((op) => (isWater(op) ? { ...op, alpha: 1 } : op))];
-}
-
-/** How far a name's light reaches on the lettering plate, in sheet units. */
-const NAME_GLOW = 4;
 
 function context(canvas: CanvasLike): RenderCtx {
   const ctx = canvas.getContext("2d");
@@ -107,17 +87,8 @@ export function renderScene(
 
   if (plate === "lettering") {
     const lettering = kept(["fade"]);
-    // A painting has no pale paper under a name, so each gets a soft light of the paper's colour. Twice, which
-    // also firms up the names the drawn sheet letters thinly (seas, realms).
-    const names = make(width, height);
-    playLayer(context(names), bedWaterNames(scene), imageSource(scene.images, make, context(names)), ratio);
-    const under = context(lettering);
-    under.setTransform(1, 0, 0, 1, 0, 0);
-    under.shadowColor = `rgb(${scene.paper.join(" ")})`;
-    under.shadowBlur = NAME_GLOW * ratio;
-    for (let pass = 0; pass < 2; pass++) under.drawImage(names as unknown as CanvasImageSource, 0, 0);
-    under.shadowBlur = 0;
-    under.shadowColor = "transparent";
+    const on = context(lettering);
+    playLayer(on, paintedNameOps(scene.placed, scene.paper), imageSource(scene.images, make, on), ratio);
     paint(lettering, ["furniture"]);
     onDrawn?.("letters");
     return lettering;
@@ -136,4 +107,12 @@ export function renderScene(
   if (plate !== "bare") paint(out, ["fade", "letters", "furniture", "overlay"]);
   onDrawn?.("letters");
   return out;
+}
+
+/** The letters a painting is lit behind (`lib/paint/fit.ts`), on a canvas of their own. */
+export function renderNameLight(scene: InkScene, make: MakeCanvas, ratio: number): CanvasLike {
+  const canvas = make(Math.floor(scene.width * ratio), Math.floor(scene.height * ratio));
+  const on = context(canvas);
+  playLayer(on, lightOps(scene.placed, scene.paper), imageSource(scene.images, make, on), ratio);
+  return canvas;
 }

@@ -67,6 +67,10 @@ export interface LandCandidate {
   anchor: Point;
   /** The symbol the name stands beside, which it may stand close to. */
   owner: string | null;
+  /** When it takes a patch on a painting, lower first; absent for one that never does. */
+  patchTurn?: number;
+  /** A village, hamlet or watch tower: a painting may leave it off. */
+  small?: true;
   /** Where its letters must stand: a sea's name on water, a realm's mostly on land. Anywhere where absent. */
   ground?: "water" | "land";
   place: Placing;
@@ -99,6 +103,10 @@ function places(draw: LandDraw, near: number, out: LandCandidate[]): void {
       alpha: 0.96,
       anchor: [p.s.x, p.s.y],
       owner: `place:${p.s.id}`,
+      // The capital before the realms, the cities after them.
+      ...(p.tier === 3 && { patchTurn: 0 }),
+      ...(p.tier === 2 && { patchTurn: 2 }),
+      ...(p.tier === 0 && { small: true as const }),
       place: { form: "beside", box: boxOf(draw, p) },
     });
   }
@@ -126,6 +134,7 @@ function hamlets(draw: LandDraw, near: number, out: LandCandidate[]): void {
       alpha: 0.9,
       anchor: [h.x, h.y],
       owner: `place:${h.id}`,
+      small: true,
       place: { form: "beside", box },
     });
   }
@@ -172,6 +181,7 @@ function realms(draw: LandDraw, out: LandCandidate[], tooSmall: string[]): void 
       alpha: past ? 0.95 : 0.78,
       anchor: realm.label,
       owner: null,
+      patchTurn: 1,
       ground: "land",
       place: { form: "axis", x: sheet.x(mx), y: sheet.y(my), axes: halfTilts(shape.cos, shape.sin) },
     });
@@ -307,6 +317,7 @@ export function fortCandidates(draw: LandDraw, marks: readonly { box: Box; owner
       alpha: 0.9,
       anchor: [fort.x, fort.y],
       owner: `fort:${fort.id}`,
+      small: true,
       place: { form: "beside", box },
     });
   }

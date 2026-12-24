@@ -23,7 +23,7 @@ The **Available packs** panel lists every pack you can currently paint with: you
 
 ## Upload a pack
 
-Custom uploads require **Pro**. Choose **Choose zip** or **Choose folder** (a folder containing `manifest.json` and its assets). Grimoire checks the pack right in your browser before uploading anything: it checks for the current format version, every required slot, canonical WebP-only assets, and exact 128×128 decoded dimensions, and reports what's missing rather than uploading a broken pack. Grimoire re-checks everything again on its end before registering the pack.
+Custom uploads require **Pro**. Choose **Choose zip** or **Choose folder** (a folder containing `manifest.json` and its assets). Grimoire checks the pack right in your browser before uploading anything: it checks for a format version it can draw, every required slot, canonical WebP-only assets, and exact 128×128 decoded dimensions, and reports what's missing rather than uploading a broken pack. Grimoire re-checks everything again on its end before registering the pack.
 
 ## Generate a pack
 
@@ -45,7 +45,7 @@ Generated packs join your normal Cartographer pack picker once every required sl
 
 ## What a pack contains
 
-A door is made of two tiles: a **doorway** (the opening and its frame, set into the wall) and a **door leaf** (the door itself, which Grimoire swings open on its hinge). Beyond the required set a pack can also carry water, curbs for its banks, grates and sluice gates for walls, decals for walls (pipes, holes, carvings), stairs, rubble, and objects. Optional art is never required, and a pack without it still works. A pack can also give its objects and decals their own names, which then appear in the map editor.
+A door is made of two tiles: a **doorway** (the opening and its frame, set into the wall) and a **door leaf** (the door itself, which Grimoire swings open on its hinge). Beyond the required set a pack can also carry water, fences, hedges, cliff edges and pier sides, grates and sluice gates for walls, decals for walls (pipes, holes, carvings), stairs, rubble, and objects. Optional art is never required, and a pack without it still works. A pack can also give its objects and decals their own names, which then appear in the map editor.
 
 Packs made before this format (older uploads) are missing the doorway and door leaf. Re-upload or regenerate them to get proper doors.
 

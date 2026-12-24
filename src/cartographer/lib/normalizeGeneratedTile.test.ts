@@ -117,3 +117,9 @@ describe("WALL_BAND_PX", () => {
     }
   });
 });
+
+describe("bound strips keep their own thickness (#1465)", () => {
+  it.each(["boundFence", "boundHedge", "boundCliff", "boundPier"] as const)("never squashes %s onto the wall band", (category) => {
+    expect(squashesOntoBand(category, "centered-horizontal-edge")).toBe(false);
+  });
+});

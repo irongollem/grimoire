@@ -54,14 +54,14 @@ The status bar along the bottom shows your cursor's cell coordinates, zoom level
 | Fill | `F` | Flood-fills a contiguous floor region. |
 | Water | `A` | Paints water (or whatever the pack's liquid is) over the floor; a cell with no floor gets one. Hold **Alt** to erase the water and keep the floor. |
 | Rock | `S` | Fills a cell with a thick, full-cell wall mass (battlement stone, mountain rock), different from the thin edge-based Wall tool. |
-| Wall | `W` | Click a cell edge to place a wall; drag along multiple edges for a run. Shift+click a cell walls all 4 of its edges. The tool's options, at the top left of the map, pick what it places: **Wall**, **Grate**, **Sluice** or **Decal** (see Walls, grates and decals below). |
+| Wall | `W` | Click a cell edge to place a wall; drag along multiple edges for a run. Shift+click a cell walls all 4 of its edges. The tool's options, at the top left of the map, pick what it places: **Wall**, **Grate**, **Sluice**, **Decal**, or one of the outdoor bounds **Fence**, **Hedge**, **Cliff** and **Pier edge** (see Walls, grates and decals below). |
 | Door | `D` | Click a wall edge to add a door; click an existing door to toggle open/closed (the door swings on its hinge); right-click removes it, leaving the wall. |
 | Wrap | `J` | One shot: walls every edge of the selected floor region that faces empty space. |
 | Angled wall | `N` | A wall run at any angle: click to start, click to add points (a point snaps to the end of a wall already drawn), click the first point to close a ring, Enter or a double-click to finish, Esc to throw the run away. Choose whether the new wall is visible or hidden, and its kind, in the options slip. |
 | Freehand | `P` | Drag along a wall in a picture; on release the line is fitted to a few smooth nodes you can move with Select. |
 | Place | `O` | Puts down objects from the tile set (chests, statues, braziers, stairs up and down, rubble, debris) and props from the library (tables, beds, coffins). Pick from the pictures in the Place panel. See Place below. Turn a stair with `Q` and `E` to choose which side you climb or descend from. |
 | Light | `U` | Sets down a light by hand: choose its colour, **Bright ft** and dim reach, and whether it flickers or pulses (see Motion). Select a placed light to change it. |
-| Label | `T` | Labels a cell with a short text note: also what names a room Grimoire finds (see below). |
+| Label | `T` | **In a square** labels a cell with a short text note, which also names a room Grimoire finds (see below). **Along a line** letters a street or river name along points you click (see Names along a line). |
 | Link | `K` | Click a cell, then pick a trap, feature, encounter, or note to attach to it from the options at the top left. |
 | Eraser | `E` | Removes floor, walls, and objects from a cell. |
 
@@ -80,15 +80,30 @@ With the Wall tool active, the options slip offers four kinds:
 
 Grates and sluices paint like walls and replace a wall underneath. They never replace a door.
 
+A second row holds the **outdoor bounds**, for lines that are not walls of a room. None of them makes a room on the Zoning tab.
+
+| Bound | Stops movement | Stops sight and light |
+| --- | --- | --- |
+| Fence | yes | no |
+| Hedge | yes | yes |
+| Cliff | yes | no |
+| Pier edge | no | no |
+
+A cliff has a drop and a pier edge has water on one side. Draw it, then select it with `V` and press **Flip side** to put the drop or the water on the other side. Movement is stopped where the app works it out for you, such as an autopilot turn; a token you or a player move by hand goes where you put it, as it does past any wall.
+
+## Names along a line
+
+With the Label tool choose **Along a line**, click point to point along the street or river, and press **Enter** or double-click to finish. Type the name and set its letter size. **Players see this** decides whether your players get it: a hidden name shows to you faint over a dashed line, and is left off the published picture, downloads and exports. Changes reach players when you publish again. Click a name to change it or drag its points; **Delete** or the Eraser removes it. These names never name a room. A name is never cut off by the edge of the published picture: it slides along its line to stay inside, and is left out if it cannot.
+
 ## Water and banks
 
-Paint water with the **Water** tool (`H`). The water is drawn instead of the floor in that cell, and Grimoire adds a low curb along every edge where water meets dry floor, with a post where a curb meets a wall or turns a corner. The water sits sunk below its banks, darker along the top and left. You do not place curbs yourself. A pack without water art simply has none to paint, and a pack without curbs still gets the sunken look.
+Paint water with the **Water** tool (`H`). The water is drawn instead of the floor in that cell, so a pool or a river is painted as its own shape. A pack without water art simply has none to paint. For the side of a quay or pier, use the **Pier edge** bound.
 
 Erasing a floor cell takes its water with it.
 
 ## Shadows and depth
 
-Grimoire draws shadows for you, from a light at the top left: walls, rock, statues and furniture throw soft shadows down and to the right, and low things like curbs throw short ones. Flat things (rubble, heaps, trap and feature markers) get only a thin dark line where they meet the floor, so they stay lying down. A staircase up is drawn above the shadows, because it climbs to the height of the walls. A staircase down looks like a hollow, with its top and left edges darkened. Lanterns, fires, torches and glowing things light up the floor around them in their own colour, and where two glows meet they mix. The same shadows and lights are in the picture you export or publish.
+Grimoire draws shadows for you, from a light at the top left: walls, rock, statues and furniture throw soft shadows down and to the right, and low things like fences, hedges and furniture throw short ones. Flat things (rubble, heaps, trap and feature markers) get only a thin dark line where they meet the floor, so they stay lying down. A staircase up is drawn above the shadows, because it climbs to the height of the walls. A staircase down looks like a hollow, with its top and left edges darkened. Lanterns, fires, torches and glowing things light up the floor around them in their own colour, and where two glows meet they mix. The same shadows and lights are in the picture you export or publish.
 
 ## Place
 
@@ -132,7 +147,7 @@ Flowing water, swaying trees and every light play on every map that has them, th
 
 ## Layers
 
-Every map paints in this order: **Floor** (base terrain, with water drawn in place of the floor where you painted it) → **Solid Blocks** (full-cell thick walls) → **Walls** (edge segments, including doors, grates and sluices) → **Objects** (furniture/decoration) → **Annotations** (text labels). There is no separate zone-painting layer inside the Cartographer any more: hazard/terrain zones are drawn on a site's **Zoning** tab once it's published; see [Sites: Maps, Rooms & Running a Dungeon](#sites-maps-rooms-running-a-dungeon).
+Every map paints in this order: **Floor** (base terrain, with water drawn in place of the floor where you painted it) → **Cliffs** → **Objects** (furniture/decoration) → **Solid Blocks** (full-cell thick walls) → **Fences, hedges and pier edges** → **Walls** (edge segments, including doors, grates and sluices) → **Annotations** (text labels). There is no separate zone-painting layer inside the Cartographer any more: hazard/terrain zones are drawn on a site's **Zoning** tab once it's published; see [Sites: Maps, Rooms & Running a Dungeon](#sites-maps-rooms-running-a-dungeon).
 
 ## Saving and leaving
 

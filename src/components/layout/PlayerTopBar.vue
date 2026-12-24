@@ -10,12 +10,18 @@
          under a title block a third of a screen tall (the maintainer, 14 Nov
          2026: "I already know where I am"). On a phone it leads the bar, as
          the DM top bar does; from md up it sits in the bar's centre, between
-         the brand and the table's state. A sub-page (`meta.back`) carries its
+         the wordmark and the table's state. Beside an unfolded sidebar the bar
+         has no wordmark and its left is empty, so the title stays in the flow
+         there, where it cannot run over the date (#1465). A sub-page (`meta.back`) carries its
          way back beside its name rather than as a button in the page. -->
     <div
       v-if="pageTitle"
-      class="min-w-0 flex-1 items-center gap-1 md:absolute md:left-1/2 md:max-w-[34%] md:-translate-x-1/2 md:flex-none"
-      :class="[onHome ? 'hidden md:flex' : 'flex', titleOnOwnLine ? 'max-sm:order-last max-sm:basis-full' : '']"
+      class="min-w-0 flex-1 items-center gap-1"
+      :class="[
+        wordmarkShown ? 'md:absolute md:left-1/2 md:max-w-[34%] md:-translate-x-1/2 md:flex-none' : '',
+        onHome ? 'hidden md:flex' : 'flex',
+        titleOnOwnLine ? 'max-sm:order-last max-sm:basis-full' : '',
+      ]"
     >
       <AppButton
         v-if="backTo"
@@ -35,7 +41,7 @@
          door, not a page in a campaign); every page keeps it from md up. -->
     <!-- A sidebar carries both the wordmark and the campaigns button itself. Folded, it has no room for the wordmark,
          so the bar takes that back. -->
-    <div v-if="nav !== 'sidebar' || folded" class="flex min-w-0 items-center gap-2 sm:shrink-0" :class="[pageTitle && !onHome ? 'hidden md:flex' : '', anyRunning ? 'max-sm:order-last max-sm:basis-full' : '']">
+    <div v-if="wordmarkShown" class="flex min-w-0 items-center gap-2 sm:shrink-0" :class="[pageTitle && !onHome ? 'hidden md:flex' : '', anyRunning ? 'max-sm:order-last max-sm:basis-full' : '']">
       <!-- Gives way on a narrow phone, so the triggers at the far end stay on screen. -->
       <BrandLogo class="h-7 w-auto min-w-0 object-contain object-left sm:shrink-0" />
       <!-- The campaign's name opens the campaigns sheet, as the DM sidebar's switcher does (#1437 y8). -->
@@ -55,10 +61,12 @@
     </div>
 
     <!-- On a phone the title is what pushes the controls to the far end; on its own line it no longer does. -->
-    <div class="flex-1" :class="pageTitle && !onHome && !anyRunning ? 'hidden md:block' : ''" />
+    <div v-if="wordmarkShown || !pageTitle" class="flex-1" :class="pageTitle && !onHome && !anyRunning ? 'hidden md:block' : ''" />
 
-    <!-- In-game today date. From lg: at md the centred title needs the room. -->
-    <span v-if="todayLabel" class="hidden lg:inline-flex items-center gap-1 text-body text-muted-foreground italic shrink-0">
+    <!-- In-game today date. From lg: at md the centred title needs the room. Beside the wordmark and a centred title it
+         waits a little: from 66rem, since at 1024 it runs into the title while the session chip is up, and from xl while
+         a fight is running. -->
+    <span v-if="todayLabel" class="hidden items-center gap-1 text-body text-muted-foreground italic shrink-0" :class="dateFrom">
       <IconCalendarDays class="h-3 w-3 text-primary shrink-0" />
       {{ todayLabel }}
     </span>
@@ -236,8 +244,14 @@ const canOpenFamiliar = useCanOpenPlayerFamiliar();
 const playerUi = usePlayerUiStore();
 const campaign = useCampaignStore();
 
+const wordmarkShown = computed(() => nav !== "sidebar" || folded.value);
 const pageTitle = computed(() => (typeof route.meta.title === "string" ? route.meta.title : null));
 const onHome = computed(() => route.name === "play-home");
+// The narrowest width the date is drawn at.
+const dateFrom = computed(() => {
+  if (!wordmarkShown.value || !pageTitle.value) return "lg:inline-flex";
+  return anyRunning ? "xl:inline-flex" : "min-[66rem]:inline-flex";
+});
 const titleOnOwnLine = computed(() => anyRunning && !!pageTitle.value && !onHome.value);
 // A sub-page names the page it belongs to (`meta.back`), and the bar draws the way back. With no nav, every other
 // page still needs one, to Home.

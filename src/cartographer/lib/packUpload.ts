@@ -1,6 +1,6 @@
 import { strFromU8, unzipSync } from "fflate";
 import { slotRelativePath, type SlotIdentity } from "../public/lib/authoringPlan";
-import { BASE_TILE_SIZE, TILE_PACK_SCHEMA, type PackCategory, type TilePackManifest } from "../public/lib/packSchema";
+import { BASE_TILE_SIZE, UPLOAD_SCHEMA_VERSIONS, type PackCategory, type TilePackManifest } from "../public/lib/packSchema";
 import { formatMissingForDisplay, validatePack } from "../public/lib/validatePack";
 
 export interface PreparedPackUpload {
@@ -78,8 +78,8 @@ export async function preparePackUpload(files: File[]): Promise<PreparedPackUplo
   if (!manifest.pack_id || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(manifest.pack_id)) {
     throw new Error("manifest pack_id must be a lowercase kebab-case identifier");
   }
-  if (manifest.schema_version !== TILE_PACK_SCHEMA.version) {
-    throw new Error(`Pack uses schema v${manifest.schema_version}; this app requires v${TILE_PACK_SCHEMA.version}`);
+  if (!UPLOAD_SCHEMA_VERSIONS.includes(manifest.schema_version)) {
+    throw new Error(`Pack uses schema v${manifest.schema_version}; this app takes v${UPLOAD_SCHEMA_VERSIONS.join(" or v")}`);
   }
   if (manifest.base_tile_size !== BASE_TILE_SIZE) throw new Error(`Pack base_tile_size must be ${BASE_TILE_SIZE}`);
   const validation = validatePack(manifest);

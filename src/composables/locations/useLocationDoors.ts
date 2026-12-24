@@ -1,4 +1,5 @@
 import { computed, isRef, ref } from "vue";
+import type { DoorOrigin } from "@/lib/locations/doors";
 import type { Ref } from "vue";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
@@ -11,7 +12,7 @@ import { doorsFromRoomPerspective } from "@/lib/locations/doors";
  * `from` or the `to` side (see `doorsFromRoomPerspective` below).
  */
 export interface LocationDoorWithRooms extends LocationDoor {
-  from_location: { id: string; name: string } | null;
+  from_location: DoorOrigin | null;
   to_location: { id: string; name: string } | null;
 }
 
@@ -26,7 +27,7 @@ async function fetchRoomDoors(roomId: string): Promise<LocationDoorWithRooms[]> 
   const { data, error } = await supabase
     .from("location_doors")
     .select(
-      "*, from_location:locations!from_location_id(id, name), to_location:locations!to_location_id(id, name)",
+      "*, from_location:locations!from_location_id(id, name, parent:parent_id(id, name)), to_location:locations!to_location_id(id, name)",
     )
     // A room's ways out are its own outgoing doors, plus any door leading IN
     // from another room that isn't one-way — a one-way door into this room is

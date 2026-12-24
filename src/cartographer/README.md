@@ -24,6 +24,7 @@ Kept small on purpose (#1327): the Atlas mounts the editor through its route vie
   - `authoringPlan`, `generationBudget`, `generationLiveness`, `packCoverage`, `validatePack`: tile-pack authoring as the server runs it (`supabase/functions/tile-pack-generator/`), by relative path, so their own imports stay relative and edge-safe.
 - `lib/styleFit`: fits a canvas to the shape and pixel budget an image model accepts (the AI styler's input here, and the painted finish in `src/mapwright/`).
 - `lib/`, cutting a battle map out of a town (#1456 story 17), read by `src/mapwright/`:
+  - `edgeRules`: what each wall type and outdoor bound stops (walk, sight, room), the one table every reader of the wall graph uses (#1465).
   - `siteCut.types`: the contract, a square as plain geometry in 5 ft cells.
   - `siteCut`: the square turned into an editable Drawing (ground regions, walls and doors, props, labels); all clipping happens here.
   - `siteCutMaterials`: which published tile set each part is painted with.

@@ -19,6 +19,7 @@ import { hamletsIn } from "@/mapwright/lib/ink/land/landRegion";
 import { mountainBoxes } from "@/mapwright/lib/ink/land/landMountains";
 import { fortBox, placeForts, placeSettlements, settlementBoxes } from "@/mapwright/lib/ink/land/landSettlements";
 import type { LandDraw, LandLabelPart } from "@/mapwright/lib/ink/land/landTypes";
+import { MOST_PATCHES, patchNames } from "@/mapwright/lib/ink/paintedNames";
 import { letter } from "@/mapwright/lib/ink/textPath";
 import type { Lettering } from "@/mapwright/lib/ink/textPath";
 import type { Box, FontSpec, PlacedLabel } from "@/mapwright/lib/ink/types";
@@ -192,6 +193,7 @@ export function placeLand(
     for (const box of best.boxes) taken.add(box, { owner: null });
     if (c.id.startsWith("feature:range:")) rangeBoxes.push(...best.boxes);
     placed.push({
+      ...(c.small && { small: c.small }),
       id: c.id,
       kind: c.kind,
       text: c.font.caps ? c.text.toUpperCase() : c.text,
@@ -224,5 +226,8 @@ export const landLabels: LandLabelPart = (draw, obstacles) => {
   const marks = forts.map((spot) => ({ box: fortBox(draw, spot), owner: `fort:${spot.fort.id}` }));
   const fortNames = fortCandidates(draw, marks).filter((c) => !unlettered.has(nameKey(c.text)));
   const named = placeLand(draw, fortNames, [...obstacles, ...taken], [...symbols, ...marks], load);
-  return { placed: [...names.placed, ...named.placed], dropped: [...tooSmall, ...names.dropped, ...named.dropped], forts };
+  const placed = [...names.placed, ...named.placed];
+  const turns = new Map(offered.map((c) => [c.id, c.patchTurn]));
+  patchNames(placed, (label) => turns.get(label.id) ?? null, MOST_PATCHES.land);
+  return { placed, dropped: [...tooSmall, ...names.dropped, ...named.dropped], forts };
 };

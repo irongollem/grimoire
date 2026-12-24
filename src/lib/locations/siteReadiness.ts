@@ -23,6 +23,7 @@ export interface ReadinessDoor {
    *  now counts, since it resolves itself only when the DM traces the far
    *  side, exactly like an untraced room does. */
   to_location_id: string | null;
+  leads_out: boolean;
   edge_key: string | null;
 }
 
@@ -92,7 +93,7 @@ export function siteReadiness(input: SiteReadinessInput): SiteReadiness {
   const traced = tracedRegions.length > 0;
   const bound = unboundSpaces === 0 && untracedSpaces === 0;
   const waysOut = doors.length > 0;
-  const oneSidedWays = doors.filter((d) => d.edge_key !== null && d.to_location_id === null).length;
+  const oneSidedWays = doors.filter((d) => d.edge_key !== null && d.to_location_id === null && !d.leads_out).length;
 
   let caption: string | null = null;
   if (unboundSpaces > 0) {

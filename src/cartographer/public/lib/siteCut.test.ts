@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { groundContains } from "@/cartographer/lib/groundRegions";
 import { groundLoops } from "@/cartographer/lib/groundLoops";
 import { projectOnSegment } from "@/cartographer/lib/wallEdit/geometry";
+import { deriveSpaces } from "./structure";
 import type { DungeonMapLayers, GroundRegion, PackRef } from "@/types/dungeonMap.types";
 import { cellSignature } from "@/lib/map/cellSignature";
 import { cellsInsideRing } from "@/lib/map/polygon";
@@ -21,7 +22,7 @@ const PROPS: CutProp[] = [
 
 function build(over: Partial<SiteCut>): DungeonMapLayers {
   let n = 0;
-  const cut: SiteCut = { size: 12, surfaces: [], buildings: [], lines: [], trees: [], props: [], labels: [], ...over };
+  const cut: SiteCut = { size: 12, surfaces: [], buildings: [], lines: [], trees: [], props: [], labels: [], names: [], ...over };
   return siteCutLayers(cut, materials, PROPS, measure, () => `k${n++}`);
 }
 
@@ -185,14 +186,14 @@ describe("a fallen building", () => {
   });
 
   it("still gives its room the ground its walls stood round (bug: a picked ruin with no outline)", () => {
-    const cut: SiteCut = { size: 12, surfaces: [], buildings: [fallen], lines: [], trees: [], props: [], labels: [] };
+    const cut: SiteCut = { size: 12, surfaces: [], buildings: [fallen], lines: [], trees: [], props: [], labels: [], names: [] };
     const shape = cutRoomShapes(cut, build({ buildings: [fallen] }), [fallen.id]).get(fallen.id);
     expect(shape?.cells).toHaveLength(16);
   });
 });
 
 describe("cutRoomShapes", () => {
-  const cutOf = (buildings: CutBuilding[]): SiteCut => ({ size: 12, surfaces: [], buildings, lines: [], trees: [], props: [], labels: [] });
+  const cutOf = (buildings: CutBuilding[]): SiteCut => ({ size: 12, surfaces: [], buildings, lines: [], trees: [], props: [], labels: [], names: [] });
 
   it("marks the drawing as making rooms only when asked", () => {
     expect(build({}).roomsOnAsk).toBe(true);
@@ -226,5 +227,86 @@ describe("cutRoomShapes", () => {
     const buildings = [house(ring)];
     const layers = build({ buildings, lines: [wall(3), wall(6)] });
     expect(cutRoomShapes(cutOf(buildings), layers, ["h"]).get("h")!.cells).toEqual(cellsInsideRing(ring));
+  });
+});
+
+describe("bounds, piers and street names (#1465)", () => {
+  // With no `town` set each bound falls back to a different pack, which tells the roles apart.
+  const older = resolveCutMaterials(
+    ["forest", "sandy-ruins", "water", "wood-interior", "stone-dungeon"].map((pack_id) => ({ pack_id, pack_version: 1, status: "published" as const })),
+  );
+  const lay = (over: Partial<SiteCut>): DungeonMapLayers => {
+    let n = 0;
+    const cut: SiteCut = { size: 12, surfaces: [], buildings: [], lines: [], trees: [], props: [], labels: [], names: [], ...over };
+    return siteCutLayers(cut, older, PROPS, measure, () => `k${n++}`);
+  };
+  const walls = (type: "fence" | "hedge" | "cliff" | "pier", points: CutPoint[]) => Object.values(lay({ lines: [{ type, points }] }).walls);
+  const corner: CutPoint[] = [[2, 2], [8, 2], [8, 8]];
+
+  it.each([
+    ["fence", "wood-interior"],
+    ["hedge", "forest"],
+    ["cliff", "stone-dungeon"],
+    ["pier", "wood-interior"],
+  ] as const)("writes a %s as itself, in its own set, in the cut's point order (bug: a wall of the house's stone, or a drop turned round)", (type, pack) => {
+    const made = walls(type, [[2, 2], [8, 2]]);
+    expect(made.map((w) => [w.type, w.pack_id, w.a, w.b])).toEqual([[type, pack, [2, 2], [8, 2]]]);
+  });
+
+  it.each(["hedge", "cliff"] as const)("curves a %s through a gentle joint and keeps a square corner (bug: a ruled hedge, or a corner bulged)", (type) => {
+    const [first, second] = walls(type, [[1, 1], [6, 1], [10, 3]]);
+    expect([first.smoothB, second.smoothA]).toEqual([true, true]);
+    expect(walls(type, corner).some((w) => w.smoothA || w.smoothB)).toBe(false);
+  });
+
+  it("curves a closed crest through its seam too (bug: one kink in a round knoll)", () => {
+    const ring = Array.from({ length: 13 }, (_, i): CutPoint => [6 + 4 * Math.cos((i % 12) * (Math.PI / 6)), 6 + 4 * Math.sin((i % 12) * (Math.PI / 6))]);
+    const made = walls("cliff", ring);
+    expect(made.every((w) => w.smoothA && w.smoothB)).toBe(true);
+  });
+
+  it.each(["fence", "pier"] as const)("leaves a %s straight between its posts (bug: a fence drawn as a curve)", (type) => {
+    expect(walls(type, [[1, 1], [6, 1], [10, 3]]).some((w) => w.smoothA || w.smoothB)).toBe(false);
+  });
+
+  it("thins a bound to the points that hold its shape and clips it at the frame (bug: a node every metre, or a hedge off the map)", () => {
+    const made = walls("hedge", [[-3, 4], [2, 4.01], [5, 4], [9, 4.02], [20, 4]]);
+    expect(made.map((w) => [w.a[0], w.b[0]])).toEqual([[0, 12]]);
+  });
+
+  it("drops the stretch of a bound that runs along the frame (bug: a hedge drawn down the map's edge)", () => {
+    expect(walls("hedge", [[0, 2], [0, 9]])).toEqual([]);
+  });
+
+  it("letters the longer stretch of a street that leaves the square and comes back (bug: the name on a corner stub)", () => {
+    const layers = lay({ names: [{ text: "Way", path: [[9, 2], [14, 2], [14, 8], [2, 8]] }] });
+    expect(Object.values(layers.labels)[0].path).toEqual([[12, 8], [2, 8]]);
+  });
+
+  it("encloses no room with a yard's fence (bug: every garden a room of the dungeon)", () => {
+    const ring: CutPoint[] = [[2, 2], [8, 2], [8, 8], [2, 8], [2, 2]];
+    const rooms = (line: SiteCut["lines"][number]) => deriveSpaces(lay({ lines: [line] })).map((space) => space.cells.length);
+    // The whole square is one open space; a wall round the yard would make it two.
+    expect(rooms({ type: "fence", points: ring })).toEqual([144]);
+    expect(rooms({ material: "timber", type: "wall", points: ring })).toEqual([108, 36]);
+  });
+
+  it("lays a pier's planks over the water (bug: the deck drowned under the river)", () => {
+    const layers = lay({
+      surfaces: [
+        { kind: "pier", name: "Pier", rings: [box(4, 2, 6, 10)], strokes: [] },
+        { kind: "water", name: "Water", rings: [box(0, 4, 12, 12)], strokes: [] },
+      ],
+    });
+    expect(layers.floor["5,6"].floor?.pack_id).toBe(older.pier.pack_id);
+  });
+
+  it("letters a street along its stretch inside the square, hidden from the players (bug: a name shown before the DM says so)", () => {
+    const layers = lay({ names: [{ text: "High Street", path: [[-4, 6], [20, 6]] }] });
+    expect(Object.values(layers.labels)).toEqual([{ text: "High Street", path: [[0, 6], [12, 6]], size: 0.4, players: false }]);
+  });
+
+  it("leaves out a name its stretch cannot carry legibly (bug: letters spilling past the street)", () => {
+    expect(lay({ names: [{ text: "The Long Market Street", path: [[11, 6], [13, 6]] }] }).labels).toEqual({});
   });
 });
