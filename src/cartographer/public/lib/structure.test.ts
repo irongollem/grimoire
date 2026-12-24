@@ -159,6 +159,16 @@ describe("deriveSpaces", () => {
     expect(spaces[0].nameSource).toBeNull();
   });
 
+  // Fails if a label lettered along a line, hidden or not, names a room players can be shown (#1465).
+  it("never names a room from a label along a line", () => {
+    const layers = emptyLayers();
+    addFloor(layers, 0, 0);
+    addFloor(layers, 1, 0);
+    layers.labels.a = { text: "Poisoner's Row", path: [[0.1, 0.5], [1.9, 0.5]], size: 0.4, players: false };
+
+    expect(deriveSpaces(layers)[0].name).toBeNull();
+  });
+
   it("treats an annotation with only whitespace text as no name", () => {
     const layers = emptyLayers();
     addFloor(layers, 0, 0);
