@@ -402,7 +402,32 @@ interface SelectedCellEdge {
   decal?: number;
 }
 
-const props = withDefaults(defineProps<{
+const {
+  light,
+  selectedPlaced,
+  lightSelected,
+  wallRun,
+  selectedGroundRegion,
+  selectedCellFloor,
+  selectedCellSolid,
+  selectedCellEdges,
+  selectedCellObjectCategory,
+  annotationText,
+  selectedCellLinkedNames,
+  linkedNoteId,
+  noteOptions,
+  linkedEncounterId,
+  encounterOptions,
+  linkedTrapId,
+  trapOptions,
+  linkedFeatureId,
+  featureOptions,
+  labelMode = "cell",
+  labelSize = 0.4,
+  labelPlayers = true,
+  selectedLineLabel = null,
+  lineLabelDrawing = false,
+} = defineProps<{
   /** The tool family's name ("Draw"). */
   title: string;
   /** What the family is for, or "erasing" while Alt inverts the armed tool. */
@@ -469,9 +494,7 @@ const props = withDefaults(defineProps<{
   labelPlayers?: boolean;
   selectedLineLabel?: LineLabel | null;
   lineLabelDrawing?: boolean;
-}>(), {
-  labelMode: "cell", labelSize: 0.4, labelPlayers: true, selectedLineLabel: null, lineLabelDrawing: false,
-});
+}>();
 
 const emit = defineEmits<{
   "update:activeTool": [tool: Tool];
@@ -524,13 +547,13 @@ const LIGHT_MOTIONS = [{ value: "flicker", label: "Flicker" }, { value: "pulse",
 function setReach(field: "bright" | "dim", raw: string | number): void {
   const feet = Math.min(MAX_LIGHT_FEET, Math.max(0, Math.round(Number(raw))));
   if (!Number.isFinite(feet)) return;
-  const other = field === "bright" ? props.light.dim : props.light.bright;
+  const other = field === "bright" ? light.dim : light.bright;
   if (feet === 0 && other === 0) return;
   emit("update:light", { [field]: feet });
 }
 
 /** Select picked a prop, a light or a wall run, so the slip shows that instead of a cell. */
-const selectedPicked = computed(() => props.selectedPlaced !== null || props.lightSelected || props.wallRun !== null || props.selectedGroundRegion != null);
+const selectedPicked = computed(() => selectedPlaced !== null || lightSelected || wallRun !== null || selectedGroundRegion != null);
 
 /** Tools with nothing to set: what a click does, in a line. */
 const HINTS: Record<Tool, string> = {
@@ -563,22 +586,22 @@ function edgeKindLabel(kind: SelectedCellEdge["kind"], decal: number | undefined
 /** The one-line form of what the Select summary lists below it. */
 const cellSummary = computed(() => {
   const parts: string[] = [];
-  if (props.selectedCellFloor) parts.push("floor");
-  if (props.selectedCellSolid) parts.push("rock");
-  if (props.selectedCellEdges.length) parts.push(`${props.selectedCellEdges.length} edge${props.selectedCellEdges.length === 1 ? "" : "s"}`);
-  if (props.selectedCellObjectCategory) parts.push("object");
-  if (props.annotationText) parts.push(`"${props.annotationText}"`);
-  if (props.selectedCellLinkedNames.length) parts.push(`${props.selectedCellLinkedNames.length} link${props.selectedCellLinkedNames.length === 1 ? "" : "s"}`);
+  if (selectedCellFloor) parts.push("floor");
+  if (selectedCellSolid) parts.push("rock");
+  if (selectedCellEdges.length) parts.push(`${selectedCellEdges.length} edge${selectedCellEdges.length === 1 ? "" : "s"}`);
+  if (selectedCellObjectCategory) parts.push("object");
+  if (annotationText) parts.push(`"${annotationText}"`);
+  if (selectedCellLinkedNames.length) parts.push(`${selectedCellLinkedNames.length} link${selectedCellLinkedNames.length === 1 ? "" : "s"}`);
   return parts.length ? parts.join(", ") : "empty";
 });
 
 // #804: a cell can carry a trap or feature as well as a note and an encounter, and
 // draws a glyph for each; `CellMetadata` held both fields long before anything could set them.
 const linkSlots = computed(() => [
-  { key: "note", label: "Note", value: props.linkedNoteId, options: props.noteOptions, placeholder: "Search notes…", update: (id: string) => emit("update:linkedNoteId", id) },
-  { key: "encounter", label: "Encounter", value: props.linkedEncounterId, options: props.encounterOptions, placeholder: "Search encounters…", update: (id: string) => emit("update:linkedEncounterId", id) },
-  { key: "trap", label: "Trap", value: props.linkedTrapId, options: props.trapOptions, placeholder: "Search traps…", update: (id: string) => emit("update:linkedTrapId", id) },
-  { key: "feature", label: "Feature", value: props.linkedFeatureId, options: props.featureOptions, placeholder: "Search features…", update: (id: string) => emit("update:linkedFeatureId", id) },
+  { key: "note", label: "Note", value: linkedNoteId, options: noteOptions, placeholder: "Search notes…", update: (id: string) => emit("update:linkedNoteId", id) },
+  { key: "encounter", label: "Encounter", value: linkedEncounterId, options: encounterOptions, placeholder: "Search encounters…", update: (id: string) => emit("update:linkedEncounterId", id) },
+  { key: "trap", label: "Trap", value: linkedTrapId, options: trapOptions, placeholder: "Search traps…", update: (id: string) => emit("update:linkedTrapId", id) },
+  { key: "feature", label: "Feature", value: linkedFeatureId, options: featureOptions, placeholder: "Search features…", update: (id: string) => emit("update:linkedFeatureId", id) },
 ]);
 
 const annotationInputEl = ref<AppInputHandle | null>(null);
