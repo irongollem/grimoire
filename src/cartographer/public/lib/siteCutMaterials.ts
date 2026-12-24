@@ -6,9 +6,9 @@ import type { BoundKind, PackRef } from "@/types/dungeonMap.types";
 
 /**
  * Pack ids in order of preference, per role. A town street is never a dungeon's flagstones: it takes the `town` set's
- * cobble, and until that is published `sandy-ruins`' tan stone, the nearest the older sets have to packed earth. They
- * hold no second outdoor earth, so lanes share it; yards are green like the open ground, so that the streets stay
- * readable beside them.
+ * cobble, and an unpaved lane the `earth` set's trodden dirt (one set has one floor, so it is a set of its own). Until
+ * those are published both take `sandy-ruins`' tan stone, the nearest the older sets have. Yards are green like the
+ * open ground, so that the streets stay readable beside them.
  *
  * `pier` is a pier's planks and `pierEdge` its side. `town` and `harbour` come first where they are wanted and every
  * such role ends on an older set, so a cut works before either is published (#1465).
@@ -16,7 +16,7 @@ import type { BoundKind, PackRef } from "@/types/dungeonMap.types";
 export const CUT_MATERIAL_PREFERENCE = {
   ground: ["forest"],
   street: ["town", "sandy-ruins"],
-  lane: ["sandy-ruins", "forest"],
+  lane: ["earth", "sandy-ruins", "forest"],
   yard: ["forest", "sandy-ruins"],
   water: ["water"],
   pier: ["harbour", "wood-interior"],

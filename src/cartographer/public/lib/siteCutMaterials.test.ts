@@ -38,6 +38,12 @@ describe("outdoor materials (#1465)", () => {
   ].map((pack_id) => ({ pack_id, pack_version: 2, status: "published" as const }));
   const withSet = (pack_id: string) => [...TODAY, { pack_id, pack_version: 1, status: "published" as const }];
 
+  it("paves a lane with packed earth once that set is published (bug: orange sandstone slabs beside the cobbles)", () => {
+    const published = [...PACKS, { pack_id: "earth", pack_version: 1, status: "published" as const }];
+    expect(resolveCutMaterials(published).lane.pack_id).toBe("earth");
+    expect(resolveCutMaterials(PACKS).lane.pack_id).toBe("sandy-ruins");
+  });
+
   it("cuts with today's sets: every role answered, sandstone streets, oak piers, a forest hedge", () => {
     const materials = resolveCutMaterials(TODAY);
     expect(materials.street.pack_id).toBe("sandy-ruins");

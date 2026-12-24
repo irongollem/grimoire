@@ -118,6 +118,30 @@ describe("cutTown", () => {
     expect(bridges(1).map((s) => [s.kind, s.strokes.length > 0])).toEqual([["street", true]]);
   });
 
+  it("gives a bridge a pier edge down each side with the water outside, its ends open (bug: a strip of cobbles lying on the river)", () => {
+    const { cut: made } = cut(testTown(), around(0, 95, 24), 1);
+    const bridge = made.surfaces.find((s) => s.name === "Bridges")!.strokes[0];
+    const [from, to] = [bridge.points[0], bridge.points[bridge.points.length - 1]];
+    const half = bridge.widths[0] / 2;
+    expect(new Set(bridge.widths).size).toBe(1);
+    const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+    const length = Math.hypot(dx, dy);
+    // How far each end of each side stands off the deck's middle line, rightward of the side's own direction.
+    const sides = made.lines.filter((l) => l.type === "pier").map((l) => {
+      const [a, b] = l.points;
+      const along = Math.sign((b[0] - a[0]) * dx + (b[1] - a[1]) * dy);
+      const off = ((a[1] - from[1]) * dx - (a[0] - from[0]) * dy) / length;
+      return { points: l.points.length, along, outward: off * along, length: Math.hypot(b[0] - a[0], b[1] - a[1]) };
+    });
+    expect(sides).toHaveLength(2);
+    for (const side of sides) {
+      expect(side.points).toBe(2);
+      expect(side.outward).toBeCloseTo(half, 6);
+      expect(side.length).toBeCloseTo(length, 6);
+    }
+    expect(sides.map((s) => s.along).sort()).toEqual([-1, 1]);
+  });
+
   it("does not repeat a water ring's first point (bug: an edge of no length reaches the builder)", () => {
     const ring = cut(testTown(), around(0, 95)).cut.surfaces.find((s) => s.kind === "water")!.rings[0];
     expect(ring[ring.length - 1]).not.toEqual(ring[0]);

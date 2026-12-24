@@ -2,7 +2,8 @@
  * A square of a rolled town as plain geometry, for the Cartographer to draw (#1456 story 17). It reads the town as
  * the ink does at the same moment, in the frame's cells. Yards are bounded by fences or hedges with a gap for the
  * gate, the outskirts' hedges and the cliffs come across as bounds, jetties as planked piers with edges on their
- * water sides, quays and moles as paving, and streets carry their names (#1465).
+ * water sides, bridges have those edges down both sides, quays and moles are paving, and streets carry their names
+ * (#1465).
  *
  * Left out: boats, mill wheels, mounds, graves, field strips, gatehouses and roofs; the names of squares, waters and
  * districts; a gate in a yard's fence (it is a gap); and what only the drawing does to a town (culture, and a
@@ -355,11 +356,13 @@ export function cutTown(model: TownModel, t: number, frame: CutFrame, { seed, co
   const stroke = (kind: CutSurfaceKind, name: string, line: readonly Point[], width: number) => {
     const runs = near(subdivide(line, STEP), box);
     for (const run of name === "Bridges" ? runs : runs.flatMap(dry)) {
+      // A bridge is built: its edges are ruled, and its sides run along them.
+      const give = name === "Bridges" ? 0 : WIDTH_WANDER;
       surface(kind, name).strokes.push({
         points: cells(run),
         widths: run.map(([x, y]) => {
           const wander = valueNoise2(seed, WIDTH_STAGE, x / WIDTH_SWELL, y / WIDTH_SWELL) * 2 - 1;
-          return (width * (1 + WIDTH_WANDER * wander)) / METRES_PER_SQUARE;
+          return (width * (1 + give * wander)) / METRES_PER_SQUARE;
         }),
       });
     }
@@ -377,18 +380,6 @@ export function cutTown(model: TownModel, t: number, frame: CutFrame, { seed, co
       const paved = cls >= ROAD_CLASSES.indexOf("street");
       stroke(paved ? "street" : "lane", paved ? "Streets" : "Lanes", line, ROAD_WIDTHS[cls]);
     }
-  }
-  const roads = new Map<string, Road>(model.roads.map((road) => [road.id, road]));
-  for (const bridge of town.bridges) {
-    // A ford is the road running into the water, so it needs nothing laid over it.
-    if (bridge.stages[bridge.stages.length - 1]?.kind !== "bridge") continue;
-    const road = roads.get(bridge.road);
-    const classes = road ? roadRunsAt(road, t).map((run) => ROAD_CLASSES.indexOf(run.roadClass)) : [];
-    const width = ROAD_WIDTHS[Math.max(1, ...classes)];
-    const along = (share: number): Point => [bridge.a[0] + (bridge.b[0] - bridge.a[0]) * share, bridge.a[1] + (bridge.b[1] - bridge.a[1]) * share];
-    // A broken bridge is a stub from each bank, the middle gone, as it is drawn.
-    const spans = bridgeBroken(fall, bridge.id, along(0.5)) ? [[0, 0.3], [0.7, 1]] : [[0, 1]];
-    for (const [from, to] of spans) stroke("street", "Bridges", [along(from), along(to)], width);
   }
   for (const body of town.water) {
     // The model repeats a ring's first point; the cut's rings are closed without it.
@@ -440,6 +431,28 @@ export function cutTown(model: TownModel, t: number, frame: CutFrame, { seed, co
   const bound = (type: BoundKind, points: readonly Point[]) => {
     for (const run of near(points, box)) bounds.push({ type, points: cells(run) });
   };
+  const roads = new Map<string, Road>(model.roads.map((road) => [road.id, road]));
+  for (const bridge of town.bridges) {
+    // A ford is the road running into the water, so it needs nothing laid over it.
+    if (bridge.stages[bridge.stages.length - 1]?.kind !== "bridge") continue;
+    const road = roads.get(bridge.road);
+    const classes = road ? roadRunsAt(road, t).map((run) => ROAD_CLASSES.indexOf(run.roadClass)) : [];
+    const width = ROAD_WIDTHS[Math.max(1, ...classes)];
+    const along = (share: number): Point => [bridge.a[0] + (bridge.b[0] - bridge.a[0]) * share, bridge.a[1] + (bridge.b[1] - bridge.a[1]) * share];
+    // A broken bridge is a stub from each bank, the middle gone, as it is drawn.
+    const spans = bridgeBroken(fall, bridge.id, along(0.5)) ? [[0, 0.3], [0.7, 1]] : [[0, 1]];
+    for (const [from, to] of spans) {
+      const [p, q] = [along(from), along(to)];
+      stroke("street", "Bridges", [p, q], width);
+      // The model does not say what a bridge is made of, so its sides are a pier's: each with the water on its right,
+      // the ends open, and nothing that could shut the road.
+      const length = lengthOf([p, q]);
+      if (length === 0) continue;
+      const [nx, ny] = [((p[1] - q[1]) / length) * (width / 2), ((q[0] - p[0]) / length) * (width / 2)];
+      bound("pier", [[p[0] + nx, p[1] + ny], [q[0] + nx, q[1] + ny]]);
+      bound("pier", [[q[0] - nx, q[1] - ny], [p[0] - nx, p[1] - ny]]);
+    }
+  }
   const lots = new Map(town.lots.map((lot) => [lot.id, lot]));
   /** The houses that are no shell, by their lot: only their yards are kept up. */
   const lived = new Map<string, Building[]>();
