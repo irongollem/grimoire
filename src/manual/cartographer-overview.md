@@ -93,7 +93,7 @@ A cliff has a drop and a pier edge has water on one side. Draw it, then select i
 
 ## Names along a line
 
-With the Label tool choose **Along a line**, click point to point along the street or river, and press **Enter** or double-click to finish. Type the name and set its letter size. **Players see this** decides whether your players get it: a hidden name shows to you faint over a dashed line, and is left off the published picture, downloads and exports. Changes reach players when you publish again. Click a name to change it or drag its points; **Delete** or the Eraser removes it. These names never name a room.
+With the Label tool choose **Along a line**, click point to point along the street or river, and press **Enter** or double-click to finish. Type the name and set its letter size. **Players see this** decides whether your players get it: a hidden name shows to you faint over a dashed line, and is left off the published picture, downloads and exports. Changes reach players when you publish again. Click a name to change it or drag its points; **Delete** or the Eraser removes it. These names never name a room. A name is never cut off by the edge of the published picture: it slides along its line to stay inside, and is left out if it cannot.
 
 ## Water and banks
 

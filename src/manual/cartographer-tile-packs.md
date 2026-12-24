@@ -23,7 +23,7 @@ The **Available packs** panel lists every pack you can currently paint with: you
 
 ## Upload a pack
 
-Custom uploads require **Pro**. Choose **Choose zip** or **Choose folder** (a folder containing `manifest.json` and its assets). Grimoire checks the pack right in your browser before uploading anything: it checks for the current format version, every required slot, canonical WebP-only assets, and exact 128×128 decoded dimensions, and reports what's missing rather than uploading a broken pack. Grimoire re-checks everything again on its end before registering the pack.
+Custom uploads require **Pro**. Choose **Choose zip** or **Choose folder** (a folder containing `manifest.json` and its assets). Grimoire checks the pack right in your browser before uploading anything: it checks for a format version it can draw, every required slot, canonical WebP-only assets, and exact 128×128 decoded dimensions, and reports what's missing rather than uploading a broken pack. Grimoire re-checks everything again on its end before registering the pack.
 
 ## Generate a pack
 
