@@ -4,7 +4,8 @@
       <slot name="badge" />
       <RouterLink
         :to="to"
-        class="min-w-0 flex-1 truncate text-caption font-semibold text-foreground transition-colors hover:text-primary"
+        class="min-w-0 flex-1 text-caption font-semibold text-foreground transition-colors hover:text-primary"
+        :class="wrap ? 'wrap-break-word' : 'truncate'"
       >{{ name }}</RouterLink>
       <slot name="actions" />
     </div>
@@ -36,5 +37,7 @@ defineProps<{
   to: RouteLocationRaw;
   /** The title itself. Callers resolve their own "???" for a missing name. */
   name: string;
+  /** Set where the title is a phrase that must be read whole (a way leading outside, into a named place). */
+  wrap?: boolean;
 }>();
 </script>

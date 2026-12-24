@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
-import { mount, flushPromises } from "@vue/test-utils";
+import { mount, flushPromises, enableAutoUnmount } from "@vue/test-utils";
 import { defineComponent, effectScope, ref } from "vue";
 import { useHotkeys } from "@/composables/useHotkeys";
 import { exploreToken } from "@/lib/locations/explore";
@@ -19,6 +19,7 @@ const h = await vi.hoisted(async () => {
     moveParty: vi.fn(() => Promise.resolve(true)),
     place: vi.fn(),
     seatAt: vi.fn(),
+    party: vueRef<{ id: string }[]>([]),
     push: vi.fn(),
     startFightAt: vi.fn(),
     open: vi.fn(),
@@ -65,7 +66,7 @@ vi.mock("@/composables/encounters/useEncounterLive", () => ({
 }));
 vi.mock("@/composables/encounters/useStartFight", () => ({ useStartFight: () => ({ startFightAt: h.startFightAt, starting: ref(false) }) }));
 vi.mock("@/composables/campaign/useCampaignSession", () => ({ useCampaignSession: () => ({ session: ref(null) }) }));
-vi.mock("@/composables/party/useActiveParty", () => ({ useActiveParty: () => ({ data: ref([]) }) }));
+vi.mock("@/composables/party/useActiveParty", () => ({ useActiveParty: () => ({ data: h.party }) }));
 vi.mock("@/composables/quests/useBeatsStagedAt", () => ({ useBeatsStagedAt: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/quests/useQuestFlow", () => ({
   useLootPlacements: () => ({ data: ref([]) }),
@@ -148,6 +149,9 @@ function mountView(currentRoom: string | null = "hall") {
   });
 }
 
+// A screen left mounted goes on reacting to the shared tokens of the next test.
+enableAutoUnmount(afterEach);
+
 describe("SiteExploreView", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
@@ -159,6 +163,7 @@ describe("SiteExploreView", () => {
     h.tokens.value = [stand("a", 4), stand("b", 5)];
     h.prepared.value = [];
     h.doors.value = [];
+    h.party.value = [];
     h.memory.value = new Set();
     h.mapDoors.value = [];
     h.rememberArgs = [];
@@ -196,6 +201,32 @@ describe("SiteExploreView", () => {
     const w = await walkIntoCrypt();
     expect(w.find("[data-testid='explore-reveal-slip']").exists()).toBe(false);
     expect(h.moveParty).toHaveBeenCalledWith({ roomId: "crypt", roomName: "Crypt", currentRoomId: "hall", reachable: null });
+  });
+
+  // Bug (#1468): a Move on a way out left the tokens behind, and the screen read that as walking straight back in.
+  it("takes the tokens along when the party is moved to another room off the map, and does not walk them back", async () => {
+    h.party.value = [{ id: "a" }];
+    h.tokens.value = [stand("a", 1)];
+    mountView("hall");
+    await flushPromises();
+    useCampaignStore().activeCampaign = { id: "c1", current_location_id: "crypt" } as never;
+    await flushPromises();
+    expect(h.place).toHaveBeenLastCalledWith({ a: { x: 4, y: 0 } });
+    expect(h.moveParty).not.toHaveBeenCalled();
+  });
+
+  it("stands the tokens just outside the street door when the party leaves a room for the site", async () => {
+    h.party.value = [{ id: "a" }];
+    // The hall's street door is on the south side of image cell 2,0.
+    h.doors.value = [{ id: "d1", from_location_id: "hall", to_location_id: null, leads_out: true, edge_key: "12,21:N", segment: null }];
+    h.tokens.value = [stand("a", 0)];
+    const w = mountView("hall");
+    w.findComponent({ name: "ExploreMap" }).vm.$emit("frame", { across: 10, down: 5 });
+    await flushPromises();
+    useCampaignStore().activeCampaign = { id: "c1", current_location_id: "s1" } as never;
+    await flushPromises();
+    expect(h.place).toHaveBeenLastCalledWith({ a: { x: 2, y: 1 } });
+    expect(h.moveParty).not.toHaveBeenCalled();
   });
 
   it("still asks about reachability when the room is picked from the list", async () => {
