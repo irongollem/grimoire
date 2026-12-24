@@ -676,3 +676,26 @@ describe("renderMap: the two passes under playing motion", () => {
     expect(c.indexOf("floor")).toBeLessThan(c.indexOf("objectPillar"));
   });
 });
+
+describe("renderMap: names along a line (#1465)", () => {
+  it("letters a hidden one for the DM, faint over a dashed line, and a shown one plain", () => {
+    const paint = (players: boolean) => {
+      const layers = emptyLayers();
+      layers.labels.a = { text: "Quay", path: [[0, 1], [4, 1]], size: 0.4, players };
+      const { scene, rec } = baseScene({ layers, gridAlpha: null });
+      const alphas: number[] = [];
+      scene.ctx.measureText = (text) => ({ width: text.length * 10 }) as TextMetrics;
+      const fillText = scene.ctx.fillText.bind(scene.ctx);
+      scene.ctx.fillText = (text, x, y) => { alphas.push(scene.ctx.globalAlpha); fillText(text, x, y); };
+      renderMap(scene);
+      return { rec, alphas };
+    };
+    const hidden = paint(false);
+    expect(hidden.rec.texts.join("")).toBe("QuayQuay");
+    expect(new Set(hidden.alphas)).toEqual(new Set([0.55]));
+    expect(hidden.rec.calls).toContain("setLineDash");
+    const shown = paint(true);
+    expect(new Set(shown.alphas)).toEqual(new Set([1]));
+    expect(shown.rec.calls).not.toContain("setLineDash");
+  });
+});

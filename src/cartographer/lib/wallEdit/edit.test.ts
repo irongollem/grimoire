@@ -404,3 +404,29 @@ describe("toggleSmooth", () => {
     expect(toggleSmooth(bend(), "99,99")).toEqual({ ok: false, reason: "unknown-node" });
   });
 });
+
+describe("a cliff keeps its drop on the same ground", () => {
+  // Fails if a wall drawn westward and laid onto the grid (which runs eastward) swaps the side it drops to (#1465).
+  it("when an angled cliff drawn westward is moved onto a grid line", () => {
+    const walls: WallMap = {};
+    angled(walls, "cliff", [3, 1.5], [1, 1.5], { type: "cliff" });
+    const result = moveNodes(walls, new Map([["3,1.5", [3, 2]], ["1,1.5", [1, 2]]]));
+    if (!result.ok) throw new Error(result.reason);
+    // Westward, the drop was to the north; a grid edge reads eastward, so north is the flipped side.
+    expect(result.walls["1,2:N"].flip).toBe(true);
+  });
+
+  // Fails if removing a bend reads a far half backwards and keeps its flip.
+  it("when a bend is removed between two halves drawn toward each other", () => {
+    const walls: WallMap = {};
+    angled(walls, "west", [0.5, 0.5], [2.5, 1.5], { type: "cliff" });
+    angled(walls, "east", [4.5, 2.5], [2.5, 1.5], { type: "cliff", flip: true });
+    const result = removeNode(walls, "2.5,1.5", { newKey: counter() });
+    if (!result.ok) throw new Error(result.reason);
+    const joined = Object.values(result.walls);
+    expect(joined).toHaveLength(1);
+    const [only] = joined;
+    // One wall again, dropping south as both halves did.
+    expect((only.b[0] > only.a[0]) !== Boolean(only.flip)).toBe(true);
+  });
+});

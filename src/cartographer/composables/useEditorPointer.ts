@@ -232,7 +232,7 @@ export function useEditorPointer(inputs: {
         painting.resetStroke();
         straight.beginStroke();
         strokeSnapshot = snapshotStr();
-        paintWallRun(run, ev.altKey);
+        paintWallRun(run, ev.altKey, fractionalCellAt(ev));
         const last = run.at(-1);
         if (last) straight.noteWallEdge(last);
         return;

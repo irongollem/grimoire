@@ -17,6 +17,7 @@ import { paintLitVeil } from "@/lib/battlemap/darkness";
 import { AMBIENT, illuminationGrid } from "@/lib/battlemap/illumination";
 import { occluders } from "@/lib/battlemap/occlusion";
 import { collectOcclusion } from "@/cartographer/lib/mapOcclusion";
+import { paintLineLabels } from "@/cartographer/lib/lineLabel";
 import { paintEditorMarks, type EditorMarks } from "@/cartographer/lib/drawEditorMarks";
 import { cellKey, type CellKey, type DarknessLevel, type DungeonMapLayers, type CellMetadata, type DressingPlacement } from "@/types/dungeonMap.types";
 import type { CellEdge } from "@/lib/map/edges";
@@ -522,6 +523,7 @@ export function renderMap(scene: MapRenderScene): void {
       ctx.fillText(ann.text, drawX + tilePx / 2, drawY + tilePx / 2, labelRoom(tilePx));
     }
   }
+  paintLineLabels(ctx, layers.labels, ([x, y]) => [x * tilePx - viewportOffset.x, y * tilePx - viewportOffset.y], tilePx, "editor");
 
   // Entity link indicator — small blue dot in top-right corner when a cell has links
   const dotR = Math.max(4, tilePx * 0.07);

@@ -2781,7 +2781,7 @@ describe("Select picks what is placed", () => {
     clickCell(editor, px(9), px(9));
     expect(selectedCell.value).toEqual([9, 9]);
     clickCell(editor, px(2) + 20, px(2) - 10);
-    expect(editor.selectedWallRun.value).toEqual({ bones: 1, nodes: 2, doors: 0 });
+    expect(editor.selectedWallRun.value).toEqual({ bones: 1, nodes: 2, doors: 0, kind: "grate" });
     expect(selectedCell.value).toBeNull();
   });
 
@@ -3257,5 +3257,70 @@ describe("Find walls in the picture on the canvas (#1197)", () => {
     editor.wallFinder.cancel();
     await nextTick();
     expect(mockedRenderMap.mock.calls.at(-1)![0].editorMarks!.wallProposals).toBeNull();
+  });
+});
+
+// Design #1465 section 7: a bound is drawn in its own set, a grid cliff drops away from the pointer, Select can turn it.
+describe("outdoor bounds in the editor (#1465)", () => {
+  const withTown = (): Partial<MapCanvasEditorOptions> => ({
+    selectablePacks: computed(() => [{ pack_id: "pack-1", pack_version: 3 }, { pack_id: "town", pack_version: 2 }]),
+  });
+
+  it.each(["wall", "angledWall", "freehandWall"] as const)("%s writes a hedge with the bound set, not the brush's", (tool) => {
+    const { editor, layers, activeWallKind } = mountWithKeys(tool, withTown());
+    activeWallKind.value = "hedge";
+    if (tool === "wall") {
+      editor.onPointerMove(move(px(0.5), px(1) + 4));
+      clickCell(editor, px(0.5), px(1) + 4);
+    } else if (tool === "angledWall") {
+      clickCell(editor, px(1), px(1));
+      clickCell(editor, px(3), px(2));
+      editor.onDoubleClick(new MouseEvent("dblclick"));
+    } else {
+      editor.onPointerDown(down(px(1), px(1)));
+      editor.onPointerMove(move(px(2), px(1)));
+      editor.onPointerUp(up(px(3), px(1)));
+    }
+    const walls = Object.values(layers.value.walls);
+    expect(walls.length).toBeGreaterThan(0);
+    for (const wall of walls) expect(wall).toMatchObject({ type: "hedge", pack_id: "town", pack_version: 2 });
+  });
+
+  // Unflipped, "x,y:N" drops south and "x,y:W" drops west (design 1.1); the square under the pointer is the high ground.
+  it.each([
+    ["from the north drops south", [0.5, 0.95], "0,1:N", undefined],
+    ["from the south drops north", [0.5, 1.05], "0,1:N", true],
+    ["from the east drops west", [1.05, 0.5], "1,0:W", undefined],
+    ["from the west drops east", [0.95, 0.5], "1,0:W", true],
+  ] as const)("a grid cliff drawn %s", (_name, [x, y], key, flip) => {
+    const { editor, layers, activeWallKind } = mountWithKeys("wall");
+    activeWallKind.value = "cliff";
+    editor.onPointerMove(move(px(x), px(y)));
+    clickCell(editor, px(x), px(y));
+    expect(layers.value.walls[key]?.type).toBe("cliff");
+    expect(layers.value.walls[key]?.flip).toBe(flip);
+  });
+
+  it("a Shift+click run of cliffs drops away from the pointer too", () => {
+    const { editor, layers, activeWallKind } = mountWithKeys("wall");
+    activeWallKind.value = "cliff";
+    editor.onPointerMove(move(px(0.5), px(1) - 6));
+    clickCell(editor, px(0.5), px(1) - 6);
+    editor.onPointerDown(down(px(3), px(1) - 6, { shiftKey: true }));
+    editor.onPointerUp(up(px(3), px(1) - 6, { shiftKey: true }));
+    expect(Object.keys(layers.value.walls).length).toBeGreaterThan(1);
+    for (const wall of Object.values(layers.value.walls)) expect(wall.flip).toBeUndefined();
+  });
+
+  it("Flip side turns the picked cliff, names it, and is one undo step", () => {
+    const { editor, layers } = mountWithKeys("select");
+    layers.value.walls.drop = { pack_id: "p", pack_version: 1, variant: 0, type: "cliff", a: [0, 0], b: [4, 4] };
+    clickCell(editor, px(2) + 20, px(2) - 10);
+    expect(editor.selectedWallRun.value).toMatchObject({ kind: "cliff", flippable: true });
+    editor.flipSelectedWalls();
+    expect(layers.value.walls.drop.flip).toBe(true);
+    editor.undoEdit();
+    expect(layers.value.walls.drop.flip).toBeUndefined();
+    expect(editor.canUndo.value).toBe(false);
   });
 });

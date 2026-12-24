@@ -936,10 +936,8 @@ describe("bounds are not painted as walls", () => {
     layers.walls.slant = { ...ref, type: "fence", a: [2, 2], b: [4, 3] };
     const fenced = input(makeRuntime(PACK), { layers });
     drawMapContent(fenced.input);
-    const bare = input(makeRuntime(PACK));
-    drawMapContent(bare.input);
-    expect(fenced.rec.drawImages).toEqual(bare.rec.drawImages);
-    expect(fenced.rec.calls).toEqual(bare.rec.calls);
-    expect(fenced.rec.fillRects).toEqual(bare.rec.fillRects);
+    // This pack has no art at all, so the fence is a plain band (drawBounds.ts): any tile or square is a wall painter's.
+    expect(fenced.rec.drawImages).toEqual([]);
+    expect(fenced.rec.fillRects).toEqual([]);
   });
 });

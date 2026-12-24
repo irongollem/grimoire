@@ -46,6 +46,8 @@ import { useEditorPointer } from "./useEditorPointer";
 import { useEditorTouch } from "./useEditorTouch";
 import { useEditorRender } from "./useEditorRender";
 import type { CellEdge } from "@/lib/map/edges";
+import { edgePack, flipSides, pickedKind, type EdgePack } from "@/cartographer/lib/boundEdit";
+import type { PaintedWallKind } from "@/cartographer/lib/paintOps";
 import type { GridPoint } from "@/types/locationMapRegion.types";
 import type { MapCanvasEditorOptions } from "./mapCanvasEditor.types";
 
@@ -268,7 +270,7 @@ export function useMapCanvasEditor(opts: MapCanvasEditorOptions) {
   }
 
   const painting = useEditorPainting({
-    layers, packRuntime, selectablePacks, currentPackId, mapKey, wallVisible, isPainting, placeItem, placeRotation,
+    layers, packRuntime, selectablePacks, loadedRuntimes, currentPackId, mapKey, wallVisible, isPainting, placeItem, placeRotation,
     activeWallKind, activeWallDecal, activeTemplateShape, straight, markDirty,
   });
   const { activePackVersion } = painting;
@@ -281,18 +283,21 @@ export function useMapCanvasEditor(opts: MapCanvasEditorOptions) {
     snapshotStr, pushCommand, markDirty,
   });
 
+  const wallPack = (kind: PaintedWallKind): EdgePack =>
+    edgePack(kind, selectablePacks.value, { packId: currentPackId.value, packVersion: activePackVersion() });
+
   // The Angled wall and Light tools (#1125 story 5); this module only routes to them.
   const angledTool = useAngledWallTool({
     layers, wallKind: activeWallKind,
     visible: () => wallVisible.value,
-    pack: () => ({ packId: currentPackId.value, packVersion: activePackVersion() }),
+    pack: wallPack,
     snapshotStr, pushCommand, markDirty,
   });
   // Freehand shares the Angled wall tool's selection, so Delete and the highlight read one pick.
   const freehandTool = useFreehandWallTool({
     layers, wallKind: activeWallKind,
     visible: () => wallVisible.value,
-    pack: () => ({ packId: currentPackId.value, packVersion: activePackVersion() }),
+    pack: wallPack,
     selectedId: angledTool.selectedId,
     snapshotStr, pushCommand, markDirty,
   });
@@ -341,6 +346,16 @@ export function useMapCanvasEditor(opts: MapCanvasEditorOptions) {
     markDirty(); pushCommand(before, snapshotStr());
   }
 
+  /** Turns round which side the picked cliffs drop to and the picked pier edges have their water on: one undo step. */
+  function flipSelectedWalls(): void {
+    const keys = wallNodes.selection.value.runs.flatMap((r) => r.segments.map((s) => s.key));
+    const walls = flipSides(layers.value.walls, keys);
+    if (!walls) return;
+    const before = snapshotStr();
+    layers.value = { ...layers.value, walls };
+    markDirty(); pushCommand(before, snapshotStr());
+  }
+
   const brush = useEditorBrush({
     layers, packRuntime, currentPackId, brushRadius, brushRegionMode, brushWallMode, brushCategory,
     selectedGroundId: groundEdit.selectedId, activePackVersion, pickFloorVariant: painting.pickFloorVariant, markDirty,
@@ -367,8 +382,11 @@ export function useMapCanvasEditor(opts: MapCanvasEditorOptions) {
     if (selectedGroundRegion.value) return null;
     // More than one kind picked (or more than one prop): the slip only counts them.
     if (selectTool.isMixed.value) return { bones: 0, nodes: 0, doors: 0, items: selectTool.pieceCount.value, object: selectTool.lonelyObject.value ?? undefined };
-    const { bones, nodeCount, doors } = wallNodes.selection.value;
-    return nodeCount > 0 ? { bones, nodes: nodeCount, doors } : null;
+    const { runs, bones, nodeCount, doors } = wallNodes.selection.value;
+    if (nodeCount === 0) return null;
+    // Read off the live layers, so a flip or an undo shows without picking again.
+    const types = runs.flatMap((r) => r.segments.map((s) => (layers.value.walls[s.key] ?? s.wall).type));
+    return { bones, nodes: nodeCount, doors, ...pickedKind(types) };
   });
 
   const render = useEditorRender({
@@ -618,6 +636,7 @@ export function useMapCanvasEditor(opts: MapCanvasEditorOptions) {
     setSelectedWallVisible,
     deleteGroundRegion: groundEdit.remove,
     selectedWallRun,
+    flipSelectedWalls,
     wallRefusal: wallNodes.refusal,
     deleteSelectedWall: () => { if (!selectTool.deleteAll()) wallNodes.deleteSelection(); },
     /** The Select tool, for tests. */

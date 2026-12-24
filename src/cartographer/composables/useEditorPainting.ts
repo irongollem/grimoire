@@ -11,6 +11,9 @@ import type { PackCategory } from "@/cartographer/public/lib/packSchema";
 import type { PlaceItem } from "@/cartographer/lib/tools";
 import type { StampCategory } from "@/cartographer/lib/stampCategories";
 import { wallKindCategory, type WallKind } from "@/cartographer/lib/wallKinds";
+import { edgeFacing, edgePack, flipsAway, isSided, type EdgePack } from "@/cartographer/lib/boundEdit";
+import { isBound } from "@/cartographer/public/lib/edgeRules";
+import { latticeKey } from "@/lib/battlemap/walls";
 import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 import { pickVariant } from "@/cartographer/lib/tileVariants";
 import * as paintOps from "@/cartographer/lib/paintOps";
@@ -28,6 +31,7 @@ export function useEditorPainting(inputs: {
   layers: Ref<DungeonMapLayers>;
   packRuntime: ComputedRef<TilePackRuntime | null>;
   selectablePacks: ComputedRef<ReadonlyArray<{ pack_id: string; pack_version: number }>>;
+  loadedRuntimes: Ref<Map<string, TilePackRuntime>>;
   currentPackId: Ref<string>;
   mapKey: ComputedRef<string>;
   wallVisible: Ref<boolean>;
@@ -41,7 +45,7 @@ export function useEditorPainting(inputs: {
   markDirty: () => void;
 }) {
   const {
-    layers, packRuntime, selectablePacks, currentPackId, mapKey, wallVisible, isPainting, placeItem, placeRotation,
+    layers, packRuntime, selectablePacks, loadedRuntimes, currentPackId, mapKey, wallVisible, isPainting, placeItem, placeRotation,
     activeWallKind, activeWallDecal, activeTemplateShape, straight, markDirty,
   } = inputs;
 
@@ -71,7 +75,9 @@ export function useEditorPainting(inputs: {
     // The plain wall keeps its original seed label ("wallSegmentH/V"): it is
     // locked by tests, and changing it re-randomises every saved map.
     const category = wallKindCategory(kind, side);
-    return pickVariant(mapKey.value, category, x, y, packRuntime.value.variantCount(category));
+    // A bound's variants are those of the set it is drawn in, not the brush's.
+    const runtime = isBound(kind) ? loadedRuntimes.value.get(wallPack(kind).packId) : packRuntime.value;
+    return pickVariant(mapKey.value, category, x, y, runtime?.variantCount(category) ?? 0);
   }
 
   function pickTerrainVariant(x: number, y: number): number {
@@ -98,6 +104,11 @@ export function useEditorPainting(inputs: {
     return packRuntime.value?.manifest.pack_version
       ?? selectablePacks.value.find((pack) => pack.pack_id === currentPackId.value)?.pack_version
       ?? 1;
+  }
+
+  /** The set a painted edge is recorded against: the brush's, or a bound's own. */
+  function wallPack(kind: PaintedWallKind): EdgePack {
+    return edgePack(kind, selectablePacks.value, { packId: currentPackId.value, packVersion: activePackVersion() });
   }
 
   // Mutation context handed to paintOps functions — `layers` is the same
@@ -151,7 +162,13 @@ export function useEditorPainting(inputs: {
     const canon = canonicaliseEdge(edge.x, edge.y, edge.side);
     const variant = pickWallVariant(canon.x, canon.y, canon.side, kind);
     strokeState.active = isPainting.value;
-    if (paintOps.paintWallAtCellEdge(paintContext(), edge, strokeState, variant, kind)) markDirty();
+    const { packId, packVersion } = wallPack(kind);
+    if (!paintOps.paintWallAtCellEdge({ ...paintContext(), packId, packVersion }, edge, strokeState, variant, kind)) return;
+    if (isSided(kind) && flipsAway(edge)) {
+      const key = latticeKey(canon.x, canon.y, canon.side);
+      layers.value.walls[key] = { ...layers.value.walls[key], flip: true };
+    }
+    markDirty();
   }
 
   // The wall tool's Alt action: the Decal kind peels a decal off, the others erase the edge.
@@ -168,9 +185,9 @@ export function useEditorPainting(inputs: {
   // the undo step, so a click and a drag that follows it are one. The stroke
   // tracker is replaced afterwards so neither its direction lock nor its dedup
   // set carries a run's edges into the drag.
-  function paintWallRun(edges: CellEdge[], erase: boolean): void {
+  function paintWallRun(edges: CellEdge[], erase: boolean, pointer: readonly [number, number]): void {
     for (const edge of edges) {
-      if (erase) eraseWallKindAtCellEdge(edge); else paintWallKindAtCellEdge(edge);
+      if (erase) eraseWallKindAtCellEdge(edge); else paintWallKindAtCellEdge(edgeFacing(edge, pointer));
     }
     strokeState = paintOps.createStrokeState();
   }

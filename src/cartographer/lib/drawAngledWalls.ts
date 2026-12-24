@@ -16,7 +16,8 @@ import { angledWalls, isDrawn, isLatticeKey } from "@/cartographer/lib/wallGraph
 import { cachedWallGeometry, type WallLine } from "@/cartographer/lib/wallGeometry";
 import { paintRibbonPath, ribbonStrip, wallTone, type DevicePoint } from "@/cartographer/lib/wallRibbon";
 
-function inWindow(f: Frame, points: readonly (readonly [number, number])[]): boolean {
+/** Whether a line in cell units comes near enough to the draw window to be painted. */
+export function inWindow(f: Frame, points: readonly (readonly [number, number])[]): boolean {
   const { bounds } = f;
   let minX = Infinity;
   let maxX = -Infinity;
@@ -31,7 +32,7 @@ function inWindow(f: Frame, points: readonly (readonly [number, number])[]): boo
   return maxX >= bounds.minX - 1 && minX <= bounds.maxX + 2 && maxY >= bounds.minY - 1 && minY <= bounds.maxY + 2;
 }
 
-const toDevice = (f: Frame, t: Target, points: readonly (readonly [number, number])[]): DevicePoint[] =>
+export const toDevice = (f: Frame, t: Target, points: readonly (readonly [number, number])[]): DevicePoint[] =>
   points.map(([x, y]) => [x * f.tilePx - t.ox, y * f.tilePx - t.oy]);
 
 /** One door leaf along a wall: closed it lies on the line, open it is turned a quarter about the first end. */

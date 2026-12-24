@@ -7,6 +7,7 @@ import { buildGraph, nearestOnPath, nodePos, type Run, type WallGraph, type Wall
 import { cleanPt, lerp, meet, nodeIdOf, projectOnSegment, samePt, WELD, type Pt } from "./geometry";
 import { cachedWallGeometry, smoothNodeIds } from "@/cartographer/lib/wallGeometry";
 import { isLatticeKey } from "@/cartographer/lib/wallGraph";
+import { isSided } from "@/cartographer/lib/boundEdit";
 
 export type EditRefusal =
   | "unknown-node" //     no such node in the walls
@@ -27,7 +28,7 @@ export interface EditOptions {
   keepNodes?: ReadonlySet<string>;
 }
 
-const FIELDS = ["type", "pack_id", "pack_version", "variant", "rotation", "decal", "visible"] as const;
+const FIELDS = ["type", "pack_id", "pack_version", "variant", "rotation", "decal", "visible", "flip"] as const;
 const sameFields = (p: WallEdge, q: WallEdge): boolean => FIELDS.every((f) => p[f] === q[f]);
 /** A wall's fields without its line or its smooth flags: those belong to the ends of a run, not to a stretch of it. */
 const fieldsOf = (w: WallEdge): Omit<WallEdge, "a" | "b" | "smoothA" | "smoothB"> => {
@@ -49,14 +50,26 @@ interface Piece {
   keys: string[];
 }
 
+/** A cliff or pier edge read the other way along: its drop or water stays on the same ground only if `flip` turns too. */
+function turned(wall: WallEdge): WallEdge {
+  if (!isSided(wall.type)) return wall;
+  const { flip, ...rest } = wall;
+  return flip ? rest : { ...rest, flip: true };
+}
+
+/** A run's stretches, each with its `flip` read in the run's own direction (from `run.a` to `run.b`). */
 function piecesOf(run: Run): Piece[] {
+  const [ax, ay] = run.a.split(",").map(Number);
+  const [bx, by] = run.b.split(",").map(Number);
   const out: Piece[] = [];
   for (const s of run.segments) {
+    const against = (s.wall.b[0] - s.wall.a[0]) * (bx - ax) + (s.wall.b[1] - s.wall.a[1]) * (by - ay) < 0;
+    const wall = against ? turned(s.wall) : s.wall;
     const last = out[out.length - 1];
-    if (last && sameFields(last.wall, s.wall)) {
+    if (last && sameFields(last.wall, wall)) {
       last.t1 = s.t1;
       last.keys.push(s.key);
-    } else out.push({ t0: s.t0, t1: s.t1, wall: s.wall, keys: [s.key] });
+    } else out.push({ t0: s.t0, t1: s.t1, wall, keys: [s.key] });
   }
   return out;
 }
@@ -101,12 +114,15 @@ function lay(
     if (!flagA && !flagB && onGrid(p0) && onGrid(p1) && (axisH || axisV)) {
       const lo = axisH ? Math.min(p0[0], p1[0]) : Math.min(p0[1], p1[1]);
       const hi = axisH ? Math.max(p0[0], p1[0]) : Math.max(p0[1], p1[1]);
+      // A grid wall always runs low to high, so a stretch laid from high to low is read the other way along.
+      const backwards = axisH ? p0[0] > p1[0] : p0[1] > p1[1];
+      const laid = backwards ? fieldsOf(turned(piece.wall)) : fields;
       for (let i = lo; i < hi; i++) {
         const key = axisH ? `${i},${p0[1]}:N` : `${p0[0]},${i}:W`;
         if (used.has(key)) return "overlap";
         const ua: [number, number] = axisH ? [i, p0[1]] : [p0[0], i];
         const ub: [number, number] = axisH ? [i + 1, p0[1]] : [p0[0], i + 1];
-        into[key] = { ...fields, a: ua, b: ub };
+        into[key] = { ...laid, a: ua, b: ub };
         used.add(key);
       }
     } else {
@@ -321,14 +337,14 @@ export function removeNode(walls: WallMap, node: string, opts: EditOptions = {})
   // Pieces measured along a run from its far end toward the node (0 at the far end).
   const towardNode = (run: Run, far: string): Piece[] =>
     piecesOf(run)
-      .map((p) => (far === run.a ? p : { ...p, t0: 1 - p.t1, t1: 1 - p.t0 }))
+      .map((p) => (far === run.a ? p : { ...p, wall: turned(p.wall), t0: 1 - p.t1, t1: 1 - p.t0 }))
       .sort((p, q) => p.t0 - q.t0);
   const total = r1.length + r2.length;
   const merged: Piece[] = [
     ...towardNode(r1, far1).map((p) => ({ ...p, t0: (p.t0 * r1.length) / total, t1: (p.t1 * r1.length) / total })),
     // The second run is read from the node out to its far end, so flip it back before scaling.
     ...towardNode(r2, far2)
-      .map((p) => ({ ...p, t0: 1 - p.t1, t1: 1 - p.t0 }))
+      .map((p) => ({ ...p, wall: turned(p.wall), t0: 1 - p.t1, t1: 1 - p.t0 }))
       .reverse()
       .map((p) => ({ ...p, t0: (r1.length + p.t0 * r2.length) / total, t1: (r1.length + p.t1 * r2.length) / total })),
   ];

@@ -77,10 +77,10 @@
         aria-label="New wall visibility"
         @update:model-value="emit('update:wallVisible', $event === 'visible')"
       />
-      <SegmentedControl
+      <CartographerWallKinds
         :model-value="activeWallKind"
         :options="WALL_KINDS"
-        size="xs"
+        on-grid
         @update:model-value="$emit('update:activeWallKind', $event)"
       />
       <template v-if="activeWallKind === 'decal'">
@@ -108,6 +108,7 @@
         :run="wallRun"
         :refusal-reason="wallRefusal"
         @delete="emit('deleteWallRun')"
+        @flip="emit('flipWallRun')"
       />
       <RotationControl
         v-if="wallRun.object"
@@ -133,10 +134,9 @@
         aria-label="New wall visibility"
         @update:model-value="emit('update:wallVisible', $event === 'visible')"
       />
-      <SegmentedControl
+      <CartographerWallKinds
         :model-value="activeWallKind"
         :options="ANGLED_WALL_KINDS"
-        size="xs"
         @update:model-value="$emit('update:activeWallKind', $event)"
       />
       <span class="text-caption-sm text-muted-foreground">
@@ -351,7 +351,9 @@ import type { EdgeSegType } from "@/types/dungeonMap.types";
 import { MAX_LIGHT_FEET, type PackCategory, type TileLight, type TilePackManifest } from "@/cartographer/public/lib/packSchema";
 import { decalLabel, stampLabel } from "@/cartographer/lib/stampCategories";
 import BrushSizeControl from "@/cartographer/components/BrushSizeControl.vue";
-import { WALL_KINDS, type WallKind } from "@/cartographer/lib/wallKinds";
+import { EDGE_KIND_LABEL, WALL_KINDS, type WallKind } from "@/cartographer/lib/wallKinds";
+import type { PickedKind } from "@/cartographer/lib/boundEdit";
+import CartographerWallKinds from "@/cartographer/components/CartographerWallKinds.vue";
 import type { PlaceItem, Tool } from "@/cartographer/lib/tools";
 import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 import type { RailTool } from "@/cartographer/components/CartographerToolRail.vue";
@@ -438,7 +440,7 @@ const props = defineProps<{
   /** A placed light is picked, so the edits are to it and Delete takes it away. */
   lightSelected: boolean;
   /** Select picked walls: how many segments, nodes and doors; `items` when it also holds props or lights (null when none). */
-  wallRun: { bones: number; nodes: number; doors: number; items?: number; object?: { label: string; rotation: number } } | null;
+  wallRun: (PickedKind & { bones: number; nodes: number; doors: number; items?: number; object?: { label: string; rotation: number } }) | null;
   /** Why the last wall edit was refused, if it was. */
   wallRefusal: EditRefusal | null;
 }>();
@@ -446,6 +448,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   "update:activeTool": [tool: Tool];
   deleteWallRun: [];
+  flipWallRun: [];
   "update:placeRotation": [deg: number];
   rotateSelected: [deg: number];
   deleteSelected: [];
@@ -520,17 +523,6 @@ const HINTS: Record<Tool, string> = {
   brush: "",
 };
 
-const EDGE_KIND_LABEL: Record<SelectedCellEdge["kind"], string> = {
-  wall: "Wall",
-  doorClosed: "Closed door",
-  doorOpen: "Open door",
-  grate: "Grate",
-  sluice: "Sluice gate",
-  fence: "Fence",
-  hedge: "Hedge",
-  cliff: "Cliff",
-  pier: "Pier edge",
-};
 function edgeKindLabel(kind: SelectedCellEdge["kind"], decal: number | undefined): string {
   return decal === undefined ? EDGE_KIND_LABEL[kind] : `${EDGE_KIND_LABEL[kind]} (decal)`;
 }

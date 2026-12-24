@@ -24,6 +24,7 @@ import { dressingSway, objectSway } from "@/cartographer/lib/sway";
 import { doorLeafArt, edgeTileOrigin, paintDoorLeaf } from "@/cartographer/public/lib/doorLeaf";
 import { classifyJoint } from "@/lib/map/edges";
 import { paintAngledWalls } from "@/cartographer/lib/drawAngledWalls";
+import { paintBounds } from "@/cartographer/lib/drawBounds";
 import { edgeSegOf, isDrawn, ownedWall } from "@/cartographer/lib/wallGraph";
 import { paintGroundRegions } from "./clipFloor";
 import { paintLights, renderLightLayer } from "@/cartographer/lib/drawLights";
@@ -425,6 +426,8 @@ export function renderShadowLayer(input: DrawMapInput): ShadowLayer | null {
     paint({ ctx: made.ctx, ox: wide.minX * tilePx, oy: wide.minY * tilePx });
     return made.canvas;
   };
+  // Bounds (#1465): a fence and a hedge are waist high and throw the short shadow. A cliff's shade is in its art
+  // and a pier side lies at the water, so neither casts.
   const raised = silhouette((t) => {
     paintSolid(f, t);
     paintEdges(f, t);
@@ -433,6 +436,7 @@ export function renderShadowLayer(input: DrawMapInput): ShadowLayer | null {
   const standing = silhouette((t) => {
     paintObjects(f, t, "standing");
     paintDressing(f, t, false);
+    paintBounds(f, t, ["fence", "hedge"]);
   });
   const flat = silhouette((t) => {
     paintObjects(f, t, "flat");
@@ -465,14 +469,15 @@ export function renderShadowLayer(input: DrawMapInput): ShadowLayer | null {
 // ── The map ────────────────────────────────────────────────────────────────
 
 /**
- * Draws the pack content in this order: ground material regions,
+ * Draws the pack content in this order: ground material regions, cliff edges,
  * `afterGround`, stairs down, the shadows, flat objects and
- * flat dressing, the lights, standing objects and dressing, stairs up, walls and
- * everything in them (rock, edges, joints), `afterDressing`, glyphs. Without
+ * flat dressing, the lights, standing objects and dressing, stairs up, rock,
+ * fences, hedges and pier sides, walls and their fittings (edges, joints),
+ * `afterDressing`, glyphs. Without
  * shadows or lights the order is the same with that step simply absent.
  *
  * `pass: "ground"` draws the first half and then the rock; `pass: "standing"`
- * draws standing objects and dressing, stairs up, edges, joints,
+ * draws standing objects and dressing, stairs up, the standing bounds, edges, joints,
  * `afterDressing` and glyphs, and nothing else.
  */
 export function drawMapContent(input: DrawMapInput): void {
@@ -484,6 +489,8 @@ export function drawMapContent(input: DrawMapInput): void {
 
   if (pass !== "standing") {
     paintGround(f, t);
+    // A cliff is terrain: the grid and every shadow lie over it.
+    paintBounds(f, t, ["cliff"]);
     afterGround?.();
 
     paintObjects(f, t, "stairsDown");
@@ -526,6 +533,7 @@ export function drawMapContent(input: DrawMapInput): void {
     paintObjects(f, t, "stairsUp");
 
     if (pass === "all") paintSolid(f, t);
+    paintBounds(f, t, ["fence", "hedge", "pier"]);
     paintEdges(f, t);
     paintJoints(f, t);
 

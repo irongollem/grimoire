@@ -209,6 +209,7 @@
           :wall-refusal="wallRefusal"
           @find-walls="wallFinder.find"
           @delete-wall-run="deleteSelectedWall"
+          @flip-wall-run="flipSelectedWalls"
           @update:light="onLightEdit"
           @delete-light="deleteSelectedLight"
           @update:active-tool="activeTool = $event"
@@ -621,7 +622,7 @@ const {
   zoom, viewportOffset, hoverCell, altHeld, spaceHeld, isPanning, canUndo, canRedo, undoEdit, redoEdit, centerMap,
   onPointerDown, onPointerMove, onPointerUp, onPointerLeave, onDoubleClick, onWheel,
   rotateSelectedDressing, deleteSelectedDressing, selectedLightId, updateSelectedLight, deleteSelectedLight,
-  selectedWallRun, wallRefusal, deleteSelectedWall, canvasBox, gestureBusy,
+  selectedWallRun, flipSelectedWalls, wallRefusal, deleteSelectedWall, canvasBox, gestureBusy,
   selectedGroundRegion, setGroundWallMode, deleteGroundRegion,
   selectedWallVisible, setSelectedWallVisible, renameGroundRegion, doorTip, wallFinder,
 } = useMapCanvasEditor({

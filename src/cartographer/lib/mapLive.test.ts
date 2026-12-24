@@ -279,6 +279,15 @@ describe("buildMapLive and a curved wall (#1125, curved walls)", () => {
 });
 
 // The snapshot is all the battle map has: a fence missing from it is walked through in play, a hedge seen through.
+describe("a label hidden from the players (#1465)", () => {
+  it("is nowhere in the snapshot players are sent", () => {
+    const layers = emptyLayers();
+    layers.floor[cellKey(0, 0)] = { floor: ref("p") };
+    layers.labels.l = { text: "SECRET", path: [[0, 0], [3, 0]], size: 0.4, players: false };
+    expect(JSON.stringify(buildMapLive(mapWith(layers), runtimes([]), NO_DRESSING, 0, 0))).not.toContain("SECRET");
+  });
+});
+
 describe("bounds in the snapshot (#1465)", () => {
   it("writes a fence as a barrier and a hedge as a wall, in image cells", () => {
     const layers = emptyLayers();
