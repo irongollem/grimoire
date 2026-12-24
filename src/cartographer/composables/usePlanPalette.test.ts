@@ -713,6 +713,18 @@ describe("usePlanPalette doors cut into the Drawing", () => {
     toasts.value = [];
   });
 
+  // Bug (#1468): on a map cut from a town, a door drawn by hand led nowhere while the same door published led outside.
+  it("a door with nothing beyond it leads outside on a map cut from a town, and keeps a far end it has", () => {
+    const { plan, state } = palette({ w: wall([0, 0], [10, 0]), x: wall([0, 4], [10, 4]) });
+    state.layers.roomsOnAsk = true;
+    plan.placeDoorAt(wallSite("w", [4, 0], [5, 0]), "nave", null);
+    plan.placeDoorAt(wallSite("x", [4, 4], [5, 4]), "nave", "crypt");
+    expect(createDoorStub.calls.map((c) => [(c.vars as { to_location_id: unknown }).to_location_id, (c.vars as { leads_out: unknown }).leads_out])).toEqual([
+      [null, true],
+      ["crypt", false],
+    ]);
+  });
+
   it("a click on an angled wall cuts the Drawing and writes the row under the door's wall key, with its line", () => {
     const { plan, state } = palette({ w: wall([0, 0], [10, 0]) });
     plan.placeDoorAt(wallSite("w", [4, 0], [5, 0]), "nave", "crypt");

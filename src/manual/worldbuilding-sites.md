@@ -97,7 +97,7 @@ Every room has a **Ways out** section listing its doors. The site's **Travel** t
 
 These three flags are what you authored in prep and stay editable as you revise your plans: they are **not** the same as whether the party has actually opened, unlocked or found the door during play. That's tracked separately (see Progress, below) and never overwrites your authored flags. A door only needs its **endpoints** recreated if you want to change what it connects; everything else edits in place. One exception: a way that leads nowhere yet has **Leads outside** on its open row, which turns it into a door out, for example a front door to the street. A way out reads "outside, into" the place's name, and **Move** on it puts the party at the place itself. Your players see only a door.
 
-Moving a room to another place in the Atlas empties the far side of the ways between it and its old neighbours; a door that leads outside goes along.
+Moving a room to another place in the Atlas empties the far side of the ways between it and its old neighbours; a door that leads outside goes along. Rooms you move together stay connected, and what the party found or unlocked on a door moves with its room.
 
 ## Floors and levels
 

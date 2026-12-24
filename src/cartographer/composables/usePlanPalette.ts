@@ -37,7 +37,7 @@
 // a rapid second edit reads the first edit's result as its `before`, not
 // whatever the lagging query still shows.
 
-import { farEndColumns } from "@/lib/locations/doors";
+import { farEndColumns, OUTSIDE_WAY } from "@/lib/locations/doors";
 import { computed, ref, shallowRef, watch, type ComputedRef } from "vue";
 import { useToast } from "@/composables/useToast";
 import { useLocations } from "@/composables/locations/useLocations";
@@ -576,8 +576,9 @@ export function usePlanPalette(
     const { key, segment, history } = written;
     const insert = {
       from_location_id: fromLocationId,
-      // `toLocationId` may be the picker's `OUTSIDE_WAY` (#1468).
-      ...farEndColumns(toLocationId),
+      // `toLocationId` may be the picker's `OUTSIDE_WAY` (#1468). On a map cut from a town nothing beyond a door is
+      // the street, the same answer publishing gives (`createdWay`).
+      ...farEndColumns(toLocationId ?? (layers()?.roomsOnAsk ? OUTSIDE_WAY : null)),
       door_kind: newDoorKind.value,
       edge_key: key,
       ...(segment ? { segment } : {}),

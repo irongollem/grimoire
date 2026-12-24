@@ -51,6 +51,7 @@
       v-else-if="planTool === 'door' && doorPending"
       :rooms="rooms"
       :site-name="siteName"
+      :rooms-on-ask="roomsOnAsk"
       @place="(from, to) => $emit('place-door', from, to)"
       @cancel="$emit('cancel-door')"
     />
@@ -118,6 +119,8 @@ const { planTool, siteName } = defineProps<{
   rooms?: readonly { id: string; name: string }[];
   /** The place the plan is of, for the door question's "outside" (#1468). */
   siteName?: string;
+  /** The map is cut from a town (`layers.roomsOnAsk`), for the same question. */
+  roomsOnAsk?: boolean;
   /** The Door tool's line for what is under the pointer: which rooms it would join (frame 06). */
   doorTip?: string | null;
 }>();

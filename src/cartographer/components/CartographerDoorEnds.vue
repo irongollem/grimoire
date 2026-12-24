@@ -4,15 +4,15 @@
     <!-- EntityCombobox is `flex-1` at its root, so the pair shares the slip's width instead of taking a fixed one. -->
     <div class="flex gap-1.5">
       <EntityCombobox v-model="fromId" :options="fromOptions" placeholder="One side…" />
-      <EntityCombobox v-model="toId" :options="toOptions" placeholder="Nowhere yet" />
+      <EntityCombobox v-model="toId" :options="toOptions" :placeholder="roomsOnAsk ? 'Outside' : 'Nowhere yet'" />
     </div>
     <div class="flex items-center gap-1.5">
       <AppButton variant="primary" size="xs" :disabled="!fromId" @click="place">Place door</AppButton>
       <AppButton variant="ghost" fill="muted" size="xs" @click="$emit('cancel')">Cancel</AppButton>
     </div>
     <span class="text-caption-sm text-muted-foreground">
-      No room bound to a place lies beside this door, so the map cannot tell. Leave the second empty for a way that
-      leads nowhere yet, or pick "outside".
+      No room bound to a place lies beside this door, so the map cannot tell. Leave the second empty
+      {{ roomsOnAsk ? "for a way that leads outside, as on any map cut from a town." : 'for a way that leads nowhere yet, or pick "outside".' }}
     </span>
   </div>
 </template>
@@ -26,7 +26,12 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import { OUTSIDE_WAY, outsideLabel } from "@/lib/locations/doors";
 
-const { rooms = [], siteName } = defineProps<{ rooms?: readonly { id: string; name: string }[]; siteName?: string }>();
+const { rooms = [], siteName, roomsOnAsk = false } = defineProps<{
+  rooms?: readonly { id: string; name: string }[];
+  siteName?: string;
+  /** The map is cut from a town, where nothing beyond a door is the street. */
+  roomsOnAsk?: boolean;
+}>();
 const emit = defineEmits<{ place: [fromLocationId: string, toLocationId: string | null]; cancel: [] }>();
 
 const fromId = ref("");

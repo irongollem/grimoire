@@ -129,6 +129,7 @@
         :loot="roomLoot"
         :campaign-id="campaign.activeCampaignId"
         :beat="currentBeat"
+        @moved="usedDoorId = $event"
       />
     </template>
   </PlayShell>
@@ -322,6 +323,9 @@ async function goTo(roomId: string, walked = false): Promise<boolean> {
 // room card, the list, the story, another screen) takes the tokens with it, and is never read as walking back.
 const roomUnderLead = computed(() => roomBeingEntered(lead.value, roomIndex.value, null));
 
+/** The way the party last left by from the room card; other moves name none. */
+const usedDoorId = ref<string | null>(null);
+
 function followParty(at: string, leftRoomId: string | null) {
   const cells = roomCells.value;
   if (!cells || !party.value) return;
@@ -330,8 +334,10 @@ function followParty(at: string, leftRoomId: string | null) {
     return;
   }
   if (at !== siteId.value || !leftRoomId || !frame.value || !surface.value || !lead.value) return;
-  // Just outside the door that leads out of the room they left, else beside where they stood.
-  const door = doors.value.find((d) => d.from_location_id === leftRoomId && d.leads_out);
+  // Just outside the door they left by; a move that named none takes the room's first way out, else where they stood.
+  const out = doors.value.filter((d) => d.from_location_id === leftRoomId && d.leads_out);
+  const door = out.find((d) => d.id === usedDoorId.value) ?? out[0];
+  usedDoorId.value = null;
   const line = door ? doorSegment(door) : null;
   const { origin_cell_x, origin_cell_y } = surface.value.calibration;
   const near = line

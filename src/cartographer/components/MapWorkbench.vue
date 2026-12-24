@@ -267,6 +267,7 @@
           :door-tip="doorTip"
           :rooms="plan.spaceOptions.value"
           :site-name="site?.name"
+          :rooms-on-ask="layers.roomsOnAsk"
           @place-door="plan.placePendingDoor"
           @cancel-door="plan.cancelPendingDoor()"
           @start-new="plan.startNew()"

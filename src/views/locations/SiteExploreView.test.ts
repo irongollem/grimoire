@@ -229,6 +229,23 @@ describe("SiteExploreView", () => {
     expect(h.moveParty).not.toHaveBeenCalled();
   });
 
+  // Bug (#1468): with a front and a back door, the party that left by the back one was stood at the front.
+  it("stands the tokens outside the street door that was used, not the room's first", async () => {
+    h.party.value = [{ id: "a" }];
+    h.doors.value = [
+      { id: "front", from_location_id: "hall", to_location_id: null, leads_out: true, edge_key: "10,21:N", segment: null },
+      { id: "back", from_location_id: "hall", to_location_id: null, leads_out: true, edge_key: "12,21:N", segment: null },
+    ];
+    h.tokens.value = [stand("a", 0)];
+    const w = mountView("hall");
+    w.findComponent({ name: "ExploreMap" }).vm.$emit("frame", { across: 10, down: 5 });
+    await flushPromises();
+    w.findComponent({ name: "ExploreRoomCard" }).vm.$emit("moved", "back");
+    useCampaignStore().activeCampaign = { id: "c1", current_location_id: "s1" } as never;
+    await flushPromises();
+    expect(h.place).toHaveBeenLastCalledWith({ a: { x: 2, y: 1 } });
+  });
+
   it("still asks about reachability when the room is picked from the list", async () => {
     // A door out of the hall to a third room only: the crypt is not reachable from the hall.
     h.doors.value = [{ id: "d1", from_location_id: "hall", to_location_id: "vault" }];

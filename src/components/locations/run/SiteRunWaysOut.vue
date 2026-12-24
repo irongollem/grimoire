@@ -28,7 +28,7 @@
           :loading="pendingDoorIds.has(view.door.id)"
           @click="unlock(view.door)"
         />
-        <AppButton v-else size="xs" :icon="IconNavigate" label="Move" :loading="isMoving" @click="move(view.otherRoomId)" />
+        <AppButton v-else size="xs" :icon="IconNavigate" label="Move" :loading="isMoving" @click="move(view.door.id, view.otherRoomId)" />
       </template>
       <p class="text-caption text-muted-foreground">{{ doorSubtitle(view.door) }}</p>
     </PlacementRow>
@@ -101,8 +101,11 @@ const campaign = useCampaignStore();
 const toast = useToast();
 
 const { mutate: setCampaignLocation, isPending: isMoving } = useSetCampaignLocation();
-function move(otherRoomId: string): void {
+/** Said before the party's place changes, so a screen with tokens can stand them at the door that was used. */
+const emit = defineEmits<{ moved: [doorId: string] }>();
+function move(doorId: string, otherRoomId: string): void {
   if (!campaign.activeCampaignId || isMoving.value) return;
+  emit("moved", doorId);
   setCampaignLocation(
     { id: campaign.activeCampaignId, locationId: otherRoomId },
     { onError: (e) => toast.error(toast.fromError(e)) },
