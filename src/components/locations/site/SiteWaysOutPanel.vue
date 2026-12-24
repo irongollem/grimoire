@@ -17,7 +17,7 @@
       <div v-for="row in rows" :key="row.door.id" class="flex flex-col gap-1.5 rounded-md border border-border bg-card px-3 py-2">
         <div class="flex min-w-0 items-center gap-2">
           <component :is="DOOR_KIND_ICONS[row.door.door_kind]" class="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span class="min-w-0 flex-1 truncate text-caption font-semibold text-foreground">
+          <span class="min-w-0 flex-1 wrap-break-word text-caption font-semibold text-foreground">
             <!-- A room's view links the room on the other side. -->
             <template v-if="row.otherId">
               {{ row.lead }}
