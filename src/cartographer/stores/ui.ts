@@ -5,6 +5,9 @@ import { ref, computed } from "vue";
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
 import { gridAlphaFor, type GridStrength } from "@/cartographer/lib/gridStrength";
 
+/** How the Label tool letters: in one square, or along a line (#1465). */
+export type LabelMode = "cell" | "line";
+
 export const useCartographerUiStore = defineStore("ui:cartographer", () => {
   // Cartographer (map editor) — list filter state
   const cartographerSearch = ref("");
@@ -25,6 +28,10 @@ export const useCartographerUiStore = defineStore("ui:cartographer", () => {
   const gridStrength = useStorage<GridStrength>("grimoire:cartographer-grid-strength", "faint", safeLocalStorage());
   const gridAlpha = computed(() => gridAlphaFor(gridShown.value, gridStrength.value));
 
+  // The Label tool's mode, and the last "Players see this" choice, which the next name along a line starts from.
+  const labelMode = useStorage<LabelMode>("grimoire:cartographer-label-mode", "cell", safeLocalStorage());
+  const labelPlayers = useStorage<boolean>("grimoire:cartographer-label-players", true, safeLocalStorage());
+
   const cartographerHasActiveFilters = computed(() =>
     cartographerSearch.value !== "" || cartographerFilterPack.value !== "",
   );
@@ -43,6 +50,8 @@ export const useCartographerUiStore = defineStore("ui:cartographer", () => {
     gridShown,
     gridStrength,
     gridAlpha,
+    labelMode,
+    labelPlayers,
     cartographerHasActiveFilters,
     resetCartographerFilters,
   };

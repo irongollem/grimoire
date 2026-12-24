@@ -248,9 +248,26 @@
       />
     </template>
 
-    <!-- Label -->
+    <!-- Label: in one square, or lettered along a line. -->
     <template v-else-if="activeTool === 'annotate'">
-      <template v-if="selectedCell">
+      <SegmentedControl
+        :model-value="labelMode"
+        :options="LABEL_MODES"
+        size="xs"
+        aria-label="Label kind"
+        @update:model-value="emit('update:labelMode', $event)"
+      />
+      <CartographerLineLabelSlip
+        v-if="labelMode === 'line'"
+        :selected="selectedLineLabel"
+        :size="labelSize"
+        :players="labelPlayers"
+        :drawing="lineLabelDrawing"
+        @edit="emit('editLineLabel', $event)"
+        @commit="emit('commitLineLabel')"
+        @delete="emit('deleteLineLabel')"
+      />
+      <template v-else-if="selectedCell">
         <AppInput
           ref="annotationInputEl"
           :model-value="annotationText"
@@ -347,13 +364,16 @@ import SegmentedControl from "@/components/common/controls/SegmentedControl.vue"
 import CartographerOptionsSlip from "@/cartographer/components/CartographerOptionsSlip.vue";
 import RotationControl from "@/cartographer/components/RotationControl.vue";
 import type { AppInputHandle } from "@/components/common/controls/fieldVariants";
-import type { EdgeSegType } from "@/types/dungeonMap.types";
+import type { EdgeSegType, LineLabel } from "@/types/dungeonMap.types";
 import { MAX_LIGHT_FEET, type PackCategory, type TileLight, type TilePackManifest } from "@/cartographer/public/lib/packSchema";
 import { decalLabel, stampLabel } from "@/cartographer/lib/stampCategories";
 import BrushSizeControl from "@/cartographer/components/BrushSizeControl.vue";
 import { EDGE_KIND_LABEL, WALL_KINDS, type WallKind } from "@/cartographer/lib/wallKinds";
 import type { PickedKind } from "@/cartographer/lib/boundEdit";
 import CartographerWallKinds from "@/cartographer/components/CartographerWallKinds.vue";
+import CartographerLineLabelSlip from "@/cartographer/components/CartographerLineLabelSlip.vue";
+import type { LineLabelPatch } from "@/cartographer/composables/useLineLabelTool";
+import type { LabelMode } from "@/cartographer/stores/ui";
 import type { PlaceItem, Tool } from "@/cartographer/lib/tools";
 import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 import type { RailTool } from "@/cartographer/components/CartographerToolRail.vue";
@@ -382,7 +402,7 @@ interface SelectedCellEdge {
   decal?: number;
 }
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   /** The tool family's name ("Draw"). */
   title: string;
   /** What the family is for, or "erasing" while Alt inverts the armed tool. */
@@ -443,7 +463,15 @@ const props = defineProps<{
   wallRun: (PickedKind & { bones: number; nodes: number; doors: number; items?: number; object?: { label: string; rotation: number } }) | null;
   /** Why the last wall edit was refused, if it was. */
   wallRefusal: EditRefusal | null;
-}>();
+  /** The Label tool (#1465): its mode, what the next name along a line is made with, and the picked one. */
+  labelMode?: LabelMode;
+  labelSize?: number;
+  labelPlayers?: boolean;
+  selectedLineLabel?: LineLabel | null;
+  lineLabelDrawing?: boolean;
+}>(), {
+  labelMode: "cell", labelSize: 0.4, labelPlayers: true, selectedLineLabel: null, lineLabelDrawing: false,
+});
 
 const emit = defineEmits<{
   "update:activeTool": [tool: Tool];
@@ -475,12 +503,17 @@ const emit = defineEmits<{
   "update:rectWalls": [on: boolean];
   "update:light": [patch: Partial<TileLight>];
   deleteLight: [];
+  "update:labelMode": [mode: LabelMode];
+  editLineLabel: [patch: LineLabelPatch];
+  commitLineLabel: [];
+  deleteLineLabel: [];
 }>();
 
 const detailsOpen = ref(false);
 
 /** An angled wall is a stroked line, so it has no decal kind. */
 const ANGLED_WALL_KINDS = WALL_KINDS.filter((k) => k.value !== "decal");
+const LABEL_MODES: { value: LabelMode; label: string }[] = [{ value: "cell", label: "In a square" }, { value: "line", label: "Along a line" }];
 const WALL_VISIBILITY = [{ value: "visible", label: "Visible" }, { value: "hidden", label: "Hidden" }];
 /** What the choice writes: how much brighter the light gets above its steady level, per `TileLight.flicker` / `pulse`. */
 const FLICKER_AMOUNT = FIRE_FLICKER;

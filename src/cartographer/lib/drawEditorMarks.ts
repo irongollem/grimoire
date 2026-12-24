@@ -14,6 +14,8 @@ export interface EditorMarks {
   brushStroke?: { path: Path2D; erase: boolean } | null;
   /** The Angled wall run in progress and the snapped point the next click would add. */
   wallRun?: { points: CellPoint[]; hover: CellPoint | null } | null;
+  /** The line a name is being drawn along, or the picked name's: thin, so the letters stay readable (#1465). */
+  labelLine?: { points: CellPoint[]; hover: CellPoint | null } | null;
   /** The freehand wall dragged so far, a thin solid line in the run colour; null when none. */
   freehandStroke?: CellPoint[] | null;
   selectedWallId?: string | null;
@@ -141,6 +143,24 @@ export function paintEditorMarks(
     ctx.beginPath();
     dragged.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(px(x), py(y)) : ctx.lineTo(px(x), py(y))));
     ctx.stroke();
+    ctx.restore();
+  }
+
+  const line = marks.labelLine;
+  if (line && line.points.length > 0) {
+    ctx.save();
+    ctx.strokeStyle = ACCENT;
+    ctx.fillStyle = ACCENT;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    const points = line.hover ? [...line.points, line.hover] : line.points;
+    points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(px(x), py(y)) : ctx.lineTo(px(x), py(y))));
+    ctx.stroke();
+    for (const [x, y] of line.points) {
+      ctx.beginPath();
+      ctx.arc(px(x), py(y), Math.max(4, tilePx * 0.07), 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 

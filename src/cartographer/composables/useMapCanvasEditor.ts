@@ -34,6 +34,8 @@ import { useDressingTool } from "@/cartographer/composables/useDressingTool";
 import { useAngledWallTool } from "@/cartographer/composables/useAngledWallTool";
 import { useFreehandWallTool } from "@/cartographer/composables/useFreehandWallTool";
 import { useLightTool } from "@/cartographer/composables/useLightTool";
+import { useLineLabelTool } from "@/cartographer/composables/useLineLabelTool";
+import type { LabelMode } from "@/cartographer/stores/ui";
 import { usePictureWallFinder } from "@/cartographer/composables/usePictureWallFinder";
 import { PLAN_TOOLS } from "@/cartographer/composables/usePlanPalette";
 import { usePlanCanvasTools } from "@/cartographer/composables/usePlanCanvasTools";
@@ -64,6 +66,9 @@ export function useMapCanvasEditor(opts: MapCanvasEditorOptions) {
   const brushRegionMode = opts.brushRegionMode ?? ref<BrushRegionMode>("new");
   const brushWallMode = opts.brushWallMode ?? ref<GroundWallMode>("none");
   const brushCategory = opts.brushCategory ?? ref<GroundRegion["category"]>("floor");
+  const labelMode = opts.labelMode ?? ref<LabelMode>("cell");
+  const labelSize = opts.labelSize ?? ref(0.4);
+  const labelPlayers = opts.labelPlayers ?? ref(true);
 
 
   /** Every edit funnels through here instead of writing `dirty.value = true`
@@ -302,6 +307,9 @@ export function useMapCanvasEditor(opts: MapCanvasEditorOptions) {
     snapshotStr, pushCommand, markDirty,
   });
   const lightTool = useLightTool({ layers, draft: lightDraft, snapshotStr, pushCommand, markDirty });
+  const lineLabelTool = useLineLabelTool({ layers, size: labelSize, players: labelPlayers, snapshotStr, pushCommand, markDirty });
+  /** The Label tool is lettering along a line, so presses, keys and the slip are the line tool's. */
+  const lineLabelling = (): boolean => activeTool.value === "annotate" && labelMode.value === "line" && !isPlanLayerActive();
   // "Find walls in the picture" (#1197): proposes rings from the site's picture; keeping them writes hidden walls.
   const wallFinder = usePictureWallFinder({ picture: () => opts.picture?.(), layers, snapshotStr, pushCommand, markDirty });
 
@@ -367,7 +375,12 @@ export function useMapCanvasEditor(opts: MapCanvasEditorOptions) {
     brush.result.value ?? groundEdit.shownLayers.value,
   );
   // Undo and redo can take away what is selected; leaving a tool puts its unfinished work down.
-  watch(layers, () => { angledTool.dropStaleSelection(); lightTool.dropStaleSelection(); }, { deep: true });
+  watch(layers, () => { angledTool.dropStaleSelection(); lightTool.dropStaleSelection(); lineLabelTool.dropStaleSelection(); }, { deep: true });
+  watch([activeTool, labelMode], ([tool, mode]) => {
+    if (tool !== "annotate" || mode !== "line") lineLabelTool.leave();
+    // A square picked for a one-square label means nothing to a line.
+    else selectedCell.value = null;
+  });
   watch(activeTool, (tool, previous) => {
     if (previous === "brush" && tool !== "brush") brush.clear();
     if (previous === "angledWall" && tool !== "angledWall") angledTool.abandon();
@@ -391,7 +404,7 @@ export function useMapCanvasEditor(opts: MapCanvasEditorOptions) {
 
   const render = useEditorRender({
     opts, zoom, viewportOffset, canvasBox, hoverCell, hoverPoint, hoveredEdge, altHeld, previewCells, shownLayers, geometry, brush,
-    dressingTool, angledTool, freehandTool, lightTool, wallFinder, selectTool, wallNodes, planTools, isPlanLayerActive,
+    dressingTool, angledTool, freehandTool, lightTool, lineLabelTool, lineLabelling, wallFinder, selectTool, wallNodes, planTools, isPlanLayerActive,
   });
 
   /** Inclusive bounds of every cell that holds floor; null for an empty map. */
@@ -420,7 +433,7 @@ export function useMapCanvasEditor(opts: MapCanvasEditorOptions) {
   const pointer = useEditorPointer({
     canvasEl, layers, metadata, activeTool, selectedCell, toolOptionsRef, rectWalls, activeTemplateShape, activeLayer,
     viewportOffset, isPanning, isPainting, previewCells, hoverCell, hoverPoint, hoveredEdge, geometry, navigation, straight,
-    painting, brush, dressingTool, angledTool, freehandTool, lightTool, wallFinder, selectTool, wallNodes, planTools, isPlanLayerActive,
+    painting, brush, dressingTool, angledTool, freehandTool, lightTool, lineLabelTool, lineLabelling, wallFinder, selectTool, wallNodes, planTools, isPlanLayerActive,
     snapshotStr, pushCommand, markDirty, dropTouch: () => touch.dropPending(),
   });
   const { syncBusy, gestureBusy } = pointer;
@@ -438,10 +451,23 @@ export function useMapCanvasEditor(opts: MapCanvasEditorOptions) {
   function onDoubleClick(ev: MouseEvent): void {
     if (isPlanLayerActive()) planTools!.onDoubleClick(ev);
     else if (activeTool.value === "angledWall") angledTool.finish();
+    else if (lineLabelling()) lineLabelTool.finish();
     // Double-click a picked wall: a node there (#1125 frame 17).
     else if (activeTool.value === "select" && wallNodes.hasSelection.value) {
       wallNodes.doubleClick(fractionalCellAt(ev));
     }
+  }
+
+  /** The keys of a name along a line, as the Angled wall tool has them; false leaves the key to the keymap. */
+  function lineLabelKey(key: string): boolean {
+    const running = lineLabelTool.run.value.length > 0;
+    const picked = lineLabelTool.selectedId.value !== null;
+    if (key === "Enter" && running) lineLabelTool.finish();
+    else if (key === "Escape" && running) lineLabelTool.abandon();
+    else if (key === "Escape" && picked) lineLabelTool.deselect();
+    else if ((key === "Delete" || key === "Backspace") && picked) lineLabelTool.deleteSelected();
+    else return false;
+    return true;
   }
 
   // ── Lifecycle ───────────────────────────────────────────────────────────
@@ -454,6 +480,10 @@ export function useMapCanvasEditor(opts: MapCanvasEditorOptions) {
     if (ev.key === "Escape") straight.forget();
     const targetIsTextEntry = isTextEntry(ev.target);
     if (navigation.onKeyDown(ev)) return;
+    if (!targetIsTextEntry && lineLabelling() && !wallFinder.active.value && lineLabelKey(ev.key)) {
+      ev.preventDefault();
+      return;
+    }
     const action = resolveKeyAction(
       {
         key: ev.key,
@@ -656,6 +686,12 @@ export function useMapCanvasEditor(opts: MapCanvasEditorOptions) {
     /** The Angled wall tool's state, for tests and the status line. */
     angledTool,
     freehandTool,
+    /** The name along a line that is picked, whether a line is being drawn, and what the slip does to it. */
+    selectedLineLabel: computed(() => (lineLabelTool.selectedId.value ? layers.value.labels[lineLabelTool.selectedId.value] ?? null : null)),
+    lineLabelDrawing: computed(() => lineLabelTool.run.value.length > 0),
+    editLineLabel: lineLabelTool.edit,
+    commitLineLabel: lineLabelTool.commit,
+    deleteLineLabel: lineLabelTool.deleteSelected,
     /** Turns the selected Dressing prop (one undo step) and the brush with it. */
     rotateSelectedDressing: (degrees: number) => {
       if (selectTool.multiObjects.value.size > 0) selectTool.rotateObjects(degrees);
