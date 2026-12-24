@@ -14,6 +14,13 @@ declare
   v_from_type   public.location_type_enum;
   v_to_type     public.location_type_enum;
 begin
+  if tg_op = 'UPDATE' and old.to_location_id is not null and new.to_location_id is null
+     and new.from_location_id = old.from_location_id
+     and new.dungeon_feature_id is not distinct from old.dungeon_feature_id
+     and new.leads_out = old.leads_out then
+    return new;
+  end if;
+
   select parent_id, location_type into v_from_parent, v_from_type
     from public.locations where id = new.from_location_id;
 

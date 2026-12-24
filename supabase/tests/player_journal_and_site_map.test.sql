@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(24);
 
 select has_function('public', 'get_player_visible_site_state', array['uuid', 'uuid'],
   'the inside of a site reaches players through a dedicated projection');
@@ -251,5 +251,26 @@ select is(
 );
 
 reset role;
+-- ── A moved room's door facts move with it ──────────────────────────────────
+reset role;
+insert into public.locations (id, user_id, campaign_id, name, location_type, map_url, is_map_shared, audience, audience_members) values
+  ('79800000-0000-4000-8000-000000000080', '79800000-0000-4000-8000-000000000001', '79800000-0000-4000-8000-000000000010', 'Upper Caves', 'dungeon', 'https://example.invalid/map2.webp', true, 'members', array['79800000-0000-4000-8000-000000000020']::uuid[]);
+update public.locations set parent_id = '79800000-0000-4000-8000-000000000080' where id = '79800000-0000-4000-8000-000000000051';
+update public.location_map_regions set site_location_id = '79800000-0000-4000-8000-000000000080' where id = '79800000-0000-4000-8000-000000000060';
+insert into public.location_state_events (user_id, location_id, door_id, fact, value) values
+  ('79800000-0000-4000-8000-000000000001', '79800000-0000-4000-8000-000000000080', '79800000-0000-4000-8000-000000000071', 'found', true);
+select is(
+  (select count(*)::integer from public.location_state where door_id = '79800000-0000-4000-8000-000000000071' and fact = 'found'),
+  1,
+  'a door found before and after its room moved has one state, not one per site'
+);
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"79800000-0000-4000-8000-000000000002","role":"authenticated"}', true);
+select is(
+  jsonb_array_length((public.get_player_visible_site_state('79800000-0000-4000-8000-000000000080'))->'ways'),
+  2,
+  'and the player can still read the site the room moved to'
+);
+
 select * from finish();
 rollback;

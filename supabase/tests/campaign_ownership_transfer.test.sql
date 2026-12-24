@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(83);
+select plan(86);
 
 select has_function(
   'public',
@@ -1116,6 +1116,45 @@ select is(
   (select user_id from public.world_links where id = '73300000-0000-4000-8000-000000000614'),
   '73300000-0000-4000-8000-000000000602'::uuid,
   'the world link itself moved to the new owner'
+);
+
+-- ── A handover moves rooms together, and their ways with them (#1468) ────────
+reset role;
+insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data) values
+  ('63000000-0000-4000-8000-000000000091', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'issue1468-old@example.invalid', '', '{}'::jsonb, '{}'::jsonb),
+  ('63000000-0000-4000-8000-000000000092', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'issue1468-new@example.invalid', '', '{}'::jsonb, '{}'::jsonb);
+insert into public.campaigns (id, user_id, name)
+values ('63000000-0000-4000-8000-000000000093', '63000000-0000-4000-8000-000000000091', 'Ways handover');
+insert into public.campaign_members (campaign_id, user_id, role, display_name)
+values ('63000000-0000-4000-8000-000000000093', '63000000-0000-4000-8000-000000000092', 'player', 'New DM');
+insert into public.locations (id, user_id, campaign_id, name, location_type)
+values ('63000000-0000-4000-8000-000000000094', '63000000-0000-4000-8000-000000000091', null, 'Library keep', 'dungeon');
+insert into public.locations (id, user_id, campaign_id, parent_id, name, location_type) values
+  ('63000000-0000-4000-8000-000000000095', '63000000-0000-4000-8000-000000000091', '63000000-0000-4000-8000-000000000093', '63000000-0000-4000-8000-000000000094', 'Guardroom', 'room'),
+  ('63000000-0000-4000-8000-000000000096', '63000000-0000-4000-8000-000000000091', '63000000-0000-4000-8000-000000000093', '63000000-0000-4000-8000-000000000094', 'Cellar', 'room');
+insert into public.location_doors (id, user_id, from_location_id, to_location_id)
+values ('63000000-0000-4000-8000-000000000097', '63000000-0000-4000-8000-000000000091', '63000000-0000-4000-8000-000000000095', '63000000-0000-4000-8000-000000000096');
+insert into public.quests (id, user_id, campaign_id, title)
+values ('63000000-0000-4000-8000-000000000098', '63000000-0000-4000-8000-000000000091', '63000000-0000-4000-8000-000000000093', 'Into the keep');
+insert into public.quest_refs (quest_id, ref_type, ref_id)
+values ('63000000-0000-4000-8000-000000000098', 'location', '63000000-0000-4000-8000-000000000094');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"63000000-0000-4000-8000-000000000091","role":"authenticated"}', true);
+select set_config('request.jwt.claim.sub', '63000000-0000-4000-8000-000000000091', true);
+select lives_ok(
+  $$select public.transfer_campaign_ownership('63000000-0000-4000-8000-000000000093', '63000000-0000-4000-8000-000000000092', false, 'promote')$$,
+  'a campaign with rooms under a library place can be handed over'
+);
+reset role;
+select isnt(
+  (select parent_id from public.locations where id = '63000000-0000-4000-8000-000000000095'),
+  '63000000-0000-4000-8000-000000000094'::uuid,
+  'both rooms moved to the new owner''s copy of the place'
+);
+select is(
+  (select to_location_id from public.location_doors where id = '63000000-0000-4000-8000-000000000097'),
+  '63000000-0000-4000-8000-000000000096'::uuid,
+  'and the way between them still has its far end'
 );
 
 select * from finish();

@@ -163,22 +163,98 @@ begin
 end;
 $$;
 
--- A room that moves is no longer beside its old neighbours, and nothing else re-checks a way when a parent changes.
--- A way between it and a neighbour keeps its lock, secrecy and label and becomes "leads nowhere yet"; a way that leads
--- out needs no write, since it follows the room. A space moved to the top level can start no way at all.
--- Security invoker: whoever may move a place in a campaign is its DM and may edit its ways.
+-- Taking a far end away connects nothing, so it is not checked: the from-space may since have been retyped to
+-- something that starts no way, and that must not stop the other end from moving.
+create or replace function public.guard_location_door_endpoints() returns trigger
+    language plpgsql
+    set search_path to 'public', 'private'
+    as $$
+declare
+  v_from_parent uuid;
+  v_to_parent   uuid;
+  v_from_type   public.location_type_enum;
+  v_to_type     public.location_type_enum;
+begin
+  if tg_op = 'UPDATE' and old.to_location_id is not null and new.to_location_id is null
+     and new.from_location_id = old.from_location_id
+     and new.dungeon_feature_id is not distinct from old.dungeon_feature_id
+     and new.leads_out = old.leads_out then
+    return new;
+  end if;
+
+  select parent_id, location_type into v_from_parent, v_from_type
+    from public.locations where id = new.from_location_id;
+
+  if not (private.location_is_interior(v_from_type) or private.location_can_hold_rooms(v_from_type)) then
+    raise exception 'A way out starts in a space: a room, a grounds, or a nested site with a floor plan'
+      using errcode = '23514';
+  end if;
+
+  if v_from_parent is null then
+    raise exception 'A way out starts in a space that sits inside a place'
+      using errcode = '23514';
+  end if;
+
+  if new.to_location_id is not null then
+    select parent_id, location_type into v_to_parent, v_to_type
+      from public.locations where id = new.to_location_id;
+
+    if not (private.location_is_interior(v_to_type) or private.location_can_hold_rooms(v_to_type)) then
+      raise exception 'A way out connects two spaces: rooms, grounds, or nested sites with a floor plan'
+        using errcode = '23514';
+    end if;
+
+    if v_from_parent is distinct from v_to_parent then
+      raise exception 'A way out connects two spaces inside the same place'
+        using errcode = '23514';
+    end if;
+  end if;
+
+  -- The governing feature, when cited, must be the author's own. The RLS
+  -- insert policy checks only the originating location, and a feature id
+  -- is otherwise a free uuid.
+  if new.dungeon_feature_id is not null and not exists (
+    select 1 from public.dungeon_features f
+     where f.id = new.dungeon_feature_id
+       and private.can_use_in_campaign(f.user_id, f.campaign_id, private.location_campaign_id(new.from_location_id))
+  ) then
+    raise exception 'A way out may only cite a dungeon feature this campaign can use'
+      using errcode = '23514';
+  end if;
+
+  return new;
+end;
+$$;
+
+-- A space that moves is no longer beside its old neighbours, and nothing else re-checks a way when a parent changes.
+--   * A way whose two ends no longer share a place keeps its lock, secrecy and label and becomes "leads nowhere yet".
+--     Ends that moved together in one statement (a campaign handover) keep each other: the trigger sees the
+--     finished statement. A way that leads out needs no write, since it follows the space.
+--   * A space moved to the top level can start no way at all.
+--   * A door's facts (found, unlocked) are logged against the site the door belongs to, so they move with it.
+--     Left behind, one door has a state per site it has been in.
+-- Definer: whoever may move a place may not be allowed to delete a way somebody else wrote, or to update the log at
+-- all. The move itself is already authorised, and only the moved space's own ways and their facts are touched.
 create function public.unhook_ways_on_reparent() returns trigger
     language plpgsql
+    security definer
     set search_path to ''
     as $$
 begin
   if new.parent_id is null then
     delete from public.location_doors where from_location_id = new.id;
-    update public.location_doors set to_location_id = null where to_location_id = new.id;
-  else
-    update public.location_doors set to_location_id = null
-     where to_location_id = new.id or (from_location_id = new.id and to_location_id is not null);
   end if;
+  update public.location_doors d set to_location_id = null
+   where (d.from_location_id = new.id or d.to_location_id = new.id)
+     and d.to_location_id is not null
+     and not exists (
+       select 1 from public.locations f
+         join public.locations t on t.parent_id = f.parent_id
+        where f.id = d.from_location_id and t.id = d.to_location_id);
+  update public.location_state_events e set location_id = new.parent_id
+    from public.location_doors d
+   where d.id = e.door_id and d.from_location_id = new.id
+     and new.parent_id is not null and e.location_id <> new.parent_id;
   return new;
 end;
 $$;
@@ -189,3 +265,9 @@ create trigger locations_unhook_ways
   after update of parent_id on public.locations
   for each row when (old.parent_id is distinct from new.parent_id)
   execute function public.unhook_ways_on_reparent();
+
+-- Rooms that moved before this left their doors' facts under the old site.
+update public.location_state_events e set location_id = f.parent_id
+  from public.location_doors d
+  join public.locations f on f.id = d.from_location_id
+ where d.id = e.door_id and f.parent_id is not null and e.location_id <> f.parent_id;

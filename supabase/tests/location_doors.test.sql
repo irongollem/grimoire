@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(25);
 
 -- Story #785 (epic #780). A door is a *room to room* connection inside one
 -- site. The guard is the whole point: without it a "door" could join two rooms
@@ -184,6 +184,67 @@ select is(
   (select count(*)::integer from public.location_state_events where door_id = '78500000-0000-4000-8000-000000000055'),
   0,
   'and their state'
+);
+
+-- ── A move never fails on a way it has to unhook ─────────────────────────────
+-- A space may be retyped to something that can start no way while its ways are still there.
+reset role;
+insert into public.locations (id, user_id, campaign_id, name, location_type) values
+  ('78500000-0000-4000-8000-000000000090', '78500000-0000-4000-8000-000000000001', '78500000-0000-4000-8000-000000000010', 'Low Town', 'town'),
+  ('78500000-0000-4000-8000-000000000093', '78500000-0000-4000-8000-000000000001', '78500000-0000-4000-8000-000000000010', 'High Town', 'town');
+insert into public.locations (id, user_id, campaign_id, parent_id, name, location_type) values
+  ('78500000-0000-4000-8000-000000000091', '78500000-0000-4000-8000-000000000001', '78500000-0000-4000-8000-000000000010', '78500000-0000-4000-8000-000000000090', 'Smithy', 'store'),
+  ('78500000-0000-4000-8000-000000000092', '78500000-0000-4000-8000-000000000001', '78500000-0000-4000-8000-000000000010', '78500000-0000-4000-8000-000000000090', 'Inn', 'store'),
+  ('78500000-0000-4000-8000-000000000094', '78500000-0000-4000-8000-000000000001', '78500000-0000-4000-8000-000000000010', '78500000-0000-4000-8000-000000000090', 'Mill', 'store');
+insert into public.location_doors (id, user_id, from_location_id, to_location_id, label) values
+  ('78500000-0000-4000-8000-0000000000a0', '78500000-0000-4000-8000-000000000001', '78500000-0000-4000-8000-000000000091', '78500000-0000-4000-8000-000000000092', 'yard'),
+  ('78500000-0000-4000-8000-0000000000a1', '78500000-0000-4000-8000-000000000001', '78500000-0000-4000-8000-000000000094', '78500000-0000-4000-8000-000000000092', 'lane');
+update public.locations set location_type = 'other' where id = '78500000-0000-4000-8000-000000000091';
+select lives_ok(
+  $$update public.locations set parent_id = '78500000-0000-4000-8000-000000000093'
+     where id = '78500000-0000-4000-8000-000000000092'$$,
+  'the far end of a way from a since-retyped space can still be moved'
+);
+select is(
+  (select count(*)::integer from public.location_doors
+    where id in ('78500000-0000-4000-8000-0000000000a0', '78500000-0000-4000-8000-0000000000a1') and to_location_id is null),
+  2,
+  'and both ways lost their far end'
+);
+update public.locations set parent_id = '78500000-0000-4000-8000-000000000090' where id = '78500000-0000-4000-8000-000000000092';
+update public.location_doors set to_location_id = '78500000-0000-4000-8000-000000000092' where id = '78500000-0000-4000-8000-0000000000a1';
+select lives_ok(
+  $$update public.locations set parent_id = '78500000-0000-4000-8000-000000000093', location_type = 'other'
+     where id = '78500000-0000-4000-8000-000000000094'$$,
+  'one update may move and retype a space with ways'
+);
+select is(
+  (select to_location_id from public.location_doors where id = '78500000-0000-4000-8000-0000000000a1'),
+  null::uuid,
+  'and its way loses the far end it left behind'
+);
+
+-- ── A co-DM's move tidies the owner's ways too ───────────────────────────────
+insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
+values ('78500000-0000-4000-8000-000000000002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'doors-codm@example.invalid', '', '{}'::jsonb, '{}'::jsonb);
+insert into public.campaign_members (campaign_id, user_id, role, display_name)
+values ('78500000-0000-4000-8000-000000000010', '78500000-0000-4000-8000-000000000002', 'dm', 'Co-DM');
+insert into public.locations (id, user_id, campaign_id, parent_id, name, location_type) values
+  ('78500000-0000-4000-8000-000000000095', '78500000-0000-4000-8000-000000000001', '78500000-0000-4000-8000-000000000010', '78500000-0000-4000-8000-000000000090', 'Gatehouse', 'store');
+insert into public.location_doors (id, user_id, from_location_id, leads_out) values
+  ('78500000-0000-4000-8000-0000000000a2', '78500000-0000-4000-8000-000000000001', '78500000-0000-4000-8000-000000000095', true);
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"78500000-0000-4000-8000-000000000002","role":"authenticated"}', true);
+select lives_ok(
+  $$update public.locations set parent_id = null, location_type = 'dungeon'
+     where id = '78500000-0000-4000-8000-000000000095'$$,
+  'a co-DM may move the owner''s space to the top level'
+);
+reset role;
+select is(
+  (select count(*)::integer from public.location_doors where id = '78500000-0000-4000-8000-0000000000a2'),
+  0,
+  'and the way out they did not write goes with it'
 );
 
 select * from finish();

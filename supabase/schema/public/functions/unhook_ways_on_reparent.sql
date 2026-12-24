@@ -5,17 +5,24 @@
 -- Name: unhook_ways_on_reparent(); Type: FUNCTION; Schema: public; Owner: -
 --
 CREATE FUNCTION public.unhook_ways_on_reparent() RETURNS trigger
-    LANGUAGE plpgsql
+    LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
 begin
   if new.parent_id is null then
     delete from public.location_doors where from_location_id = new.id;
-    update public.location_doors set to_location_id = null where to_location_id = new.id;
-  else
-    update public.location_doors set to_location_id = null
-     where to_location_id = new.id or (from_location_id = new.id and to_location_id is not null);
   end if;
+  update public.location_doors d set to_location_id = null
+   where (d.from_location_id = new.id or d.to_location_id = new.id)
+     and d.to_location_id is not null
+     and not exists (
+       select 1 from public.locations f
+         join public.locations t on t.parent_id = f.parent_id
+        where f.id = d.from_location_id and t.id = d.to_location_id);
+  update public.location_state_events e set location_id = new.parent_id
+    from public.location_doors d
+   where d.id = e.door_id and d.from_location_id = new.id
+     and new.parent_id is not null and e.location_id <> new.parent_id;
   return new;
 end;
 $$;
