@@ -43,6 +43,7 @@ import { canonicaliseEdge } from "@/lib/map/edges";
 import { detectHoveredEdge } from "@/lib/map/edgeHover";
 import { floodFill } from "@/cartographer/lib/floodFill";
 import { wallFaceAt, type FoundFace } from "@/cartographer/lib/roomOutline";
+import { isBound } from "@/cartographer/public/lib/edgeRules";
 import { distanceToSegment, nearestWallFoot, wallStretch, WALL_PICK_RADIUS, type CellPoint } from "@/cartographer/lib/wallPick";
 import { DOOR_EDGE_SNAP_THRESHOLD, doorSegment, indexSpacesByCell, resolveSegmentEndpoints } from "@/lib/locations/doors";
 import { gridEdgeSegment } from "@/lib/map/edges";
@@ -205,7 +206,7 @@ export function usePlanCanvasTools(opts: PlanCanvasToolsOptions) {
    *  shorter than the door gives the whole wall). A wall on a grid line is a single 5 ft edge, so it is always that
    *  whole edge whatever the width: it cannot hold half a door. */
   function doorStretch(point: CellPoint): { segment: DoorSegment; wallId: string } | null {
-    const hit = nearestWallFoot(layers.value.walls, point, WALL_PICK_RADIUS);
+    const hit = nearestWallFoot(layers.value.walls, point, WALL_PICK_RADIUS, (wall) => isBound(wall.type));
     if (!hit || layers.value.walls[hit.wallId]?.type !== "wall") return null;
     if (isGridEdgeKey(hit.wallId)) return { segment: gridEdgeSegment(hit.wallId), wallId: hit.wallId };
     return { segment: wallStretch(layers.value.walls, hit, plan.doorWidth.value), wallId: hit.wallId };
