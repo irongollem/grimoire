@@ -232,7 +232,8 @@ $$;
 --     finished statement. A way that leads out needs no write, since it follows the space.
 --   * A space moved to the top level can start no way at all.
 --   * A door's facts (found, unlocked) are logged against the site the door belongs to, so they move with it.
---     Left behind, one door has a state per site it has been in.
+--     Left behind, one door has a state per site it has been in. No existing row needs moving: production held no
+--     door facts when this was written (24 Dec 2026).
 -- Definer: whoever may move a place may not be allowed to delete a way somebody else wrote, or to update the log at
 -- all. The move itself is already authorised, and only the moved space's own ways and their facts are touched.
 create function public.unhook_ways_on_reparent() returns trigger
@@ -265,9 +266,3 @@ create trigger locations_unhook_ways
   after update of parent_id on public.locations
   for each row when (old.parent_id is distinct from new.parent_id)
   execute function public.unhook_ways_on_reparent();
-
--- Rooms that moved before this left their doors' facts under the old site.
-update public.location_state_events e set location_id = f.parent_id
-  from public.location_doors d
-  join public.locations f on f.id = d.from_location_id
- where d.id = e.door_id and f.parent_id is not null and e.location_id <> f.parent_id;
