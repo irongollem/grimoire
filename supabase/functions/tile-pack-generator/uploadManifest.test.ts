@@ -10,7 +10,7 @@ describe("isUploadManifest", () => {
   });
 
   it("refuses another tile size, a library-style id and no manifest", () => {
-    expect(isUploadManifest(manifest({ base_tile_size: 256 }))).toBe(false);
+    expect(isUploadManifest(manifest({ base_tile_size: 256 as TilePackManifest["base_tile_size"] }))).toBe(false);
     expect(isUploadManifest(manifest({ pack_id: "town" }))).toBe(false);
     expect(isUploadManifest(undefined)).toBe(false);
   });
