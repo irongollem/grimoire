@@ -150,3 +150,25 @@ describe("formatMissingForDisplay", () => {
     expect(eleven[9]).toBe("  • floor/9");
   });
 });
+
+describe("outdoor bound strips (#1465)", () => {
+  const completeSchema4 = (): TilePackManifest => {
+    const manifest = createDraftManifest({ packId: "old", name: "Old", description: "", packVersion: 1 });
+    manifest.schema_version = 4;
+    // What a schema 4 pack holds: nothing under a `bound` category, whatever this build requires.
+    for (const slot of enumerateSchemaSlots(false).filter((s) => !s.category.startsWith("bound"))) upsertManifestSlot(manifest, slot, 100);
+    return manifest;
+  };
+
+  it("keeps a schema 4 pack, which has no bound art, valid", () => {
+    expect(validatePack(completeSchema4())).toMatchObject({ valid: true, warnings: [], extras: [] });
+  });
+
+  it("knows a hedge strip, and flags a fifth variant of one", () => {
+    const manifest = completeSchema4();
+    upsertManifestSlot(manifest, { category: "boundHedge", variant: 0 }, 100);
+    expect(validatePack(manifest)).toMatchObject({ valid: true, warnings: [], extras: [] });
+    for (let variant = 1; variant < 5; variant++) upsertManifestSlot(manifest, { category: "boundHedge", variant }, 100);
+    expect(validatePack(manifest).warnings).toEqual(["boundHedge: pack provides 5 variants, schema max is 4"]);
+  });
+});

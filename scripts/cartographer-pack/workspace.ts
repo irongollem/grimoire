@@ -7,7 +7,7 @@ import {
   WALL_BAND_PX,
   WALL_BAND_RATIO,
   type PackCategory,
-  type TilePackManifest,
+  type TilePackManifest, BOUND_BANDS, isBoundCategory,
 } from "../../src/cartographer/public/lib/packSchema.ts";
 import {
   createDraftManifest,
@@ -90,7 +90,7 @@ function stairRotation(side: string | undefined): number {
 /** Mirror of `squashesOntoBand` in src/cartographer/lib/normalizeGeneratedTile.ts,
  *  which cannot be imported here (it pulls the `@/` alias and browser APIs). */
 function squashesOntoBand(category: PackCategory, footprint: GenerationJob["mechanics"]["footprint"]): boolean {
-  if (category === "doorLeaf" || category === "curbH" || category === "curbV") return false;
+  if (category === "doorLeaf" || category === "curbH" || category === "curbV" || isBoundCategory(category)) return false;
   return footprint === "centered-horizontal-edge" || footprint === "centered-vertical-edge";
 }
 
@@ -101,6 +101,10 @@ interface Rect { x: number; y: number; w: number; h: number }
  *  spans 0.25..0.75, matching DEFAULT_DOOR_LEAF); the leaf is the slab that
  *  fills that opening; a curb is a thinner ledge than a wall. */
 function edgeRects(category: PackCategory, size: number, band: number): Rect[] {
+  if (isBoundCategory(category)) {
+    const { above, below } = BOUND_BANDS[category];
+    return [{ x: 0, y: Math.round((0.5 - above) * size), w: size, h: Math.round((above + below) * size) }];
+  }
   const offset = Math.round((size - band) / 2);
   const gapStart = Math.round(size * 0.25);
   const gapEnd = Math.round(size * 0.75);

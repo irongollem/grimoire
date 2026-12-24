@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { hasCompleteArt } from "../../src/cartographer/public/lib/packCoverage.ts";
 import { enumerateSchemaSlots, slotRelativePath } from "../../src/cartographer/public/lib/authoringPlan.ts";
 import { TILE_PACK_SCHEMA } from "../../src/cartographer/public/lib/packSchema.ts";
-import { buildManifest, parsePackSidecar, slotForPath } from "./tile-pack-publish.ts";
+import { buildManifest, parsePackSidecar, publishTarget, slotForPath, type PublishRow } from "./tile-pack-publish.ts";
 
 const base = { pack_id: "black-rock", name: "Black Rock", description: "Basalt.", pack_version: 1, palette: { floor: [1, 2, 3] as [number, number, number] } };
 
@@ -165,5 +165,86 @@ describe("pack.json sidecar", () => {
     const { sidecar, errors } = parsePackSidecar(raw);
     expect(errors.join(" ")).toMatch(message);
     expect(sidecar).toEqual({});
+  });
+});
+
+describe("bound strips and new sets (#1465)", () => {
+  it("refuses a fifth variant of a bound strip", () => {
+    expect(slotForPath("boundHedge/3.webp")).toMatchObject({ category: "boundHedge", variant: 3 });
+    expect(slotForPath("boundHedge/4.webp")).toEqual({ error: "boundHedge/4.webp: boundHedge allows at most 4 variants" });
+  });
+
+  it("reads a palette from pack.json and puts it on the manifest, a new set having no older one", () => {
+    const palette = { floor: [128, 122, 112], wallSegmentH: [96, 90, 82] };
+    const { sidecar, errors } = parsePackSidecar({ palette });
+    expect(errors).toEqual([]);
+    expect(buildManifest({ ...base, palette: undefined }, [], 1, sidecar).manifest.palette).toEqual(palette);
+  });
+
+  it.each([
+    ["is not an object", { palette: [[1, 2, 3]] }, /palette must be an object/],
+    ["names no category", { palette: { lavaFall: [1, 2, 3] } }, /palette\.lavaFall is not a schema category/],
+    ["has two channels", { palette: { floor: [1, 2] } }, /palette\.floor must be \[r, g, b\]/],
+    ["is above 255", { palette: { floor: [1, 2, 256] } }, /palette\.floor must be \[r, g, b\]/],
+    ["is below 0", { palette: { floor: [-1, 2, 3] } }, /palette\.floor must be \[r, g, b\]/],
+    ["is not a whole number", { palette: { floor: [1.5, 2, 3] } }, /palette\.floor must be \[r, g, b\]/],
+    ["is not numbers", { palette: { floor: ["1", 2, 3] } }, /palette\.floor must be \[r, g, b\]/],
+  ])("reports a palette that %s", (_why, raw, message) => {
+    const { sidecar, errors } = parsePackSidecar(raw);
+    expect(errors).toEqual([expect.stringMatching(message)]);
+    expect(sidecar).toEqual({});
+  });
+});
+
+describe("publishTarget", () => {
+  const row = (over: Partial<PublishRow>): PublishRow => ({
+    pack_id: "forest", pack_version: 1, name: "Forest", description: "Trees.", status: "published",
+    content_source_key: "grimoire-art", license_keys: ["cc0"], sort_order: 10, created_at: "2026-01-01T00:00:00Z",
+    manifest: { palette: { floor: [1, 1, 1] } }, ...over,
+  });
+  const library = [
+    row({}),
+    row({ pack_id: "water", created_at: "2026-06-01T00:00:00Z", content_source_key: "newest-source", license_keys: ["cc-by-4.0"], sort_order: 20 }),
+    row({ pack_id: "draft-set", status: "draft", created_at: "2026-09-01T00:00:00Z", content_source_key: "draft-source", sort_order: 40 }),
+  ];
+  const ask = { library, packId: "town", create: true, name: "Town", description: "A market town.", version: undefined };
+
+  it("refuses an unknown pack without --create", () => {
+    expect(() => publishTarget({ ...ask, create: false })).toThrow("No library_tile_packs row for town.");
+  });
+
+  it.each([
+    ["--name", { name: undefined }],
+    ["--description", { description: undefined }],
+  ])("refuses --create without %s", (flag, over) => {
+    expect(() => publishTarget({ ...ask, ...over })).toThrow(flag);
+  });
+
+  it("drafts version 1 after every other set, with the newest published set's source and licence", () => {
+    const { existing, template, version } = publishTarget(ask);
+    expect({ existing, version }).toEqual({ existing: null, version: 1 });
+    expect(template).toMatchObject({
+      pack_id: "town", name: "Town", description: "A market town.",
+      content_source_key: "newest-source", license_keys: ["cc-by-4.0"], sort_order: 41,
+    });
+    expect(template.manifest.palette).toBeUndefined();
+  });
+
+  it("does not start a new set at a later version", () => {
+    expect(() => publishTarget({ ...ask, version: 2 })).toThrow(/version 1/);
+  });
+
+  it("ignores --create for a pack that exists, keeping its row's name and its latest version", () => {
+    const rows = [row({ pack_id: "town", name: "Old town name" }), row({ pack_id: "town", name: "Old town name", pack_version: 2, status: "draft" })];
+    const { existing, template, version } = publishTarget({ ...ask, library: [...library, ...rows] });
+    expect(version).toBe(2);
+    expect(existing?.status).toBe("draft");
+    expect(template.name).toBe("Old town name");
+  });
+
+  it("takes the next version as a new row beside the old one, and no later one", () => {
+    const forest = { ...ask, packId: "forest", create: false };
+    expect(publishTarget({ ...forest, version: 2 })).toMatchObject({ existing: null, version: 2, template: { pack_id: "forest" } });
+    expect(() => publishTarget({ ...forest, version: 3 })).toThrow(/skips ahead/);
   });
 });

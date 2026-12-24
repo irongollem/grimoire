@@ -6,6 +6,8 @@ import {
   type AssetSlot,
   type PackCategory,
   type TilePackManifest,
+  BOUND_BANDS,
+  isBoundCategory,
 } from "./packSchema.ts";
 // Relative, not @edge-shared: tile-pack-generator imports this file and Deno knows no alias.
 import { OPENAI_IMAGE_SUNBURST } from "../../../../supabase/functions/_shared/platformModels.ts";
@@ -139,6 +141,7 @@ export interface CreatePlanInput {
 const EDGE_CATEGORIES = new Set<PackCategory>([
   "wallSegmentH", "wallSegmentV", "doorwayH", "doorwayV",
   "curbH", "curbV", "edgeGrateH", "edgeGrateV", "edgeSluiceH", "edgeSluiceV",
+  "boundFence", "boundHedge", "boundCliff", "boundPier",
 ]);
 const OVERLAY_CATEGORIES = new Set<PackCategory>([
   "rubble", "debris", "objectChest", "objectBarrel", "objectTable",
@@ -258,7 +261,8 @@ export function slotMechanics(slot: SlotIdentity): SlotMechanics {
   let footprint: SlotFootprint = "full-cell";
   // The door leaf is not named like an edge category (no H/V) but is one: it is
   // the closed leaf lying along the band exactly where it sits in a doorwayH.
-  if (slot.category === "doorLeaf") footprint = "centered-horizontal-edge";
+  // A bound strip is painted horizontal only, so it has no H/V in its name either.
+  if (slot.category === "doorLeaf" || isBoundCategory(slot.category)) footprint = "centered-horizontal-edge";
   else if (slot.category.endsWith("H") && EDGE_CATEGORIES.has(slot.category)) footprint = "centered-horizontal-edge";
   else if (slot.category.endsWith("V") && EDGE_CATEGORIES.has(slot.category)) footprint = "centered-vertical-edge";
   else if (OVERLAY_CATEGORIES.has(slot.category)) footprint = "centered-overlay";
@@ -375,6 +379,14 @@ function categoryRequest(slot: SlotIdentity, mechanics: SlotMechanics): string {
       return `Seen from DIRECTLY ABOVE, a gate set in the wall band, with its frame and winch. The wall continues on both sides of the gate. ${variation}`;
     case "wallDecal":
       return `A small detail set INTO a wall, seen from DIRECTLY ABOVE: a pipe mouth, a hole or a carving. No wall around it, centred in the tile. ${variation}`;
+    case "boundFence":
+      return `A fence seen from DIRECTLY ABOVE: weathered rails and their posts, running the full length of the tile with its ends matching so it repeats without a seam. No ground, no wall. ${variation}`;
+    case "boundHedge":
+      return `A hedge seen from DIRECTLY ABOVE: leafy clumps of uneven depth with a ragged outline, running the full length of the tile with its ends matching so it repeats without a seam. No ground. ${variation}`;
+    case "boundCliff":
+      return `A cliff edge seen from DIRECTLY ABOVE: the crest of broken turf and rock lip on the horizontal centre line, the rock face falling away BELOW it, darkening downward and breaking into scree that fades to nothing. It runs the full length of the tile and repeats without a seam. ${variation}`;
+    case "boundPier":
+      return `The side of a pier seen from DIRECTLY ABOVE: a kerb beam on the horizontal centre line, round post heads BELOW it on the water side, each with a dark reflection fading away. It runs the full length of the tile and repeats without a seam. No deck, no water surface. ${variation}`;
     case "stairsUp":
     case "stairsDown":
       return `A top-down ${slot.category === "stairsUp" ? "ascending" : "descending"} stair tile oriented toward ${slot.side}.`;
@@ -484,7 +496,12 @@ function mechanicalConstraints(mechanics: SlotMechanics, slot: SlotIdentity): st
     "even readable lighting with no cast shadow beyond the tile contract",
     "preserve clear shapes when reduced to 128×128",
   ];
-  if (slot.category === "doorLeaf") {
+  if (isBoundCategory(slot.category)) {
+    const band = BOUND_BANDS[slot.category];
+    const from = Math.round((0.5 - band.above) * 100);
+    const to = Math.round((0.5 + band.below) * 100);
+    constraints.push(`structure runs left-to-right along the exact horizontal centre line, painting only from ${from}% to ${to}% of the canvas height, and terminates cleanly at both side edges`);
+  } else if (slot.category === "doorLeaf") {
     constraints.push("the leaf lies on the exact vertical centre line, spanning x 25% to 75% of the canvas, hinged at its left end; everything outside it is transparent");
   } else if (mechanics.footprint === "centered-horizontal-edge") {
     constraints.push("structure runs left-to-right in a narrow band through the exact vertical centre and terminates cleanly at both side edges");
