@@ -126,13 +126,18 @@ function dashBaseline(ctx: LineLabelContext, measure: MeasureLabel, { size, glyp
   const first = glyphs[0];
   const last = glyphs[glyphs.length - 1];
   const points = [under(first, -measure(first.char, size) / 2), ...glyphs.map((g) => under(g, 0)), under(last, measure(last.char, size) / 2)];
-  ctx.strokeStyle = "rgba(200,170,90,0.75)";
-  ctx.lineWidth = Math.max(1, cellPx * 0.04);
+  // The dash says "hidden", so it is drawn at full strength over a dark copy: faint like the letters, it was lost on cobbles.
+  ctx.globalAlpha = 1;
   ctx.lineCap = "butt";
   ctx.setLineDash([cellPx * 0.12, cellPx * 0.1]);
   ctx.beginPath();
   points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-  ctx.stroke();
+  const width = Math.max(1, cellPx * 0.04);
+  for (const [lineWidth, colour] of [[width * 2.5, "rgba(0,0,0,0.6)"], [width, "rgba(255,240,180,0.95)"]] as const) {
+    ctx.lineWidth = lineWidth;
+    ctx.strokeStyle = colour;
+    ctx.stroke();
+  }
 }
 
 /**
