@@ -298,8 +298,9 @@ export function siteCutLayers(
     if (!longest) continue;
     const run = fitRun(longest, FIT);
     const inPixels = run.map(([x, y]): CutPoint => [x * LABEL_SQUARE, y * LABEL_SQUARE]);
-    // Lettered legibly or left out, as a landmark's name is. Hidden until the DM shows it.
-    if (layoutLineLabel(measure, text, inPixels, NAME_SIZE * LABEL_SQUARE) === null) continue;
+    // Lettered legibly and inside the square or left out, as a landmark's name is. Hidden until the DM shows it.
+    const picture = { x0: 0, y0: 0, x1: size * LABEL_SQUARE, y1: size * LABEL_SQUARE };
+    if (layoutLineLabel(measure, text, inPixels, NAME_SIZE * LABEL_SQUARE, picture) === null) continue;
     layers.labels[newKey()] = { text, path: run, size: NAME_SIZE, players: false };
   }
 

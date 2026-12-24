@@ -234,7 +234,7 @@ function renderToCanvas(
     ctx.fillText(ann.text, px + ts / 2, py + ts / 2, labelRoom(ts));
   }
   // Every baked picture may reach a player, so this audience is not an option.
-  paintLineLabels(ctx, layers.labels, ([x, y]) => [dx(x), dy(y)], ts, "players");
+  paintLineLabels(ctx, layers.labels, ([x, y]) => [dx(x), dy(y)], ts, "players", { x0: 0, y0: 0, x1: cols * ts, y1: rows * ts });
 
   return canvas;
 }

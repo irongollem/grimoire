@@ -57,3 +57,24 @@ describe("paintLineLabels", () => {
     expect(paint({ ...label, path: [[0, 0], [1, 0]] }, "players").texts.join("")).toBe("QuayQuay");
   });
 });
+
+describe("a name that would be cut off by the picture", () => {
+  // Every letter as wide as the type is high, so a run's ends are plain sums.
+  const measure = (text: string, size: number) => Array.from(text).length * size;
+  const frame = { x0: 0, y0: 0, x1: 100, y1: 100 };
+  const xs = (layout: ReturnType<typeof layoutLineLabel>) => layout!.glyphs.map((g) => g.x);
+
+  it("slides along its own line until it is inside (bug: the first letters off the map)", () => {
+    const layout = layoutLineLabel(measure, "Mill", [[-60, 50], [80, 50]], 10, frame);
+    expect(layout!.size).toBe(10);
+    expect(Math.min(...xs(layout)) - 5).toBeGreaterThanOrEqual(0);
+    expect(layout!.glyphs.every((g) => g.y === 50)).toBe(true);
+    // Without a frame it sits in the middle of its line.
+    expect(xs(layoutLineLabel(measure, "Mill", [[-60, 50], [80, 50]], 10))).toEqual([-5, 5, 15, 25]);
+  });
+
+  it("is left out when no place on the line holds it (bug: half a name along the top edge)", () => {
+    expect(layoutLineLabel(measure, "Mill", [[10, 2], [90, 2]], 10, frame)).toBeNull();
+    expect(layoutLineLabel(measure, "Mill", [[80, 50], [130, 50]], 10, frame)).toBeNull();
+  });
+});
