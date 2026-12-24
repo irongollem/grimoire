@@ -144,7 +144,7 @@ describe("SiteWaysOutPanel", () => {
       door({ id: "d1", from_location_id: "nave", to_location_id: "cell", leads_out: false }),
       door({ id: "d2", from_location_id: "cell", to_location_id: "nave", leads_out: false, from_location: { id: "cell", name: "Abbot's Cell", location_type: "room" }, to_location: { id: "nave", name: "Nave", location_type: "room" } }),
     ];
-    const titles = mountPanel().findAll(".font-semibold.truncate").map((t) => t.text());
+    const titles = mountPanel().findAll("[data-testid='way-title']").map((t) => t.text());
     expect(titles).toEqual(["Abbot's Cell → Nave", "Nave → Abbot's Cell"]);
   });
 
@@ -392,7 +392,7 @@ describe("SiteWaysOutPanel — one room's view (#1460, frame 27)", () => {
     mocks.create.mockReset();
     doorsRef.value = [];
   });
-  const titles = (w: ReturnType<typeof mountPanel>) => w.findAll(".font-semibold.truncate").map((t) => t.text().replace(/\s+/g, " "));
+  const titles = (w: ReturnType<typeof mountPanel>) => w.findAll("[data-testid='way-title']").map((t) => t.text().replace(/\s+/g, " "));
 
   // Bug: a way stored the other way round named the room itself on both ends (or the wrong room), so the DM saw "Door" and no destination.
   it("names the room on the other end for a way stored in either direction", () => {
