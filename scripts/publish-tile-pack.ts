@@ -11,6 +11,8 @@
  * rebuilt from the folder alone (see `buildManifest`).
  *
  * Bytes go to R2 at `library-tile-packs/<row id>/v<version>/<path>`, the key the CDN serves and `libraryTileUrl` reads.
+ * On a local stack they go to its own `library-tile-packs` bucket instead (`npm run dev:buckets` makes it): `.env.local`
+ * holds the real R2 keys, so a "local" publish through R2 would write the production bucket (#1465).
  * An optional `pack.json` in the folder carries what no tile can: `{ palette?, continuous?, labels?, doorLeaf?, lights?, flush?, motion? }` (see `parsePackSidecar`).
  * It is the only source of those manifest fields; they are never carried over from an older published version.
  *
@@ -83,8 +85,9 @@ async function main(): Promise<void> {
   const loopback = isLoopback(new URL(env.supabaseUrl).hostname);
   console.log(`Target: ${env.supabaseUrl} (${loopback ? "loopback" : "NOT loopback"}), ${values.write ? "write" : "dry run"}`);
   if (values.write && !loopback && !values["yes-production"]) throw new Error("Refusing to write to a non-loopback project without --yes-production.");
-  const r2 = r2ConfigFrom((key) => process.env[key]);
-  if (values.write && r2 === null) throw new Error("R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY must all be set to publish.");
+  // A local stack keeps its own bytes: the R2 keys in `.env.local` are the real bucket's.
+  const r2 = loopback ? null : r2ConfigFrom((key) => process.env[key]);
+  if (values.write && !loopback && r2 === null) throw new Error("R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY must all be set to publish.");
   const client = createServiceClient(env);
 
   // The whole library (a dozen or so rows): a new set takes its source, licence and place in the list from the others.
@@ -133,7 +136,7 @@ async function main(): Promise<void> {
   const slots = Object.values(manifest.assets).reduce((n, list) => n + (list?.length ?? 0), 0);
   console.log(`${values.pack} v${version}: ${slots} tiles, ${complete ? "every required tile present" : "INCOMPLETE"}, row ${existing ? `${existing.id} (${existing.status})` : "new"} -> ${status}`);
   console.log(`  description: ${description}`);
-  if (!values.write || r2 === null) { console.log("Dry run: nothing written. Re-run with --write (and --yes-production on a hosted project)."); return; }
+  if (!values.write) { console.log("Dry run: nothing written. Re-run with --write (and --yes-production on a hosted project)."); return; }
 
   // The row first, so a new version has its id (the key prefix) before any byte leaves.
   const rowValues = { pack_id: template.pack_id, pack_version: version, name: template.name, description, schema_version: manifest.schema_version,
@@ -146,7 +149,14 @@ async function main(): Promise<void> {
 
   let uploaded = 0;
   for (const file of marked) {
-    const key = r2ObjectKey(BUCKET, `${rowId}/v${version}/${file.relative}`);
+    const path = `${rowId}/v${version}/${file.relative}`;
+    if (r2 === null) {
+      const { error: uploadError } = await client.storage.from(BUCKET).upload(path, file.bytes, { contentType: "image/webp", upsert: true });
+      if (uploadError) throw new Error(`Could not store ${path} locally: ${uploadError.message}. Run \`npm run dev:buckets\`.`);
+      uploaded++;
+      continue;
+    }
+    const key = r2ObjectKey(BUCKET, path);
     const head = await headObject(r2, key);
     if (head?.size === file.byteSize && head.etag === createHash("md5").update(file.bytes).digest("hex")) continue;
     await putObject(r2, { key, body: file.bytes, contentType: "image/webp", cacheControl: IMMUTABLE_CACHE_CONTROL });
