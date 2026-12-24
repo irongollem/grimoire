@@ -17,5 +17,14 @@ describe("cutTown on a city", () => {
     expect(counts.yards).toBeGreaterThan(0);
     expect(anchors.length).toBeGreaterThan(0);
     expect(cut.buildings.filter((b) => b.door === null)).toEqual([]);
+    expect(counts.bounds).toBeGreaterThan(0);
+    expect(counts.names).toBeGreaterThan(0);
+  }, 120_000);
+
+  it("cuts the same town and frame the same way twice (bug: a die or a sort that does not follow the geometry)", () => {
+    const of = { ...recipe(1456), population: 8_000 };
+    const [cx, cy] = [0, 0];
+    const cutOf = () => cutTown(generateTown(of), 1, { cx, cy, squares: MAX_SQUARES }, { seed: of.seed, cornerJitter: 0.55, pins: [] });
+    expect(cutOf()).toEqual(cutOf());
   }, 120_000);
 });

@@ -12,7 +12,7 @@ vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => 
 import type { SiteCut } from "../lib/siteCut.types";
 import { useSiteCutMaps } from "./useSiteCutMaps";
 
-const CUT: SiteCut = { size: 12, surfaces: [], buildings: [], lines: [], trees: [], props: [], labels: [] };
+const CUT: SiteCut = { size: 12, surfaces: [], buildings: [], lines: [], trees: [], props: [], labels: [], names: [] };
 const INPUT = { id: "m1", name: "Market corner", campaignId: "c1", cut: CUT, buildingIds: [] as string[] };
 
 function setup() {

@@ -273,6 +273,7 @@ export function createInkRunner(env: InkEnv): TypedInkRunner {
                 cause: options.cause,
                 scars: options.scars,
                 unlettered: options.unlettered,
+                cliffs: [...cliffEdges(recipe.strokes), ...model.crags],
               }),
             }
           : job.output === "landmarks"

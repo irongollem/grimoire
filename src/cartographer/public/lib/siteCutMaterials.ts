@@ -54,7 +54,7 @@ export function resolveCutMaterials(packs: PublishedPacks): CutMaterials {
   return Object.fromEntries(entries) as CutMaterials;
 }
 
-const BOUND_ROLE: Record<BoundKind, CutMaterialRole> = { fence: "fence", hedge: "hedge", cliff: "cliff", pier: "pierEdge" };
+export const BOUND_ROLE: Record<BoundKind, CutMaterialRole> = { fence: "fence", hedge: "hedge", cliff: "cliff", pier: "pierEdge" };
 
 /** The set a hand-laid bound is drawn in, from the same table as a cut one; null when none of them is published. */
 export function boundMaterial(kind: BoundKind, packs: PublishedPacks): PackRef | null {

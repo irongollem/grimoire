@@ -496,7 +496,7 @@ describe("useKeepMap", () => {
     expect(env.create).not.toHaveBeenCalled();
   });
 
-  const ground = { size: 24, surfaces: [], buildings: [], lines: [], trees: [], props: [], labels: [] };
+  const ground = { size: 24, surfaces: [], buildings: [], lines: [], trees: [], props: [], labels: [], names: [] };
   /** A Keep of one battle map cut at (100, 0), its pin in the recipe that was drawn. */
   const cutting = (over: Partial<KeepRequest> = {}) => {
     const made = {
