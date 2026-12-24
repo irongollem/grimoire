@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { strToU8, zipSync } from "fflate";
 import { createDraftManifest, enumerateSchemaSlots, slotRelativePath, upsertManifestSlot } from "../public/lib/authoringPlan";
 import { preparePackUpload } from "./packUpload";
-import { TILE_PACK_SCHEMA } from "../public/lib/packSchema";
+import { TILE_PACK_SCHEMA, UPLOAD_SCHEMA_VERSIONS } from "../public/lib/packSchema";
 
 const webp = new Uint8Array([82, 73, 70, 70, 4, 0, 0, 0, 87, 69, 66, 80]);
 
@@ -62,10 +62,18 @@ describe("preparePackUpload", () => {
     });
 
     it("rejects another schema version and another base tile size", async () => {
-      const oldSchema = { ...completeManifest(), schema_version: TILE_PACK_SCHEMA.version - 1 };
-      await expect(preparePackUpload([zipFor(oldSchema)])).rejects.toThrow(`requires v${TILE_PACK_SCHEMA.version}`);
+      for (const schema_version of [3, TILE_PACK_SCHEMA.version + 1]) {
+        await expect(preparePackUpload([zipFor({ ...completeManifest(), schema_version })])).rejects.toThrow("this app takes v4 or v5");
+      }
       const bigTile = Object.assign(completeManifest(), { base_tile_size: 256 });
       await expect(preparePackUpload([zipFor(bigTile)])).rejects.toThrow("base_tile_size");
+    });
+
+    it("takes a complete schema 4 pack, which lacks only optional categories", async () => {
+      vi.stubGlobal("createImageBitmap", tile(128, 128));
+      const prepared = await preparePackUpload([zipFor({ ...completeManifest(), schema_version: 4 })]);
+      expect(prepared.manifest.schema_version).toBe(4);
+      expect(UPLOAD_SCHEMA_VERSIONS).toContain(TILE_PACK_SCHEMA.version);
     });
 
     it("rejects a slot that points at a non-WebP file", async () => {

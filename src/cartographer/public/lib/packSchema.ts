@@ -24,6 +24,12 @@ export interface OptionalCategoryDef {
 
 export type CategoryDef = RandomCategoryDef | DirectionalCategoryDef | OptionalCategoryDef;
 
+/**
+ * The manifest versions an uploaded pack may declare. 5 only added optional categories (the bounds, #1465), so a
+ * complete 4 pack is still whole. Read by the browser's check and by the server's.
+ */
+export const UPLOAD_SCHEMA_VERSIONS: readonly number[] = [4, 5];
+
 export const TILE_PACK_SCHEMA = {
   version: 5,
   categories: {
