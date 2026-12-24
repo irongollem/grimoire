@@ -155,7 +155,7 @@ export function isBoundCategory(category: PackCategory): category is BoundCatego
  *
  * Flat things (heaps, nests, rubble, trap and feature glyphs) get ambient
  * occlusion only: an offset cast shadow makes a flat thing look lifted off the
- * floor (#1065 decision 3). Everything that stands (objects, walls, curbs) casts.
+ * floor (#1065 decision 3). Everything that stands (objects, walls) casts.
  */
 export function isFlatCategory(category: PackCategory): boolean {
   return (

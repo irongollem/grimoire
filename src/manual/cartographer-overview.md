@@ -147,7 +147,7 @@ Flowing water, swaying trees and every light play on every map that has them, th
 
 ## Layers
 
-Every map paints in this order: **Floor** (base terrain, with water drawn in place of the floor where you painted it) → **Solid Blocks** (full-cell thick walls) → **Walls** (edge segments, including doors, grates and sluices) → **Objects** (furniture/decoration) → **Annotations** (text labels). There is no separate zone-painting layer inside the Cartographer any more: hazard/terrain zones are drawn on a site's **Zoning** tab once it's published; see [Sites: Maps, Rooms & Running a Dungeon](#sites-maps-rooms-running-a-dungeon).
+Every map paints in this order: **Floor** (base terrain, with water drawn in place of the floor where you painted it) → **Cliffs** → **Objects** (furniture/decoration) → **Solid Blocks** (full-cell thick walls) → **Fences, hedges and pier edges** → **Walls** (edge segments, including doors, grates and sluices) → **Annotations** (text labels). There is no separate zone-painting layer inside the Cartographer any more: hazard/terrain zones are drawn on a site's **Zoning** tab once it's published; see [Sites: Maps, Rooms & Running a Dungeon](#sites-maps-rooms-running-a-dungeon).
 
 ## Saving and leaving
 

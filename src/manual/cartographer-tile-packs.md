@@ -45,7 +45,7 @@ Generated packs join your normal Cartographer pack picker once every required sl
 
 ## What a pack contains
 
-A door is made of two tiles: a **doorway** (the opening and its frame, set into the wall) and a **door leaf** (the door itself, which Grimoire swings open on its hinge). Beyond the required set a pack can also carry water, curbs for its banks, fences, hedges, cliff edges and pier sides, grates and sluice gates for walls, decals for walls (pipes, holes, carvings), stairs, rubble, and objects. Optional art is never required, and a pack without it still works. A pack can also give its objects and decals their own names, which then appear in the map editor.
+A door is made of two tiles: a **doorway** (the opening and its frame, set into the wall) and a **door leaf** (the door itself, which Grimoire swings open on its hinge). Beyond the required set a pack can also carry water, fences, hedges, cliff edges and pier sides, grates and sluice gates for walls, decals for walls (pipes, holes, carvings), stairs, rubble, and objects. Optional art is never required, and a pack without it still works. A pack can also give its objects and decals their own names, which then appear in the map editor.
 
 Packs made before this format (older uploads) are missing the doorway and door leaf. Re-upload or regenerate them to get proper doors.
 
