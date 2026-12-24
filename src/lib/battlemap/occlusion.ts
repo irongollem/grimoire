@@ -1,5 +1,6 @@
 // What stops light and sight on a map (epic #1073 story 6): walls, closed doors, sluices (a solid gate) and solid
-// rock. An open door and a grate (bars you can see through) do not. A line between two points is clear when it
+// rock. An open door and a grate (bars you can see through) do not. A fence or a cliff edge (#1465) is a barrier: it
+// stops a step and nothing else, so movement reads `blocking` and sight reads `segments`. A line between two points is clear when it
 // meets no blocking wall and enters no solid cell.
 //
 // A wall is a segment between two points in cell units (#1125 decision 5); a wall on a grid line is the segment of its
@@ -11,8 +12,10 @@ import { buildSegmentIndex, cellNum, segmentsIntersect, type Point, type Segment
 import type { MapLive, MapLiveDoorState } from "../../types/mapLive.types.ts";
 
 export interface Occluders {
-  /** Blocking segments: walls and the doors that are not open. */
+  /** What stops sight and light: walls and the doors that are not open. */
   segments: readonly WallSegment[];
+  /** What stops a step: `segments` and the barriers. */
+  blocking: readonly WallSegment[];
   /** Solid cells, `"x,y"`. */
   solid: ReadonlySet<string>;
   /** The same sets as numbers and buckets, so a line walk does no string work. Built by `occluders`. */
@@ -29,6 +32,8 @@ export interface OccluderInput {
   /** Door segments; a door blocks while it is not open. */
   doors: readonly (WallSegment & { open: boolean })[];
   solid: readonly string[];
+  /** Segments that stop a step but not sight (fences, cliff edges). */
+  barriers?: readonly WallSegment[];
 }
 
 const num = cellNum;
@@ -48,6 +53,7 @@ export function occluders(input: OccluderInput): Occluders {
   }
   return {
     segments,
+    blocking: input.barriers === undefined ? segments : [...segments, ...input.barriers],
     solid,
     index: { segments: buildSegmentIndex(segments), solid: solidNum, empty: segments.length === 0 && solid.size === 0 },
   };
@@ -72,7 +78,7 @@ export function occludersOf(live: MapLive, doorStates: readonly MapLiveDoorState
   }
   let built = perStates.get(doorStates);
   if (!built) {
-    built = occluders({ walls: live.walls, doors: effectiveDoors(live.doors, doorStates), solid: live.solid });
+    built = occluders({ walls: live.walls, doors: effectiveDoors(live.doors, doorStates), solid: live.solid, barriers: live.barriers });
     perStates.set(doorStates, built);
   }
   return built;

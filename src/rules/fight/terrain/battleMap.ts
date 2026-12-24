@@ -91,7 +91,7 @@ function boundsOf(
   for (const set of [known.seen, known.solid, known.difficult, known.entrances]) for (const key of set) maxY = Math.max(maxY, ofKey(key));
   // A point on a line between two rows proves the row above it; a point inside a row proves that row.
   const ofPoint = (y: number) => Math.ceil(y) - 1;
-  for (const w of known.live?.walls ?? []) maxY = Math.max(maxY, ofPoint(w.a[1]), ofPoint(w.b[1]));
+  for (const w of [...(known.live?.walls ?? []), ...(known.live?.barriers ?? [])]) maxY = Math.max(maxY, ofPoint(w.a[1]), ofPoint(w.b[1]));
   for (const d of known.live?.doors ?? []) maxY = Math.max(maxY, ofPoint(d.a[1]), ofPoint(d.b[1]));
   return { bounds: { minX: 0, minY: 0, maxX, maxY }, rowsKnown: false };
 }
@@ -115,7 +115,7 @@ export function fightMapOf(input: FightMapInput): FightMap | null {
   const drawn = surface.live === null ? NO_OCCLUDERS : occludersOf(surface.live, input.doorStates);
   // A map with nothing drawn on it has only its picture to go by: what the picture shows no ground on is solid, so
   // nothing the rules move walks out onto the dark a building is drawn on.
-  const bare = drawn.segments.length === 0 && drawn.solid.size === 0;
+  const bare = drawn.blocking.length === 0 && drawn.solid.size === 0;
   const occluders = bare && input.voidCells !== undefined && input.voidCells.size > 0 ? { ...drawn, solid: input.voidCells } : drawn;
   const difficult = new Set(terrainZonesOf(input.regions, surface).flatMap((z) => z.battleCells));
   // An Entrance zone is on the map by definition, so it proves the rows it lies on when the picture's height is unknown.
@@ -151,5 +151,5 @@ export function reachTerrainOf(map: FightMap, standing: readonly { anchor: Cell;
     const deepest = Math.max(bounds.maxY, ...standing.flatMap((s) => coverCells(s.anchor, s.footprint).map((c) => c.y)));
     bounds = { ...bounds, maxY: deepest };
   }
-  return { difficult: map.difficult, blocking: map.occluders.segments, solid: map.solid, bounds };
+  return { difficult: map.difficult, blocking: map.occluders.blocking, solid: map.solid, bounds };
 }

@@ -231,3 +231,20 @@ describe("editable ground source", () => {
     expect(Object.values(sand.ground)[0].boundary).toEqual(cellBoundary(new Set(["0,0", "1,0"]), SAND));
   });
 });
+
+// Bug (#1465): the one-time conversion adopting a fence round a lawn as the lawn's own wall, so the next edit of the
+// shape rebuilds it as masonry.
+describe("converting floor with a fence round it", () => {
+  it("leaves the fence to nobody and takes no part of the outline from it", () => {
+    const layers = emptyLayers();
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) layers.floor[`${x},${y}`] = { floor: SAND };
+    for (let i = 0; i < 2; i++) {
+      for (const [id, a, b] of [[`${i},0:N`, [i, 0], [i + 1, 0]], [`${i},2:N`, [i, 2], [i + 1, 2]], [`0,${i}:W`, [0, i], [0, i + 1]], [`2,${i}:W`, [2, i], [2, i + 1]]] as const) {
+        layers.walls[id] = { ...SAND, type: "fence", a: [a[0], a[1]], b: [b[0], b[1]] };
+      }
+    }
+    const [region] = Object.values(convertCellGround(layers, key).ground);
+    expect(region.walls.ids).toEqual([]);
+    expect(Object.keys(region.boundary).filter((id) => layers.walls[id])).toEqual([]);
+  });
+});

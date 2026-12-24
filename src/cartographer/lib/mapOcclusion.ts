@@ -3,6 +3,7 @@
 // it without importing mapLive, which imports drawMap.
 
 import type { CellKey, DungeonMapLayers, WallEdge } from "@/types/dungeonMap.types";
+import { EDGE_RULES } from "@/cartographer/public/lib/edgeRules";
 import { latticeSegment, type WallSegment } from "@/lib/battlemap/walls";
 import { isLatticeKey } from "@/cartographer/lib/wallGraph";
 import { cachedWallGeometry, type WallGeometry } from "@/cartographer/lib/wallGeometry";
@@ -44,24 +45,27 @@ export function occlusionSegments(
 
 /**
  * What blocks light and sight on a map, with every key shifted by the origin (0,0 for the editor, the image origin for
- * a snapshot). Walls and sluices are solid; doors keep their drawn state; grates are bars you can see through; solid
- * rock is its own cell layer.
+ * a snapshot). Doors keep their drawn state; every other edge is what `EDGE_RULES` says: `walls` stops sight and
+ * light, `barriers` stops a step only, and a grate or pier edge is in neither. Solid rock is its own cell layer.
  */
 export function collectOcclusion(
   layers: DungeonMapLayers,
   originCellX: number,
   originCellY: number,
-): { walls: WallSegment[]; doors: (WallSegment & { open: boolean })[]; solid: string[] } {
+): { walls: WallSegment[]; barriers: WallSegment[]; doors: (WallSegment & { open: boolean })[]; solid: string[] } {
   const walls: WallSegment[] = [];
+  const barriers: WallSegment[] = [];
   const doors: (WallSegment & { open: boolean })[] = [];
   const geometry = cachedWallGeometry(layers.walls);
   for (const [key, wall] of Object.entries(layers.walls)) {
     const segments = occlusionSegments(key, wall, geometry, originCellX, originCellY);
-    if (wall.type === "wall" || wall.type === "sluice") walls.push(...segments);
     // A door is never curved (a door end is a corner), so it is the one segment.
-    else if (wall.type === "doorClosed") doors.push({ ...segments[0], open: false });
+    if (wall.type === "doorClosed") doors.push({ ...segments[0], open: false });
     else if (wall.type === "doorOpen") doors.push({ ...segments[0], open: true });
+    // `?.`: stored jsonb can hold a kind this build does not know, which blocks nothing.
+    else if (EDGE_RULES[wall.type]?.sight) walls.push(...segments);
+    else if (EDGE_RULES[wall.type]?.walk) barriers.push(...segments);
   }
   const solid = Object.keys(layers.solidBlock).map((key) => toImageCell(key as CellKey, originCellX, originCellY));
-  return { walls, doors, solid };
+  return { walls, barriers, doors, solid };
 }

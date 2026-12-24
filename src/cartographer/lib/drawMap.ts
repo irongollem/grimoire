@@ -18,7 +18,8 @@
 
 import { DEFAULT_DOOR_LEAF, WALL_BAND_RATIO, isFlatCategory, type PackCategory } from "@/cartographer/public/lib/packSchema";
 import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
-import { cellKey, type EdgeSeg, type ObjectCell } from "@/types/dungeonMap.types";
+import { cellKey, type BoundKind, type EdgeSeg, type ObjectCell } from "@/types/dungeonMap.types";
+import { isBound } from "@/cartographer/public/lib/edgeRules";
 import { dressingSway, objectSway } from "@/cartographer/lib/sway";
 import { doorLeafArt, edgeTileOrigin, paintDoorLeaf } from "@/cartographer/public/lib/doorLeaf";
 import { classifyJoint } from "@/lib/map/edges";
@@ -53,7 +54,7 @@ export const SHADOW = {
 
 const INK = "10,8,6";
 
-const EDGE_CATEGORY: Record<"H" | "V", Record<EdgeSeg["type"], PackCategory>> = {
+const EDGE_CATEGORY: Record<"H" | "V", Record<Exclude<EdgeSeg["type"], BoundKind>, PackCategory>> = {
   H: { wall: "wallSegmentH", doorClosed: "doorwayH", doorOpen: "doorwayH", grate: "edgeGrateH", sluice: "edgeSluiceH" },
   V: { wall: "wallSegmentV", doorClosed: "doorwayV", doorOpen: "doorwayV", grate: "edgeGrateV", sluice: "edgeSluiceV" },
 };
@@ -110,6 +111,8 @@ function drawEdgeSeg(
   tilePx: number,
   omitLive: boolean,
 ): void {
+  // A bound is no wall-band fitting (#1465): none of these tiles draws it.
+  if (isBound(seg.type)) return;
   const halfTile = tilePx / 2;
   const { x: tileX, y: tileY } = edgeTileOrigin(axis, drawX, drawY, tilePx);
   const category = EDGE_CATEGORY[axis][seg.type];
@@ -211,10 +214,11 @@ function paintJoints(f: Frame, t: Target): void {
       const eHWall = ownedWall(layers, jx, jy, "N");
       const nVWall = ownedWall(layers, jx, jy - 1, "W");
       const sVWall = ownedWall(layers, jx, jy, "W");
-      const wH = isDrawn(wHWall);
-      const eH = isDrawn(eHWall);
-      const nV = isDrawn(nVWall);
-      const sV = isDrawn(sVWall);
+      // Only walls have corner joints: a fence's turn must not get a block of masonry (#1465).
+      const wH = isDrawn(wHWall) && !isBound(wHWall.type);
+      const eH = isDrawn(eHWall) && !isBound(eHWall.type);
+      const nV = isDrawn(nVWall) && !isBound(nVWall.type);
+      const sV = isDrawn(sVWall) && !isBound(sVWall.type);
       if (!(wH || eH) || !(nV || sV)) continue;
       const cornerX = jx * tilePx - t.ox;
       const cornerY = jy * tilePx - t.oy;
@@ -222,10 +226,10 @@ function paintJoints(f: Frame, t: Target): void {
       // Check all four adjacent walls for pack ownership — avoids falling back to
       // the default pack and having corners change style when the active pack switches.
       const jointPackId =
-        (isDrawn(eHWall) ? eHWall.pack_id : undefined) ??
-        (isDrawn(wHWall) ? wHWall.pack_id : undefined) ??
-        (isDrawn(sVWall) ? sVWall.pack_id : undefined) ??
-        (isDrawn(nVWall) ? nVWall.pack_id : undefined) ??
+        (eH ? eHWall?.pack_id : undefined) ??
+        (wH ? wHWall?.pack_id : undefined) ??
+        (sV ? sVWall?.pack_id : undefined) ??
+        (nV ? nVWall?.pack_id : undefined) ??
         defaultPackId;
       const jointRt = jointPackId ? runtime(jointPackId) : null;
       // Like the walls it joins, a joint waits for its pack: a square painted

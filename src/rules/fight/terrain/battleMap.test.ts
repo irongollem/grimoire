@@ -281,3 +281,25 @@ describe("the ways off the map (#1203)", () => {
     expect(map?.exits.map((e) => e.cell)).toEqual(["5,6"]);
   });
 });
+
+describe("barriers in a fight (#1465)", () => {
+  const fenced: MapLive = { ...live, walls: [], doors: [], solid: [], barriers: [{ id: "f", a: [4, 0], b: [4, 2] }] };
+  const fight = (over: Partial<FightMapInput> = {}, map: MapLive = fenced) =>
+    fightMapOf({ encounterLocation: { ...site, map_live: map }, parent: null, regions: [], doorStates: noDoors, seen: NOTHING_SEEN, ...over })!;
+
+  // Bug: handing the movement rules the sight segments, so creatures walk through every fence.
+  it("gives the movement rules the fence", () => {
+    expect(reachTerrainOf(fight()).blocking.map((s) => s.id)).toEqual(["f"]);
+  });
+
+  // Bug: a fenced map counted as having nothing drawn, so the picture's guessed void is laid over a drawn plan.
+  it("does not lay the picture's void over a map that has only fences drawn", () => {
+    expect(fight({ voidCells: new Set(["0,0"]) }).solid.size).toBe(0);
+  });
+
+  // Bug: with the picture's height unknown, rows the fence proves are cut off the map.
+  it("counts the rows a fence stands on when the picture's height is unknown", () => {
+    const deep: MapLive = { ...fenced, barriers: [{ id: "f", a: [4, 6], b: [4, 9] }] };
+    expect(fight({}, deep).bounds.maxY).toBe(8);
+  });
+});

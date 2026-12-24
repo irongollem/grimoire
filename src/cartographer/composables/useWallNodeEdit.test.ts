@@ -14,7 +14,7 @@ const SHIFT = { shift: true, alt: false };
 const ALT = { shift: false, alt: true };
 
 function setup(walls = rect(0, 0, 4, 4), floor: DungeonMapLayers["floor"] = {}) {
-  const layers = ref<DungeonMapLayers>({ ground: {}, floor, solidBlock: {}, terrain: {}, object: {}, annotation: {}, dressing: {}, walls, lights: {} });
+  const layers = ref<DungeonMapLayers>({ ground: {}, floor, solidBlock: {}, terrain: {}, object: {}, annotation: {}, dressing: {}, walls, lights: {}, labels: {} });
   const commits: WallNodeCommit[] = [];
   const edit = useWallNodeEdit({
     layers: () => layers.value,
@@ -507,5 +507,18 @@ describe("a box picks nodes", () => {
     edit.pickNodes(["0,0"], false);
     expect(edit.deleteSelection()).toBe(true);
     expect(commits).toHaveLength(1);
+  });
+});
+
+// Bug (#1465): the floor follows the rooms a wall drag opens and closes, and a fence ring is no room.
+describe("dragging a node of a fence ring", () => {
+  it("adds and removes no floor", () => {
+    const walls = Object.fromEntries(Object.entries(rect(0, 0, 4, 4)).map(([key, wall]) => [key, { ...wall, type: "fence" as const }]));
+    const { edit, drag, commits } = setup(walls);
+    edit.select([2, 0], ALT);
+    drag([4, 4], [6, 6]);
+    expect(commits).toHaveLength(1);
+    expect(commits[0].addFloor).toEqual([]);
+    expect(commits[0].removeFloor).toEqual([]);
   });
 });

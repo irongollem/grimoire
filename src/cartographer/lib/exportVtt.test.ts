@@ -36,3 +36,16 @@ describe("drawingToUvttInput", () => {
     expect(out.lights).toEqual([{ x: 10.5, y: 6.5, rangeCells: 6, intensity: 0.5, color: "#ffaa00" }]);
   });
 });
+
+// The Universal VTT file has no wall that stops a step only: a fence written there would block sight in the other tool.
+describe("bounds in a VTT export (#1465)", () => {
+  it("writes a hedge as a wall and leaves a fence out", () => {
+    const layers = emptyLayers();
+    layers.walls["h"] = { ...ref, type: "hedge", a: [0, 0], b: [1, 1] };
+    layers.walls["f"] = { ...ref, type: "fence", a: [2, 2], b: [3, 3] };
+    const out = drawingToUvttInput({
+      layers, runtimes: new Map(), dressing: new Map(), originCellX: 0, originCellY: 0, cols: 5, rows: 5, pixelsPerGrid: 70, imageBase64: "",
+    });
+    expect(out.walls).toEqual([{ a: [0, 0], b: [1, 1] }]);
+  });
+});

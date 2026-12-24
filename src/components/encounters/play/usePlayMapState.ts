@@ -254,7 +254,7 @@ export function usePlayMapState(
   const moveTerrain = computed<MoveTerrain>(() => {
     return {
       difficult: new Set(terrainZones.value.flatMap((z) => z.battleCells)),
-      walls: occluders.value ? occluders.value.segments : [],
+      walls: occluders.value ? occluders.value.blocking : [],
     };
   });
 

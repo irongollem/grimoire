@@ -14,6 +14,7 @@ import type { CellKey, DungeonMapLayers, WallEdge } from "@/types/dungeonMap.typ
 import { moveBone, moveNode, moveNodes, removeNode, splitAt, toggleSmooth, type EditOptions, type EditRefusal } from "@/cartographer/lib/wallEdit/edit";
 import { buildGraph, nearestOnPath, nodePos, runAt, type GraphNode, type Run, type WallGraph, type WallMap } from "@/cartographer/lib/wallEdit/graph";
 import { wallsAsPieces } from "@/cartographer/lib/wallGeometry";
+import { roomWalls } from "@/cartographer/public/lib/edgeRules";
 import { detectRooms, floorChange } from "@/cartographer/lib/wallEdit/rooms";
 import { snapNode, type SnapTarget } from "@/cartographer/lib/wallEdit/snap";
 import { clean, nodeIdOf, type Pt } from "@/cartographer/lib/wallEdit/geometry";
@@ -512,7 +513,7 @@ export function useWallNodeEdit(opts: WallNodeEditOptions) {
 
   function emit(base: WallMap, next: WallMap): void {
     // Rooms are found on the drawn lines, so a curved wall takes the floor with it.
-    const change = floorChange(detectRooms(buildGraph(wallsAsPieces(base))), detectRooms(buildGraph(wallsAsPieces(next))));
+    const change = floorChange(detectRooms(buildGraph(roomWalls(wallsAsPieces(base)))), detectRooms(buildGraph(roomWalls(wallsAsPieces(next)))));
     opts.commit({ walls: next, addFloor: change.add, removeFloor: change.remove, pack: opts.pack() });
   }
 

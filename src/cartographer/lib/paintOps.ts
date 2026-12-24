@@ -11,12 +11,13 @@
 // for a no-op. None of them set a dirty flag themselves — the caller does
 // `if (changed) dirty.value = true;` at the call site.
 
-import { cellKey, parseCellKey, type CellKey, type DungeonMapLayers, type EdgeSegType, type ObjectCell, type WallEdge } from "@/types/dungeonMap.types";
+import { cellKey, parseCellKey, type BoundKind, type CellKey, type DungeonMapLayers, type EdgeSegType, type ObjectCell, type WallEdge } from "@/types/dungeonMap.types";
 import { eraseGroundCells, paintGroundCells } from "./groundRegions";
 import { nextDressingZ } from "@/cartographer/lib/dressing";
 import type { StampCategory } from "@/cartographer/lib/stampCategories";
 import { canonicaliseEdge, type CanonicalEdge, type CellEdge } from "@/lib/map/edges";
 import { latticeKey } from "@/lib/battlemap/walls";
+import { isBound } from "@/cartographer/public/lib/edgeRules";
 import { isLatticeKey, latticeWall, wallSegment } from "@/cartographer/lib/wallGraph";
 import { wallsAsPieces } from "@/cartographer/lib/wallGeometry";
 import { floodFill } from "@/cartographer/lib/floodFill";
@@ -262,7 +263,7 @@ export function removeDressing(layers: DungeonMapLayers, id: string): boolean {
 // ── Wall placement (edge-based, NW ownership) ─────────────────────────────────
 
 /** The edge kinds the wall tool paints. A decal is not one: it dresses an existing wall. */
-export type PaintedWallKind = Extract<EdgeSegType, "wall" | "grate" | "sluice">;
+export type PaintedWallKind = Extract<EdgeSegType, "wall" | "grate" | "sluice"> | BoundKind;
 
 /** The lattice wall on a canonical edge, keyed as `layers.walls` keys it. */
 function latticeEntry(ctx: PaintContext, canon: CanonicalEdge): { key: string; existing: WallEdge | undefined } {
@@ -307,8 +308,8 @@ export function paintWallAtCellEdge(
 }
 
 // Doors are never overwritten. A plain wall only restyles a wall of another
-// pack; a grate or sluice replaces a wall (any pack) or the other opening,
-// but not a copy of itself from the same pack.
+// pack; a grate, sluice or bound replaces a wall (any pack) or another of
+// those, but not a copy of itself from the same pack.
 function mayOverwriteEdge(existing: WallEdge, kind: PaintedWallKind, packId: string, visible = true): boolean {
   if (existing.type === "doorClosed" || existing.type === "doorOpen") return false;
   const visibilityChanged = (existing.visible !== false) !== visible;
@@ -355,6 +356,8 @@ export function paintDoorAtEdge(ctx: PaintContext, edge: CellEdge, stroke: Strok
   if (stroke.painted.has(strokeKey)) return false;
 
   const { key, existing } = latticeEntry(ctx, canon);
+  // A door cannot be cut into a bound: taking it away again would leave a wall where the fence was (#1465).
+  if (existing && isBound(existing.type)) return false;
 
   let newType: EdgeSegType;
   let variant: number;
@@ -383,7 +386,8 @@ export function paintDoorAtEdge(ctx: PaintContext, edge: CellEdge, stroke: Strok
 export function removeDoorAtEdge(ctx: PaintContext, edge: CellEdge, wallVariant: number): boolean {
   const canon = canonicaliseEdge(edge.x, edge.y, edge.side);
   const { key, existing } = latticeEntry(ctx, canon);
-  if (!existing || existing.type === "wall") return false;
+  // A bound is no door: reverting it would turn a fence into masonry.
+  if (!existing || existing.type === "wall" || isBound(existing.type)) return false;
   ctx.layers.walls[key] = latticeWall(canon.x, canon.y, canon.side, {
     pack_id: ctx.packId,
     pack_version: ctx.packVersion,
@@ -411,7 +415,7 @@ export function eraseWallAtCellEdge(ctx: PaintContext, edge: CellEdge, stroke: S
 /** Toggles an angled wall between wall and door (the Door tool on a wall that is not on a grid line). */
 export function toggleAngledDoor(ctx: PaintContext, id: string, doorVariant: number): boolean {
   const existing = ctx.layers.walls[id];
-  if (!existing || isLatticeKey(id)) return false;
+  if (!existing || isLatticeKey(id) || isBound(existing.type)) return false;
   const type: EdgeSegType = existing.type === "doorClosed" || existing.type === "doorOpen" ? "wall" : "doorClosed";
   const variant = type === "doorClosed" ? doorVariant : existing.variant;
   ctx.layers.walls[id] = { ...existing, type, variant };

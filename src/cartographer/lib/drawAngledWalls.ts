@@ -11,6 +11,7 @@ import type { TilePackRuntime } from "@/cartographer/lib/packLoader";
 import type { Ctx2D } from "@/cartographer/lib/dressing";
 import type { Frame, Target } from "@/cartographer/public/lib/drawFrame";
 import type { WallEdge } from "@/types/dungeonMap.types";
+import { isBound } from "@/cartographer/public/lib/edgeRules";
 import { angledWalls, isDrawn, isLatticeKey } from "@/cartographer/lib/wallGraph";
 import { cachedWallGeometry, type WallLine } from "@/cartographer/lib/wallGeometry";
 import { paintRibbonPath, ribbonStrip, wallTone, type DevicePoint } from "@/cartographer/lib/wallRibbon";
@@ -85,7 +86,7 @@ export function paintAngledWalls(f: Frame, t: Target): void {
   ctx.lineJoin = "round";
   for (const [id, wall] of angledWalls(layers)) {
     const line = lineOf(id, wall);
-    if (!isDrawn(wall) || !inWindow(f, line.path)) continue;
+    if (!isDrawn(wall) || isBound(wall.type) || !inWindow(f, line.path)) continue;
     const r = f.runtime(wall.pack_id);
     const tone = wallTone(r);
     if (wall.type === "doorClosed" || wall.type === "doorOpen") {

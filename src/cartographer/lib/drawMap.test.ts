@@ -926,3 +926,20 @@ describe("angled walls get the wall texture (#1125, curved walls)", () => {
     expect(rec.drawImages.map((d) => sourceOf(d)?.category)).toEqual(["doorwayH", "doorLeaf"]);
   });
 });
+
+// Bug (#1465): a bound reaching the wall painters, which have no tile for it and would cap its corners with masonry.
+describe("bounds are not painted as walls", () => {
+  it("draws no tile and no corner joint for a fence's turn, grid or angled", () => {
+    const layers = emptyLayers();
+    putWall(layers, 1, 1, "N", { ...ref, type: "fence" });
+    putWall(layers, 1, 1, "W", { ...ref, type: "fence" });
+    layers.walls.slant = { ...ref, type: "fence", a: [2, 2], b: [4, 3] };
+    const fenced = input(makeRuntime(PACK), { layers });
+    drawMapContent(fenced.input);
+    const bare = input(makeRuntime(PACK));
+    drawMapContent(bare.input);
+    expect(fenced.rec.drawImages).toEqual(bare.rec.drawImages);
+    expect(fenced.rec.calls).toEqual(bare.rec.calls);
+    expect(fenced.rec.fillRects).toEqual(bare.rec.fillRects);
+  });
+});

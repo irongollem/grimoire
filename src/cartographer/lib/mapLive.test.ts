@@ -277,3 +277,15 @@ describe("buildMapLive and a curved wall (#1125, curved walls)", () => {
     p.slice(1).forEach((w, i) => expect(w.a).toEqual(p[i].b));
   });
 });
+
+// The snapshot is all the battle map has: a fence missing from it is walked through in play, a hedge seen through.
+describe("bounds in the snapshot (#1465)", () => {
+  it("writes a fence as a barrier and a hedge as a wall, in image cells", () => {
+    const layers = emptyLayers();
+    putWall(layers, 3, 4, "N", { ...ref("p"), type: "fence" });
+    putWall(layers, 5, 4, "N", { ...ref("p"), type: "hedge" });
+    const live = buildMapLive(mapWith(layers), runtimes([]), NO_DRESSING, 1, 2);
+    expect(live.barriers).toEqual([{ id: "2,2:N", a: [2, 2], b: [3, 2] }]);
+    expect(live.walls).toEqual([{ id: "4,2:N", a: [4, 2], b: [5, 2] }]);
+  });
+});

@@ -291,7 +291,7 @@ const mapState: MoveMapState = {
   // Walls stop a path as they do in a fight; a door stands as the map holds it (drawn, or as the DM left it).
   moveTerrain: computed(() => ({
     difficult: new Set<string>(),
-    walls: surface.live ? occludersOf(surface.live, doorStates).segments : [],
+    walls: surface.live ? occludersOf(surface.live, doorStates).blocking : [],
   })),
   moveCombatant: (instanceId, position) => {
     const memberId = tokens.find((c) => c.instance_id === instanceId)?.party_member_id;
@@ -360,7 +360,7 @@ const playerReach = computed(() => {
   const me = asPlayer ? placed.value[0] : undefined;
   if (!me?.position || !imageReady.value || imageNaturalW.value === 0) return null;
   const occluders = surface.live ? occludersOf(surface.live, doorStates) : null;
-  const unwalled = occluders === null || (occluders.segments.length === 0 && occluders.solid.size === 0);
+  const unwalled = occluders === null || (occluders.blocking.length === 0 && occluders.solid.size === 0);
   const cols = Math.ceil(surface.calibration.cells_per_image_width);
   const rows = Math.ceil((surface.calibration.cells_per_image_width * imageNaturalH.value) / imageNaturalW.value);
   return reachable({
@@ -368,7 +368,7 @@ const playerReach = computed(() => {
     budgetFeet: (cols + rows) * 10,
     terrain: {
       difficult: new Set<string>(),
-      blocking: occluders ? occluders.segments : [],
+      blocking: occluders ? occluders.blocking : [],
       solid: unwalled && pictureVoid.value ? pictureVoid.value : occluders ? occluders.solid : new Set<string>(),
       bounds: { minX: 0, minY: 0, maxX: cols - 1, maxY: rows - 1 },
     },

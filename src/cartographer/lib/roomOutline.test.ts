@@ -12,7 +12,7 @@ import { applyBrushStroke, paintGroundCells } from "./groundRegions";
 const PACK: PackRef = { pack_id: "p", pack_version: 1, variant: 0 };
 
 function emptyLayers(): DungeonMapLayers {
-  return { ground: {}, floor: {}, solidBlock: {}, terrain: {}, object: {}, annotation: {}, dressing: {}, walls: {}, lights: {} };
+  return { ground: {}, floor: {}, solidBlock: {}, terrain: {}, object: {}, annotation: {}, dressing: {}, walls: {}, lights: {}, labels: {} };
 }
 
 function room(layers: DungeonMapLayers, x0: number, y0: number, w: number, h: number): void {
@@ -527,5 +527,37 @@ describe("wallFaceAt: the ring of walls round a point, with no floor painted", (
       angled(layers, "d", [0.6, 1.4], [0.6, 0.6]);
       expect(wallFaces(layers).map((f) => f.cells.length)).toEqual([0]);
     });
+  });
+});
+
+describe("bounds make no room (#1465)", () => {
+  /** A 2x2 ring round the middle of a 6x6 floor. */
+  function yard(type: EdgeSegType): DungeonMapLayers {
+    const layers = emptyLayers();
+    room(layers, 0, 0, 6, 6);
+    for (const i of [2, 3]) {
+      wall(layers, i, 2, "N", type);
+      wall(layers, i, 3, "S", type);
+      wall(layers, 2, i, "W", type);
+      wall(layers, 3, i, "E", type);
+    }
+    return layers;
+  }
+
+  it.each(["fence", "hedge", "cliff", "pier"] as const)("a ring of %s on floor adds no face and names no room to assign", (type) => {
+    expect(findFaces(yard(type))).toHaveLength(1);
+    expect(wallFaceAt(yard(type), [3, 3])).toBeNull();
+  });
+
+  it("the same ring of wall is a room", () => {
+    expect(findFaces(yard("wall"))).toHaveLength(2);
+  });
+
+  // Bug: counting a fenced floor edge as already walled, which leaves the floor's outline open and loses the room.
+  it("floor whose own edge carries a fence is still closed by that edge", () => {
+    const layers = emptyLayers();
+    room(layers, 0, 0, 2, 2);
+    wall(layers, 0, 0, "N", "fence");
+    expect(findFaces(layers).map((f) => f.cells.length)).toEqual([4]);
   });
 });

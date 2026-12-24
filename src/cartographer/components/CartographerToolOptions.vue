@@ -526,6 +526,10 @@ const EDGE_KIND_LABEL: Record<SelectedCellEdge["kind"], string> = {
   doorOpen: "Open door",
   grate: "Grate",
   sluice: "Sluice gate",
+  fence: "Fence",
+  hedge: "Hedge",
+  cliff: "Cliff",
+  pier: "Pier edge",
 };
 function edgeKindLabel(kind: SelectedCellEdge["kind"], decal: number | undefined): string {
   return decal === undefined ? EDGE_KIND_LABEL[kind] : `${EDGE_KIND_LABEL[kind]} (decal)`;
