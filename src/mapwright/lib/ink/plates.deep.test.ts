@@ -109,4 +109,13 @@ describe.each([
     const shown = await run(job({ output: "bitmap", plate: "bare" }));
     expect(shown.printed.length).toBeGreaterThan(0);
   });
+
+  it("leaves the small names off only when asked (bug: the DM's choice never reaches the drawing)", async () => {
+    const { run } = harness();
+    const every = await run(job({ plate: "lettering" }));
+    const few = await run(job({ plate: "lettering", smallNames: false }));
+    expect(every.left).toEqual([]);
+    expect(few.left?.length).toBeGreaterThan(0);
+    expect(few.printed.length).toBeLessThan(every.printed.length);
+  });
 });

@@ -114,6 +114,8 @@ export default defineConfig({
     // doesn't need `"vitest/globals"` in tsconfig types.
     globals: false,
     clearMocks: true,
+    // A whole land takes seconds to grow, and longer beside other work: the default 5 s fails a sound map on a busy machine.
+    ...(process.env.TEST_MAPS ? { testTimeout: 120_000 } : {}),
     // Two environments, chosen by folder. A DOM is not free: happy-dom costs
     // about a third of a second to build, once per test file, and under one
     // environment for everything the suite built 877 of them for ~290 files
