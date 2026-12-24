@@ -34,7 +34,7 @@ vi.mock("@/composables/useBreakpoint", async (importOriginal) => ({
   useIsMobile: () => ref(screen.phone),
 }));
 vi.mock("@/composables/player/usePlayerNavMode", () => ({ usePlayerNavMode: () => screen.nav }));
-vi.mock("@/composables/layout/useSidebarFold", () => ({ useSidebarFold: () => sidebarFold }));
+vi.mock("@/composables/layout/useSidebarFold", () => ({ useSidebarFold: () => ({ toggle: sidebarFold.toggle, folded: ref(false) }) }));
 vi.mock("@/composables/layout/useSideDockOpen", async () => {
   const { computed } = await import("vue");
   return { useSideDockOpen: () => computed(() => false) };

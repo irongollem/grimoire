@@ -24,7 +24,8 @@ vi.mock("@/composables/ask/useFamiliarAccess", async () => {
 });
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c1" }) }));
 vi.mock("@/stores/calendar", () => ({ useCalendarStore: () => ({ adapter: null }) }));
-vi.mock("@/lib/calendar/gameDate", () => ({ campaignDateLabel: () => null }));
+const gameDate = vi.hoisted(() => ({ label: null as string | null }));
+vi.mock("@/lib/calendar/gameDate", () => ({ campaignDateLabel: () => gameDate.label }));
 vi.mock("@/composables/campaign/useCampaignSession", () => ({
   usePlayerSessionState: () => ({ data: ref({ isRunning: true, startedAt: null, number: 4 }) }),
   formatSessionElapsed: () => "",
@@ -129,6 +130,34 @@ describe("PlayerTopBar by nav (#1437 y5)", () => {
     fold.folded = true;
     expect(logo()).toBe(true);
     expect(render("sidebar").find('[data-testid="header-campaigns"]').exists()).toBe(false);
+  });
+
+  // Bug caught: the centred title running over the date beside an unfolded sidebar.
+  it("keeps the title in the flow where there is no wordmark, and centres it where there is one", () => {
+    route.meta = { title: "Character" };
+    const title = (nav: "sidebar" | "rail") => render(nav).find("h1").element.parentElement!.className;
+    expect(title("sidebar")).not.toContain("md:absolute");
+    expect(title("rail")).toContain("md:absolute");
+    fold.folded = true;
+    expect(title("sidebar")).toContain("md:absolute");
+  });
+
+  // Bugs caught: the date hidden up to xl with no fight to crowd it, or drawn over the centred title.
+  it("holds the date back beside a centred title, to xl only during a fight", () => {
+    gameDate.label = "1 Sippeting";
+    route.meta = { title: "Character" };
+    const date = (nav: "sidebar" | "rail", anyRunning: boolean) =>
+      shallowMount(PlayerTopBar, {
+        props: { campaignName: "The Kind Country", characterName: null, anyRunning, needsRoll: false, nav },
+        global: { renderStubDefaultSlot: true },
+      })
+        .findAll("span")
+        .find((s) => s.text() === "1 Sippeting")!
+        .classes();
+    expect(date("rail", false)).toContain("min-[66rem]:inline-flex");
+    expect(date("rail", true)).toContain("xl:inline-flex");
+    expect(date("sidebar", true)).toContain("lg:inline-flex");
+    gameDate.label = null;
   });
 
   // Bug caught: a phone with no way into Search, or a second one beside the rail's or the sidebar's.
