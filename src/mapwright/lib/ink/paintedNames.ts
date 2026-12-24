@@ -13,7 +13,7 @@ const PATCH = [
 
 /** How a town's and a land's names are lit: `reach` in sheet units, `passes` build the light up, `lift` is how far it goes to the paper's colour. */
 export const NAME_LIGHT = {
-  town: { reach: 2.6, passes: 5, lift: 0.7 },
+  town: { reach: 3, passes: 6, lift: 0.84 },
   land: { reach: 2.8, passes: 5, lift: 0.72 },
 } as const;
 
