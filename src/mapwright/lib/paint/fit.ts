@@ -3,6 +3,7 @@
  * as fractions of the sent picture, so a result of any size (Gemini picks its own) lands the same way.
  */
 import { fitStyleInputCanvas, type StyleImageProvider } from "@/cartographer/public/lib/styleFit";
+import type { NameLight } from "@/mapwright/lib/ink/nameLight";
 import { STYLE_PIXEL_BUDGET } from "@edge-shared/imageSize.ts";
 
 /** `style-map` refuses a longer `image_b64`. */
@@ -72,15 +73,67 @@ export function drifted(result: Size, sent: Size): boolean {
   return ratio < 0.98 || ratio > 1.02;
 }
 
-/** The painting cut back to the sheet with the lettering plate over it; the plate's size is the sheet's. */
-export async function layBack(painting: Blob, lettering: Blob, crop: Crop, sent: Size): Promise<{ canvas: HTMLCanvasElement; drifted: boolean }> {
-  const [painted, plate] = await Promise.all([createImageBitmap(painting), createImageBitmap(lettering)]);
+/** How soft the painting is where it lights a name, as a share of the light's reach: it takes the colour of the ground, not its detail. */
+const SOFTEN = 2;
+
+function sheetCanvas(width: number, height: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const canvas = Object.assign(document.createElement("canvas"), { width, height });
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas is unavailable.");
+  return [canvas, ctx];
+}
+
+/*
+ * A blurred, lightened copy of the painting, shown close round the letters only, so the light under a name takes the
+ * colour of the sea, wood or field it lies on. No `ctx.filter`: WebKit has none. The painting is softened by drawing
+ * it small and back, and the letters by taking their shadow alone, drawn from off the canvas.
+ */
+function lightUnder(painted: HTMLCanvasElement, letters: ImageBitmap, light: NameLight): HTMLCanvasElement {
+  const { width, height } = painted;
+  let soft = painted;
+  const small = width / (light.reach * SOFTEN);
+  // By halves, or a big step down samples a few pixels and speckles.
+  while (soft.width > small) {
+    const [next, ctx] = sheetCanvas(Math.max(1, Math.round(soft.width / 2)), Math.max(1, Math.round(soft.height / 2)));
+    ctx.drawImage(soft, 0, 0, next.width, next.height);
+    soft = next;
+  }
+  const [mask, ctx] = sheetCanvas(width, height);
+  ctx.shadowColor = "#000";
+  // A shadow's blur is twice its spread.
+  ctx.shadowBlur = 2 * light.reach;
+  ctx.shadowOffsetX = width;
+  for (let pass = 0; pass < light.passes; pass++) ctx.drawImage(letters, -width, 0);
+  ctx.shadowColor = "transparent";
+  ctx.globalCompositeOperation = "source-in";
+  const [tinted, tint] = sheetCanvas(width, height);
+  tint.imageSmoothingQuality = "high";
+  tint.drawImage(soft, 0, 0, width, height);
+  tint.fillStyle = `rgba(${light.paper.join(",")},${light.lift})`;
+  tint.fillRect(0, 0, width, height);
+  ctx.drawImage(tinted, 0, 0);
+  return mask;
+}
+
+/** The painting cut back to the sheet, lit under the names, with the lettering plate over it; the plate's size is the sheet's. */
+export async function layBack(
+  painting: Blob,
+  lettering: Blob,
+  light: NameLight,
+  crop: Crop,
+  sent: Size,
+): Promise<{ canvas: HTMLCanvasElement; drifted: boolean }> {
+  const [painted, plate, letters] = await Promise.all([createImageBitmap(painting), createImageBitmap(lettering), createImageBitmap(light.letters)]);
   try {
     const canvas = cropBack(painted, crop, plate.width, plate.height);
-    canvas.getContext("2d")!.drawImage(plate, 0, 0);
+    const under = lightUnder(canvas, letters, light);
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(under, 0, 0);
+    ctx.drawImage(plate, 0, 0);
     return { canvas, drifted: drifted(painted, sent) };
   } finally {
     painted.close();
     plate.close();
+    letters.close();
   }
 }

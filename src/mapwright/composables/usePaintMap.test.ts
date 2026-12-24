@@ -106,7 +106,7 @@ function host(of: PaintPlace = place()) {
 
 async function painted() {
   const made = host();
-  await made.paint.start("chart", "  by night  ");
+  await made.paint.start("chart", "  by night  ", true);
   return made;
 }
 
@@ -119,7 +119,7 @@ beforeEach(() => {
   env.eqs = [];
   env.download.mockClear();
   env.invoke.mockReset().mockResolvedValue({ data: { image_b64: marked() }, error: null });
-  env.plates.mockReset().mockResolvedValue({ bare: new Blob(), lettering: new Blob(), printed: ["Ashby"] });
+  env.plates.mockReset().mockResolvedValue({ bare: new Blob(), lettering: new Blob(), light: {}, printed: ["Ashby"], left: [] });
   env.drawn.mockReset().mockResolvedValue({ png: new Blob(["png"]), printed: ["Ashby"] });
   env.uploadPainting.mockReset().mockResolvedValue("https://x/new.webp");
   env.uploadDrawn.mockReset().mockResolvedValue("https://x/drawn.webp");
@@ -147,6 +147,16 @@ describe("usePaintMap painting", () => {
     expect(parseXmpPacket((await readEmbeddedXmp(blob))!)).toMatchObject({ provider: "gemini", edited: true });
   });
 
+  it("keeps the names a painting was asked to do without beside it", async () => {
+    // Bug: the choice not reaching the plates, or forgotten once the painting is on the place (Keep then asks for nothing).
+    env.plates.mockResolvedValue({ bare: new Blob(), lettering: new Blob(), light: {}, printed: ["Ashby"], left: ["Mill Lane"] });
+    const { paint } = host();
+    await paint.start("chart", "", false);
+    expect(env.plates.mock.calls[0][1]).toBe(false);
+    await paint.accept();
+    expect(env.writes[0].map_recipe).toMatchObject({ printed: ["Ashby"], painted: { left: ["Mill Lane"] } });
+  });
+
   it("never offers an unmarked result", async () => {
     env.invoke.mockResolvedValue({ data: { image_b64: PNG }, error: null });
     const { paint } = await painted();
@@ -164,7 +174,7 @@ describe("usePaintMap painting", () => {
 
   it("ignores a second start while one is painting, so it is charged once", async () => {
     const { paint } = host();
-    await Promise.all([paint.start("painted", ""), paint.start("painted", "")]);
+    await Promise.all([paint.start("painted", "", true), paint.start("painted", "", true)]);
     expect(env.invoke).toHaveBeenCalledTimes(1);
   });
 
@@ -178,7 +188,7 @@ describe("usePaintMap painting", () => {
   it("charges nothing when the DM has left before the picture is asked for", async () => {
     const { paint, scope } = host();
     env.plates.mockImplementation(async () => (scope.stop(), { bare: new Blob(), lettering: new Blob(), printed: [] }));
-    await paint.start("painted", "");
+    await paint.start("painted", "", true);
     expect(env.invoke).not.toHaveBeenCalled();
   });
 
@@ -186,7 +196,7 @@ describe("usePaintMap painting", () => {
     // Bug: a paid picture thrown away before its replacement exists.
     const { paint } = await painted();
     env.invoke.mockResolvedValue({ data: null, error: new Error("down") });
-    await paint.start("painted", "");
+    await paint.start("painted", "", true);
     expect(paint.phase.value).toBe("checking");
     expect(paint.resultUrl.value).toBe("blob:1");
     expect(env.revoked).toEqual([]);
@@ -195,7 +205,7 @@ describe("usePaintMap painting", () => {
   it("frees the old address for a new painting, and on discard", async () => {
     const { paint } = await painted();
     const first = paint.resultUrl.value;
-    await paint.start("painted", "");
+    await paint.start("painted", "", true);
     // The earlier painting stays; only the drawn sheet it was compared with is replaced.
     expect(env.revoked).not.toContain(first);
     expect(env.revoked).toHaveLength(1);
@@ -300,7 +310,7 @@ describe("usePaintMap never charges for what cannot be saved", () => {
   it("charges no second time after the place changed under a held painting", async () => {
     const { paint } = await painted();
     env.row = { ...env.row, name: "Oakford" };
-    await paint.start("painted", "");
+    await paint.start("painted", "", true);
     expect(env.invoke).toHaveBeenCalledTimes(1);
     expect(paint.takeLooks.value).toHaveLength(1);
     expect(paint.phase.value).toBe("checking");
@@ -329,7 +339,7 @@ describe("usePaintMap keeps every try", () => {
   it("holds the earlier painting beside the new one and accepts the one on show (bug: a paid painting vanishes on Try again)", async () => {
     const { paint } = await painted();
     env.uploadPainting.mockClear();
-    await paint.start("painted", "");
+    await paint.start("painted", "", true);
     expect(paint.takeLooks.value).toHaveLength(2);
     expect(paint.chosen.value).toBe(1);
     paint.chosen.value = 0;
@@ -341,7 +351,7 @@ describe("usePaintMap keeps every try", () => {
 
   it("paints the next try in the look and words it is given (bug: Try again repeats the first)", async () => {
     const { paint } = await painted();
-    await paint.start("watercolour", "  first frost ");
+    await paint.start("watercolour", "  first frost ", true);
     expect(env.invoke.mock.lastCall?.[1].body).toMatchObject({ preset_id: "watercolour", prompt_suffix: "first frost" });
     expect(paint.takeLooks.value).toEqual(["chart", "watercolour"]);
   });
@@ -358,11 +368,11 @@ describe("usePaintMap keeps every try", () => {
     expect(env.invoke).not.toHaveBeenCalled();
 
     let answer!: (value: unknown) => void;
-    await paint.start("chart", "");
+    await paint.start("chart", "", true);
     env.invoke.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
-    const trying = paint.start("painted", "");
+    const trying = paint.start("painted", "", true);
     await vi.waitFor(() => expect(env.invoke).toHaveBeenCalledTimes(2));
-    await paint.start("painted", "");
+    await paint.start("painted", "", true);
     paint.discard();
     expect(await paint.accept()).toBe(false);
     expect(env.invoke).toHaveBeenCalledTimes(2);

@@ -52,6 +52,8 @@ interface Painting {
   look: MapPaintLookId;
   picture: Blob;
   printed: string[];
+  /** The small names it was asked to do without. */
+  left: string[];
   /** What it was painted from: it may go over a later row that still draws this sheet in this frame. */
   plan: string;
   view: View;
@@ -146,7 +148,7 @@ export function usePaintMap(options: {
   }
 
   /** A held painting is replaced only once the new one is here. */
-  async function paint(look: MapPaintLookId, suffix: string): Promise<void> {
+  async function paint(look: MapPaintLookId, suffix: string, smallNames: boolean): Promise<void> {
     phase.value = "painting";
     error.value = null;
     startAiQuotes("map");
@@ -162,7 +164,7 @@ export function usePaintMap(options: {
       const provider = imageProvider.value;
       if (!provider || cost.value === null) throw new Error("AI images aren't available right now. Try again in a moment.");
 
-      const plates = await renderPlates(plateInputs(place, recipe, view));
+      const plates = await renderPlates(plateInputs(place, recipe, view), smallNames);
       // Drawn before anything is paid for, so a drawing that fails costs nothing.
       const drawn = await renderDrawn(plateInputs(place, recipe, view));
       const input = await fitPaintInput(plates.bare, provider);
@@ -186,7 +188,7 @@ export function usePaintMap(options: {
       if (!data?.image_b64) throw new Error(data?.error ?? "Generation failed");
 
       const raw = await readPainting(data.image_b64);
-      const laid = await layBack(raw.picture, plates.lettering, input.crop, input.sent);
+      const laid = await layBack(raw.picture, plates.lettering, plates.light, input.crop, input.sent);
       const picture = await encodeMarked(laid.canvas, raw.mark);
       if (disposed) return;
       const take = {
@@ -197,6 +199,7 @@ export function usePaintMap(options: {
         look,
         picture,
         printed: plates.printed,
+        left: plates.left,
         plan: planKey(recipe, letteringOf(place)),
         view,
       };
@@ -212,9 +215,9 @@ export function usePaintMap(options: {
   }
 
   /** The first painting, or another beside the ones held, at the same price. */
-  function start(look: MapPaintLookId, suffix: string): Promise<void> {
+  function start(look: MapPaintLookId, suffix: string, smallNames: boolean): Promise<void> {
     if (phase.value === "painting" || phase.value === "saving") return Promise.resolve();
-    return paint(look, suffix);
+    return paint(look, suffix, smallNames);
   }
 
   function discard() {
@@ -283,7 +286,7 @@ export function usePaintMap(options: {
         take.place.id,
         url,
         (row) => whyNotOn(take, row),
-        (recipe) => ({ ...recipe, printed: take.printed, painted: { plan: take.plan, look: take.look } }),
+        (recipe) => ({ ...recipe, printed: take.printed, painted: { plan: take.plan, look: take.look, ...(take.left.length > 0 && { left: take.left }) } }),
       );
       void logImageGeneration({
         kind: "map",

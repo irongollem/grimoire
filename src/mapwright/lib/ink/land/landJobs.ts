@@ -11,6 +11,7 @@ import { MAX_CELLS } from "@/mapwright/lib/land/cells";
 import { catchesBorder, heldBy } from "@/mapwright/lib/land/holds";
 import { borderChains, borderLine } from "@/mapwright/lib/land/realms";
 import { regionShape } from "@/mapwright/lib/land/regionShape";
+import { nameLight, platedScene, type NameLight } from "@/mapwright/lib/ink/nameLight";
 import { renderScene, type LayerCache, type Plate } from "@/mapwright/lib/ink/render";
 import type { InkEnv, InkPhase } from "@/mapwright/lib/ink/inkJobs";
 import type { InkScene, Quality } from "@/mapwright/lib/ink/types";
@@ -46,6 +47,8 @@ export interface LandRenderJob {
   output: "bitmap" | "png" | "handoff" | "hold";
   /** With "png" only: one half of the picture instead of the whole of it, on layers of its own. */
   plate?: Plate;
+  /** With the lettering plate only: false leaves the village, hamlet and watch tower names off it. */
+  smallNames?: boolean;
   spot?: HandoffSpot;
   hold?: LandHold;
   /** "draft" while a slider moves: fewer pixels, a coarser grid where the land is new, no lettering and the plainer strokes. */
@@ -68,6 +71,9 @@ export interface LandRenderResult {
   dropped: string[];
   /** The names lettered on the picture (`InkScene.printed`). */
   printed: string[];
+  /** A lettering plate's: the names `smallNames` took off it, and how to light the painting under the rest. */
+  left?: string[];
+  light?: NameLight;
   counts: InkScene["counts"];
   /** What the generator made, for the bench. */
   land: { settlements: number; roads: number; rivers: number; realms: number };
@@ -229,7 +235,7 @@ export function createLandHalf(env: LandEnv, stopped: () => boolean): LandHalf {
     if (!plate && next.ink !== keys.ink) cache.ink = null;
 
     try {
-      const scene = buildLandScene({
+      const laid = buildLandScene({
         model,
         detail: detail ?? undefined,
         growth: recipe.growth,
@@ -243,8 +249,11 @@ export function createLandHalf(env: LandEnv, stopped: () => boolean): LandHalf {
         parts: { base: plate !== "lettering" && !layers.base, ink: plate !== "lettering" && !layers.ink },
         lettered: plate !== "bare",
       });
+      const lettered = plate === "lettering" ? platedScene(laid, job.smallNames ?? true) : null;
+      const scene = lettered?.scene ?? laid;
       onPhase?.("scene");
       const picture = renderScene(scene, layers, env.makeCanvas, ratio, onPhase, plate);
+      const light = lettered ? await nameLight(scene, "land", ratio, env) : undefined;
       if (!plate) keys = next;
       const made = job.output === "png" ? { png: await env.toPng(picture) } : { bitmap: await env.toBitmap(picture) };
       if (plate) for (const layer of [layers.base, layers.ink]) if (layer) layer.width = layer.height = 0;
@@ -259,6 +268,7 @@ export function createLandHalf(env: LandEnv, stopped: () => boolean): LandHalf {
         name: model.name,
         dropped: scene.dropped,
         printed: scene.printed,
+        ...(lettered && { left: lettered.left, light }),
         counts: scene.counts,
         land: {
           settlements: model.settlements.length,

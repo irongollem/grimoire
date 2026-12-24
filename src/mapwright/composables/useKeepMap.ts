@@ -70,8 +70,10 @@ async function pictureToKeep(
   // What this Keep letters: the title it draws with, and the units it writes.
   const lettering = { units: request.unit === "km" ? ("metres" as const) : ("feet" as const), title: request.place.name };
   // The same plan can still letter other names: a place beneath made or renamed since is left off, or back on.
-  const names = (of: MapRecipe) => JSON.stringify([...(of.printed ?? [])].sort());
-  if (framed && planKey(drawn.recipe, lettering) === held.painted.plan && names(held) === names(drawn.recipe)) return "painting";
+  // A painting that does without its small names is compared without them: the drawing letters them all.
+  const left = new Set(held.painted.left);
+  const names = (of: readonly string[] = []) => JSON.stringify(of.filter((name) => !left.has(name)).sort());
+  if (framed && planKey(drawn.recipe, lettering) === held.painted.plan && names(held.printed) === names(drawn.recipe.printed)) return "painting";
   const answer = (await request.painted?.(framed ? "changed" : "moved")) ?? null;
   return answer === "painting" && !framed ? null : answer;
 }

@@ -462,3 +462,18 @@ describe("naming big streets along their curve", () => {
     expect(widest).toBeLessThan(8);
   });
 });
+
+describe("the steps of a town's names on a painting", () => {
+  it("patches the four most important landmarks, never a district, and marks street names small", () => {
+    // Bugs: every landmark patched again; the long slanted district names patched; streets not left off.
+    const spots: Point[] = [[-150, -80], [0, -80], [150, -80], [-150, 40], [0, 40]];
+    const town = bare([
+      ...spots.map((at, i) => landmark(`l${i}`, at, 60 - i, `Hall ${i}`)),
+      district([120, 90], null),
+      street([[-180, -30], [180, -30]], "Long Lane"),
+    ]);
+    const { placed } = place({ ...town, roads: wayOf([[-180, -30], [180, -30]], 2, "Long Lane").roads });
+    expect(placed.filter((l) => l.patched).map((l) => l.text).sort()).toEqual(["Hall 0", "Hall 1", "Hall 2", "Hall 3"]);
+    expect(placed.filter((l) => l.small).map((l) => l.text)).toEqual(["Long Lane"]);
+  });
+});
