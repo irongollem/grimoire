@@ -260,6 +260,7 @@ const readyRows = computed(() => {
       edge_key: d.edge_key,
       from_location_id: d.from_location_id,
       to_location_id: d.to_location_id,
+      leads_out: d.leads_out,
       from_name: d.from_location?.name ?? null,
       to_name: d.to_location?.name ?? null,
     })),

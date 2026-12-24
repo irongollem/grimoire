@@ -67,7 +67,7 @@ function makeDoor(overrides: Partial<LocationDoor> = {}): LocationDoor {
     id: nextId("door"),
     user_id: "user-1",
     from_location_id: "room-a",
-    to_location_id: "room-b",
+    to_location_id: "room-b", leads_out: false,
     label: "",
     is_one_way: false,
     starts_locked: false,
@@ -797,6 +797,12 @@ describe("planPublish with roomsOnAsk", () => {
       }),
     );
   }
+
+  it("a door from a picked room with nothing beyond it leads out, on a cut only (#1468)", () => {
+    const ways = [makeWay({ edgeKey: "0,1:N", fromKey: "s:picked", toKey: "s:plain" })];
+    expect(cut({ ways }).ways).toEqual([expect.objectContaining({ toSpaceId: null, leadsOut: true })]);
+    expect(cut({ ways }, { roomsOnAsk: false }).ways[0]).not.toHaveProperty("leadsOut");
+  });
 
   it("proposes no room for an unmatched space, and still binds one by name", () => {
     const named = { ...plain, name: "Smithy" };

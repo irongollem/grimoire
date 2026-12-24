@@ -12,7 +12,7 @@ function region(over: Partial<LocationMapRegion> = {}): LocationMapRegion {
 }
 
 function door(over: Partial<ReadyDoor> = {}): ReadyDoor {
-  return { id: "d1", edge_key: "1,1:N", to_location_id: "gallery", from_location_id: "crypt", from_name: "Crypt", to_name: "Gallery", ...over };
+  return { id: "d1", edge_key: "1,1:N", to_location_id: "gallery", leads_out: false, from_location_id: "crypt", from_name: "Crypt", to_name: "Gallery", ...over };
 }
 
 function live(over: Partial<MapLive> = {}): MapLive {

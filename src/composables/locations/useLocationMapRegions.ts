@@ -160,7 +160,12 @@ export async function reconcileSiteDoorEndpoints(siteId: string): Promise<number
     changed.map(({ doorId, endpoints }) =>
       supabase
         .from("location_doors")
-        .update({ from_location_id: endpoints!.fromLocationId, to_location_id: endpoints!.toLocationId })
+        // A far end found by geometry replaces "out" (#1468); none found leaves the flag as the DM or a publish set it.
+        .update({
+          from_location_id: endpoints!.fromLocationId,
+          to_location_id: endpoints!.toLocationId,
+          ...(endpoints!.toLocationId === null ? {} : { leads_out: false }),
+        })
         .eq("id", doorId),
     ),
   );

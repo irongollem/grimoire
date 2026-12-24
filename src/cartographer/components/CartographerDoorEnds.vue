@@ -12,7 +12,7 @@
     </div>
     <span class="text-caption-sm text-muted-foreground">
       No room bound to a place lies beside this door, so the map cannot tell. Leave the second empty for a way that
-      leads nowhere yet.
+      leads nowhere yet, or pick "outside".
     </span>
   </div>
 </template>
@@ -24,14 +24,19 @@
 import { computed, ref } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
+import { OUTSIDE_WAY, outsideLabel } from "@/lib/locations/doors";
 
-const { rooms = [] } = defineProps<{ rooms?: readonly { id: string; name: string }[] }>();
+const { rooms = [], siteName } = defineProps<{ rooms?: readonly { id: string; name: string }[]; siteName?: string }>();
 const emit = defineEmits<{ place: [fromLocationId: string, toLocationId: string | null]; cancel: [] }>();
 
 const fromId = ref("");
 const toId = ref("");
 const fromOptions = computed(() => rooms.filter((room) => room.id !== toId.value));
-const toOptions = computed(() => rooms.filter((room) => room.id !== fromId.value));
+// "Outside" (#1468) travels as `OUTSIDE_WAY`; `farEndColumns` turns it into the stored columns.
+const toOptions = computed(() => [
+  { id: OUTSIDE_WAY, name: outsideLabel(siteName) },
+  ...rooms.filter((room) => room.id !== fromId.value),
+]);
 
 function place(): void {
   emit("place", fromId.value, toId.value || null);

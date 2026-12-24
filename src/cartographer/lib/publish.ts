@@ -64,7 +64,7 @@ export type SpaceChange =
   | { kind: "orphan"; region: LocationMapRegion }; // bound region whose signature/overlap has no derived space any more
 
 export type WayChange =
-  | { kind: "create"; way: DerivedWay; fromSpaceId: string; toSpaceId: string | null } // ids resolved through SpaceChange results (a "create" space gets its id at apply time — see spaceIdFor helper below); a null far end is a door that leads nowhere yet (one room beside a floorless way)
+  | { kind: "create"; way: DerivedWay; fromSpaceId: string; toSpaceId: string | null; leadsOut?: boolean } // ids resolved through SpaceChange results (a "create" space gets its id at apply time — see spaceIdFor helper below); a null far end is a door that leads nowhere yet (one room beside a floorless way)
   | { kind: "no-room"; way: DerivedWay } // a floorless way with no bound room beside it: writes nothing, the review says so
   | { kind: "held"; way: DerivedWay; door: LocationDoor; reason: "dm-edited" } // matched by edgeKey but the door has starts_locked/is_secret/lock_note/label set by the DM → keep mine
   | { kind: "update"; way: DerivedWay; door: LocationDoor; before: DoorKind; after: DoorKind } // matched by edgeKey, door carries NO DM authoring, but the drawing's door_kind changed (a closed door redrawn as an arch) → apply the new kind
@@ -288,6 +288,13 @@ function planSpaces(input: PublishInputs): { changes: SpaceChange[]; spaceIdFor:
 
 // ── Ways (doors, arches, stairs) ─────────────────────────────────────────
 
+/** A new door. On a map cut from a town a room with nothing beyond its door opens onto the street (#1468); on any
+ *  other drawing the far side is just not traced yet. */
+function createdWay(way: DerivedWay, fromSpaceId: string, toSpaceId: string | null, roomsOnAsk?: boolean): WayChange {
+  const leadsOut = roomsOnAsk === true && toSpaceId === null;
+  return { kind: "create", way, fromSpaceId, toSpaceId, ...(leadsOut ? { leadsOut } : {}) };
+}
+
 function planWays(input: PublishInputs, spaceIdFor: Map<string, string>): WayChange[] {
   const doorsByEdge = new Map<string, LocationDoor>();
   for (const door of input.doors) {
@@ -309,15 +316,15 @@ function planWays(input: PublishInputs, spaceIdFor: Map<string, string>): WayCha
         // No painted floor either side: the rooms the DM assigned in Zoning decide.
         const ends = resolveSegmentEndpoints(way.segment, cellToSite);
         // On a rooms-on-ask map a door of an unpicked building is just drawing, not a gap for the review to list.
-        if (ends !== null) changes.push({ kind: "create", way, fromSpaceId: ends.fromLocationId, toSpaceId: ends.toLocationId });
+        if (ends !== null) changes.push(createdWay(way, ends.fromLocationId, ends.toLocationId, input.roomsOnAsk));
         else if (!input.roomsOnAsk) changes.push({ kind: "no-room", way });
         continue;
       }
       const from = spaceRefId(way.fromKey);
       const to = spaceRefId(way.toKey);
-      // One roomed end is a door from that room leading nowhere yet, whichever side of the line it was drawn on.
+      // One roomed end is a door from that room, whichever side of the line it was drawn on.
       const fromSpaceId = from ?? to;
-      if (fromSpaceId !== null) changes.push({ kind: "create", way, fromSpaceId, toSpaceId: from === null ? null : to });
+      if (fromSpaceId !== null) changes.push(createdWay(way, fromSpaceId, from === null ? null : to, input.roomsOnAsk));
       continue;
     }
     // Two signals, both held: `derived_from === "dm"` (#884) is the direct

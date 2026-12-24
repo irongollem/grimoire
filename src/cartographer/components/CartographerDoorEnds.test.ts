@@ -40,9 +40,16 @@ describe("CartographerDoorEnds", () => {
   it("never offers the same room for both ends", async () => {
     const { from, to } = mountPicker();
     await from.vm.$emit("update:modelValue", "hall");
-    expect((to.props("options") as { id: string }[]).map((o) => o.id)).toEqual(["larder"]);
+    expect((to.props("options") as { id: string }[]).map((o) => o.id)).toEqual(["outside", "larder"]);
     await to.vm.$emit("update:modelValue", "larder");
     expect((from.props("options") as { id: string }[]).map((o) => o.id)).toEqual(["hall"]);
+  });
+
+  it("offers the outside as the far end only, named for the place (#1468)", async () => {
+    const wrapper = mount(CartographerDoorEnds, { props: { rooms, siteName: "Cup Town" } });
+    const [from, to] = wrapper.findAllComponents({ name: "EntityCombobox" });
+    expect(from!.props("options")).not.toContainEqual(expect.objectContaining({ id: "outside" }));
+    expect(to!.props("options")).toContainEqual({ id: "outside", name: "outside, into Cup Town" });
   });
 
   it("Cancel places nothing", async () => {

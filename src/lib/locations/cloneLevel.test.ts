@@ -79,7 +79,7 @@ function door(over: Partial<LocationDoor> = {}): LocationDoor {
     id: "door",
     user_id: "u",
     from_location_id: "room-1",
-    to_location_id: "room-2",
+    to_location_id: "room-2", leads_out: false,
     label: "",
     is_one_way: false,
     starts_locked: false,
@@ -276,7 +276,7 @@ describe("planCloneLevel", () => {
       site,
       rooms: [room1],
       regions: [],
-      doors: [door({ to_location_id: "level-2-stair-room" })],
+      doors: [door({ to_location_id: "level-2-stair-room", leads_out: false })],
     });
     expect(plan.doors).toHaveLength(0);
   });
@@ -286,7 +286,7 @@ describe("planCloneLevel", () => {
       site,
       rooms: [room2],
       regions: [],
-      doors: [door({ from_location_id: "level-0-stair-room", to_location_id: "room-2" })],
+      doors: [door({ from_location_id: "level-0-stair-room", to_location_id: "room-2", leads_out: false })],
     });
     expect(plan.doors).toHaveLength(0);
   });
@@ -324,9 +324,19 @@ describe("planCloneLevel", () => {
       site,
       rooms: [room1, room2],
       regions: [],
-      doors: [door({ to_location_id: null })],
+      doors: [door({ to_location_id: null, leads_out: false })],
     });
     expect(plan.doors).toHaveLength(0);
+  });
+});
+
+describe("planCloneLevel ways out", () => {
+  // Bug: the street door lost in a copied level, because it has no far room to remap (#1468).
+  it("keeps a way that leads out, which needs no far room", () => {
+    const site = loc({ id: "site", name: "Inn", parent_id: "town" });
+    const room = loc({ id: "room-1", name: "Nave", parent_id: "site", location_type: "room" });
+    const plan = planCloneLevel({ site, rooms: [room], regions: [], doors: [door({ from_location_id: "room-1", to_location_id: null, leads_out: true })] });
+    expect(plan.doors).toEqual([expect.objectContaining({ fromSourceId: "room-1", toSourceId: null, insert: expect.objectContaining({ leads_out: true }) })]);
   });
 });
 

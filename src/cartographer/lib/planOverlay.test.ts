@@ -51,7 +51,7 @@ describe("the Zoning overlay's ways", () => {
     door_kind: "door",
     starts_locked: false,
     is_secret: false,
-    to_location_id: "room-b",
+    to_location_id: "room-b", leads_out: false,
     ...over,
   });
 

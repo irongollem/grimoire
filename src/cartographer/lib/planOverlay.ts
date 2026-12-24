@@ -184,6 +184,7 @@ export interface PlanWayLike {
   starts_locked: boolean;
   is_secret: boolean;
   to_location_id: string | null;
+  leads_out: boolean;
 }
 
 /** Doors on the plan — a bar along the door's own line (a grid edge or an angled wall), colour
@@ -197,7 +198,7 @@ export function drawPlanWays(ctx: CanvasRenderingContext2D, viewport: TileViewpo
     const [a, b] = line;
     const p1 = tileGridPointToCanvas(a, viewport);
     const p2 = tileGridPointToCanvas(b, viewport);
-    const isOneSided = way.to_location_id === null;
+    const isOneSided = way.to_location_id === null && !way.leads_out;
 
     ctx.strokeStyle = way.is_secret ? "#a78bfa" : way.starts_locked ? "#fbbf24" : isArch ? "#6b5c47" : "#e7d9bd";
     ctx.lineWidth = lineWidth;

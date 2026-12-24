@@ -50,6 +50,7 @@
     <CartographerDoorEnds
       v-else-if="planTool === 'door' && doorPending"
       :rooms="rooms"
+      :site-name="siteName"
       @place="(from, to) => $emit('place-door', from, to)"
       @cancel="$emit('cancel-door')"
     />
@@ -105,7 +106,7 @@ import {
 import BrushSizeControl from "@/cartographer/components/BrushSizeControl.vue";
 import type { TemplateShape, TraceTool } from "@/lib/map/polygon";
 
-const { planTool } = defineProps<{
+const { planTool, siteName } = defineProps<{
   /** The tool's name, with how it traces ("Zone · Pen"). */
   title: string;
   planTool: PlanTool;
@@ -115,6 +116,8 @@ const { planTool } = defineProps<{
   doorPending?: boolean;
   /** The site's rooms, for that question. */
   rooms?: readonly { id: string; name: string }[];
+  /** The place the plan is of, for the door question's "outside" (#1468). */
+  siteName?: string;
   /** The Door tool's line for what is under the pointer: which rooms it would join (frame 06). */
   doorTip?: string | null;
 }>();

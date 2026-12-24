@@ -4,6 +4,7 @@
  * for the DM. This module is the pure half: the grounding lines sent to the
  * model, the validation of what comes back, and the Tiptap document.
  */
+import { outsideLabel } from "@/lib/locations/doors";
 import { extractTiptapText } from "@/lib/utils";
 import { markEdited, type AiProvenance } from "@/ai/provenance";
 import { buildAtlasIndex } from "@/lib/locations/tree";
@@ -42,6 +43,7 @@ export interface RoomFillContext {
 export interface RoomFillDoorEdge {
   from_location_id: string;
   to_location_id: string | null;
+  leads_out: boolean;
   is_one_way: boolean;
   door_kind: DoorKind;
   label: string;
@@ -61,7 +63,7 @@ export function neighboursOf(roomId: string, doors: readonly RoomFillDoorEdge[])
     else if (d.to_location_id === roomId && !d.is_one_way) other = d.from_location;
     else continue;
     result.push({
-      name: other?.name ?? "untraced space",
+      name: d.leads_out && d.from_location_id === roomId ? outsideLabel() : (other?.name ?? "untraced space"),
       kind: d.door_kind,
       label: d.label,
       locked: d.starts_locked,

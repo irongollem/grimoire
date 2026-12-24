@@ -266,6 +266,7 @@
           :door-pending="plan.pendingDoor.value !== null"
           :door-tip="doorTip"
           :rooms="plan.spaceOptions.value"
+          :site-name="site?.name"
           @place-door="plan.placePendingDoor"
           @cancel-door="plan.cancelPendingDoor()"
           @start-new="plan.startNew()"
@@ -450,7 +451,7 @@ const {
   pictureBusy?: boolean;
   /** The host's save state, shown in the bar: "Saving…", "Unsaved changes". Absent says nothing. */
   saveState?: string;
-  site?: MapStackSource & { id: string; is_battle_map?: boolean };
+  site?: MapStackSource & { id: string; name?: string; is_battle_map?: boolean };
   /** The site's own bindable children (rooms, nested sites) — only
    *  meaningful with `site`, and only read by the Plan's Spaces panel
    *  (#884 S11) to offer a "Bind to space…" picker. The host already has

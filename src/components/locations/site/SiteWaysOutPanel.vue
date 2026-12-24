@@ -92,6 +92,15 @@
                 tooltip="Secret: hidden until the party finds it"
                 @click="toggleFlag(row.door, 'is_secret')"
               />
+              <!-- A way with no far end is either not traced yet or goes out into the place (#1468). -->
+              <AppButton
+                v-if="row.door.to_location_id === null"
+                variant="ghost"
+                size="xs"
+                :active="row.door.leads_out"
+                :tooltip="`Leads ${outsideLabel(siteName)}`"
+                @click="toggleFlag(row.door, 'leads_out')"
+              >Leads outside</AppButton>
               <AppSelect
                 :model-value="row.door.door_kind"
                 size="xs"
@@ -244,7 +253,17 @@ import {
   useUpdateLocationDoor,
   useDeleteLocationDoor,
 } from "@/composables/locations/useLocationDoors";
-import { DOOR_KIND_ICONS, ONE_SIDED_DOOR_LABEL, doorSubtitle, doorTitle, doorsOfSpace, verticalWays } from "@/lib/locations/doors";
+import {
+  DOOR_KIND_ICONS,
+  ONE_SIDED_DOOR_LABEL,
+  OUTSIDE_WAY,
+  doorSubtitle,
+  doorTitle,
+  doorsOfSpace,
+  farEndColumns,
+  outsideLabel,
+  verticalWays,
+} from "@/lib/locations/doors";
 import { DOOR_KINDS, DOOR_KIND_LABELS, VERTICAL_DOOR_KINDS } from "@/types/locationDoor.types";
 import type { DoorKind, LocationDoorInsert, LocationDoorUpdate } from "@/types/locationDoor.types";
 import type { DungeonFeatureType } from "@/types/dungeonFeature.types";
@@ -258,8 +277,10 @@ export interface WaysOutSpace {
 
 // Doors are scoped by `spaces`, exhaustive for the site; `siteId` only builds
 // the "Place it" link into this site's editor.
-const { siteId, spaces, roomId, verticalOnly = false, hideHeader = false, editable = false } = defineProps<{
+const { siteId, siteName, spaces, roomId, verticalOnly = false, hideHeader = false, editable = false } = defineProps<{
   siteId: string;
+  /** The place's name, for the add form's "outside, into …" (a listed way carries its own). */
+  siteName?: string;
   spaces: WaysOutSpace[];
   /** One room's view (#1460, frame 27): only the ways touching this room, each titled from it whichever end
    *  it is stored at, and the add form's From is this room. `spaces` is then the room and its siblings. */
@@ -326,7 +347,7 @@ const rows = computed<WaysOutRow[]>(() =>
       return {
       door,
       // `doorTitle` itself reads `ONE_SIDED_DOOR_LABEL` for a null
-      // `to_location_id` (#884) — see that function's own docstring.
+      // `to_location_id` (#884) — see that function's own docstring; a way out (#1468) names the place.
       title: named?.title ?? doorTitle(door, names.value),
       lead: named?.lead ?? "",
       otherId: end?.otherRoomId ?? null,
@@ -334,7 +355,7 @@ const rows = computed<WaysOutRow[]>(() =>
       subtitle: doorSubtitle(door),
       isVertical: VERTICAL_DOOR_KINDS.has(door.door_kind),
       isUnplaced: door.edge_key === null,
-      isOneSided: door.edge_key !== null && door.to_location_id === null,
+      isOneSided: door.edge_key !== null && door.to_location_id === null && !door.leads_out,
       };
     })
     .sort((a, b) => a.title.localeCompare(b.title)),
@@ -356,7 +377,7 @@ function commit(door: SiteDoorWithSpaces, update: LocationDoorUpdate) {
   updateDoor({ id: door.id, update }, { onError: (e) => toast.error(toast.fromError(e)) });
 }
 
-function toggleFlag(door: SiteDoorWithSpaces, flag: "is_one_way" | "starts_locked" | "is_secret") {
+function toggleFlag(door: SiteDoorWithSpaces, flag: "is_one_way" | "starts_locked" | "is_secret" | "leads_out") {
   commit(door, { [flag]: !door[flag] });
 }
 
@@ -427,7 +448,10 @@ const newLockNote = ref("");
 // A door cannot join a space to itself — excluded from the "to" picker rather
 // than merely validated on submit, so the DM never selects the invalid pair.
 const fromId = computed(() => roomId ?? newFromId.value);
-const toOptions = computed(() => spaces.filter((s) => s.id !== fromId.value));
+const toOptions = computed(() => [
+  { id: OUTSIDE_WAY, name: outsideLabel(siteName) },
+  ...spaces.filter((s) => s.id !== fromId.value),
+]);
 const formOpen = ref(false);
 
 const { mutate: createDoor, isPending: isCreating } = useCreateLocationDoor();
@@ -435,7 +459,7 @@ const { mutate: createDoor, isPending: isCreating } = useCreateLocationDoor();
 function buildInsert(): LocationDoorInsert {
   return {
     from_location_id: fromId.value,
-    to_location_id: newToId.value,
+    ...farEndColumns(newToId.value),
     label: newLabel.value.trim(),
     is_one_way: newIsOneWay.value,
     starts_locked: newStartsLocked.value,

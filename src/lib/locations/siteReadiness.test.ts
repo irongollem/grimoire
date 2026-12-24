@@ -61,7 +61,7 @@ describe("siteReadiness", () => {
       location: siteLoc({ map_url: "/map.webp", grid_calibration: { cells_per_image_width: 10, origin_x_pct: 0, origin_y_pct: 0 } }),
       spaces: [{ id: "room-1" }],
       regions: [region({ id: "reg-1", cells: ["0,0"], space_location_id: "room-1" })],
-      doors: [{ from_location_id: "room-1", to_location_id: "room-2", edge_key: "0,0:N" }],
+      doors: [{ from_location_id: "room-1", to_location_id: "room-2", leads_out: false, edge_key: "0,0:N" }],
     });
     expect(result.mapped).toBe(true);
     expect(result.calibrated).toBe(true);
@@ -77,11 +77,21 @@ describe("siteReadiness", () => {
       location: siteLoc({ map_url: "/map.webp" }),
       spaces: [{ id: "room-1" }],
       regions: [region({ id: "reg-1", cells: ["0,0"], space_location_id: "room-1" })],
-      doors: [{ from_location_id: "room-1", to_location_id: null, edge_key: "0,0:N" }],
+      doors: [{ from_location_id: "room-1", to_location_id: null, leads_out: false, edge_key: "0,0:N" }],
     });
     expect(result.oneSidedWays).toBe(1);
     expect(result.bound).toBe(true); // spaces/regions still agree — this is a separate gap
     expect(result.caption).toBe("1 way out leads nowhere yet");
+  });
+
+  it("does not count a way that leads out as a gap (#1468)", () => {
+    const result = siteReadiness({
+      location: siteLoc({ map_url: "/map.webp" }),
+      spaces: [{ id: "room-1" }],
+      regions: [region({ id: "reg-1", cells: ["0,0"], space_location_id: "room-1" })],
+      doors: [{ from_location_id: "room-1", to_location_id: null, leads_out: true, edge_key: "0,0:N" }],
+    });
+    expect(result.oneSidedWays).toBe(0);
   });
 
   it("reports an unbound traced region", () => {
@@ -118,9 +128,9 @@ describe("siteReadiness", () => {
       spaces: [{ id: "room-1" }],
       regions: [region({ id: "reg-1", cells: ["0,0"], space_location_id: "room-1" })],
       doors: [
-        { from_location_id: "room-1", to_location_id: null, edge_key: "0,0:N" },
-        { from_location_id: "room-1", to_location_id: null, edge_key: "0,0:W" },
-        { from_location_id: "room-1", to_location_id: null, edge_key: null },
+        { from_location_id: "room-1", to_location_id: null, leads_out: false, edge_key: "0,0:N" },
+        { from_location_id: "room-1", to_location_id: null, leads_out: false, edge_key: "0,0:W" },
+        { from_location_id: "room-1", to_location_id: null, leads_out: false, edge_key: null },
       ],
     });
     expect(result.oneSidedWays).toBe(2);

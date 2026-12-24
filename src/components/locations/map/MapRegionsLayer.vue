@@ -111,6 +111,7 @@ const {
     starts_locked: boolean;
     is_secret: boolean;
     to_location_id: string | null;
+    leads_out: boolean;
   }>;
   /** The `Ways` layer bar pill (#868). On by default — a door is structural,
    *  not DM ink, the way a zone is. */

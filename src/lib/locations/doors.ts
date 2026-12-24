@@ -32,6 +32,13 @@ export const DOOR_KIND_ICONS: Record<DoorKind, AppIcon> = {
   portal: IconPortal,
 };
 
+/** A way's near space, with the place it sits in: what a way out (#1468) leads into. */
+export interface DoorOrigin {
+  id: string;
+  name: string;
+  parent?: { id: string; name: string } | null;
+}
+
 // ── Perspective merge ─────────────────────────────────────────────────────────
 //
 // Moved here from `useLocationDoors.ts` (#868) — a site-level reader needs
@@ -46,16 +53,19 @@ export interface DoorPerspectiveRow {
   /** Null: this door leads to untraced space (#884) — a one-sided door drawn
    *  on an edge with a region on only one side. */
   to_location_id: string | null;
+  /** The way leads out into the place its from-space sits in (#1468). Only with no far end. */
+  leads_out: boolean;
   is_one_way: boolean;
   sort_order: number | null;
-  from_location: { id: string; name: string } | null;
+  from_location: DoorOrigin | null;
   to_location: { id: string; name: string } | null;
 }
 
 /** One door, as seen from a specific space: which space is at the other end,
  *  regardless of whether *this* space is the door's `from` or `to` side.
  *  `otherRoomId` is null exactly when this is a one-sided door (#884) viewed
- *  from its only traced side — there is no other room to link to yet. */
+ *  from its only traced side — there is no other room to link to yet. A way
+ *  out (#1468) has the place its rooms sit in at the other end. */
 export interface RoomDoorView<T extends DoorPerspectiveRow = DoorPerspectiveRow> {
   door: T;
   otherRoomId: string | null;
@@ -84,6 +94,11 @@ export function doorsFromRoomPerspective<T extends DoorPerspectiveRow>(
   const views: RoomDoorView<T>[] = [];
   for (const door of rows) {
     if (door.from_location_id === roomId) {
+      if (door.leads_out) {
+        const place = door.from_location?.parent;
+        views.push({ door, otherRoomId: place?.id ?? null, otherRoomName: outsideLabel(place?.name) });
+        continue;
+      }
       // Null here (#884) means this door leads to untraced space — a real
       // state, not a lookup miss, so it gets its own label rather than the
       // "???" fallback below (that one covers `to_location_id` set but the
@@ -131,7 +146,9 @@ export interface DoorTitleRow {
   from_location_id: string;
   /** Null: this door leads to untraced space (#884) — see `ONE_SIDED_DOOR_LABEL`. */
   to_location_id: string | null;
+  leads_out: boolean;
   door_kind: DoorKind;
+  from_location?: DoorOrigin | null;
 }
 
 /**
@@ -141,11 +158,14 @@ export interface DoorTitleRow {
  * `doorsFromRoomPerspective` uses for a missing join. A one-sided door
  * (`to_location_id === null`, #884) gets `ONE_SIDED_DOOR_LABEL` instead —
  * that side isn't a lookup that came up empty, it's a known, nameable state.
+ * A way out (#1468) is told as `outsideLabel` of the place its room sits in.
  */
 export function doorTitle(door: DoorTitleRow, names: ReadonlyMap<string, string>): string {
   const arrow = VERTICAL_DOOR_KINDS.has(door.door_kind) ? "↓" : "→";
   const from = names.get(door.from_location_id) ?? "???";
-  const to = door.to_location_id === null ? ONE_SIDED_DOOR_LABEL : (names.get(door.to_location_id) ?? "???");
+  const to = door.leads_out
+    ? outsideLabel(door.from_location?.parent?.name)
+    : door.to_location_id === null ? ONE_SIDED_DOOR_LABEL : (names.get(door.to_location_id) ?? "???");
   return `${from} ${arrow} ${to}`;
 }
 
@@ -188,6 +208,26 @@ export function doorSubtitle(door: DoorSubtitleRow): string {
  *  far side isn't unknown; it's a known, nameable state — there is no room
  *  there yet — so it gets its own sentence. */
 export const ONE_SIDED_DOOR_LABEL = "leads nowhere yet";
+
+// ── A way that leads out (#1468) ────────────────────────────────────────────
+//
+// `leads_out` with no far end: the way goes out into whatever place the
+// from-space sits in now. The place is never copied into the row, so a moved
+// room needs no write. Player surfaces never name it.
+
+/** The plain words for a way out, with the place's name where the reader has it. */
+export function outsideLabel(placeName?: string | null): string {
+  return placeName ? `outside, into ${placeName}` : "outside";
+}
+
+/** What a far-end picker holds for "outside", and the node a walk knows the street by. Never a location id. */
+export const OUTSIDE_WAY = "outside";
+
+/** A far-end pick as the two columns it is stored in: a space, the outside, or nowhere yet (null or ""). */
+export function farEndColumns(picked: string | null): { to_location_id: string | null; leads_out: boolean } {
+  if (picked === OUTSIDE_WAY) return { to_location_id: null, leads_out: true };
+  return { to_location_id: picked || null, leads_out: false };
+}
 
 // ── Endpoints are derived from the plan, not picked (#884) ──────────────────
 //

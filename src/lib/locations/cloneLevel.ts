@@ -47,7 +47,8 @@ export interface RegionPlan {
 
 export interface DoorPlan {
   fromSourceId: string;
-  toSourceId: string;
+  /** Null: the way leads out (#1468), so there is no far room to remap. */
+  toSourceId: string | null;
   insert: ClonedDoorInsert;
 }
 
@@ -183,13 +184,14 @@ export function planCloneLevel(source: CloneLevelSource): CloneLevelPlan {
   const doorPlans: DoorPlan[] = doors
     // A one-sided door (#884: `to_location_id === null`, leading to untraced
     // space) has no far room to clone toward — excluded here the same way a
-    // door to a room outside this level already was.
-    .filter((d): d is LocationDoor & { to_location_id: string } => d.to_location_id !== null)
-    .filter((d) => roomIds.has(d.from_location_id) && roomIds.has(d.to_location_id))
+    // door to a room outside this level already was. A way out (#1468) is a
+    // real connection: the copy leads out into the new level.
+    .filter((d) => roomIds.has(d.from_location_id) && (d.leads_out || (d.to_location_id !== null && roomIds.has(d.to_location_id))))
     .map((d) => ({
       fromSourceId: d.from_location_id,
       toSourceId: d.to_location_id,
       insert: {
+        leads_out: d.leads_out,
         label: d.label,
         is_one_way: d.is_one_way,
         starts_locked: d.starts_locked,

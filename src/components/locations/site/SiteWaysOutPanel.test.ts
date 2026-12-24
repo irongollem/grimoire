@@ -11,7 +11,7 @@ function door(overrides: Partial<SiteDoorWithSpaces> = {}): SiteDoorWithSpaces {
     id: "d1",
     user_id: "dm-1",
     from_location_id: "nave",
-    to_location_id: "cell",
+    to_location_id: "cell", leads_out: false,
     label: "",
     is_one_way: false,
     door_kind: "door",
@@ -92,7 +92,7 @@ describe("SiteWaysOutPanel", () => {
 
   it("lights the way of the row picked, and offers nothing on a way not drawn on the plan (#1460, frame 27)", async () => {
     // Bug: the button lighting the first way whatever row it sits in, or offered where the bar has no edge to draw.
-    doorsRef.value = [door({ id: "d1" }), door({ id: "d2", from_location_id: "cell", to_location_id: "nave" }), door({ id: "d3", edge_key: null })];
+    doorsRef.value = [door({ id: "d1" }), door({ id: "d2", from_location_id: "cell", to_location_id: "nave", leads_out: false }), door({ id: "d3", edge_key: null })];
     const wrapper = mountPanel();
     const buttons = wrapper.findAllComponents({ name: "AppButton" }).filter((b) => b.props("tooltip") === "Show on the plan");
     expect(buttons).toHaveLength(2);
@@ -102,7 +102,7 @@ describe("SiteWaysOutPanel", () => {
   });
 
   it("titles a horizontal door with the right-arrow join of its two spaces", () => {
-    doorsRef.value = [door({ id: "d1", from_location_id: "nave", to_location_id: "cell" })];
+    doorsRef.value = [door({ id: "d1", from_location_id: "nave", to_location_id: "cell", leads_out: false })];
     const wrapper = mountPanel();
     expect(wrapper.text()).toContain("Nave → Abbot's Cell");
   });
@@ -113,7 +113,7 @@ describe("SiteWaysOutPanel", () => {
         id: "d2",
         door_kind: "stair",
         from_location_id: "nave",
-        to_location_id: "level2",
+        to_location_id: "level2", leads_out: false,
         to_location: { id: "level2", name: "Level 2", location_type: "dungeon" },
       }),
     ];
@@ -131,8 +131,8 @@ describe("SiteWaysOutPanel", () => {
 
   it("counts every door in the header chip", () => {
     doorsRef.value = [
-      door({ id: "d1", from_location_id: "nave", to_location_id: "cell" }),
-      door({ id: "d2", door_kind: "stair", from_location_id: "nave", to_location_id: "level2" }),
+      door({ id: "d1", from_location_id: "nave", to_location_id: "cell", leads_out: false }),
+      door({ id: "d2", door_kind: "stair", from_location_id: "nave", to_location_id: "level2", leads_out: false }),
     ];
     expect(mountPanel().get("header").text()).toMatch(/Ways out\s*2$/);
     doorsRef.value = [door({ id: "d1" })];
@@ -141,8 +141,8 @@ describe("SiteWaysOutPanel", () => {
 
   it("lists the ways out in title order, whatever order they were stored in", () => {
     doorsRef.value = [
-      door({ id: "d1", from_location_id: "nave", to_location_id: "cell" }),
-      door({ id: "d2", from_location_id: "cell", to_location_id: "nave", from_location: { id: "cell", name: "Abbot's Cell", location_type: "room" }, to_location: { id: "nave", name: "Nave", location_type: "room" } }),
+      door({ id: "d1", from_location_id: "nave", to_location_id: "cell", leads_out: false }),
+      door({ id: "d2", from_location_id: "cell", to_location_id: "nave", leads_out: false, from_location: { id: "cell", name: "Abbot's Cell", location_type: "room" }, to_location: { id: "nave", name: "Nave", location_type: "room" } }),
     ];
     const titles = mountPanel().findAll(".font-semibold.truncate").map((t) => t.text());
     expect(titles).toEqual(["Abbot's Cell → Nave", "Nave → Abbot's Cell"]);
@@ -151,12 +151,12 @@ describe("SiteWaysOutPanel", () => {
   describe("verticalOnly", () => {
     it("keeps only stair/shaft doors and hides the add form", () => {
       doorsRef.value = [
-        door({ id: "d1", door_kind: "door", from_location_id: "nave", to_location_id: "cell" }),
+        door({ id: "d1", door_kind: "door", from_location_id: "nave", to_location_id: "cell", leads_out: false }),
         door({
           id: "d2",
           door_kind: "stair",
           from_location_id: "nave",
-          to_location_id: "level2",
+          to_location_id: "level2", leads_out: false,
           to_location: { id: "level2", name: "Level 2", location_type: "dungeon" },
         }),
       ];
@@ -192,7 +192,7 @@ describe("SiteWaysOutPanel", () => {
       expect(mocks.create).toHaveBeenCalledWith(
         expect.objectContaining({
           from_location_id: "nave",
-          to_location_id: "level2",
+          to_location_id: "level2", leads_out: false,
           door_kind: "stair",
           label: "",
           is_one_way: false,
@@ -263,7 +263,7 @@ describe("SiteWaysOutPanel", () => {
     });
 
     it("titles a one-sided door with 'leads nowhere yet' instead of the far room's name, and chips it", () => {
-      doorsRef.value = [door({ id: "d1", edge_key: "0,0:N", to_location_id: null, to_location: null })];
+      doorsRef.value = [door({ id: "d1", edge_key: "0,0:N", to_location_id: null, leads_out: false, to_location: null })];
       const wrapper = mountPanel();
       expect(wrapper.text()).toContain("Nave → leads nowhere yet");
       expect(wrapper.text()).toContain("leads nowhere yet");
@@ -347,7 +347,7 @@ describe("SiteWaysOutPanel — editable surface", () => {
     await inputs[1]!.vm.$emit("update:modelValue", " the brass key ");
     await findButton(w, "Add").trigger("click");
     expect(mocks.create).toHaveBeenCalledWith(
-      { from_location_id: "nave", to_location_id: "cell", label: "iron grille", is_one_way: true, starts_locked: true, lock_note: "the brass key", is_secret: false, door_kind: "door" },
+      { from_location_id: "nave", to_location_id: "cell", leads_out: false, label: "iron grille", is_one_way: true, starts_locked: true, lock_note: "the brass key", is_secret: false, door_kind: "door" },
       expect.anything(),
     );
     // Stored, the form folds and the next open starts empty.
@@ -397,11 +397,11 @@ describe("SiteWaysOutPanel — one room's view (#1460, frame 27)", () => {
   // Bug: a way stored the other way round named the room itself on both ends (or the wrong room), so the DM saw "Door" and no destination.
   it("names the room on the other end for a way stored in either direction", () => {
     doorsRef.value = [
-      door({ id: "out", from_location_id: "nave", to_location_id: "cell" }),
+      door({ id: "out", from_location_id: "nave", to_location_id: "cell", leads_out: false }),
       door({
         id: "in",
         from_location_id: "level2",
-        to_location_id: "nave",
+        to_location_id: "nave", leads_out: false,
         from_location: { id: "level2", name: "Level 2", location_type: "dungeon" },
         to_location: { id: "nave", name: "Nave", location_type: "room" },
       }),
@@ -416,8 +416,8 @@ describe("SiteWaysOutPanel — one room's view (#1460, frame 27)", () => {
   it("lists no way that does not touch the room, nor a one-way way into it", () => {
     doorsRef.value = [
       door({ id: "mine" }),
-      door({ id: "other", from_location_id: "cell", to_location_id: "level2", from_location: { id: "cell", name: "Abbot's Cell", location_type: "room" }, to_location: { id: "level2", name: "Level 2", location_type: "dungeon" } }),
-      door({ id: "oneway-in", from_location_id: "cell", to_location_id: "nave", is_one_way: true, from_location: { id: "cell", name: "Abbot's Cell", location_type: "room" }, to_location: { id: "nave", name: "Nave", location_type: "room" } }),
+      door({ id: "other", from_location_id: "cell", to_location_id: "level2", leads_out: false, from_location: { id: "cell", name: "Abbot's Cell", location_type: "room" }, to_location: { id: "level2", name: "Level 2", location_type: "dungeon" } }),
+      door({ id: "oneway-in", from_location_id: "cell", to_location_id: "nave", leads_out: false, is_one_way: true, from_location: { id: "cell", name: "Abbot's Cell", location_type: "room" }, to_location: { id: "nave", name: "Nave", location_type: "room" } }),
     ];
     expect(titles(mountPanel({ roomId: "nave" }))).toEqual(["Nave → Abbot's Cell"]);
   });
@@ -428,9 +428,50 @@ describe("SiteWaysOutPanel — one room's view (#1460, frame 27)", () => {
     await openForm(w);
     const boxes = w.findAllComponents({ name: "EntityCombobox" });
     expect(boxes).toHaveLength(1);
-    expect((boxes[0]!.props("options") as { id: string }[]).map((o) => o.id)).toEqual(["cell", "level2"]);
+    expect((boxes[0]!.props("options") as { id: string }[]).map((o) => o.id)).toEqual(["outside", "cell", "level2"]);
     await boxes[0]!.vm.$emit("update:modelValue", "cell");
     await findButton(w, "Add").trigger("click");
-    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ from_location_id: "nave", to_location_id: "cell" }), expect.anything());
+    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ from_location_id: "nave", to_location_id: "cell", leads_out: false }), expect.anything());
+  });
+});
+
+describe("SiteWaysOutPanel — a way that leads out (#1468)", () => {
+  beforeEach(() => {
+    doorsRef.value = [];
+    mocks.create.mockReset();
+    mocks.update.mockReset();
+  });
+
+  const out = () => door({ to_location_id: null, to_location: null, leads_out: true, from_location: { id: "nave", name: "Nave", location_type: "room", parent: { id: "site-1", name: "Cup Town" } } });
+
+  it("names where it leads and is not called a way to nowhere", () => {
+    doorsRef.value = [out()];
+    const w = mountPanel();
+    expect(w.text()).toContain("Nave → outside, into Cup Town");
+    expect(w.text()).not.toContain("leads nowhere yet");
+  });
+
+  it("adds a way out from the add form as the flag, with no far end", async () => {
+    const w = mountPanel({ roomId: "nave", editable: true, siteName: "Cup Town" });
+    await openForm(w);
+    const to = w.findComponent({ name: "EntityCombobox" });
+    expect(to.props("options")).toContainEqual({ id: "outside", name: "outside, into Cup Town" });
+    await to.vm.$emit("update:modelValue", "outside");
+    await findButton(w, "Add").trigger("click");
+    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ to_location_id: null, leads_out: true }), expect.anything());
+  });
+
+  it("lets a way with no far end be turned outward, and one with a far end not", async () => {
+    doorsRef.value = [door({ to_location_id: null, to_location: null })];
+    const w = mountPanel({ editable: true });
+    await w.find('[aria-label="Edit this way out"]').trigger("click");
+    const toggle = w.findAll("button").find((b) => b.text() === "Leads outside")!;
+    await toggle.trigger("click");
+    expect(mocks.update).toHaveBeenCalledWith({ id: "d1", update: { leads_out: true } }, expect.anything());
+
+    doorsRef.value = [door()];
+    const two = mountPanel({ editable: true });
+    await two.find('[aria-label="Edit this way out"]').trigger("click");
+    expect(two.findAll("button").some((b) => b.text() === "Leads outside")).toBe(false);
   });
 });

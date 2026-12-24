@@ -460,7 +460,7 @@ describe("usePlanPalette pending door", () => {
     plan.askDoorEnds(edgeSite("4,2:W"));
     plan.placePendingDoor("crypt", null);
     expect(createDoorStub.calls.map((c) => c.vars)).toEqual([
-      { from_location_id: "crypt", to_location_id: null, door_kind: "door", edge_key: "4,2:W", derived_from: "dm" },
+      { from_location_id: "crypt", to_location_id: null, leads_out: false, door_kind: "door", edge_key: "4,2:W", derived_from: "dm" },
     ]);
     expect(plan.pendingDoor.value).toBeNull();
   });
@@ -723,7 +723,7 @@ describe("usePlanPalette doors cut into the Drawing", () => {
     expect(doorKey).not.toBe("w");
     // The row names the door's own wall, so a later publish matches the two instead of making a second door.
     expect(createDoorStub.calls.map((c) => c.vars)).toEqual([
-      { from_location_id: "nave", to_location_id: "crypt", door_kind: "door", edge_key: doorKey, segment: [[4, 0], [5, 0]], derived_from: "dm" },
+      { from_location_id: "nave", to_location_id: "crypt", leads_out: false, door_kind: "door", edge_key: doorKey, segment: [[4, 0], [5, 0]], derived_from: "dm" },
     ]);
   });
 
@@ -731,7 +731,7 @@ describe("usePlanPalette doors cut into the Drawing", () => {
     const { plan, state } = palette({ "3,2:W": wall([3, 3], [3, 2]) });
     plan.placeDoorAt(wallSite("3,2:W", [3, 3], [3, 2]), "a", null);
     expect(state.layers.walls["3,2:W"]!.type).toBe("doorClosed");
-    expect(createDoorStub.calls[0]!.vars).toEqual({ from_location_id: "a", to_location_id: null, door_kind: "door", edge_key: "3,2:W", derived_from: "dm" });
+    expect(createDoorStub.calls[0]!.vars).toEqual({ from_location_id: "a", to_location_id: null, leads_out: false, door_kind: "door", edge_key: "3,2:W", derived_from: "dm" });
   });
 
   it("an arch cuts the wall open and writes an arch row", () => {

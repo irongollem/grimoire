@@ -42,6 +42,7 @@
           <PublishPlanRows
             v-else-if="review.plan"
             :plan="review.plan"
+            :site-name="siteContext.target?.name"
             :space-name-by-id="siteContext.spaceNameById"
             :stair-target-options="siteContext.stairTargetOptions"
             :stair-targets="stairTargets"

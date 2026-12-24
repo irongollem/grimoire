@@ -503,6 +503,7 @@ export function useMapPublish(opts: {
           doorRows.push({
             from_location_id: resolveWayEndpoint(change.fromSpaceId, spaceKeyToLocationId),
             to_location_id: change.toSpaceId === null ? null : resolveWayEndpoint(change.toSpaceId, spaceKeyToLocationId),
+            leads_out: change.leadsOut === true,
             door_kind: change.way.kind,
             edge_key: change.way.edgeKey,
             // A grid edge implies its line; the database refuses a segment beside one, and requires it beside a wall uuid.

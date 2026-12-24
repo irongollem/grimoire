@@ -89,6 +89,10 @@ export function usePlaceSections(location: MaybeRefOrGetter<Location>) {
     const parentId = place.value.parent_id;
     return isInterior.value && parentId ? bindableSpaces(childrenOf(index.value, parentId)) : [];
   });
+  /** The place this list's ways lead out into (#1468): a room's parent, or the site itself. */
+  const siteName = computed(() =>
+    isInterior.value ? index.value.byId.get(place.value.parent_id ?? "")?.name : place.value.name,
+  );
   const related = computed<LocationSummary[]>(() =>
     isInterior.value
       ? []
@@ -186,7 +190,7 @@ export function usePlaceSections(location: MaybeRefOrGetter<Location>) {
   return {
     index,
     inside,
-    spaces,
+    spaces, siteName,
     related,
     people,
     encounters,

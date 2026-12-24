@@ -91,11 +91,13 @@ The result lands in the editor, not in the room: change anything you like, then 
 
 Every room has a **Ways out** section listing its doors. The site's **Travel** tab also lists the whole door graph. These lists read the doors; one that is not on the map yet says **not on the map** and offers **Place it**, which opens the editor on Zoning. Doors are added and edited in the editor's Zoning tab:
 
-1. Pick the room or nested site to connect to, a **kind** (Door, Arch, Stair, Shaft, Portal), and an optional **label** (read-aloud text: "iron grille," "collapsed stair").
+1. Pick the room or nested site to connect to, or **outside** for a door that leads out into the place itself, a **kind** (Door, Arch, Stair, Shaft, Portal), and an optional **label** (read-aloud text: "iron grille," "collapsed stair").
 2. Check **One-way**, **Starts locked** (and add a **lock note**: what opens it), or **Secret** as needed.
 3. Click **Add**.
 
-These three flags are what you authored in prep and stay editable as you revise your plans: they are **not** the same as whether the party has actually opened, unlocked or found the door during play. That's tracked separately (see Progress, below) and never overwrites your authored flags. A door only needs its **endpoints** recreated if you want to change what it connects; everything else edits in place.
+These three flags are what you authored in prep and stay editable as you revise your plans: they are **not** the same as whether the party has actually opened, unlocked or found the door during play. That's tracked separately (see Progress, below) and never overwrites your authored flags. A door only needs its **endpoints** recreated if you want to change what it connects; everything else edits in place. One exception: a way that leads nowhere yet has **Leads outside** on its open row, which turns it into a door out, for example a front door to the street. A way out reads "outside, into" the place's name, and **Move** on it puts the party at the place itself. Your players see only a door.
+
+Moving a room to another place in the Atlas empties the far side of the ways between it and its old neighbours; a door that leads outside goes along.
 
 ## Floors and levels
 
@@ -147,7 +149,7 @@ To check exactly what one character would see before a session, use the preview 
 
 > Line up the grid on the Picture before you try to trace anything on it: an image without a grid shows the map but refuses tracing, because there's no grid to trace onto yet.
 
-- A door with a region on only one side draws dashed: "leads nowhere yet." It resolves itself the moment you trace the far room; there's nothing to fix by hand.
+- A door with a region on only one side draws dashed: "leads nowhere yet." It resolves itself the moment you trace the far room. If it is really a door to the outside, turn on **Leads outside** on its row in Ways out.
 - The readiness meter in the details card (Mapped / Calibrated / Traced / Bound / Ways out) is a pre-session gap check, not a requirement: a site is fully runnable via its room list alone, traced or not.
 - Removing a site's Picture also clears its grid; a Drawing carries its own independent grid, so it isn't affected.
 - Cleared/Looted facts belong to the room, not to any one quest: a party returning on a different quest chain four sessions later still finds a looted vault looted.

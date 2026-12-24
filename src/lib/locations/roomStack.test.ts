@@ -181,7 +181,7 @@ function door(over: Partial<HiddenDoorRow> = {}): HiddenDoorRow {
   return {
     id: "door-1",
     from_location_id: "room-1",
-    to_location_id: "room-2",
+    to_location_id: "room-2", leads_out: false,
     is_one_way: false,
     sort_order: null,
     from_location: { id: "room-1", name: "Nave of Ash" },

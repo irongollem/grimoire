@@ -77,6 +77,7 @@
  * caution the frame pins under all three. Reads straight off `PublishPlan`;
  * `PublishPlanPreview` reads the same plan for the picture half.
  */
+import { outsideLabel } from "@/lib/locations/doors";
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import CautionNotice from "@/components/common/feedback/CautionNotice.vue";
@@ -97,7 +98,9 @@ const BORDER_CLASS: Record<Tone, string> = {
   unchanged: "border-border/70 opacity-72",
 };
 
-const { plan, spaceNameById, stairTargetOptions, stairTargets } = defineProps<{
+const { plan, siteName, spaceNameById, stairTargetOptions, stairTargets } = defineProps<{
+  /** The place being published to: where a way out leads (#1468). */
+  siteName?: string;
   plan: PublishPlan;
   /** Existing site children's names, for a change whose only handle on a
    *  room is an already-bound region's `space_location_id`. */
@@ -214,8 +217,8 @@ const proposedNameByKey = computed(() => {
 // a one-sided door already sitting on the Atlas's plan, leading to untraced
 // space. Not a lookup miss (that's "an unmapped space" below), so it gets
 // its own text rather than being coerced into looking like one.
-function endpointName(id: string | null): string {
-  if (id === null) return "leads nowhere yet";
+function endpointName(id: string | null, leadsOut = false): string {
+  if (id === null) return leadsOut ? outsideLabel(siteName) : "leads nowhere yet";
   if (id.startsWith("created:")) {
     return proposedNameByKey.value.get(createdRefKey(id)) ?? "the new room";
   }
@@ -229,21 +232,21 @@ const wayRows = computed<Row[]>(() => {
       rows.push({
         key: `create:${change.way.edgeKey}`,
         tone: "new",
-        text: `${endpointName(change.fromSpaceId)} → ${endpointName(change.toSpaceId)}`,
+        text: `${endpointName(change.fromSpaceId)} → ${endpointName(change.toSpaceId, change.leadsOut)}`,
         action: `${DOOR_KIND_LABELS[change.way.kind]} ${isGridEdgeKey(change.way.edgeKey) ? `edge \`${change.way.edgeKey}\`` : "angled door"} → Create`,
       });
     } else if (change.kind === "update") {
       rows.push({
         key: `update:${change.door.id}`,
         tone: "changed",
-        text: `${endpointName(change.door.from_location_id)} → ${endpointName(change.door.to_location_id)}`,
+        text: `${endpointName(change.door.from_location_id)} → ${endpointName(change.door.to_location_id, change.door.leads_out)}`,
         action: `Now drawn as ${DOOR_KIND_LABELS[change.after].toLowerCase()} → Update`,
       });
     } else if (change.kind === "held") {
       rows.push({
         key: `held:${change.door.id}`,
         tone: "changed",
-        text: `${endpointName(change.door.from_location_id)} → ${endpointName(change.door.to_location_id)}`,
+        text: `${endpointName(change.door.from_location_id)} → ${endpointName(change.door.to_location_id, change.door.leads_out)}`,
         action: heldDoorReason(change.door),
         heldChip: true,
       });

@@ -256,7 +256,7 @@ export function usePlanCanvasTools(opts: PlanCanvasToolsOptions) {
     if (hover.target === "way") {
       const from = name(hover.way.from_location_id);
       const to = name(hover.way.to_location_id);
-      const joins = to === null ? `${from}, leading nowhere yet` : `${from} to ${to}`;
+      const joins = hover.way.leads_out ? `${from}, leading outside` : to === null ? `${from}, leading nowhere yet` : `${from} to ${to}`;
       return `${joins}. Click to switch door and arch, Alt-click to remove.`;
     }
     const rooms = roomsBeside(hover.segment);
