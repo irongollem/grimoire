@@ -21,7 +21,8 @@ export type ReadyFixAction =
   | { kind: "line-up" }
   | { kind: "place-door"; doorId: string }
   | { kind: "light" }
-  | { kind: "link" };
+  | { kind: "link" }
+  | { kind: "publish" };
 
 export interface ReadyFix {
   label: string;
@@ -31,7 +32,7 @@ export interface ReadyFix {
 }
 
 export interface ReadyRow {
-  id: "grid" | "walls" | "doors" | "light" | "fog" | "rooms";
+  id: "drawing" | "grid" | "walls" | "doors" | "light" | "fog" | "rooms";
   label: string;
   detail: string;
   status: ReadyStatus;
@@ -54,6 +55,8 @@ export interface PlayReadinessInput extends SiteReadinessInput {
   /** The Drawing's own light as the editor holds it right now. */
   darkness: DarknessLevel;
   hasDrawing: boolean;
+  /** Edits made to the Drawing since it was last published. */
+  editsSincePublish: number;
   doors: readonly ReadyDoor[];
   regions: readonly LocationMapRegion[];
 }
@@ -72,7 +75,7 @@ function doorName(door: ReadyDoor): string {
 
 export function playReadiness(input: PlayReadinessInput): ReadyRow[] {
   const readiness = siteReadiness(input);
-  const { live, darkness, hasDrawing, doors, regions } = input;
+  const { live, darkness, hasDrawing, editsSincePublish, doors, regions } = input;
   const cal = frameCalibration(input.location);
 
   const grid: ReadyRow = cal
@@ -90,6 +93,24 @@ export function playReadiness(input: PlayReadinessInput): ReadyRow[] {
         status: "gap",
         fixes: [{ label: "Line up the grid", action: { kind: "line-up" } }],
       };
+
+  // The table is drawn from what was published, never from the open editor. With no Drawing there is nothing to say.
+  const published = input.location.map_layer_url !== null;
+  const drawing: ReadyRow | null = !hasDrawing
+    ? null
+    : published && editsSincePublish === 0
+      ? { id: "drawing", label: "Drawing", detail: "Published: the table sees it as it is here", status: "ok", fixes: [] }
+      : {
+          id: "drawing",
+          label: "Drawing",
+          detail: published
+            ? "Changed since you published it: the table sees the older one"
+            : input.location.map_url !== null
+              ? "Not published yet: the table sees only the base image"
+              : "Not published yet: the table has no map to show",
+          status: "gap",
+          fixes: [{ label: "Publish", action: { kind: "publish" } }],
+        };
 
   const wallCount = live ? live.walls.length : 0;
   const walls: ReadyRow =
@@ -163,5 +184,5 @@ export function playReadiness(input: PlayReadinessInput): ReadyRow[] {
           fixes: [{ label: "Link", action: { kind: "link" } }],
         };
 
-  return [grid, walls, doorsRow, light, fog, rooms];
+  return [...(drawing ? [drawing] : []), grid, walls, doorsRow, light, fog, rooms];
 }

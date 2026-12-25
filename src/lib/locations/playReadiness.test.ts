@@ -23,7 +23,7 @@ function input(over: Partial<PlayReadinessInput> = {}): PlayReadinessInput {
   return {
     location: {
       map_url: "p.png", grid_calibration: { cells_per_image_width: 30, origin_x_pct: 0, origin_y_pct: 0 },
-      map_layer_url: null, map_layer_stand_url: null, map_layer_calibration: null, plan_size: null,
+      map_layer_url: "l.webp", map_layer_stand_url: null, map_layer_calibration: { cells_per_image_width: 30, origin_x_pct: 0, origin_y_pct: 0 }, plan_size: null,
     },
     spaces: [{ id: "crypt" }],
     regions: [region()],
@@ -31,6 +31,7 @@ function input(over: Partial<PlayReadinessInput> = {}): PlayReadinessInput {
     live: live(),
     darkness: "dim",
     hasDrawing: true,
+    editsSincePublish: 0,
     ...over,
   };
 }
@@ -54,7 +55,7 @@ describe("playReadiness", () => {
   });
 
   it("no grid offers Line up the grid; a grid says how wide it is and offers nothing", () => {
-    const none = row(playReadiness(input({ location: { ...input().location, grid_calibration: null, map_url: "p.png" } })), "grid");
+    const none = row(playReadiness(input({ location: { ...input().location, grid_calibration: null, map_layer_url: null, map_layer_calibration: null } })), "grid");
     expect(none.detail).toBe("No grid yet");
     expect(none.fixes.map((f) => f.action.kind)).toEqual(["line-up"]);
     const some = row(playReadiness(input()), "grid");
@@ -94,5 +95,21 @@ describe("playReadiness", () => {
     const rows = playReadiness(input({ darkness: "dark", live: live({ lights: [{ x: 0, y: 0, color: "#fff", bright: 4, dim: 8, phase: 0 }] }) }));
     expect(row(rows, "light").detail).toBe("Dark, with 1 light on the map");
     expect(row(rows, "light").fixes.map((f) => f.action.kind)).toEqual(["light"]);
+  });
+
+  it("a drawing the table cannot see yet is named first, with what the table shows instead, and offers Publish", () => {
+    const at = (over: Partial<PlayReadinessInput["location"]>, editsSincePublish = 0) =>
+      playReadiness(input({ location: { ...input().location, ...over }, editsSincePublish }))[0]!;
+    const never = at({ map_layer_url: null, map_url: null });
+    expect(never.detail).toBe("Not published yet: the table has no map to show");
+    expect(never.status).toBe("gap");
+    expect(never.fixes.map((f) => f.action.kind)).toEqual(["publish"]);
+    expect(at({ map_layer_url: null }).detail).toBe("Not published yet: the table sees only the base image");
+    expect(at({}, 2).detail).toBe("Changed since you published it: the table sees the older one");
+    expect(at({}).status).toBe("ok");
+  });
+
+  it("a place with only a base image has no drawing to publish", () => {
+    expect(row(playReadiness(input({ hasDrawing: false, location: { ...input().location, map_layer_url: null } })), "drawing")).toBeUndefined();
   });
 });

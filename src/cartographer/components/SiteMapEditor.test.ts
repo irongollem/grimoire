@@ -222,6 +222,13 @@ describe("SiteMapEditor", () => {
     expect(mocks.showSpaces).toHaveBeenCalledTimes(1);
   });
 
+  it("the ready check's Publish opens the publish review", async () => {
+    const w = mountEditor(place({ id: "ash", source_map_id: "m1" }));
+    w.findComponent({ name: "ReadyCheckSheet" }).vm.$emit("fix", { kind: "publish" });
+    await flushPromises();
+    expect(mocks.publishOpen.value).toBe(true);
+  });
+
   it("offers a Map menu only once a Drawing is saved: every entry works on that row", () => {
     expect(menuOf(mountEditor(place({ id: "ash" })))).toEqual([]);
     expect(menuOf(mountEditor(place({ id: "ash", source_map_id: "m1" })))).toEqual(["review", "download", "export-vtt", "delete"]);
