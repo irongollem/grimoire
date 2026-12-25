@@ -2,9 +2,9 @@
 -- Read-only: never edit, never apply. Change the schema with a migration, then regenerate.
 
 --
--- Name: get_player_slow_ground(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+-- Name: get_player_ground(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.get_player_slow_ground(p_map_location_id uuid, p_play_as_member_id uuid DEFAULT NULL::uuid) RETURNS text
+CREATE FUNCTION public.get_player_ground(p_map_location_id uuid, p_play_as_member_id uuid DEFAULT NULL::uuid) RETURNS TABLE(difficult text, impassable text)
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $_$
@@ -15,7 +15,7 @@ begin
   v_reader := private.reader_of(
     (select l.campaign_id from public.locations l where l.id = p_map_location_id),
     p_play_as_member_id);
-  return (
+  return query
     with place as (
       -- The admission get_player_visible_locations gives a map read by id: a member of the campaign, a shared map, and
       -- a place revealed to the reader or with a fight on it now.
@@ -45,14 +45,15 @@ begin
         join public.map_memory m on m.campaign_id = p.campaign_id and m.location_id = p.id
        cross join lateral string_to_table(nullif(m.seen, ''), ';') as s(cell)
     ),
-    slow as (
+    ground as (
       -- Terrain zones only: the cost is written on those, and a trap's or a trigger's square is the DM's secret. Whether
       -- the zone's outline is shown to players is not asked: that is off unless the DM turns it on, and mud the party
       -- looks at is mud. A DM hides a pit of quicksand as a hazard.
       select distinct
              case when c.cell ~ '^-?[0-9]+,-?[0-9]+$' then
                trim_scale(split_part(c.cell, ',', 1)::numeric - o.x)::text || ',' || trim_scale(split_part(c.cell, ',', 2)::numeric - o.y)::text
-             end as cell
+             end as cell,
+             (r.zone_payload ->> 'movement_cost')::numeric >= 3 as closed
         from origin o
         join public.location_map_regions r on r.site_location_id = o.id
        cross join lateral jsonb_array_elements_text(r.cells) as c(cell)
@@ -60,21 +61,22 @@ begin
          and r.zone_kind = 'terrain'
          and case when jsonb_typeof(r.zone_payload -> 'movement_cost') = 'number' then (r.zone_payload ->> 'movement_cost')::numeric > 1 else false end
     )
-    select coalesce(string_agg(slow.cell, ';' order by slow.cell), '')
-      from slow
-      join seen on seen.cell = slow.cell
-  );
+    -- A square in a zone of each kind is told as both; nobody walks there either way.
+    select coalesce(string_agg(g.cell, ';' order by g.cell) filter (where not g.closed), ''),
+           coalesce(string_agg(g.cell, ';' order by g.cell) filter (where g.closed), '')
+      from ground g
+      join seen on seen.cell = g.cell;
 end;
 $_$;
 
 --
--- Name: FUNCTION get_player_slow_ground(p_map_location_id uuid, p_play_as_member_id uuid); Type: COMMENT; Schema: public; Owner: -
+-- Name: FUNCTION get_player_ground(p_map_location_id uuid, p_play_as_member_id uuid); Type: COMMENT; Schema: public; Owner: -
 --
-COMMENT ON FUNCTION public.get_player_slow_ground(p_map_location_id uuid, p_play_as_member_id uuid) IS 'The difficult squares of one map that the party has seen (#1480), as "x,y;x,y" in the map picture''s grid cells, the form of map_memory.seen. Empty for anyone the map is not shown to, and never a word about slow ground still under fog.';
+COMMENT ON FUNCTION public.get_player_ground(p_map_location_id uuid, p_play_as_member_id uuid) IS 'The difficult (#1480) and impassable (#1482) squares of one map that the party has seen, each as "x,y;x,y" in the map picture''s grid cells, the form of map_memory.seen. Always one row; both empty for anyone the map is not shown to, and never a word about ground still under fog.';
 
 --
--- Name: FUNCTION get_player_slow_ground(p_map_location_id uuid, p_play_as_member_id uuid); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION get_player_ground(p_map_location_id uuid, p_play_as_member_id uuid); Type: ACL; Schema: public; Owner: -
 --
-REVOKE ALL ON FUNCTION public.get_player_slow_ground(p_map_location_id uuid, p_play_as_member_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.get_player_slow_ground(p_map_location_id uuid, p_play_as_member_id uuid) TO authenticated;
-GRANT ALL ON FUNCTION public.get_player_slow_ground(p_map_location_id uuid, p_play_as_member_id uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.get_player_ground(p_map_location_id uuid, p_play_as_member_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.get_player_ground(p_map_location_id uuid, p_play_as_member_id uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.get_player_ground(p_map_location_id uuid, p_play_as_member_id uuid) TO service_role;

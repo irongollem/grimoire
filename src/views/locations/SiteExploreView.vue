@@ -62,6 +62,7 @@
         :surface="surface"
         :tokens="tokens"
         :rooms="roomLabels"
+        :impassable="zoneGround.impassable"
         :fog-mask="fogMask"
         :fog-seen="sight"
         :door-states="doorStates"
@@ -187,7 +188,7 @@ import type { ExploreCell } from "@/rules/explore/explorePositions";
 import { buildMapStack, hasAnyMapLayer } from "@/lib/locations/mapStack";
 import { placeRoute } from "@/lib/locations/placeRoute";
 import { buildDmFogPlan } from "@/lib/locations/siteFog";
-import { entranceBattleCells, roomBattleCells, seatPartyOutside, seedPartyPositions } from "@/lib/locations/exploreSeating";
+import { entranceBattleCells, roomBattleCells, seatPartyOutside, seedPartyPositions, standableCells } from "@/lib/locations/exploreSeating";
 import { doorSegment } from "@/lib/locations/doors";
 import { partyRoomInSite, siteReachability } from "@/lib/locations/siteRun";
 import { bindableSpaces, isInteriorType, isSiteType } from "@/lib/locations/tiers";
@@ -226,7 +227,7 @@ const pinnableChildren = computed<Location[]>(() => (children.value ?? []).filte
 const { stateOf } = useLocationStateForRooms(roomIds);
 const isExplored = (roomId: string) => stateOf(roomId, "explored")?.value === true;
 
-const { surface, regions: regionRows } = useLocationBattleSurface(siteId);
+const { surface, zoneGround, regions: regionRows } = useLocationBattleSurface(siteId);
 // The picture's shape is how the fight server knows where the map ends (#1202); the DM opening the map records it.
 useHealPictureShape({ place: () => surface.value?.mapLocation, enabled: () => auth.isDM });
 const regions = computed(() => regionRows.value ?? []);
@@ -246,6 +247,8 @@ const { moveParty } = useMoveParty();
 // ── Where each character stands on the grid ─────────────────────────────────
 const { data: party } = useActiveParty();
 const roomCells = computed(() => (surface.value ? roomBattleCells(regions.value, surface.value.calibration) : null));
+/** Where in each room somebody can be stood. */
+const seatCells = computed(() => (roomCells.value ? standableCells(roomCells.value, zoneGround.value.impassable) : null));
 const roomIndex = computed(() => (surface.value ? roomCellIndex(regions.value, surface.value.calibration) : new Map()));
 const sizeOf = usePartyTokenSizes(party);
 const frame = ref<ExploreFrame | null>(null);
@@ -255,7 +258,7 @@ const partyWithHp = computed(() => party.value?.map((m) => ({ ...m, current_hp: 
 const { tokens, place, seatAt } = useExploreParty({
   siteId,
   members: () => (surface.value ? partyWithHp.value : undefined),
-  roomCells,
+  roomCells: seatCells,
   roomOrder: roomIds,
   partyRoomId: currentRoomId,
   // An Entrance zone is where the party walks in (#1125): an unplaced party is seated there first.
@@ -328,9 +331,9 @@ const usedDoorId = ref<string | null>(null);
 
 function followParty(at: string, leftRoomId: string | null) {
   const cells = roomCells.value;
-  if (!cells || !party.value) return;
+  if (!cells || !seatCells.value || !party.value) return;
   if (cells.has(at)) {
-    place(seedPartyPositions(party.value, cells, roomIds.value, at));
+    place(seedPartyPositions(party.value, seatCells.value, roomIds.value, at));
     return;
   }
   if (at !== siteId.value || !leftRoomId || !frame.value || !surface.value || !lead.value) return;
@@ -343,7 +346,7 @@ function followParty(at: string, leftRoomId: string | null) {
   const near = line
     ? { x: (line[0][0] + line[1][0]) / 2 - (origin_cell_x ?? 0), y: (line[0][1] + line[1][1]) / 2 - (origin_cell_y ?? 0) }
     : lead.value.position;
-  place(seatPartyOutside({ members: party.value, roomCells: cells, near, frame: frame.value, sizeOf }));
+  place(seatPartyOutside({ members: party.value, roomCells: cells, near, frame: frame.value, sizeOf, impassable: zoneGround.value.impassable }));
 }
 
 watch(

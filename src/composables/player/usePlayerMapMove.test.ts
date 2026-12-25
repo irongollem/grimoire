@@ -30,7 +30,7 @@ const drawing = (walls: MapLive["walls"]): MapLive => ({
 // A wall down x=3 from the top to y=4, between the player at (1,1) and (5,1).
 const WALLED = drawing([{ id: "w", a: [3, 0], b: [3, 4] }]);
 
-function setup(map: MapLive | null = WALLED, others: RunCombatant[] = [], slow: string[] = []) {
+function setup(map: MapLive | null = WALLED, others: RunCombatant[] = [], difficult: string[] = [], impassable: string[] = []) {
   const me = token("p-1", 1, 1, { type: "player", faction_id: "players" });
   live.state.value = { id: "state", current_round: 1, combatants_live: [me, ...others] };
   const move = effectScope().run(() =>
@@ -39,7 +39,7 @@ function setup(map: MapLive | null = WALLED, others: RunCombatant[] = [], slow: 
       doorStates: [],
       grid: { cols: 10, rows: 10 },
       seen: () => [me, ...others],
-      slow: new Set(slow),
+      zones: { difficult: new Set(difficult), impassable: new Set(impassable) },
     }),
   );
   if (!move) throw new Error("no scope");
@@ -125,6 +125,22 @@ describe("usePlayerMapMove", () => {
     const m = setup(null, [], ["2,1"]);
     m.target.value = { x: 4.5, y: 1.5 };
     expect(m.pending.value?.walk?.plan.feet).toBe(20);
+  });
+
+  // #1482: on a map with nothing drawn, impassable ground alone must still bend the way and offer going straight.
+  it("goes round impassable ground on a picture nobody drew on", () => {
+    const m = setup(null, [], [], ["3,0", "3,1", "3,2"]);
+    m.target.value = { x: 5.5, y: 1.5 };
+    expect(m.pending.value?.walk).toBeTruthy();
+    expect(m.pending.value?.walk?.line.steps).not.toContainEqual({ x: 3, y: 1 });
+    expect(m.pending.value?.straight?.plan.feet).toBe(20);
+  });
+
+  it("finds no way on foot onto impassable ground, only straight there", () => {
+    const m = setup(null, [], [], ["3,1"]);
+    m.target.value = { x: 3.5, y: 1.5 };
+    expect(m.pending.value?.walk).toBeNull();
+    expect(m.pending.value?.straight?.plan.feet).toBe(10);
   });
 
   it.each<[string, Partial<RunCombatant>]>([

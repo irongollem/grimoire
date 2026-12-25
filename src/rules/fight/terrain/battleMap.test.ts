@@ -118,6 +118,15 @@ describe("a fight's battle map", () => {
     expect([...(map?.difficult ?? [])]).toEqual(["3,1"]);
   });
 
+  it("impassable ground is closed to a walk and open to sight (#1482)", () => {
+    // Bugs it fails on: pricing it as difficult ground, or making a chasm block sight and give cover like a wall.
+    const map = fightMapOf({ encounterLocation: site, parent: null, regions: [zone(["5,1"], 3)], doorStates: noDoors, seen: NOTHING_SEEN });
+    if (map === null) throw new Error("expected a map");
+    expect([...(reachTerrainOf(map).impassable ?? [])]).toEqual(["3,1"]);
+    expect(map.difficult.size).toBe(0);
+    expect([...map.occluders.solid]).toEqual(["9,9"]);
+  });
+
   it("solid rock and the calibration come from the map place", () => {
     const map = fightMapOf({ encounterLocation: site, parent: null, regions: [], doorStates: noDoors, seen: NOTHING_SEEN });
     expect([...(map?.solid ?? [])]).toEqual(["9,9"]);

@@ -1,14 +1,14 @@
-// The battle map of a fight as the rules see it: which walls and closed doors block, which squares are solid rock,
+// The battle map of a fight as the rules see it: which walls and closed doors block, which squares nobody walks into,
 // which are difficult ground. Pure and edge-importable (relative `.ts` imports only).
 //
-// It is assembled by the very functions the Play screen uses (`resolveBattleSurface` for which map, `terrainZonesOf`
+// It is assembled by the very functions the Play screen uses (`resolveBattleSurface` for which map, `zoneGroundOf`
 // for which zones, `occludersOf` for walls and doors), so a fight in a room on the server sees exactly the walls,
-// doors and difficult squares the DM's screen does. Nothing here is a second reading of the map.
+// doors and ground the DM's screen does. Nothing here is a second reading of the map.
 
 import { gridFromRatio } from "../../../lib/battlemap/imageGrid.ts";
 import { NO_OCCLUDERS, occludersOf, type Occluders } from "../../../lib/battlemap/occlusion.ts";
 import { resolveBattleSurface, type PlanRegion, type SurfaceLocation } from "../../../lib/battlemap/roomBridge.ts";
-import { terrainZonesOf } from "../../../lib/battlemap/terrainZones.ts";
+import { zoneGroundOf } from "../../../lib/battlemap/terrainZones.ts";
 import { edgeExits, entranceExits, type ExitRegion, type MapExit } from "../../../lib/battlemap/mapExits.ts";
 import type { GridCalibration } from "../../../types/location.types.ts";
 import type { MapLive, MapLiveDoorState } from "../../../types/mapLive.types.ts";
@@ -38,8 +38,10 @@ export interface FightMap {
   mapLocationId: string;
   /** Walls and the doors that are not open, plus solid cells, in image cells. */
   occluders: Occluders;
-  /** Cells (`"x,y"`, image cells) with a movement cost above 1, from the zones the fight crosses. */
+  /** Difficult cells (`"x,y"`, image cells), from the zones the fight crosses. */
   difficult: ReadonlySet<string>;
+  /** Cells nobody walks onto, from the zones of the whole map (#1482). They stop no sight. */
+  impassable: ReadonlySet<string>;
   /** Solid rock cells (`"x,y"`). */
   solid: ReadonlySet<string>;
   calibration: GridCalibration;
@@ -52,7 +54,7 @@ export interface FightMap {
   rowsKnown: boolean;
   /**
    * The ways off the map (#1203), in battle cells: every Entrance zone square of the map's place, plus, for open
-   * country (a `wilds`), every cell on the border of the bounds. Solid rock and cells outside the bounds are not
+   * country (a `wilds`), every cell on the border of the bounds. Solid rock, impassable ground and cells outside the bounds are not
    * exits. Empty for a map with neither (a sealed dungeon level): a creature there has no way off.
    */
   exits: readonly MapExit[];
@@ -73,13 +75,13 @@ function standable(cells: number): number {
  *
  * When it does not (a map nobody has opened since the shape was recorded), the rows are the ones KNOWN to be on the
  * map and nothing more: the deepest of the cells the party has seen, the walls and doors, the solid cells and the
- * difficult cells (the creatures' own are added by `reachTerrainOf`). That is deliberately conservative: a creature
+ * difficult and impassable cells (the creatures' own are added by `reachTerrainOf`). That is deliberately conservative: a creature
  * may be offered less room than the picture has, never a square off it. It heals when the DM next opens the map,
  * which writes the shape.
  */
 function boundsOf(
   calibration: GridCalibration,
-  known: { seen: ReadonlySet<string>; solid: ReadonlySet<string>; difficult: ReadonlySet<string>; entrances: ReadonlySet<string>; live: MapLive | null },
+  known: { seen: ReadonlySet<string>; solid: ReadonlySet<string>; difficult: ReadonlySet<string>; impassable: ReadonlySet<string>; entrances: ReadonlySet<string>; live: MapLive | null },
 ): { bounds: ReachBounds; rowsKnown: boolean } {
   const maxX = standable(calibration.cells_per_image_width) - 1;
   const ratio = calibration.image_height_over_width;
@@ -88,7 +90,7 @@ function boundsOf(
   }
   let maxY = -1;
   const ofKey = (key: string) => Number(key.slice(key.indexOf(",") + 1));
-  for (const set of [known.seen, known.solid, known.difficult, known.entrances]) for (const key of set) maxY = Math.max(maxY, ofKey(key));
+  for (const set of [known.seen, known.solid, known.difficult, known.impassable, known.entrances]) for (const key of set) maxY = Math.max(maxY, ofKey(key));
   // A point on a line between two rows proves the row above it; a point inside a row proves that row.
   const ofPoint = (y: number) => Math.ceil(y) - 1;
   for (const w of [...(known.live?.walls ?? []), ...(known.live?.barriers ?? [])]) maxY = Math.max(maxY, ofPoint(w.a[1]), ofPoint(w.b[1]));
@@ -117,22 +119,23 @@ export function fightMapOf(input: FightMapInput): FightMap | null {
   // nothing the rules move walks out onto the dark a building is drawn on.
   const bare = drawn.blocking.length === 0 && drawn.solid.size === 0;
   const occluders = bare && input.voidCells !== undefined && input.voidCells.size > 0 ? { ...drawn, solid: input.voidCells } : drawn;
-  const difficult = new Set(terrainZonesOf(input.regions, surface).flatMap((z) => z.battleCells));
+  const { difficult, impassable } = zoneGroundOf(input.regions, surface);
   // An Entrance zone is on the map by definition, so it proves the rows it lies on when the picture's height is unknown.
   const entrances = entranceExits(input.regions, surface.calibration);
   const { bounds, rowsKnown } = boundsOf(surface.calibration, {
-    seen: input.seen, solid: occluders.solid, difficult, entrances: new Set(entrances.map((e) => e.cell)), live: surface.live,
+    seen: input.seen, solid: occluders.solid, difficult, impassable, entrances: new Set(entrances.map((e) => e.cell)), live: surface.live,
   });
   const openCountry = surface.mapLocation.location_type === "wilds";
   const inside = (cell: string) => {
     const [x, y] = cell.split(",").map(Number);
     return x >= bounds.minX && x <= bounds.maxX && y >= bounds.minY && y <= bounds.maxY;
   };
-  const exits = [...entrances, ...(openCountry ? edgeExits(bounds, rowsKnown) : [])].filter((e) => inside(e.cell) && !occluders.solid.has(e.cell));
+  const exits = [...entrances, ...(openCountry ? edgeExits(bounds, rowsKnown) : [])].filter((e) => inside(e.cell) && !occluders.solid.has(e.cell) && !impassable.has(e.cell));
   return {
     mapLocationId: surface.mapLocation.id,
     occluders,
     difficult,
+    impassable,
     solid: occluders.solid,
     calibration: surface.calibration,
     bounds,
@@ -151,5 +154,5 @@ export function reachTerrainOf(map: FightMap, standing: readonly { anchor: Cell;
     const deepest = Math.max(bounds.maxY, ...standing.flatMap((s) => coverCells(s.anchor, s.footprint).map((c) => c.y)));
     bounds = { ...bounds, maxY: deepest };
   }
-  return { difficult: map.difficult, blocking: map.occluders.blocking, solid: map.solid, bounds };
+  return { difficult: map.difficult, impassable: map.impassable, blocking: map.occluders.blocking, solid: map.solid, bounds };
 }

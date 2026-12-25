@@ -83,6 +83,7 @@ function mountMap(groupIds: string[], selectedId: string, tokens: RunCombatant[]
       tokens,
       rooms: [],
       enteringCells: [],
+      impassable: new Set<string>(),
       selectedId,
       groupIds,
     },
@@ -101,7 +102,7 @@ describe("ExploreMap", () => {
   it("keeps an AI-table player's marks off the live table, and opens it for the Map Table", () => {
     useCampaignStore().activeCampaign = { id: "camp-1" } as Campaign;
     mount(ExploreMap, {
-      props: { surface, tokens: [], rooms: [], enteringCells: [], asPlayer: true },
+      props: { surface, tokens: [], rooms: [], enteringCells: [], impassable: new Set<string>(), asPlayer: true },
       global: { stubs: { BattleMapStack: true, PlayMovePath: true, ExploreRoomLayer: true, BattleMapTokenLayer: TokenLayerStub } },
     });
     expect(toValue(table.campaignId as MaybeRefOrGetter<string | null>)).toBeNull();
@@ -239,13 +240,23 @@ describe("ExploreMap", () => {
     const fence = Array.from({ length: 30 }, (_, y) => ({ id: `3,${y}:W`, a: [3, y], b: [3, y + 1] }));
     const live = { walls: [], barriers: fence, doors: [], solid: [], lights: [], darkness: "daylight" };
     const w = mount(ExploreMap, {
-      props: { surface: { ...surface, live } as unknown as BattleSurface, tokens: [hero("a", 2, 2)], rooms: [], enteringCells: [], asPlayer: true },
+      props: { surface: { ...surface, live } as unknown as BattleSurface, tokens: [hero("a", 2, 2)], rooms: [], enteringCells: [], impassable: new Set<string>(), asPlayer: true },
       global: { stubs: { BattleMapStack: true, PlayMovePath: true, ExploreRoomLayer: true, BattleMapTokenLayer: TokenLayerStub } },
     });
     dragToken("p-a", { x: 5, y: 2 });
     expect(w.emitted("move")).toBeUndefined();
     dragToken("p-a", { x: 1, y: 2 });
     expect(w.emitted("move")).toEqual([[{ a: { x: 1, y: 2 } }]]);
+  });
+
+  // #1482: impassable ground stops a player's own walk; the Dungeon Master is never refused.
+  it.each([[true, undefined], [false, [[{ a: { x: 3, y: 2 } }]]]])("a walk onto impassable ground, as player %s", (asPlayer, moved) => {
+    const w = mount(ExploreMap, {
+      props: { surface, tokens: [hero("a", 2, 2)], rooms: [], enteringCells: [], asPlayer, impassable: new Set(["3,2"]) },
+      global: { stubs: { BattleMapStack: true, PlayMovePath: true, ExploreRoomLayer: true, BattleMapTokenLayer: TokenLayerStub } },
+    });
+    dragToken("p-a", { x: 3, y: 2 });
+    expect(w.emitted("move")).toEqual(moved);
   });
 
   // The Hollow Clearing bug: unplaced tokens went to the token layer, which stacks them in a strip along row 0.

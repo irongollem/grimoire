@@ -144,20 +144,25 @@ describe("speed", () => {
 
 describe("the label on a path", () => {
   it("names a Dash and what made the path dear", () => {
-    const plan = { feet: 40, difficult: true, squeezing: false };
+    const plan = { feet: 40, difficult: true, impassable: false, squeezing: false };
     expect(moveLabel(plan, 0, 30)).toBe("40 ft · a Dash · difficult terrain");
   });
 
   it("says 'squeezing' for a squeeze and nothing about speed when none is known", () => {
-    expect(moveLabel({ feet: 10, difficult: false, squeezing: true }, 0, null)).toBe("10 ft · squeezing");
+    expect(moveLabel({ feet: 10, difficult: false, impassable: false, squeezing: true }, 0, null)).toBe("10 ft · squeezing");
   });
 
   it("a path past twice the speed says so", () => {
-    expect(moveLabel({ feet: 65, difficult: false, squeezing: false }, 0, 30)).toBe("65 ft · past a Dash");
+    expect(moveLabel({ feet: 65, difficult: false, impassable: false, squeezing: false }, 0, 30)).toBe("65 ft · past a Dash");
   });
 
   it("a Dash counts the feet already moved this turn, but the label shows only this path", () => {
-    expect(moveLabel({ feet: 15, difficult: false, squeezing: false }, 20, 30)).toBe("15 ft · a Dash");
+    expect(moveLabel({ feet: 15, difficult: false, impassable: false, squeezing: false }, 20, 30)).toBe("15 ft · a Dash");
+  });
+
+  it("names impassable ground crossed, and charges a plain square for it", () => {
+    const plan = planMove({ from: { x: 0, y: 0 }, to: { x: 2, y: 0 }, footprint: 1, terrain: { difficult: new Set(), impassable: new Set(["1,0"]), walls: [] } });
+    expect(moveLabel(plan, 0, 30)).toBe("10 ft · impassable ground");
   });
 });
 

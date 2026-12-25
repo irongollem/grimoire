@@ -192,6 +192,7 @@ const {
   doorStates = NO_DOOR_STATES,
   asPlayer = false,
   onlookers = [],
+  impassable,
 } = defineProps<{
   surface: BattleSurface;
   tokens: RunCombatant[];
@@ -215,6 +216,8 @@ const {
   asPlayer?: boolean;
   /** People at the place, drawn where they stand and never selected or moved (the AI table's onlookers, 2 Dec 2026). */
   onlookers?: RunCombatant[];
+  /** Squares a zone closes to a walk (#1482): a player's own way goes round them, the DM's move only says so. */
+  impassable: ReadonlySet<string>;
 }>();
 
 const emit = defineEmits<{
@@ -292,6 +295,7 @@ const mapState: MoveMapState = {
   // Walls stop a path as they do in a fight; a door stands as the map holds it (drawn, or as the DM left it).
   moveTerrain: computed(() => ({
     difficult: new Set<string>(),
+    impassable,
     walls: surface.live ? occludersOf(surface.live, doorStates).blocking : [],
   })),
   moveCombatant: (instanceId, position) => {
@@ -368,6 +372,7 @@ const playerReach = computed(() => {
     ground: {
       occluders: surface.live ? occludersOf(surface.live, doorStates) : null,
       bounds: gridBounds({ cols, rows }),
+      impassable,
       pictureVoid: () => pictureVoid.value,
     },
     ruleset: DEFAULT_RULESET,

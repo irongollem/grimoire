@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { stage } from "@/mapwright/lib/hash";
 import { spied, viewAt } from "@/mapwright/lib/ink/land/landDrawKit";
 import { CANVAS_UNIT, fieldOf, spotsOf, tierAt, type LevelRule } from "@/mapwright/lib/ink/land/landStampKit";
@@ -9,6 +9,10 @@ const RULE: LevelRule = { cell: 25 * CANVAS_UNIT, levels: 6, minU: 14, fullU: 26
 const at = (cx: number, cy: number, width: number) => spied({ view: viewAt(cx, cy, width) }).draw;
 const keyOf = (s: { x: number; y: number; level: number }) => `${s.level}:${s.x}:${s.y}`;
 
+// The first view grows the land every later one reads: setup, with its own time, or a busy machine times out whichever
+// test happens to run first.
+beforeAll(() => void at(0, 0, 400_000), 60_000);
+
 describe("the spots a view's stamps stand at", () => {
   it("do not move when the view pans, by a cell or by a little", () => {
     // Bug: a cell index counted from the view's own corner, so a pan reshuffles every mountain and tree.
@@ -18,7 +22,7 @@ describe("the spots a view's stamps stand at", () => {
       const b = new Set(spotsOf(at(shift, shift / 2, 400_000), RULE, ST, 0).map(keyOf));
       const shared = a.filter((s) => Math.abs(s.x - shift) < 150_000 && Math.abs(s.y - shift / 2) < 100_000);
       expect(shared.length).toBeGreaterThan(30);
-      for (const s of shared) expect(b.has(keyOf(s))).toBe(true);
+      expect(shared.filter((s) => !b.has(keyOf(s)))).toEqual([]);
     }
   });
 
@@ -28,7 +32,7 @@ describe("the spots a view's stamps stand at", () => {
     const near = spotsOf(at(0, 0, 300_000), RULE, ST, 0);
     const wideOne = new Set(wide.filter((s) => s.level === 0).map(keyOf));
     expect(wideOne.size).toBeGreaterThan(100);
-    for (const s of near.filter((o) => o.level === 0)) expect(wideOne.has(keyOf(s))).toBe(true);
+    expect(near.filter((s) => s.level === 0 && !wideOne.has(keyOf(s)))).toEqual([]);
     expect(wide.some((s) => s.level === 1)).toBe(false);
     expect(near.some((s) => s.level === 1)).toBe(true);
   });

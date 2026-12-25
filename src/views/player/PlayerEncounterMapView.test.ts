@@ -127,10 +127,10 @@ vi.mock("@/composables/locations/useMapMemory", async () => {
     },
   };
 });
-vi.mock("@/composables/locations/usePlayerSlowGround", async () => {
+vi.mock("@/composables/locations/usePlayerGround", async () => {
   const { computed } = await import("vue");
   return {
-    usePlayerSlowGround: (place: () => string | null) => computed(() => (place() === "loc-1" ? sightMock.slow : new Set<string>())),
+    usePlayerGround: (place: () => string | null) => computed(() => ({ difficult: place() === "loc-1" ? sightMock.slow : new Set<string>(), impassable: new Set<string>() })),
   };
 });
 vi.mock("@/composables/party/useParty", async () => {

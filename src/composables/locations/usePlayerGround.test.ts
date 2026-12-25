@@ -10,30 +10,33 @@ vi.mock("@/aiTable/public/table", () => ({
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/supabase", () => ({ supabase: { rpc } }));
 
-import { usePlayerSlowGround } from "./usePlayerSlowGround";
+import { usePlayerGround } from "./usePlayerGround";
+
+const answer = (result: unknown) => ({ single: async () => result });
 
 async function read(place: string | null) {
-  let slow!: ReturnType<typeof usePlayerSlowGround>;
+  let ground!: ReturnType<typeof usePlayerGround>;
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   mount(
-    defineComponent({ setup() { slow = usePlayerSlowGround(() => place); return () => null; } }),
+    defineComponent({ setup() { ground = usePlayerGround(() => place); return () => null; } }),
     { global: { plugins: [[VueQueryPlugin, { queryClient }]] } },
   );
   await flushPromises();
-  return { slow, queryClient };
+  return { ground, queryClient };
 }
 
-describe("usePlayerSlowGround", () => {
+describe("usePlayerGround", () => {
   it("reads the squares as the character the DM plays", async () => {
     playingAsMemberId.value = "ada";
-    rpc.mockImplementation(async (_name: string, args: { p_play_as_member_id?: string }) => ({ data: args.p_play_as_member_id === "ada" ? "1,1;-2,3" : "", error: null }));
-    const { slow } = await read("cave");
-    expect([...slow.value]).toEqual(["1,1", "-2,3"]);
+    rpc.mockImplementation((_name: string, args: { p_play_as_member_id?: string }) =>
+      answer({ data: args.p_play_as_member_id === "ada" ? { difficult: "1,1;-2,3", impassable: "4,4" } : { difficult: "", impassable: "" }, error: null }));
+    const { ground } = await read("cave");
+    expect(ground.value).toEqual({ difficult: new Set(["1,1", "-2,3"]), impassable: new Set(["4,4"]) });
     playingAsMemberId.value = null;
   });
 
-  it("a failed read is an error, not a map without slow ground", async () => {
-    rpc.mockResolvedValue({ data: null, error: new Error("offline") });
+  it("a failed read is an error, not a map with open ground everywhere", async () => {
+    rpc.mockReturnValue(answer({ data: null, error: new Error("offline") }));
     const { queryClient } = await read("cave");
     expect(queryClient.getQueryCache().getAll()[0].state.status).toBe("error");
   });

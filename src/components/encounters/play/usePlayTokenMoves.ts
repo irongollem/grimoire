@@ -206,7 +206,7 @@ export function usePlayTokenMoves(input: {
         return c ? [lineOf(c, m.plan)] : [];
       });
       const lead = lines.find((l) => l.id === leader.instance_id);
-      return { lines, text: `${movers.length} tokens · ${g.feet} ft each`, state: lead?.states[lead.states.length - 1] ?? "within", labelAt };
+      return { lines, text: `${movers.length} tokens · ${g.feet} ft each${g.moves.some((m) => m.plan.impassable) ? " · impassable ground" : ""}`, state: lead?.states[lead.states.length - 1] ?? "within", labelAt };
     }
     const landing = landingFor(leader, target);
     const plan = planFor(leader, landing, waypoints.value);

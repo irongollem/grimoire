@@ -87,7 +87,7 @@ export function moveTo(input: {
 
 /** What the player's own map knows about the ground and who stands on it (#1479). */
 export interface OwnGround {
-  /** Something that stops a step is drawn. A map with nothing drawn has no way round, only feet to count. */
+  /** Something that stops a step is drawn, or the party knows of impassable ground. A map with neither has no way round, only feet to count. */
   drawn: boolean;
   terrain: ReachInput["terrain"];
   mover: ReachInput["mover"];

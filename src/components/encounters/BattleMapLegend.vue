@@ -18,7 +18,7 @@
     </span>
     <span v-for="zone in zones" :key="zone.region.id" class="legend-item">
       <span class="legend-swatch legend-swatch--square" :style="{ background: ZONE_COLOR }" />
-      {{ zone.region.label ?? "Difficult terrain" }}: difficult terrain, from the zone you traced
+      {{ zoneText(zone.region) }}, from the zone you traced
     </span>
   </div>
 </template>
@@ -39,15 +39,22 @@
  */
 import { DEFAULT_TOKEN_RING_COLOR } from "@/lib/tokenRenderer";
 import { DEFAULT_FACTIONS } from "@/types/encounter.types";
+import { isImpassable } from "@/lib/battlemap/terrainZones";
 import type { LocationMapRegion } from "@/types/locationMapRegion.types";
 
 defineProps<{
-  /** Difficult-terrain zones inside the focus room — one legend row each,
+  /** Difficult and impassable zones inside the focus room — one legend row each,
    *  named for the zone (frame 13's "Ash-fall" is one such zone's `label`,
    *  not a fixed caption). Empty when there is no focus room, or none of its
-   *  zones are difficult terrain. */
+   *  zones cost a walk anything. */
   zones: { region: LocationMapRegion; battleCells: string[] }[];
 }>();
+
+/** "Lava: impassable ground". A zone with no name of its own says what it is, once. */
+function zoneText(region: LocationMapRegion): string {
+  const kind = isImpassable(region) ? "impassable ground" : "difficult terrain";
+  return region.label ? `${region.label}: ${kind}` : `${kind.charAt(0).toUpperCase()}${kind.slice(1)}`;
+}
 
 const PARTY_COLOR = DEFAULT_TOKEN_RING_COLOR;
 const HOSTILE_COLOR = DEFAULT_FACTIONS.find((f) => f.id === "enemy")?.color ?? "#6B1C1C";

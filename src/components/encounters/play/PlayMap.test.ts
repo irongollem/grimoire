@@ -10,6 +10,7 @@ vi.mock("@/composables/encounters/useFlanking", async () => (await import("@/tes
 vi.mock("@/composables/party/useCarryBurden", async () => (await import("@/test/optionalRulesFake")).carryBurdenFake());
 const s = vi.hoisted(() => ({
   doorAt: null as string | null,
+  moveTerrain: null as unknown as { value: { difficult: Set<string>; impassable?: Set<string>; walls: [] } },
   paintFog: vi.fn(),
   toggleDoorAt: vi.fn(),
   toggleDarknessAt: vi.fn(),
@@ -52,11 +53,12 @@ vi.mock("./usePlayMapState", async () => {
   const lurker = { ...combatant, instance_id: "c", name: "Lurk", position: { x: 8, y: 8 } } satisfies RunCombatant;
   const placed = r<RunCombatant[]>([combatant, buddy, lurker]);
   s.placed = placed;
+  s.moveTerrain = r({ difficult: new Set<string>(), walls: [] });
   return {
     usePlayMapState: () => ({
       surface, location: r({ id: "l1" }), focusRoom: r(null), terrainZones: r([]), isLive: r(true), following: r(false),
       combatants: r([combatant, buddy, lurker]), round: r(1), placed, unplaced, fightKey, placeAll: s.placeAll, rooms: r([]), scatterInRoom: vi.fn(), activeInstanceId: active,
-      moveTerrain: r({ difficult: new Set<string>(), walls: [] }),
+      moveTerrain: s.moveTerrain,
       factions: r([]), monsters: r([]), moveCombatant: s.moveCombatant, memory: r(new Set<string>(s.memory)), sight: r(new Set<string>(s.sight)), viewers: r([]), paintFog: s.paintFog,
       revealAll: vi.fn(), hideAll: vi.fn(), revealRoomAt: s.revealRoomAt, darknessZones: r([]), toggleDarknessAt: s.toggleDarknessAt, doorStates: r([]),
       doorIdAt: () => s.doorAt, toggleDoorAt: s.toggleDoorAt, loadingState: r(null),
@@ -460,6 +462,11 @@ describe("PlayMap", () => {
     group.find("[data-testid=play-map-host]").element.dispatchEvent(new MouseEvent("pointermove", { clientX: 55, clientY: 35, bubbles: true }));
     await group.vm.$nextTick();
     expect(group.find("[data-testid=play-move-label]").text()).toBe("2 tokens · 20 ft each");
+
+    s.moveTerrain.value = { difficult: new Set(), impassable: new Set(["5,3"]), walls: [] };
+    await group.vm.$nextTick();
+    expect(group.find("[data-testid=play-move-label]").text()).toBe("2 tokens · 20 ft each · impassable ground");
+    s.moveTerrain.value = { difficult: new Set(), walls: [] };
   });
 
   it("a token being dragged shows its path from the layer's preview, and none once it is dropped", async () => {

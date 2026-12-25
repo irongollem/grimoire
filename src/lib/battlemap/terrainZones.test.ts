@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LocationMapRegion } from "@/types/locationMapRegion.types";
-import { terrainZonesOf } from "./terrainZones";
+import { terrainZonesOf, zoneGroundOf } from "./terrainZones";
 
 function zone(id: string, cells: string[], cost: number | undefined, role: "zone" | "space" = "zone"): LocationMapRegion {
   return { id, region_role: role, cells, zone_payload: { movement_cost: cost } } as unknown as LocationMapRegion;
@@ -30,5 +30,27 @@ describe("terrainZonesOf", () => {
 
   it("no surface, no zones", () => {
     expect(terrainZonesOf(all, null)).toEqual([]);
+  });
+});
+
+// #1482: Impassable was priced as difficult ground, so everything walked through it at double cost.
+describe("zoneGroundOf", () => {
+  const rubble = zone("rubble", ["5,1"], 2);
+  const chasm = zone("chasm", ["6,1"], 3);
+  const farChasm = zone("far", ["12,12"], 3);
+
+  it("closes impassable squares instead of pricing them", () => {
+    const ground = zoneGroundOf([rubble, chasm], { focusCells: [], calibration });
+    expect([...ground.difficult]).toEqual(["3,1"]);
+    expect([...ground.impassable]).toEqual(["4,1"]);
+  });
+
+  it("a room fight still knows a chasm outside the room", () => {
+    const ground = zoneGroundOf([rubble, farChasm], { focusCells: ["3,1"], calibration });
+    expect([...ground.impassable]).toEqual(["10,12"]);
+  });
+
+  it("no surface closes nothing", () => {
+    expect(zoneGroundOf([chasm], null)).toEqual({ difficult: new Set(), impassable: new Set() });
   });
 });

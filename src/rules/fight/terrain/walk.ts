@@ -14,6 +14,8 @@ export interface WalkGround {
   bounds: ReachInput["terrain"]["bounds"];
   /** Difficult ground, `"x,y"`; none when the caller knows of none. */
   difficult?: ReadonlySet<string>;
+  /** Squares a zone closes to a walk, `"x,y"` (#1482). */
+  impassable?: ReadonlySet<string>;
   /** The squares the picture shows no ground on, read only where nothing is drawn. */
   pictureVoid?: () => ReadonlySet<string> | null;
 }
@@ -36,12 +38,13 @@ export function sizeOfFootprint(footprint: number): MonsterSize {
 }
 
 export function walkTerrain(ground: WalkGround): ReachInput["terrain"] {
-  const { occluders, bounds, difficult, pictureVoid } = ground;
+  const { occluders, bounds, difficult, impassable, pictureVoid } = ground;
   const drawnSolid = occluders ? occluders.solid : new Set<string>();
   return {
     difficult: difficult ?? new Set<string>(),
     blocking: occluders ? occluders.blocking : [],
     solid: (nothingDrawn(occluders) ? pictureVoid?.() : null) ?? drawnSolid,
+    impassable,
     bounds,
   };
 }

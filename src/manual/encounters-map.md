@@ -4,7 +4,7 @@ section: Encounters & Bestiary
 section_order: 5
 order: 5
 summary: The map on the Play screen: tokens and their sizes, moving by the book, the card's This turn section, fog of war, and how it borrows a site's own Atlas plan.
-keywords: measure, area of effect, ping, draw, group bar, encounter, map, battle map, play, fog of war, fog, brush, reveal, hide, token, size, move, movement, this turn, card, room, site, cartographer, difficult terrain, legend
+keywords: measure, area of effect, ping, draw, group bar, encounter, map, battle map, play, fog of war, fog, brush, reveal, hide, token, size, move, movement, this turn, card, room, site, cartographer, difficult terrain, impassable, legend
 ---
 
 The map is part of the Play screen, the one screen that runs a fight. It fills the window at every width (on a desktop, beside the sidebar's rail): from a wide window the initiative list (and any unplaced combatants) is on the left, the map in the middle with its toolbelt along the bottom, and one card on the right for the creature whose turn it is or whoever you have picked. On a portrait tablet the card slides in from the left, over the initiative list, when you pick someone, so the map stays in view. Open it from an encounter with **Start fight**, or **Resume** while it is under way (`/encounters/:id/run`). **Table screen** (always available) opens the map's one Table screen in the players' eyes on a second monitor (`/locations/:id/table`); it follows the party while you explore and shows the fight while one is live. On a phone a **List | Map** switch picks the pane, the card fills the screen when you open it, and **Next turn** is in a bar at the foot.
@@ -36,7 +36,7 @@ The Play screen draws a map only once Grimoire can resolve one, and it works out
 
 ## Reading the legend
 
-A bar under the map explains what you're looking at: **Party** (the ring colour the Mint's tokens use), **Hostile**, **Large** (a 2-cell footprint, from the creature's size), and **Active turn** (gold highlight), plus one row per difficult-terrain zone actually inside the focus room, named for that zone's own label.
+A bar under the map explains what you're looking at: **Party** (the ring colour the Mint's tokens use), **Hostile**, **Large** (a 2-cell footprint, from the creature's size), and **Active turn** (gold highlight), plus one row per difficult or impassable terrain zone that touches the focus room, named for that zone's own label.
 
 ## Placing tokens
 
@@ -52,7 +52,8 @@ Click a token, then click the square to go to; or drag the token and watch the g
 The counts follow the book:
 
 - Every square is 5 ft, a diagonal too (PHB 2014 "Movement and Position", PHB 2024 "Moving").
-- **Difficult terrain** (a zone with a movement cost above 1) costs double (both PHBs, "Difficult Terrain"). A big token is slowed if any square it covers is difficult. It counts in a room fight and on a whole-map fight alike.
+- **Difficult terrain** (a terrain zone with the cost **2×**) costs double (both PHBs, "Difficult Terrain"). A big token is slowed if any square it covers is difficult. It counts in a room fight and on a whole-map fight alike.
+- **Impassable** ground (a terrain zone with the cost **Impassable**) adds no feet to your own moves. The path only says "impassable ground", so you can still fly or shove a token over it.
 - **Squeezing** through a gap one size too small costs double too (both PHBs, "Squeezing into a Smaller Space"); with difficult ground that stacks to 15 ft a square.
 - A move past the creature's speed reads "a Dash", and past twice the speed "past a Dash" (the Dash action doubles your movement).
 
@@ -88,9 +89,11 @@ Sight uses each character's real senses: darkvision from their species and their
 
 In **Remembered** mode (the default) squares the party has seen stay revealed, shaded a little where nobody can see them right now. In **Strict** mode only what they see now shows, plus what you reveal by hand. Both are set in Campaign Settings (see [Campaign Settings](#campaign-settings)).
 
-## Difficult terrain
+## Difficult and impassable terrain
 
 A zone you've traced as difficult terrain is outlined in dashed cyan on the map (turn on **Zones** and **Legend** in the View menu) and costs double to cross, as described under Moving tokens. Nothing slows anyone for you automatically beyond the feet the counter shows; the speed itself is still yours to keep.
+
+A terrain zone with the cost **Impassable** (lava, a chasm, deep water) stops a walk as rock does, but not sight: a creature the app moves and a player's path both go round it, flying creatures included. Move a flyer over it yourself. A creature you set down or shove onto it can walk off again. **Scatter** and **Place all** stand nobody on it. Your own moves are never stopped.
 
 ## Rooms and ending combat
 
@@ -110,7 +113,7 @@ Players reach their own view from the **View battle map** button on their encoun
 
 A player moves only their own character's token, in either of two ways: drag it, or tap the token and then tap a square. A tap shows the path and a ghost of the token, and a **Move here?** card with the feet against their speed ("20 of 30 ft", gilt within the speed, amber for a Dash, red beyond it) and **Cancel** and **Move** buttons. The counter only warns; it never refuses a move.
 
-Where walls, closed doors, rock, fences, hedges, cliffs or an enemy they can see stand in a player's way, their path goes round, and the card also offers **Go straight there** for a creature that flies, jumps, climbs or teleports. With no way there on foot it says so and offers only that. On a map with nothing drawn on it, just a picture, the path is always the straight line. A difficult-terrain zone costs double on a player's screen too, but only the squares the party has seen: slow ground still under fog is not given away. This holds for every terrain zone, also one you keep off their map. For a pit or quicksand they should not notice, draw a hazard zone: those are never counted for them. With **Map memory** on **Strict** nothing the party sees is stored, so only squares you revealed by hand count there (and any the map remembered before you switched). Your own moves are never routed.
+Where walls, closed doors, rock, fences, hedges, cliffs, impassable ground or an enemy they can see stand in a player's way, their path goes round, and the card also offers **Go straight there** for a creature that flies, jumps, climbs or teleports. With no way there on foot it says so and offers only that. On a map with nothing drawn on it, just a picture, the path is always the straight line, unless the party has seen impassable ground on it. Difficult and impassable zones count on a player's screen only for the squares the party has seen: ground still under fog is not given away. This holds for every terrain zone, also one you keep off their map. For a pit or quicksand they should not notice, draw a hazard zone: those are never counted for them. With **Map memory** on **Strict** nothing the party sees is stored, so only squares you revealed by hand count there (and any the map remembered before you switched). Your own moves are never routed.
 
 On a phone the map opens zoomed on the token whose turn it is, with a header that says **Your turn** (and the feet left) or whose turn it is and who acts before the player. **Follow** in the header stops the map chasing the active token. A bottom bar leads to **Map**, **My sheet** and **Roll**.
 

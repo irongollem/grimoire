@@ -22,4 +22,12 @@ describe("walkTerrain", () => {
     const drawn = occluders({ walls: [], doors: [], solid: ["1,1"] });
     expect([...walkTerrain({ occluders: drawn, bounds }).solid]).toEqual(["1,1"]);
   });
+
+  // Bug: a zone counted as something drawn, or replaced the void, so a walk goes out onto the dark round a house.
+  it("closes impassable ground beside the rock, and beside the picture's void", () => {
+    const rock = occluders({ walls: [], doors: [], solid: ["1,1"] });
+    const zoned = { bounds, impassable: new Set(["2,2"]) };
+    const kept = [walkTerrain({ ...zoned, occluders: rock }), walkTerrain({ ...zoned, occluders: null, pictureVoid: picture })];
+    expect(kept.map((t) => [[...t.solid], [...(t.impassable ?? [])]])).toEqual([[["1,1"], ["2,2"]], [["3,3"], ["2,2"]]]);
+  });
 });

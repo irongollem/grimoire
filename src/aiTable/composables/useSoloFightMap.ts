@@ -56,7 +56,7 @@ export function useSoloFightMap(options: {
   const playedId = computed(() => toValue(options.playedInstanceId));
 
   const room = useEncounterRoom(encounterId);
-  const { surface, terrainZones } = room;
+  const { surface, zoneGround } = room;
   // The host already follows this fight's row; the position writer is the same one the Dungeon Master's screen uses.
   const { moveToken } = useEncounterLive(encounterId, { follow: true });
 
@@ -132,7 +132,7 @@ export function useSoloFightMap(options: {
     ([s, g, floor]) => {
       const seated = row.value;
       if (!s || !seated || floor === undefined) return;
-      const spots = soloSeating(seated.combatants_live, { focusCells: s.focusCells, grid: g, floor }, { footprintOf: sizeOf });
+      const spots = soloSeating(seated.combatants_live, { focusCells: s.focusCells, grid: g, floor, impassable: zoneGround.value.impassable }, { footprintOf: sizeOf });
       for (const [instanceId, position] of spots) moveToken(instanceId, position).catch(reportMoveFailure);
     },
     { immediate: true },
@@ -184,7 +184,7 @@ export function useSoloFightMap(options: {
         occluders: occluders.value,
         // A picture whose height is not read yet has rows as far as anyone stands.
         bounds: gridBounds(g ?? { cols: 200, rows: 200 }),
-        difficult: new Set(terrainZones.value.flatMap((z) => z.battleCells)),
+        ...zoneGround.value,
         // A map with no walls drawn has only its picture to go by: what the picture shows no ground on is not walked.
         pictureVoid: () => (g && pictureFloor.value ? voidAround(pictureFloor.value, g) : null),
       },

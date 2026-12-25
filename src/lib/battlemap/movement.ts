@@ -21,8 +21,10 @@ const FEET_PER_SQUARE = 5;
 
 /** What the ground and walls under a move are. */
 export interface MoveTerrain {
-  /** Cells (`"x,y"`) inside a zone with a movement cost above 1. */
+  /** Cells (`"x,y"`) inside a difficult-terrain zone. */
   difficult: ReadonlySet<string>;
+  /** Cells nobody walks on (#1482). Here they cost nothing extra: a move over them is only named, never refused. */
+  impassable?: ReadonlySet<string>;
   /** Blocking wall segments, in cells, for the squeeze test. */
   walls: readonly WallSegment[];
 }
@@ -131,6 +133,8 @@ export interface MovePlan {
   steps: MoveStep[];
   feet: number;
   difficult: boolean;
+  /** Some square of it is ground nobody walks on. */
+  impassable: boolean;
   squeezing: boolean;
 }
 
@@ -179,6 +183,7 @@ export function planMove(input: {
     steps,
     feet: steps.reduce((sum, s) => sum + s.feet, 0),
     difficult: steps.some((s) => s.difficult),
+    impassable: steps.some((s) => footprintCells(s.to, footprint).some((k) => terrain.impassable?.has(k))),
     squeezing: steps.some((s) => s.squeezing),
   };
 }
@@ -238,13 +243,14 @@ export function groupMove(input: {
 }
 
 /** The label that rides the end of a path: its own feet, then "a Dash" / "past a Dash" against what the turn has already moved, then what made it dear. */
-export function moveLabel(plan: { feet: number; difficult: boolean; squeezing: boolean }, usedFeet: number, speed: number | null): string {
+export function moveLabel(plan: Pick<MovePlan, "feet" | "difficult" | "impassable" | "squeezing">, usedFeet: number, speed: number | null): string {
   const parts = [`${plan.feet} ft`];
   if (speed !== null) {
     const state = speedState(usedFeet + plan.feet, speed);
     if (state === "dash") parts.push("a Dash");
     if (state === "beyond") parts.push("past a Dash");
   }
+  if (plan.impassable) parts.push("impassable ground");
   if (plan.difficult) parts.push("difficult terrain");
   if (plan.squeezing) parts.push("squeezing");
   return parts.join(" · ");

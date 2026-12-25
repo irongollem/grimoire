@@ -19,7 +19,7 @@ export const FAR_EDGES = { minX: -50, minY: -50, maxX: 50, maxY: 50 };
 
 export function mapOf(walls: [[number, number], [number, number]][] = []): FightMap {
   const occ = walls.length === 0 ? NO_OCCLUDERS : occluders({ walls: walls.map(([a, b], i): WallSegment => ({ id: `w${i}`, a, b })), doors: [], solid: [] });
-  return { mapLocationId: "site", occluders: occ, difficult: new Set(), solid: occ.solid, calibration: CALIBRATION, bounds: FAR_EDGES, rowsKnown: true, exits: [] };
+  return { mapLocationId: "site", occluders: occ, difficult: new Set(), impassable: new Set(), solid: occ.solid, calibration: CALIBRATION, bounds: FAR_EDGES, rowsKnown: true, exits: [] };
 }
 export const OPEN = mapOf();
 

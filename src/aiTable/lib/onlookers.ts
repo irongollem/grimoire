@@ -44,7 +44,7 @@ export function seatBeside(input: {
   standing: Parameters<typeof seatOnlookers>[0]["standing"];
   /** The map's size in battle cells. */
   bounds: { across: number; down: number };
-  /** Squares the map marks solid (`map_live.solid`, as sight reads them): walls and pillars, never stood on. */
+  /** Squares never stood on: walls and pillars (`map_live.solid`), and ground a zone calls impassable. */
   solid?: readonly string[];
 }): Record<string, ExploreCell> {
   const held: ExploreCell[] = [];

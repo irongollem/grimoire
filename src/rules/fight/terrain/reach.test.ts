@@ -18,6 +18,7 @@ function run(o: {
   difficult?: string[];
   blocking?: WallSegment[];
   solid?: string[];
+  impassable?: string[];
   others?: ReachCreature[];
   ruleset?: RulesetKey;
   bounds?: ReachInput["terrain"]["bounds"];
@@ -29,6 +30,7 @@ function run(o: {
       difficult: new Set(o.difficult ?? []),
       blocking: o.blocking ?? [],
       solid: new Set(o.solid ?? []),
+      impassable: new Set(o.impassable ?? []),
       // Far wider than any search below, so the edge only matters in the tests that set `bounds`.
       bounds: o.bounds ?? { minX: -50, minY: -50, maxX: 50, maxY: 50 },
     },
@@ -42,6 +44,19 @@ const route = (r: ReturnType<typeof run>, x: number, y: number) => pathTo(r, { x
 
 // A one-row corridor: the row of cells y=0, walled along y=0 and y=1 (the centre line y=0.5 never touches them).
 const CORRIDOR = [wall("n", [-20, 0], [20, 0]), wall("s", [-20, 1], [20, 1])];
+
+describe("impassable ground (#1482)", () => {
+  it("is never walked onto", () => {
+    expect(feetAt(run({ budget: 30, blocking: CORRIDOR, impassable: ["1,0"] }), 2, 0)).toBeUndefined();
+  });
+
+  // Bug: a creature shoved into the lava, or a big one with half of it there, could take no step at all.
+  it("lets whoever stands on it walk off, and not back on", () => {
+    const lava = ["0,0", "1,0"];
+    expect(feetAt(run({ budget: 30, blocking: CORRIDOR, impassable: lava }), 2, 0)).toBe(10);
+    expect(feetAt(run({ at: { x: 2, y: 0 }, budget: 30, blocking: CORRIDOR, impassable: lava }), 1, 0)).toBeUndefined();
+  });
+});
 
 describe("the budget (PHB 2014 ch. 9 'Movement and Position': every square 5 ft, diagonals too)", () => {
   it("reaches a square at exactly the budget and not one 5 ft beyond", () => {

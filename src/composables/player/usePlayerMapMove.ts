@@ -12,6 +12,7 @@ import { useTableRuleset } from "@/composables/rules/useRuleset";
 import type { MapGrid } from "@/lib/battlemap/imageGrid";
 import { snapAnchor, type Cell } from "@/lib/battlemap/movement";
 import { occludersOf } from "@/lib/battlemap/occlusion";
+import type { ZoneGround } from "@/lib/battlemap/terrainZones";
 import { combatantFootprint } from "@/lib/battlemap/tokenFootprint";
 import { sortCombatantsByInitiative } from "@/rules/combatantSort";
 import { isHostileTo } from "@/rules/fight/sides";
@@ -31,8 +32,8 @@ export function usePlayerMapMove(
     doorStates: MaybeRefOrGetter<readonly MapLiveDoorState[]>;
     grid: MaybeRefOrGetter<MapGrid | null>;
     seen: MaybeRefOrGetter<readonly RunCombatant[]>;
-    /** Difficult squares the party has seen (#1480). */
-    slow: MaybeRefOrGetter<ReadonlySet<string>>;
+    /** Difficult (#1480) and impassable (#1482) squares the party has seen. */
+    zones: MaybeRefOrGetter<ZoneGround>;
   },
 ) {
   const toast = useToast();
@@ -89,13 +90,13 @@ export function usePlayerMapMove(
 
   const ownFootprint = computed(() => (ownCombatant.value ? combatantFootprint(ownCombatant.value) : 1));
 
-  // The ground under a move, from the player's own snapshot (#1479) and the slow ground the party has seen (#1480).
+  // The ground under a move, from the player's own snapshot (#1479) and the zones the party has seen (#1480, #1482).
   const walkGround = computed<WalkGround | null>(() => {
     const live = toValue(surroundings.live);
     const grid = toValue(surroundings.grid);
     if (!grid) return null;
     const occluders = live ? occludersOf(live, toValue(surroundings.doorStates)) : null;
-    return { occluders, bounds: gridBounds(grid), difficult: toValue(surroundings.slow) };
+    return { occluders, bounds: gridBounds(grid), ...toValue(surroundings.zones) };
   });
   // Only a creature the player sees and is shown by name bends their path: a "???" silhouette does not.
   const others = computed<ReachCreature[]>(() => {
@@ -120,7 +121,7 @@ export function usePlayerMapMove(
     // The search past everyone is kept, so a drag does not run it again at every square.
     const pastAll = computed(() => search(others.value));
     return {
-      drawn: !nothingDrawn(walk.occluders),
+      drawn: !nothingDrawn(walk.occluders) || toValue(surroundings.zones).impassable.size > 0,
       terrain: walkTerrain(walk),
       mover,
       others: others.value,

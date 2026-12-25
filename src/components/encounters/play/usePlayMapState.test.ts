@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({
   sightGrid: null as unknown,
   moveToken: vi.fn(() => Promise.resolve()),
   surface: { value: null as unknown },
-  zones: { value: [] as { region: unknown; battleCells: string[] }[] },
+  zoneGround: { value: { difficult: new Set<string>(), impassable: new Set<string>() } },
   regions: { value: [] as unknown[] },
   memory: { value: new Set<string>() },
   remember: vi.fn(() => Promise.resolve()),
@@ -69,7 +69,8 @@ vi.mock("@/composables/encounters/useEncounterRoom", () => ({
     mapLocation: ref({ id: "l1" }),
     surface: h.surface,
     focusRoom: ref(null),
-    terrainZones: h.zones,
+    terrainZones: ref([]),
+    zoneGround: h.zoneGround,
     regions: h.regions,
   }),
 }));
@@ -113,7 +114,7 @@ describe("usePlayMapState", () => {
     setActivePinia(createPinia());
     vi.clearAllMocks();
     h.liveState.value = null;
-    h.zones.value = [];
+    h.zoneGround.value = { difficult: new Set(), impassable: new Set() };
     h.regions.value = [];
     h.memory.value = new Set();
     h.doors.value = [];
@@ -336,14 +337,15 @@ describe("usePlayMapState", () => {
   });
 
   // #1125 decision 11: the move counter prices difficult ground and squeezes from what the map itself draws.
-  it("prices a move by the difficult zones on the map and the walls and closed doors a big token can wedge in", () => {
-    h.zones.value = [{ region: {}, battleCells: ["2,2", "3,2"] }];
+  it("reads a move against the zones on the map and the walls and closed doors a big token can wedge in", () => {
+    h.zoneGround.value = { difficult: new Set(["2,2", "3,2"]), impassable: new Set(["5,5"]) };
     h.surface.value = {
       ...(h.surface.value as object),
       live: { walls: [{ id: "w", a: [1, 1], b: [1, 3] }], doors: [door], solid: [] },
     };
     const terrain = setup().moveTerrain.value;
     expect([...terrain.difficult].sort()).toEqual(["2,2", "3,2"]);
+    expect([...(terrain.impassable ?? [])]).toEqual(["5,5"]);
     expect(terrain.walls.map((w) => w.id).sort()).toEqual(["3,2:N", "w"]);
   });
 
@@ -425,6 +427,14 @@ describe("usePlayMapState", () => {
       expect(at.y).toBeGreaterThanOrEqual(5);
     });
 
+    it("stands nobody on impassable ground (#1482)", () => {
+      h.zoneGround.value = { difficult: new Set(), impassable: new Set(["5,5", "6,5", "5,6"]) };
+      const s = liveWith([combatant("orc")]);
+      h.moveToken.mockClear();
+      s.scatterInRoom("r2");
+      expect(h.moveToken.mock.calls).toEqual([["orc", { x: 6, y: 6 }]]);
+    });
+
     it("does nothing in a follower window, which only reads the fight", () => {
       const s = liveWith([combatant("orc")], "follower");
       h.moveToken.mockClear();
@@ -467,6 +477,16 @@ describe("usePlayMapState", () => {
       expect(id).toBe("orc");
       expect(at.x).toBeGreaterThanOrEqual(5);
       expect(at.y).toBeGreaterThanOrEqual(5);
+    });
+
+    it("stands nobody on impassable ground in the map's middle (#1482)", () => {
+      const s = liveWith([combatant("orc")], null);
+      s.placeAll();
+      const middle = moved()[0][1];
+      h.zoneGround.value = { difficult: new Set(), impassable: new Set([`${middle.x},${middle.y}`]) };
+      h.moveToken.mockClear();
+      s.placeAll();
+      expect(moved()[0][1]).not.toEqual(middle);
     });
 
     // Bug caught: with no room, foes stacked on one square or left in the tray.

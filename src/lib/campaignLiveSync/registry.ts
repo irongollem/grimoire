@@ -195,7 +195,7 @@ const SYNC_TABLE_OVERRIDES: Readonly<Record<string, readonly string[]>> = {
   // A discovery reaching or leaving a character changes what is new for them (#1292).
   discovered_monsters: ["discovered-monsters", REVEALS_KEY],
   factions: ["factions", PLAYER_FACTIONS_KEY, CAMPAIGN_SECRETS_KEY, CONNECTIONS_KEY],
-  locations: ["locations", CAMPAIGN_SECRETS_KEY, CONNECTIONS_KEY, "player-slow-ground"],
+  locations: ["locations", CAMPAIGN_SECRETS_KEY, CONNECTIONS_KEY, "player-ground"],
   // A recipe card names and pictures its items through get_craftable_output_items.
   items: ["items", CAMPAIGN_SECRETS_KEY, "craftable-output-items", CONNECTIONS_KEY],
   // A deity is a node of the web: a rename or a new portrait reaches every sheet that names it.
@@ -326,7 +326,7 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   ["location_doors", ["location-doors", "site-doors", "player-visible-site-state"]],
   // What the party has seen of a place's map, shared by exploring and every fight on it; a player hears of difficult
   // ground only where the party has seen it.
-  ["map_memory", ["map-memory", "map-doors", "player-slow-ground"]],
+  ["map_memory", ["map-memory", "map-doors", "player-ground"]],
   // The DM's waiting Perception rolls (awareness rolls rule): a second DM window sees one used.
   ["awareness_rolls", ["awareness-rolls"]],
   // Book Nook (#1142): the studio and list read "book-nooks"; a player reads a place's nook as "player-book-nook".
@@ -334,7 +334,7 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   // Table questions (#1212): a question sent, closed or taken back, and every answer to it.
   ["table_questions", [TABLE_QUESTIONS_KEY]],
   ["table_question_answers", [TABLE_QUESTIONS_KEY]],
-  ["location_map_regions", ["location-map-regions", "player-visible-site-state", "player-slow-ground"]],
+  ["location_map_regions", ["location-map-regions", "player-visible-site-state", "player-ground"]],
   // Quest wiring. get_player_visible_quest_beats reads all three of edges,
   // attachments and refs for the players' story so far.
   ["quest_beat_edges", ["quest_beat_edges", QUEST_BOARD_KEY, RUNTIME_CONTEXT_KEY, BEATS_KEY, TRANSITIONS_KEY]],
@@ -433,7 +433,7 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   // the places they know (#1460): the roads, the ties, a place's notice boards, its site plan and its wares.
   [
     "locations_player",
-    ["locations", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, REVEALS_KEY, LOCATION_ROADS_KEY, CONNECTIONS_KEY, PLAYER_NOTICE_BOARDS_KEY, "player-visible-site-state", "player-slow-ground", "store-items"],
+    ["locations", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, REVEALS_KEY, LOCATION_ROADS_KEY, CONNECTIONS_KEY, PLAYER_NOTICE_BOARDS_KEY, "player-visible-site-state", "player-ground", "store-items"],
   ],
   ["quests_player", ["quests", LEVEL_MILESTONES_KEY, REVEALS_KEY]],
   // REVEALS_KEY: a beat hidden again takes its quest off the unread set.
