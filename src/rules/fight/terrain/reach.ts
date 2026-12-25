@@ -117,6 +117,23 @@ function wallBetween(from: Cell, to: Cell, footprint: number, blocking: readonly
   return false;
 }
 
+/**
+ * Whether the ground lets a mover of this footprint take one step: nothing it would cover lies off the map or in
+ * rock, and no wall or barrier lies between. Creatures are not the ground; see `blocksPassage`.
+ */
+export function canStep(from: Cell, to: Cell, footprint: number, terrain: ReachInput["terrain"]): boolean {
+  const covered = coverCells(to, footprint);
+  const { bounds, solid, blocking } = terrain;
+  if (covered.some((c) => c.x < bounds.minX || c.x > bounds.maxX || c.y < bounds.minY || c.y > bounds.maxY)) return false;
+  if (covered.some((c) => solid.has(keyOf(c.x, c.y)))) return false;
+  return !wallBetween(from, to, footprint, blocking);
+}
+
+/** Whether `other`'s space cannot be walked through by `mover`. */
+export function blocksPassage(mover: ReachInput["mover"], other: ReachCreature, ruleset: RulesetKey): boolean {
+  return !creatureRule(mover, other, ruleset).passable;
+}
+
 interface Node {
   cell: Cell;
   feet: number;
@@ -155,10 +172,7 @@ export function reachable(input: ReachInput): ReachResult {
       const toKey = keyOf(to.x, to.y);
       if (settled.has(toKey)) continue;
       // Wherever the mover starts: a creature that old data left off the map may step back onto it, never further off.
-      const covered = coverCells(to, mover.footprint);
-      if (covered.some((c) => c.x < terrain.bounds.minX || c.x > terrain.bounds.maxX || c.y < terrain.bounds.minY || c.y > terrain.bounds.maxY)) continue;
-      if (covered.some((c) => terrain.solid.has(keyOf(c.x, c.y)))) continue;
-      if (wallBetween(node.cell, to, mover.footprint, terrain.blocking)) continue;
+      if (!canStep(node.cell, to, mover.footprint, terrain)) continue;
       const there = occupantsAt(to);
       if (there.some((o) => !o.rule.passable)) continue;
       const feet = node.feet + stepCost(to, mover.footprint, squeezeTerrain, there.some((o) => o.rule.difficult)).feet;
