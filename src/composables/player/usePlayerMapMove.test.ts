@@ -79,6 +79,29 @@ describe("usePlayerMapMove", () => {
     expect(write).toHaveBeenLastCalledWith("state", "p-1", { x: 5, y: 1 });
   });
 
+  it("keeps its way until its own slide ends, and drops it when the move fails", async () => {
+    const m = setup();
+    m.onOwnTokenDropped("p-1", { x: 5, y: 1 });
+    await m.confirmMove("walk");
+    m.endOwnWalk("ogre");
+    expect(m.ownWalk.value).not.toBeNull();
+    m.endOwnWalk("p-1");
+    expect(m.ownWalk.value).toBeNull();
+
+    write.mockRejectedValueOnce(new Error("offline"));
+    m.onOwnTokenDropped("p-1", { x: 5, y: 1 });
+    await m.confirmMove("walk");
+    expect(m.ownWalk.value).toBeNull();
+  });
+
+  it("charges a large creature for squeezing along an open line between two walls", () => {
+    const m = setup(drawing([{ id: "n", a: [0, 2], b: [9, 2] }]), []);
+    live.state.value = { id: "state", current_round: 1, combatants_live: [token("p-1", 1, 1, { type: "player", faction_id: "players", size: "large" } as Partial<RunCombatant>)] };
+    m.target.value = { x: 5, y: 2 };
+    expect(m.pending.value?.straight).toBeNull();
+    expect(m.pending.value?.walk?.plan.feet).toBe(30);
+  });
+
   // The wall is far off, so only the creature at (3,1) can be in the way.
   const FAR = drawing([{ id: "far", a: [9, 8], b: [9, 9] }]);
   const straightOffered = (other: RunCombatant) => {

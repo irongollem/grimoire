@@ -615,7 +615,6 @@ describe("BattleMapTokenLayer: sliding to a new square (#1437)", () => {
     wrapper.unmount();
   });
 
-  // Fails if the watch keys on pixels: zooming moves every token's left/top without anyone having moved.
   it("slides a token whose own drop was turned down and moved afterwards", async () => {
     const one = { ...combatant("a", "m1"), position: { x: 0, y: 0 } };
     const wrapper = mount(BattleMapTokenLayer, {
@@ -633,6 +632,7 @@ describe("BattleMapTokenLayer: sliding to a new square (#1437)", () => {
     wrapper.unmount();
   });
 
+  // Fails if the watch keys on pixels: zooming moves every token's left/top without anyone having moved.
   it("does not slide when only the zoom changes", async () => {
     const { wrapper } = mountOne();
     await wrapper.setProps({ cellPx: 80 });

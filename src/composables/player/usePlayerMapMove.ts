@@ -42,6 +42,8 @@ export function usePlayerMapMove(
     try {
       await updateCombatantPosition(liveState.value.id, instanceId, position);
     } catch (e) {
+      // No slide follows a move that did not happen, so nothing else would drop the way it was to take.
+      ownWalk.value = null;
       toast.error(toast.fromError(e, "Couldn't move your token."));
     }
   }

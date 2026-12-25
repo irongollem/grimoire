@@ -67,7 +67,7 @@ export function moveTo(input: {
   usedFeet: number;
   /** The squares between, when the way bends. */
   via?: readonly Cell[];
-  /** The walls the way runs beside, for the squeeze; a straight line over them is not squeezing through anything. */
+  /** The walls a way on foot runs beside, for the squeeze; going straight over them squeezes through nothing. */
   walls?: ReachInput["terrain"]["blocking"];
 }): OwnMove | null {
   const { instanceId, from, footprint, to, speed, usedFeet, via, walls } = input;
@@ -125,7 +125,9 @@ export function ownChoice(input: {
   const others = ground.others.filter((o) => !coverCells(o.anchor, o.footprint).some((c) => aimed.has(`${c.x},${c.y}`)));
   const { terrain, mover, ruleset } = ground;
   const steps = straight.plan.steps.map((s) => s.to);
-  if (lineIsOpen({ mover: { ...mover, anchor: move.from }, steps, terrain, others, ruleset })) return { walk: straight, straight: null };
+  if (lineIsOpen({ mover: { ...mover, anchor: move.from }, steps, terrain, others, ruleset })) {
+    return { walk: moveTo({ ...move, walls: terrain.blocking }), straight: null };
+  }
   const path = pathTo(ground.reach(others), { x: Math.floor(move.to.x), y: Math.floor(move.to.y) });
   const walk = path ? moveTo({ ...move, via: path.slice(1, -1), walls: terrain.blocking }) : null;
   return { walk, straight };

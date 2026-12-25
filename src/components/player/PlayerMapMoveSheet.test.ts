@@ -15,6 +15,12 @@ describe("PlayerMapMoveSheet", () => {
     expect(w.emitted("move")).toEqual([["straight"], ["walk"]]);
   });
 
+  it("neither way can be pressed again while the move is being made", () => {
+    const w = mount(PlayerMapMoveSheet, { props: { walk: move(6), straight: move(4), busy: true } });
+    expect(w.get(byId("map-move-straight")).attributes("disabled")).toBeDefined();
+    expect(w.get(byId("map-move-confirm")).attributes("disabled")).toBeDefined();
+  });
+
   it("with no way on foot says so and offers only going straight", () => {
     const w = mount(PlayerMapMoveSheet, { props: { walk: null, straight: move(4) } });
     expect(w.get(byId("map-move-no-way")).text()).toBe("There is no way there on foot.");
