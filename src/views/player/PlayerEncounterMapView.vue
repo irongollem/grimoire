@@ -73,7 +73,8 @@
         :selected-instance-ids="pickedSet"
         :hide-hidden="true"
         :silhouette-unseen="true"
-        :on-position-change="onOwnTokenMoved"
+        :on-position-change="onOwnTokenDropped"
+        :on-slide-end="endOwnWalk"
         :on-select="onOwnTokenTapped"
         :on-drag-preview="onOwnTokenDragPreview"
       />
@@ -127,9 +128,8 @@
         v-if="pending && !isPhone"
         inline
         @pointerdown.stop
-        :feet-text="pending.feetText"
-        :label="pending.label"
-        :state="pending.state"
+        :walk="pending.walk"
+        :straight="pending.straight"
         :busy="moving"
         @cancel="cancelMove"
         @move="confirmMove"
@@ -139,9 +139,8 @@
     <template v-if="isPhone">
       <PlayerMapMoveSheet
         v-if="pending"
-        :feet-text="pending.feetText"
-        :label="pending.label"
-        :state="pending.state"
+        :walk="pending.walk"
+        :straight="pending.straight"
         :busy="moving"
         @cancel="cancelMove"
         @move="confirmMove"
@@ -304,9 +303,9 @@ const draggableSet = computed(() =>
 
 const {
   ownCombatant, isMyTurn, activeCombatant, turnTitle, turnSubtitle, turnPortraitUrl, ownHp,
-  picked, pickedSet, target, moving, pending, pathLines,
-  onOwnTokenMoved, onOwnTokenTapped, onOwnTokenDragPreview, cancelMove, confirmMove,
-} = usePlayerMapMove(ownInstanceId, activeInstanceId);
+  picked, pickedSet, target, moving, pending, pathLines, ownWalk, endOwnWalk,
+  onOwnTokenDropped, onOwnTokenTapped, onOwnTokenDragPreview, cancelMove, confirmMove,
+} = usePlayerMapMove(ownInstanceId, activeInstanceId, { live, doorStates, grid: mapGrid, seen: () => liveCombatants.value ?? [] });
 
 // Following: the map sits on whoever is up (you, on your turn) until the player turns it off in the header.
 const follow = ref(true);
@@ -317,7 +316,12 @@ const table = useTableChannel(() => campaignStore.activeCampaign?.id ?? null, {
 });
 
 // The DM's walk moments: a token that was walked slides along its path here; with none it jumps straight, as before.
-const walks = computed(() => walkCells(table.walks.value));
+// This player's own way round walls is laid over them; it is this screen's only, the others see a straight slide.
+const walks = computed(() => {
+  const all = walkCells(table.walks.value);
+  if (ownWalk.value && ownInstanceId.value) all.set(ownInstanceId.value, ownWalk.value);
+  return all;
+});
 
 const loadingState = surfaceMessage;
 
