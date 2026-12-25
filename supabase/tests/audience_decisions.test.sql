@@ -123,7 +123,7 @@ insert into reads (name, sql) values
   ('get_player_visible_puzzles', $$select * from public.get_player_visible_puzzles('{c}', null, '{pa}')$$),
   ('get_player_visible_quest_beats', $$select * from public.get_player_visible_quest_beats('{c}', null, '{pa}')$$),
   ('get_player_visible_site_state', $$select public.get_player_visible_site_state('1292c000-0000-4000-8000-00000000011a', '{pa}')$$),
-  ('get_player_slow_ground', $$select public.get_player_slow_ground('1292c000-0000-4000-8000-00000000011a', '{pa}')$$),
+  ('get_player_ground', $$select public.get_player_ground('1292c000-0000-4000-8000-00000000011a', '{pa}')$$),
   ('get_player_handouts', $$select * from public.get_player_handouts('{c}', '{pa}')$$),
   ('get_player_npc_memories', $$select * from public.get_player_npc_memories('1292c000-0000-4000-8000-00000000010c', '{pa}')$$),
   ('get_player_visible_locations', $$select * from public.get_player_visible_locations('{c}', null, '{pa}')$$),

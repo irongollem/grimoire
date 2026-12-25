@@ -11,6 +11,7 @@ import type { GridCalibration } from "../../types/location.types.ts";
 import type { LocationMapRegion } from "../../types/locationMapRegion.types.ts";
 import type { MonsterSize } from "../../types/monster.types.ts";
 import { regionCellToBattleCell, seedTokenPositions } from "../battlemap/roomBridge.ts";
+import { zoneGroundOf } from "../battlemap/terrainZones.ts";
 import { sizeToFootprint } from "../battlemap/tokenFootprint.ts";
 import { positionsOnSite, type ExploreCell } from "../../rules/explore/explorePositions.ts";
 
@@ -22,8 +23,8 @@ export function partyTokenId(memberId: string): string {
 /** Who is seated: only the id matters, so the server needs no sheet to do it. */
 export type SeatedMember = { id: string };
 
-/** A region as seating reads it: only a room's squares. */
-export type RoomRegion = Pick<LocationMapRegion, "region_role" | "space_location_id" | "cells">;
+/** A region as seating reads it: a room's squares, and what a zone does to them. */
+export type RoomRegion = Pick<LocationMapRegion, "region_role" | "space_location_id" | "cells" | "zone_payload">;
 
 /** A stand-in for a character while seating: seating reads the kind, the id, the footprint and the square, never the numbers. */
 function seatingToken(memberId: string, size: MonsterSize | null): RunCombatant {
@@ -55,7 +56,10 @@ function positionsOf(seated: readonly RunCombatant[]): Record<string, ExploreCel
 }
 
 /** A room's cells in battle-cell space, by room id. */
-export function roomBattleCells(regions: readonly RoomRegion[], calibration: GridCalibration): Map<string, CellKey[]> {
+export function roomBattleCells(
+  regions: readonly Pick<RoomRegion, "region_role" | "space_location_id" | "cells">[],
+  calibration: GridCalibration,
+): Map<string, CellKey[]> {
   const byRoom = new Map<string, CellKey[]>();
   for (const region of regions) {
     if (region.region_role !== "space" || !region.space_location_id) continue;
@@ -63,6 +67,11 @@ export function roomBattleCells(regions: readonly RoomRegion[], calibration: Gri
     byRoom.set(region.space_location_id, [...(byRoom.get(region.space_location_id) ?? []), ...cells]);
   }
   return byRoom;
+}
+
+/** The rooms' squares somebody can be stood on: not the lava or the chasm a zone marks impassable (#1482). */
+export function standableCells(roomCells: ReadonlyMap<string, CellKey[]>, impassable: ReadonlySet<string>): Map<string, CellKey[]> {
+  return new Map([...roomCells].map(([id, cells]) => [id, cells.filter((c) => !impassable.has(c))]));
 }
 
 /** The squares of the site's Entrance zones in battle cells, de-duplicated: where the party walks in (#1125). A zone
@@ -143,7 +152,8 @@ export function partyArrival(input: {
     if (at !== undefined && inRoom.has(cellKey(Math.floor(at.x), Math.floor(at.y)))) kept[id] = at;
   }
   const taken = new Set(Object.values(kept).map((at) => cellKey(Math.floor(at.x), Math.floor(at.y))));
-  const free = new Map([[roomId, cells.filter((c) => !taken.has(c))]]);
+  const { impassable } = zoneGroundOf(regions, { focusCells: [], calibration });
+  const free = standableCells(new Map([[roomId, cells.filter((c) => !taken.has(c))]]), impassable);
   const moving = memberIds.filter((id) => !Object.hasOwn(kept, id)).map((id) => ({ id }));
   const seated = seedPartyPositions(moving, free, [roomId], roomId);
   if (Object.keys(seated).length === 0) return { reveal: [...new Set(cells)], party: null };
@@ -162,14 +172,16 @@ export function seatPartyOutside(input: {
   near: ExploreCell;
   frame: { across: number; down: number };
   sizeOf?: (memberId: string) => MonsterSize | null;
+  /** Squares nobody is stood on (#1482). */
+  impassable?: ReadonlySet<string>;
 }): Record<string, ExploreCell> {
-  const { members, roomCells, near, frame, sizeOf = () => null } = input;
+  const { members, roomCells, near, frame, sizeOf = () => null, impassable } = input;
   const inARoom = new Set([...roomCells.values()].flat());
   const open: { key: CellKey; away: number }[] = [];
   for (let y = 0; y < Math.floor(frame.down); y++) {
     for (let x = 0; x < Math.floor(frame.across); x++) {
       const key = cellKey(x, y);
-      if (!inARoom.has(key)) open.push({ key, away: Math.hypot(x + 0.5 - near.x, y + 0.5 - near.y) });
+      if (!inARoom.has(key) && !impassable?.has(key)) open.push({ key, away: Math.hypot(x + 0.5 - near.x, y + 0.5 - near.y) });
     }
   }
   open.sort((a, b) => a.away - b.away);

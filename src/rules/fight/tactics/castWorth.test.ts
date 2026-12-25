@@ -24,7 +24,7 @@ import { tacticalProfile } from "./profile.ts";
 //   Restrained: 0.75 for a brawler, 0.5 for an archer: 12*0.75*2.8187*0.65 = 16.489 and 12*0.5*2.8187*0.65 = 10.993.
 
 const CALIBRATION = { cells_per_image_width: 10, origin_x_pct: 0, origin_y_pct: 0, origin_cell_x: 0, origin_cell_y: 0 } as GridCalibration;
-const MAP: FightMap = { mapLocationId: "site", occluders: NO_OCCLUDERS, difficult: new Set(), solid: NO_OCCLUDERS.solid, calibration: CALIBRATION, bounds: { minX: -50, minY: -50, maxX: 50, maxY: 50 }, rowsKnown: true, exits: [] };
+const MAP: FightMap = { mapLocationId: "site", occluders: NO_OCCLUDERS, difficult: new Set(), impassable: new Set(), solid: NO_OCCLUDERS.solid, calibration: CALIBRATION, bounds: { minX: -50, minY: -50, maxX: 50, maxY: 50 }, rowsKnown: true, exits: [] };
 const DAGGER: UsableAttack = {
   list: "actions",
   entry: { name: "Dagger", description: "", structured: { source: "manual", kind: "attack", attack: { delivery: "melee", bonus: 5, hit: [{ dice: "1d4+2", type: "piercing" }] } } } as StatBlockEntry,

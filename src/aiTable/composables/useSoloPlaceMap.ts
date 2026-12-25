@@ -10,7 +10,7 @@ import { useRememberSight } from "@/composables/locations/useRememberSight";
 import { useSiteDoors } from "@/composables/locations/useSiteDoors";
 import { shownCells } from "@/lib/battlemap/partySight";
 import { roomCellIndex, roomUnder, type ExploreFrame } from "@/lib/locations/explore";
-import { entranceBattleCells, roomBattleCells } from "@/lib/locations/exploreSeating";
+import { entranceBattleCells, roomBattleCells, standableCells } from "@/lib/locations/exploreSeating";
 import { buildMapStack, hasAnyMapLayer } from "@/lib/locations/mapStack";
 import { buildDmFogPlan } from "@/lib/locations/siteFog";
 import { partyRoomInSite, siteReachability } from "@/lib/locations/siteRun";
@@ -60,7 +60,7 @@ export function useSoloPlaceMap(input: {
   const rooms = computed<Location[]>(() => (children.value ?? []).filter((l) => isInteriorType(l.location_type)).sort(compareSiblings));
   const roomIds = computed(() => rooms.value.map((r) => r.id));
   const spaces = computed(() => bindableSpaces(children.value ?? []));
-  const { surface, regions: regionRows } = useLocationBattleSurface(siteRef);
+  const { surface, zoneGround, regions: regionRows } = useLocationBattleSurface(siteRef);
   const regions = computed(() => regionRows.value ?? []);
   const doorsQuery = useSiteDoors(roomIds);
   const doors = computed(() => doorsQuery.data.value ?? []);
@@ -90,11 +90,13 @@ export function useSoloPlaceMap(input: {
   const sizeOf = usePartyTokenSizes(() => sitting.value);
   const frame = ref<ExploreFrame | null>(null);
   const roomCells = computed(() => (surface.value ? roomBattleCells(regions.value, surface.value.calibration) : null));
+  /** Where in each room somebody can be stood. */
+  const seatCells = computed(() => (roomCells.value ? standableCells(roomCells.value, zoneGround.value.impassable) : null));
   const roomIndex = computed(() => (surface.value ? roomCellIndex(regions.value, surface.value.calibration) : new Map<CellKey, string>()));
   const { tokens, place } = useExploreParty({
     siteId: siteRef,
     members: () => (surface.value && siteRef.value !== "" ? sitting.value : undefined),
-    roomCells,
+    roomCells: seatCells,
     roomOrder: roomIds,
     partyRoomId: currentRoomId,
     entranceCells: computed(() => (surface.value ? entranceBattleCells(regions.value, surface.value.calibration) : [])),
@@ -111,11 +113,11 @@ export function useSoloPlaceMap(input: {
     const npcs = input.here ? toValue(input.here) : [];
     if (npcs.length === 0) return [];
     const ids = npcs.map((n) => n.id);
-    const cells = currentRoomId.value === null ? undefined : roomCells.value?.get(currentRoomId.value);
+    const cells = currentRoomId.value === null ? undefined : seatCells.value?.get(currentRoomId.value);
     if (cells) return onlookerTokens(npcs, seatOnlookers({ ids, roomCells: cells, standing: tokens.value }));
     const own = surface.value && siteId.value !== null && siteId.value === toValue(input.placeId);
     if (!own || !frame.value) return [];
-    return onlookerTokens(npcs, seatBeside({ ids, standing: tokens.value, bounds: frame.value, solid: surface.value?.live?.solid }));
+    return onlookerTokens(npcs, seatBeside({ ids, standing: tokens.value, bounds: frame.value, solid: [...(surface.value?.live?.solid ?? []), ...zoneGround.value.impassable] }));
   });
 
   /** The map handed a move: inside the current room (or open ground) the token goes there; another room is the story's to take. */
@@ -165,6 +167,7 @@ export function useSoloPlaceMap(input: {
     hasMap,
     site,
     surface,
+    zoneGround,
     planShown,
     mapStack,
     regions,

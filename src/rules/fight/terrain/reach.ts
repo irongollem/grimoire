@@ -44,12 +44,14 @@ export interface ReachInput {
   mover: { anchor: Cell | null; footprint: number; size: MonsterSize };
   budgetFeet: number;
   terrain: {
-    /** Cells (`"x,y"`) with a movement cost above 1. */
+    /** Difficult cells (`"x,y"`). */
     difficult: ReadonlySet<string>;
     /** Walls plus CLOSED doors, in image cells. */
     blocking: readonly WallSegment[];
     /** Solid rock cells (`"x,y"`). */
     solid: ReadonlySet<string>;
+    /** Cells a zone calls impassable (#1482): nobody walks onto them, and whoever stands there can walk off. */
+    impassable?: ReadonlySet<string>;
     /** The cells the map has, inclusive. A step is refused when any cell the mover would cover lies outside them. */
     bounds: ReachBounds;
   };
@@ -119,13 +121,16 @@ function wallBetween(from: Cell, to: Cell, footprint: number, blocking: readonly
 
 /**
  * Whether the ground lets a mover of this footprint take one step: nothing it would cover lies off the map or in
- * rock, and no wall or barrier lies between. Creatures are not the ground; see `blocksPassage`.
+ * rock, it does not step onto impassable ground, and no wall or barrier lies between. Creatures are not the ground; see `blocksPassage`.
  */
 export function canStep(from: Cell, to: Cell, footprint: number, terrain: ReachInput["terrain"]): boolean {
   const covered = coverCells(to, footprint);
-  const { bounds, solid, blocking } = terrain;
+  const { bounds, solid, impassable, blocking } = terrain;
   if (covered.some((c) => c.x < bounds.minX || c.x > bounds.maxX || c.y < bounds.minY || c.y > bounds.maxY)) return false;
   if (covered.some((c) => solid.has(keyOf(c.x, c.y)))) return false;
+  // A creature shoved or set down in the lava is not stuck there: only a step from good ground onto it is refused.
+  const closed = (cells: readonly Cell[]) => cells.some((c) => impassable?.has(keyOf(c.x, c.y)));
+  if (closed(covered) && !closed(coverCells(from, footprint))) return false;
   return !wallBetween(from, to, footprint, blocking);
 }
 

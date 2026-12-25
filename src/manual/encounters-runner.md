@@ -115,7 +115,7 @@ Under the button you see what it did, one line on why it chose that, and a line 
 - A creature that is badly hurt flees. If a way off the map is within reach (a **Way in or out** zone, or the edge of open country) it leaves by it and is gone from the fight: it is not counted as slain and drops no loot.
 - A monster's note, set on the monster form under **How it fights**, can rule turns out unless the campaign is set to **No AI**. The result then says "Its note ruled out" and names the turns it skipped. Without a note, or at **No AI**, the app uses its rules alone.
 - The button is greyed out, with the reason beside it, for a creature at 0 hit points or one that has already used its Action this turn.
-- The app moves a creature by what is drawn on the map, not by what the picture shows. Walls, doors, fences, hedges, cliffs and solid rock block it, and a **Difficult terrain** zone costs double. A picture of a room full of tables with nothing drawn over it is an empty floor to the app, and the result says so: "Nothing is drawn on this map". Trace the walls and paint the zones once and every creature keeps to them.
+- The app moves a creature by what is drawn on the map, not by what the picture shows. Walls, doors, fences, hedges, cliffs and solid rock block it, so does an **Impassable** terrain zone, and a **Difficult terrain** zone costs double. A picture of a room full of tables with nothing drawn over it is an empty floor to the app, and the result says so: "Nothing is drawn on this map". Trace the walls and paint the zones once and every creature keeps to them.
 - Without a map it still attacks, but nothing is measured, so it does not move.
 
 ## Spawning mid-combat

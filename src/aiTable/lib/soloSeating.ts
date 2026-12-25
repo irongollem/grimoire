@@ -19,31 +19,33 @@ import { combatantFootprint } from "@/lib/battlemap/tokenFootprint";
  * sides are in the same space and nobody is in the black around the rooms. When the picture could not be read the
  * two sides face each other across its middle.
  *
- * Whoever already has a square keeps it; whoever cannot be fitted stays in the tray.
+ * Nobody is stood on ground a zone calls impassable (#1482). Whoever already has a square keeps it; whoever cannot be fitted stays in the tray.
  */
 export function soloSeating(
   combatants: RunCombatant[],
-  ground: { focusCells: readonly CellKey[]; grid: MapGrid | null; floor?: ReadonlySet<CellKey> | null },
+  ground: { focusCells: readonly CellKey[]; grid: MapGrid | null; floor?: ReadonlySet<CellKey> | null; impassable?: ReadonlySet<string> },
   opts: { footprintOf?: (c: RunCombatant) => number } = {},
 ): Map<string, { x: number; y: number }> {
   const out = new Map<string, { x: number; y: number }>();
   // The party's side: the played characters and whoever shares a faction with one (an ally, a helper).
   const partyFactions = new Set(combatants.filter((c) => c.type === "player").map((c) => c.faction_id));
   const onPartySide = (c: RunCombatant): boolean => c.type === "player" || partyFactions.has(c.faction_id);
+  const open = (k: CellKey) => !ground.impassable?.has(k);
   if (ground.focusCells.length > 0) {
+    const room = ground.focusCells.filter(open);
     // Whoever is on the party's side stands with the party, not with the foes: the room seating only knows "player"
     // and "everyone else", so for seating alone they count as players (the result is keyed by id, nothing else changes).
     const withParty = combatants.map((c) => (onPartySide(c) ? { ...c, type: "player" as const } : c));
-    const seated = seedTokenPositions(withParty, [...ground.focusCells], opts);
+    const seated = seedTokenPositions(withParty, room, opts);
     seated.forEach((c, i) => {
       if (c.position && !combatants[i].position) out.set(c.instance_id, c.position);
     });
     // The foes are spread with the party already standing, so they keep their distance from it.
-    for (const [id, position] of scatterInRoom(seated, ground.focusCells, opts)) out.set(id, position);
+    for (const [id, position] of scatterInRoom(seated, room, opts)) out.set(id, position);
     return out;
   }
 
-  const sides = openGround(ground.grid, ground.floor ?? null);
+  const sides = openGround(ground.grid, ground.floor ?? null, open);
   if (sides === null) return out;
   const footprintOf = opts.footprintOf ?? combatantFootprint;
   const { fits, claim } = createOccupancy(sides.standable);
@@ -69,10 +71,11 @@ type Cell = [number, number];
 const near = (to: Cell) => (a: Cell, b: Cell) => Math.hypot(a[0] - to[0], a[1] - to[1]) - Math.hypot(b[0] - to[0], b[1] - to[1]);
 
 /** The squares each side fills, in the order it fills them, and every square anyone may stand on. */
-function openGround(grid: MapGrid | null, floor: ReadonlySet<CellKey> | null): { party: Cell[]; foes: Cell[]; standable: Set<CellKey> } | null {
+function openGround(grid: MapGrid | null, picture: ReadonlySet<CellKey> | null, open: (k: CellKey) => boolean): { party: Cell[]; foes: Cell[]; standable: Set<CellKey> } | null {
   if (grid === null || grid.cols < 1 || grid.rows < 1) return null;
   const middle: Cell = [Math.floor(grid.cols / 2), Math.floor(grid.rows / 2)];
 
+  const floor = picture && new Set([...picture].filter(open));
   if (floor !== null && floor.size > 0) {
     const cells = [...floor].map((k) => parseCellKey(k) as Cell);
     const start = [...cells].sort(near(middle))[0];
@@ -101,7 +104,7 @@ function openGround(grid: MapGrid | null, floor: ReadonlySet<CellKey> | null): {
   }
 
   const all: Cell[] = [];
-  for (let y = 0; y < grid.rows; y++) for (let x = 0; x < grid.cols; x++) all.push([x, y]);
+  for (let y = 0; y < grid.rows; y++) for (let x = 0; x < grid.cols; x++) if (open(cellKey(x, y))) all.push([x, y]);
   // Three squares either side of the middle row, clamped onto the picture.
   const row = (dy: number) => Math.min(grid.rows - 1, Math.max(0, middle[1] + dy));
   return {

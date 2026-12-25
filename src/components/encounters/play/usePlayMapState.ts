@@ -46,7 +46,7 @@ export function usePlayMapState(
   imageSize: MaybeRefOrGetter<{ w: number; h: number } | null> = null,
 ) {
   const room = useEncounterRoom(encounterId);
-  const { encounter, location: encounterLocation, mapLocation: location, surface, focusRoom, terrainZones, regions } = room;
+  const { encounter, location: encounterLocation, mapLocation: location, surface, focusRoom, terrainZones, zoneGround, regions } = room;
   const store = useEncounterRunStore();
   const campaign = useCampaignStore();
   const auth = useAuthStore();
@@ -250,10 +250,10 @@ export function usePlayMapState(
     { immediate: true },
   );
 
-  /** What a move crosses: the difficult zones the map draws, and the walls and closed doors a big token can wedge in. */
+  /** What a move crosses: the difficult and impassable zones the map draws, and the walls and closed doors a big token can wedge in. */
   const moveTerrain = computed<MoveTerrain>(() => {
     return {
-      difficult: new Set(terrainZones.value.flatMap((z) => z.battleCells)),
+      ...zoneGround.value,
       walls: occluders.value ? occluders.value.blocking : [],
     };
   });
@@ -276,7 +276,7 @@ export function usePlayMapState(
   function scatterInRoom(roomId: string) {
     const cells = cellsByRoom.value.get(roomId);
     if (!cells || !canWrite.value) return;
-    const spots = scatterInCells(combatants.value, cells, { footprintOf: (c) => footprintOf(c, monsters.value) });
+    const spots = scatterInCells(combatants.value, cells.filter((k) => !zoneGround.value.impassable.has(k)), { footprintOf: (c) => footprintOf(c, monsters.value) });
     for (const [instanceId, position] of spots) moveCombatant(instanceId, position);
     return spots;
   }
@@ -293,6 +293,11 @@ export function usePlayMapState(
     const grid = imageGrid(surface.value?.calibration.cells_per_image_width, toValue(imageSize));
     if (!grid) return;
     const taken = combatants.value.flatMap((c) => (c.position ? [{ position: c.position, footprint: footprintOf(c, monsters.value) }] : []));
+    // Impassable squares count as taken: "Place all" stands nobody in the lava (#1482).
+    for (const key of zoneGround.value.impassable) {
+      const [x, y] = key.split(",").map(Number);
+      taken.push({ position: { x, y }, footprint: 1 });
+    }
     for (const [id, position] of scattered ?? []) {
       const c = combatants.value.find((x) => x.instance_id === id);
       if (c) taken.push({ position, footprint: footprintOf(c, monsters.value) });

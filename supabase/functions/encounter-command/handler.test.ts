@@ -1560,7 +1560,7 @@ function mapOf(...walls: [[number, number], [number, number]][]): FightMap {
   return {
     mapLocationId: "loc-1",
     occluders: occluders({ walls: walls.map(([a, b], i) => ({ id: `w${i}`, a, b })), doors: [], solid: [] }),
-    difficult: new Set(),
+    difficult: new Set(), impassable: new Set(),
     solid: new Set(),
     calibration: { cells_per_image_width: 20, origin_x_pct: 0, origin_y_pct: 0 },
     // A map far wider than any fight in these tests, so its edge never matters here (reach.test.ts holds the edge).

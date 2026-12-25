@@ -67,12 +67,15 @@ export const ZONE_KIND_LABELS: Record<ZoneKind, string> = {
 export const REGION_PROVENANCES = ["dm", "floodfill", "annotation"] as const;
 export type RegionProvenance = (typeof REGION_PROVENANCES)[number];
 
-/** Zone hints. Read by the renderer and the run surface; never enforced —
- *  a difficult-terrain zone *reads* as difficult terrain, it halves nobody's
- *  speed. Ids here are hints too (a trap's glyph to draw, a beat to prompt
+/** The `movement_cost` that says nobody walks there (#1482), not that it is three times as slow. */
+export const IMPASSABLE_COST = 3;
+
+/** Zone hints, read by the renderer and the run surface. A terrain zone's cost
+ *  prices and stops walks (`zoneGroundOf`); the DM's own moves are never
+ *  refused. Ids here are hints too (a trap's glyph to draw, a beat to prompt
  *  for), which is why they live in jsonb rather than as FK columns. */
 export type ZonePayload = {
-  /** Movement cost multiplier for terrain: 2 = difficult terrain. */
+  /** For `terrain` zones: 2 = difficult terrain, `IMPASSABLE_COST` = nobody walks there. */
   movement_cost?: number;
   /** Water/rubble depth, for the read-aloud. */
   depth_ft?: number;

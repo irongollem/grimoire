@@ -17,7 +17,7 @@ const h = vi.hoisted(() => ({
 vi.mock("@/composables/encounters/useEncounterRoom", () => ({
   useEncounterRoom: () => ({
     surface: ref({ imageUrl: "map.png", focusCells: [], mapLocation: { id: "l1" }, calibration: { cells_per_image_width: 4 } }),
-    terrainZones: ref([]),
+    zoneGround: ref({ difficult: new Set(), impassable: new Set(["0,1"]) }),
     settled: ref(true),
   }),
 }));
@@ -79,6 +79,14 @@ describe("the solo player's map and a fence (#1465)", () => {
   it("refuses a walk across it", async () => {
     const { map, beforeLeaving } = await fencedMap();
     map.onTokenMoved("me", { x: 2, y: 0 });
+    expect(map.refusal.value).toBe("You cannot get there this turn.");
+    expect(beforeLeaving).not.toHaveBeenCalled();
+  });
+
+  // #1482 bug: ground the DM marked Impassable walked at double cost.
+  it("refuses a step onto impassable ground", async () => {
+    const { map, beforeLeaving } = await fencedMap();
+    map.onTokenMoved("me", { x: 0, y: 1 });
     expect(map.refusal.value).toBe("You cannot get there this turn.");
     expect(beforeLeaving).not.toHaveBeenCalled();
   });

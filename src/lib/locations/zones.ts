@@ -7,12 +7,12 @@
 // mutating: `MapRegionsLayer.vue` reads `ZONE_KIND_FILL` to paint, and
 // `SiteMapZoneList.vue` reads `zoneSummary`/`isPlayerVisible` to render a row.
 //
-// Deliberately no enforcement here, echoing `ZonePayload`'s own docstring: a
-// difficult-terrain zone *reads* as difficult terrain and halves nobody's
-// speed. This file only turns a payload into words and colours.
+// No rules here: what a terrain zone does to a walk is `zoneGroundOf`
+// (`lib/battlemap/terrainZones.ts`). This file only turns a payload into words
+// and colours.
 
 import type { LocationMapRegion, LocationMapRegionInsert, ZoneKind, ZonePayload } from "@/types/locationMapRegion.types";
-import { ZONE_KIND_LABELS } from "@/types/locationMapRegion.types";
+import { IMPASSABLE_COST, ZONE_KIND_LABELS } from "@/types/locationMapRegion.types";
 
 /**
  * Fill/stroke pair per zone kind, matching the design's `sa-plan.js` ZC
@@ -36,7 +36,7 @@ export const ZONE_KIND_FILL: Record<ZoneKind, { fill: string; stroke: string }> 
 export const TERRAIN_MOVEMENT_COSTS = [
   { value: 1, label: "1× (normal)" },
   { value: 2, label: "2× (difficult terrain)" },
-  { value: 3, label: "Impassable" },
+  { value: IMPASSABLE_COST, label: "Impassable" },
 ] as const;
 
 /** `light_level` options, in the same order `ZonePayload` documents them. */
@@ -61,7 +61,7 @@ export function zoneSummary(region: Pick<LocationMapRegion, "zone_kind" | "zone_
   switch (kind) {
     case "terrain": {
       const parts: string[] = [];
-      if (payload.movement_cost === 3) parts.push("impassable");
+      if (payload.movement_cost === IMPASSABLE_COST) parts.push("impassable");
       else if (payload.movement_cost && payload.movement_cost > 1) parts.push("difficult terrain");
       if (payload.depth_ft) parts.push(`${payload.depth_ft} ft`);
       return parts.length ? parts.join(" · ") : ZONE_KIND_LABELS.terrain;

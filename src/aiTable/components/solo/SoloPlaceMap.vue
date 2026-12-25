@@ -8,6 +8,7 @@
       :surface="surface"
       :tokens="tokens"
       :onlookers="onlookers"
+      :impassable="zoneGround.impassable"
       :rooms="roomLabels"
       :entering-cells="[]"
       :fog-mask="fogMask"
@@ -74,7 +75,7 @@ const emit = defineEmits<{
 // Room names on, as on the exploring screen; the fog is drawn from the mask whatever this says.
 const VIEW: PlayViewState = { ...DEFAULT_PLAY_VIEW, showZones: true };
 
-const { hasMap, site, surface, planShown, mapStack, regions, spaces, currentRoomId, reachable, fogGlimpsed, tokens, onlookers, selectedId, roomLabels, fogMask, sight, doorStates, frame, onMove, chooseRoom } =
+const { hasMap, site, surface, zoneGround, planShown, mapStack, regions, spaces, currentRoomId, reachable, fogGlimpsed, tokens, onlookers, selectedId, roomLabels, fogMask, sight, doorStates, frame, onMove, chooseRoom } =
   useSoloPlaceMap({
     placeId: () => placeId,
     member: () => member,

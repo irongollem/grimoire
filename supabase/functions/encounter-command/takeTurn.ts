@@ -406,7 +406,7 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
   const leaves = steps.some((s) => s.type === "leave");
   const escape = option.kind === "escape" ? option.escape : undefined;
   // A move over a map the rules can read nothing on (a picture with no walls, rock or difficult ground drawn): say so.
-  const bare = env.map !== null && option.feet !== null && option.feet > 0 && env.map.occluders.blocking.length === 0 && env.map.solid.size === 0 && env.map.difficult.size === 0;
+  const bare = env.map !== null && option.feet !== null && option.feet > 0 && env.map.occluders.blocking.length === 0 && env.map.solid.size === 0 && env.map.difficult.size === 0 && env.map.impassable.size === 0;
   // The cells it walked, start included: told to the screen (reply effects only, never saved), and only when it moved.
   const walked = option.path !== null && steps.some((s) => s.type === "move") ? option.path.map(({ x, y }) => ({ x, y })) : null;
   const turnTaken: TurnTaken = { instanceId: mover.instance_id, optionId: option.id, kind: option.kind, summary: option.summary, reason: bonusReason === null ? chosen.reason : `${chosen.reason} ${bonusReason}`, picked, ...(speaksInAFight(block, creatureTypeOf(mover, env)) ? { speaks: true as const } : {}), ...(ruledOutByNote === undefined ? {} : { ruledOutByNote }), ...(leaves && escape === undefined ? { leftTheMap: true as const } : {}), ...(escape === undefined ? {} : { escapedWith: escape.name, escapeEffect: escape.effect }), ...(bare ? { bareMap: true as const } : {}), ...(walked === null ? {} : { path: walked }) };

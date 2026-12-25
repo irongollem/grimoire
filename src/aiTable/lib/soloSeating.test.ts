@@ -70,6 +70,16 @@ describe("soloSeating", () => {
   });
 
   // Bug caught: a token the player had already moved being thrown back to its starting square on a reload.
+  // #1482 bugs: a foe set down in the lava, in a room, on ground the picture shows, and on a bare picture.
+  it.each([
+    ["a room", { focusCells: room(4, 1), grid: null }],
+    ["the picture's floor", { focusCells: [], grid: { cols: 4, rows: 1 }, floor: new Set(room(4, 1)) }],
+    ["a bare picture", { focusCells: [], grid: { cols: 4, rows: 1 } }],
+  ])("stands nobody on impassable ground in %s", (_where, ground) => {
+    const out = soloSeating([pc("rosie"), who("hound")], { ...ground, impassable: new Set(["2,0", "3,0"]) });
+    expect([...out.values()].map(key).sort()).toEqual(["0,0", "1,0"]);
+  });
+
   it("leaves whoever already has a square where they are", () => {
     const out = soloSeating([pc("rosie", { position: { x: 3, y: 3 } }), who("hound")], { focusCells: [], grid: { cols: 30, rows: 20 } });
     expect(out.has("rosie")).toBe(false);

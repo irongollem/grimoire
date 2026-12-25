@@ -52,7 +52,7 @@ vi.mock("@/composables/locations/useLocations", () => ({
   }),
 }));
 vi.mock("@/composables/encounters/useEncounterRoom", () => ({
-  useLocationBattleSurface: () => ({ surface: h.surface, regions: ref(REGIONS) }),
+  useLocationBattleSurface: () => ({ surface: h.surface, zoneGround: ref({ difficult: new Set(), impassable: new Set() }), regions: ref(REGIONS) }),
 }));
 vi.mock("@/composables/locations/useLocationState", () => ({
   useLocationStateForRooms: () => ({ stateOf: (id: string, fact: string) => (fact === "explored" && h.explored.has(id) ? { value: true } : undefined) }),

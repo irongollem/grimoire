@@ -3,7 +3,7 @@ import { useEncounter } from "@/composables/encounters/useEncounters";
 import { useLocation } from "@/composables/locations/useLocations";
 import { useLocationMapRegions } from "@/composables/locations/useLocationMapRegions";
 import { resolveBattleSurface } from "@/lib/battlemap/roomBridge";
-import { terrainZonesOf } from "@/lib/battlemap/terrainZones";
+import { terrainZonesOf, zoneGroundOf } from "@/lib/battlemap/terrainZones";
 import { isInteriorType } from "@/lib/locations/tiers";
 
 /**
@@ -58,6 +58,8 @@ export function useLocationBattleSurface(locationId: MaybeRefOrGetter<string>) {
   );
 
   const terrainZones = computed(() => terrainZonesOf(regions.value ?? [], surface.value));
+  /** What those zones, and the impassable ones anywhere on the map, do to a walk. */
+  const zoneGround = computed(() => zoneGroundOf(regions.value ?? [], surface.value));
 
   /**
    * Every read `surface` depends on has finished, so a missing surface means "no map" rather than "not yet". A read
@@ -69,7 +71,7 @@ export function useLocationBattleSurface(locationId: MaybeRefOrGetter<string>) {
     return !siteId.value || regionsFetched.value;
   });
 
-  return { location, parent, siteId, regions, surface, mapLocation, focusRoom, terrainZones, settled };
+  return { location, parent, siteId, regions, surface, mapLocation, focusRoom, terrainZones, zoneGround, settled };
 }
 
 /**

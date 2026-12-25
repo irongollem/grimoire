@@ -12,13 +12,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { GridCalibration } from "../../../src/types/location.types.ts";
 import type { ExploreParty } from "../../../src/types/exploreParty.types.ts";
-import type { LocationMapRegion } from "../../../src/types/locationMapRegion.types.ts";
 import { buildMapStack, type MapStackSource } from "../../../src/lib/locations/mapStack.ts";
 import { partyArrival, type RoomRegion } from "../../../src/lib/locations/exploreSeating.ts";
 import { siteOf } from "../../../src/aiTable/public/placeMap.ts";
 import { readPlaceMap } from "./placeMapRead.ts";
 
-const REGION_COLUMNS = "region_role, space_location_id, cells";
+const REGION_COLUMNS = "region_role, space_location_id, cells, zone_payload";
 
 /** Moves the party's place: the campaign's own row, so the arrival trigger records the room explored. */
 export async function setPartyPlace(client: SupabaseClient, campaignId: string, placeId: string): Promise<void> {
@@ -42,7 +41,7 @@ async function mapOf(
   if (calibration === null) return null;
   const { data, error } = await client.from("location_map_regions").select(REGION_COLUMNS).eq("site_location_id", siteId);
   if (error) throw error;
-  return { siteId, calibration, regions: data as unknown as Pick<LocationMapRegion, "region_role" | "space_location_id" | "cells">[] };
+  return { siteId, calibration, regions: data as unknown as RoomRegion[] };
 }
 
 /**
