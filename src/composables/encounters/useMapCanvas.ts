@@ -6,7 +6,7 @@
 // own their own DOM (the host element + the <image> + their layered child
 // components) and their own tool-specific behaviour (brush vs pan, etc.).
 
-import { onMounted, onUnmounted, ref, watch } from "vue";
+import { onMounted, onUnmounted, ref } from "vue";
 
 export interface MapCanvasOptions {
   /** Min / max zoom multipliers. Defaults: 0.1× / 8×. */
@@ -159,10 +159,6 @@ export function useMapCanvas(opts: MapCanvasOptions = {}) {
   });
   onUnmounted(() => {
     resizeObserver?.disconnect();
-  });
-
-  watch(imageReady, (ready) => {
-    if (ready) fitImageToHost();
   });
 
   return {
