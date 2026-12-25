@@ -11,9 +11,10 @@ import {
   stepStates,
   type Cell,
   type MovePlan,
+  type MoveTerrain,
   type SpeedState,
 } from "@/lib/battlemap/movement";
-import { coverCells, pathTo, type ReachCreature, type ReachInput, type ReachResult } from "@/rules/fight/terrain/reach";
+import { coverCells, pathTo, slowSpaces, type ReachCreature, type ReachInput, type ReachResult } from "@/rules/fight/terrain/reach";
 import { lineIsOpen } from "@/rules/fight/terrain/walk";
 import type { RulesetKey } from "@/types/ruleset.types";
 import type { PathLine } from "@/components/encounters/play/PlayMovePath.vue";
@@ -67,12 +68,11 @@ export function moveTo(input: {
   usedFeet: number;
   /** The squares between, when the way bends. */
   via?: readonly Cell[];
-  /** The walls a way on foot runs beside, for the squeeze; going straight over them squeezes through nothing. */
-  walls?: ReachInput["terrain"]["blocking"];
+  /** What a way on foot crosses: difficult ground, and the walls it squeezes past. Going straight over it all pays for neither. */
+  onFoot?: MoveTerrain;
 }): OwnMove | null {
-  const { instanceId, from, footprint, to, speed, usedFeet, via, walls } = input;
-  const terrain = walls ? { difficult: OPEN_GROUND.difficult, walls } : OPEN_GROUND;
-  const plan = planMove({ from, to, via, footprint, terrain });
+  const { instanceId, from, footprint, to, speed, usedFeet, via, onFoot = OPEN_GROUND } = input;
+  const plan = planMove({ from, to, via, footprint, terrain: onFoot });
   if (plan.steps.length === 0) return null;
   const states: SpeedState[] = speed === null ? plan.steps.map((): SpeedState => "within") : stepStates(plan, usedFeet, speed);
   const total = usedFeet + plan.feet;
@@ -87,6 +87,8 @@ export function moveTo(input: {
 
 /** What the player's own map knows about the ground and who stands on it (#1479). */
 export interface OwnGround {
+  /** Something that stops a step is drawn. A map with nothing drawn has no way round, only feet to count. */
+  drawn: boolean;
   terrain: ReachInput["terrain"];
   mover: ReachInput["mover"];
   /** Only creatures the player is shown by name: one they are not must not bend their path. */
@@ -104,8 +106,8 @@ export interface OwnChoice {
 }
 
 /**
- * The moves a player's token is offered to `to`, or null when it stands there already. `ground` null is a map with
- * nothing drawn: the straight line, and nothing else.
+ * The moves a player's token is offered to `to`, or null when it stands there already. A way on foot pays for
+ * difficult ground (#1480) and for the spaces of other creatures that count as such; `ground` null knows of neither.
  */
 export function ownChoice(input: {
   instanceId: string;
@@ -120,16 +122,22 @@ export function ownChoice(input: {
   const straight = moveTo(move);
   if (!straight) return null;
   if (!ground) return { walk: straight, straight: null };
+  const { terrain, mover, ruleset } = ground;
+  // Difficult ground does not stack with itself, so a creature standing in it adds nothing.
+  const onFoot: MoveTerrain = {
+    difficult: new Set([...terrain.difficult, ...slowSpaces(mover, ground.others, ruleset)]),
+    walls: terrain.blocking,
+  };
+  if (!ground.drawn) return { walk: moveTo({ ...move, onFoot }), straight: null };
   // Who stands on the square aimed at does not bar the way to it: moving onto them stays the player's call.
   const aimed = new Set(coverCells(move.to, move.footprint).map((c) => `${c.x},${c.y}`));
   const others = ground.others.filter((o) => !coverCells(o.anchor, o.footprint).some((c) => aimed.has(`${c.x},${c.y}`)));
-  const { terrain, mover, ruleset } = ground;
   const steps = straight.plan.steps.map((s) => s.to);
   if (lineIsOpen({ mover: { ...mover, anchor: move.from }, steps, terrain, others, ruleset })) {
-    return { walk: moveTo({ ...move, walls: terrain.blocking }), straight: null };
+    return { walk: moveTo({ ...move, onFoot }), straight: null };
   }
   const path = pathTo(ground.reach(others), { x: Math.floor(move.to.x), y: Math.floor(move.to.y) });
-  const walk = path ? moveTo({ ...move, via: path.slice(1, -1), walls: terrain.blocking }) : null;
+  const walk = path ? moveTo({ ...move, via: path.slice(1, -1), onFoot }) : null;
   return { walk, straight };
 }
 

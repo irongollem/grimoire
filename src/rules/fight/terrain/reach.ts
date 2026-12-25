@@ -134,6 +134,13 @@ export function blocksPassage(mover: ReachInput["mover"], other: ReachCreature, 
   return !creatureRule(mover, other, ruleset).passable;
 }
 
+/** The cells (`"x,y"`) other creatures stand on that cost the mover double, by `creatureRule`. */
+export function slowSpaces(mover: ReachInput["mover"], others: readonly ReachCreature[], ruleset: RulesetKey): string[] {
+  return others
+    .filter((o) => creatureRule(mover, o, ruleset).difficult)
+    .flatMap((o) => coverCells(o.anchor, o.footprint).map((c) => keyOf(c.x, c.y)));
+}
+
 interface Node {
   cell: Cell;
   feet: number;

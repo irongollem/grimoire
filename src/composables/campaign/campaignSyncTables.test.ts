@@ -100,6 +100,12 @@ describe("live sync registries", () => {
     expect(SIGNAL_KEYS.get("campaign_messages")).toContain("open-loot");
   });
 
+  it("a player's slow ground follows what the party sees, the zones, and the map they lie on (#1480)", () => {
+    for (const signal of ["map_memory", "location_map_regions", "locations", "locations_player"]) {
+      expect(SIGNAL_KEYS.get(signal), signal).toContain("player-slow-ground");
+    }
+  });
+
   it("refreshes the DM's and the players' notes from either notes signal", () => {
     for (const signal of ["notes", "notes_player"]) {
       expect(SIGNAL_KEYS.get(signal), signal).toEqual(expect.arrayContaining(["notes", PLAYER_NOTES_KEY]));
@@ -219,7 +225,7 @@ describe("live sync registries", () => {
     expect(SIGNAL_KEYS.get("locations_player")).toEqual([
       "locations", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, REVEALS_KEY,
       // Reads a player's Atlas filters by the places they know (#1460): a reveal changes each of them.
-      "location-roads", "connections", PLAYER_NOTICE_BOARDS_KEY, "player-visible-site-state", "store-items",
+      "location-roads", "connections", PLAYER_NOTICE_BOARDS_KEY, "player-visible-site-state", "player-slow-ground", "store-items",
     ]);
     // A level milestone shows each quest and objective it waits on as done or not (#1021 row 27).
     expect(SIGNAL_KEYS.get("quests_player")).toEqual(["quests", LEVEL_MILESTONES_KEY, REVEALS_KEY]);

@@ -31,6 +31,8 @@ export function usePlayerMapMove(
     doorStates: MaybeRefOrGetter<readonly MapLiveDoorState[]>;
     grid: MaybeRefOrGetter<MapGrid | null>;
     seen: MaybeRefOrGetter<readonly RunCombatant[]>;
+    /** Difficult squares the party has seen (#1480). */
+    slow: MaybeRefOrGetter<ReadonlySet<string>>;
   },
 ) {
   const toast = useToast();
@@ -87,13 +89,13 @@ export function usePlayerMapMove(
 
   const ownFootprint = computed(() => (ownCombatant.value ? combatantFootprint(ownCombatant.value) : 1));
 
-  // The way round walls (#1479), from the player's own snapshot. A map with nothing drawn has none to go round.
+  // The ground under a move, from the player's own snapshot (#1479) and the slow ground the party has seen (#1480).
   const walkGround = computed<WalkGround | null>(() => {
     const live = toValue(surroundings.live);
     const grid = toValue(surroundings.grid);
-    if (!live || !grid) return null;
-    const occluders = occludersOf(live, toValue(surroundings.doorStates));
-    return nothingDrawn(occluders) ? null : { occluders, bounds: gridBounds(grid) };
+    if (!grid) return null;
+    const occluders = live ? occludersOf(live, toValue(surroundings.doorStates)) : null;
+    return { occluders, bounds: gridBounds(grid), difficult: toValue(surroundings.slow) };
   });
   // Only a creature the player sees and is shown by name bends their path: a "???" silhouette does not.
   const others = computed<ReachCreature[]>(() => {
@@ -118,6 +120,7 @@ export function usePlayerMapMove(
     // The search past everyone is kept, so a drag does not run it again at every square.
     const pastAll = computed(() => search(others.value));
     return {
+      drawn: !nothingDrawn(walk.occluders),
       terrain: walkTerrain(walk),
       mover,
       others: others.value,

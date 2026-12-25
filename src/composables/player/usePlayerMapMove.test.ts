@@ -30,7 +30,7 @@ const drawing = (walls: MapLive["walls"]): MapLive => ({
 // A wall down x=3 from the top to y=4, between the player at (1,1) and (5,1).
 const WALLED = drawing([{ id: "w", a: [3, 0], b: [3, 4] }]);
 
-function setup(map: MapLive = WALLED, others: RunCombatant[] = []) {
+function setup(map: MapLive | null = WALLED, others: RunCombatant[] = [], slow: string[] = []) {
   const me = token("p-1", 1, 1, { type: "player", faction_id: "players" });
   live.state.value = { id: "state", current_round: 1, combatants_live: [me, ...others] };
   const move = effectScope().run(() =>
@@ -39,6 +39,7 @@ function setup(map: MapLive = WALLED, others: RunCombatant[] = []) {
       doorStates: [],
       grid: { cols: 10, rows: 10 },
       seen: () => [me, ...others],
+      slow: new Set(slow),
     }),
   );
   if (!move) throw new Error("no scope");
@@ -118,6 +119,12 @@ describe("usePlayerMapMove", () => {
     const m = setup(drawing([]), [token("ogre", 3, 1)]);
     m.target.value = { x: 5.5, y: 1.5 };
     expect(m.pending.value?.straight).toBeNull();
+  });
+
+  it("counts slow ground on a picture nobody drew on", () => {
+    const m = setup(null, [], ["2,1"]);
+    m.target.value = { x: 4.5, y: 1.5 };
+    expect(m.pending.value?.walk?.plan.feet).toBe(20);
   });
 
   it.each<[string, Partial<RunCombatant>]>([

@@ -17283,6 +17283,10 @@ export type Database = {
           title: string
         }[]
       }
+      get_player_slow_ground: {
+        Args: { p_map_location_id: string; p_play_as_member_id?: string }
+        Returns: string
+      }
       get_player_songs: {
         Args: never
         Returns: {
