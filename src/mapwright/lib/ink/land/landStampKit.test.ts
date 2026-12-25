@@ -18,7 +18,7 @@ describe("the spots a view's stamps stand at", () => {
       const b = new Set(spotsOf(at(shift, shift / 2, 400_000), RULE, ST, 0).map(keyOf));
       const shared = a.filter((s) => Math.abs(s.x - shift) < 150_000 && Math.abs(s.y - shift / 2) < 100_000);
       expect(shared.length).toBeGreaterThan(30);
-      for (const s of shared) expect(b.has(keyOf(s))).toBe(true);
+      expect(shared.filter((s) => !b.has(keyOf(s)))).toEqual([]);
     }
   });
 
@@ -28,7 +28,7 @@ describe("the spots a view's stamps stand at", () => {
     const near = spotsOf(at(0, 0, 300_000), RULE, ST, 0);
     const wideOne = new Set(wide.filter((s) => s.level === 0).map(keyOf));
     expect(wideOne.size).toBeGreaterThan(100);
-    for (const s of near.filter((o) => o.level === 0)) expect(wideOne.has(keyOf(s))).toBe(true);
+    expect(near.filter((s) => s.level === 0 && !wideOne.has(keyOf(s)))).toEqual([]);
     expect(wide.some((s) => s.level === 1)).toBe(false);
     expect(near.some((s) => s.level === 1)).toBe(true);
   });
