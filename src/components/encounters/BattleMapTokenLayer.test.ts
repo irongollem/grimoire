@@ -615,6 +615,23 @@ describe("BattleMapTokenLayer: sliding to a new square (#1437)", () => {
     wrapper.unmount();
   });
 
+  it("slides a token whose own drop was turned down and moved afterwards", async () => {
+    const one = { ...combatant("a", "m1"), position: { x: 0, y: 0 } };
+    const wrapper = mount(BattleMapTokenLayer, {
+      props: { ...baseProps(), combatants: [one], onPositionChange: () => false },
+      attachTo: document.body,
+    });
+    const token = wrapper.get(".token").element as HTMLElement;
+    token.setPointerCapture = () => {};
+    token.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1, clientX: 0, clientY: 0, bubbles: true }));
+    window.dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, clientX: 100, clientY: 0 }));
+    window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, clientX: 100, clientY: 0 }));
+    await wrapper.setProps({ combatants: [{ ...one, position: { x: 2, y: 0 } }] });
+    await flushPromises();
+    expect(travelMock).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+
   // Fails if the watch keys on pixels: zooming moves every token's left/top without anyone having moved.
   it("does not slide when only the zoom changes", async () => {
     const { wrapper } = mountOne();

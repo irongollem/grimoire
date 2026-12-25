@@ -1,7 +1,7 @@
 <template>
   <section
     class="move-sheet"
-    :class="[`state-${state}`, inline ? 'is-inline' : 'is-bottom']"
+    :class="[`state-${(walk ?? straight)?.state}`, inline ? 'is-inline' : 'is-bottom']"
     data-slip
     role="group"
     aria-label="Confirm your move"
@@ -9,11 +9,23 @@
   >
     <div class="head">
       <p class="ask">Move here?</p>
-      <p class="feet" :aria-label="label" data-testid="map-move-feet">{{ feetText }}</p>
+      <p v-if="walk" class="feet" :aria-label="walk.label" data-testid="map-move-feet">{{ walk.feetText }}</p>
     </div>
+    <p v-if="!walk" class="no-way" data-testid="map-move-no-way">There is no way there on foot.</p>
     <div class="buttons">
-      <AppButton variant="outline" size="lg" class="btn" label="Cancel" data-testid="map-move-cancel" @click="emit('cancel')" />
-      <AppButton variant="primary" size="lg" class="btn" label="Move" :disabled="busy" data-testid="map-move-confirm" @click="emit('move')" />
+      <AppButton variant="outline" size="lg" class="btn" :class="{ 'is-wide': !walk }" label="Cancel" data-testid="map-move-cancel" @click="emit('cancel')" />
+      <AppButton v-if="walk" variant="primary" size="lg" class="btn" label="Move" :disabled="busy" data-testid="map-move-confirm" @click="emit('move', 'walk')" />
+      <!-- The quieter second choice: a creature may fly, jump, climb or teleport. -->
+      <AppButton
+        v-if="straight"
+        :variant="walk ? 'ghost' : 'outline'"
+        size="lg"
+        class="btn is-wide"
+        :label="`Go straight there · ${straight.feetText}`"
+        :disabled="busy"
+        data-testid="map-move-straight"
+        @click="emit('move', 'straight')"
+      />
     </div>
     <p v-if="!inline" class="hint">Tap your token, then a square. Drag works too.</p>
   </section>
@@ -21,20 +33,20 @@
 
 <script setup lang="ts">
 import AppButton from "@/components/common/controls/AppButton.vue";
-import type { SpeedState } from "@/lib/battlemap/movement";
+import type { OwnChoice } from "@/components/player/playerMapMove";
 
 /**
  * "Move here?" (#1125 frame 14): the feet against the speed, in gilt within it and amber or red past it, with a
- * Cancel and a gilt Move. A bottom sheet on a phone, an inline slip over the map on a tablet.
+ * Cancel and a gilt Move. A bottom sheet on a phone, an inline slip over the map on a tablet. With something in the
+ * way (#1479) Move goes round it and a second button goes straight; with no way on foot only the second is offered.
  */
 defineProps<{
-  feetText: string;
-  label: string;
-  state: SpeedState;
+  walk: OwnChoice["walk"];
+  straight: OwnChoice["straight"];
   inline?: boolean;
   busy?: boolean;
 }>();
-const emit = defineEmits<{ cancel: []; move: [] }>();
+const emit = defineEmits<{ cancel: []; move: [way: keyof OwnChoice] }>();
 </script>
 
 <style scoped>
@@ -89,6 +101,12 @@ const emit = defineEmits<{ cancel: []; move: [] }>();
 }
 .btn {
   min-height: 2.875rem;
+}
+.is-wide {
+  grid-column: 1 / -1;
+}
+.no-way {
+  font-size: 0.9375rem;
 }
 .hint {
   text-align: center;

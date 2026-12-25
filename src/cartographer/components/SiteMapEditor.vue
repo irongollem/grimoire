@@ -267,11 +267,13 @@ const readyRows = computed(() => {
     live: location.map_live,
     darkness: readyDarkness.value,
     hasDrawing: location.source_map_id !== null,
+    editsSincePublish: siteStaleness.value?.behind ?? 0,
   });
 });
 
 /** Each fix lands the DM where it is made, in the editor. */
 function onReadyFix(action: ReadyFixAction): void {
+  if (action.kind === "publish") return void openPublish();
   const wb = workbenchRef.value;
   if (!wb) return;
   if (action.kind === "line-up") wb.startLineUp();

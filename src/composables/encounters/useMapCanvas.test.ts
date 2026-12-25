@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
-import { defineComponent, h } from "vue";
+import { defineComponent, h, nextTick } from "vue";
 import { mount } from "@vue/test-utils";
 import { useMapCanvas } from "./useMapCanvas";
 
@@ -221,6 +221,14 @@ describe("useMapCanvas: a box that changes size", () => {
     expect(canvas.scale.value).toBeCloseTo(0.4);
     grow();
     expect(canvas.scale.value).toBeCloseTo(1.6);
+  });
+
+  // Bug caught (seen on a player's phone): a second fit on the next tick undid the follow zoom set as the picture loaded.
+  it("keeps a zoom set as the picture loads", async () => {
+    const { canvas } = mountSized();
+    canvas.scale.value = 2;
+    await nextTick();
+    expect(canvas.scale.value).toBe(2);
   });
 
   // Bug caught: a resize throwing away the corner of the map someone had zoomed in on.

@@ -110,6 +110,8 @@ Players reach their own view from the **View battle map** button on their encoun
 
 A player moves only their own character's token, in either of two ways: drag it, or tap the token and then tap a square. A tap shows the path and a ghost of the token, and a **Move here?** card with the feet against their speed ("20 of 30 ft", gilt within the speed, amber for a Dash, red beyond it) and **Cancel** and **Move** buttons. The counter only warns; it never refuses a move.
 
+Where walls, closed doors, rock, fences, hedges, cliffs or an enemy they can see stand in a player's way, their path goes round, and the card also offers **Go straight there** for a creature that flies, jumps, climbs or teleports. With no way there on foot it says so and offers only that. On a map with nothing drawn on it, just a picture, the path is always the straight line. Difficult-ground zones are not counted on a player's screen, and your own moves are never routed.
+
 On a phone the map opens zoomed on the token whose turn it is, with a header that says **Your turn** (and the feet left) or whose turn it is and who acts before the player. **Follow** in the header stops the map chasing the active token. A bottom bar leads to **Map**, **My sheet** and **Roll**.
 
 ## Tips

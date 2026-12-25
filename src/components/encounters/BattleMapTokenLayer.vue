@@ -93,7 +93,8 @@ const {
   walks?: ReadonlyMap<string, readonly { x: number; y: number }[]> | null;
   /** A token's slide to its new square settled, or could not play (reduced motion): what comes next may start. */
   onSlideEnd?: (instanceId: string) => void;
-  onPositionChange?: (instanceId: string, position: { x: number; y: number }) => void;
+  /** A drag ended on this square. False says the token did not move, so a later move of it still slides. */
+  onPositionChange?: (instanceId: string, position: { x: number; y: number }) => boolean | void;
   /** A press-and-release on a token that did not move it. `additive` is Shift: add to or drop from the selection. */
   onSelect?: (instanceId: string, additive: boolean) => void;
   /** The square a dragged token would land on, whenever it changes while dragging; null when the drag ends. */
@@ -484,7 +485,7 @@ function onWindowPointerUp(e: PointerEvent) {
   if (travelled < CLICK_SLOP_PX) onSelect?.(drag.instanceId, drag.shift);
   else {
     droppedAt.set(drag.instanceId, Date.now());
-    onPositionChange?.(drag.instanceId, snappedCell(tok));
+    if (onPositionChange?.(drag.instanceId, snappedCell(tok)) === false) droppedAt.delete(drag.instanceId);
   }
   cleanupDrag();
 }

@@ -16,25 +16,13 @@ import { partyVisibleCombatants, shownCells } from "@/lib/battlemap/partySight";
 import { readPictureFloor, voidAround } from "@/lib/battlemap/pictureFloor";
 import { soloSeating } from "@/aiTable/lib/soloSeating";
 import { combatantAt, isFoeOf, reachZones, targetOf, walkVerdict } from "@/aiTable/lib/fight/mapRules";
-import { reachable, type ReachInput } from "@/rules/fight/terrain/reach";
+import { gridBounds, nothingDrawn, sizeOfFootprint, walkReach } from "@/rules/fight/terrain/walk";
 import { isHostileTo } from "@/rules/fight/sides";
-import type { MonsterSize } from "@/types/monster.types";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import { useCampaignStore } from "@/stores/campaign";
 import { DEFAULT_GRID_OPACITY } from "@/types/location.types";
 import type { CellKey } from "@/types/dungeonMap.types";
 import type { RunCombatant } from "@/types/encounter.types";
-
-/** The size a footprint in squares stands for, for the rules on moving round other creatures. */
-function sizeNameOf(footprint: number): MonsterSize {
-  if (footprint < 1) return "tiny";
-  if (footprint >= 4) return "gargantuan";
-  return footprint >= 3 ? "huge" : footprint >= 2 ? "large" : "medium";
-}
-
-/** Nothing drawn that stops a walk: no wall, no door, no rock. */
-const unwalled = (occluders: { blocking: readonly unknown[]; solid: ReadonlySet<string> } | null): boolean =>
-  occluders === null || (occluders.blocking.length === 0 && occluders.solid.size === 0);
 
 /** How far a press may travel and still be a tap (not a pan). */
 const TAP_SLOP_PX = 8;
@@ -123,7 +111,7 @@ export function useSoloFightMap(options: {
     ([floor, locationId, url, campaignId]) => {
       const g = grid.value;
       if (!floor || !locationId || !url || !campaignId || !g) return;
-      if (!unwalled(occluders.value)) return;
+      if (!nothingDrawn(occluders.value)) return;
       const key = `${locationId}:${url}:${g.cols}x${g.rows}`;
       if (savedVoidFor === key) return;
       savedVoidFor = key;
@@ -188,23 +176,21 @@ export function useSoloFightMap(options: {
   const reach = computed(() => {
     const me = played.value;
     if (!me?.position || !toValue(options.canMove)) return null;
-    const occ = occluders.value;
     const g = grid.value;
-    const terrain: ReachInput["terrain"] = {
-      difficult: new Set(terrainZones.value.flatMap((z) => z.battleCells)),
-      blocking: occ ? occ.blocking : [],
-      // A map with no walls drawn has only its picture to go by: what the picture shows no ground on is not walked.
-      solid: unwalled(occ) && g && pictureFloor.value ? voidAround(pictureFloor.value, g) : occ ? occ.solid : new Set<string>(),
-      // A picture whose height is not read yet has rows as far as anyone stands.
-      bounds: g ? { minX: 0, minY: 0, maxX: g.cols - 1, maxY: g.rows - 1 } : { minX: 0, minY: 0, maxX: 199, maxY: 199 },
-    };
-    return reachable({
-      mover: { anchor: me.position, footprint: sizeOf(me), size: sizeNameOf(sizeOf(me)) },
+    return walkReach({
+      mover: { anchor: me.position, footprint: sizeOf(me), size: sizeOfFootprint(sizeOf(me)) },
       budgetFeet: leftFeet.value + toValue(options.dashFeet),
-      terrain,
+      ground: {
+        occluders: occluders.value,
+        // A picture whose height is not read yet has rows as far as anyone stands.
+        bounds: gridBounds(g ?? { cols: 200, rows: 200 }),
+        difficult: new Set(terrainZones.value.flatMap((z) => z.battleCells)),
+        // A map with no walls drawn has only its picture to go by: what the picture shows no ground on is not walked.
+        pictureVoid: () => (g && pictureFloor.value ? voidAround(pictureFloor.value, g) : null),
+      },
       others: combatants.value
         .filter((c) => c.instance_id !== me.instance_id && c.position && c.hp > 0)
-        .map((c) => ({ anchor: c.position as Cell, footprint: sizeOf(c), size: sizeNameOf(sizeOf(c)), hostile: isHostileTo(me, c, store.factions), incapacitated: false })),
+        .map((c) => ({ anchor: c.position as Cell, footprint: sizeOf(c), size: sizeOfFootprint(sizeOf(c)), hostile: isHostileTo(me, c, store.factions), incapacitated: false })),
       ruleset: store.ruleset,
     });
   });

@@ -163,7 +163,8 @@ import { readPictureFloor, voidAround } from "@/lib/battlemap/pictureFloor";
 import type { BattleSurface } from "@/lib/battlemap/roomBridge";
 import type { ExploreFrame } from "@/lib/locations/explore";
 import type { ExploreCell } from "@/rules/explore/explorePositions";
-import { pathTo, reachable } from "@/rules/fight/terrain/reach";
+import { pathTo } from "@/rules/fight/terrain/reach";
+import { gridBounds, walkReach } from "@/rules/fight/terrain/walk";
 import type { Cell } from "@/lib/battlemap/movement";
 import { DEFAULT_RULESET } from "@/types/ruleset.types";
 import { DEFAULT_PLAY_VIEW, PLAY_TOOL_KEYS, type ExploreTool, type PlayTool, type PlayViewState } from "@/components/encounters/play/playTypes";
@@ -359,20 +360,16 @@ watch(
 const playerReach = computed(() => {
   const me = asPlayer ? placed.value[0] : undefined;
   if (!me?.position || !imageReady.value || imageNaturalW.value === 0) return null;
-  const occluders = surface.live ? occludersOf(surface.live, doorStates) : null;
-  const unwalled = occluders === null || (occluders.blocking.length === 0 && occluders.solid.size === 0);
   const cols = Math.ceil(surface.calibration.cells_per_image_width);
   const rows = Math.ceil((surface.calibration.cells_per_image_width * imageNaturalH.value) / imageNaturalW.value);
-  return reachable({
+  return walkReach({
     mover: { anchor: me.position, footprint: 1, size: "medium" },
     budgetFeet: (cols + rows) * 10,
-    terrain: {
-      difficult: new Set<string>(),
-      blocking: occluders ? occluders.blocking : [],
-      solid: unwalled && pictureVoid.value ? pictureVoid.value : occluders ? occluders.solid : new Set<string>(),
-      bounds: { minX: 0, minY: 0, maxX: cols - 1, maxY: rows - 1 },
+    ground: {
+      occluders: surface.live ? occludersOf(surface.live, doorStates) : null,
+      bounds: gridBounds({ cols, rows }),
+      pictureVoid: () => pictureVoid.value,
     },
-    others: [],
     ruleset: DEFAULT_RULESET,
   });
 });
