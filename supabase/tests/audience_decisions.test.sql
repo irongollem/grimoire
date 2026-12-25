@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(153);
+select plan(157);
 
 -- #1292 PR 2c: the refusals and positive controls of the six decisions that resolved the readers' disagreements.
 -- audience_matrix.test.sql pins who sees what; this file pins what each decision refuses, with the call it must still
@@ -123,6 +123,7 @@ insert into reads (name, sql) values
   ('get_player_visible_puzzles', $$select * from public.get_player_visible_puzzles('{c}', null, '{pa}')$$),
   ('get_player_visible_quest_beats', $$select * from public.get_player_visible_quest_beats('{c}', null, '{pa}')$$),
   ('get_player_visible_site_state', $$select public.get_player_visible_site_state('1292c000-0000-4000-8000-00000000011a', '{pa}')$$),
+  ('get_player_slow_ground', $$select public.get_player_slow_ground('1292c000-0000-4000-8000-00000000011a', '{pa}')$$),
   ('get_player_handouts', $$select * from public.get_player_handouts('{c}', '{pa}')$$),
   ('get_player_npc_memories', $$select * from public.get_player_npc_memories('1292c000-0000-4000-8000-00000000010c', '{pa}')$$),
   ('get_player_visible_locations', $$select * from public.get_player_visible_locations('{c}', null, '{pa}')$$),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { actsBefore, moveTo, ownChoice, panToCentre, pointerToCell, type OwnGround } from "./playerMapMove";
 import { occluders, type OccluderInput } from "@/lib/battlemap/occlusion";
-import { gridBounds, walkReach, walkTerrain } from "@/rules/fight/terrain/walk";
+import { gridBounds, nothingDrawn, walkReach, walkTerrain } from "@/rules/fight/terrain/walk";
 import type { ReachCreature } from "@/rules/fight/terrain/reach";
 import type { RunCombatant } from "@/types/encounter.types";
 
@@ -53,15 +53,16 @@ describe("ownChoice", () => {
   // A 10x10 map. The wall runs down x=3 from the top to y=4, so the way from (1,1) to (5,1) goes under it.
   const WALL = wall("w", [3, 0], [3, 4]);
 
-  function ground(drawing: Partial<OccluderInput>, others: ReachCreature[] = [], footprint = 1): OwnGround {
-    const walk = { occluders: occluders({ walls: [], doors: [], solid: [], ...drawing }), bounds: gridBounds({ cols: 10, rows: 10 }) };
+  function ground(drawing: Partial<OccluderInput>, others: ReachCreature[] = [], footprint = 1, difficult: string[] = [], ruleset: "2014" | "2024" = "2024"): OwnGround {
+    const walk = { occluders: occluders({ walls: [], doors: [], solid: [], ...drawing }), bounds: gridBounds({ cols: 10, rows: 10 }), difficult: new Set(difficult) };
     const mover = { anchor: at(1, 1), footprint, size: footprint === 2 ? ("large" as const) : ("medium" as const) };
     return {
+      drawn: !nothingDrawn(walk.occluders),
       terrain: walkTerrain(walk),
       mover,
       others,
-      ruleset: "2024",
-      reach: (past) => walkReach({ mover, budgetFeet: 1000, ground: walk, others: past, ruleset: "2024" }),
+      ruleset,
+      reach: (past) => walkReach({ mover, budgetFeet: 1000, ground: walk, others: past, ruleset }),
     };
   }
   const choose = (g: OwnGround | null, to = at(5, 1), footprint = 1) =>
@@ -114,7 +115,38 @@ describe("ownChoice", () => {
     expect(choose(ground(drawn, [foe(5)]))).toMatchObject({ straight: null, walk: { plan: { to: at(5, 1) } } });
   });
 
-  it("on a map with nothing drawn is the straight line and nothing else", () => {
+  it("pays double on difficult ground along an open line, on a drawn map and on a bare picture (PHB 2024 'Difficult Terrain')", () => {
+    const far = { walls: [wall("far", [9, 8], [9, 9])] };
+    for (const drawing of [far, {}]) {
+      const c = choose(ground(drawing, [], 1, ["2,1", "3,1"]));
+      expect(c).toMatchObject({ straight: null, walk: { feetText: "30 of 30 ft" } });
+      expect(c?.walk?.label).toContain("difficult terrain");
+    }
+  });
+
+  it("goes round a wall by the cheaper ground, and straight there pays for no ground", () => {
+    // The wall stands from y=3 to y=6, so from (1,4) to (5,4) over the top and under the end are equally long.
+    const middle = { walls: [wall("m", [3, 3], [3, 6])] };
+    const mud = (y: number) => [2, 3, 4].map((x) => `${x},${y}`);
+    const from = (g: OwnGround): OwnGround => ({ ...g, mover: { ...g.mover, anchor: at(1, 4) }, reach: (past) => walkReach({ mover: { ...g.mover, anchor: at(1, 4) }, budgetFeet: 1000, ground: { occluders: occluders({ doors: [], solid: [], ...middle }), bounds: g.terrain.bounds, difficult: g.terrain.difficult }, others: past, ruleset: g.ruleset }) });
+    const rows = (slow: string[]) => {
+      const c = ownChoice({ instanceId: "p-1", from: at(1, 4), footprint: 1, to: at(5, 4), speed: 30, usedFeet: 0, ground: from(ground(middle, [], 1, slow)) });
+      expect(c?.straight?.plan.feet).toBe(20);
+      return c?.walk?.plan.steps.map((s) => s.to.y);
+    };
+    expect(Math.max(...(rows([...mud(0), ...mud(1), ...mud(2)]) ?? []))).toBeGreaterThan(5);
+    expect(Math.min(...(rows([...mud(6), ...mud(7), ...mud(8), ...mud(9)]) ?? []))).toBeLessThan(3);
+  });
+
+  it("pays double through an ally's space by the 2014 rules, once in the mud, and not by the 2024 rules", () => {
+    const ally: ReachCreature = { anchor: at(3, 1), footprint: 1, size: "medium", hostile: false, incapacitated: false };
+    const far = { walls: [wall("far", [9, 8], [9, 9])] };
+    expect(choose(ground(far, [ally], 1, [], "2014"))?.walk?.plan.feet).toBe(25);
+    expect(choose(ground(far, [ally], 1, ["3,1"], "2014"))?.walk?.plan.feet).toBe(25);
+    expect(choose(ground(far, [ally]))?.walk?.plan.feet).toBe(20);
+  });
+
+  it("on a map it knows nothing of is the straight line and nothing else", () => {
     expect(choose(null)).toMatchObject({ straight: null, walk: { feetText: "20 of 30 ft" } });
   });
 });

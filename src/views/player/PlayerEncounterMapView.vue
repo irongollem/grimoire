@@ -163,6 +163,7 @@ import BattleMapStack from "@/components/encounters/BattleMapStack.vue";
 import { usePartySight } from "@/composables/encounters/usePartySight";
 import { useMapMemory } from "@/composables/locations/useMapMemory";
 import { useMapDoors } from "@/composables/locations/useMapDoors";
+import { usePlayerSlowGround } from "@/composables/locations/usePlayerSlowGround";
 import { NO_ZONES, type DarknessZone } from "@/lib/battlemap/illumination";
 import { imageGrid, type MapGrid } from "@/lib/battlemap/imageGrid";
 import { partyVisibleCombatants, shownCells } from "@/lib/battlemap/partySight";
@@ -275,6 +276,7 @@ const { memory } = useMapMemory(
   () => location.value?.id ?? null,
 );
 const shown = computed(() => shownCells(memory.value, sight.value));
+const slow = usePlayerSlowGround(() => location.value?.id ?? null);
 
 const liveCombatants = computed<RunCombatant[] | null>(() => {
   // Campaign-level kill switch: when the DM has disabled VTT tokens for
@@ -305,7 +307,7 @@ const {
   ownCombatant, isMyTurn, activeCombatant, turnTitle, turnSubtitle, turnPortraitUrl, ownHp,
   picked, pickedSet, target, moving, pending, pathLines, ownWalk, endOwnWalk,
   onOwnTokenDropped, onOwnTokenTapped, onOwnTokenDragPreview, cancelMove, confirmMove,
-} = usePlayerMapMove(ownInstanceId, activeInstanceId, { live, doorStates, grid: mapGrid, seen: () => liveCombatants.value ?? [] });
+} = usePlayerMapMove(ownInstanceId, activeInstanceId, { live, doorStates, grid: mapGrid, seen: () => liveCombatants.value ?? [], slow });
 
 // Following: the map sits on whoever is up (you, on your turn) until the player turns it off in the header.
 const follow = ref(true);

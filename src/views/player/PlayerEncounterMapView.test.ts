@@ -25,6 +25,7 @@ const table = vi.hoisted(() => ({ pings: { value: [] as unknown[] }, walks: { va
 const sightMock = vi.hoisted(() => ({
   cells: new Set<string>(),
   memory: new Set<string>(),
+  slow: new Set<string>(),
   opts: null as null | { onlyInstanceId: () => string | null; grid: { value: unknown } | (() => unknown) },
   memoryArgs: null as null | { campaign: string | null; place: string | null },
   doorArgs: null as null | { campaign: string | null; place: string | null },
@@ -124,6 +125,12 @@ vi.mock("@/composables/locations/useMapMemory", async () => {
       sightMock.memoryArgs = { campaign: campaign(), place: place() };
       return { memory: computed(() => sightMock.memory), remember: sightMock.writers, hide: sightMock.writers, forgetAll: sightMock.writers, replaceWith: sightMock.writers };
     },
+  };
+});
+vi.mock("@/composables/locations/usePlayerSlowGround", async () => {
+  const { computed } = await import("vue");
+  return {
+    usePlayerSlowGround: (place: () => string | null) => computed(() => (place() === "loc-1" ? sightMock.slow : new Set<string>())),
   };
 });
 vi.mock("@/composables/party/useParty", async () => {
@@ -357,6 +364,19 @@ describe("the phone battle map", () => {
     (wrapper.findComponent(Tokens).props("onSelect") as (id: string, add: boolean) => void)("g1", false);
     await tapSquare(wrapper, 6, 2);
     expect(wrapper.find("[data-testid=map-move-sheet]").exists()).toBe(false);
+  });
+
+  it("counts the slow ground of the site's map in a fight set in one of its rooms (#1480)", async () => {
+    sightMock.slow = new Set(["4,2"]);
+    try {
+      setLive("p-m1", "room-1");
+      const wrapper = mountView();
+      (wrapper.findComponent(Tokens).props("onSelect") as (id: string, add: boolean) => void)("p-m1", false);
+      await tapSquare(wrapper, 6, 2);
+      expect(wrapper.find("[data-testid=map-move-feet]").text()).toBe("25 of 30 ft");
+    } finally {
+      sightMock.slow = new Set();
+    }
   });
 
   it("own token then a square asks 'Move here?' with 20 of 30 ft", async () => {
