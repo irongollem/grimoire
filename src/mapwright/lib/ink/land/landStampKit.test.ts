@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { stage } from "@/mapwright/lib/hash";
 import { spied, viewAt } from "@/mapwright/lib/ink/land/landDrawKit";
 import { CANVAS_UNIT, fieldOf, spotsOf, tierAt, type LevelRule } from "@/mapwright/lib/ink/land/landStampKit";
@@ -8,6 +8,10 @@ const ST = stage("test.land.spot");
 const RULE: LevelRule = { cell: 25 * CANVAS_UNIT, levels: 6, minU: 14, fullU: 26, outU: 38, deadU: 70 };
 const at = (cx: number, cy: number, width: number) => spied({ view: viewAt(cx, cy, width) }).draw;
 const keyOf = (s: { x: number; y: number; level: number }) => `${s.level}:${s.x}:${s.y}`;
+
+// The first view grows the land every later one reads: setup, with its own time, or a busy machine times out whichever
+// test happens to run first.
+beforeAll(() => void at(0, 0, 400_000), 60_000);
 
 describe("the spots a view's stamps stand at", () => {
   it("do not move when the view pans, by a cell or by a little", () => {
