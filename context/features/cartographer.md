@@ -551,7 +551,7 @@ What a segment does is derived at query time from its type, never stored. `EDGE_
 
 Doors are apart: they block while shut. `MapLive` (still `version` 3) holds what stops sight in `walls` and what only stops a walk in `barriers`; a snapshot without `barriers` has none. `occludersOf` (`lib/battlemap/occlusion.ts`) gives `segments` (sight and light) and `blocking` (segments plus barriers, what a step tests), with the DM's door overrides laid over the drawn doors. A step is refused when its line meets a blocking segment or enters a solid cell (`src/rules/fight/terrain/reach.ts`, `stepCost` in `lib/battlemap/movement.ts`). Sight follows `segments` (`clearLine`, `src/rules/fight/terrain/sight.ts`).
 
-**Who is actually stopped.** The fight engine's reach and AI-run fights, and a player's token in Explore on the AI table. A move the DM makes, and a player's move on the battle map of a fight a person runs, are straight and are not checked against any wall or bound.
+**Who is actually stopped.** The fight engine's reach and AI-run fights, and a player's token in Explore and the solo fight on the AI table. On the battle map of a fight a person runs, a player's own move goes round what is in the way and can still be sent straight there (#1479, player-portal.md). A move the DM makes is straight and is not checked against any wall or bound.
 
 ### Edge ownership rule (canonical)
 
